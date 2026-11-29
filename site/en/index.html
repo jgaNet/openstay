@@ -366,6 +366,7 @@
   </div>
 </footer>
 
+<script src="../api.js"></script>
 <script>
   const eur = n => '€' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const eur0 = n => '€' + Math.round(n).toLocaleString('en-GB');
@@ -418,6 +419,10 @@
       else if (/\bcity\b|town|centre|center|flat|apartment|studio|urban/.test(t)) q.scene = 'city';
       else if (/countryside|country|farm|quiet|rural|nature|b&b/.test(t)) q.scene = 'field';
     }
+    if (!q.city) {
+      const m = text.match(/\b(?:in|at|near|around|to)\s+([A-Z][\w'’-]+(?:[ -][A-Z][\w'’-]+)*)/);
+      if (m && !['Brittany', 'France', 'Europe', 'July', 'March', 'February', 'December'].includes(m[1])) q.city = m[1];
+    }
     const g = t.match(/(\d+)\s*(adults?|people|persons?|guests?|travell?ers?|friends)/) || t.match(/\bfor\s+(\d+)\b/);
     if (g) q.guests = Math.max(1, +g[1]);
     else if (/as a couple|for two|two of us/.test(t)) q.guests = 2;
@@ -436,6 +441,7 @@
       let n = d2 - d1; if (n <= 0 && m1 >= 0 && m2 >= 0 && m1 !== m2) n += 30; if (n > 0 && n < 60) q.nights = n;
       const cap = i => i >= 0 ? months[i][0].toUpperCase() + months[i].slice(1) : '';
       q.when = (m1 === m2 || m1 < 0 ? `from ${d1} to ${d2} ${cap(m2)}` : `from ${d1} ${cap(m1)} to ${d2} ${cap(m2)}`).replace(/\s+/g, ' ').trim();
+      if (m2 >= 0) { const y = new Date().getFullYear() + (m2 < new Date().getMonth() ? 1 : 0); const mi = m1 >= 0 ? m1 : m2; q.checkIn = `${y}-${String(mi + 1).padStart(2, '0')}-${String(d1).padStart(2, '0')}`; q.checkOut = `${y + (m2 < mi ? 1 : 0)}-${String(m2 + 1).padStart(2, '0')}-${String(d2).padStart(2, '0')}`; }
     } else {
       const w = t.match(/(a|one|1) week/); if (w) q.nights = 7;
       const n = t.match(/(\d+)\s*nights?/); if (n) q.nights = +n[1];
@@ -446,6 +452,7 @@
   }
   function answer(text) {
     const q = understand(text);
+    if (window.OpenStay && window.OpenStay.api) return search(q);
     let list = listings.filter(l => (!q.scene || l.s === q.scene) && (!q.budget || l.p <= q.budget) && (!q.pets || l.tags.includes('pets')) && l.cap >= q.guests);
     if (q.city) list = list.filter(l => l.c.startsWith(q.city));
     list.sort((a, b) => b.r - a.r);
@@ -470,6 +477,66 @@
         <p>Best rated: <b>${best.t}</b> (${best.c}), ${best.r.toLocaleString('en-GB')} over ${best.n} reviews. <b>Total: ${eur(total)}</b> for ${q.nights} night${q.nights > 1 ? 's' : ''}, cleaning and tourist tax included, commission €0. I can prepare the quote whenever you like: it will hold this price for thirty minutes.</p>`;
     }, 700);
   }
+
+  // With an API, the request is a real search (GET /listings), and each card leads to the listing's page with the stay.
+  const SEARCH_T = {"needCity": "Tell me which city, and I will search.", "none": "Nothing matches, for now", "noneBody": "I have nothing {where} on these terms. Try other dates or another budget.", "found": "{n} home{s} {where}, {span}", "foundBody": "{n} home{s} {verb} {where}, {span}, for {guests} guest{gs}{budget}.", "best": "Best rated: <b>{title}</b> ({city}), {rating}. <b>Total: {total}</b> for {nights}, cleaning and tourist tax included, commission €0. Open it to hold this price with a quote.", "free1": "is free", "freeN": "are free", "sub": "For {guests} guest{gs}{budget}. Total with cleaning and tourist tax included, read just now.", "failed": "The search was refused: {why}.", "nightsW": "night", "aNight": "a night", "forW": "for", "allIn": "all included", "under": ", under {b} a night", "whereW": "in", "locale": "en-GB"};
+  const fill = (str, v) => str.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
+  const toDate = d => d.toISOString().slice(0, 10);
+  const nightsLabel = n => `${n} ${SEARCH_T.nightsW}${n > 1 ? 's' : ''}`;
+  function datesOf(q) {
+    if (q.checkIn && q.checkOut) return [q.checkIn, q.checkOut];
+    const start = new Date(); start.setDate(start.getDate() + 14);
+    const end = new Date(start); end.setDate(end.getDate() + q.nights);
+    return [toDate(start), toDate(end)];
+  }
+  async function search(q) {
+    const S = window.OpenStay;
+    const box = document.getElementById('answer'); const body = document.getElementById('answer-body');
+    box.classList.add('on');
+    (document.getElementById('logements') || document.getElementById('homes')).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!q.city) { body.innerHTML = `<p>${SEARCH_T.needCity}</p>`; return; }
+    body.innerHTML = '<span class="thinking"><i></i><i></i><i></i></span>';
+    const [checkIn, checkOut] = datesOf(q);
+    const params = new URLSearchParams({ city: q.city, checkIn, checkOut, guests: String(q.guests) });
+    if (q.budget) params.set('maxPrice', String(q.budget * 100));
+    if (q.pets) params.set('pets', 'true');
+    const r = await S.call('/listings?' + params);
+    const where = `${SEARCH_T.whereW} ${q.city}`;
+    const span = `${nightsLabel(q.nights)} ${checkIn} → ${checkOut}`;
+    if (r.status !== 200) { body.innerHTML = `<p>${fill(SEARCH_T.failed, { why: (r.data && (r.data.error || r.data.message)) || r.status })}</p>`; return; }
+    const list = r.data;
+    const budget = q.budget ? fill(SEARCH_T.under, { b: eur0(q.budget) }) : '';
+    document.getElementById('results-sub').textContent = fill(SEARCH_T.sub, { guests: q.guests, gs: q.guests > 1 ? 's' : '', budget });
+    cards.innerHTML = '';
+    if (!list.length) {
+      document.getElementById('results-title').textContent = SEARCH_T.none;
+      body.innerHTML = `<p>${fill(SEARCH_T.noneBody, { where })}</p>`;
+      return;
+    }
+    document.getElementById('results-title').textContent = fill(SEARCH_T.found, { n: list.length, s: list.length > 1 ? 's' : '', where, span });
+    const totals = await Promise.all(list.map(async l => {
+      const p = await S.call(`/listings/${encodeURIComponent(l.id)}/price?checkIn=${checkIn}&checkOut=${checkOut}&guests=${q.guests}`);
+      return p.status === 200 ? p.data : null;
+    }));
+    list.forEach((l, i) => {
+      const total = totals[i];
+      const a = document.createElement('a');
+      a.className = 'card';
+      a.href = `../listing/${S.keep ? S.keep + '&' : '?'}checkIn=${checkIn}&checkOut=${checkOut}&guests=${q.guests}#${encodeURIComponent(l.id)}`;
+      const rating = l.rating && l.rating.count ? `${l.rating.overall.toLocaleString(SEARCH_T.locale, { maximumFractionDigits: 1 })} <span class="muted" style="font-weight:400">(${l.rating.count})</span>` : '';
+      a.innerHTML = `<div class="cover"><svg aria-hidden="true"><use href="#sc-${['sea', 'mount', 'city', 'field'][(l.id.charCodeAt(0) || 0) % 4]}"/></svg><span class="heart" aria-hidden="true"><svg><use href="#ic-heart"/></svg></span></div>
+        <div class="row"><h3>${S.esc(l.title)}</h3>${rating ? `<span class="rate"><svg aria-hidden="true"><use href="#ic-star"/></svg>${rating}</span>` : ''}</div>
+        <div class="sub">${S.esc(l.city)}</div>
+        <div class="price tabular"><b>${eur0(l.nightlyPrice / 100)}</b> <span class="muted">${SEARCH_T.aNight}</span>${total ? `<span class="total">${eur(total.total / 100)} ${SEARCH_T.forW} ${nightsLabel(total.nights)}, ${SEARCH_T.allIn}</span>` : ''}</div>`;
+      cards.appendChild(a);
+    });
+    const best = list.slice().sort((a, b) => ((b.rating && b.rating.overall) || 0) - ((a.rating && a.rating.overall) || 0))[0];
+    const bt = totals[list.indexOf(best)];
+    body.innerHTML = `<p>${fill(SEARCH_T.foundBody, { n: list.length, s: list.length > 1 ? 's' : '', verb: list.length > 1 ? SEARCH_T.freeN : SEARCH_T.free1, where, span, guests: q.guests, gs: q.guests > 1 ? 's' : '', budget })}</p>` +
+      (bt ? `<p>${fill(SEARCH_T.best, { title: S.esc(best.title), city: S.esc(best.city), rating: best.rating && best.rating.count ? '★ ' + best.rating.overall.toLocaleString(SEARCH_T.locale, { maximumFractionDigits: 1 }) : '', total: eur(bt.total / 100), nights: nightsLabel(bt.nights) })}</p>` : '');
+  }
+  // The category chips filter the examples only; with an API the request is the way in.
+  if (window.OpenStay && window.OpenStay.api) document.querySelector('.cats').hidden = true;
   const askInput = document.getElementById('ask-input');
   const grow = () => { askInput.style.height = 'auto'; askInput.style.height = Math.min(askInput.scrollHeight, 200) + 'px'; };
   askInput.addEventListener('input', grow); grow();
