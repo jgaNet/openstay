@@ -5,11 +5,21 @@ name: ci
 # TEST_DATABASE_URL). The conventions check runs first: testing code the architecture refuses is time on the wrong
 # question.
 
+# A change to the product page alone (site/, and the workflow that publishes it) runs none of this: the page is static
+# files the code does not read. ci-site-only.yml answers for the same job then, so that a required check is still met.
 on:
   push:
     branches:
       - main
+    paths-ignore:
+      - 'site/**'
+      - '.github/workflows/pages.yml'
+      - '.github/workflows/ci-site-only.yml'
   pull_request:
+    paths-ignore:
+      - 'site/**'
+      - '.github/workflows/pages.yml'
+      - '.github/workflows/ci-site-only.yml'
 
 jobs:
   checks:
