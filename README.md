@@ -95,7 +95,9 @@ answering what the traveller reads afterwards; the rules a review follows are an
 dates runs on the person's approval, bound to a prepared intention as refunding is: `GET
 /v1/bookings/{id}/change-dates/preview?checkIn=&checkOut=` (`preview_date_change`) says what the booking would become, priced as
 the change prices it today, what it costs now, and the `digest` the approval binds; a booking, a term or a price changed in
-between voids it. Paying stays with the person, at the provider's page or their bank (ADR 104: an agent does not pay).
+between voids it. Paying runs the same way (ADR 108): `pay_booking` (L4) starts the payment on the person's approval, bound to the
+payment as `GET /v1/bookings/{id}/payment` answers it, and hands the person the provider's page, where they pay themselves; a
+transfer to the host stays the person's, at their bank (`get_payment_instructions`).
 
 ## First steps
 

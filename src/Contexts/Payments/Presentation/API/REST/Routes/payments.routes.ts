@@ -33,6 +33,7 @@ export const paymentRoutes = function (
 
   fastify.post(
     '/bookings/:id/pay',
+    // No body schema: the body is optional (the web sends none), and the controller checks its shape (ADR 100, ADR 108).
     { schema: { tags: ['payments'], response: PayBookingResSchema } },
     controller.pay.bind(controller),
   );

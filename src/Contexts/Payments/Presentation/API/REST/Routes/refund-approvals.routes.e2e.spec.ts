@@ -291,6 +291,80 @@ describe('Listings → Payments (ListingActors)', () => {
   });
 });
 
+describe('Accounts → Payments (Approvals: paying at the provider)', () => {
+  it('starts the payment on the approval the request answered, by its id, once the traveller granted it, bound to the payment as it stood; from the web none is asked', async () => {
+    const host = await account('pay-approval-host-1@example.com', ['host']);
+    const traveller = await account('pay-approval-traveller-1@example.com', ['traveller']);
+    const listingId = (
+      await command(
+        'POST',
+        '/listings',
+        {
+          title: 'A place',
+          city: 'Porto',
+          capacity: 2,
+          nightlyPrice: 10000,
+          cleaningFee: 2000,
+          cancellationPolicy: 'flexible',
+        },
+        host,
+      )
+    ).result!.id as string;
+    await command('POST', `/listings/${listingId}/publish`, undefined, host);
+    const quoteId = (
+      await command(
+        'POST',
+        '/quotes',
+        { listingId, checkIn: '2027-11-02', checkOut: '2027-11-05', guests: 2 },
+        traveller,
+      )
+    ).result!.id as string;
+    const bookingId = (await command('POST', '/bookings', { quoteId }, traveller)).result!.id as string;
+
+    // The payment as it stands, with the digest that binds an approval to it; the traveller reads it as a party.
+    const due = (await (await request('GET', `/bookings/${bookingId}/payment`, undefined, traveller)).json()) as {
+      status: string;
+      digest: string;
+    };
+    expect(due.status).toBe('due');
+    const asked = await request(
+      'POST',
+      '/accounts/me/approvals',
+      { operation: 'PayBooking', intentionId: bookingId, digest: due.digest, expiresAt: soon() },
+      traveller,
+    );
+    expect(asked.status).toBe(201);
+    const approvalId = ((await asked.json()) as { id: string }).id;
+    const pay = (approval?: string) =>
+      command('POST', `/bookings/${bookingId}/pay`, approval ? { approvalId: approval } : undefined, traveller);
+
+    expect(await pay(approvalId)).toMatchObject({ status: 'ERROR', error: 'ApprovalNotGranted' });
+    expect((await readBooking(bookingId, traveller)).payment).toMatchObject({ status: 'due' });
+    await command('POST', `/accounts/me/approvals/${approvalId}/grant`, undefined, traveller);
+
+    const started = await pay(approvalId);
+    expect(started.status).toBe('SUCCESS');
+    expect(started.result).toMatchObject({ paymentId: expect.any(String), payUrl: expect.stringMatching(/^https:/) });
+    expect((await readBooking(bookingId, traveller)).payment).toMatchObject({ status: 'pending' });
+    expect((await approvalsOf(traveller)).find(view => view.id === approvalId)).toMatchObject({ status: 'used' });
+
+    // The payment moved: an approval bound to it as it was due is a mismatch now, given back; from the web none is asked, and
+    // a payment under way answers the same page.
+    const stale = await request(
+      'POST',
+      '/accounts/me/approvals',
+      { operation: 'PayBooking', intentionId: bookingId, digest: due.digest, expiresAt: soon() },
+      traveller,
+    );
+    const staleId = ((await stale.json()) as { id: string }).id;
+    await command('POST', `/accounts/me/approvals/${staleId}/grant`, undefined, traveller);
+    expect(await pay(staleId)).toMatchObject({ status: 'ERROR', error: 'ApprovalMismatch' });
+    expect((await approvalsOf(traveller)).find(view => view.id === staleId)).toMatchObject({ status: 'granted' });
+    expect((await request('POST', `/bookings/${bookingId}/pay`, { approvalId: 3 }, traveller)).status).toBe(400);
+    expect((await pay()).result).toEqual(started.result);
+  });
+});
+
 describe('Accounts → Payments (Approvals: declaring a payment made directly)', () => {
   it('declares the payment paid on the approval the request answered, by its id, once the host granted it, bound to the payment as it stood', async () => {
     const host = await account('declare-approval-host-1@example.com', ['host']);

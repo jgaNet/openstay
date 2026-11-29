@@ -67,7 +67,8 @@ the same at every start.
   the claim opened on one, each answering what the traveller reads afterwards; the rules a review follows are anyone's.
   `change_booking_dates` (L3) runs on the intention `preview_date_change` prepares — the stay the booking would become, priced as
   the command prices it (the same rehearsal, run without saving), what it costs now, and the digest an approval binds to. Paying
-  stays with the person at the provider's page or their bank (ADR 104: an agent does not pay).
+  itself runs on the person's approval too (`pay_booking`, L4, bound to the payment's digest, ADR 108): the tool starts the payment
+  and answers the provider's page, where the person pays; a transfer to the host stays the person's, at their bank.
 - **Logs**: every call is logged with its trace, tool, caller, client, outcome and duration; never its arguments, never a
   token. Standard output is the protocol's, so the STDIO entry logs on standard error (`StderrLogger`).
 
