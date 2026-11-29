@@ -37,8 +37,12 @@ export class FastifyBookingController {
   }
 
   /** Accepted at once: the host of the listing is checked by the domain when the operation runs. */
-  async accept(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    return reply.acceptCommand(AcceptBookingRequestCommandEvent.set({ bookingId: req.params.id }));
+  /** The body is optional, as the cancellation's: `{ approvalId }` from a channel that requires one (ADR 100); the web sends none. */
+  async accept(req: FastifyRequest<{ Params: { id: string }; Body?: unknown }>, reply: FastifyReply) {
+    const approvalId = optionalApprovalId(req.body);
+    if (approvalId === INVALID)
+      return reply.code(400).send({ message: 'The body, when sent, is { approvalId: string }' });
+    return reply.acceptCommand(AcceptBookingRequestCommandEvent.set({ bookingId: req.params.id, approvalId }));
   }
 
   /** Accepted at once: the host of the listing is checked by the domain when the operation runs. */

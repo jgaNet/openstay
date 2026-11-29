@@ -1,0 +1,14 @@
+operation: GetBookingConditions
+context: Booking
+mcp:
+  name: get_booking_conditions
+  description: >-
+    Every version of a booking's conditions, oldest first: the dates, the guests, the lines and the policy it was under from each change of dates.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

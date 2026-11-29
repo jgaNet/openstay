@@ -65,6 +65,7 @@ import {
   type JsonSchema,
 } from './table';
 import { listingOperations } from './listingOperations';
+import { hostOperations } from './hostOperations';
 
 /**
  * The transport's table (ADR 99): the operations an MCP tool may stand for, each with the module that answers it,
@@ -436,5 +437,5 @@ type QuoteStayPayload = {
   code?: string;
 };
 
-/** The whole table: the operations of phases 1 to 3, and the host's journey (listings, prices). */
-export const operations: Operation[] = [...coreOperations, ...listingOperations];
+/** The whole table: the operations of phases 1 to 3, and the host's journey (listings and prices; calendar, bookings, messages). */
+export const operations: Operation[] = [...coreOperations, ...listingOperations, ...hostOperations];

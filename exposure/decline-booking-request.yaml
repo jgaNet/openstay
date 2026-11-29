@@ -1,0 +1,14 @@
+operation: DeclineBookingRequest
+context: Booking
+mcp:
+  name: decline_booking_request
+  description: >-
+    Declines a traveller's request to book at a listing of the host's: its nights are free again. Answers the booking, declined. A request already decided or expired is refused by name.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

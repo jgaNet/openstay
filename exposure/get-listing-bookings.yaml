@@ -1,0 +1,14 @@
+operation: GetListingBookings
+context: Booking
+mcp:
+  name: get_listing_bookings
+  description: >-
+    The bookings of a listing of the host's, the most recently made first, for the host and the members of its organisation.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

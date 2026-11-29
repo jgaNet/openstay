@@ -1,0 +1,14 @@
+operation: GetMyConversations
+context: Messaging
+mcp:
+  name: get_my_conversations
+  description: >-
+    The conversations the caller takes part in, the most recently active first, each with its listing, its other party and its unread count.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [message:read]
+execution:
+  idempotent: true

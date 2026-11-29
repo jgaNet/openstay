@@ -588,6 +588,146 @@ describe('the MCP channel', () => {
     await close();
   });
 
+  it('lets a host’s agent run the calendar, read and decide the bookings, and talk with travellers', async () => {
+    const host = await account(`mcp-host2-${Date.now()}@example.com`, ['host']);
+    const traveller = await account(`mcp-guest2-${Date.now()}@example.com`, ['traveller']);
+    const hostAgent = await mcp({
+      auth: { subjectId: host.id, role: 'USER' },
+      agent: {
+        clientId: 'assistant-h2',
+        scopes: [
+          'accommodation:read',
+          'accommodation:write',
+          'booking:read',
+          'booking:write',
+          'message:read',
+          'message:write',
+        ],
+      },
+    });
+    const drafted = structured(
+      await hostAgent.client.callTool({
+        name: 'draft_listing',
+        arguments: {
+          title: 'A cabin',
+          city: `Cabins-${Date.now()}`,
+          capacity: 2,
+          nightlyPrice: 8000,
+          cleaningFee: 0,
+          cancellationPolicy: 'flexible',
+        },
+      }),
+    ) as { id: string };
+    await hostAgent.client.callTool({
+      name: 'set_booking_mode',
+      arguments: { listingId: drafted.id, mode: 'request' },
+    });
+    await command('POST', `/listings/${drafted.id}/publish`, undefined, host.token);
+
+    // The calendar: nights blocked, read by anyone, and freed; the calendar's address rotated; the outside calendars followed.
+    const blocked = await hostAgent.client.callTool({
+      name: 'block_nights',
+      arguments: { listingId: drafted.id, from: '2027-12-01', to: '2027-12-03' },
+    });
+    expect(blocked.isError).toBeFalsy();
+    expect((structured(blocked).items as { available: boolean }[]).map(night => night.available)).toEqual([
+      false,
+      false,
+    ]);
+    const freed = await hostAgent.client.callTool({
+      name: 'unblock_nights',
+      arguments: { listingId: drafted.id, from: '2027-12-01', to: '2027-12-03' },
+    });
+    expect((structured(freed).items as { available: boolean }[]).map(night => night.available)).toEqual([true, true]);
+    const link = structured(
+      await hostAgent.client.callTool({ name: 'get_calendar_link', arguments: { listingId: drafted.id } }),
+    ) as { url: string };
+    const rotated = structured(
+      await hostAgent.client.callTool({ name: 'rotate_calendar_link', arguments: { listingId: drafted.id } }),
+    ) as { url: string };
+    expect(rotated.url).toMatch(/^\/v1\/calendars\/.+\.ics$/);
+    expect(rotated.url).not.toBe(link.url);
+    const imported = await hostAgent.client.callTool({
+      name: 'link_outside_calendars',
+      arguments: { listingId: drafted.id, urls: ['https://other.example/cal.ics'] },
+    });
+    expect((structured(imported).items as { url: string }[]).map(each => each.url)).toEqual([
+      'https://other.example/cal.ics',
+    ]);
+
+    // A traveller's request, read and accepted by the host's agent on the host's approval.
+    const quoteId = (
+      await command(
+        'POST',
+        '/quotes',
+        { listingId: drafted.id, checkIn: '2027-06-10', checkOut: '2027-06-12', guests: 2 },
+        traveller.token,
+      )
+    ).result!.id;
+    const bookingId = (await command('POST', '/bookings', { quoteId }, traveller.token)).result!.id;
+    const requested = structured(
+      await hostAgent.client.callTool({ name: 'get_booking', arguments: { bookingId } }),
+    ) as { status: string; digest: string };
+    expect(requested.status).toBe('requested');
+    expect(
+      structured(
+        await hostAgent.client.callTool({
+          name: 'get_host_bookings',
+          arguments: { from: '2027-06-01', to: '2027-06-30' },
+        }),
+      ).items,
+    ).toEqual(expect.arrayContaining([expect.objectContaining({ id: bookingId })]));
+    expect(
+      refusal(await hostAgent.client.callTool({ name: 'accept_booking_request', arguments: { bookingId } })),
+    ).toMatchObject({ error: 'ApprovalRequired' });
+    const approval = structured(
+      await hostAgent.client.callTool({
+        name: 'request_approval',
+        arguments: {
+          operation: 'AcceptBookingRequest',
+          intentionId: bookingId,
+          digest: requested.digest,
+          expiresAt: new Date(Date.now() + 1800_000).toISOString(),
+        },
+      }),
+    ) as { id: string };
+    await command('POST', `/accounts/me/approvals/${approval.id}/grant`, undefined, host.token);
+    const accepted = await hostAgent.client.callTool({
+      name: 'accept_booking_request',
+      arguments: { bookingId, approvalId: approval.id },
+    });
+    expect(accepted.isError).toBeFalsy();
+    expect(structured(accepted)).toMatchObject({ id: bookingId, status: 'confirmed' });
+
+    // A conversation: the traveller starts it over the API, the host's agent reads and answers.
+    await command(
+      'POST',
+      '/conversations',
+      { listingId: drafted.id, text: 'Is there parking?', bookingId },
+      traveller.token,
+    );
+    const mine = structured(await hostAgent.client.callTool({ name: 'get_my_conversations', arguments: {} })).items as {
+      id: string;
+    }[];
+    expect(mine).toHaveLength(1);
+    expect(structured(await hostAgent.client.callTool({ name: 'get_unread_messages', arguments: {} }))).toEqual({
+      total: 1,
+    });
+    const answered = await hostAgent.client.callTool({
+      name: 'send_message',
+      arguments: { conversationId: mine[0].id, text: 'Yes, in the street.' },
+    });
+    expect((structured(answered).messages as { text: string }[]).map(message => message.text)).toEqual([
+      'Is there parking?',
+      'Yes, in the street.',
+    ]);
+    await hostAgent.client.callTool({ name: 'mark_conversation_read', arguments: { conversationId: mine[0].id } });
+    expect(structured(await hostAgent.client.callTool({ name: 'get_unread_messages', arguments: {} }))).toEqual({
+      total: 0,
+    });
+    await hostAgent.close();
+  });
+
   it('offers the prompt that sequences the tools and decides nothing', async () => {
     const { client, close } = await mcp();
     expect((await client.listPrompts()).prompts.map(prompt => prompt.name)).toEqual(['find_best_value_accommodation']);

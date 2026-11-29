@@ -52,6 +52,9 @@ the same at every start.
 - **The host's journey over a listing** ([`listingOperations.ts`](listingOperations.ts)): the commands of Listings and Pricing a
   host sends about a listing, each the REST route's body with the listing's id beside it, answering the listing as the host reads
   it afterwards; `archive_listing` on an approval, as `publish_listing`. The table's helpers are in [`table.ts`](table.ts).
+- **The host's journey around their bookings** ([`hostOperations.ts`](hostOperations.ts)): the calendar of a listing, the
+  bookings a host reads and decides on (`accept_booking_request` on an approval, bound to the booking's digest as the host
+  reads it), and the conversations with travellers.
 - **Logs**: every call is logged with its trace, tool, caller, client, outcome and duration; never its arguments, never a
   token. Standard output is the protocol's, so the STDIO entry logs on standard error (`StderrLogger`).
 

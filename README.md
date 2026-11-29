@@ -71,8 +71,12 @@ A host's assistant does over MCP what the host does over the API for a listing (
 and describing it, its location, country, currency, languages and translations, its stay limits, registration number,
 booking window, arrival days, amenities, house rules, booking mode and tourist tax, moving it to an organisation,
 suspending it, and its prices (nightly, seasonal, discounts, extra guests, last minute, promotion codes), each answering the
-listing afterwards; archiving, like publishing, runs on the person's approval. The account's own operations (terms, trader
-information, organisations, email, two-factor, closing) stay on the web: no scope of ADR 104 lends them.
+listing afterwards; archiving, like publishing, runs on the person's approval. Around the bookings: the calendar (nights
+blocked and freed, the calendar file's address, the outside calendars followed and their conflicts, the nights booked in a
+year), the bookings a host reads (one booking, its history and conditions, a listing's, the host's over a range, the
+occupancy) and decides on (a request declined, or accepted on the person's approval), and the conversations with travellers
+(read, started, answered, marked read, a message reported). The account's own operations (terms, trader information,
+organisations, email, two-factor, closing) stay on the web: no scope of ADR 104 lends them.
 
 ## First steps
 

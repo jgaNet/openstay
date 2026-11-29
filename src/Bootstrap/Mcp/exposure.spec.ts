@@ -15,7 +15,10 @@ describe('the exposure fragments', () => {
 
   it('are the catalogue: the public reads, the traveller’s journey, the host’s journey over a listing, and the approvals the engaging ones run on', () => {
     expect(exposures.map(exposure => exposure.mcp.name).sort()).toEqual([
+      'accept_booking_request',
       'archive_listing',
+      'block_nights',
+      'block_nights_in_listings',
       'calculate_total_price',
       'cancel_booking',
       'check_availability',
@@ -26,24 +29,43 @@ describe('the exposure fragments', () => {
       'declare_amenities',
       'declare_house_rules',
       'declare_tourist_tax',
+      'decline_booking_request',
       'describe_listing',
       'draft_listing',
       'get_accommodation_details',
       'get_accommodation_reviews',
+      'get_booking',
+      'get_booking_conditions',
+      'get_booking_history',
+      'get_calendar_conflicts',
+      'get_calendar_link',
+      'get_conversation',
       'get_exchange_rates',
+      'get_host_bookings',
+      'get_host_occupancy',
       'get_host_rating',
+      'get_imported_calendars',
+      'get_listing_bookings',
       'get_listing_translations',
+      'get_my_conversations',
       'get_my_listings',
       'get_nightly_prices',
+      'get_nights_booked',
       'get_platform_fees',
       'get_promotion_codes',
+      'get_unread_messages',
+      'link_outside_calendars',
       'locate_listing',
+      'mark_conversation_read',
       'move_listing_to_organisation',
       'preview_refund',
       'publish_listing',
       'refund_booking',
+      'report_message',
       'request_approval',
+      'rotate_calendar_link',
       'search_accommodations',
+      'send_message',
       'set_arrival_days',
       'set_booking_mode',
       'set_booking_window',
@@ -58,8 +80,10 @@ describe('the exposure fragments', () => {
       'set_seasonal_price',
       'set_seasonal_price_in_listings',
       'set_stay_limits',
+      'start_conversation',
       'suspend_listing',
       'translate_listing',
+      'unblock_nights',
     ]);
     // Every engaging operation runs on an approval (ADR 100); nothing else is above L2.
     expect(
@@ -68,6 +92,7 @@ describe('the exposure fragments', () => {
         .map(exposure => [exposure.mcp.name, exposure.mcp.approval])
         .sort(),
     ).toEqual([
+      ['accept_booking_request', 'required'],
       ['archive_listing', 'required'],
       ['cancel_booking', 'required'],
       ['confirm_booking', 'required'],
@@ -133,7 +158,7 @@ describe('the exposure fragments', () => {
 
   it('refuse a fragment that contradicts the table', () => {
     const parsed = (overrides: Record<string, unknown>) => parseExposure(fragment(overrides), 'x.yaml');
-    expect(validateExposures([parsed({ operation: 'DeclineBookingRequest', context: 'Booking' })], operations)).toEqual(
+    expect(validateExposures([parsed({ operation: 'ExpireBookingRequests', context: 'Booking' })], operations)).toEqual(
       [expect.stringMatching(/no operation of that name/)],
     );
     expect(
