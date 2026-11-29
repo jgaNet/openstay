@@ -1,13 +1,21 @@
 import { CommandEvent, IResult, Result } from '@Architecture/Domain';
 import { Application, awaitOperation, ExecutionContext, OperationStatus } from '@Architecture/Application';
 
+import { ChangeBookingDatesCommandEvent } from '@Contexts/Booking/Application/Commands/ChangeBookingDates/ChangeBookingDatesCommandEvent';
 import { HoldNightsCommandEvent } from '@Contexts/Booking/Application/Commands/HoldNights/HoldNightsCommandEvent';
 import { ReleaseHoldCommandEvent } from '@Contexts/Booking/Application/Commands/ReleaseHold/ReleaseHoldCommandEvent';
+import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
+import { GetDateChangePreviewQueryHandler } from '@Contexts/Booking/Application/Queries/GetDateChangePreview/GetDateChangePreviewQueryHandler';
 import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
 import { GetMyHoldsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyHolds/GetMyHoldsQueryHandler';
 import { GetMyQuotesQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyQuotes/GetMyQuotesQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
-import { ListBookingsResSchema } from '@Contexts/Booking/Presentation/API/REST/Routes/bookings.routes.schema';
+import {
+  ChangeBookingDatesBodySchema,
+  DateChangePreviewResSchema,
+  GetBookingResSchema,
+  ListBookingsResSchema,
+} from '@Contexts/Booking/Presentation/API/REST/Routes/bookings.routes.schema';
 import { HoldBodySchema, MyHoldsResSchema } from '@Contexts/Booking/Presentation/API/REST/Routes/holds.routes.schema';
 import {
   GetMyQuotesResSchema,
@@ -38,7 +46,8 @@ import { answer, Operation, PendingOperation, str, withId, type Answers, type Js
  * The traveller's journey (ADR 99, ADR 101), beside the quote and the booking of the earlier phases: the nights they hold and
  * release, their quotes, holds and bookings, their favourites, what they owe and were given (the instructions of a direct
  * transfer, their receipts), the review they write of a stay, the claim they open. Paying stays with the person, at the
- * provider's page (ADR 104: an agent does not pay); changing a booking's dates waits for a prepared intention of its own.
+ * provider's page (ADR 104: an agent does not pay); changing a booking's dates runs on the person's approval, bound to the
+ * intention `preview_date_change` prepares (ADR 100).
  */
 type Input = Record<string, unknown>;
 type Build = (input: Input) => CommandEvent<unknown>;
@@ -157,6 +166,51 @@ export const travellerOperations: Operation[] = [
     (_input, context, application) =>
       application.getModule('Booking').getQuery(GetMyBookingsQueryHandler).handle(undefined, context).then(items),
   ),
+  // Moving a booking to other dates: previewed, then changed on the person's approval (ADR 100).
+  query(
+    'GetDateChangePreview',
+    'Booking',
+    {
+      type: 'object',
+      required: ['bookingId', 'checkIn', 'checkOut'],
+      properties: {
+        bookingId: { type: 'string' },
+        checkIn: { type: 'string', description: 'The new check-in, YYYY-MM-DD' },
+        checkOut: { type: 'string', description: 'The new check-out, YYYY-MM-DD' },
+      },
+    },
+    DateChangePreviewResSchema as unknown as Answers,
+    (input, context, application) =>
+      application
+        .getModule('Booking')
+        .getQuery(GetDateChangePreviewQueryHandler)
+        .handle({ bookingId: String(input.bookingId), checkIn: input.checkIn, checkOut: input.checkOut }, context),
+  ),
+  {
+    name: 'ChangeBookingDates',
+    kind: 'command',
+    context: 'Booking',
+    anonymous: false,
+    idempotent: false,
+    approvable: true,
+    input: withId('bookingId', ChangeBookingDatesBodySchema as unknown as JsonSchema),
+    output: answer(GetBookingResSchema as unknown as Answers),
+    command: input =>
+      ChangeBookingDatesCommandEvent.set({
+        bookingId: String(input.bookingId),
+        checkIn: String(input.checkIn),
+        checkOut: String(input.checkOut),
+        approvalId: str(input.approvalId),
+      }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        application
+          .getModule('Booking')
+          .getQuery(GetBookingQueryHandler)
+          .handle({ bookingId: String(input.bookingId) }, context),
+      );
+    },
+  },
   // Their favourites.
   {
     name: 'FavouriteListing',

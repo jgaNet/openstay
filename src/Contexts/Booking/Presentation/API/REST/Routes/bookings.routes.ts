@@ -9,6 +9,8 @@ import {
   CancelBookingResSchema,
   ChangeBookingDatesBodySchema,
   ChangeBookingDatesResSchema,
+  DateChangePreviewQuerySchema,
+  DateChangePreviewResSchema,
   DecideBookingRequestResSchema,
   GetBookingConditionsResSchema,
   GetBookingHistoryResSchema,
@@ -16,7 +18,7 @@ import {
   ListBookingsResSchema,
 } from '@Contexts/Booking/Presentation/API/REST/Routes/bookings.routes.schema';
 
-/** Mounted at the root: a traveller books from a quote, the host accepts or declines a request, either party cancels a confirmed booking, the traveller moves a confirmed booking to other dates, and the traveller and the host read the bookings and their history, at the paths below. */
+/** Mounted at the root: a traveller books from a quote, the host accepts or declines a request, either party cancels a confirmed booking, the traveller previews and moves a confirmed booking to other dates, and the traveller and the host read the bookings and their history, at the paths below. */
 export const bookingRoutes = function (
   fastify: FastifyInstance,
   { bookingModule }: { bookingModule: Module },
@@ -54,6 +56,14 @@ export const bookingRoutes = function (
     '/bookings/:id/change-dates',
     { schema: { tags: ['bookings'], body: ChangeBookingDatesBodySchema, response: ChangeBookingDatesResSchema } },
     controller.changeDates.bind(controller),
+  );
+
+  fastify.get(
+    '/bookings/:id/change-dates/preview',
+    {
+      schema: { tags: ['bookings'], querystring: DateChangePreviewQuerySchema, response: DateChangePreviewResSchema },
+    },
+    controller.changeDatesPreview.bind(controller),
   );
 
   fastify.get(

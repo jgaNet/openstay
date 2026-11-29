@@ -25,6 +25,7 @@ import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/Boo
 import { CancelBookingCommandEvent } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandEvent';
 import { CancelBookingCommandHandler } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandHandler';
 import { ChangeBookingDatesCommandEvent } from '@Contexts/Booking/Application/Commands/ChangeBookingDates/ChangeBookingDatesCommandEvent';
+import { DateChange } from '@Contexts/Booking/Application/DateChange';
 import { ChangeBookingDatesCommandHandler } from '@Contexts/Booking/Application/Commands/ChangeBookingDates/ChangeBookingDatesCommandHandler';
 import { BookStayCommandHandler } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandHandler';
 import { BlockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNights/BlockNightsCommandEvent';
@@ -94,6 +95,7 @@ import { AccountReinstatedIntegrationEventHandler } from '@Contexts/Booking/Appl
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
 import { PostgresSuspendedHosts } from '@Contexts/Booking/Infrastructure/PostgresSuspendedHosts';
 import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
+import { GetDateChangePreviewQueryHandler } from '@Contexts/Booking/Application/Queries/GetDateChangePreview/GetDateChangePreviewQueryHandler';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
 import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
 import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
@@ -188,6 +190,15 @@ export function bookingWiring(
   const suspended: ISuspendedHosts = new PostgresSuspendedHosts(database);
   const calendarExports = new PostgresCalendarExports(database);
   const linkSecrets: ICalendarLinkSecrets = new RandomCalendarLinkSecrets();
+  /** What a change of dates reads, for the command and for its preview alike (ADR 100). */
+  const dateChange = new DateChange({
+    listings: listingTerms,
+    calendars,
+    stayPrices,
+    payments,
+    nightCaps,
+    quoteTtlSeconds,
+  });
 
   return new Module({
     name: 'Booking',
@@ -264,18 +275,7 @@ export function bookingWiring(
       },
       {
         event: ChangeBookingDatesCommandEvent,
-        handlers: [
-          new ChangeBookingDatesCommandHandler(
-            listingTerms,
-            bookings,
-            calendars,
-            quoteTtlSeconds,
-            payments,
-            stayPrices,
-            nightCaps,
-            clock,
-          ),
-        ],
+        handlers: [new ChangeBookingDatesCommandHandler(bookings, calendars, dateChange, approvals, clock)],
       },
       {
         event: HoldNightsCommandEvent,
@@ -382,6 +382,7 @@ export function bookingWiring(
       new GetStayPriceQueryHandler(listingTerms, calendars, stayPrices, suspended, clock),
       new GetMyQuotesQueryHandler(quoteQueries, clock),
       new GetBookingQueryHandler(bookingQueries, contacts, listingTerms, collaborators, payments, clock),
+      new GetDateChangePreviewQueryHandler(bookings, dateChange, clock),
       new GetBookingHistoryQueryHandler(bookingQueries, listingTerms, collaborators),
       new GetBookingConditionsQueryHandler(bookingQueries, listingTerms, collaborators),
       new GetMyBookingsQueryHandler(bookingQueries),

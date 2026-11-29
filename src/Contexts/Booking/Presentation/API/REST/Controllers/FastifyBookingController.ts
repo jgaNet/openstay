@@ -10,6 +10,7 @@ import { ChangeBookingDatesCommandEvent } from '@Contexts/Booking/Application/Co
 import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandEvent';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
 import { GetBookingConditionsQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingConditions/GetBookingConditionsQueryHandler';
+import { GetDateChangePreviewQueryHandler } from '@Contexts/Booking/Application/Queries/GetDateChangePreview/GetDateChangePreviewQueryHandler';
 import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
 import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
 import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
@@ -62,9 +63,12 @@ export class FastifyBookingController {
     return reply.acceptCommand(CancelBookingCommandEvent.set({ bookingId: req.params.id, approvalId }));
   }
 
-  /** Accepted at once: the traveller who made the booking is checked by the domain, and the new stay is priced and given there. */
+  /**
+   * Accepted at once: the traveller who made the booking is checked by the domain, and the new stay is priced and given there. The
+   * body carries the person's approval when a channel requires one (ADR 100); the web sends none.
+   */
   async changeDates(
-    req: FastifyRequest<{ Params: { id: string }; Body: { checkIn: string; checkOut: string } }>,
+    req: FastifyRequest<{ Params: { id: string }; Body: { checkIn: string; checkOut: string; approvalId?: string } }>,
     reply: FastifyReply,
   ) {
     return reply.acceptCommand(
@@ -72,8 +76,32 @@ export class FastifyBookingController {
         bookingId: req.params.id,
         checkIn: req.body.checkIn,
         checkOut: req.body.checkOut,
+        approvalId: req.body.approvalId,
       }),
     );
+  }
+
+  /**
+   * The intention of a change of dates, for the traveller who made the booking (ADR 100): what the booking would become and the
+   * digest an approval binds to. A booking that is not theirs is a 404; what the change would refuse is a 400 under the rule's name.
+   */
+  async changeDatesPreview(
+    req: FastifyRequest<{ Params: { id: string }; Querystring: { checkIn: string; checkOut: string } }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetDateChangePreviewQueryHandler)
+      .handle(
+        { bookingId: req.params.id, checkIn: req.query.checkIn, checkOut: req.query.checkOut },
+        req.executionContext,
+      );
+    if (result.isFailure()) {
+      if (result.error.type === 'NotFound') return reply.code(404).send({ message: result.error.message });
+      return reply.code(400).send({ error: result.error.type, message: result.error.message });
+    }
+    return result.data;
   }
 
   /** The traveller who made the booking and its listing's host read it; to anyone else it is a 404. */

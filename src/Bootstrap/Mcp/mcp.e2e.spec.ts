@@ -864,6 +864,90 @@ describe('the MCP channel', () => {
     await close();
   });
 
+  it('moves a booking to other dates on the person’s approval alone, bound to the intention preview_date_change prepares (ADR 100)', async () => {
+    const traveller = await account(`mcp-dates-${Date.now()}@example.com`, ['traveller']);
+    const { client, close } = await mcp({
+      auth: { subjectId: traveller.id, role: 'USER' },
+      agent: { clientId: 'assistant-d', scopes: ['booking:read', 'booking:write'] },
+    });
+    const quoteId = (
+      await command(
+        'POST',
+        '/quotes',
+        { listingId, checkIn: '2027-11-02', checkOut: '2027-11-05', guests: 2 },
+        traveller.token,
+      )
+    ).result!.id;
+    const bookingId = (await command('POST', '/bookings', { quoteId }, traveller.token)).result!.id;
+
+    // The intention, as REST prepares it; the change without an approval is refused before anything is published.
+    const previewed = await client.callTool({
+      name: 'preview_date_change',
+      arguments: { bookingId, checkIn: '2027-11-02', checkOut: '2027-11-04' },
+    });
+    expect(previewed.isError).toBeFalsy();
+    const intention = structured(previewed) as {
+      digest: string;
+      total: number;
+      currentTotal: number;
+      difference: number;
+    };
+    expect(intention).toMatchObject({ total: 2 * 12000 + 1500, currentTotal: 3 * 12000 + 1500, difference: -12000 });
+    expect(intention).toEqual(
+      await (
+        await request(
+          'GET',
+          `/bookings/${bookingId}/change-dates/preview?checkIn=2027-11-02&checkOut=2027-11-04`,
+          undefined,
+          traveller.token,
+        )
+      ).json(),
+    );
+    expect(
+      refusal(
+        await client.callTool({
+          name: 'change_booking_dates',
+          arguments: { bookingId, checkIn: '2027-11-02', checkOut: '2027-11-04' },
+        }),
+      ),
+    ).toMatchObject({ error: 'ApprovalRequired' });
+
+    const approval = structured(
+      await client.callTool({
+        name: 'request_approval',
+        arguments: {
+          operation: 'ChangeBookingDates',
+          intentionId: bookingId,
+          digest: intention.digest,
+          expiresAt: new Date(Date.now() + 1800_000).toISOString(),
+        },
+      }),
+    ) as { id: string };
+    // Other dates than the ones the person will approve: a mismatch, by name.
+    await command('POST', `/accounts/me/approvals/${approval.id}/grant`, undefined, traveller.token);
+    expect(
+      refusal(
+        await client.callTool({
+          name: 'change_booking_dates',
+          arguments: { bookingId, checkIn: '2027-11-02', checkOut: '2027-11-03', approvalId: approval.id },
+        }),
+      ),
+    ).toMatchObject({ error: 'ApprovalMismatch' });
+    const changed = await client.callTool({
+      name: 'change_booking_dates',
+      arguments: { bookingId, checkIn: '2027-11-02', checkOut: '2027-11-04', approvalId: approval.id },
+    });
+    expect(changed.isError).toBeFalsy();
+    expect(structured(changed)).toMatchObject({
+      id: bookingId,
+      status: 'confirmed',
+      checkIn: '2027-11-02',
+      checkOut: '2027-11-04',
+      total: intention.total,
+    });
+    await close();
+  });
+
   it('offers the prompt that sequences the tools and decides nothing', async () => {
     const { client, close } = await mcp();
     expect((await client.listPrompts()).prompts.map(prompt => prompt.name)).toEqual(['find_best_value_accommodation']);
