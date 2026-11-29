@@ -1,0 +1,67 @@
+# The direct transfer is offered on a verified listing only, as the session of 29 November 2026 decided it: a
+# traveller reads the host's bank instructions and sends a proof of transfer only when the booking's listing was
+# verified by an administrator (ADR 73); otherwise the payment goes through the provider alone. Against the scam
+# of a false listing with an IBAN: the money a traveller moves outside the provider is never asked for by a host
+# nobody has checked.
+schemaVersion: 1
+feature: trusted-direct-transfer
+intent: >-
+  A traveller is offered the direct transfer to the host — the bank instructions, and the proof that holds the
+  lapse — only on a listing an administrator verified; on any other listing the payment goes through the provider
+  alone, and the refusal says so by name without saying why. The host reads on their bank details whether their
+  travellers are offered the direct transfer.
+done: false
+hotSpots:
+- question: What makes a host trusted enough to be paid by direct transfer?
+  decision: >-
+    The booking's listing is verified by an administrator (ADR 73), and nothing else: not the stays already paid
+    through the provider, not a professional declaration (ADR 80). A verification lost on a change of address
+    (ADR 73) closes the direct transfer again, with no fact of its own: the rule is read when the traveller asks.
+- question: Where is the rule decided?
+  decision: >-
+    In Payments, which owns the instructions and the proof (ADR 72, ADR 76): it asks Listings whether the booking's
+    listing is verified, through a port it owns (ListingVerification), a new contract on the relationship the map
+    already declares; the booking's listing is the one its payment keeps.
+- question: What does the traveller see instead of the instructions?
+  decision: >-
+    A refusal named DirectTransferNotOffered, for the instructions and for a proof alike, once the booking has
+    details to read and a payment due: the page says the direct transfer is not offered on this listing and the
+    payment goes through the provider; it does not say why, so that a new host is not named a suspect. No details,
+    a payment not due, a lapsed or cancelled booking stay a 404, as ADR 72 says.
+- question: Does the host see that the direct transfer is not offered on their listings?
+  decision: >-
+    Yes, on their bank details: the read says whether the direct transfer is offered to their travellers, which is
+    true when at least one of their listings is verified, and names the reason when it is not (no verified
+    listing); which listing is verified is read on the listing itself.
+- question: And the payment the host declares paid directly (ADR 40)?
+  decision: >-
+    Unchanged. No money of the traveller moves through the declaration; the risk is in the instructions a traveller
+    follows. Confirming a proof already sent stays as ADR 76 says.
+- question: Is any of this a rule for every feature?
+  decision: >-
+    No. That a refusal is named is ADR 53 already; the threshold of trust is this feature's, written in Payments
+    and in its own decision record when the code lands.
+contexts:
+- id: Payments
+  commands:
+  - name: SendTransferProof
+    actor: a signed-in account
+    route: POST /bookings/{id}/transfer-proof
+    aggregate: Payment
+    events:
+    - TransferProofSent
+  queries:
+  - name: GetPaymentInstructions
+    actor: a signed-in account
+    route: GET /bookings/{id}/payment-instructions
+  - name: GetBankDetails
+    actor: a signed-in account
+    route: GET /hosts/me/bank-details
+  events: []
+  policies: []
+links:
+- mechanism: owned-port
+  upstream: Listings
+  downstream: Payments
+  contracts:
+  - ListingVerification
