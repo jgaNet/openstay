@@ -245,7 +245,7 @@ window.OPENSTAY_EXAMPLES = (() => {
     houseRules: x.rules,
     organisationId: null,
     verified: x.r >= 4.8,
-    verifiedAt: null,
+    verifiedAt: x.r >= 4.8 ? '2026-06-01T00:00:00.000Z' : null,
     registrationNumber: null,
     rating: { cleanliness: x.r, accuracy: x.r, communication: x.r, overall: x.r, count: x.n },
     trader: null,
@@ -353,6 +353,10 @@ window.OPENSTAY_EXAMPLES = (() => {
           reply: r.reply ? { text: r.reply[lang()], createdAt: r.at + 'T12:00:00.000Z' } : null,
         })),
       };
+    if ((m = p.match(/^\/hosts\/([^/]+)\/rating$/))) {
+      const x = L.find(y => 'host-' + y.id === m[1]);
+      return x ? { status: 200, data: { overall: x.r, count: x.n } } : { status: 404, data: { message: 'no' } };
+    }
     return { status: 404, data: { message: 'no' } };
   }
   // The home page's list, in its own words.

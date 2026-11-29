@@ -508,3 +508,55 @@
 .stay-card .field input {
   min-width: 0;
 }
+/* The trust block: the signals, the rule, the report or the claim. */
+.trust-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+  display: grid;
+  gap: 8px;
+}
+.trust-list li {
+  padding-left: 26px;
+  position: relative;
+  line-height: 1.45;
+}
+.trust-list li::before {
+  content: '✓';
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-weight: 800;
+  color: var(--teal);
+}
+.trust-list li.no {
+  color: var(--muted);
+}
+.trust-list li.no::before {
+  content: '–';
+  color: var(--muted);
+}
+.trust-rule {
+  margin: 0 0 12px;
+}
+.report summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--teal-ink);
+}
+.report-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.report-form textarea,
+.report-form select,
+.report-form input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 500 1rem var(--body);
+  padding: 11px 12px;
+}

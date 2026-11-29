@@ -73,9 +73,83 @@
       ${l.amenities && l.amenities.length ? `<h3>${T.amenities}</h3><ul class="chips-list">${l.amenities.map(a => `<li>${esc(T.amenity[a] || a)}</li>`).join('')}</ul>` : ''}
       ${rules.length ? `<h3>${T.houseRules}</h3><ul class="facts-list">${rules.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
       ${l.touristTax ? `<p class="muted small">${T.touristTax.replace('{amount}', money(l.touristTax, l.currency))}</p>` : ''}
-      <section id="reviews"></section>`;
+      <section id="reviews"></section>
+      <section class="auth-card trust" id="trust"></section>`;
+    trust();
     reviews();
     if (F.checkIn.value && F.checkOut.value) price();
+  }
+
+  // ---- why one can book in confidence: the signals the API has, and what OpenStay never does -------------------
+  async function trust() {
+    const l = listing;
+    const box = document.getElementById('trust');
+    const host = await S.call('/hosts/' + encodeURIComponent(l.hostId) + '/rating');
+    const hostRating =
+      host.status === 200 && host.data && host.data.count
+        ? T.trust.hostRated
+            .replace('{rating}', host.data.overall.toLocaleString(T.locale, { maximumFractionDigits: 1 }))
+            .replace('{count}', host.data.count)
+        : T.trust.hostNew;
+    const items = [
+      { ok: true, text: T.trust.held },
+      { ok: true, text: T.trust.hidden },
+      {
+        ok: !!l.verified,
+        text: l.verified
+          ? T.trust.verified.replace('{when}', l.verifiedAt ? day(l.verifiedAt.slice(0, 10)) : '')
+          : T.trust.notVerified,
+      },
+      {
+        ok: !!(l.rating && l.rating.count),
+        text: l.rating && l.rating.count ? T.trust.reviewed.replace('{count}', l.rating.count) : T.trust.noReviews,
+      },
+      { ok: host.status === 200 && host.data && host.data.count > 0, text: hostRating },
+      {
+        ok: !!l.trader,
+        text: l.trader
+          ? T.trust.trader
+              .replace('{name}', esc(l.trader.legalName))
+              .replace('{number}', esc(l.trader.registrationNumber))
+          : T.trust.privateHost,
+      },
+      ...(l.registrationNumber
+        ? [{ ok: true, text: T.trust.registered.replace('{number}', esc(l.registrationNumber)) }]
+        : []),
+      { ok: true, text: T.trust.claim },
+    ];
+    box.innerHTML = `<h3>${T.trust.title}</h3>
+      <ul class="trust-list">${items.map(i => `<li class="${i.ok ? 'ok' : 'no'}">${i.text}</li>`).join('')}</ul>
+      <p class="alert notice trust-rule">${T.trust.never}</p>
+      <details class="report"><summary>${T.trust.report}</summary>
+        <form id="report" class="report-form">
+          <div class="field"><label for="report-reason">${T.trust.reason}</label>
+            <select id="report-reason" name="reason">${Object.entries(T.trust.reasons)
+              .map(([k, v]) => `<option value="${k}">${v}</option>`)
+              .join('')}</select></div>
+          <div class="field"><label for="report-details">${T.trust.details}</label><textarea id="report-details" name="details" rows="3" maxlength="1000"></textarea></div>
+          <button class="pill-btn" type="submit">${T.trust.send}</button>
+        </form></details>`;
+    document.getElementById('report').addEventListener('submit', e => {
+      e.preventDefault();
+      busy(e.target.querySelector('button'), async () => {
+        hide();
+        if (S.demo) return show('notice', T.trust.demoReport);
+        const auth = S.token.get();
+        if (!auth) {
+          const next = location.pathname + location.search + location.hash;
+          location.href = '../login/' + (S.keep ? S.keep + '&' : '?') + 'next=' + encodeURIComponent(next);
+          return;
+        }
+        const body = { reason: e.target.elements.reason.value };
+        const details = e.target.elements.details.value.trim();
+        if (details) body.details = details;
+        const made = await command('/listings/' + encodeURIComponent(id) + '/report', { body, auth });
+        if (!made) return;
+        show('ok', T.trust.reported);
+        e.target.closest('details').open = false;
+      });
+    });
   }
 
   async function reviews() {
