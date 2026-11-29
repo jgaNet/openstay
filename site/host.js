@@ -49,7 +49,7 @@
     const docs = kind => v.documents.find(d => d.kind === kind);
     const docLine = d =>
       d
-        ? `<span class="doc-ok">✓ ${esc(d.name)} · ${Math.round(d.size / 1024)} ko</span>`
+        ? `<span class="doc-ok">✓ ${esc(d.name)} · ${Math.max(1, Math.round(d.size / 1024))} ko</span>`
         : `<span class="muted">${T.notSent}</span>`;
     let head = '';
     if (v.status === 'verified')
