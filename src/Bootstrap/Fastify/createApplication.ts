@@ -20,6 +20,10 @@ import { AccountsAdministrators as RegulationsAccountsAdministrators } from '@Co
 import { regulationsRoutes } from '@Contexts/Regulations/Presentation/API/REST/Routes/regulations.routes';
 import { accountsWiring } from '@Contexts/Accounts/module.local';
 import { accountLinkRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/account-links.routes';
+import { agentAccessRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/agent-accesses.routes';
+import { IProviderGrants } from '@Contexts/Accounts/Application/Ports/IProviderGrants';
+import { Auth0ProviderGrants } from '@Contexts/Accounts/Infrastructure/Auth0ProviderGrants';
+import { NoProviderGrants } from '@Contexts/Accounts/Infrastructure/NoProviderGrants';
 import { IDelegatedTokens } from '@Contexts/Accounts/Application/Ports/IDelegatedTokens';
 import { JwksDelegatedTokens } from '@Contexts/Accounts/Infrastructure/JwksDelegatedTokens';
 import { NoDelegatedTokens } from '@Contexts/Accounts/Infrastructure/NoDelegatedTokens';
@@ -184,6 +188,8 @@ const NOTICE_DELIVERY_MS = 1_000;
  * the audience its tokens carry) are set (ADR 103): the tokens the tenant signs for that resource are verified by its keys,
  * the email they carry is read under `OPENSTAY_CLAIMS_NAMESPACE` (`https://openstay.app/` when not set), and the protected
  * resource metadata is served at its well-known paths. Without them, no such token proves anything, and nothing is published.
+ * When a person revokes an agent, the tenant is asked to forget the grant too, through the Management API application
+ * `AUTH0_MGMT_CLIENT_ID` / `AUTH0_MGMT_CLIENT_SECRET` name (ADR 104, best effort); without them, OpenStay's own fact alone refuses it.
  * A new context is wired here as those are: its module after the others, its routes as full paths from the root, as
  * Booking's and Listings' are (docs/adr/0016-listings-mounts-its-routes-from-the-root.md).
  */
@@ -214,6 +220,9 @@ export async function createApplication({
   mcpResource = process.env.MCP_RESOURCE || undefined,
   claimsNamespace = process.env.OPENSTAY_CLAIMS_NAMESPACE || undefined,
   delegatedTokens,
+  managementClientId = process.env.AUTH0_MGMT_CLIENT_ID || undefined,
+  managementClientSecret = process.env.AUTH0_MGMT_CLIENT_SECRET || undefined,
+  providerGrants,
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -241,6 +250,11 @@ export async function createApplication({
   claimsNamespace?: string;
   /** The verifier of the authorization server's tokens; a test gives one that knows its tokens, instead of the one over the tenant's keys. */
   delegatedTokens?: IDelegatedTokens;
+  /** The Management API application that deletes a person's grant to a client they revoked (ADR 104); none: nothing is asked. */
+  managementClientId?: string;
+  managementClientSecret?: string;
+  /** The provider's grants; a test gives one that records what it is asked, instead of the one over the tenant's Management API. */
+  providerGrants?: IProviderGrants;
 } = {}): Promise<FastifyApplication> {
   // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
@@ -268,6 +282,11 @@ export async function createApplication({
     (issuer && mcpResource
       ? JwksDelegatedTokens.remote(issuer, mcpResource, claimsNamespace)
       : new NoDelegatedTokens());
+  const grantsOfProvider =
+    providerGrants ??
+    (authorizationServerDomain && managementClientId && managementClientSecret
+      ? new Auth0ProviderGrants(authorizationServerDomain, managementClientId, managementClientSecret)
+      : new NoProviderGrants());
   // Accounts asks Listings which listings an organisation holds, over Listings' read model; Listings asks Accounts whether
   // the caller owns an organisation, over Accounts' read model. Each read model is stateless over the one database (ADR 26).
   const accounts = accountsWiring(
@@ -292,6 +311,7 @@ export async function createApplication({
     undefined,
     undefined,
     tokensOfProvider,
+    grantsOfProvider,
   );
   // Listings shows the discounts and the extra guest fee of a listing from Pricing's read model, which is stateless over the one database (ADR 45).
   const collaborators = new AccountsCollaborators(accounts.organisationQueries);
@@ -507,6 +527,7 @@ export async function createApplication({
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
     .registerRoutes('/', accountRoutes, { accountsModule: accounts.module, tokens: accounts.tokens })
     .registerRoutes('/', accountLinkRoutes, { accountsModule: accounts.module })
+    .registerRoutes('/', agentAccessRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', organisationRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', traderRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', listingRoutes, { listingsModule: listings.module })

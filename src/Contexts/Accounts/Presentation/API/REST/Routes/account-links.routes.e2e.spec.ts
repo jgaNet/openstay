@@ -2,8 +2,9 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * OpenStay as a resource server, over HTTP (ADR 103): a token the authorization server issued calls as the account its subject
- * is linked to, linked the first time it is seen on an email both sides verified; a subject nobody answers to stays anonymous
+ * OpenStay as a resource server, over HTTP (ADR 103): a token the authorization server issued names the account its subject
+ * is linked to, linked the first time it is seen on an email both sides verified (the API itself declines to serve an agent's
+ * token, by name, until phase 5: ADR 104, ADR 105; the MCP channel is where it acts); a subject nobody answers to stays anonymous
  * and learns why when it asks for the link itself; the account reads its links and removes one, after which the token proves
  * nothing; the resource metadata is served at its well-known paths and named on every 401. The authorization server is
  * stood in for: the tokens `delegated:<subject>:<email>[:unverified]` are the ones it "signed".
@@ -89,13 +90,14 @@ async function account(email: string, { verified = true } = {}): Promise<{ token
 }
 
 describe('Accounts as a resource server: POST /v1/accounts/links, GET /v1/accounts/me/links, DELETE /v1/accounts/me/links/{id}', () => {
-  it('a token of the authorization server calls as the account its subject is linked to, linked the first time it is seen', async () => {
+  it('a token of the authorization server names the account its subject is linked to, linked the first time it is seen', async () => {
     const ana = await account('links-ana@example.com');
     const delegated = 'delegated:auth0|ana:links-ana@example.com';
 
+    // Who the subject is does not depend on the channel: the link is made; the API then declines to serve the agent (ADR 104).
     const me = await request('GET', '/accounts/me', undefined, delegated);
-    expect(me.status).toBe(200);
-    expect(((await me.json()) as { id: string }).id).toBe(ana.id);
+    expect(me.status).toBe(403);
+    expect(await me.json()).toMatchObject({ error: 'DelegatedTokenNotAccepted' });
 
     const links = await request('GET', '/accounts/me/links', undefined, ana.token);
     expect(links.status).toBe(200);
@@ -105,7 +107,7 @@ describe('Accounts as a resource server: POST /v1/accounts/links, GET /v1/accoun
     expect(typeof listed[0].linkedAt).toBe('string');
 
     // Seen again: the same link, nothing linked twice.
-    expect((await request('GET', '/accounts/me', undefined, delegated)).status).toBe(200);
+    expect((await request('GET', '/accounts/me', undefined, delegated)).status).toBe(403);
     expect(
       ((await (await request('GET', '/accounts/me/links', undefined, ana.token)).json()) as unknown[]).length,
     ).toBe(1);
@@ -152,7 +154,7 @@ describe('Accounts as a resource server: POST /v1/accounts/links, GET /v1/accoun
   it('the account removes a link, once, and the token proves nothing from then on', async () => {
     const dan = await account('links-dan@example.com');
     const delegated = 'delegated:auth0|dan:links-dan@example.com';
-    expect((await request('GET', '/accounts/me', undefined, delegated)).status).toBe(200);
+    expect((await request('GET', '/accounts/me', undefined, delegated)).status).toBe(403);
     const [link] = (await (await request('GET', '/accounts/me/links', undefined, dan.token)).json()) as {
       id: string;
     }[];
@@ -166,7 +168,7 @@ describe('Accounts as a resource server: POST /v1/accounts/links, GET /v1/accoun
 
     // Not linked: the token names a subject nobody answers to, until the next first call links it again.
     const again = await request('GET', '/accounts/me', undefined, delegated);
-    expect(again.status).toBe(200);
+    expect(again.status).toBe(403);
     const relinked = (await (await request('GET', '/accounts/me/links', undefined, dan.token)).json()) as {
       id: string;
     }[];

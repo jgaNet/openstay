@@ -1,20 +1,6 @@
 import { FastifyInstance } from 'fastify';
 
-/**
- * The scopes an agent may be delegated (ADR 104), as the resource publishes them and the authorization server declares them
- * (deployments/auth0/configure-tenant.mjs carries the same list, with what each means to the person).
- */
-export const DELEGATION_SCOPES = [
-  'accommodation:read',
-  'accommodation:write',
-  'booking:read',
-  'booking:write',
-  'payment:read',
-  'payment:write',
-  'message:read',
-  'message:write',
-  'profile:read',
-] as const;
+import { DELEGATION_SCOPES } from '@Contexts/Accounts/Domain/AgentAccess/Scopes';
 
 /** What OpenStay says of itself as a resource server (ADR 103): which resource it is, and who issues its tokens. */
 export interface ProtectedResource {

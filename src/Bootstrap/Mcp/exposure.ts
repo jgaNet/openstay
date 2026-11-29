@@ -3,6 +3,8 @@ import { join } from 'node:path';
 
 import { load } from 'js-yaml';
 
+import { isDelegationScope } from '@Contexts/Accounts/Domain/AgentAccess/Scopes';
+
 /**
  * The exposure of an operation on the MCP channel (ADR 101): what the code cannot say about a tool — its public
  * name and description, whether it only reads, its risk level, whether it needs an approval (ADR 100), the caller
@@ -11,7 +13,8 @@ import { load } from 'js-yaml';
  *
  * `validateExposures()` holds the declared to the derived: every fragment names an operation the transport's table
  * knows; a tool name is used once; `read_only` is true of a query and false of a command; a command is at least L2;
- * L3 and L4 need an approval; the caller and the scopes agree. The transport refuses to start on a problem, and
+ * L3 and L4 need an approval; the caller and the scopes agree; every scope is one OpenStay publishes, a personal read (L1)
+ * names only `:read` scopes and a write (L2 and above) names a `:write` one (ADR 104). The transport refuses to start on a problem, and
  * `exposure.spec.ts` holds the fragments of this repository.
  */
 
@@ -136,6 +139,16 @@ export function validateExposures(exposures: Exposure[], operations: ExposedOper
       problems.push(`${where}: the handler needs a signed-in caller; the fragment says anyone`);
     if (exposure.execution.idempotent && !operation.idempotent)
       problems.push(`${where}: the command takes no idempotency key, so it is not idempotent`);
+    for (const scope of exposure.security.scopes)
+      if (!isDelegationScope(scope)) problems.push(`${where}: ${scope} is not a scope OpenStay publishes (ADR 104)`);
+    if (exposure.mcp.risk === 'L1' && exposure.security.scopes.some(scope => !scope.endsWith(':read')))
+      problems.push(`${where}: a personal read (L1) needs a :read scope and no other`);
+    if (
+      exposure.security.caller === 'signed-in' &&
+      exposure.mcp.risk !== 'L1' &&
+      !exposure.security.scopes.some(scope => scope.endsWith(':write'))
+    )
+      problems.push(`${where}: a write (${exposure.mcp.risk}) needs a :write scope`);
   }
   return problems;
 }

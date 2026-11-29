@@ -44,6 +44,14 @@ reads and removes its links (`GET`, `DELETE /v1/accounts/me/links`). The protect
 `/.well-known/oauth-protected-resource`, and every 401 names it. The tenant is made by
 [`deployments/auth0`](deployments/auth0/README.md); without the two variables, no such token proves anything.
 
+An agent acts under a delegation the person reads and revokes (ADR 104): the first call of a (account, client) pair makes
+it, every call is held at the transport to the scopes the tool's fragment names (`InsufficientScope`, naming the scope
+wanted) and noted on it, and the account reads its agents and revokes one (`GET /v1/accounts/me/agents`,
+`POST /v1/accounts/me/agents/{id}/revoke`): every call of the pair is then refused by name (`AccessRevoked`), however valid
+the token, and the tenant is asked to forget the grant through the Management API application `AUTH0_MGMT_CLIENT_ID` /
+`AUTH0_MGMT_CLIENT_SECRET` name, best effort. The API itself is not served to agents yet (phase 5): a token of the
+authorization server on a `/v1` route is refused by name (`DelegatedTokenNotAccepted`).
+
 ## First steps
 
 ```bash

@@ -8,7 +8,9 @@ written here: the transport (`src/Bootstrap/Mcp`) reads it from the same modules
 check (`exposure.spec.ts`) refuses a fragment that contradicts it.
 
 An operation without a fragment is not a tool. A fragment names an operation the transport's table does not know,
-says `read_only: true` of a command, puts a command at L0 or L1, or an L3/L4 operation without an approval: refused.
+says `read_only: true` of a command, puts a command at L0 or L1, or an L3/L4 operation without an approval: refused. So
+is a scope OpenStay does not publish, a personal read (L1) with a scope that is not a `:read`, or a write (L2 and above)
+with no `:write` scope (ADR 104): the scopes a fragment names are what an agent's token is held to at the transport.
 
 These fragments live here and not under `api/` because `api/` is the composed HTTP API of clean-ddd's ADR 45, whose
 check reads only `<n>-<name>.yaml` fragments of its own format; the two merge the day that format carries a block

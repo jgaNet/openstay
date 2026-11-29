@@ -7,16 +7,26 @@ import { ITokens } from '@Contexts/Accounts/Application/Ports/ITokens';
 import { IDelegatedTokens } from '@Contexts/Accounts/Application/Ports/IDelegatedTokens';
 import { IAccountQueries } from '@Contexts/Accounts/Domain/Account/Ports/IAccountQueries';
 import { IAccountLinkQueries } from '@Contexts/Accounts/Domain/AccountLink/Ports/IAccountLinkQueries';
+import { IAgentAccessQueries } from '@Contexts/Accounts/Domain/AgentAccess/Ports/IAgentAccessQueries';
+import { AccessRevoked } from '@Contexts/Accounts/Domain/AgentAccess/AgentAccessExceptions';
 import { LinkSubjectCommandEvent } from '@Contexts/Accounts/Application/Commands/LinkSubject/LinkSubjectCommandEvent';
 import { LinkedSubject } from '@Contexts/Accounts/Application/Commands/LinkSubject/LinkSubjectCommandHandler';
 
 /** What the transport lends the authentication: a way to run a command, as a route would, before anyone is signed in. */
 export type RunCommand = (command: CommandEvent<unknown>) => Promise<IResult<unknown> | undefined>;
 
-/** The tokens the authorization server issues, and the links that say whose they are (ADR 103); absent, none is accepted. */
+/** A caller the authentication refuses outright, by name, before any route runs: the status the refusal has, and the rule. */
+export interface AuthenticationRefusal {
+  status: number;
+  error: string;
+  message: string;
+}
+
+/** The tokens the authorization server issues, whose they are (ADR 103), and which clients the person still lets act (ADR 104). */
 export interface DelegatedSignIn {
   tokens: IDelegatedTokens;
   links: IAccountLinkQueries;
+  agents: IAgentAccessQueries;
 }
 
 /**
@@ -28,10 +38,11 @@ export interface DelegatedSignIn {
  * standing link says which account calls. A subject not linked yet is linked now, through the LinkSubject command the
  * transport runs for the authentication, as a client could itself; a subject nobody answers to stays anonymous, and the
  * refusal says why when the client asks for the link itself. An account that is suspended or closed leaves the caller
- * anonymous too, as its own tokens would.
+ * anonymous too, as its own tokens would. The caller is then the account, acting through the client the token names
+ * (`request.agent`, ADR 104): a client the account revoked is refused at once, by name, whatever the route (AccessRevoked).
  */
 export function bearerAuthenticator(tokens: ITokens, accounts: IAccountQueries, delegated?: DelegatedSignIn) {
-  return async (request: FastifyRequest, run?: RunCommand): Promise<void> => {
+  return async (request: FastifyRequest, run?: RunCommand): Promise<AuthenticationRefusal | void> => {
     const match = /^Bearer (\S+)$/.exec(request.headers.authorization ?? '');
     if (!match) return;
     const token = match[1];
@@ -45,7 +56,7 @@ export function bearerAuthenticator(tokens: ITokens, accounts: IAccountQueries, 
 
     if (!delegated) return;
     const subject = await delegated.tokens.verify(token);
-    if (!subject) return;
+    if (!subject?.clientId) return;
 
     let accountId = await delegated.links.findAccountOf(subject.issuer, subject.subject);
     if (!accountId && run) {
@@ -56,6 +67,12 @@ export function bearerAuthenticator(tokens: ITokens, accounts: IAccountQueries, 
 
     const account = await accounts.findAdministeredView(accountId);
     if (account?.status !== 'active') return;
+
+    if ((await delegated.agents.standing(accountId, subject.clientId)) === 'revoked') {
+      const refusal = new AccessRevoked();
+      return { status: 401, error: refusal.type, message: refusal.message };
+    }
     request.auth = { subjectId: accountId, role: Role.USER };
+    request.agent = { clientId: subject.clientId, scopes: subject.scopes };
   };
 }
