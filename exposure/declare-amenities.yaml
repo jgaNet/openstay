@@ -1,0 +1,14 @@
+operation: DeclareAmenities
+context: Listings
+mcp:
+  name: declare_amenities
+  description: >-
+    Declares what a listing of the host's offers: a list of amenities from OpenStay's fixed list (wifi, kitchen, parking, …); an unknown one is refused by name. Answers the listing afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

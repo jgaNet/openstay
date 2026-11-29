@@ -154,7 +154,10 @@ export function listingsWiring(
         event: SetListingCurrencyCommandEvent,
         handlers: [new SetListingCurrencyCommandHandler(listings, collaborators, commitments, clock)],
       },
-      { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings, collaborators)] },
+      {
+        event: ArchiveListingCommandEvent,
+        handlers: [new ArchiveListingCommandHandler(listings, collaborators, approvals, clock)],
+      },
       {
         event: MoveListingToOrganisationCommandEvent,
         handlers: [new MoveListingToOrganisationCommandHandler(listings, collaborators)],

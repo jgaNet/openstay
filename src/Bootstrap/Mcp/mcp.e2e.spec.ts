@@ -494,6 +494,100 @@ describe('the MCP channel', () => {
     await hostAgent.close();
   });
 
+  it('lets a host’s agent draft a listing, set its terms and prices, and read its listings and codes (the host’s journey)', async () => {
+    const host = await account(`mcp-journey-host-${Date.now()}@example.com`, ['host']);
+    const { client, close } = await mcp({
+      auth: { subjectId: host.id, role: 'USER' },
+      agent: { clientId: 'assistant-j', scopes: ['accommodation:read', 'accommodation:write'] },
+    });
+    const drafted = await client.callTool({
+      name: 'draft_listing',
+      arguments: {
+        title: 'A loft',
+        city: `Journey-${Date.now()}`,
+        capacity: 3,
+        nightlyPrice: 15000,
+        cleaningFee: 2500,
+        cancellationPolicy: 'moderate',
+        country: 'PT',
+      },
+    });
+    expect(drafted.isError).toBeFalsy();
+    const listing = structured(drafted) as { id: string; status: string; country: string; digest: string };
+    expect(listing).toMatchObject({ status: 'draft', country: 'PT', nightlyPrice: 15000 });
+
+    const limits = await client.callTool({
+      name: 'set_stay_limits',
+      arguments: { listingId: listing.id, minNights: 2, maxNights: 14 },
+    });
+    expect(structured(limits)).toMatchObject({ id: listing.id, minNights: 2, maxNights: 14 });
+    const amenities = await client.callTool({
+      name: 'declare_amenities',
+      arguments: { listingId: listing.id, amenities: ['wifi', 'kitchen'] },
+    });
+    expect(structured(amenities)).toMatchObject({ amenities: ['wifi', 'kitchen'] });
+    const rules = await client.callTool({
+      name: 'declare_house_rules',
+      arguments: {
+        listingId: listing.id,
+        pets: false,
+        smoking: false,
+        events: false,
+        checkInFrom: '15:00',
+        checkOutBefore: '11:00',
+      },
+    });
+    expect(structured(rules)).toMatchObject({ houseRules: { pets: false, checkInFrom: '15:00' } });
+    const mode = await client.callTool({
+      name: 'set_booking_mode',
+      arguments: { listingId: listing.id, mode: 'request' },
+    });
+    expect(structured(mode)).toMatchObject({ bookingMode: 'request' });
+    const unknownAmenity = await client.callTool({
+      name: 'declare_amenities',
+      arguments: { listingId: listing.id, amenities: ['jacuzzi-of-gold'] },
+    });
+    expect(refusal(unknownAmenity)).toMatchObject({ error: 'UnknownAmenity' });
+
+    const season = await client.callTool({
+      name: 'set_seasonal_price',
+      arguments: { listingId: listing.id, from: '2027-07-01', to: '2027-07-03', nightlyPrice: 20000 },
+    });
+    expect(season.isError).toBeFalsy();
+    const nights = await client.callTool({
+      name: 'get_nightly_prices',
+      arguments: { listingId: listing.id, from: '2027-07-01', to: '2027-07-04' },
+    });
+    expect(
+      (structured(nights).items as { date: string; nightlyPrice: number }[]).map(night => night.nightlyPrice),
+    ).toEqual([20000, 20000, 15000]);
+    const codes = await client.callTool({
+      name: 'create_promotion_code',
+      arguments: { listingId: listing.id, code: 'summer', percent: 10, uses: 3 },
+    });
+    expect((structured(codes).items as { code: string }[]).map(code => code.code)).toEqual(['SUMMER']);
+
+    const mine = await client.callTool({ name: 'get_my_listings', arguments: {} });
+    expect((structured(mine).items as { id: string }[]).map(each => each.id)).toContain(listing.id);
+    // The REST reads say the same (parity).
+    expect(
+      structured(await client.callTool({ name: 'get_promotion_codes', arguments: { listingId: listing.id } })).items,
+    ).toEqual(await (await request('GET', `/listings/${listing.id}/codes`, undefined, host.token)).json());
+    // Without the write scope, a term is refused before anything is published.
+    const reader = await mcp({
+      auth: { subjectId: host.id, role: 'USER' },
+      agent: { clientId: 'assistant-r2', scopes: ['accommodation:read'] },
+    });
+    expect(
+      refusal(await reader.client.callTool({ name: 'suspend_listing', arguments: { listingId: listing.id } })),
+    ).toMatchObject({
+      error: 'InsufficientScope',
+      scope: 'accommodation:write',
+    });
+    await reader.close();
+    await close();
+  });
+
   it('offers the prompt that sequences the tools and decides nothing', async () => {
     const { client, close } = await mcp();
     expect((await client.listPrompts()).prompts.map(prompt => prompt.name)).toEqual(['find_best_value_accommodation']);

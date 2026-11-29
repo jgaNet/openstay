@@ -67,6 +67,13 @@ listing its `digest` over its terms; the route takes the approval in an optional
 (`refund_booking`, L4) runs on a prepared intention: `GET /v1/bookings/{id}/refunds/preview?amount=` (`preview_refund`) says
 what is refundable now, what would remain and the `digest` the approval binds; a refund decided in between voids it.
 
+A host's assistant does over MCP what the host does over the API for a listing (ADR 101, one fragment per decision): drafting
+and describing it, its location, country, currency, languages and translations, its stay limits, registration number,
+booking window, arrival days, amenities, house rules, booking mode and tourist tax, moving it to an organisation,
+suspending it, and its prices (nightly, seasonal, discounts, extra guests, last minute, promotion codes), each answering the
+listing afterwards; archiving, like publishing, runs on the person's approval. The account's own operations (terms, trader
+information, organisations, email, two-factor, closing) stay on the web: no scope of ADR 104 lends them.
+
 ## First steps
 
 ```bash

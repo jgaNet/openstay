@@ -1,0 +1,14 @@
+operation: DeclareTouristTax
+context: Listings
+mcp:
+  name: declare_tourist_tax
+  description: >-
+    Declares the tourist tax a listing of the host's collects for its city, per guest and per night, in cents (perGuestPerNight); the city's own rule, when it has one, takes precedence. Answers the listing afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

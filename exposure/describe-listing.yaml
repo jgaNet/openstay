@@ -1,0 +1,14 @@
+operation: DescribeListing
+context: Listings
+mcp:
+  name: describe_listing
+  description: >-
+    Rewrites the description of a listing of the host's: title, city, capacity, nightlyPrice and cleaningFee in cents, cancellationPolicy (flexible, moderate or strict). Every field is sent, as the REST route takes them. Answers the listing afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

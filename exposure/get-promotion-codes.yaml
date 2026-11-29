@@ -1,0 +1,14 @@
+operation: GetPromotionCodes
+context: Pricing
+mcp:
+  name: get_promotion_codes
+  description: >-
+    The promotion codes of a listing of the host's, in the order they were created, each with the uses it has left.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:read]
+execution:
+  idempotent: true

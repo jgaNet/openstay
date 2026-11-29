@@ -1,5 +1,5 @@
-import { CommandEvent, IResult, Result } from '@Architecture/Domain';
-import { Application, awaitOperation, ExecutionContext, OperationStatus } from '@Architecture/Application';
+import { Result } from '@Architecture/Domain';
+import { awaitOperation, OperationStatus } from '@Architecture/Application';
 
 import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
@@ -53,7 +53,18 @@ import {
   GetTransparencyResSchema,
 } from '@Contexts/Sustainability/Presentation/API/REST/Routes/transparency.routes.schema';
 
-import { ExposedOperation } from './exposure';
+import {
+  answer,
+  APPROVED_ACTION_INPUT,
+  listed,
+  Operation,
+  PendingOperation,
+  str,
+  withLanguage,
+  type Answers,
+  type JsonSchema,
+} from './table';
+import { listingOperations } from './listingOperations';
 
 /**
  * The transport's table (ADR 99): the operations an MCP tool may stand for, each with the module that answers it,
@@ -67,47 +78,9 @@ import { ExposedOperation } from './exposure';
  * reader's language is a field, since a tool has no `Accept-Language` header. A result that is a list is answered
  * under `items`, because a tool's structured answer is an object.
  */
-export type JsonSchema = Record<string, unknown>;
+export { Operation, PendingOperation, JsonSchema } from './table';
 
-export interface Operation extends ExposedOperation {
-  input: JsonSchema;
-  /** The answer's schema, an object; absent where the route has none (the tool then answers unschematised JSON). */
-  output?: JsonSchema;
-  run(input: Record<string, unknown>, context: ExecutionContext, application: Application): Promise<IResult<unknown>>;
-  /** The command the operation publishes, for the transport to ask who may reach it; queries have none. */
-  command?(input: Record<string, unknown>): CommandEvent<unknown>;
-}
-
-type Answers = { 200?: JsonSchema } | JsonSchema;
-/** The route's 200 answer, as a tool's output schema: an object as it is, a list under `items`. */
-const answer = (schemas: Answers): JsonSchema => {
-  const ok = ((schemas as { 200?: JsonSchema })[200] ?? schemas) as JsonSchema;
-  return ok.type === 'array' ? { type: 'object', required: ['items'], properties: { items: ok } } : ok;
-};
-const listed = (data: unknown): unknown => (Array.isArray(data) ? { items: data } : data);
-const withLanguage = (schema: JsonSchema): JsonSchema => ({
-  ...schema,
-  properties: {
-    ...(schema.properties as Record<string, unknown>),
-    language: { type: 'string', description: 'The language the texts are wanted in (an Accept-Language value)' },
-  },
-});
-const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
-
-/** The input of an action on a thing that runs on an approval (ADR 100): the thing's id, and the approval's, as the route's optional body carries it. */
-const APPROVED_ACTION_INPUT = (idField: string, idDescription: string, what: string): JsonSchema => ({
-  type: 'object',
-  required: [idField],
-  properties: {
-    [idField]: { type: 'string', description: idDescription },
-    approvalId: {
-      type: 'string',
-      description: `The person’s approval of this ${what} (ADR 100), from request_approval once they granted it`,
-    },
-  },
-});
-
-export const operations: Operation[] = [
+const coreOperations: Operation[] = [
   {
     name: 'SearchListings',
     kind: 'query',
@@ -463,10 +436,5 @@ type QuoteStayPayload = {
   code?: string;
 };
 
-/** An operation still pending past the deadline: the tool answers its id, to be followed with `get_operation` later. */
-export class PendingOperation extends Error {
-  readonly type = 'OperationPending';
-  constructor(readonly operationId: string) {
-    super(`The operation ${operationId} has not ended yet; read it later by its id`);
-  }
-}
+/** The whole table: the operations of phases 1 to 3, and the host's journey (listings, prices). */
+export const operations: Operation[] = [...coreOperations, ...listingOperations];
