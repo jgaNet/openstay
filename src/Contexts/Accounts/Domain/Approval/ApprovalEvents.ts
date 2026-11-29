@@ -1,11 +1,12 @@
 import { DomainEvent } from '@Architecture/Domain';
 
-/** An approval was asked of the account for an operation on an intention, bound to it by a digest (ADR 100). */
+/** An approval was asked of the account for an operation on an intention, bound to it by a digest (ADR 100); `clientId` names the agent that asked, or null. */
 export class ApprovalRequestedEvent extends DomainEvent<{
   approvalId: string;
   accountId: string;
   operation: string;
   intentionId: string;
+  clientId: string | null;
   expiresAt: string;
 }> {}
 

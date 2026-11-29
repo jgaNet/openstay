@@ -29,9 +29,23 @@ describe('Approval', () => {
         accountId: accountId.value,
         operation: 'BookStay',
         intentionId: 'quote-1',
+        clientId: null,
         expiresAt: expiresAt.toISOString(),
       }),
     ]);
+    expect(approval.client).toBeNull();
+
+    // Asked by a client acting for the account (ADR 104): the approval keeps who asked, and says so.
+    const byAgent = Approval.request({
+      accountId,
+      ...intention,
+      client: { id: 'assistant-1', name: 'Claude' },
+      expiresAt,
+      at,
+    }).data!;
+    expect(byAgent.client).toEqual({ id: 'assistant-1', name: 'Claude' });
+    expect(byAgent.pullDomainEvents()[0]).toMatchObject({ payload: { clientId: 'assistant-1' } });
+    expect(Approval.fromSnapshot(byAgent.toSnapshot()).client).toEqual({ id: 'assistant-1', name: 'Claude' });
 
     const stale = Approval.request({ accountId, ...intention, expiresAt: at, at });
     expect(stale.isFailure() && stale.error.type).toBe('ApprovalExpired');
@@ -114,6 +128,8 @@ describe('Approval', () => {
       operation: 'BookStay',
       intentionId: 'quote-1',
       digest: 'abc123',
+      clientId: 'assistant-1',
+      clientName: null,
       requestedAt: at.toISOString(),
       expiresAt: expiresAt.toISOString(),
       grantedAt: later.toISOString(),

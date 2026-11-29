@@ -22,6 +22,7 @@ export class PostgresApprovalQueries implements IApprovalQueries {
         operation: snapshot.operation,
         intentionId: snapshot.intentionId,
         digest: snapshot.digest,
+        client: snapshot.clientId === null ? null : { id: snapshot.clientId, name: snapshot.clientName },
         requestedAt: snapshot.requestedAt,
         expiresAt: snapshot.expiresAt,
         grantedAt: snapshot.grantedAt,

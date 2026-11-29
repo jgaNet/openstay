@@ -17,6 +17,9 @@ export interface ApprovalSnapshot {
   operation: string;
   intentionId: string;
   digest: string;
+  /** The client that asked, acting for the account under a delegation (ADR 104), or null when the person asked themselves. */
+  clientId: string | null;
+  clientName: string | null;
   requestedAt: string;
   expiresAt: string;
   grantedAt: string | null;
@@ -36,6 +39,7 @@ export class Approval extends AggregateRoot {
   readonly #operation: string;
   readonly #intentionId: string;
   readonly #digest: string;
+  readonly #client: { id: string; name: string | null } | null;
   readonly #requestedAt: Date;
   readonly #expiresAt: Date;
   #grantedAt: Date | null;
@@ -47,6 +51,7 @@ export class Approval extends AggregateRoot {
     operation: string,
     intentionId: string,
     digest: string,
+    client: { id: string; name: string | null } | null,
     requestedAt: Date,
     expiresAt: Date,
     grantedAt: Date | null,
@@ -58,18 +63,23 @@ export class Approval extends AggregateRoot {
     this.#operation = operation;
     this.#intentionId = intentionId;
     this.#digest = digest;
+    this.#client = client;
     this.#requestedAt = requestedAt;
     this.#expiresAt = expiresAt;
     this.#grantedAt = grantedAt;
     this.#usedAt = usedAt;
   }
 
-  /** Asks the account for an approval; refused when the intention has expired already (ApprovalExpired). Records `ApprovalRequested`. */
+  /**
+   * Asks the account for an approval; refused when the intention has expired already (ApprovalExpired). The client that asks for
+   * the account, when one does (ADR 104), is kept, so that the person reads who asked. Records `ApprovalRequested`.
+   */
   static request({
     accountId,
     operation,
     intentionId,
     digest,
+    client = null,
     expiresAt,
     at,
   }: {
@@ -77,6 +87,7 @@ export class Approval extends AggregateRoot {
     operation: string;
     intentionId: string;
     digest: string;
+    client?: { id: string; name: string | null } | null;
     expiresAt: Date;
     at: Date;
   }): IResult<Approval> {
@@ -88,6 +99,7 @@ export class Approval extends AggregateRoot {
       operation,
       intentionId,
       digest,
+      client,
       at,
       expiresAt,
       null,
@@ -100,6 +112,7 @@ export class Approval extends AggregateRoot {
         accountId: accountId.value,
         operation,
         intentionId,
+        clientId: client?.id ?? null,
         expiresAt: expiresAt.toISOString(),
       }),
     );
@@ -125,6 +138,7 @@ export class Approval extends AggregateRoot {
       snapshot.operation,
       snapshot.intentionId,
       snapshot.digest,
+      snapshot.clientId === null ? null : { id: snapshot.clientId, name: snapshot.clientName },
       requestedAt,
       expiresAt,
       time('grantedAt'),
@@ -218,6 +232,11 @@ export class Approval extends AggregateRoot {
     return this.#expiresAt;
   }
 
+  /** The client that asked for the account, or null when the person asked themselves. */
+  get client(): { id: string; name: string | null } | null {
+    return this.#client;
+  }
+
   toSnapshot(): ApprovalSnapshot {
     return {
       id: this._id.value,
@@ -225,6 +244,8 @@ export class Approval extends AggregateRoot {
       operation: this.#operation,
       intentionId: this.#intentionId,
       digest: this.#digest,
+      clientId: this.#client?.id ?? null,
+      clientName: this.#client?.name ?? null,
       requestedAt: this.#requestedAt.toISOString(),
       expiresAt: this.#expiresAt.toISOString(),
       grantedAt: this.#grantedAt?.toISOString() ?? null,

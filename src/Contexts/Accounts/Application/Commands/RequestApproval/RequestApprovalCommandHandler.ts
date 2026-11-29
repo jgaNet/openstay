@@ -21,7 +21,8 @@ export type ApprovalPage = (approvalId: string) => string;
 
 /**
  * Asks the signed-in account for an approval (ADR 100): whoever prepares the intention asks (an agent, through the transport),
- * and the person grants on OpenStay's page, never here. The aggregate refuses an intention expired already. The result is
+ * and the person grants on OpenStay's page, never here; the client that asks for the account (ADR 104) is kept on the approval, so
+ * that the person reads who asked. The aggregate refuses an intention expired already. The result is
  * `{ id, approveUrl, expiresAt }`, which the asker hands the person.
  */
 export class RequestApprovalCommandHandler extends CommandHandler<RequestApprovalCommandEvent> {
@@ -45,6 +46,7 @@ export class RequestApprovalCommandHandler extends CommandHandler<RequestApprova
       operation: payload.operation,
       intentionId: payload.intentionId,
       digest: payload.digest,
+      client: context.auth.clientId ? { id: context.auth.clientId, name: context.auth.clientName ?? null } : null,
       expiresAt,
       at: this.clock(),
     });
