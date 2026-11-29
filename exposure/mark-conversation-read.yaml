@@ -1,0 +1,14 @@
+operation: MarkConversationRead
+context: Messaging
+mcp:
+  name: mark_conversation_read
+  description: >-
+    Marks every message of a conversation as read by the caller. Answers the conversation.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [message:write]
+execution:
+  idempotent: false

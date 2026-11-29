@@ -32,6 +32,7 @@ export const bookingRoutes = function (
 
   fastify.post(
     '/bookings/:id/accept',
+    // No body schema: the body is optional (the web sends none), and the controller checks its shape (ADR 100).
     { schema: { tags: ['bookings'], response: DecideBookingRequestResSchema } },
     controller.accept.bind(controller),
   );

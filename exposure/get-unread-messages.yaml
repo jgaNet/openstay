@@ -1,0 +1,14 @@
+operation: GetUnreadMessages
+context: Messaging
+mcp:
+  name: get_unread_messages
+  description: >-
+    How many messages the caller has not read, over every conversation they take part in.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [message:read]
+execution:
+  idempotent: true

@@ -159,3 +159,48 @@ describe('Accounts → Booking (Approvals: cancellation)', () => {
     expect((await read(second, traveller)).status).toBe('cancelled');
   });
 });
+
+describe('Accounts → Booking (Approvals: accepting a request)', () => {
+  it('accepts a request on the approval the request answered, by its id, once the host granted it; the traveller’s approval is not the host’s', async () => {
+    const host = await account('accept-approval-host-1@example.com', ['host']);
+    const traveller = await account('accept-approval-traveller-1@example.com', ['traveller']);
+    const listingId = await listing(host);
+    await command('PUT', `/listings/${listingId}/booking-mode`, { mode: 'request' }, host);
+    const quoteId = (
+      await command(
+        'POST',
+        '/quotes',
+        { listingId, checkIn: '2027-11-02', checkOut: '2027-11-05', guests: 2 },
+        traveller,
+      )
+    ).result!.id;
+    const bookingId = (await command('POST', '/bookings', { quoteId }, traveller)).result!.id;
+    expect((await read(bookingId, host)).status).toBe('requested');
+
+    const accept = (approvalId?: string) =>
+      command('POST', `/bookings/${bookingId}/accept`, approvalId ? { approvalId } : undefined, host);
+    const asked = async (token: string, digest: string) => {
+      const response = await request(
+        'POST',
+        '/accounts/me/approvals',
+        { operation: 'AcceptBookingRequest', intentionId: bookingId, digest, expiresAt: soon() },
+        token,
+      );
+      expect(response.status).toBe(201);
+      return ((await response.json()) as { id: string }).id;
+    };
+
+    // The traveller's digest is not the host's: an approval the traveller requested does not serve the host.
+    const travellers = await asked(traveller, (await read(bookingId, traveller)).digest);
+    await command('POST', `/accounts/me/approvals/${travellers}/grant`, undefined, traveller);
+    expect(await accept(travellers)).toMatchObject({ status: 'ERROR', error: 'ApprovalNotFound' });
+
+    const approvalId = await asked(host, (await read(bookingId, host)).digest);
+    expect(await accept(approvalId)).toMatchObject({ status: 'ERROR', error: 'ApprovalNotGranted' });
+    await command('POST', `/accounts/me/approvals/${approvalId}/grant`, undefined, host);
+    expect((await accept(approvalId)).status).toBe('SUCCESS');
+    expect((await read(bookingId, host)).status).toBe('confirmed');
+    expect((await approvalsOf(host)).find(view => view.id === approvalId)).toMatchObject({ status: 'used' });
+    expect((await request('POST', `/bookings/${bookingId}/accept`, { approvalId: 3 }, host)).status).toBe(400);
+  });
+});

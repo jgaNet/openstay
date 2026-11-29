@@ -1,0 +1,14 @@
+operation: StartConversation
+context: Messaging
+mcp:
+  name: start_conversation
+  description: >-
+    Starts a conversation about a listing (listingId), optionally about a booking (bookingId), with a first message (text, 1 to 2,000 characters). The host of the listing and the traveller read it. Answers the conversation.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [message:write]
+execution:
+  idempotent: false
