@@ -47,8 +47,15 @@ export class FastifyBookingController {
   }
 
   /** Accepted at once: the traveller who made the booking or the host of its listing is checked by the domain when the operation runs. */
-  async cancel(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    return reply.acceptCommand(CancelBookingCommandEvent.set({ bookingId: req.params.id }));
+  /**
+   * The body is optional: a channel that requires an approval sends `{ approvalId }` (ADR 100); the web sends none. Its shape is
+   * checked here, since a body schema would refuse the absence of one: anything but an object with a string is a 400.
+   */
+  async cancel(req: FastifyRequest<{ Params: { id: string }; Body?: unknown }>, reply: FastifyReply) {
+    const approvalId = optionalApprovalId(req.body);
+    if (approvalId === INVALID)
+      return reply.code(400).send({ message: 'The body, when sent, is { approvalId: string }' });
+    return reply.acceptCommand(CancelBookingCommandEvent.set({ bookingId: req.params.id, approvalId }));
   }
 
   /** Accepted at once: the traveller who made the booking is checked by the domain, and the new stay is priced and given there. */
@@ -117,4 +124,14 @@ export class FastifyBookingController {
     }
     return result.data;
   }
+}
+
+/** The shape of an optional `{ approvalId }` body (ADR 100): the id, undefined when no body or none was sent, INVALID otherwise. */
+const INVALID = Symbol('invalid body');
+function optionalApprovalId(body: unknown): string | undefined | typeof INVALID {
+  if (body === undefined || body === null || body === '') return undefined;
+  if (typeof body !== 'object') return INVALID;
+  const approvalId = (body as { approvalId?: unknown }).approvalId;
+  if (approvalId === undefined) return undefined;
+  return typeof approvalId === 'string' ? approvalId : INVALID;
 }

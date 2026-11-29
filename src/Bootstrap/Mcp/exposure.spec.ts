@@ -16,6 +16,7 @@ describe('the exposure fragments', () => {
   it('are the catalogue of phases 1 to 3: public reads, the quote, the approval and the booking that runs on it', () => {
     expect(exposures.map(exposure => exposure.mcp.name).sort()).toEqual([
       'calculate_total_price',
+      'cancel_booking',
       'check_availability',
       'confirm_booking',
       'create_booking_quote',
@@ -24,15 +25,21 @@ describe('the exposure fragments', () => {
       'get_exchange_rates',
       'get_host_rating',
       'get_platform_fees',
+      'publish_listing',
       'request_approval',
       'search_accommodations',
     ]);
-    // The one engaging operation runs on an approval (ADR 100); nothing else is above L2.
+    // Every engaging operation runs on an approval (ADR 100); nothing else is above L2.
     expect(
       exposures
         .filter(exposure => exposure.mcp.risk === 'L3' || exposure.mcp.risk === 'L4')
-        .map(exposure => [exposure.mcp.name, exposure.mcp.approval]),
-    ).toEqual([['confirm_booking', 'required']]);
+        .map(exposure => [exposure.mcp.name, exposure.mcp.approval])
+        .sort(),
+    ).toEqual([
+      ['cancel_booking', 'required'],
+      ['confirm_booking', 'required'],
+      ['publish_listing', 'required'],
+    ]);
   });
 
   const fragment = (overrides: Record<string, unknown> = {}) =>
@@ -92,9 +99,9 @@ describe('the exposure fragments', () => {
 
   it('refuse a fragment that contradicts the table', () => {
     const parsed = (overrides: Record<string, unknown>) => parseExposure(fragment(overrides), 'x.yaml');
-    expect(validateExposures([parsed({ operation: 'CancelBooking', context: 'Booking' })], operations)).toEqual([
-      expect.stringMatching(/no operation of that name/),
-    ]);
+    expect(validateExposures([parsed({ operation: 'DeclineBookingRequest', context: 'Booking' })], operations)).toEqual(
+      [expect.stringMatching(/no operation of that name/)],
+    );
     expect(
       validateExposures(
         [

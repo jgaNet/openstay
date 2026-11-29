@@ -60,6 +60,10 @@ export interface BookingView {
   contact?: { email: string };
   /** Read by one booking (GET): what the booking's payment is, or null for a booking Payments owes nothing for (ADR 32). */
   payment?: PaymentStatusView | null;
+  /** Read by one booking (GET): what cancelling it now would refund the traveller, for the reader as the party cancelling (ADR 100). */
+  cancellationNow?: { by: 'traveller' | 'host'; refundable: number };
+  /** Read by one booking (GET): what binds an approval of its cancellation by this reader (ADR 100). */
+  digest?: string;
 }
 
 /** One change of a booking's state as its history shows it: where it became, who made it (null for nobody), and when. */

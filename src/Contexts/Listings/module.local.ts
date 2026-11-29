@@ -22,6 +22,7 @@ import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Command
 import { DraftListingCommandHandler } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandHandler';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
 import { ITermsAcceptances } from '@Contexts/Listings/Application/Ports/ITermsAcceptances';
+import { IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
 import { PublishListingCommandHandler } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandHandler';
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
 import { SetBookingModeCommandHandler } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandHandler';
@@ -93,6 +94,7 @@ export function listingsWiring(
   cityTouristTaxes: ICityTouristTaxes,
   commitments: IListingCommitments,
   termsAcceptances: ITermsAcceptances,
+  approvals: IApprovals,
 ): { module: Module; listingQueries: IListingQueries } {
   const listings = new PostgresListings(database);
   const listingQueries = new PostgresListingQueries(database);
@@ -107,7 +109,14 @@ export function listingsWiring(
       {
         event: PublishListingCommandEvent,
         handlers: [
-          new PublishListingCommandHandler(listings, collaborators, cityRegistrations, clock, termsAcceptances),
+          new PublishListingCommandHandler(
+            listings,
+            collaborators,
+            cityRegistrations,
+            clock,
+            termsAcceptances,
+            approvals,
+          ),
         ],
       },
       { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings, collaborators)] },

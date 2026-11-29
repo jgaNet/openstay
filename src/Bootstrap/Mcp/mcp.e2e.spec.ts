@@ -409,6 +409,91 @@ describe('the MCP channel', () => {
     await close();
   });
 
+  it('cancels a booking and publishes a listing on the person’s approval alone, bound to the thing as it is (ADR 100)', async () => {
+    const traveller = await account(`mcp-cancel-${Date.now()}@example.com`, ['traveller']);
+    const agent = await mcp({
+      auth: { subjectId: traveller.id, role: 'USER' },
+      agent: { clientId: 'assistant-c', scopes: ['booking:write'] },
+    });
+    const quoteId = (
+      await command(
+        'POST',
+        '/quotes',
+        { listingId, checkIn: '2027-08-01', checkOut: '2027-08-04', guests: 2 },
+        traveller.token,
+      )
+    ).result!.id;
+    const bookingId = (await command('POST', '/bookings', { quoteId }, traveller.token)).result!.id;
+
+    const read = (await (await request('GET', `/bookings/${bookingId}`, undefined, traveller.token)).json()) as {
+      digest: string;
+      cancellationNow: { refundable: number };
+    };
+    expect(refusal(await agent.client.callTool({ name: 'cancel_booking', arguments: { bookingId } }))).toMatchObject({
+      error: 'ApprovalRequired',
+    });
+    const approval = structured(
+      await agent.client.callTool({
+        name: 'request_approval',
+        arguments: {
+          operation: 'CancelBooking',
+          intentionId: bookingId,
+          digest: read.digest,
+          expiresAt: new Date(Date.now() + 1800_000).toISOString(),
+        },
+      }),
+    ) as { id: string };
+    await command('POST', `/accounts/me/approvals/${approval.id}/grant`, undefined, traveller.token);
+    const cancelled = await agent.client.callTool({
+      name: 'cancel_booking',
+      arguments: { bookingId, approvalId: approval.id },
+    });
+    expect(cancelled.isError).toBeFalsy();
+    expect(structured(cancelled)).toMatchObject({
+      id: bookingId,
+      status: 'cancelled',
+      cancellation: { by: 'traveller', refundable: read.cancellationNow.refundable },
+    });
+    await agent.close();
+
+    // The host's agent publishes a draft on the host's approval, bound to the listing's terms.
+    const hostAgent = await mcp({
+      auth: { subjectId: hostId, role: 'USER' },
+      agent: { clientId: 'assistant-h', scopes: ['accommodation:write', 'booking:write'] },
+    });
+    const draftId = (
+      await command(
+        'POST',
+        '/listings',
+        { title: 'A draft', city, capacity: 2, nightlyPrice: 9000, cleaningFee: 500, cancellationPolicy: 'flexible' },
+        hostToken,
+      )
+    ).result!.id;
+    const draft = structured(
+      await hostAgent.client.callTool({ name: 'get_accommodation_details', arguments: { listingId: draftId } }),
+    ) as { digest: string; status: string };
+    expect(draft.status).toBe('draft');
+    const publication = structured(
+      await hostAgent.client.callTool({
+        name: 'request_approval',
+        arguments: {
+          operation: 'PublishListing',
+          intentionId: draftId,
+          digest: draft.digest,
+          expiresAt: new Date(Date.now() + 1800_000).toISOString(),
+        },
+      }),
+    ) as { id: string };
+    await command('POST', `/accounts/me/approvals/${publication.id}/grant`, undefined, hostToken);
+    const published = await hostAgent.client.callTool({
+      name: 'publish_listing',
+      arguments: { listingId: draftId, approvalId: publication.id },
+    });
+    expect(published.isError).toBeFalsy();
+    expect(structured(published)).toMatchObject({ id: draftId, status: 'published' });
+    await hostAgent.close();
+  });
+
   it('offers the prompt that sequences the tools and decides nothing', async () => {
     const { client, close } = await mcp();
     expect((await client.listPrompts()).prompts.map(prompt => prompt.name)).toEqual(['find_best_value_accommodation']);

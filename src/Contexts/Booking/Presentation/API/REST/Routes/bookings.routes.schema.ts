@@ -314,8 +314,33 @@ export const GetBookingConditionsResSchema = {
 } as const;
 
 export const GetBookingResSchema = {
-  // A booking as its traveller or host reads it: the version of the terms it was made under, or null (request 98).
-  200: { ...BookingSchema, properties: { ...BookingSchema.properties, termsVersion: { type: ['string', 'null'] } } },
+  // A booking as its traveller or host reads it: the version of the terms it was made under, or null (request 98); what
+  // cancelling it now would refund for the reader, and the digest an approval of that cancellation binds (ADR 100).
+  200: {
+    ...BookingSchema,
+    required: [...BookingSchema.required, 'cancellationNow', 'digest'],
+    properties: {
+      ...BookingSchema.properties,
+      termsVersion: { type: ['string', 'null'] },
+      cancellationNow: {
+        type: 'object',
+        required: ['by', 'refundable'],
+        properties: {
+          by: {
+            type: 'string',
+            enum: ['traveller', 'host'],
+            description: 'The reader, as the party that would cancel',
+          },
+          refundable: { type: 'number', description: 'What cancelling now would refund the traveller, in cents' },
+        },
+      },
+      digest: {
+        type: 'string',
+        description:
+          'What binds an approval of this cancellation by the reader (ADR 100): a SHA-256 of the booking and cancellationNow',
+      },
+    },
+  },
   401: RefusedSchema,
   403: RefusedSchema,
   404: { ...RefusedSchema, description: 'No booking the caller may read has that id' },
