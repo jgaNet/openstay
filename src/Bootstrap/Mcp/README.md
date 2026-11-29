@@ -59,6 +59,11 @@ the same at every start.
   of a booking read with its digest (`get_booking_payment`), `declare_paid_directly` and `confirm_transfer` on an approval bound
   to it, the payout account and schedule, the reads of payouts, earnings, statement, tourist tax and bank details; the reviews
   and claims a host answers; the reads of the account. Setting the bank details stays on the web.
+- **The traveller's journey** ([`travellerOperations.ts`](travellerOperations.ts)): the nights held while deciding and released,
+  the traveller's holds, quotes, bookings, favourites and receipts, the instructions of a direct transfer, the review of a stay and
+  the claim opened on one, each answering what the traveller reads afterwards; the rules a review follows are anyone's. Paying
+  stays with the person at the provider's page or their bank (ADR 104: an agent does not pay), and changing a booking's dates waits
+  for a prepared intention of its own.
 - **Logs**: every call is logged with its trace, tool, caller, client, outcome and duration; never its arguments, never a
   token. Standard output is the protocol's, so the STDIO entry logs on standard error (`StderrLogger`).
 

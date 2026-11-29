@@ -763,6 +763,107 @@ describe('the MCP channel', () => {
     await close();
   });
 
+  it('lets a traveller’s agent hold nights, keep favourites, read its quotes, bookings and receipts, and the rules a review follows (the traveller’s journey)', async () => {
+    const traveller = await account(`mcp-journey-${Date.now()}@example.com`, ['traveller']);
+    const { client, close } = await mcp({
+      auth: { subjectId: traveller.id, role: 'USER' },
+      agent: {
+        clientId: 'assistant-t',
+        scopes: ['accommodation:read', 'accommodation:write', 'booking:read', 'booking:write', 'payment:read'],
+      },
+    });
+    const rest = async (path: string) => (await request('GET', path, undefined, traveller.token)).json();
+
+    // The rules a review follows are anyone's.
+    const anonymous = await mcp();
+    expect(structured(await anonymous.client.callTool({ name: 'get_review_rules', arguments: {} }))).toEqual(
+      await (await request('GET', '/review-rules')).json(),
+    );
+    await anonymous.close();
+
+    // Favourites: marked, read as REST reads them, removed.
+    const marked = await client.callTool({ name: 'favourite_listing', arguments: { listingId } });
+    expect(marked.isError).toBeFalsy();
+    expect((structured(marked).items as { id: string }[]).map(each => each.id)).toEqual([listingId]);
+    expect(structured(await client.callTool({ name: 'get_my_favourites', arguments: {} }))).toEqual({
+      items: await rest('/favourites'),
+    });
+    expect(structured(await client.callTool({ name: 'unfavourite_listing', arguments: { listingId } }))).toEqual({
+      items: [],
+    });
+
+    // Nights held while deciding, read as REST reads them, released.
+    const held = await client.callTool({
+      name: 'hold_nights',
+      arguments: { listingId, checkIn: '2027-05-01', checkOut: '2027-05-03', guests: 2 },
+    });
+    expect(held.isError).toBeFalsy();
+    const holds = structured(held).items as { id: string; listingId: string; expiresAt: string }[];
+    expect(holds).toHaveLength(1);
+    expect(holds[0]).toMatchObject({ listingId, checkIn: '2027-05-01', checkOut: '2027-05-03', guests: 2 });
+    expect(structured(await client.callTool({ name: 'get_my_holds', arguments: {} }))).toEqual({
+      items: await rest('/holds/mine'),
+    });
+    expect(structured(await client.callTool({ name: 'release_hold', arguments: { holdId: holds[0].id } }))).toEqual({
+      items: [],
+    });
+
+    // The quotes, one of them by its id, the bookings and the receipts, as REST answers them.
+    const quote = structured(
+      await client.callTool({
+        name: 'create_booking_quote',
+        arguments: { listingId, checkIn: '2027-05-10', checkOut: '2027-05-12', guests: 2 },
+      }),
+    ) as { id: string };
+    const quotes = structured(await client.callTool({ name: 'get_my_quotes', arguments: {} })).items as {
+      id: string;
+      valid: boolean;
+    }[];
+    expect(quotes.map(each => [each.id, each.valid])).toEqual([[quote.id, true]]);
+    expect(structured(await client.callTool({ name: 'get_quote', arguments: { quoteId: quote.id } }))).toEqual(
+      await rest(`/quotes/${quote.id}`),
+    );
+    expect(structured(await client.callTool({ name: 'get_my_bookings', arguments: {} }))).toEqual({
+      items: await rest('/bookings/mine'),
+    });
+    expect(structured(await client.callTool({ name: 'get_my_receipts', arguments: {} }))).toEqual({ items: [] });
+
+    // What is not theirs is refused by name, as REST refuses it: instructions, a claim, a review of a booking they have no stay in.
+    const nobody = '00000000-0000-4000-8000-000000000000';
+    expect(
+      refusal(await client.callTool({ name: 'get_payment_instructions', arguments: { bookingId: nobody } })),
+    ).toMatchObject({ error: 'NotFound', status: 404 });
+    expect(
+      refusal(
+        await client.callTool({
+          name: 'open_claim',
+          arguments: { bookingId: nobody, amount: 5000, description: 'The heating never worked during the stay.' },
+        }),
+      ),
+    ).toMatchObject({ error: 'NotFound' });
+    expect(
+      refusal(
+        await client.callTool({
+          name: 'review_stay',
+          arguments: {
+            bookingId: nobody,
+            cleanliness: 5,
+            accuracy: 4,
+            communication: 5,
+            comment: 'A quiet place, exactly as described in the listing.',
+          },
+        }),
+      ),
+    ).toMatchObject({ error: 'NotFound' });
+    // Paying is not the agent's: no tool pays, and a message scope it was not given is refused before anything runs.
+    expect((await client.listTools()).tools.map(tool => tool.name)).not.toContain('pay_booking');
+    expect(refusal(await client.callTool({ name: 'get_my_conversations', arguments: {} }))).toMatchObject({
+      error: 'InsufficientScope',
+      scope: 'message:read',
+    });
+    await close();
+  });
+
   it('offers the prompt that sequences the tools and decides nothing', async () => {
     const { client, close } = await mcp();
     expect((await client.listPrompts()).prompts.map(prompt => prompt.name)).toEqual(['find_best_value_accommodation']);

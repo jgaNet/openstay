@@ -1,0 +1,14 @@
+operation: UnfavouriteListing
+context: Listings
+mcp:
+  name: unfavourite_listing
+  description: >-
+    Removes a listing from the signed-in traveller's favourites, by its id. One that is not a favourite changes nothing. Answers the traveller's favourites as they stand.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

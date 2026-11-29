@@ -1,0 +1,14 @@
+operation: HoldNights
+context: Booking
+mcp:
+  name: hold_nights
+  description: >-
+    Holds the nights of a stay for the signed-in traveller while they decide: the listing's id, checkIn and checkOut (YYYY-MM-DD), the guests. Nothing is booked and nothing is owed; the hold expires on its own (expiresAt), and a traveller runs at most three at once. A stay the listing does not take, nights already held or booked, or a fourth hold is refused by the rule's name. Answers the traveller's holds as they stand.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

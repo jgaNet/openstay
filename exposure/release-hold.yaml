@@ -1,0 +1,14 @@
+operation: ReleaseHold
+context: Booking
+mcp:
+  name: release_hold
+  description: >-
+    Releases a hold the signed-in traveller runs, by its id, freeing its nights before it expires. A hold of someone else or one already released is refused by the rule's name. Answers the traveller's holds as they stand.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

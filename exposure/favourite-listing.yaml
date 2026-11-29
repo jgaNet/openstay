@@ -1,0 +1,14 @@
+operation: FavouriteListing
+context: Listings
+mcp:
+  name: favourite_listing
+  description: >-
+    Marks a listing as a favourite of the signed-in traveller, by its id. A listing that does not exist is refused by name; one already a favourite stays one, and nothing changes. Answers the traveller's favourites as they stand.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false
