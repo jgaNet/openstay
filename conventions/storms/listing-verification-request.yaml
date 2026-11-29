@@ -2,7 +2,9 @@
 # session of 29 November 2026 decided it. The verification itself is ADR 73's (an administrator, a note, a change
 # of address undoes it); this storm gives it a request: the documents the host sends, the queue an administrator
 # reads, the refusal with its reason, and the documents discarded at the decision. It is what makes the direct
-# transfer reachable (trusted-direct-transfer: a verified listing only) for an honest host.
+# transfer reachable (trusted-direct-transfer: a verified listing only) for an honest host. Decided in
+# docs/adr/0106-a-sensitive-document-is-kept-no-longer-than-the-decision-it-serves.md: what a sensitive file is, and that it is kept
+# no longer than the decision it serves.
 schemaVersion: 1
 feature: listing-verification-request
 intent: >-
@@ -10,7 +12,7 @@ intent: >-
   verification; an administrator reads the queue and the documents, verifies the listing with a note or refuses
   the request with a reason the host reads; the documents are discarded at the decision, whichever it is, and the
   host reads the state of their request on the listing.
-done: false
+done: true
 hotSpots:
 - question: Which documents does the host send?
   decision: >-

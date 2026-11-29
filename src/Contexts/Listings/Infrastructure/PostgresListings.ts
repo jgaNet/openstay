@@ -24,7 +24,10 @@ import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/ILis
  * - the registration number (feature 79): a listing made before it has none, `NULL`, until its host sets one;
  * - the country (feature 84): a listing made before it is in France, `FR`, until its host sets another;
  * - the languages (feature 85): a listing made before them is written in English, `en`, its own description is empty, and it
- *   has no translation; the translations of a listing are in their own table, one row per language, replaced when it is saved.
+ *   has no translation; the translations of a listing are in their own table, one row per language, replaced when it is saved;
+ * - the verification request (feature 106): a listing made before it has no request, no refusal and no document, `NULL` and none;
+ *   the documents of a listing are in their own table, one row per document, replaced when it is saved, their bytes apart in
+ *   `listing_verification_document_files` (PostgresVerificationDocumentFiles), under the document's id.
  */
 export const LISTINGS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS listings (
@@ -90,6 +93,9 @@ export const LISTINGS_SCHEMA = `
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS default_language TEXT NOT NULL DEFAULT 'en';
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS verification_requested_at TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS verification_refusal_reason TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS verification_refused_at TEXT;
   UPDATE listings SET suspended_by = 'host' WHERE status = 'suspended' AND suspended_by IS NULL;
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, seq);
   CREATE TABLE IF NOT EXISTS listing_seasonal_prices (
@@ -105,6 +111,17 @@ export const LISTINGS_SCHEMA = `
     description TEXT NOT NULL,
     PRIMARY KEY (listing_id, language)
   );
+  CREATE TABLE IF NOT EXISTS listing_verification_documents (
+    seq SERIAL PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    listing_id TEXT NOT NULL REFERENCES listings (id),
+    kind TEXT NOT NULL,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    sent_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS listing_verification_documents_by_listing ON listing_verification_documents (listing_id, seq);
 `;
 
 type Row = {
@@ -142,10 +159,23 @@ type Row = {
   default_language: string;
   currency: string;
   description: string;
+  verification_requested_at: string | null;
+  verification_refusal_reason: string | null;
+  verification_refused_at: string | null;
   version: number;
 };
 
 type TranslationRow = { listing_id: string; language: string; title: string; description: string };
+
+type DocumentRow = {
+  listing_id: string;
+  id: string;
+  kind: string;
+  name: string;
+  type: string;
+  size: number;
+  sent_at: string;
+};
 
 /**
  * The listings in the database. The version is the optimistic-concurrency check (ADR 8): a listing read at
@@ -161,13 +191,29 @@ export class PostgresListings implements IListingRepository {
     const row = await this.database.get<Row>('SELECT * FROM listings WHERE id = ?', id);
     if (!row) return null;
     const translations = await this.translationsOf([row.id]);
-    return Listing.fromSnapshot(toSnapshot(row, translations.get(row.id) ?? []));
+    const documents = await this.documentsOf([row.id]);
+    return Listing.fromSnapshot(toSnapshot(row, translations.get(row.id) ?? [], documents.get(row.id) ?? []));
   }
 
   async findByHost(hostId: string): Promise<Listing[]> {
     const rows = await this.database.all<Row>('SELECT * FROM listings WHERE host_id = ? ORDER BY seq', hostId);
     const translations = await this.translationsOf(rows.map(row => row.id));
-    return rows.map(row => Listing.fromSnapshot(toSnapshot(row, translations.get(row.id) ?? [])));
+    const documents = await this.documentsOf(rows.map(row => row.id));
+    return rows.map(row =>
+      Listing.fromSnapshot(toSnapshot(row, translations.get(row.id) ?? [], documents.get(row.id) ?? [])),
+    );
+  }
+
+  /** The verification documents of the listings given, by listing, in the order sent: one query for all of them. */
+  private async documentsOf(ids: string[]): Promise<Map<string, DocumentRow[]>> {
+    const byListing = new Map<string, DocumentRow[]>();
+    if (ids.length === 0) return byListing;
+    const rows = await this.database.all<DocumentRow>(
+      'SELECT listing_id, id, kind, name, type, size, sent_at FROM listing_verification_documents WHERE listing_id IN (SELECT value FROM json_array_elements_text(?::json)) ORDER BY seq',
+      JSON.stringify(ids),
+    );
+    for (const row of rows) byListing.set(row.listing_id, [...(byListing.get(row.listing_id) ?? []), row]);
+    return byListing;
   }
 
   /** The translations of the listings given, by listing: one query for all of them. */
@@ -187,7 +233,7 @@ export class PostgresListings implements IListingRepository {
 
     if (listing.version === 0) {
       await this.database.run(
-        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, suspended_by, verified_at, registration_number, country, default_language, description, currency, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, suspended_by, verified_at, registration_number, country, default_language, description, currency, verification_requested_at, verification_refusal_reason, verification_refused_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         s.id,
         s.hostId,
         s.title,
@@ -217,14 +263,18 @@ export class PostgresListings implements IListingRepository {
         s.defaultLanguage,
         s.description,
         s.currency,
+        s.verificationRequestedAt,
+        s.verificationRefusal?.reason ?? null,
+        s.verificationRefusal?.at ?? null,
         1,
       );
       await this.saveTranslations(s.id, s.translations);
+      await this.saveVerificationDocuments(s.id, s.verificationDocuments);
       return Result.ok();
     }
 
     const changes = await this.database.run(
-      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, suspended_by = ?, verified_at = ?, registration_number = ?, country = ?, default_language = ?, description = ?, currency = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, suspended_by = ?, verified_at = ?, registration_number = ?, country = ?, default_language = ?, description = ?, currency = ?, verification_requested_at = ?, verification_refusal_reason = ?, verification_refused_at = ?, version = ? WHERE id = ? AND version = ?',
       s.title,
       s.city,
       s.capacity,
@@ -252,6 +302,9 @@ export class PostgresListings implements IListingRepository {
       s.defaultLanguage,
       s.description,
       s.currency,
+      s.verificationRequestedAt,
+      s.verificationRefusal?.reason ?? null,
+      s.verificationRefusal?.at ?? null,
       listing.version + 1,
       s.id,
       listing.version,
@@ -263,7 +316,31 @@ export class PostgresListings implements IListingRepository {
       );
     }
     await this.saveTranslations(s.id, s.translations);
+    await this.saveVerificationDocuments(s.id, s.verificationDocuments);
     return Result.ok();
+  }
+
+  /**
+   * The verification documents are replaced as a whole, as the translations are: the listing's are the ones the aggregate holds, so a
+   * decision that discarded them leaves no row. Their bytes are the file store's, deleted by the handler in the same transaction.
+   */
+  private async saveVerificationDocuments(
+    listingId: string,
+    documents: ListingSnapshot['verificationDocuments'],
+  ): Promise<void> {
+    await this.database.run('DELETE FROM listing_verification_documents WHERE listing_id = ?', listingId);
+    for (const document of documents) {
+      await this.database.run(
+        'INSERT INTO listing_verification_documents (id, listing_id, kind, name, type, size, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        document.id,
+        listingId,
+        document.kind,
+        document.name,
+        document.type,
+        document.size,
+        document.sentAt,
+      );
+    }
   }
 
   /** The translations are replaced as a whole: the listing's are the ones the aggregate holds, and a save stores exactly those. */
@@ -281,7 +358,7 @@ export class PostgresListings implements IListingRepository {
   }
 }
 
-function toSnapshot(row: Row, translations: TranslationRow[]): ListingSnapshot {
+function toSnapshot(row: Row, translations: TranslationRow[], documents: DocumentRow[]): ListingSnapshot {
   return {
     id: row.id,
     hostId: row.host_id,
@@ -316,6 +393,19 @@ function toSnapshot(row: Row, translations: TranslationRow[]): ListingSnapshot {
     },
     organisationId: row.organisation_id,
     verifiedAt: row.verified_at,
+    verificationDocuments: documents.map(each => ({
+      id: each.id,
+      kind: each.kind,
+      name: each.name,
+      type: each.type,
+      size: each.size,
+      sentAt: each.sent_at,
+    })),
+    verificationRequestedAt: row.verification_requested_at,
+    verificationRefusal:
+      row.verification_refusal_reason === null || row.verification_refused_at === null
+        ? null
+        : { reason: row.verification_refusal_reason, at: row.verification_refused_at },
     registrationNumber: row.registration_number,
     defaultLanguage: row.default_language,
     currency: row.currency,

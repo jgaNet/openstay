@@ -16,9 +16,16 @@ import {
   NotYourListing,
   RegistrationNumberDoesNotMatch,
   RegistrationNumberRequired,
+  VerificationDocumentMissing,
+  VerificationRequestNotPending,
+  VerificationRequestPending,
 } from './ListingExceptions';
 import { ReinstatementNote } from './ReinstatementNote';
 import { VerificationNote } from './VerificationNote';
+import { VerificationDocument } from './VerificationDocument';
+import { VERIFICATION_DOCUMENT_KINDS, VerificationDocumentKind } from './VerificationDocumentKind';
+import { VerificationDocumentFile } from './VerificationDocumentFile';
+import { VerificationRefusalReason } from './VerificationRefusalReason';
 import { SuspendedBy } from './SuspendedBy';
 import { Amenities } from './Amenities';
 import { BookingMode } from './BookingMode';
@@ -46,6 +53,10 @@ import {
   BookingWindowSetEvent,
   ListingReinstatedEvent,
   ListingVerifiedEvent,
+  ListingVerificationRequestedEvent,
+  ListingVerificationRefusedEvent,
+  VerificationDocumentSentEvent,
+  VerificationDocumentsDiscardedEvent,
   ListingSuspendedByModerationEvent,
   ListingSuspendedEvent,
   RegistrationNumberSetEvent,
@@ -101,6 +112,15 @@ export interface ListingSnapshot {
   organisationId: string | null;
   /** When an administrator verified the listing, ISO 8601; `null` until one does, and again after a change of its address. */
   verifiedAt: string | null;
+  /**
+   * The documents sent for the listing's verification and not yet decided on, in the order sent; none until the host sends one
+   * (feature 106). As stored: the kind and the type are validated by `fromSnapshot`.
+   */
+  verificationDocuments: { id: string; kind: string; name: string; type: string; size: number; sentAt: string }[];
+  /** When the host asked for the verification, ISO 8601, while the request is pending; `null` otherwise. */
+  verificationRequestedAt: string | null;
+  /** The refusal of the last request, its reason and when, until a new request is made or the listing is verified; `null` otherwise. */
+  verificationRefusal: { reason: string; at: string } | null;
   /** The registration number the host gave the listing, as given; `null` until one is set. */
   registrationNumber: string | null;
   /** The language the listing's own title and description are in; `en` until its host makes another the default. */
@@ -136,6 +156,9 @@ export class Listing extends AggregateRoot {
   #arrivalDays: ArrivalDays;
   #organisationId: Id | null;
   #verifiedAt: Date | null;
+  #verificationDocuments: VerificationDocument[];
+  #verificationRequestedAt: Date | null;
+  #verificationRefusal: { reason: string; at: Date } | null;
   #registrationNumber: RegistrationNumber | null;
   #country: Country;
   #defaultLanguage: Language;
@@ -166,9 +189,17 @@ export class Listing extends AggregateRoot {
     text: string,
     translations: ListingTranslation[],
     currency: Currency,
+    verification: {
+      documents: VerificationDocument[];
+      requestedAt: Date | null;
+      refusal: { reason: string; at: Date } | null;
+    },
     version: number,
   ) {
     super(id, version);
+    this.#verificationDocuments = verification.documents;
+    this.#verificationRequestedAt = verification.requestedAt;
+    this.#verificationRefusal = verification.refusal;
     this.#currency = currency;
     this.#defaultLanguage = defaultLanguage;
     this.#text = text;
@@ -227,6 +258,7 @@ export class Listing extends AggregateRoot {
       '',
       [],
       currency,
+      { documents: [], requestedAt: null, refusal: null },
       0,
     );
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId: hostId.value }));
@@ -306,6 +338,26 @@ export class Listing extends AggregateRoot {
     const currency = Currency.create(snapshot.currency);
     if (currency.isFailure()) throw new Error(`Listing ${snapshot.id} holds an unknown currency`);
 
+    const documents = snapshot.verificationDocuments.map(each => {
+      if (!VerificationDocumentKind.isKind(each.kind) || !VerificationDocumentFile.isType(each.type)) {
+        throw new Error(`Listing ${snapshot.id} holds an invalid verification document`);
+      }
+      if (Number.isNaN(new Date(each.sentAt).getTime())) {
+        throw new Error(`Listing ${snapshot.id} holds a verification document sent at no time`);
+      }
+      const document: VerificationDocument = { ...each, kind: each.kind, type: each.type };
+      return document;
+    });
+    if (
+      snapshot.verificationRequestedAt !== null &&
+      Number.isNaN(new Date(snapshot.verificationRequestedAt).getTime())
+    ) {
+      throw new Error(`Listing ${snapshot.id} holds a verification request made at no time`);
+    }
+    if (snapshot.verificationRefusal !== null && Number.isNaN(new Date(snapshot.verificationRefusal.at).getTime())) {
+      throw new Error(`Listing ${snapshot.id} holds a verification refusal decided at no time`);
+    }
+
     return new Listing(
       new Id(snapshot.id),
       new Id(snapshot.hostId),
@@ -329,6 +381,13 @@ export class Listing extends AggregateRoot {
       text.data,
       translations,
       currency.data,
+      {
+        documents,
+        requestedAt: snapshot.verificationRequestedAt ? new Date(snapshot.verificationRequestedAt) : null,
+        refusal: snapshot.verificationRefusal
+          ? { reason: snapshot.verificationRefusal.reason, at: new Date(snapshot.verificationRefusal.at) }
+          : null,
+      },
       snapshot.version,
     );
   }
@@ -393,6 +452,21 @@ export class Listing extends AggregateRoot {
   /** When an administrator verified the listing; `null` while it is not verified. */
   get verifiedAt(): Date | null {
     return this.#verifiedAt;
+  }
+
+  /** The documents sent for the listing's verification and not yet decided on, in the order sent (feature 106). */
+  get verificationDocuments(): VerificationDocument[] {
+    return this.#verificationDocuments.map(each => ({ ...each }));
+  }
+
+  /** When the host asked for the verification, while the request is pending; `null` otherwise. */
+  get verificationRequestedAt(): Date | null {
+    return this.#verificationRequestedAt;
+  }
+
+  /** The refusal of the last request, until a new request is made or the listing is verified; `null` otherwise. */
+  get verificationRefusal(): { reason: string; at: Date } | null {
+    return this.#verificationRefusal ? { ...this.#verificationRefusal } : null;
   }
 
   /** The registration number the host gave the listing; `null` until one is set. */
@@ -721,12 +795,16 @@ export class Listing extends AggregateRoot {
   /**
    * An administrator verifies a listing that is not archived, with the note of what was checked. A listing already verified is
    * not verified again. The administrator, the note and the time of the decision are recorded with the fact, for the audit log (feature 67).
+   * A verification request pending on the listing is closed by it: its documents are discarded with the decision, and
+   * `VerificationDocumentsDiscarded` is recorded beside `ListingVerified` (feature 106); a listing with no request is verified as before.
+   * Answers the ids of the documents discarded, whose bytes the caller deletes in the same transaction.
    */
-  verify(note: VerificationNote, by: Id, at: Date = new Date()): IResult<undefined> {
+  verify(note: VerificationNote, by: Id, at: Date): IResult<{ discardedDocumentIds: string[] }> {
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
     if (this.#verifiedAt) return Result.fail(new ListingAlreadyVerified());
 
     this.#verifiedAt = at;
+    this.#verificationRefusal = null;
     this.record(
       ListingVerifiedEvent.set({
         listingId: this._id.value,
@@ -735,7 +813,111 @@ export class Listing extends AggregateRoot {
         at: at.toISOString(),
       }),
     );
+    if (this.#verificationRequestedAt === null) return Result.ok({ discardedDocumentIds: [] });
+    this.#verificationRequestedAt = null;
+    const discardedDocumentIds = this.takeVerificationDocuments();
+    this.record(
+      VerificationDocumentsDiscardedEvent.set({ listingId: this._id.value, documentIds: discardedDocumentIds }),
+    );
+    return Result.ok({ discardedDocumentIds });
+  }
+
+  /**
+   * The host, or a manager of its organisation, sends a document for the listing's verification: its identity or a proof of the home
+   * (feature 106). A document of a kind already sent replaces it, while no request is pending: once the host asked, the documents are
+   * the request's until an administrator decides. A listing verified, or archived, takes none. The file is a PDF, a JPEG or a PNG of
+   * 1 byte to 5 MB, read from its bytes. Records `VerificationDocumentSent`, and answers the document as it is kept, with the id of
+   * the one it replaced, whose bytes the caller deletes.
+   */
+  sendVerificationDocument(
+    by: ListingCaller,
+    kind: VerificationDocumentKind,
+    file: { name: unknown; bytes: Uint8Array },
+    at: Date,
+  ): IResult<{ document: VerificationDocument; replacedDocumentId: string | null }> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    if (this.#verifiedAt) return Result.fail(new ListingAlreadyVerified());
+    if (this.#verificationRequestedAt) return Result.fail(new VerificationRequestPending());
+    const checked = VerificationDocumentFile.create(file.name, file.bytes);
+    if (checked.isFailure()) return checked;
+
+    const replaced = this.#verificationDocuments.find(each => each.kind === kind.name) ?? null;
+    const document: VerificationDocument = {
+      id: Id.generate().value,
+      kind: kind.name,
+      name: checked.data.name,
+      type: checked.data.type,
+      size: checked.data.size,
+      sentAt: at.toISOString(),
+    };
+    this.#verificationDocuments = [...this.#verificationDocuments.filter(each => each !== replaced), document];
+    this.record(
+      VerificationDocumentSentEvent.set({
+        listingId: this._id.value,
+        documentId: document.id,
+        kind: document.kind,
+        replacedDocumentId: replaced?.id ?? null,
+      }),
+    );
+    return Result.ok({ document: { ...document }, replacedDocumentId: replaced?.id ?? null });
+  }
+
+  /**
+   * The host, or a manager of its organisation, asks for the verification of the listing, once a document of each kind is sent
+   * (feature 106). One request is pending at a time; a listing verified, or archived, takes none. The refusal of an earlier
+   * request is left behind: the new request is read as pending. Records `ListingVerificationRequested`.
+   */
+  requestVerification(by: ListingCaller, at: Date): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    if (this.#verifiedAt) return Result.fail(new ListingAlreadyVerified());
+    if (this.#verificationRequestedAt) return Result.fail(new VerificationRequestPending());
+    const missing = VERIFICATION_DOCUMENT_KINDS.find(
+      kind => !this.#verificationDocuments.some(each => each.kind === kind),
+    );
+    if (missing) return Result.fail(new VerificationDocumentMissing(missing));
+
+    this.#verificationRequestedAt = at;
+    this.#verificationRefusal = null;
+    this.record(ListingVerificationRequestedEvent.set({ listingId: this._id.value, at: at.toISOString() }));
     return Result.ok();
+  }
+
+  /**
+   * An administrator refuses the verification request pending on the listing, with the reason the host reads (feature 106): the
+   * request is closed, its documents are discarded with the decision, and the host may ask again with other documents. The
+   * administrator, the reason and the time are recorded with the fact, for the audit log (feature 67). Records
+   * `ListingVerificationRefused` and `VerificationDocumentsDiscarded`; answers the ids of the documents discarded, whose bytes the
+   * caller deletes in the same transaction.
+   */
+  refuseVerification(reason: VerificationRefusalReason, by: Id, at: Date): IResult<{ discardedDocumentIds: string[] }> {
+    if (this.#verificationRequestedAt === null) return Result.fail(new VerificationRequestNotPending());
+
+    this.#verificationRequestedAt = null;
+    this.#verificationRefusal = { reason: reason.value, at };
+    this.record(
+      ListingVerificationRefusedEvent.set({
+        listingId: this._id.value,
+        reason: reason.value,
+        adminId: by.value,
+        at: at.toISOString(),
+      }),
+    );
+    const discardedDocumentIds = this.takeVerificationDocuments();
+    this.record(
+      VerificationDocumentsDiscardedEvent.set({ listingId: this._id.value, documentIds: discardedDocumentIds }),
+    );
+    return Result.ok({ discardedDocumentIds });
+  }
+
+  /** Drops every document of the request and answers their ids: the decision records that they were discarded, and the caller deletes the bytes. */
+  private takeVerificationDocuments(): string[] {
+    const documentIds = this.#verificationDocuments.map(each => each.id);
+    this.#verificationDocuments = [];
+    return documentIds;
   }
 
   /** The host moves the listing into an organisation, once: a listing belongs to one organisation at most, and an archived one changes no more. */
@@ -796,6 +978,11 @@ export class Listing extends AggregateRoot {
       },
       organisationId: this.#organisationId?.value ?? null,
       verifiedAt: this.#verifiedAt?.toISOString() ?? null,
+      verificationDocuments: this.#verificationDocuments.map(each => ({ ...each })),
+      verificationRequestedAt: this.#verificationRequestedAt?.toISOString() ?? null,
+      verificationRefusal: this.#verificationRefusal
+        ? { reason: this.#verificationRefusal.reason, at: this.#verificationRefusal.at.toISOString() }
+        : null,
       registrationNumber: this.#registrationNumber?.value.number ?? null,
       defaultLanguage: this.#defaultLanguage.tag,
       description: this.#text,

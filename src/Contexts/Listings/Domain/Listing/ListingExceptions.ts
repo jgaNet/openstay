@@ -472,3 +472,96 @@ export class ListingCurrencyIsCommitted extends Exception {
     });
   }
 }
+
+/** A verification document is the host's identity or a proof of the home, and no other kind (feature 106). */
+export class InvalidVerificationDocumentKind extends Exception {
+  constructor(kind: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidVerificationDocumentKind',
+      message: 'A verification document is of kind identity or home',
+      context: { kind },
+    });
+  }
+}
+
+/** A verification document's name is 1 to 200 characters. */
+export class InvalidVerificationDocumentName extends Exception {
+  constructor(length: number | null) {
+    super({
+      service: 'Listings',
+      type: 'InvalidVerificationDocumentName',
+      message: 'A document name is 1 to 200 characters',
+      context: { length },
+    });
+  }
+}
+
+/** A verification document is 1 byte to 5 MB. */
+export class InvalidVerificationDocumentSize extends Exception {
+  constructor(size: number) {
+    super({
+      service: 'Listings',
+      type: 'InvalidVerificationDocumentSize',
+      message: 'A document is 1 byte to 5 MB',
+      context: { size },
+    });
+  }
+}
+
+/** A verification document is a PDF, a JPEG or a PNG, read from its first bytes. */
+export class UnsupportedVerificationDocumentType extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'UnsupportedVerificationDocumentType',
+      message: 'A document is a PDF, a JPEG or a PNG',
+    });
+  }
+}
+
+/** A verification is asked for with one document of each kind: a kind not sent refuses the request. */
+export class VerificationDocumentMissing extends Exception {
+  constructor(kind: string) {
+    super({
+      service: 'Listings',
+      type: 'VerificationDocumentMissing',
+      message: 'A verification request needs a document of each kind: identity and home',
+      context: { kind },
+    });
+  }
+}
+
+/** One verification request is pending at a time on a listing: a second request, or a document sent meanwhile, is refused. */
+export class VerificationRequestPending extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'VerificationRequestPending',
+      message: 'A verification request is pending on the listing already',
+    });
+  }
+}
+
+/** Only a pending verification request is refused: a listing with none is left as it is. */
+export class VerificationRequestNotPending extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'VerificationRequestNotPending',
+      message: 'No verification request is pending on the listing',
+    });
+  }
+}
+
+/** The reason that refuses a verification request is 1 to 500 characters. */
+export class InvalidVerificationRefusalReason extends Exception {
+  constructor(length: number | null) {
+    super({
+      service: 'Listings',
+      type: 'InvalidVerificationRefusalReason',
+      message: 'A reason is 1 to 500 characters',
+      context: { length },
+    });
+  }
+}

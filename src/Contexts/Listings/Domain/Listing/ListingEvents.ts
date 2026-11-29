@@ -81,3 +81,35 @@ export class ListingDefaultLanguageSetEvent extends DomainEvent<{ listingId: str
 
 /** A host, or a manager of its organisation, set the currency the listing is priced in: every amount of it is in it now (ADR 86). */
 export class ListingCurrencySetEvent extends DomainEvent<{ listingId: string; currency: string }> {}
+
+/**
+ * A host, or a manager of its organisation, sent a document for the listing's verification: its identity or a proof of the home
+ * (feature 106). The document's bytes are kept apart under `documentId`, with this fact; `replacedDocumentId` is the document of the
+ * same kind it replaces, whose bytes are gone, or `null`.
+ */
+export class VerificationDocumentSentEvent extends DomainEvent<{
+  listingId: string;
+  documentId: string;
+  kind: string;
+  replacedDocumentId: string | null;
+}> {}
+
+/** A host asked for the verification of a listing, with a document of each kind sent (feature 106). `at` is an ISO 8601 instant. */
+export class ListingVerificationRequestedEvent extends DomainEvent<{ listingId: string; at: string }> {}
+
+/**
+ * An administrator refused a listing's verification request, with the reason the host reads, and who decided it and when, for the
+ * audit log (feature 67). `at` is an ISO 8601 instant. The host may ask again with other documents.
+ */
+export class ListingVerificationRefusedEvent extends DomainEvent<{
+  listingId: string;
+  reason: string;
+  adminId: string;
+  at: string;
+}> {}
+
+/**
+ * The documents of a verification request were discarded at the decision, verified or refused (feature 106): their bytes are gone,
+ * in the same transaction as the decision, and only the administrator's note or reason stays.
+ */
+export class VerificationDocumentsDiscardedEvent extends DomainEvent<{ listingId: string; documentIds: string[] }> {}
