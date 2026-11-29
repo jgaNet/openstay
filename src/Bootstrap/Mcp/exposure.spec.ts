@@ -41,6 +41,7 @@ describe('the exposure fragments', () => {
       'get_accommodation_details',
       'get_accommodation_reviews',
       'get_bank_details',
+      'get_bank_details_proposal',
       'get_booking',
       'get_booking_claims',
       'get_booking_conditions',
@@ -94,6 +95,7 @@ describe('the exposure fragments', () => {
       'open_payout_account',
       'preview_date_change',
       'preview_refund',
+      'propose_bank_details',
       'publish_listing',
       'refund_booking',
       'release_hold',
@@ -107,6 +109,7 @@ describe('the exposure fragments', () => {
       'search_accommodations',
       'send_message',
       'set_arrival_days',
+      'set_bank_details',
       'set_booking_mode',
       'set_booking_window',
       'set_discounts',
@@ -143,6 +146,7 @@ describe('the exposure fragments', () => {
       ['declare_paid_directly', 'required'],
       ['publish_listing', 'required'],
       ['refund_booking', 'required'],
+      ['set_bank_details', 'required'],
     ]);
   });
 

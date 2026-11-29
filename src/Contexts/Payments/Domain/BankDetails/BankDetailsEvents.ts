@@ -6,3 +6,9 @@ export class BankDetailsSetEvent extends DomainEvent<{
   hostId: string;
   ibanChanged: boolean;
 }> {}
+
+/** A host proposed bank details, to be set once the person approves them on OpenStay's page (ADR 100). */
+export class BankDetailsProposedEvent extends DomainEvent<{ proposalId: string; hostId: string }> {}
+
+/** A proposal was applied: the host's bank details are now the ones it carried (ADR 100). */
+export class BankDetailsProposalAppliedEvent extends DomainEvent<{ proposalId: string; hostId: string }> {}

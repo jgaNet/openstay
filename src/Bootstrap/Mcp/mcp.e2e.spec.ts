@@ -948,6 +948,70 @@ describe('the MCP channel', () => {
     await close();
   });
 
+  it('sets the bank details on the person’s approval alone, from the proposal the agent stored and the person read in clear (ADR 100)', async () => {
+    const host = await account(`mcp-bank-${Date.now()}@example.com`, ['host']);
+    const { client, close } = await mcp({
+      auth: { subjectId: host.id, role: 'USER' },
+      // request_approval is under booking:write (its fragment), whatever the operation approved: see the note in the PR.
+      agent: { clientId: 'assistant-b', scopes: ['payment:read', 'payment:write', 'booking:write'] },
+    });
+
+    const proposed = await client.callTool({
+      name: 'propose_bank_details',
+      arguments: { iban: 'de89 3704 0044 0532 0130 00', holder: 'Ana' },
+    });
+    expect(proposed.isError).toBeFalsy();
+    const proposal = structured(proposed) as { id: string; iban: string; digest: string; status: string };
+    expect(proposal).toMatchObject({
+      iban: 'DE89370400440532013000',
+      holder: 'Ana',
+      current: null,
+      status: 'proposed',
+    });
+    expect(proposal).toEqual(
+      await (await request('GET', `/hosts/me/bank-details/proposals/${proposal.id}`, undefined, host.token)).json(),
+    );
+    // Nothing is set by a proposal, and nothing is set without the approval.
+    expect(refusal(await client.callTool({ name: 'get_bank_details', arguments: {} }))).toMatchObject({
+      error: 'NotFound',
+    });
+    expect(
+      refusal(await client.callTool({ name: 'set_bank_details', arguments: { proposalId: proposal.id } })),
+    ).toMatchObject({ error: 'ApprovalRequired' });
+
+    const approval = structured(
+      await client.callTool({
+        name: 'request_approval',
+        arguments: {
+          operation: 'ApplyBankDetailsProposal',
+          intentionId: proposal.id,
+          digest: proposal.digest,
+          expiresAt: new Date(Date.now() + 1800_000).toISOString(),
+        },
+      }),
+    ) as { id: string };
+    await command('POST', `/accounts/me/approvals/${approval.id}/grant`, undefined, host.token);
+    const set = await client.callTool({
+      name: 'set_bank_details',
+      arguments: { proposalId: proposal.id, approvalId: approval.id },
+    });
+    expect(set.isError).toBeFalsy();
+    expect(structured(set)).toMatchObject({ iban: 'DE89370400440532013000', holder: 'Ana' });
+    expect(structured(await client.callTool({ name: 'get_bank_details', arguments: {} }))).toEqual(
+      await (await request('GET', '/hosts/me/bank-details', undefined, host.token)).json(),
+    );
+    expect(
+      (
+        structured(
+          await client.callTool({ name: 'get_bank_details_proposal', arguments: { proposalId: proposal.id } }),
+        ) as {
+          status: string;
+        }
+      ).status,
+    ).toBe('applied');
+    await close();
+  });
+
   it('offers the prompt that sequences the tools and decides nothing', async () => {
     const { client, close } = await mcp();
     expect((await client.listPrompts()).prompts.map(prompt => prompt.name)).toEqual(['find_best_value_accommodation']);

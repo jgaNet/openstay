@@ -6,13 +6,17 @@ import { FastifyBankDetailsController } from '@Contexts/Payments/Presentation/AP
 import {
   GetBankDetailsResSchema,
   GetPaymentInstructionsResSchema,
+  ApplyBankDetailsProposalResSchema,
+  GetBankDetailsProposalResSchema,
+  ProposeBankDetailsBodySchema,
+  ProposeBankDetailsResSchema,
   SetBankDetailsBodySchema,
   SetBankDetailsResSchema,
 } from '@Contexts/Payments/Presentation/API/REST/Routes/bank-details.routes.schema';
 
 /**
- * Mounted at the root, with full paths (ADR 16): a host sets and reads the bank details they are paid on directly, and the traveller of
- * a booking whose payment is due reads where to transfer it (ADR 72).
+ * Mounted at the root, with full paths (ADR 16): a host sets and reads the bank details they are paid on directly, proposes them to be
+ * set on the person's approval (ADR 100), and the traveller of a booking whose payment is due reads where to transfer it (ADR 72).
  */
 export const bankDetailsRoutes = function (
   fastify: FastifyInstance,
@@ -30,6 +34,23 @@ export const bankDetailsRoutes = function (
     '/hosts/me/bank-details',
     { schema: { tags: ['payments'], response: GetBankDetailsResSchema } },
     controller.read.bind(controller),
+  );
+  // The stored intention of setting the details (ADR 100): proposed, read in clear by the host and the approval page, applied.
+  fastify.post(
+    '/hosts/me/bank-details/proposals',
+    { schema: { tags: ['payments'], body: ProposeBankDetailsBodySchema, response: ProposeBankDetailsResSchema } },
+    controller.propose.bind(controller),
+  );
+  fastify.get(
+    '/hosts/me/bank-details/proposals/:id',
+    { schema: { tags: ['payments'], response: GetBankDetailsProposalResSchema } },
+    controller.proposal.bind(controller),
+  );
+  fastify.post(
+    '/hosts/me/bank-details/proposals/:id/apply',
+    // No body schema: the body is optional (the web sends none), and the controller checks its shape (ADR 100).
+    { schema: { tags: ['payments'], response: ApplyBankDetailsProposalResSchema } },
+    controller.apply.bind(controller),
   );
   fastify.get(
     '/bookings/:id/payment-instructions',
