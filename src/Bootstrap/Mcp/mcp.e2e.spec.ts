@@ -13,8 +13,9 @@ import { OpenStayMcpServer, refusalOf, type McpSession } from './OpenStayMcpServ
  * The MCP channel, end to end (ADR 99): one application, booted as every suite boots it, served over HTTP and over
  * MCP at once; the data made over HTTP as any client makes it; each tool held to its REST answer (parity), to its
  * schema (contract), and to the contract's refusals (a signed-in operation refused to an anonymous session, a body
- * of the wrong shape refused by name, a rule's refusal under its name). The MCP client is the SDK's, over an
- * in-memory transport, which is what a STDIO or HTTP transport carries.
+ * of the wrong shape refused by name, a rule's refusal under its name); an agent's session held to the scopes its
+ * fragments name and to the account's delegation (ADR 104). The MCP client is the SDK's, over an in-memory transport,
+ * which is what a STDIO or HTTP transport carries.
  */
 let app: FastifyApplication;
 let api: string;
@@ -278,6 +279,79 @@ describe('the MCP channel', () => {
     expect(quote.total).toBe(3 * 12000 + 1500);
     const rest = await (await request('GET', `/quotes/${quote.id}`, undefined, traveller.token)).json();
     expect(quote).toEqual(rest);
+    await close();
+  });
+
+  it('holds an agent’s call to the scopes its fragment names (403, naming the scope), and notes the delegation on the account (ADR 104)', async () => {
+    const traveller = await account(`mcp-agent-${Date.now()}@example.com`, ['traveller']);
+    const auth = { subjectId: traveller.id, role: 'USER' };
+    const reader = await mcp({ auth, agent: { clientId: 'assistant-r', scopes: ['openid', 'booking:read'] } });
+    const refused = await reader.client.callTool({
+      name: 'create_booking_quote',
+      arguments: { listingId, checkIn: '2027-04-01', checkOut: '2027-04-04', guests: 2 },
+    });
+    expect(refused.isError).toBe(true);
+    expect(refusal(refused)).toEqual({
+      error: 'InsufficientScope',
+      message: expect.stringContaining('booking:write'),
+      status: 403,
+      scope: 'booking:write',
+    });
+    expect(await (await request('GET', '/quotes/mine', undefined, traveller.token)).json()).toEqual([]);
+    // A public tool needs no scope, and the call is noted on the account's delegation all the same.
+    const details = await reader.client.callTool({ name: 'get_accommodation_details', arguments: { listingId } });
+    expect(details.isError).toBeFalsy();
+    await reader.close();
+
+    const writer = await mcp({
+      auth,
+      agent: { clientId: 'assistant-w', clientName: 'Claude', scopes: ['booking:read', 'booking:write'] },
+    });
+    const quoted = await writer.client.callTool({
+      name: 'create_booking_quote',
+      arguments: { listingId, checkIn: '2027-04-01', checkOut: '2027-04-04', guests: 2 },
+    });
+    expect(quoted.isError).toBeFalsy();
+    await writer.close();
+
+    const agents = (await (await request('GET', '/accounts/me/agents', undefined, traveller.token)).json()) as {
+      clientId: string;
+      clientName: string | null;
+      scopes: string[];
+      status: string;
+    }[];
+    expect(agents.map(agent => agent.clientId).sort()).toEqual(['assistant-r', 'assistant-w']);
+    expect(agents.find(agent => agent.clientId === 'assistant-r')).toMatchObject({
+      clientName: null,
+      scopes: ['booking:read'],
+      status: 'granted',
+    });
+    expect(agents.find(agent => agent.clientId === 'assistant-w')).toMatchObject({
+      clientName: 'Claude',
+      scopes: ['booking:read', 'booking:write'],
+    });
+  });
+
+  it('refuses every call of a client the account revoked, by name, before anything is published', async () => {
+    const traveller = await account(`mcp-revoked-${Date.now()}@example.com`, ['traveller']);
+    const auth = { subjectId: traveller.id, role: 'USER' };
+    const { client, close } = await mcp({ auth, agent: { clientId: 'assistant-x', scopes: ['booking:write'] } });
+    expect((await client.callTool({ name: 'get_exchange_rates', arguments: {} })).isError).toBeFalsy();
+
+    const [agent] = (await (await request('GET', '/accounts/me/agents', undefined, traveller.token)).json()) as {
+      id: string;
+    }[];
+    await command('POST', `/accounts/me/agents/${agent.id}/revoke`, undefined, traveller.token);
+
+    const refused = await client.callTool({
+      name: 'create_booking_quote',
+      arguments: { listingId, checkIn: '2027-05-01', checkOut: '2027-05-04', guests: 2 },
+    });
+    expect(refusal(refused)).toMatchObject({ error: 'AccessRevoked', status: 401 });
+    expect(refusal(await client.callTool({ name: 'get_exchange_rates', arguments: {} }))).toMatchObject({
+      error: 'AccessRevoked',
+    });
+    expect(await (await request('GET', '/quotes/mine', undefined, traveller.token)).json()).toEqual([]);
     await close();
   });
 

@@ -40,6 +40,22 @@ const AUTHENTICATION_REQUIRED = { message: 'Authentication required' };
 /** Runs a command for the authentication, before anyone is signed in; its result, or undefined when it did not end in time. */
 export type RunCommand = (command: CommandEvent<unknown>) => Promise<IResult<unknown> | undefined>;
 
+/** A caller the authentication refuses outright, by name, before any route runs (ADR 104: a client the account revoked). */
+export interface AuthenticationRefusal {
+  status: number;
+  error: string;
+  message: string;
+}
+
+/**
+ * The API does not serve an agent (ADR 104, ADR 105): a token of the authorization server is for the MCP channel, until the
+ * public API is served to agents too, under the same scopes (phase 5). The person's own tokens are untouched.
+ */
+const DELEGATED_TOKEN_NOT_ACCEPTED = {
+  error: 'DelegatedTokenNotAccepted',
+  message: 'A token of the authorization server is for the MCP channel; the API is not served to agents yet',
+};
+
 /**
  * The status a refusal answered at once takes, by the rule's kind (request 1: `401`, `403`, `404`,
  * `409` or `422`, as fits); a rule of a context's own is a `422`.
@@ -52,6 +68,8 @@ const REFUSAL_STATUS: Record<string, number> = {
   // signed-in one the rule refuses (ADR 103, API-CALLER-AT-TRANSPORT).
   UnknownSubject: 401,
   AccountEmailNotVerified: 403,
+  // A client the account revoked proves nothing from then on (ADR 104).
+  AccessRevoked: 401,
 };
 
 export interface FastifyApplicationOptions {
@@ -63,12 +81,13 @@ export interface FastifyApplicationOptions {
   /** The origins a front end may call the API from (CORS); none: same-origin clients only. */
   webOrigins?: string[];
   /**
-   * Says who is calling, by setting `request.auth`; the context that owns accounts provides it.
+   * Says who is calling, by setting `request.auth` (and `request.agent` for a client acting for the caller); the context
+   * that owns accounts provides it. A caller it refuses outright, by name, is answered at once and no route runs.
    * Without one, every caller is anonymous. `run` lets it run a command before anyone is signed in,
    * as a route would (linking a token's subject to an account the first time it is seen, ADR 103):
    * the command is published on the bus in a context of its own and its outcome waited for.
    */
-  authenticate?(request: FastifyRequest, run: RunCommand): Promise<void>;
+  authenticate?(request: FastifyRequest, run: RunCommand): Promise<AuthenticationRefusal | void>;
   /**
    * What this server is as an OAuth 2.1 resource server (ADR 103): with it, the protected resource
    * metadata is served at its well-known paths and every 401 names it in `WWW-Authenticate`, so
@@ -114,9 +133,18 @@ export class FastifyApplication extends Application {
     this.fastify = Fastify({ logger: false, ajv: { customOptions: { coerceTypes: false } } });
 
     // Anonymous until the authentication says otherwise; without one, anonymous throughout.
-    this.fastify.addHook('onRequest', async request => {
+    // A refusal of the authentication's own (a revoked client) is answered at once, under its name; so is an agent's token
+    // on a route of the API, which is not served to agents yet (ADR 104, ADR 105).
+    // Sent serialised already: the route's own response schema, which knows nothing of these refusals, would drop the name.
+    this.fastify.addHook('onRequest', async (request, reply) => {
       request.auth = ANONYMOUS;
-      await authenticate?.(request, command => this.runForAuthentication(request, command));
+      const refused = await authenticate?.(request, command => this.runForAuthentication(request, command));
+      const refusal = refused
+        ? { status: refused.status, body: { error: refused.error, message: refused.message } }
+        : request.agent && request.url.startsWith(`/${apiPrefix}/`)
+          ? { status: 403, body: DELEGATED_TOKEN_NOT_ACCEPTED }
+          : undefined;
+      if (refusal) return reply.code(refusal.status).type('application/json').send(JSON.stringify(refusal.body));
     });
 
     // A resource server says where its tokens come from (ADR 103): the document at its well-known

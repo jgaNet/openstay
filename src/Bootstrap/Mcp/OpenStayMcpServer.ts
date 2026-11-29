@@ -20,7 +20,8 @@ import {
 import { ReadResourceRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 
 import { Exception } from '@Architecture/Domain';
-import { Application, CommandHandler, ExecutionContext, Logger } from '@Architecture/Application';
+import { Application, awaitOperation, CommandHandler, ExecutionContext, Logger } from '@Architecture/Application';
+import { UseAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/UseAgentAccess/UseAgentAccessCommandEvent';
 
 import { Exposure, validateExposures } from './exposure';
 import { Operation, PendingOperation } from './operations';
@@ -43,6 +44,12 @@ import { Operation, PendingOperation } from './operations';
  */
 export interface McpSession {
   auth?: { subjectId?: string; role?: string };
+  /**
+   * The client acting for the caller, when the session was opened with a token of the authorization server (ADR 104): its
+   * id, the scopes the token carries, and its name when the client gave one at initialisation. Every call is then held to
+   * the scopes the tool's fragment names, noted on the account's delegation, and refused once the account revoked it.
+   */
+  agent?: { clientId: string; scopes: string[]; clientName?: string };
 }
 
 export interface OpenStayMcpServerOptions {
@@ -55,11 +62,15 @@ export interface OpenStayMcpServerOptions {
   info?: { name: string; version: string };
 }
 
-/** A refusal as a tool answers it: the contract's name (`error`), a sentence, and the HTTP status the same refusal has over REST. */
+/**
+ * A refusal as a tool answers it: the contract's name (`error`), a sentence, and the HTTP status the same refusal has over
+ * REST; `scope` names the scope wanted when a call lacks one (ADR 104), so that a client can step up.
+ */
 export interface ToolRefusal {
   error: string;
   message: string;
   status: number;
+  scope?: string;
 }
 
 const AUTHENTICATION_REQUIRED: ToolRefusal = {
@@ -73,7 +84,14 @@ const AUTHENTICATION_REQUIRED: ToolRefusal = {
  * refusal"): a not-found 404, a not-allowed 403, and otherwise what the route answers — a query's controller refuses with
  * 400, a command answered at once with 422 (`FastifyApplication.awaitCommand`).
  */
-const REFUSAL_STATUS: Record<string, number> = { NotFound: 404, NotAllowed: 403, Forbidden: 403, ValidationError: 400 };
+const REFUSAL_STATUS: Record<string, number> = {
+  NotFound: 404,
+  NotAllowed: 403,
+  Forbidden: 403,
+  ValidationError: 400,
+  // A client the account revoked proves nothing from then on (ADR 104).
+  AccessRevoked: 401,
+};
 const refusalStatus = (type: string, kind: 'query' | 'command'): number =>
   REFUSAL_STATUS[type] ?? (kind === 'query' ? 400 : 422);
 
@@ -185,6 +203,7 @@ export class OpenStayMcpServer {
         traceId,
         tool: name,
         caller: this.#session.auth?.subjectId ?? 'anonymous',
+        client: this.#session.agent?.clientId ?? null,
         outcome,
         ms: Date.now() - started,
         ...meta,
@@ -205,7 +224,22 @@ export class OpenStayMcpServer {
       audit('authentication-required');
       return refused(AUTHENTICATION_REQUIRED);
     }
+    const missing = this.missingScopes(tool.exposure);
+    if (missing.length) {
+      audit('insufficient-scope', { scope: missing.join(' ') });
+      return refused({
+        error: 'InsufficientScope',
+        message: `This tool needs the scope ${missing.join(' and ')}, which the token does not carry`,
+        status: 403,
+        scope: missing.join(' '),
+      });
+    }
     const context = this.#application.executionContext(traceId, this.#session.auth);
+    const delegation = await this.noteAgentCall(context);
+    if (delegation) {
+      audit('refused', { error: delegation.error });
+      return refused(delegation);
+    }
     try {
       const result = await tool.operation.run(args, context, this.#application);
       if (result.isFailure()) {
@@ -232,6 +266,35 @@ export class OpenStayMcpServer {
       this.#logger.error('mcp tool call threw', error, { traceId, tool: name });
       return refused({ error: 'Failed', message: 'The server failed to run the operation', status: 500 });
     }
+  }
+
+  /** The scopes the fragment names that the agent's token lacks; none for a session that is not an agent's (ADR 104). */
+  private missingScopes(exposure: Exposure): string[] {
+    const agent = this.#session.agent;
+    if (!agent) return [];
+    return exposure.security.scopes.filter(scope => !agent.scopes.includes(scope));
+  }
+
+  /**
+   * An agent's call is noted on the account's delegation, through Accounts' command run as the caller (ADR 104): the first
+   * call grants the access, each later one updates it, and one the account revoked is refused by name before anything of
+   * the tool runs. Nothing is noted for a session that is not an agent's, or that has no caller.
+   */
+  private async noteAgentCall(context: ExecutionContext): Promise<ToolRefusal | undefined> {
+    const agent = this.#session.agent;
+    if (!agent || !this.#session.auth?.subjectId) return undefined;
+    const command = UseAgentAccessCommandEvent.set({
+      clientId: agent.clientId,
+      clientName: agent.clientName ?? null,
+      scopes: agent.scopes,
+    });
+    const operation = await awaitOperation(context.eventBus.publish(command, context));
+    const result = operation.result;
+    if (!result || result.isSuccess()) return undefined;
+    const error = result.error as unknown;
+    return Exception.isException(error)
+      ? { error: error.type, message: error.message, status: refusalStatus(error.type, 'command') }
+      : { error: 'Failed', message: 'The delegation could not be noted', status: 500 };
   }
 
   /** The contract's rule at the transport: a signed-in caller, or an operation its handler opens to anyone. */

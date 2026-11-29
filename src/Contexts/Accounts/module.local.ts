@@ -89,6 +89,17 @@ import { IDelegatedTokens } from '@Contexts/Accounts/Application/Ports/IDelegate
 import { NoDelegatedTokens } from '@Contexts/Accounts/Infrastructure/NoDelegatedTokens';
 import { PostgresAccountLinks } from '@Contexts/Accounts/Infrastructure/PostgresAccountLinks';
 import { PostgresAccountLinkQueries } from '@Contexts/Accounts/Infrastructure/PostgresAccountLinkQueries';
+import { UseAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/UseAgentAccess/UseAgentAccessCommandEvent';
+import { UseAgentAccessCommandHandler } from '@Contexts/Accounts/Application/Commands/UseAgentAccess/UseAgentAccessCommandHandler';
+import { RevokeAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/RevokeAgentAccess/RevokeAgentAccessCommandEvent';
+import { RevokeAgentAccessCommandHandler } from '@Contexts/Accounts/Application/Commands/RevokeAgentAccess/RevokeAgentAccessCommandHandler';
+import { GetMyAgentsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyAgents/GetMyAgentsQueryHandler';
+import { AgentAccessRevokedHandler } from '@Contexts/Accounts/Application/Events/AgentAccessRevokedHandler';
+import { AgentAccessRevokedEvent } from '@Contexts/Accounts/Domain/AgentAccess/AgentAccessEvents';
+import { IProviderGrants } from '@Contexts/Accounts/Application/Ports/IProviderGrants';
+import { NoProviderGrants } from '@Contexts/Accounts/Infrastructure/NoProviderGrants';
+import { PostgresAgentAccesses } from '@Contexts/Accounts/Infrastructure/PostgresAgentAccesses';
+import { PostgresAgentAccessQueries } from '@Contexts/Accounts/Infrastructure/PostgresAgentAccessQueries';
 
 /**
  * The Accounts context, wired to the database the application keeps its state in. The signing key
@@ -106,6 +117,8 @@ import { PostgresAccountLinkQueries } from '@Contexts/Accounts/Infrastructure/Po
  * `delegatedTokens` verifies the tokens the authorization server issues for OpenStay's resource (ADR 103): the composition root
  * gives the adapter over the provider's keys when AUTH0_DOMAIN and MCP_RESOURCE are set, and none otherwise, so that no such token
  * proves anything and linking refuses every subject; a test gives one that knows its tokens.
+ * `providerGrants` asks the authorization server to forget a person's grant to a client they revoked (ADR 104, best effort): the
+ * composition root gives the adapter over Auth0's Management API when its application's credentials are set, and none otherwise.
  */
 export function accountsWiring(
   database: PostgresDatabase,
@@ -122,6 +135,7 @@ export function accountsWiring(
   twoFactorSecrets: ITwoFactorSecrets = new RandomTwoFactorSecrets(),
   twoFactorCodes: ITwoFactorCodes = new Rfc6238TwoFactorCodes(),
   delegatedTokens: IDelegatedTokens = new NoDelegatedTokens(),
+  providerGrants: IProviderGrants = new NoProviderGrants(),
 ) {
   const accounts = new PostgresAccounts(database);
   const accountQueries = new PostgresAccountQueries(database, new Administrators(administratorEmails));
@@ -133,6 +147,8 @@ export function accountsWiring(
   const tokens = new HmacTokens(() => database.setting('accounts.token-key', () => randomBytes(32).toString('hex')));
   const links = new PostgresAccountLinks(database);
   const linkQueries = new PostgresAccountLinkQueries(database);
+  const agentAccesses = new PostgresAgentAccesses(database);
+  const agentAccessQueries = new PostgresAgentAccessQueries(database);
 
   const module = new Module({
     name: 'Accounts',
@@ -194,6 +210,8 @@ export function accountsWiring(
         handlers: [new LinkSubjectCommandHandler(delegatedTokens, links, accounts, clock)],
       },
       { event: UnlinkSubjectCommandEvent, handlers: [new UnlinkSubjectCommandHandler(links, clock)] },
+      { event: UseAgentAccessCommandEvent, handlers: [new UseAgentAccessCommandHandler(agentAccesses, clock)] },
+      { event: RevokeAgentAccessCommandEvent, handlers: [new RevokeAgentAccessCommandHandler(agentAccesses, clock)] },
     ],
     domainEvents: [
       { event: AccountClosedEvent, handlers: [new AccountClosedHandler()] },
@@ -207,6 +225,7 @@ export function accountsWiring(
         event: AccountReinstatedEvent,
         handlers: [new AccountReinstatedHandler(), new AccountReinstatementDecidedHandler()],
       },
+      { event: AgentAccessRevokedEvent, handlers: [new AgentAccessRevokedHandler(linkQueries, providerGrants)] },
     ],
     queries: [
       new GetAccountQueryHandler(accountQueries),
@@ -218,12 +237,17 @@ export function accountsWiring(
       new GetCurrentTermsQueryHandler(termsQueries),
       new GetTermsQueryHandler(termsQueries),
       new GetMyLinksQueryHandler(linkQueries),
+      new GetMyAgentsQueryHandler(agentAccessQueries),
     ],
   });
 
   return {
     module,
-    authenticate: bearerAuthenticator(tokens, accountQueries, { tokens: delegatedTokens, links: linkQueries }),
+    authenticate: bearerAuthenticator(tokens, accountQueries, {
+      tokens: delegatedTokens,
+      links: linkQueries,
+      agents: agentAccessQueries,
+    }),
     accountQueries,
     organisationQueries,
     tokens,

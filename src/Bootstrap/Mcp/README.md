@@ -19,12 +19,19 @@ fragments, in their file order, the same at every start.
   shape the input schema refuses, `AuthenticationRequired` (401) for a signed-in operation called by an anonymous
   session, before anything is published; `UnknownTool` (404); `OperationPending` with the `operationId` when a
   command has not ended within the deadline.
-- **The session's caller** comes from outside (`session.auth`): nobody over STDIO in phase 1. Phase 2 gives the
-  remote transport, OAuth 2.1 and the delegation of scopes (the brief's §10); the tools do not change.
-- **Logs**: every call is logged with its trace, tool, caller, outcome and duration; never its arguments, never a
+- **The session's caller** comes from outside (`session.auth`): nobody over STDIO in phase 1; over the remote transport
+  (ADR 105), the account a token of the authorization server names (ADR 103). The tools do not change.
+- **An agent's session** (`session.agent`: the client's id, the token's scopes, the client's name when it gave one) is held
+  to the delegation (ADR 104): a call to a tool whose fragment names a scope the token lacks is refused by name,
+  `InsufficientScope` (403) with the `scope` wanted, before anything is published; every other call is noted on the
+  account's delegation through Accounts' `UseAgentAccess` command, run as the caller — the first call grants it, and one
+  the account revoked is refused by name, `AccessRevoked` (401), on every call, without a cache. The audit line names the
+  client beside the caller.
+- **Logs**: every call is logged with its trace, tool, caller, client, outcome and duration; never its arguments, never a
   token. Standard output is the protocol's, so the STDIO entry logs on standard error (`StderrLogger`).
 
 Specification and SDK: `@modelcontextprotocol/sdk` 1.32.2, whose latest protocol version is `2025-11-25`; the
 2026-07-28 revision is not in the SDK yet (checked on 27 November 2026). Tests: [`exposure.spec.ts`](exposure.spec.ts)
-holds the fragments to the table; [`mcp.e2e.spec.ts`](mcp.e2e.spec.ts) holds each tool to its REST answer (parity),
-its schema and the contract's refusals, through the SDK's client over an in-memory transport.
+holds the fragments to the table, the scopes to the levels and to the list OpenStay publishes; [`mcp.e2e.spec.ts`](mcp.e2e.spec.ts)
+holds each tool to its REST answer (parity), its schema, the contract's refusals and the delegation, through the SDK's client
+over an in-memory transport.

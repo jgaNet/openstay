@@ -23,7 +23,7 @@ Without `--dry-run` the calls are made. `AUTH0_MGMT_TOKEN` can stand in for the 
 Options:
 
 - `--promote-connections=Username-Password-Authentication,google-oauth2`: makes the named connections domain-level, which a third-party client (every CIMD or DCR client) needs to sign a person in.
-- `--grants-app`: makes the machine-to-machine application OpenStay deletes a person's grant with ([ADR 104](../../docs/adr/0104-an-agent-acts-under-a-delegation-the-person-grants-reads-and-revokes.md), the best-effort call), authorized for `read:grants` and `delete:grants` and nothing else; its secret is read once in the Dashboard and given to OpenStay's composition root.
+- `--grants-app`: makes the machine-to-machine application OpenStay deletes a person's grant with ([ADR 104](../../docs/adr/0104-an-agent-acts-under-a-delegation-the-person-grants-reads-and-revokes.md), the best-effort call), authorized for `read:grants` and `delete:grants` and nothing else; its secret is read once in the Dashboard and given to OpenStay's composition root as `AUTH0_MGMT_CLIENT_ID` / `AUTH0_MGMT_CLIENT_SECRET` (the same names the script reads; the server wants the grants application's credentials there, not the configuring application's).
 
 ## What it sets, and why
 

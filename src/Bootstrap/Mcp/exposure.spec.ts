@@ -50,6 +50,31 @@ describe('the exposure fragments', () => {
     ).toThrow(/mcp\.risk/);
   });
 
+  it('hold the scopes to the levels and to the published list (ADR 104)', () => {
+    const parsed = (overrides: Record<string, unknown>) => parseExposure(fragment(overrides), 'x.yaml');
+    const quote = (risk: string, scopes: string[]) =>
+      parsed({
+        operation: 'QuoteStay',
+        context: 'Booking',
+        mcp: { name: 'create_booking_quote', description: 'd', read_only: false, risk, approval: 'none' },
+        security: { caller: 'signed-in', scopes },
+        execution: { idempotent: false },
+      });
+    expect(validateExposures([quote('L2', ['booking:write'])], operations)).toEqual([]);
+    expect(validateExposures([quote('L2', ['booking:read'])], operations)).toEqual([
+      expect.stringMatching(/needs a :write scope/),
+    ]);
+    expect(validateExposures([quote('L2', ['everything'])], operations)).toEqual([
+      expect.stringMatching(/not a scope OpenStay publishes/),
+      expect.stringMatching(/needs a :write scope/),
+    ]);
+    const read = parsed({
+      mcp: { name: 'get_exchange_rates', description: 'd', read_only: true, risk: 'L1', approval: 'none' },
+      security: { caller: 'signed-in', scopes: ['booking:write'] },
+    });
+    expect(validateExposures([read], operations)).toEqual([expect.stringMatching(/L1\) needs a :read scope/)]);
+  });
+
   it('refuse a fragment that contradicts the table', () => {
     const parsed = (overrides: Record<string, unknown>) => parseExposure(fragment(overrides), 'x.yaml');
     expect(validateExposures([parsed({ operation: 'BookStay', context: 'Booking' })], operations)).toEqual([
@@ -88,6 +113,7 @@ describe('the exposure fragments', () => {
     );
     expect(validateExposures([parsed({ security: { caller: 'anyone', scopes: ['x'] } })], operations)).toEqual([
       expect.stringMatching(/requires no scope/),
+      expect.stringMatching(/not a scope OpenStay publishes/),
     ]);
     expect(
       validateExposures([parsed({}), parsed({ operation: 'GetListing', context: 'Listings' })], operations),

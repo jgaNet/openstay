@@ -7,6 +7,12 @@ export interface AuthInfo {
   role: Role;
 }
 
+/** The client a delegated token names, acting for the caller (ADR 104): its id, and the scopes the token carries. */
+export interface AgentInfo {
+  clientId: string;
+  scopes: string[];
+}
+
 /** How a command answered at once answers its success, and how long it waits for it. */
 export interface AwaitCommandOptions {
   /** The status of a success: 200 by default (201 for a request that creates something, with `{ id }`). */
@@ -22,6 +28,8 @@ declare module 'fastify' {
   interface FastifyRequest {
     /** Who is calling: anonymous (a guest) unless the authentication given to the transport says otherwise. */
     auth: AuthInfo;
+    /** The client acting for the caller, when the token is the authorization server's; absent for the account's own token or none. */
+    agent?: AgentInfo;
     /** Set by the preHandler hook: the request's trace, caller, bus, unit of work and logger. */
     executionContext: ExecutionContext;
   }
