@@ -28,6 +28,9 @@ import { IDelegatedTokens } from '@Contexts/Accounts/Application/Ports/IDelegate
 import { JwksDelegatedTokens } from '@Contexts/Accounts/Infrastructure/JwksDelegatedTokens';
 import { NoDelegatedTokens } from '@Contexts/Accounts/Infrastructure/NoDelegatedTokens';
 import { ProtectedResource } from '@Bootstrap/Fastify/protectedResource';
+import { loadExposures } from '@Bootstrap/Mcp/exposure';
+import { serveMcpOverHttp } from '@Bootstrap/Mcp/http';
+import { operations as mcpOperations } from '@Bootstrap/Mcp/operations';
 import { listingsWiring } from '@Contexts/Listings/module.local';
 import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/PostgresListingQueries';
 import { AccountsAdministrators as ListingsAccountsAdministrators } from '@Contexts/Listings/Infrastructure/AccountsAdministrators';
@@ -190,6 +193,8 @@ const NOTICE_DELIVERY_MS = 1_000;
  * resource metadata is served at its well-known paths. Without them, no such token proves anything, and nothing is published.
  * When a person revokes an agent, the tenant is asked to forget the grant too, through the Management API application
  * `AUTH0_MGMT_CLIENT_ID` / `AUTH0_MGMT_CLIENT_SECRET` name (ADR 104, best effort); without them, OpenStay's own fact alone refuses it.
+ * The MCP server is served over Streamable HTTP at `/mcp`, stateless, beside the API, from the fragments under `exposure/`
+ * (ADR 105); the STDIO entry builds the same server over the same application.
  * A new context is wired here as those are: its module after the others, its routes as full paths from the root, as
  * Booking's and Listings' are (docs/adr/0016-listings-mounts-its-routes-from-the-root.md).
  */
@@ -568,6 +573,17 @@ export async function createApplication({
     .registerRoutes('/', paymentCostsRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', hostsReportRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', webhookRoutes, { webhookSignatures: payments.webhookSignatures });
+
+  // The MCP server over Streamable HTTP, at /mcp, beside the API (ADR 105): the same catalogue as the STDIO entry's.
+  serveMcpOverHttp(app.fastify, {
+    application: app,
+    exposures: loadExposures(process.cwd()),
+    operations: mcpOperations,
+    logger,
+    info: { name: 'openstay', version: process.env.npm_package_version ?? '0.1.0' },
+    webOrigins,
+    protectedResource,
+  });
 
   if (!Number.isInteger(jobsIntervalSeconds) || jobsIntervalSeconds < 1) {
     throw new Error('JOBS_INTERVAL_SECONDS is a whole number of seconds, 1 or more');
