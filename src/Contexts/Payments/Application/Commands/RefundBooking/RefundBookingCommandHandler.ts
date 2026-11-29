@@ -1,10 +1,13 @@
-import { CommandHandler, ExecutionContext } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation, OperationStatus } from '@Architecture/Application';
+import { Clock } from '@SharedKernel/Application/Clock';
 import { IResult, NotAllowedException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IListingActors } from '@Contexts/Payments/Application/Ports/IListingActors';
 import { PaymentNotPaid } from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
+import { IApprovals } from '@Contexts/Payments/Application/Ports/IApprovals';
+import { digestOfRefund } from '@Contexts/Payments/Domain/Payment/RefundDigest';
 
 import { RefundBookingCommandEvent } from './RefundBookingCommandEvent';
 
@@ -13,13 +16,43 @@ import { RefundBookingCommandEvent } from './RefundBookingCommandEvent';
  * of Listings through IListingActors when the command runs; the refund is decided on the payment as it is read now, so that the
  * second of two refunds made at once is decided on the first, and refused when together they would be more than was paid. The
  * refund is owed, and the sweep asks the provider for it. The operation answers the refund's id.
+ *
+ * A refund asked for with an approval (ADR 100) uses it before its transaction: the approval must be the caller's, granted, still
+ * valid, never used, for this operation and for the refund's digest as it is now — the booking, the amount, the currency and what
+ * is still refundable; a refund decided in between is a mismatch. A refund the command then refuses gives the approval back.
  */
 export class RefundBookingCommandHandler extends CommandHandler<RefundBookingCommandEvent> {
   constructor(
     private readonly payments: IPaymentRepository,
     private readonly listingActors: IListingActors,
+    private readonly approvals: IApprovals,
+    private readonly clock: Clock,
   ) {
     super();
+  }
+
+  override async handle(
+    operation: IOperation<RefundBookingCommandEvent>,
+  ): Promise<IOperation<RefundBookingCommandEvent>> {
+    const { payload } = operation.event;
+    const accountId = operation.context.auth.subjectId;
+    if (payload.approvalId === undefined || !accountId) return super.handle(operation);
+
+    const payment = await this.payments.findByBooking(payload.bookingId);
+    const digest = payment
+      ? digestOfRefund({
+          bookingId: payload.bookingId,
+          amount: payload.amount,
+          currency: payment.currency,
+          refundable: payment.refundable,
+        })
+      : '';
+    const used = await this.approvals.use(payload.approvalId, accountId, 'RefundBooking', digest, this.clock());
+    if (used.isFailure()) return operation.failed(used.error);
+
+    const refunded = await super.handle(operation);
+    if (refunded.status === OperationStatus.ERROR) await this.approvals.giveBack(payload.approvalId, accountId);
+    return refunded;
   }
 
   async execute({ payload }: RefundBookingCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {

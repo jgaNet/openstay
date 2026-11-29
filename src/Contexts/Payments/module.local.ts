@@ -59,6 +59,8 @@ import { BookingDatesChangedIntegrationEventHandler } from '@Contexts/Payments/A
 import { PaymentDeclaredHandler } from '@Contexts/Payments/Application/Events/PaymentDeclaredHandler';
 import { PaymentSucceededHandler } from '@Contexts/Payments/Application/Events/PaymentSucceededHandler';
 import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
+import { GetRefundPreviewQueryHandler } from '@Contexts/Payments/Application/Queries/GetRefundPreview/GetRefundPreviewQueryHandler';
+import { IApprovals } from '@Contexts/Payments/Application/Ports/IApprovals';
 import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
 import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
 import { GetMyEarningsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyEarnings/GetMyEarningsQueryHandler';
@@ -153,6 +155,7 @@ export function paymentsWiring(
   webhookSecret: string | undefined,
   clock: Clock,
   transferConfirmDays: number,
+  approvals: IApprovals,
 ): { module: Module; webhookSignatures: IWebhookSignatures; providerFeeQueries: IProviderFeeQueries } {
   const accounts = new PostgresPayoutAccounts(database);
   const accountQueries = new PostgresPayoutAccountQueries(database);
@@ -248,7 +251,7 @@ export function paymentsWiring(
       },
       {
         event: RefundBookingCommandEvent,
-        handlers: [new RefundBookingCommandHandler(payments, listingActors)],
+        handlers: [new RefundBookingCommandHandler(payments, listingActors, approvals, clock)],
       },
       {
         event: RequestOwedPayoutsCommandEvent,
@@ -337,6 +340,7 @@ export function paymentsWiring(
       new GetMyEarningsQueryHandler(new PostgresEarningsQueries(database), hosts),
       new GetTouristTaxCollectedQueryHandler(new PostgresTouristTaxQueries(database), hosts),
       new GetBookingRefundsQueryHandler(paymentQueries, listingActors),
+      new GetRefundPreviewQueryHandler(paymentQueries, listingActors),
       new GetTransferProofQueryHandler(paymentQueries, listingActors),
       new ReconcileQueryHandler(new PostgresLedgerMovements(database), administrators, provider),
       new GetPaymentCostsQueryHandler(new PostgresPaymentCostsQueries(database), administrators),

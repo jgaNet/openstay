@@ -12,6 +12,8 @@ import {
   PayBookingResSchema,
   RefundBookingBodySchema,
   RefundBookingResSchema,
+  RefundPreviewQuerySchema,
+  RefundPreviewResSchema,
   SendTransferProofQuerySchema,
   SendTransferProofResSchema,
 } from '@Contexts/Payments/Presentation/API/REST/Routes/payments.routes.schema';
@@ -47,6 +49,11 @@ export const paymentRoutes = function (
     '/bookings/:id/refunds',
     { schema: { tags: ['payments'], response: BookingRefundsResSchema } },
     controller.refunds.bind(controller),
+  );
+  fastify.get(
+    '/bookings/:id/refunds/preview',
+    { schema: { tags: ['payments'], querystring: RefundPreviewQuerySchema, response: RefundPreviewResSchema } },
+    controller.refundPreview.bind(controller),
   );
 
   // A proof's body is the file itself. The parser is scoped to this plugin, as the uploads' is; the file is kept as bytes, and its

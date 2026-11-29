@@ -63,7 +63,9 @@ set); the person reads their approvals (`GET /v1/accounts/me/approvals`) and gra
 since is a mismatch, and a booking refused after the use gives the approval back. From the web, under the person's own
 session, no approval is asked. Cancelling a booking (`cancel_booking`) and publishing a listing (`publish_listing`) run the
 same way: the booking answers what cancelling it now would refund for the reader (`cancellationNow`) and its `digest`, the
-listing its `digest` over its terms; the route takes the approval in an optional body.
+listing its `digest` over its terms; the route takes the approval in an optional body. Refunding part of a paid booking
+(`refund_booking`, L4) runs on a prepared intention: `GET /v1/bookings/{id}/refunds/preview?amount=` (`preview_refund`) says
+what is refundable now, what would remain and the `digest` the approval binds; a refund decided in between voids it.
 
 ## First steps
 

@@ -25,7 +25,9 @@ describe('the exposure fragments', () => {
       'get_exchange_rates',
       'get_host_rating',
       'get_platform_fees',
+      'preview_refund',
       'publish_listing',
+      'refund_booking',
       'request_approval',
       'search_accommodations',
     ]);
@@ -39,6 +41,7 @@ describe('the exposure fragments', () => {
       ['cancel_booking', 'required'],
       ['confirm_booking', 'required'],
       ['publish_listing', 'required'],
+      ['refund_booking', 'required'],
     ]);
   });
 

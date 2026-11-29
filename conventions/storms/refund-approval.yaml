@@ -1,0 +1,58 @@
+# Phase 3 of the MCP-first brief, third slice (ADR 100), as the session of 29 November decided it: a host's refund of a paid
+# booking an agent asks for runs on the person's approval, bound to a prepared intention — the refund as a preview answers it.
+schemaVersion: 1
+
+feature: refund-approval
+intent: >-
+  Refunding part of a paid booking is never done on an agent's word alone. A refund has no intention of its own — an amount
+  and a reason — so Payments prepares one: a preview that says what the refund would be, for a payment as it is now, and
+  answers the digest that binds an approval to it; the host, signed in on OpenStay's page, approves; the agent then refunds
+  with the approval, which the handler uses once for that amount and that state. A refund made in between voids it.
+
+done: true
+
+hotSpots:
+  - question: What is the intention of a refund, when a refund is an amount and a reason?
+    decision: >-
+      A preview Payments prepares on request (GetRefundPreview): for a booking and an amount, what is still refundable of the
+      payment now, what would remain after, the currency, and the digest that binds the two — the booking, the amount, the
+      currency and what was refundable when previewed. The reason is not in it: the person approves an amount, and the reason
+      is the host's words. A refund decided in between changes what is refundable, and the approval is void.
+  - question: Who previews, and what does the preview refuse?
+    decision: >-
+      Whoever may refund — the host of the listing or a manager of its organisation — and nobody else, as the refund itself
+      decides it. It refuses what the refund would refuse, by the same names: a payment not paid (PaymentNotPaid), an amount that
+      is not a whole number of cents or less than one (InvalidRefundAmount), an amount above what is refundable
+      (RefundExceedsPaid); a preview is what the command would say, before anything is asked of the person.
+  - question: Which level?
+    decision: >-
+      L4: money leaves the platform's hands for good, and the brief's table puts a refund above a cancellation. The approval's
+      expiry is the asker's, as for every approval; the digest carries the payment's state beside the amount, which is the
+      "renforcée" ADR 104 names.
+  - question: How does the approval reach the command?
+    decision: >-
+      As the other engaging operations': RefundBooking takes an optional approvalId, uses it before its transaction through an
+      Approvals port of Payments' own over the same port of Accounts, for 'RefundBooking' and the digest as it is now, and gives
+      it back when the refund is then refused. The MCP channel requires it; the web asks for none. No idempotency key, as decided
+      for the other transitions: two refunds are two refunds, each on its own approval.
+
+contexts:
+  - id: Payments
+    commands:
+      - name: RefundBooking
+        actor: a signed-in account
+        route: POST /bookings/{param}/refunds
+        aggregate: Payment
+        events: [RefundOwed]
+    queries:
+      - name: GetRefundPreview
+        actor: a signed-in account
+        route: GET /bookings/{param}/refunds/preview
+    events: [RefundOwed]
+    policies: []
+
+links:
+  - mechanism: owned-port
+    upstream: Accounts
+    downstream: Payments
+    contracts: [Approvals]
