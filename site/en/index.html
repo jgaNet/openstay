@@ -366,29 +366,30 @@
   </div>
 </footer>
 
+<script src="../examples.js"></script>
 <script src="../api.js"></script>
 <script>
   const eur = n => '€' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const eur0 = n => '€' + Math.round(n).toLocaleString('en-GB');
   // Example listings, marked as such on every card.
-  const listings = [
-    { t: "Fisherman's house, harbour view", c: 'Douarnenez, Finistère', s: 'sea', r: 4.9, n: 42, p: 110, clean: 40, tax: 1.5, cap: 6, tags: ['pets'] },
-    { t: 'Bright flat, Bouffay quarter', c: 'Nantes', s: 'city', r: 4.9, n: 31, p: 95, clean: 25, tax: 1.1, cap: 4, tags: ['long'] },
-    { t: 'Chalet at the end of the slope', c: 'Samoëns, Haute-Savoie', s: 'mount', r: 4.8, n: 57, p: 160, clean: 60, tax: 2.2, cap: 8, tags: ['pets'] },
-    { t: 'Room at Anne and Marc\'s', c: 'Uzès, Gard', s: 'field', r: 5.0, n: 12, p: 58, clean: 0, tax: 0.8, cap: 2, tags: ['pets', 'long'] },
-    { t: 'Studio under the roof', c: 'Lyon, Croix-Rousse', s: 'city', r: 4.7, n: 88, p: 72, clean: 20, tax: 1.1, cap: 2, tags: ['long'] },
-    { t: 'Cabin in the pines', c: 'Lacanau, Gironde', s: 'sea', r: 4.8, n: 23, p: 85, clean: 30, tax: 1.2, cap: 4, tags: ['pets'] },
-    { t: 'Renovated farmhouse, sleeps 8', c: 'Beaune, Côte-d\'Or', s: 'field', r: 4.9, n: 19, p: 210, clean: 70, tax: 1.5, cap: 8, tags: ['pets', 'long'] },
-    { t: 'Mountain refuge for 2', c: 'Cauterets, Pyrénées', s: 'mount', r: 4.6, n: 9, p: 64, clean: 15, tax: 0.9, cap: 2, tags: [] },
-  ];
+  const listings = window.OPENSTAY_EXAMPLES.list();
   const cards = document.getElementById('cards');
   const sceneWord = { sea: 'by the sea', mount: 'in the mountains', city: 'in town', field: 'in the countryside' };
+  const stay = { checkIn: '', checkOut: '' };
+  function setStay(checkIn, checkOut, nights) {
+    const start = checkIn ? new Date(checkIn) : new Date(Date.now() + 14 * 86400000);
+    const end = checkOut ? new Date(checkOut) : new Date(start.getTime() + nights * 86400000);
+    stay.checkIn = start.toISOString().slice(0, 10);
+    stay.checkOut = end.toISOString().slice(0, 10);
+  }
+  setStay('', '', 3);
   function render(list, nights, guests) {
     cards.innerHTML = '';
     list.forEach(l => {
       const total = nights * l.p + l.clean + nights * guests * l.tax;
       const a = document.createElement('a');
-      a.className = 'card'; a.href = '#price';
+      a.className = 'card';
+      a.href = `listing/?checkIn=${stay.checkIn}&checkOut=${stay.checkOut}&guests=${guests}#${l.id}`;
       a.innerHTML = `<div class="cover"><svg aria-hidden="true"><use href="#sc-${l.s}"/></svg><span class="badge">Example</span><span class="heart" aria-hidden="true"><svg><use href="#ic-heart"/></svg></span></div>
         <div class="row"><h3>${l.t}</h3><span class="rate"><svg aria-hidden="true"><use href="#ic-star"/></svg>${l.r.toLocaleString('en-GB')} <span class="muted" style="font-weight:400">(${l.n})</span></span></div>
         <div class="sub">${l.c}</div>
@@ -464,6 +465,7 @@
     const where = q.city ? `in ${q.city}` : q.scene ? sceneWord[q.scene] : 'anywhere';
     const span = `${q.nights} night${q.nights > 1 ? 's' : ''}${q.when ? ' ' + q.when : ''}`;
     const guests = `${q.guests} guest${q.guests > 1 ? 's' : ''}`;
+    setStay(q.checkIn, q.checkOut, q.nights);
     setTimeout(() => {
       render(list, q.nights, q.guests);
       document.getElementById('results-title').textContent = list.length ? `${list.length} home${list.length > 1 ? 's' : ''} ${where}, ${span}` : 'Nothing matches, for now';
@@ -522,7 +524,7 @@
       const total = totals[i];
       const a = document.createElement('a');
       a.className = 'card';
-      a.href = `../listing/${S.keep ? S.keep + '&' : '?'}checkIn=${checkIn}&checkOut=${checkOut}&guests=${q.guests}#${encodeURIComponent(l.id)}`;
+      a.href = `listing/${S.keep ? S.keep + '&' : '?'}checkIn=${checkIn}&checkOut=${checkOut}&guests=${q.guests}#${encodeURIComponent(l.id)}`;
       const rating = l.rating && l.rating.count ? `${l.rating.overall.toLocaleString(SEARCH_T.locale, { maximumFractionDigits: 1 })} <span class="muted" style="font-weight:400">(${l.rating.count})</span>` : '';
       a.innerHTML = `<div class="cover"><svg aria-hidden="true"><use href="#sc-${['sea', 'mount', 'city', 'field'][(l.id.charCodeAt(0) || 0) % 4]}"/></svg><span class="heart" aria-hidden="true"><svg><use href="#ic-heart"/></svg></span></div>
         <div class="row"><h3>${S.esc(l.title)}</h3>${rating ? `<span class="rate"><svg aria-hidden="true"><use href="#ic-star"/></svg>${rating}</span>` : ''}</div>

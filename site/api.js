@@ -8,6 +8,8 @@ window.OpenStay = (() => {
   const meta = document.querySelector('meta[name="openstay-api"]');
   const api = (params.get('api') || (meta && meta.content) || '').replace(/\/$/, '');
   const keep = params.get('api') ? '?api=' + encodeURIComponent(params.get('api')) : '';
+  // No API yet, but the examples: the reads are answered from them, so that the pages show the pre-launch site.
+  const demo = !api && !!window.OPENSTAY_EXAMPLES;
   const TOKEN = 'openstay.token';
   const token = {
     get: () => {
@@ -34,6 +36,7 @@ window.OpenStay = (() => {
   };
 
   async function call(path, { method = 'GET', body, auth, raw } = {}) {
+    if (demo) return window.OPENSTAY_EXAMPLES.answer(path, method);
     const headers = { accept: 'application/json' };
     if (raw) headers['content-type'] = 'application/octet-stream';
     else if (body !== undefined) headers['content-type'] = 'application/json';
@@ -115,5 +118,5 @@ window.OpenStay = (() => {
   const esc = s =>
     String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-  return { api, keep, token, call, settled, page, money, day, when, esc, params };
+  return { api, demo, keep, token, call, settled, page, money, day, when, esc, params };
 })();

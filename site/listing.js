@@ -18,7 +18,8 @@
   let listing = null;
   let quote = null;
 
-  if (!S.api) return (show('notice', T.prelaunch), (form.hidden = true));
+  if (!S.api && !S.demo) return (show('notice', T.prelaunch), (form.hidden = true));
+  if (S.demo) show('notice', T.demo);
   if (!id) return show('error', T.noId);
   document.querySelectorAll('a[data-keep]').forEach(a => a.setAttribute('href', a.getAttribute('href') + S.keep));
   // The stay asked for on the home page comes in the query string.
@@ -153,6 +154,7 @@
   // ---- the quote, signed in, and the booking --------------------------------------------------------------------
   async function askQuote() {
     hide();
+    if (S.demo) return show('notice', T.demoQuote);
     const auth = S.token.get();
     if (!auth) {
       const next = location.pathname + location.search + location.hash;
