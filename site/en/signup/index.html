@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Create an OpenStay account</title>
+    <meta name="description" content="Create your OpenStay account, as a traveller or a host: no commission, no listing fee." />
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href="https://jganet.github.io/openstay/en/signup/" />
+    <link rel="alternate" hreflang="fr" href="https://jganet.github.io/openstay/signup/" />
+    <link rel="alternate" hreflang="en" href="https://jganet.github.io/openstay/en/signup/" />
+    <link rel="alternate" hreflang="x-default" href="https://jganet.github.io/openstay/en/signup/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <!-- The API this page talks to, e.g. https://api.openstay.example/v1; empty while OpenStay is in pre-launch. -->
+    <meta name="openstay-api" content="" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../../home.css" />
+    <link rel="stylesheet" href="../../account.css" />
+  </head>
+  <body data-page="signup">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="../">Home</a>
+          <a href="../../signup/" lang="fr" hreflang="fr">Français</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap auth">
+      <section class="auth-card" aria-labelledby="title">
+        <h1 id="title">Create an account</h1>
+        <p class="lede">Traveller, host, or both. Free, no commission, no listing fee.</p>
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <div id="signed" class="signed" hidden>
+          <p><b>You are signed in</b></p>
+          <p class="who"></p>
+          <p class="roles-line muted"></p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="pill-btn primary" href="../account/">My account</a><button class="linkbtn" id="signout" type="button">Sign out</button></div>
+        </div>
+        <form id="form" novalidate="">
+            <div class="field">
+              <label for="email">Email</label>
+              <input id="email" name="email" type="email" autocomplete="email" required inputmode="email" />
+            </div>
+            <div class="field">
+              <label for="password">Password</label>
+              <div class="pw"><input id="password" name="password" type="password" autocomplete="new-password" required minlength="8" /><button type="button">Show</button></div>
+              <span class="hint">At least 8 characters.</span>
+            </div>
+            <div class="field">
+              <label for="confirm">Confirm the password</label>
+              <div class="pw"><input id="confirm" name="confirm" type="password" autocomplete="new-password" required minlength="8" /><button type="button">Show</button></div>
+            </div>
+            <fieldset class="field" style="border:0;padding:0;margin:0 0 14px">
+              <legend style="font-weight:600;font-size:.92rem;margin-bottom:6px">I am a</legend>
+              <div class="roles">
+                <label class="role"><input type="checkbox" name="roles" value="traveller" checked /><span><b>Traveller</b><span>I search for and book homes.</span></span></label>
+                <label class="role"><input type="checkbox" name="roles" value="host" /><span><b>Host</b><span>I let a room, a flat or a house.</span></span></label>
+              </div>
+            </fieldset>
+            <button class="submit" id="submit" type="submit">Create my account</button>
+            <p class="fine">By creating an account you agree to OpenStay's terms, which you will read and accept in your account.</p>
+          </form>
+          <p class="switch">Already have an account? <a href="../login/">Sign in</a></p>
+      </section>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"prelaunch": "OpenStay is in pre-launch: sign-up and sign-in open with the first listings. This page's code is ready; it lacks the API address.", "working": "One moment…", "show": "Show", "hide": "Hide", "mismatch": "The two passwords are not the same.", "badShape": "The form is incomplete or malformed.", "stillPending": "Your sign-up is still being processed; try signing in in a moment.", "created": "Account created. You are signed in.", "createdSignIn": "Account created. Sign in with your email and password.", "welcome": "Welcome.", "needCode": "Enter the code from your authenticator app, or a recovery code.", "badCredentials": "Wrong email or password.", "network": "OpenStay cannot be reached. Check your connection and try again.", "errors": {"EmailAlreadyUsed": "An account already uses this email. <a href=\"../login/\">Sign in?</a>", "PasswordTooShort": "The password has at least 8 characters.", "InvalidRoles": "Choose at least one role: traveller, host, or both.", "InvalidEmailFormat": "This email is not well formed.", "unknown": "Refused: {name}."}, "rolesLine": roles => roles.length ? 'Roles: ' + roles.join(', ') : ''};
+    </script>
+    <script src="../../account.js"></script>
+  </body>
+</html>

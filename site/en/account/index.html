@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My OpenStay account</title>
+    <meta name="description" content="Your OpenStay account: email, roles, language, email verification, terms." />
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href="https://jganet.github.io/openstay/en/account/" />
+    <link rel="alternate" hreflang="fr" href="https://jganet.github.io/openstay/account/" />
+    <link rel="alternate" hreflang="en" href="https://jganet.github.io/openstay/en/account/" />
+    <link rel="alternate" hreflang="x-default" href="https://jganet.github.io/openstay/en/account/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <!-- The API this page talks to, e.g. https://api.openstay.example/v1; empty while OpenStay is in pre-launch. -->
+    <meta name="openstay-api" content="" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../../home.css" />
+    <link rel="stylesheet" href="../../account.css" />
+  </head>
+  <body data-page="account">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="../">Home</a>
+          <a href="../../account/" lang="fr" hreflang="fr">Français</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button">Sign out</button>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="account-col">
+        <h1>My account</h1>
+        <p class="lede">Your identity on OpenStay, and what is left to do.</p>
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+
+        <section class="auth-card" aria-labelledby="id-title">
+          <h2 id="id-title">Identity</h2>
+          <dl class="kv">
+            <dt>Email</dt><dd id="me-email">…</dd>
+            <dt>Roles</dt><dd id="me-roles">…</dd>
+          </dl>
+          <form id="form-language" class="inline">
+            <div class="field">
+              <label for="language">Language of notices</label>
+              <select id="language" name="language">
+                <option value="fr">Français</option>
+                <option value="en">English</option>
+                <option value="de">Deutsch</option>
+                <option value="es">Español</option>
+                <option value="it">Italiano</option>
+                <option value="nl">Nederlands</option>
+                <option value="pt">Português</option>
+              </select>
+            </div>
+            <button class="pill-btn" type="submit">Save</button>
+          </form>
+        </section>
+
+        <section class="auth-card" aria-labelledby="ver-title">
+          <h2 id="ver-title">Email verification <span class="tag" id="ver-tag" hidden>Email verified</span></h2>
+          <div id="ver-todo">
+            <p class="lede">A verified email is needed to book and to publish. We send you a six-digit code.</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+              <button class="pill-btn" id="ver-send" type="button">Send me a code</button>
+            </div>
+            <form id="form-verify" class="inline" style="margin-top:14px">
+              <div class="field">
+                <label for="code">Code received</label>
+                <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+              </div>
+              <button class="pill-btn primary" type="submit">Verify</button>
+            </form>
+          </div>
+        </section>
+
+        <section class="auth-card" aria-labelledby="terms-title">
+          <h2 id="terms-title">OpenStay's terms <span class="tag" id="terms-tag" hidden></span></h2>
+          <p class="lede">You read the version in force and accept it once; a new version will be offered to you when it is published.</p>
+          <p class="muted" id="terms-meta"></p>
+          <pre class="terms-text" id="terms-text" hidden></pre>
+          <button class="pill-btn primary" id="terms-accept" type="button" hidden></button>
+        </section>
+
+        <p class="fine" style="text-align:left">Other settings, coming to this page: two-factor sign-in, email change, export of your data, closing the account.</p>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"prelaunch": "OpenStay is in pre-launch: accounts open with the first listings.", "working": "One moment…", "show": "Show", "hide": "Hide", "badShape": "The request is malformed.", "network": "OpenStay cannot be reached. Check your connection and try again.", "stillPending": "Still in progress; reload the page in a moment.", "saved": "Saved.", "codeSent": "Code sent. Check your inbox.", "verified": "Email verified.", "termsAccepted": "Terms accepted.", "errors": {"EmailAlreadyVerified": "This email is already verified.", "MalformedEmailCode": "The code has six digits.", "WrongEmailCode": "That is not the right code.", "EmailCodeExpired": "This code has expired; ask for a new one.", "NoValidEmailCode": "No code in progress; ask for a new one.", "NotTheCurrentTerms": "This version is no longer in force; reload the page.", "MalformedTermsVersion": "Malformed version.", "MalformedLanguage": "A language is a code such as en, fr or en-GB.", "AccountIsSuspended": "This account is suspended.", "AccountIsClosed": "This account is closed.", "unknown": "Refused: {name}."}, "roleNames": {"traveller": "traveller", "host": "host"}, "locale": "en-GB"};
+      window.OPENSTAY_UI.labels = {"termsAccept": "I accept version {version}", "termsDone": "Version {version} accepted", "termsNone": "No version of the terms is published yet.", "termsPub": "Published on {date}"};
+    </script>
+    <script src="../../account.js"></script>
+  </body>
+</html>

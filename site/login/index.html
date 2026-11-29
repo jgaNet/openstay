@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Se connecter à OpenStay</title>
+    <meta name="description" content="Connectez-vous à votre compte OpenStay." />
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href="https://jganet.github.io/openstay/login/" />
+    <link rel="alternate" hreflang="fr" href="https://jganet.github.io/openstay/login/" />
+    <link rel="alternate" hreflang="en" href="https://jganet.github.io/openstay/en/login/" />
+    <link rel="alternate" hreflang="x-default" href="https://jganet.github.io/openstay/en/login/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <!-- The API this page talks to, e.g. https://api.openstay.example/v1; empty while OpenStay is in pre-launch. -->
+    <meta name="openstay-api" content="" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../home.css" />
+    <link rel="stylesheet" href="../account.css" />
+  </head>
+  <body data-page="login">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Principal">
+          <a href="../">Accueil</a>
+          <a href="../en/login/" lang="en" hreflang="en">English</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap auth">
+      <section class="auth-card" aria-labelledby="title">
+        <h1 id="title">Se connecter</h1>
+        <p class="lede">Avec l'e-mail et le mot de passe de votre compte.</p>
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <div id="signed" class="signed" hidden>
+          <p><b>Vous êtes connecté</b></p>
+          <p class="who"></p>
+          <p class="roles-line muted"></p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="pill-btn primary" href="../account/">Mon compte</a><button class="linkbtn" id="signout" type="button">Se déconnecter</button></div>
+        </div>
+        <form id="form" novalidate="">
+            <div class="field">
+              <label for="email">E-mail</label>
+              <input id="email" name="email" type="email" autocomplete="username" required inputmode="email" />
+            </div>
+            <div class="field">
+              <label for="password">Mot de passe</label>
+              <div class="pw"><input id="password" name="password" type="password" autocomplete="current-password" required /><button type="button">Afficher</button></div>
+            </div>
+            <div class="field" id="twofactor" hidden>
+              <label for="code">Code de vérification</label>
+              <input id="code" name="code" type="text" autocomplete="one-time-code" inputmode="numeric" />
+              <span class="hint">Le code à six chiffres de votre application, ou un code de récupération.</span>
+            </div>
+            <button class="submit" id="submit" type="submit">Se connecter</button>
+          </form>
+          <p class="switch">Pas encore de compte ? <a href="../signup/">Créer un compte</a></p>
+      </section>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"prelaunch": "OpenStay est en pré-lancement : l'inscription et la connexion ouvriront avec les premières annonces. Le code de cette page est prêt ; il lui manque l'adresse de l'API.", "working": "Un instant…", "show": "Afficher", "hide": "Masquer", "mismatch": "Les deux mots de passe ne sont pas identiques.", "badShape": "Le formulaire est incomplet ou mal formé.", "stillPending": "Votre inscription est en cours de traitement ; réessayez de vous connecter dans un instant.", "created": "Compte créé. Vous êtes connecté.", "createdSignIn": "Compte créé. Connectez-vous avec votre e-mail et votre mot de passe.", "welcome": "Bienvenue.", "needCode": "Entrez le code de votre application d'authentification, ou un code de récupération.", "badCredentials": "E-mail ou mot de passe incorrect.", "network": "Impossible de joindre OpenStay. Vérifiez votre connexion et réessayez.", "errors": {"EmailAlreadyUsed": "Un compte utilise déjà cet e-mail. <a href=\"../login/\">Se connecter ?</a>", "PasswordTooShort": "Le mot de passe a au moins 8 caractères.", "InvalidRoles": "Choisissez au moins un rôle : voyageur, hôte, ou les deux.", "InvalidEmailFormat": "Cet e-mail n'a pas une forme valide.", "unknown": "Refusé : {name}."}, "rolesLine": roles => roles.length ? 'Rôles : ' + roles.map(r => ({ traveller: 'voyageur', host: 'hôte' })[r] || r).join(', ') : ''};
+    </script>
+    <script src="../account.js"></script>
+  </body>
+</html>
