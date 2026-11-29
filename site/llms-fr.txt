@@ -46,6 +46,7 @@ DATABASE_URL=postgresql://… yarn start:mcp
 ## Liens
 
 - [Site, en français](https://jganet.github.io/openstay/) et [en anglais](https://jganet.github.io/openstay/en/) : présentation du produit.
+- [Développeurs et assistants IA, en français](https://jganet.github.io/openstay/developers/) et [en anglais](https://jganet.github.io/openstay/en/developers/) : le serveur MCP, Claude Desktop, l'architecture.
 - [Code source](https://github.com/jgaNet/openstay) : TypeScript, sur l'architecture clean-ddd.
 - [Le transport MCP](https://github.com/jgaNet/openstay/tree/main/src/Bootstrap/Mcp) : comment un appel devient une opération.
 - [Les fragments d'exposition](https://github.com/jgaNet/openstay/tree/main/exposure) : un fichier par outil.
