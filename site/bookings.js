@@ -1,0 +1,195 @@
+// My bookings: the list (GET /bookings/mine) and one booking with its payment (GET /bookings/{id}), chosen by the
+// hash (#<id>). Paying asks the provider for a page (POST /bookings/{id}/pay, the operation's result) and goes
+// there; a direct transfer reads the host's instructions and sends the proof as bytes. The page decides nothing:
+// every status and refusal is the API's, shown in the page's words.
+(() => {
+  const T = window.OPENSTAY_UI;
+  const S = window.OpenStay;
+  const alertBox = document.getElementById('alert');
+  const { show, hide, command, busy } = S.page({ T, alertBox, loginHref: '../login/' });
+  const listView = document.getElementById('list');
+  const oneView = document.getElementById('one');
+  const money = (c, cur) => S.money(c, cur, T.locale);
+  const day = iso => S.day(iso, T.locale);
+  const when = iso => S.when(iso, T.locale);
+  const esc = S.esc;
+  const nights = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
+  const plural = (n, word) => `${n} ${n > 1 ? word : word.replace(/s$/, '')}`;
+
+  if (!S.api) {
+    show('notice', T.prelaunch);
+    return;
+  }
+  const auth = S.token.get();
+  if (!auth) {
+    location.href = '../login/' + S.keep;
+    return;
+  }
+  document.getElementById('signout').addEventListener('click', () => {
+    S.token.clear();
+    location.href = '../' + S.keep;
+  });
+  document.querySelectorAll('a[data-keep]').forEach(a => a.setAttribute('href', a.getAttribute('href') + S.keep));
+  const listings = new Map();
+  async function listingName(id) {
+    if (!listings.has(id)) {
+      const r = await S.call('/listings/' + encodeURIComponent(id));
+      listings.set(id, r.status === 200 && r.data ? r.data : null);
+    }
+    const l = listings.get(id);
+    return l ? `${l.title || T.aListing}${l.city ? ', ' + l.city : ''}` : T.aListing;
+  }
+  const statusPill = (s, cls) => `<span class="pill ${cls || s}">${esc(T.status[s] || s)}</span>`;
+
+  async function route() {
+    hide();
+    const id = location.hash.replace(/^#/, '');
+    if (id) await one(id);
+    else await list();
+  }
+  window.addEventListener('hashchange', route);
+  // Back from the provider's page, the browser may show the page from its cache: read the booking again.
+  window.addEventListener('pageshow', e => e.persisted && route());
+  route();
+
+  // ---- the list ----------------------------------------------------------------------------------------------------
+  async function list() {
+    oneView.hidden = true;
+    listView.hidden = false;
+    const body = document.getElementById('list-body');
+    body.innerHTML = `<p class="muted">${T.loading}</p>`;
+    const r = await S.call('/bookings/mine', { auth });
+    if (r.status === 401) return (S.token.clear(), (location.href = '../login/' + S.keep));
+    if (r.status !== 200) return void (body.innerHTML = `<p class="alert error">${T.network}</p>`);
+    const bookings = r.data.slice().sort((a, b) => (a.checkIn < b.checkIn ? 1 : -1));
+    if (!bookings.length)
+      return void (body.innerHTML = `<div class="empty"><p>${T.none}</p><a class="pill-btn primary" href="../">${T.findOne}</a></div>`);
+    body.innerHTML = '';
+    for (const b of bookings) {
+      const name = await listingName(b.listingId);
+      const pay = b.payment ? T.payment[b.payment.status] || b.payment.status : '';
+      const a = document.createElement('a');
+      a.className = 'booking-row';
+      a.href = '#' + b.id;
+      a.innerHTML = `<div><b>${esc(name)}</b><div class="muted">${day(b.checkIn)} → ${day(b.checkOut)} · ${plural(nights(b.checkIn, b.checkOut), T.nights)} · ${plural(b.guests, T.guests)}</div></div>
+        <div class="row-right"><b class="tabular">${money(b.total, b.currency)}</b><div>${statusPill(b.status)}${b.payment && b.status === 'confirmed' ? ' ' + statusPill(b.payment.status, 'pay-' + b.payment.status) : ''}</div>${pay && b.status === 'confirmed' ? `<div class="muted small">${esc(pay)}</div>` : ''}</div>`;
+      body.appendChild(a);
+    }
+  }
+
+  // ---- one booking, and its payment ------------------------------------------------------------------------------
+  async function one(id) {
+    listView.hidden = true;
+    oneView.hidden = false;
+    const box = document.getElementById('one-body');
+    box.innerHTML = `<p class="muted">${T.loading}</p>`;
+    const r = await S.call('/bookings/' + encodeURIComponent(id), { auth });
+    if (r.status === 401) return (S.token.clear(), (location.href = '../login/' + S.keep));
+    if (r.status === 404) return void (box.innerHTML = `<p class="alert error">${T.notFound}</p>`);
+    if (r.status !== 200) return void (box.innerHTML = `<p class="alert error">${T.network}</p>`);
+    const b = r.data;
+    const name = await listingName(b.listingId);
+    const p = b.payment;
+    const lines = (b.lines || [])
+      .map(
+        l =>
+          `<tr class="${l.for === 'platform' ? 'zero' : ''}"><td>${esc(l.label)}${l.for === 'external' ? ` <span class="muted small">${T.external}</span>` : ''}</td><td>${money(l.amount, b.currency)}</td></tr>`,
+      )
+      .join('');
+    let payBlock = '';
+    if (b.status === 'requested')
+      payBlock = `<p>${T.requested}${b.expiresAt ? ' ' + T.until.replace('{when}', when(b.expiresAt)) : ''}</p>`;
+    else if (b.status === 'declined' || b.status === 'expired') payBlock = `<p>${T.closed[b.status]}</p>`;
+    else if (b.status === 'lapsed') payBlock = `<p>${T.closed.lapsed}</p>`;
+    else if (b.status === 'cancelled') {
+      const c = b.cancellation;
+      payBlock = `<p>${T.cancelledBy[c ? c.by : 'traveller']} ${c ? when(c.at) : ''}.</p>`;
+      if (b.refund)
+        payBlock += `<p>${T.refund[b.refund.status].replace('{amount}', money(b.refund.amount, b.currency))}</p>`;
+    } else if (p) {
+      const due = p.dueBy ? `<p class="muted">${T.dueBy.replace('{when}', when(p.dueBy))}</p>` : '';
+      if (p.status === 'due')
+        payBlock = `${due}<div class="actions"><button class="pill-btn primary" id="pay">${T.payOnline}</button><button class="pill-btn" id="refresh">${T.iPaid}</button></div><div id="transfer"></div>`;
+      else if (p.status === 'requires_action')
+        payBlock = `${due}<p>${T.requiresAction}</p><div class="actions"><a class="pill-btn primary" href="${esc(p.actionUrl || '#')}">${T.resume}</a><button class="pill-btn" id="refresh">${T.iPaid}</button></div>`;
+      else if (p.status === 'pending')
+        payBlock = `${due}<p>${T.pending}</p><div class="actions"><button class="pill-btn" id="refresh">${T.refresh}</button></div>`;
+      else if (p.status === 'paid')
+        payBlock = `<p>${T.paid}${p.fee ? ' ' + T.fee.replace('{fee}', money(p.fee, b.currency)) : ''}</p>${p.refunded ? `<p>${T.refunded.replace('{amount}', money(p.refunded, b.currency))}</p>` : ''}${p.disputed ? `<p class="alert notice">${T.disputed}</p>` : ''}`;
+      else if (p.status === 'declared') payBlock = `<p>${T.declared}</p>`;
+      if (p.transfer)
+        payBlock += `<p class="muted">${T.transfer[p.transfer.status]} (${esc(p.transfer.proof.name)}, ${when(p.transfer.at)})</p>`;
+    }
+    box.innerHTML = `
+      <div class="one-head">
+        <div><h2>${esc(name)}</h2><p class="muted">${day(b.checkIn)} → ${day(b.checkOut)} · ${plural(nights(b.checkIn, b.checkOut), T.nights)} · ${plural(b.guests, T.guests)}${b.children ? ` (${b.children} ${T.children})` : ''}</p></div>
+        <div>${statusPill(b.status)}${p && b.status === 'confirmed' ? ' ' + statusPill(p.status, 'pay-' + p.status) : ''}</div>
+      </div>
+      <section class="auth-card"><h3>${T.total}</h3><table class="ledger-table tabular"><tbody>${lines}<tr class="total"><td>${T.totalLine}</td><td>${money(b.total, b.currency)}</td></tr></tbody></table>
+        <p class="muted small">${T.policy}: ${esc(b.cancellationPolicy)}</p></section>
+      <section class="auth-card" id="pay-card"><h3>${T.paymentTitle}</h3>${payBlock}</section>
+      <section class="auth-card" id="receipts" hidden><h3>${T.receipts}</h3><ul id="receipts-list"></ul></section>`;
+    document.getElementById('refresh')?.addEventListener('click', () => one(id));
+    document.getElementById('pay')?.addEventListener('click', e =>
+      busy(e.currentTarget, async () => {
+        hide();
+        const made = await command('/bookings/' + encodeURIComponent(id) + '/pay', { body: {}, auth });
+        if (!made) return;
+        const offer = made.result || {};
+        const url = offer.actionUrl || offer.payUrl;
+        if (url) {
+          show('ok', T.goingToPay);
+          location.href = url;
+        } else show('notice', T.noPayPage);
+      }),
+    );
+    if (p && p.status === 'due' && !p.transfer) transferBlock(id);
+    receipts(id, b.currency);
+  }
+
+  // The direct transfer: the host's instructions, and the proof as bytes.
+  async function transferBlock(id) {
+    const slot = document.getElementById('transfer');
+    if (!slot) return;
+    const r = await S.call('/bookings/' + encodeURIComponent(id) + '/payment-instructions', { auth });
+    if (r.status !== 200 || !r.data) return;
+    const i = r.data;
+    slot.innerHTML = `<details class="transfer"><summary>${T.transferTitle}</summary>
+      <p class="muted">${T.transferText}</p>
+      <dl class="kv"><dt>IBAN</dt><dd class="tabular">${esc(i.iban)}</dd><dt>${T.holder}</dt><dd>${esc(i.holder)}</dd><dt>${T.reference}</dt><dd class="tabular">${esc(i.reference)}</dd></dl>
+      ${i.changedRecently ? `<p class="alert notice">${T.changedRecently}</p>` : ''}
+      <form id="proof" class="inline"><div class="field"><label for="proof-file">${T.proofLabel}</label><input id="proof-file" type="file" accept="application/pdf,image/jpeg,image/png" required /><span class="hint">${T.proofHint}</span></div><button class="pill-btn" type="submit">${T.sendProof}</button></form></details>`;
+    document.getElementById('proof').addEventListener('submit', e => {
+      e.preventDefault();
+      const file = document.getElementById('proof-file').files[0];
+      if (!file) return;
+      busy(e.target.querySelector('button'), async () => {
+        hide();
+        if (file.size > 5242880) return show('error', T.errors.InvalidTransferProofSize);
+        const bytes = await file.arrayBuffer();
+        const made = await command(
+          '/bookings/' + encodeURIComponent(id) + '/transfer-proof?name=' + encodeURIComponent(file.name),
+          { raw: bytes, auth },
+        );
+        if (!made) return;
+        show('ok', T.proofSent);
+        one(id);
+      });
+    });
+  }
+
+  async function receipts(id, currency) {
+    const r = await S.call('/receipts/mine', { auth });
+    if (r.status !== 200 || !Array.isArray(r.data)) return;
+    const mine = r.data.filter(x => x.bookingId === id);
+    if (!mine.length) return;
+    const ul = document.getElementById('receipts-list');
+    ul.innerHTML = mine
+      .map(
+        x =>
+          `<li><span class="tabular">N° ${x.number}</span> · ${T.receiptKind[x.kind] || x.kind} · <b class="tabular">${money(x.amount, x.currency || currency)}</b> · ${when(x.at)}</li>`,
+      )
+      .join('');
+    document.getElementById('receipts').hidden = false;
+  }
+})();

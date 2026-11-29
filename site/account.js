@@ -1,125 +1,26 @@
-// The account pages talk to the OpenStay API as any front end does: on another origin, with a bearer token, never
-// a cookie (FastifyApplication.ts, CORS for WEB_ORIGINS). The API's address comes from <meta name="openstay-api">,
-// or from ?api= for a local try; with neither, the page says it is pre-launch and sends nothing.
-// A command is accepted at once (202) and followed at /operations/{id}; a refusal is the name of the rule.
+// The account pages: sign-up, sign-in, my account. The client is api.js; the texts are the page's OPENSTAY_UI.
 (() => {
   const T = window.OPENSTAY_UI;
-  const page = document.body.dataset.page;
-  const params = new URLSearchParams(location.search);
-  const meta = document.querySelector('meta[name="openstay-api"]');
-  const api = (params.get('api') || (meta && meta.content) || '').replace(/\/$/, '');
-  const keep = params.get('api') ? '?api=' + encodeURIComponent(params.get('api')) : '';
+  const S = window.OpenStay;
+  const kind = document.body.dataset.page;
   const alertBox = document.getElementById('alert');
-  const TOKEN = 'openstay.token';
-
-  const show = (kind, html) => {
-    alertBox.className = 'alert ' + kind;
-    alertBox.innerHTML = html;
-    alertBox.hidden = false;
-    alertBox.focus?.();
-  };
-  const hide = () => {
-    alertBox.hidden = true;
-  };
-  const token = {
-    get: () => {
-      try {
-        return localStorage.getItem(TOKEN);
-      } catch {
-        return null;
-      }
-    },
-    set: v => {
-      try {
-        localStorage.setItem(TOKEN, v);
-      } catch {
-        /* a private window keeps nothing; the page still works for this visit */
-      }
-    },
-    clear: () => {
-      try {
-        localStorage.removeItem(TOKEN);
-      } catch {
-        /* nothing to clear */
-      }
-    },
-  };
-  const reason = name => T.errors[name] || T.errors.unknown.replace('{name}', name || '?');
-  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
-
-  async function call(path, { method = 'GET', body, auth } = {}) {
-    const headers = { accept: 'application/json' };
-    if (body !== undefined) headers['content-type'] = 'application/json';
-    if (auth) headers.authorization = 'Bearer ' + auth;
-    const response = await fetch(api + path, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    let data = null;
-    try {
-      data = await response.json();
-    } catch {
-      /* no body, or not JSON */
-    }
-    return { status: response.status, data };
-  }
-  // An operation is followed by the account that made it, so the token goes with the read.
-  async function settled(operationId, auth, deadlineMs = 15000) {
-    const until = Date.now() + deadlineMs;
-    while (Date.now() < until) {
-      const { data } = await call('/operations/' + operationId, { auth });
-      if (data && data.status && data.status !== 'PENDING' && data.status !== 'SENT') return data;
-      await new Promise(r => setTimeout(r, 300));
-    }
-    return { status: 'PENDING' };
-  }
-  // A command: posted, accepted at once, followed to its end; answers the outcome or shows why it was refused.
-  async function command(path, { method = 'POST', body, auth }) {
-    const accepted = await call(path, { method, body, auth });
-    if (accepted.status === 401) {
-      token.clear();
-      location.href = (page === 'account' ? '../login/' : '') + keep;
-      return null;
-    }
-    if (accepted.status !== 202) {
-      show('error', accepted.status === 400 ? T.badShape : reason(accepted.data && accepted.data.error));
-      return null;
-    }
-    const outcome = await settled(accepted.data.operationId, auth);
-    if (outcome.status === 'PENDING') {
-      show('notice', T.stillPending);
-      return null;
-    }
-    if (outcome.status !== 'SUCCESS') {
-      show('error', reason(outcome.error));
-      return null;
-    }
-    return outcome;
-  }
-  const busy = async (button, work) => {
-    const label = button.textContent;
-    button.disabled = true;
-    button.textContent = T.working;
-    try {
-      await work();
-    } catch {
-      show('error', T.network);
-    } finally {
-      button.disabled = false;
-      button.textContent = label;
-    }
+  const { show, hide, reason, command, busy } = S.page({
+    T,
+    alertBox,
+    loginHref: kind === 'account' ? '../login/' : '',
+  });
+  const toAccount = () => {
+    location.href = '../account/' + S.keep;
   };
 
-  // Pre-launch: no API to talk to.
-  if (!api) {
+  if (!S.api) {
     show('notice', T.prelaunch);
     document.querySelectorAll('button[type=submit], #ver-send, #terms-accept').forEach(b => (b.disabled = true));
     return;
   }
   document.getElementById('signout')?.addEventListener('click', () => {
-    token.clear();
-    location.href = (page === 'account' ? '../' : '../') + keep;
+    S.token.clear();
+    location.href = '../' + S.keep;
   });
   document.querySelectorAll('.pw button').forEach(b =>
     b.addEventListener('click', () => {
@@ -129,8 +30,7 @@
       b.textContent = shown ? T.show : T.hide;
     }),
   );
-
-  if (page === 'account') return accountPage();
+  if (kind === 'account') return accountPage();
   return authPage();
 
   // ---- sign-up and sign-in -------------------------------------------------------------------------------------
@@ -138,20 +38,17 @@
     const form = document.getElementById('form');
     const submit = document.getElementById('submit');
     const signed = document.getElementById('signed');
-    const toAccount = () => {
-      location.href = '../account/' + keep;
-    };
-    const existing = token.get();
+    const existing = S.token.get();
     if (existing)
-      call('/accounts/me', { auth: existing }).then(me => {
+      S.call('/accounts/me', { auth: existing }).then(me => {
         if (me.status === 200) {
           form.hidden = true;
           signed.hidden = false;
           signed.querySelector('.who').textContent = me.data.email;
           signed.querySelector('.roles-line').textContent = T.rolesLine(me.data.roles || []);
-        } else token.clear();
+        } else S.token.clear();
       });
-    const role = params.get('role');
+    const role = S.params.get('role');
     if (role) form.querySelectorAll('input[name=roles]').forEach(c => c.value === role && (c.checked = true));
 
     form.addEventListener('submit', e => {
@@ -160,7 +57,7 @@
       busy(submit, async () => {
         const email = form.elements.email.value.trim();
         const password = form.elements.password.value;
-        if (page === 'signup') {
+        if (kind === 'signup') {
           const roles = [...form.querySelectorAll('input[name=roles]:checked')].map(c => c.value);
           if (!roles.length) return show('error', T.errors.InvalidRoles);
           if (form.elements.confirm && form.elements.confirm.value !== password) return show('error', T.mismatch);
@@ -168,9 +65,9 @@
             body: { email, password, roles, language: document.documentElement.lang },
           });
           if (!made) return;
-          const login = await call('/accounts/login', { method: 'POST', body: { email, password } });
+          const login = await S.call('/accounts/login', { method: 'POST', body: { email, password } });
           if (login.status === 200 && login.data && login.data.token) {
-            token.set(login.data.token);
+            S.token.set(login.data.token);
             show('ok', T.created);
             setTimeout(toAccount, 900);
           } else show('ok', T.createdSignIn);
@@ -182,9 +79,9 @@
           if (/^[0-9]{6}$/.test(code)) body.code = code;
           else body.recoveryCode = code;
         }
-        const login = await call('/accounts/login', { method: 'POST', body });
+        const login = await S.call('/accounts/login', { method: 'POST', body });
         if (login.status === 200 && login.data && login.data.token) {
-          token.set(login.data.token);
+          S.token.set(login.data.token);
           show('ok', T.welcome);
           setTimeout(toAccount, 600);
         } else if (login.status === 401 && login.data && login.data.twoFactorRequired) {
@@ -200,18 +97,19 @@
 
   // ---- my account ------------------------------------------------------------------------------------------------
   async function accountPage() {
-    const auth = token.get();
+    const auth = S.token.get();
     if (!auth) {
-      location.href = '../login/' + keep;
+      location.href = '../login/' + S.keep;
       return;
     }
     const L = T.labels;
+    const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
     let me;
     async function refresh() {
-      const r = await call('/accounts/me', { auth });
+      const r = await S.call('/accounts/me', { auth });
       if (r.status !== 200) {
-        token.clear();
-        location.href = '../login/' + keep;
+        S.token.clear();
+        location.href = '../login/' + S.keep;
         return false;
       }
       me = r.data;
@@ -224,15 +122,12 @@
       return true;
     }
     async function terms() {
-      const r = await call('/terms');
+      const r = await S.call('/terms');
       const metaLine = document.getElementById('terms-meta');
       const text = document.getElementById('terms-text');
       const accept = document.getElementById('terms-accept');
       const tag = document.getElementById('terms-tag');
-      if (r.status !== 200) {
-        metaLine.textContent = L.termsNone;
-        return;
-      }
+      if (r.status !== 200) return void (metaLine.textContent = L.termsNone);
       const current = r.data;
       const date = new Date(current.publishedAt).toLocaleDateString(T.locale, { dateStyle: 'long' });
       metaLine.textContent = fill(L.termsPub, { date }) + ' · ' + current.version;
@@ -255,6 +150,7 @@
     }
     if (!(await refresh())) return;
     await terms();
+    document.querySelectorAll('a[data-keep]').forEach(a => a.setAttribute('href', a.getAttribute('href') + S.keep));
 
     document.getElementById('form-language').addEventListener('submit', e => {
       e.preventDefault();

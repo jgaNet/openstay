@@ -64,6 +64,7 @@
     <script>
       window.OPENSTAY_UI = {"prelaunch": "OpenStay est en pré-lancement : l'inscription et la connexion ouvriront avec les premières annonces. Le code de cette page est prêt ; il lui manque l'adresse de l'API.", "working": "Un instant…", "show": "Afficher", "hide": "Masquer", "mismatch": "Les deux mots de passe ne sont pas identiques.", "badShape": "Le formulaire est incomplet ou mal formé.", "stillPending": "Votre inscription est en cours de traitement ; réessayez de vous connecter dans un instant.", "created": "Compte créé. Vous êtes connecté.", "createdSignIn": "Compte créé. Connectez-vous avec votre e-mail et votre mot de passe.", "welcome": "Bienvenue.", "needCode": "Entrez le code de votre application d'authentification, ou un code de récupération.", "badCredentials": "E-mail ou mot de passe incorrect.", "network": "Impossible de joindre OpenStay. Vérifiez votre connexion et réessayez.", "errors": {"EmailAlreadyUsed": "Un compte utilise déjà cet e-mail. <a href=\"../login/\">Se connecter ?</a>", "PasswordTooShort": "Le mot de passe a au moins 8 caractères.", "InvalidRoles": "Choisissez au moins un rôle : voyageur, hôte, ou les deux.", "InvalidEmailFormat": "Cet e-mail n'a pas une forme valide.", "unknown": "Refusé : {name}."}, "rolesLine": roles => roles.length ? 'Rôles : ' + roles.map(r => ({ traveller: 'voyageur', host: 'hôte' })[r] || r).join(', ') : ''};
     </script>
+    <script src="../api.js"></script>
     <script src="../account.js"></script>
   </body>
 </html>
