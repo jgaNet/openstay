@@ -1,0 +1,19 @@
+operation: GetRefundPreview
+context: Payments
+mcp:
+  name: preview_refund
+  description: >-
+    Prepares a host's refund of part of a paid booking before asking the person's approval (ADR 100): for a booking and an
+    amount in cents, what is still refundable of the payment now, what would remain after, the currency, and the digest that
+    binds an approval to the amount and to that state. Only the host of the listing, or a manager of its organisation, previews.
+    Refused by name as the refund would be: a payment not paid (PaymentNotPaid), an amount that is not a whole number of cents
+    (InvalidRefundAmount), an amount above what is refundable (RefundExceedsPaid). Then request_approval with operation
+    "RefundBooking", intentionId the booking's id, the digest and an expiresAt, and refund_booking once the person granted.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:read]
+execution:
+  idempotent: true

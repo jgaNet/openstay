@@ -3,6 +3,7 @@ import { IResult } from '@Architecture/Domain';
 import { FastifyReply, FastifyRequest } from 'fastify';
 
 import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
+import { GetRefundPreviewQueryHandler } from '@Contexts/Payments/Application/Queries/GetRefundPreview/GetRefundPreviewQueryHandler';
 import { DeclarePaidDirectlyCommandEvent } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandEvent';
 import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
 import { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandEvent';
@@ -39,7 +40,7 @@ export class FastifyPaymentController {
    * would be more than was paid, are the domain's to decide when the operation runs (ADR 36).
    */
   async refund(
-    req: FastifyRequest<{ Params: { id: string }; Body: { amount: number; reason: string } }>,
+    req: FastifyRequest<{ Params: { id: string }; Body: { amount: number; reason: string; approvalId?: string } }>,
     reply: FastifyReply,
   ) {
     return reply.acceptCommand(
@@ -47,8 +48,29 @@ export class FastifyPaymentController {
         bookingId: req.params.id,
         amount: req.body.amount,
         reason: req.body.reason,
+        approvalId: req.body.approvalId,
       }),
     );
+  }
+
+  /**
+   * The intention of a refund, for whoever may refund (ADR 100): answered at once, or refused as the refund would be — 403 for a
+   * caller who may not refund, 400 for an amount the payment does not take, named by the rule.
+   */
+  async refundPreview(
+    req: FastifyRequest<{ Params: { id: string }; Querystring: { amount: string } }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetRefundPreviewQueryHandler)
+      .handle({ bookingId: req.params.id, amount: req.query.amount }, req.executionContext);
+    if (result.isFailure()) {
+      const status = result.error.type === 'NotAllowed' ? 403 : 400;
+      return reply.code(status).send({ error: result.error.type, message: result.error.message });
+    }
+    return result.data;
   }
 
   /** The booking's refunds, oldest first, for the traveller, the host and a member of the listing's organisation (ADR 36). */

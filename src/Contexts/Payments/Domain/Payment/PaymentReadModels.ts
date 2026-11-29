@@ -62,6 +62,30 @@ export interface RefundView {
   at: string;
 }
 
+/** What a refund of a booking may still take, read to prepare one (ADR 100): the payment's state the preview and its digest bind. */
+export interface RefundableView {
+  bookingId: string;
+  travellerId: string;
+  listingId: string | null;
+  status: PaymentStatus;
+  currency: string;
+  /** What a refund may still take, in cents: what is left of what was paid, less the card fee the provider keeps. */
+  refundable: number;
+}
+
+/**
+ * The intention of a refund, prepared for whoever may refund (ADR 100): the amount asked, what is refundable now, what would remain
+ * after, and the digest that binds an approval to the amount and to the payment's state as previewed.
+ */
+export interface RefundPreviewView {
+  bookingId: string;
+  amount: number;
+  currency: string;
+  refundable: number;
+  remainingAfter: number;
+  digest: string;
+}
+
 /** The refunds of a booking, with the parties that may read them: the traveller, and the listing the booking is at (ADR 36). */
 export interface BookingRefundsView {
   bookingId: string;

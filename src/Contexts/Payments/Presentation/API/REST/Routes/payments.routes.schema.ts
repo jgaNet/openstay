@@ -35,6 +35,49 @@ export const RefundBookingBodySchema = {
   properties: {
     amount: { type: 'number' },
     reason: { type: 'string' },
+    approvalId: {
+      type: 'string',
+      description:
+        'The person’s approval of this refund (ADR 100), which a channel that requires one sends; whether it holds is the domain’s',
+    },
+  },
+} as const;
+
+/** The amount a refund would be, as text in the query string; whether it is one the payment takes is the domain's (ADR 100). */
+export const RefundPreviewQuerySchema = {
+  type: 'object',
+  required: ['amount'],
+  properties: { amount: { type: 'string' } },
+} as const;
+
+/** The intention of a refund: what is refundable now, what would remain, and the digest an approval binds (ADR 100). */
+export const RefundPreviewResSchema = {
+  200: {
+    type: 'object',
+    required: ['bookingId', 'amount', 'currency', 'refundable', 'remainingAfter', 'digest'],
+    properties: {
+      bookingId: { type: 'string' },
+      amount: { type: 'number' },
+      currency: { type: 'string' },
+      refundable: { type: 'number', description: 'What a refund may still take now, in cents' },
+      remainingAfter: { type: 'number' },
+      digest: {
+        type: 'string',
+        description:
+          'What binds an approval of this refund: a SHA-256 of the booking, the amount, the currency and refundable',
+      },
+    },
+  },
+  400: {
+    type: 'object',
+    required: ['error', 'message'],
+    properties: { error: { type: 'string' }, message: { type: 'string' } },
+  },
+  401: { type: 'object', required: ['message'], properties: { message: { type: 'string' } } },
+  403: {
+    type: 'object',
+    required: ['error', 'message'],
+    properties: { error: { type: 'string' }, message: { type: 'string' } },
   },
 } as const;
 

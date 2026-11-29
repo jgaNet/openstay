@@ -9,6 +9,14 @@ import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/Qu
 import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
 import { CancelBookingCommandEvent } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandEvent';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
+import { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandEvent';
+import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
+import { GetRefundPreviewQueryHandler } from '@Contexts/Payments/Application/Queries/GetRefundPreview/GetRefundPreviewQueryHandler';
+import {
+  BookingRefundsResSchema,
+  RefundBookingBodySchema,
+  RefundPreviewResSchema,
+} from '@Contexts/Payments/Presentation/API/REST/Routes/payments.routes.schema';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
 import {
   BookStayBodySchema,
@@ -375,6 +383,69 @@ export const operations: Operation[] = [
         .getModule('Listings')
         .getQuery(GetListingQueryHandler)
         .handle({ listingId: String(input.listingId), acceptLanguage: str(input.language) ?? null }, context);
+    },
+  },
+  {
+    name: 'GetRefundPreview',
+    kind: 'query',
+    context: 'Payments',
+    anonymous: false,
+    idempotent: true,
+    // The route's query string: the amount is text there, and the domain reads it.
+    input: {
+      type: 'object',
+      required: ['bookingId', 'amount'],
+      properties: {
+        bookingId: { type: 'string' },
+        amount: { type: ['number', 'string'], description: 'The refund asked, in cents' },
+      },
+    },
+    output: answer(RefundPreviewResSchema as unknown as Answers),
+    async run(input, context, application) {
+      return application
+        .getModule('Payments')
+        .getQuery(GetRefundPreviewQueryHandler)
+        .handle({ bookingId: String(input.bookingId), amount: String(input.amount) }, context);
+    },
+  },
+  {
+    name: 'RefundBooking',
+    kind: 'command',
+    context: 'Payments',
+    anonymous: false,
+    idempotent: false,
+    approvable: true,
+    // The route's body, and the booking its path names.
+    input: {
+      ...(RefundBookingBodySchema as unknown as JsonSchema),
+      required: ['bookingId', 'amount', 'reason'],
+      properties: {
+        bookingId: { type: 'string' },
+        ...(RefundBookingBodySchema as unknown as { properties: Record<string, unknown> }).properties,
+      },
+    },
+    output: answer((BookingRefundsResSchema as unknown as { 200: { items: JsonSchema } })[200].items),
+    command: input =>
+      RefundBookingCommandEvent.set({
+        bookingId: String(input.bookingId),
+        amount: input.amount as number,
+        reason: String(input.reason),
+        approvalId: str(input.approvalId),
+      }),
+    // Published and waited for; the refund is then read among the booking's, as the parties read them, and answered.
+    async run(input, context, application) {
+      const operation = await awaitOperation(context.eventBus.publish(this.command!(input), context));
+      if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
+      if (operation.status !== OperationStatus.SUCCESS || !operation.result?.isSuccess())
+        return Result.fail(new PendingOperation(operation.id));
+      const { id } = operation.result.data as { id: string };
+      const refunds = await application
+        .getModule('Payments')
+        .getQuery(GetBookingRefundsQueryHandler)
+        .handle({ bookingId: String(input.bookingId) }, context);
+      if (refunds.isFailure()) return refunds;
+      const refund = (refunds.data as { id: string }[]).find(each => each.id === id);
+      return refund ? Result.ok(refund) : Result.fail(new PendingOperation(operation.id));
     },
   },
 ];

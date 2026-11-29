@@ -25,6 +25,7 @@ import { approvalRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/
 import { PostgresApprovalUses } from '@Contexts/Accounts/Infrastructure/PostgresApprovalUses';
 import { AccountsApprovals as BookingAccountsApprovals } from '@Contexts/Booking/Infrastructure/AccountsApprovals';
 import { AccountsApprovals as ListingsAccountsApprovals } from '@Contexts/Listings/Infrastructure/AccountsApprovals';
+import { AccountsApprovals as PaymentsAccountsApprovals } from '@Contexts/Payments/Infrastructure/AccountsApprovals';
 import { IProviderGrants } from '@Contexts/Accounts/Application/Ports/IProviderGrants';
 import { Auth0ProviderGrants } from '@Contexts/Accounts/Infrastructure/Auth0ProviderGrants';
 import { NoProviderGrants } from '@Contexts/Accounts/Infrastructure/NoProviderGrants';
@@ -442,6 +443,8 @@ export async function createApplication({
     paymentWebhookSecret,
     clock,
     transferConfirmDays,
+    // A refund an agent asks for runs on the person's approval, used once in a transaction of Accounts' own (ADR 100).
+    new PaymentsAccountsApprovals(new PostgresApprovalUses(database)),
   );
   // Sustainability asks Booking whether a booking named with a donation is the donor's, and Payments whether a provider is configured and
   // the provider's page of a donation: each through its own port (feature 80, ADR 82).
