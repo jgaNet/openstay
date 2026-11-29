@@ -39,7 +39,8 @@ the same at every start.
   `InsufficientScope` (403) with the `scope` wanted, before anything is published; every other call is noted on the
   account's delegation through Accounts' `UseAgentAccess` command, run as the caller — the first call grants it, and one
   the account revoked is refused by name, `AccessRevoked` (401), on every call, without a cache. The audit line names the
-  client beside the caller.
+  client beside the caller, and so does the call's `ExecutionContext` (`auth.clientId`, `auth.clientName`, ADR 107): an approval an
+  agent asks for records which client asked, and the person reads it.
 - **An engaging operation runs on an approval** (ADR 100): a fragment at L3 or L4 says `approval: required`, and the check
   holds it to a command that takes one (`approvable` in the table); a call without `approvalId` is refused by name
   (`ApprovalRequired`, 403) before anything is published. The agent asks for the approval with `request_approval` (Accounts'

@@ -390,6 +390,12 @@ describe('the MCP channel', () => {
     expect(await (await request('GET', '/bookings/mine', undefined, traveller.token)).json()).toEqual([]);
 
     await command('POST', `/accounts/me/approvals/${approval.id}/grant`, undefined, traveller.token);
+    // The approval names the client that asked for the person (ADR 107): the page says who is asking.
+    const listed = (await (await request('GET', '/accounts/me/approvals', undefined, traveller.token)).json()) as {
+      id: string;
+      client: { id: string; name: string | null } | null;
+    }[];
+    expect(listed.find(view => view.id === approval.id)?.client).toEqual({ id: 'assistant-a', name: null });
 
     const booked = await client.callTool({
       name: 'confirm_booking',

@@ -58,7 +58,7 @@ An engaging operation an agent asks for runs on the person's approval (ADR 100):
 for an approval bound to it (`POST /v1/accounts/me/approvals`, the tool `request_approval`, under `profile:write`: asking is an
 act on the account, ADR 106) and is answered the page of
 OpenStay's where the person grants it (`APPROVAL_PAGE_URL`, with `{id}`; the first web origin's `/approvals/{id}` when not
-set); the person reads their approvals (`GET /v1/accounts/me/approvals`) and grants one under their own session
+set); the person reads their approvals (`GET /v1/accounts/me/approvals`, each naming the `client` that asked, ADR 107) and grants one under their own session
 (`POST /v1/accounts/me/approvals/{id}/grant`, exposed to no agent); the booking then runs with `approvalId`
 (`confirm_booking`), which the handler uses once, for that quote's digest as it is now: a price or a condition that changed
 since is a mismatch, and a booking refused after the use gives the approval back. From the web, under the person's own

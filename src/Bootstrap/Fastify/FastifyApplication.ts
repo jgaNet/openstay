@@ -17,6 +17,7 @@ import {
   Application,
   CommandHandler,
   ExecutionContext,
+  ExecutionContextOptions,
   Logger,
   OperationStatus,
   awaitOperation,
@@ -326,7 +327,7 @@ export class FastifyApplication extends Application {
    * after a request (ADR 30). With no unit of work, the reaction would run with no transaction
    * and publish straight to the bus under a fresh id, which no subscriber can recognise again.
    */
-  executionContext(traceId: string, auth: { subjectId?: string; role?: string } = {}): ExecutionContext {
+  executionContext(traceId: string, auth: ExecutionContextOptions['auth'] = {}): ExecutionContext {
     return new ExecutionContext({
       traceId,
       auth,

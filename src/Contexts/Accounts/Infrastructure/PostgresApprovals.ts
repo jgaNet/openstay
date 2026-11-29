@@ -19,6 +19,8 @@ export const APPROVALS_SCHEMA = `
     used_at TEXT,
     version INTEGER NOT NULL
   );
+  ALTER TABLE approvals ADD COLUMN IF NOT EXISTS client_id TEXT;
+  ALTER TABLE approvals ADD COLUMN IF NOT EXISTS client_name TEXT;
   CREATE INDEX IF NOT EXISTS approvals_by_account ON approvals (account_id, seq);
 `;
 
@@ -28,6 +30,8 @@ export type ApprovalRow = {
   operation: string;
   intention_id: string;
   digest: string;
+  client_id: string | null;
+  client_name: string | null;
   requested_at: string;
   expires_at: string;
   granted_at: string | null;
@@ -36,7 +40,7 @@ export type ApprovalRow = {
 };
 
 const COLUMNS =
-  'id, account_id, operation, intention_id, digest, requested_at, expires_at, granted_at, used_at, version';
+  'id, account_id, operation, intention_id, digest, client_id, client_name, requested_at, expires_at, granted_at, used_at, version';
 
 /**
  * The approvals in the database. The version is the optimistic-concurrency check (ADR 8): an approval read at version n is stored
@@ -57,12 +61,14 @@ export class PostgresApprovals implements IApprovals {
 
     if (approval.version === 0) {
       await this.database.run(
-        `INSERT INTO approvals (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO approvals (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         snapshot.id,
         snapshot.accountId,
         snapshot.operation,
         snapshot.intentionId,
         snapshot.digest,
+        snapshot.clientId,
+        snapshot.clientName,
         snapshot.requestedAt,
         snapshot.expiresAt,
         snapshot.grantedAt,
@@ -96,6 +102,8 @@ export function toSnapshot(row: ApprovalRow): ApprovalSnapshot {
     operation: row.operation,
     intentionId: row.intention_id,
     digest: row.digest,
+    clientId: row.client_id ?? null,
+    clientName: row.client_name ?? null,
     requestedAt: row.requested_at,
     expiresAt: row.expires_at,
     grantedAt: row.granted_at,

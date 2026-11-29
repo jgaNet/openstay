@@ -20,7 +20,14 @@ import {
 import { ReadResourceRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 
 import { Exception } from '@Architecture/Domain';
-import { Application, awaitOperation, CommandHandler, ExecutionContext, Logger } from '@Architecture/Application';
+import {
+  Application,
+  awaitOperation,
+  CommandHandler,
+  ExecutionContext,
+  ExecutionContextOptions,
+  Logger,
+} from '@Architecture/Application';
 import { UseAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/UseAgentAccess/UseAgentAccessCommandEvent';
 
 import { Exposure, validateExposures } from './exposure';
@@ -55,7 +62,9 @@ export interface McpSession {
 }
 
 export interface OpenStayMcpServerOptions {
-  application: Application & { executionContext(traceId: string, auth?: McpSession['auth']): ExecutionContext };
+  application: Application & {
+    executionContext(traceId: string, auth?: ExecutionContextOptions['auth']): ExecutionContext;
+  };
   exposures: Exposure[];
   operations: Operation[];
   logger: Logger;
@@ -263,7 +272,12 @@ export class OpenStayMcpServer {
         scope: missing.join(' '),
       });
     }
-    const context = this.#application.executionContext(traceId, this.#session.auth);
+    // The caller, and the client acting for them when the session is an agent's (ADR 104): what a handler may record of who asked.
+    const agent = this.#session.agent;
+    const context = this.#application.executionContext(traceId, {
+      ...this.#session.auth,
+      ...(agent ? { clientId: agent.clientId, clientName: agent.clientName } : {}),
+    });
     const delegation = await this.noteAgentCall(context);
     if (delegation) {
       audit('refused', { error: delegation.error });
