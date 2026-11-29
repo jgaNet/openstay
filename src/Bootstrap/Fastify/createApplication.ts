@@ -23,7 +23,8 @@ import { accountLinkRoutes } from '@Contexts/Accounts/Presentation/API/REST/Rout
 import { agentAccessRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/agent-accesses.routes';
 import { approvalRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/approvals.routes';
 import { PostgresApprovalUses } from '@Contexts/Accounts/Infrastructure/PostgresApprovalUses';
-import { AccountsApprovals } from '@Contexts/Booking/Infrastructure/AccountsApprovals';
+import { AccountsApprovals as BookingAccountsApprovals } from '@Contexts/Booking/Infrastructure/AccountsApprovals';
+import { AccountsApprovals as ListingsAccountsApprovals } from '@Contexts/Listings/Infrastructure/AccountsApprovals';
 import { IProviderGrants } from '@Contexts/Accounts/Application/Ports/IProviderGrants';
 import { Auth0ProviderGrants } from '@Contexts/Accounts/Infrastructure/Auth0ProviderGrants';
 import { NoProviderGrants } from '@Contexts/Accounts/Infrastructure/NoProviderGrants';
@@ -357,6 +358,8 @@ export async function createApplication({
     new BookingCommitments(new PostgresBookingQueries(database, clock), new PostgresQuoteQueries(database)),
     // Publishing a listing needs the caller to have accepted the terms in force, which Accounts keeps (request 98, ADR 96).
     new ListingsAccountsTermsAcceptances(accounts.accountQueries),
+    // Publishing a listing an agent asks for runs on the person's approval, used once in a transaction of Accounts' own (ADR 100).
+    new ListingsAccountsApprovals(new PostgresApprovalUses(database)),
   );
   // Pricing is declared after Listings: its copy of the prices reads the listings' tables (ADR 45). It asks Listings whose listing it
   // is, and Accounts who manages the organisation it is in, over their read models.
@@ -419,7 +422,7 @@ export async function createApplication({
     // Booking needs the traveller to have accepted the terms in force, and keeps the version a booking is made under (request 98, ADR 96).
     new BookingAccountsTermsAcceptances(accounts.accountQueries),
     // A booking an agent asks for runs on the person's approval, used once in a transaction of Accounts' own (ADR 100, after ADR 47).
-    new AccountsApprovals(new PostgresApprovalUses(database)),
+    new BookingAccountsApprovals(new PostgresApprovalUses(database)),
   );
   // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
   // it is wired all the same: what needs the provider is refused, and the rest runs as before.

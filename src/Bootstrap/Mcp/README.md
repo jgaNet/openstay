@@ -46,6 +46,8 @@ the same at every start.
   `RequestApproval`, the quote's `digest` and `validUntil` copied from `create_booking_quote`), hands the person the
   `approveUrl` it is answered, and calls `confirm_booking` once they granted on OpenStay's page; the handler decides the rest
   (`ApprovalNotGranted`, `ApprovalExpired`, `ApprovalAlreadyUsed`, `ApprovalMismatch`), and the tool answers the booking.
+  `cancel_booking` and `publish_listing` run the same way, each bound to the thing as it is (the booking and what cancelling
+  it now refunds, the listing's terms), which `get_accommodation_details` and the booking's read answer as `digest`.
 - **Logs**: every call is logged with its trace, tool, caller, client, outcome and duration; never its arguments, never a
   token. Standard output is the protocol's, so the STDIO entry logs on standard error (`StderrLogger`).
 

@@ -44,6 +44,7 @@ export const bookingRoutes = function (
 
   fastify.post(
     '/bookings/:id/cancel',
+    // No body schema: the body is optional (the web sends none, Fastify would refuse its absence), and the controller checks its shape.
     { schema: { tags: ['bookings'], response: CancelBookingResSchema } },
     controller.cancel.bind(controller),
   );

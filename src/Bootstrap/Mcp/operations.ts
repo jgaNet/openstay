@@ -7,6 +7,8 @@ import { GetStayPriceQueryHandler } from '@Contexts/Booking/Application/Queries/
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
 import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
 import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
+import { CancelBookingCommandEvent } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandEvent';
+import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
 import {
   BookStayBodySchema,
@@ -83,6 +85,19 @@ const withLanguage = (schema: JsonSchema): JsonSchema => ({
   },
 });
 const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+
+/** The input of an action on a thing that runs on an approval (ADR 100): the thing's id, and the approval's, as the route's optional body carries it. */
+const APPROVED_ACTION_INPUT = (idField: string, idDescription: string, what: string): JsonSchema => ({
+  type: 'object',
+  required: [idField],
+  properties: {
+    [idField]: { type: 'string', description: idDescription },
+    approvalId: {
+      type: 'string',
+      description: `The person’s approval of this ${what} (ADR 100), from request_approval once they granted it`,
+    },
+  },
+});
 
 export const operations: Operation[] = [
   {
@@ -316,6 +331,50 @@ export const operations: Operation[] = [
         return Result.fail(new PendingOperation(operation.id));
       const { id } = operation.result.data as { id: string };
       return application.getModule('Booking').getQuery(GetBookingQueryHandler).handle({ bookingId: id }, context);
+    },
+  },
+  {
+    name: 'CancelBooking',
+    kind: 'command',
+    context: 'Booking',
+    anonymous: false,
+    idempotent: false,
+    approvable: true,
+    input: APPROVED_ACTION_INPUT('bookingId', 'The booking to cancel', 'cancellation'),
+    output: answer(GetBookingResSchema as unknown as Answers),
+    command: input =>
+      CancelBookingCommandEvent.set({ bookingId: String(input.bookingId), approvalId: str(input.approvalId) }),
+    // Published and waited for; the booking is then read as the caller reads it, cancelled, with what is owed back.
+    async run(input, context, application) {
+      const operation = await awaitOperation(context.eventBus.publish(this.command!(input), context));
+      if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
+      if (operation.status !== OperationStatus.SUCCESS) return Result.fail(new PendingOperation(operation.id));
+      return application
+        .getModule('Booking')
+        .getQuery(GetBookingQueryHandler)
+        .handle({ bookingId: String(input.bookingId) }, context);
+    },
+  },
+  {
+    name: 'PublishListing',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    approvable: true,
+    input: withLanguage(APPROVED_ACTION_INPUT('listingId', 'The listing to publish', 'publication')),
+    output: answer(GetListingResSchema as unknown as Answers),
+    command: input =>
+      PublishListingCommandEvent.set({ listingId: String(input.listingId), approvalId: str(input.approvalId) }),
+    // Published and waited for; the listing is then read as anyone reads it, published.
+    async run(input, context, application) {
+      const operation = await awaitOperation(context.eventBus.publish(this.command!(input), context));
+      if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
+      if (operation.status !== OperationStatus.SUCCESS) return Result.fail(new PendingOperation(operation.id));
+      return application
+        .getModule('Listings')
+        .getQuery(GetListingQueryHandler)
+        .handle({ listingId: String(input.listingId), acceptLanguage: str(input.language) ?? null }, context);
     },
   },
 ];

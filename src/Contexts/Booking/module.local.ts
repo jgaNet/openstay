@@ -259,7 +259,7 @@ export function bookingWiring(
       },
       {
         event: CancelBookingCommandEvent,
-        handlers: [new CancelBookingCommandHandler(bookings, calendars, listingTerms, collaborators, clock)],
+        handlers: [new CancelBookingCommandHandler(bookings, calendars, listingTerms, collaborators, clock, approvals)],
       },
       {
         event: ChangeBookingDatesCommandEvent,
@@ -380,7 +380,7 @@ export function bookingWiring(
       new GetQuoteQueryHandler(quoteQueries, exchangeRates),
       new GetStayPriceQueryHandler(listingTerms, calendars, stayPrices, suspended, clock),
       new GetMyQuotesQueryHandler(quoteQueries, clock),
-      new GetBookingQueryHandler(bookingQueries, contacts, listingTerms, collaborators, payments),
+      new GetBookingQueryHandler(bookingQueries, contacts, listingTerms, collaborators, payments, clock),
       new GetBookingHistoryQueryHandler(bookingQueries, listingTerms, collaborators),
       new GetBookingConditionsQueryHandler(bookingQueries, listingTerms, collaborators),
       new GetMyBookingsQueryHandler(bookingQueries),
