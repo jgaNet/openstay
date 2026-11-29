@@ -75,6 +75,7 @@ contexts:
     route: POST /admin/listings/{id}/verify
     aggregate: Listing
     events:
+    - ListingDrafted
     - ListingVerified
     - VerificationDocumentsDiscarded
   queries:
