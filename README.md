@@ -36,6 +36,12 @@ The application is also served to AI assistants over the Model Context Protocol,
 A tool exists where a fragment under [`exposure/`](exposure/README.md) declares it (ADR 101); the transport is
 [`src/Bootstrap/Mcp`](src/Bootstrap/Mcp/README.md).
 
+## The product page
+
+[`site/`](site/) is the page that presents the product, served on GitHub Pages by `.github/workflows/pages.yml` from
+`main`: the facts an assistant or a person can rely on, the MCP tools, and a `llms.txt` beside it. It states what the
+code does and nothing more.
+
 ## First steps
 
 ```bash
