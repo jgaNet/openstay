@@ -1,0 +1,14 @@
+operation: GetPaymentInstructions
+context: Payments
+mcp:
+  name: get_payment_instructions
+  description: >-
+    How the signed-in traveller pays a booking directly to its host, by the booking's id: the host's IBAN and holder, the reference to write on the transfer, and whether the bank details changed recently (a reason to check with the host before paying). A booking that is not theirs, or whose host takes no direct transfer, is refused by name. Paying itself is the person's, at the provider's page or at their bank: an agent does not pay (ADR 104).
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:read]
+execution:
+  idempotent: true

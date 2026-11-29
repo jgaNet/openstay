@@ -1,0 +1,14 @@
+operation: GetMyQuotes
+context: Booking
+mcp:
+  name: get_my_quotes
+  description: >-
+    The quotes the signed-in traveller asked for, as they stand: each with its listing, dates, guests, lines and total, how long it is valid (validUntil, and valid as read now, booked or not) and the digest an approval of its confirmation binds to (ADR 100).
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

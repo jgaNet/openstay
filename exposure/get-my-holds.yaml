@@ -1,0 +1,14 @@
+operation: GetMyHolds
+context: Booking
+mcp:
+  name: get_my_holds
+  description: >-
+    The holds the signed-in traveller runs now: each with its listing, dates, guests and when it expires. Nothing is booked by a hold.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true
