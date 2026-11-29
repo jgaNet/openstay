@@ -264,6 +264,9 @@
 .bar .linkbtn {
   margin-left: auto;
 }
+.bar .pill-btn + .linkbtn {
+  margin-left: 0;
+}
 @media (max-width: 480px) {
   .kv {
     grid-template-columns: 1fr;
@@ -283,4 +286,130 @@
   background: var(--teal-soft);
   color: var(--teal-ink);
   vertical-align: middle;
+}
+/* The bookings page: rows, one booking, its ledger, the payment card. */
+.booking-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: start;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  text-decoration: none;
+  color: inherit;
+}
+.booking-row + .booking-row {
+  margin-top: 10px;
+}
+.booking-row:hover {
+  border-color: var(--teal);
+}
+.row-right {
+  text-align: right;
+  flex: 0 0 auto;
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+}
+.small {
+  font-size: 0.85rem;
+}
+.pill {
+  display: inline-block;
+  font: 600 0.72rem var(--body);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-radius: 999px;
+  padding: 3px 9px;
+  background: var(--line);
+  color: var(--ink);
+}
+.pill.confirmed,
+.pill.pay-paid,
+.pill.pay-declared {
+  background: var(--teal-soft);
+  color: var(--teal-ink);
+}
+.pill.requested,
+.pill.pay-due,
+.pill.pay-requires_action,
+.pill.pay-pending {
+  background: var(--sun-soft);
+}
+.empty {
+  text-align: center;
+  padding: 30px 0;
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+}
+.one-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: start;
+  flex-wrap: wrap;
+}
+.one-head h2 {
+  font-size: 1.4rem;
+  margin: 0;
+}
+.ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 10px;
+}
+.ledger-table td {
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.ledger-table td:last-child {
+  text-align: right;
+}
+.ledger-table tr.zero td:last-child {
+  color: var(--teal);
+  font-weight: 800;
+}
+.ledger-table tr.total td {
+  border: 0;
+  font-weight: 800;
+  font-size: 1.05rem;
+  padding-top: 12px;
+}
+.actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.transfer {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.transfer summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+#receipts-list {
+  margin: 0;
+  padding-left: 18px;
+}
+.back {
+  display: inline-block;
+  margin-bottom: 10px;
+  color: var(--teal-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+@media (max-width: 560px) {
+  .booking-row {
+    flex-direction: column;
+  }
+  .row-right {
+    justify-items: start;
+    text-align: left;
+  }
 }

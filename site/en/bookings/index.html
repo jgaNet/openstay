@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My OpenStay bookings</title>
+    <meta name="description" content="Your OpenStay bookings and their payment." />
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href="https://jganet.github.io/openstay/en/bookings/" />
+    <link rel="alternate" hreflang="fr" href="https://jganet.github.io/openstay/bookings/" />
+    <link rel="alternate" hreflang="en" href="https://jganet.github.io/openstay/en/bookings/" />
+    <link rel="alternate" hreflang="x-default" href="https://jganet.github.io/openstay/en/bookings/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <!-- The API this page talks to, e.g. https://api.openstay.example/v1; empty while OpenStay is in pre-launch. -->
+    <meta name="openstay-api" content="" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../../home.css" />
+    <link rel="stylesheet" href="../../account.css" />
+  </head>
+  <body data-page="bookings">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="../">Home</a>
+          <a href="../account/" data-keep>My account</a>
+          <a href="../../bookings/" lang="fr" hreflang="fr">Français</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button">Sign out</button>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="account-col">
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <section id="list">
+          <h1>My bookings</h1>
+          <p class="lede">Each stay, what it costs line by line, and where its payment stands.</p>
+          <div id="list-body"></div>
+        </section>
+        <section id="one" hidden>
+          <a class="back" href="#">← All my bookings</a>
+          <div id="one-body"></div>
+        </section>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "en-GB", "prelaunch": "OpenStay is in pre-launch: bookings open with the first listings.", "working": "One moment…", "loading": "Loading…", "network": "OpenStay cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; refresh in a moment.", "notFound": "No booking of yours has this id.", "none": "You have no booking yet.", "findOne": "Find a home", "aListing": "A home", "nights": "nights", "guests": "guests", "children": "children", "external": "paid on to a third party", "total": "The price, line by line", "totalLine": "Total", "policy": "Cancellation", "paymentTitle": "Payment", "receipts": "Receipts", "requested": "Request sent to the host; you will be asked to pay once they accept.", "until": "They have until {when} to answer.", "dueBy": "To pay by {when}.", "payOnline": "Pay online", "iPaid": "I have paid, refresh", "refresh": "Refresh", "goingToPay": "You are being taken to the provider's payment page.", "noPayPage": "The provider gave no payment page; try again in a moment.", "requiresAction": "Your bank asks for a confirmation to finish the payment.", "resume": "Resume the payment", "pending": "Payment under way at the provider.", "paid": "Paid, confirmed by the provider.", "fee": "Provider fee: {fee}.", "refunded": "Refunded so far: {amount}.", "disputed": "Your bank disputes this payment; the host's payout is held until it is decided.", "declared": "The host declared this stay paid directly, outside OpenStay. This payment is not verified by OpenStay.", "transferTitle": "Pay by direct transfer to the host", "transferText": "The host accepts a transfer to their account. Make the transfer with the reference below, then send the proof: the host will confirm it. This payment will not be verified by OpenStay.", "holder": "Holder", "reference": "Reference", "changedRecently": "These details were changed recently. Check them with the host before transferring.", "proofLabel": "Proof of transfer", "proofHint": "PDF, JPEG or PNG, 5 MB at most.", "sendProof": "Send the proof", "proofSent": "Proof sent. The host will check it.", "status": {"requested": "requested", "confirmed": "confirmed", "declined": "declined", "expired": "expired", "cancelled": "cancelled", "lapsed": "lapsed", "due": "to pay", "pending": "in progress", "requires_action": "action needed", "paid": "paid", "declared": "declared paid"}, "payment": {"due": "Payment to make", "pending": "Payment in progress", "requires_action": "Your bank awaits a confirmation", "paid": "Paid", "declared": "Declared paid by the host"}, "closed": {"declined": "The host declined this request.", "expired": "The host did not answer in time; the request expired.", "lapsed": "This booking was not paid by its deadline; it lapsed and its nights are free again."}, "cancelledBy": {"traveller": "Cancelled by you on", "host": "Cancelled by the host on", "platform": "Cancelled by OpenStay on"}, "refund": {"owed": "Refund owed: {amount}.", "pending": "Refund of {amount} under way at the provider.", "refunded": "{amount} refunded."}, "transfer": {"proof-sent": "Transfer proof sent, awaiting the host", "confirmed-by-host": "Transfer confirmed by the host", "contested": "Transfer contested by the host", "unconfirmed": "Transfer not confirmed in time"}, "receiptKind": {"payment": "payment", "refund": "refund"}, "errors": {"PaymentAlreadyPaid": "This booking is already paid.", "PaymentNotDue": "Nothing is due on this booking.", "PaymentBookingLapsed": "This booking lapsed: its payment deadline has passed.", "PaymentDeclaredDirectly": "The host declared this stay paid directly.", "NotTheTraveller": "Only the traveller of this booking can pay it.", "PaymentTransferAwaitingHost": "A transfer proof is already awaiting the host's answer.", "TransferProofAlreadySent": "A proof was already sent for this booking.", "UnsupportedTransferProofType": "The proof must be a PDF, a JPEG or a PNG.", "InvalidTransferProofSize": "The file is over 5 MB, or empty.", "InvalidTransferProofName": "The file name is not valid.", "unknown": "Refused: {name}."}};
+    </script>
+    <script src="../../api.js"></script>
+    <script src="../../bookings.js"></script>
+  </body>
+</html>
