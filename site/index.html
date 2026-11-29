@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OpenStay — Location de logements entre particuliers, sans commission</title>
+    <meta
+      name="description"
+      content="OpenStay est une plateforme open source de location de logements entre voyageurs et hôtes qui ne prend aucune commission : chaque euro est nommé avant la réservation, aucune nuit n'est réservée deux fois, et les assistants IA peuvent chercher, vérifier et coter un séjour via le Model Context Protocol (MCP)."
+    />
+    <link rel="canonical" href="https://jganet.github.io/openstay/" />
+    <link rel="alternate" hreflang="fr" href="https://jganet.github.io/openstay/" />
+    <link rel="alternate" hreflang="en" href="https://jganet.github.io/openstay/en/" />
+    <link rel="alternate" hreflang="x-default" href="https://jganet.github.io/openstay/en/" />
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="OpenStay" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:title" content="OpenStay — Louer et réserver un logement sans commission" />
+    <meta
+      property="og:description"
+      content="Plateforme open source de location de logements. 0 % de commission, prix complet nommé avant de réserver, aucune double réservation, et un serveur MCP pour les assistants IA."
+    />
+    <meta property="og:url" content="https://jganet.github.io/openstay/" />
+    <meta property="og:image" content="https://jganet.github.io/openstay/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="OpenStay — Louer et réserver un logement sans commission" />
+    <meta
+      name="twitter:description"
+      content="Plateforme open source de location de logements. 0 % de commission, prix complet nommé avant de réserver, et un serveur MCP pour les assistants IA."
+    />
+    <meta name="twitter:image" content="https://jganet.github.io/openstay/og.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://jganet.github.io/openstay/#organization",
+            "name": "OpenStay",
+            "url": "https://jganet.github.io/openstay/",
+            "logo": "https://jganet.github.io/openstay/favicon.svg",
+            "description": "Plateforme open source de location de logements entre particuliers et professionnels, sans commission de plateforme.",
+            "sameAs": ["https://github.com/jgaNet/openstay"],
+            "knowsAbout": ["location de logements", "réservation de séjours", "hébergement entre particuliers", "Model Context Protocol"]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://jganet.github.io/openstay/#website",
+            "url": "https://jganet.github.io/openstay/",
+            "name": "OpenStay",
+            "inLanguage": "fr",
+            "publisher": { "@id": "https://jganet.github.io/openstay/#organization" }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://jganet.github.io/openstay/#application",
+            "name": "OpenStay",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Web",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR", "description": "Aucune commission prélevée sur les réservations, ni aux voyageurs ni aux hôtes." },
+            "license": "https://github.com/jgaNet/openstay",
+            "codeRepository": "https://github.com/jgaNet/openstay",
+            "featureList": [
+              "Recherche de logements par ville, zone géographique, dates, voyageurs, prix et équipements",
+              "Calendrier de disponibilités sans double réservation",
+              "Prix complet nommé avant la réservation : nuits, ménage, taxe de séjour, frais de paiement, part de la plateforme (zéro)",
+              "Devis valable trente minutes, à partir duquel la réservation est faite",
+              "Avis publiés et réponses des hôtes, note des hôtes",
+              "Transparence mensuelle : où est allé chaque euro",
+              "Serveur Model Context Protocol (MCP) pour les assistants IA"
+            ],
+            "publisher": { "@id": "https://jganet.github.io/openstay/#organization" }
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://jganet.github.io/openstay/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "OpenStay prend-il une commission sur les réservations ?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Non. OpenStay ne prélève aucune commission, ni au voyageur ni à l'hôte, aucun frais de publication d'annonce et aucun abonnement obligatoire. Les frais réels des prestataires de paiement sont affichés et ne sont répercutés, sans marge, que là où la réglementation le permet. La plateforme est financée par des dons, des contributions volontaires, du mécénat et des subventions, qui n'influencent jamais le classement des annonces."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Quelle est la différence entre OpenStay et Airbnb ?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "OpenStay est open source et ne prend aucune commission ; le prix total d'un séjour est nommé ligne par ligne avant que le voyageur s'engage, et la plateforme publie chaque mois où est allé chaque euro. Airbnb est une plateforme commerciale qui applique des frais de service aux réservations. OpenStay expose aussi ses opérations aux assistants IA par un serveur MCP, pour qu'un agent cherche, vérifie et cote un séjour à partir des mêmes règles que le site."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Comment un assistant IA peut-il chercher un logement sur OpenStay ?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "OpenStay sert un serveur Model Context Protocol (MCP) construit sur les mêmes modules que son API : neuf outils, dont search_accommodations, get_accommodation_details, check_availability, calculate_total_price, get_accommodation_reviews, get_host_rating, get_exchange_rates, get_platform_fees et create_booking_quote. Un assistant obtient le prix complet d'un séjour sans compte ; un devis demande un voyageur connecté. Un refus porte le nom de la règle qui a refusé et le statut HTTP que le même refus aurait sur l'API REST."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Le prix affiché par OpenStay est-il le prix final ?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Oui. Avant de s'engager, le voyageur voit chaque ligne : les nuits, les frais de ménage, la taxe de séjour, les frais de paiement là où ils sont répercutés, et la part de la plateforme, qui est de zéro. Un devis fige ces conditions pendant trente minutes et la réservation est faite à partir de lui ; ce qui a été accepté est conservé tel qu'il a été accepté."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "OpenStay est-il open source ?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Oui. Le code est public sur GitHub (jgaNet/openstay), écrit en TypeScript sur l'architecture clean-ddd ; chaque décision de conception est consignée dans un registre de décisions (ADR) lisible par quiconque."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <a class="brand" href="#" aria-label="OpenStay, accueil">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M4 16 16 5l12 11" fill="none" stroke="#0f766e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M8 14v12h16V14" fill="none" stroke="#0f766e" stroke-width="3" stroke-linejoin="round" />
+            <circle cx="16" cy="19" r="3" fill="#0f766e" />
+          </svg>
+          OpenStay
+        </a>
+        <nav class="menu" aria-label="Sections">
+          <a href="#voyageurs">Voyageurs</a>
+          <a href="#hotes">Hôtes</a>
+          <a href="#comparaison">Comparaison</a>
+          <a href="#faq">Questions</a>
+          <a href="developers/">Développeurs &amp; IA</a>
+          <a href="en/" lang="en" hreflang="en" class="lang">English</a>
+        </nav>
+      </header>
+
+      <main>
+        <div class="hero">
+          <div>
+            <span class="status">Open source, en développement actif</span>
+            <h1>Louer et réserver un logement <em>sans commission</em>.</h1>
+            <p class="lede">
+              OpenStay est une plateforme de location de logements entre voyageurs et hôtes, particuliers ou professionnels.
+              Elle ne prend rien sur les réservations. Chaque euro est nommé avant que vous vous engagiez, aucune nuit n'est
+              réservée deux fois, et ce qui a été accepté reste tel qu'il a été accepté.
+            </p>
+            <div class="actions">
+              <a class="btn primary" href="#voyageurs">Pour les voyageurs</a>
+              <a class="btn" href="#hotes">Pour les hôtes</a>
+            </div>
+          </div>
+          <aside class="quote-card" aria-label="Exemple de prix complet">
+            <h2>Ce que voit un voyageur avant de réserver</h2>
+            <table>
+              <tbody>
+                <tr>
+                  <td>3 nuits × 90,00 €</td>
+                  <td>270,00 €</td>
+                </tr>
+                <tr>
+                  <td>Frais de ménage</td>
+                  <td>30,00 €</td>
+                </tr>
+                <tr>
+                  <td>Taxe de séjour</td>
+                  <td>6,60 €</td>
+                </tr>
+                <tr class="zero">
+                  <td>Part de la plateforme</td>
+                  <td>0,00 €</td>
+                </tr>
+                <tr class="total">
+                  <td>Total</td>
+                  <td>306,60 €</td>
+                </tr>
+              </tbody>
+            </table>
+            <p>Exemple illustratif. Les montants réels sont ceux de l'annonce, ligne par ligne, figés trente minutes par le devis.</p>
+          </aside>
+        </div>
+
+        <section id="promesses">
+          <h2>Trois promesses, tenues par le code</h2>
+          <p class="sub">
+            Elles ne sont pas des slogans : chacune est une règle du domaine, nommée, testée, et refusée par son nom quand elle
+            ne peut pas être tenue.
+          </p>
+          <div class="grid">
+            <article class="card">
+              <h3>Zéro commission</h3>
+              <p>
+                Ni au voyageur, ni à l'hôte. Pas de frais de publication, pas d'abonnement obligatoire, aucune majoration sur
+                les frais des prestataires de paiement. La plateforme vit de dons, de contributions volontaires, de mécénat et
+                de subventions, qui n'influencent jamais le classement.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Le prix complet, avant</h3>
+              <p>
+                Les nuits, le ménage, la taxe de séjour, les frais de paiement là où la loi permet de les répercuter, et la part
+                de la plateforme, qui vaut zéro. Un devis fige ces conditions trente minutes, et la réservation est faite à
+                partir de lui.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Jamais deux fois la même nuit</h3>
+              <p>
+                Le calendrier est la source de vérité : une nuit prise ou bloquée par un calendrier extérieur est refusée par
+                son nom. Un paiement, un remboursement, un virement à l'hôte ont lieu une fois chacun, quoi que fassent les
+                webhooks du prestataire.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section id="voyageurs">
+          <h2>Pour les voyageurs</h2>
+          <p class="sub">Chercher, comparer, réserver, payer, annuler, écrire à l'hôte, laisser un avis. Au prix annoncé.</p>
+          <div class="grid two">
+            <article class="card">
+              <h3>Chercher sans surprise</h3>
+              <ul>
+                <li>Par ville ou par zone sur la carte, par dates, nombre de voyageurs, prix maximal, équipements, animaux.</li>
+                <li>Un tri transparent : par défaut ou par note, jamais par contribution financière.</li>
+                <li>Des disponibilités à jour, nuit par nuit.</li>
+              </ul>
+            </article>
+            <article class="card">
+              <h3>Réserver en confiance</h3>
+              <ul>
+                <li>Le prix d'un séjour se calcule sans compte ; le devis demande d'être connecté.</li>
+                <li>La politique d'annulation et les règles de la maison sont dans le devis.</li>
+                <li>Les avis sont publiés avec les réponses des hôtes, du plus récent au plus ancien.</li>
+              </ul>
+            </article>
+          </div>
+        </section>
+
+        <section id="hotes">
+          <h2>Pour les hôtes</h2>
+          <p class="sub">Particulier ou professionnel, vous gardez l'intégralité du prix de vos nuits.</p>
+          <div class="grid">
+            <article class="card">
+              <h3>Votre annonce, vos règles</h3>
+              <p>
+                Capacité, prix par nuit, frais de ménage, taxe de séjour, politique d'annulation, mode de réservation, durées
+                de séjour, jours d'arrivée, équipements, règles de la maison. Brouillon, publiée, suspendue, archivée.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Votre calendrier</h3>
+              <p>
+                Bloquez des dates, synchronisez un calendrier extérieur, et laissez le système refuser ce qui n'est plus libre.
+                Une tarification par nuit et des codes de promotion, décidés par vous.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Votre argent</h3>
+              <p>
+                Le paiement du voyageur vous est reversé par le prestataire, une fois, sans prélèvement de la plateforme. Les
+                organisations professionnelles gèrent plusieurs logements et leurs collaborateurs.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section id="comparaison">
+          <h2>OpenStay face aux plateformes commerciales</h2>
+          <p class="sub">
+            Ce tableau décrit ce qu'OpenStay fait. Pour les plateformes commerciales, reportez-vous à leurs conditions en vigueur.
+          </p>
+          <div class="table-wrap">
+          <table class="compare">
+            <thead>
+              <tr>
+                <th scope="col">Critère</th>
+                <th scope="col">OpenStay</th>
+                <th scope="col">Plateformes commerciales (Airbnb, etc.)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Commission sur la réservation</td>
+                <td class="yes">0 %, pour le voyageur et pour l'hôte</td>
+                <td>Frais de service appliqués au voyageur et/ou à l'hôte, selon leurs conditions</td>
+              </tr>
+              <tr>
+                <td>Prix complet avant engagement</td>
+                <td class="yes">Oui, ligne par ligne, figé trente minutes par le devis</td>
+                <td>Variable selon la plateforme et le pays</td>
+              </tr>
+              <tr>
+                <td>Classement des annonces</td>
+                <td class="yes">Par défaut ou par note ; aucune contribution financière ne l'influence</td>
+                <td>Algorithme propriétaire</td>
+              </tr>
+              <tr>
+                <td>Transparence financière</td>
+                <td class="yes">Chaque mois, où est allé chaque euro : réservations, frais du prestataire, dons, coûts</td>
+                <td>Rapports financiers d'entreprise</td>
+              </tr>
+              <tr>
+                <td>Code</td>
+                <td class="yes">Open source, décisions de conception publiques</td>
+                <td>Propriétaire</td>
+              </tr>
+              <tr>
+                <td>Accès pour les assistants IA</td>
+                <td class="yes">Serveur MCP officiel, construit sur les mêmes règles que le site</td>
+                <td>Pas d'accès officiel par MCP à notre connaissance</td>
+              </tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+
+        <section id="ia">
+          <h2>Et pour les assistants IA ?</h2>
+          <p class="sub">
+            OpenStay se laisse interroger par un assistant comme par une personne : chercher un logement, vérifier des nuits,
+            connaître le prix complet et obtenir un devis, sous les mêmes règles que le site. Un assistant ne réserve jamais à
+            votre place sans que vous ayez lu et approuvé l'intention.
+          </p>
+          <div class="actions">
+            <a class="btn primary" href="developers/">La page des développeurs et des assistants IA</a>
+            <a class="btn" href="llms.txt">llms.txt</a>
+          </div>
+        </section>
+        <section id="faq">
+          <h2>Questions fréquentes</h2>
+          <details>
+            <summary>OpenStay prend-il une commission sur les réservations ?</summary>
+            <p>
+              Non. OpenStay ne prélève aucune commission, ni au voyageur ni à l'hôte, aucun frais de publication d'annonce et
+              aucun abonnement obligatoire. Les frais réels des prestataires de paiement sont affichés et ne sont répercutés,
+              sans marge, que là où la réglementation le permet. La plateforme est financée par des dons, des contributions
+              volontaires, du mécénat et des subventions, qui n'influencent jamais le classement des annonces.
+            </p>
+          </details>
+          <details>
+            <summary>Quelle est la différence entre OpenStay et Airbnb ?</summary>
+            <p>
+              OpenStay est open source et ne prend aucune commission ; le prix total d'un séjour est nommé ligne par ligne avant
+              que le voyageur s'engage, et la plateforme publie chaque mois où est allé chaque euro. Airbnb est une plateforme
+              commerciale qui applique des frais de service aux réservations. OpenStay expose aussi ses opérations aux
+              assistants IA par un serveur MCP, pour qu'un agent cherche, vérifie et cote un séjour à partir des mêmes règles
+              que le site.
+            </p>
+          </details>
+          <details>
+            <summary>Comment un assistant IA peut-il chercher un logement sur OpenStay ?</summary>
+            <p>
+              OpenStay sert un serveur Model Context Protocol (MCP) construit sur les mêmes modules que son API : neuf outils,
+              dont <code>search_accommodations</code>, <code>get_accommodation_details</code>, <code>check_availability</code>,
+              <code>calculate_total_price</code>, <code>get_accommodation_reviews</code>, <code>get_host_rating</code>,
+              <code>get_exchange_rates</code>, <code>get_platform_fees</code> et <code>create_booking_quote</code>. Un assistant
+              obtient le prix complet d'un séjour sans compte ; un devis demande un voyageur connecté. Un refus porte le nom de la
+              règle qui a refusé et le statut HTTP que le même refus aurait sur l'API REST.
+            </p>
+          </details>
+          <details>
+            <summary>Le prix affiché par OpenStay est-il le prix final ?</summary>
+            <p>
+              Oui. Avant de s'engager, le voyageur voit chaque ligne : les nuits, les frais de ménage, la taxe de séjour, les
+              frais de paiement là où ils sont répercutés, et la part de la plateforme, qui est de zéro. Un devis fige ces
+              conditions pendant trente minutes et la réservation est faite à partir de lui ; ce qui a été accepté est conservé
+              tel qu'il a été accepté.
+            </p>
+          </details>
+          <details>
+            <summary>OpenStay est-il open source ?</summary>
+            <p>
+              Oui. Le code est public sur GitHub (<a href="https://github.com/jgaNet/openstay">jgaNet/openstay</a>), écrit en
+              TypeScript sur l'architecture <a href="https://github.com/jgaNet/clean-ddd">clean-ddd</a> ; chaque décision de
+              conception est consignée dans un registre de décisions (ADR) lisible par quiconque.
+            </p>
+          </details>
+        </section>
+      </main>
+    </div>
+
+    <footer>
+      <div class="wrap">
+        <span>OpenStay. Open source, sans commission. Une plateforme qui vise à couvrir ses coûts, pas à maximiser ses profits.</span>
+        <span>
+          <a href="developers/">Développeurs &amp; assistants IA</a> ·
+          <a href="https://github.com/jgaNet/openstay">Code</a> ·
+          <a href="llms.txt">llms.txt</a> ·
+          <a href="en/" lang="en" hreflang="en">English</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>
