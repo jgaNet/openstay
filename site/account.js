@@ -9,8 +9,10 @@
     alertBox,
     loginHref: kind === 'account' ? '../login/' : '',
   });
+  // After signing in, back to the page that asked for it (a path of this site), or to the account.
+  const next = S.params.get('next');
   const toAccount = () => {
-    location.href = '../account/' + S.keep;
+    location.href = next && /^\/(?!\/)/.test(next) ? next : '../account/' + S.keep;
   };
 
   if (!S.api) {
@@ -48,6 +50,9 @@
           signed.querySelector('.roles-line').textContent = T.rolesLine(me.data.roles || []);
         } else S.token.clear();
       });
+    document
+      .querySelectorAll('.switch a')
+      .forEach(a => a.setAttribute('href', a.getAttribute('href') + location.search));
     const role = S.params.get('role');
     if (role) form.querySelectorAll('input[name=roles]').forEach(c => c.value === role && (c.checked = true));
 
