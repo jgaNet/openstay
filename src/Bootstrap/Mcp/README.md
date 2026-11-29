@@ -1,15 +1,28 @@
-# The MCP transport (ADR 99, phase 1)
+# The MCP transport (ADR 99, ADR 105)
 
 A second inbound adapter beside Fastify, built by the same composition root from the same modules: one tool per
 fragment under [`exposure/`](../../../exposure) (ADR 101) whose operation [`operations.ts`](operations.ts) knows,
-resources over the same operations, and a prompt that sequences tools and decides nothing.
+resources over the same operations, and a prompt that sequences tools and decides nothing. It is served two ways,
+from one catalogue:
 
 ```bash
 DATABASE_URL=postgresql://… yarn start:mcp     # the server over STDIO, anonymous; logs on standard error
+yarn start                                     # the API, and the server over Streamable HTTP at POST /mcp (ADR 105)
 ```
 
-A Claude Desktop or Claude Code client runs the command above as the server; the catalogue it reads is the list of
-fragments, in their file order, the same at every start.
+A Claude Desktop or Claude Code client runs the first command as the server; a remote client speaks to `/mcp` with a
+token of the authorization server (ADR 103). The catalogue either reads is the list of fragments, in their file order,
+the same at every start.
+
+- **Over HTTP, stateless** ([`http.ts`](http.ts)): `POST /mcp` takes one JSON-RPC message and answers JSON; each request
+  builds a transport and the server over the application for the caller its token names, serves it and lets both go,
+  so any instance serves any request and a client that disconnected asks again (the quote, the hold, the operation it
+  follows by its id are in the domain). `GET` and `DELETE` answer 405: no stream is opened, no session kept. Before the
+  SDK sees a request: the `Origin` is held to `WEB_ORIGINS` (403 otherwise); a token that proves nothing is a 401 with
+  `WWW-Authenticate: Bearer resource_metadata="…", error="invalid_token"`, never served as anonymous; a client the
+  account revoked is the 401 `AccessRevoked` of the authentication hook (ADR 104). An anonymous request is served the
+  public tools and refused the others with `AuthenticationRequired` carrying `resource_metadata`. The request's
+  `x-trace-id` is the call's trace when it sends one. The body is Fastify's JSON, under its default limit (1 MB).
 
 - **A tool is an operation.** A query runs the handler the Module lists; a command is published on the bus and
   waited for (`awaitOperation()`), and the tool answers the result read as the caller reads it (the quote itself).

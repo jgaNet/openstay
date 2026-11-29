@@ -50,6 +50,8 @@ export interface McpSession {
    * the scopes the tool's fragment names, noted on the account's delegation, and refused once the account revoked it.
    */
   agent?: { clientId: string; scopes: string[]; clientName?: string };
+  /** The trace the request came with (`x-trace-id`, ADR 105); a call gets one of its own otherwise. */
+  traceId?: string;
 }
 
 export interface OpenStayMcpServerOptions {
@@ -60,6 +62,8 @@ export interface OpenStayMcpServerOptions {
   session?: McpSession;
   /** What the server says it is; the catalogue's version is the application's. */
   info?: { name: string; version: string };
+  /** Where the protected resource metadata is (ADR 103), named in the refusal of an anonymous session so a client learns where to get a token. */
+  resourceMetadataUrl?: string;
 }
 
 /**
@@ -71,6 +75,8 @@ export interface ToolRefusal {
   message: string;
   status: number;
   scope?: string;
+  /** The URL of the protected resource metadata, on a refusal for want of a caller (RFC 9728, ADR 105). */
+  resource_metadata?: string;
 }
 
 const AUTHENTICATION_REQUIRED: ToolRefusal = {
@@ -102,6 +108,7 @@ export class OpenStayMcpServer {
   readonly #application: OpenStayMcpServerOptions['application'];
   readonly #logger: Logger;
   readonly #session: McpSession;
+  readonly #resourceMetadataUrl?: string;
   readonly #tools: Map<
     string,
     {
@@ -117,13 +124,22 @@ export class OpenStayMcpServer {
   // (CLAUDE.md, "Add the JSON schema"): the tool answers the same shape as the route, which is what API-ONE-SURFACE asks.
   readonly #projector = new Ajv({ removeAdditional: 'all', coerceTypes: false, strict: false, allErrors: true });
 
-  constructor({ application, exposures, operations, logger, session = {}, info }: OpenStayMcpServerOptions) {
+  constructor({
+    application,
+    exposures,
+    operations,
+    logger,
+    session = {},
+    info,
+    resourceMetadataUrl,
+  }: OpenStayMcpServerOptions) {
     const problems = validateExposures(exposures, operations);
     if (problems.length)
       throw new Error(`The exposure fragments contradict the transport's table:\n${problems.join('\n')}`);
     this.#application = application;
     this.#logger = logger;
     this.#session = session;
+    this.#resourceMetadataUrl = resourceMetadataUrl;
     const table = new Map(operations.map(operation => [operation.name, operation]));
     this.#tools = new Map(
       exposures.map(exposure => {
@@ -196,7 +212,7 @@ export class OpenStayMcpServer {
   /** One call: the shape checked, the caller checked, the operation run in a context of its own, the outcome logged. */
   async call(name: string, args: Record<string, unknown>): Promise<CallToolResult> {
     const started = Date.now();
-    const traceId = randomUUID();
+    const traceId = this.#session.traceId ?? randomUUID();
     const tool = this.#tools.get(name);
     const audit = (outcome: string, meta: Record<string, unknown> = {}) =>
       this.#logger.info('mcp tool call', {
@@ -222,7 +238,11 @@ export class OpenStayMcpServer {
     }
     if (!this.mayReach(tool.exposure, tool.operation, args)) {
       audit('authentication-required');
-      return refused(AUTHENTICATION_REQUIRED);
+      return refused(
+        this.#resourceMetadataUrl
+          ? { ...AUTHENTICATION_REQUIRED, resource_metadata: this.#resourceMetadataUrl }
+          : AUTHENTICATION_REQUIRED,
+      );
     }
     const missing = this.missingScopes(tool.exposure);
     if (missing.length) {

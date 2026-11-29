@@ -212,8 +212,11 @@ export class FastifyApplication extends Application {
           'hx-current-url',
           'hx-boosted',
           'hx-push-url',
+          // The MCP endpoint's (ADR 105): a browser-based client sends and reads them.
+          'mcp-session-id',
+          'mcp-protocol-version',
         ],
-        exposedHeaders: ['x-trace-id'],
+        exposedHeaders: ['x-trace-id', 'mcp-session-id', 'mcp-protocol-version'],
       });
     }
     // Only programming errors and schema violations get here: expected failures are Results.
