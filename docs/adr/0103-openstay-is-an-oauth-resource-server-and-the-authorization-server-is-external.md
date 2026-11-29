@@ -81,9 +81,12 @@ documentation of "Auth for MCP" (generally available since 6 May 2026) and its M
 
 - **Resource server.** The MCP endpoint is registered in the tenant as an API whose identifier is the resource's
   URI, the one OpenStay publishes in its protected resource metadata (an absolute URI; Auth0 recommends that form).
-  Signing `RS256`; token dialect `rfc9068_profile_authz`; the scopes of ADR 104 declared on the API; the third-party
-  access policy set to explicit grants, so that a client registered by a person gets no scope the person did not
-  consent to.
+  Signing `RS256`; token dialect `rfc9068_profile`, RBAC off: a scope is the person's consent, not a role assigned
+  in Auth0, every account may hold every scope and the aggregate decides what the person may do (with RBAC on, a
+  person with no assigned permission would be answered a token with no scope); the scopes of ADR 104 declared on the
+  API; one default grant for third-party clients on those scopes, so that a client registered by a person may ask
+  for them and gets none the person did not consent to. The tenant is made by `deployments/auth0/configure-tenant.mjs`,
+  idempotent, which is the configuration as code; the Action below is beside it.
 - **Audience (RFC 8707).** Auth0 reads the `resource` an MCP client sends only when the tenant's "Resource Parameter
   Compatibility Profile" is on (Settings → Advanced); off, it reads its own `audience` parameter alone, and a stock
   MCP client is answered an opaque token the adapter cannot verify. The profile is on. When a client sends both,
@@ -113,6 +116,10 @@ documentation of "Auth for MCP" (generally available since 6 May 2026) and its M
 - **What the docs did not say and the adapter's tests will establish on the tenant:** the exact `aud` value when a
   client sends `resource` (the API identifier is expected), whether `jti` is present in the dialect chosen, and the
   consent screen's wording for CIMD clients. Each is a line in the adapter's spec file, run against a test tenant.
+  Established on the development tenant the same day, once the script had run: `aud` is the API's identifier, a
+  string, not an array; `jti` and `client_id` are present (`typ: at+jwt`); the issuer carries the trailing slash;
+  the tenant advertises CIMD, a registration endpoint and the `iss` parameter in its metadata. The consent screen
+  remains to be read with a real client.
 
 Sources, read on 28 November 2026: [Auth for MCP, generally available](https://auth0.com/blog/auth0-auth-for-mcp-servers-generally-available/),
 [registering an MCP client](https://auth0.com/ai/docs/mcp/guides/registering-your-mcp-client-application),
