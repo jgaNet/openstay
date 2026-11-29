@@ -1,0 +1,16 @@
+operation: GetBankDetailsProposal
+context: Payments
+mcp:
+  name: get_bank_details_proposal
+  description: >-
+    A proposal of bank details the host made, by its id: the IBAN and the holder in clear, the details the host has now, when it
+    was proposed and until when it may be applied, where it stands (proposed, applied, expired) and the digest that binds an
+    approval to it (ADR 100). Another host's proposal is not found.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:read]
+execution:
+  idempotent: true

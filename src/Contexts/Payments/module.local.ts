@@ -1,10 +1,17 @@
 import { Module } from '@Architecture/Application';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
+import { ApplyBankDetailsProposalCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyBankDetailsProposal/ApplyBankDetailsProposalCommandEvent';
+import { ApplyBankDetailsProposalCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyBankDetailsProposal/ApplyBankDetailsProposalCommandHandler';
+import { ProposeBankDetailsCommandEvent } from '@Contexts/Payments/Application/Commands/ProposeBankDetails/ProposeBankDetailsCommandEvent';
+import { ProposeBankDetailsCommandHandler } from '@Contexts/Payments/Application/Commands/ProposeBankDetails/ProposeBankDetailsCommandHandler';
 import { SetBankDetailsCommandEvent } from '@Contexts/Payments/Application/Commands/SetBankDetails/SetBankDetailsCommandEvent';
 import { SetBankDetailsCommandHandler } from '@Contexts/Payments/Application/Commands/SetBankDetails/SetBankDetailsCommandHandler';
+import { GetBankDetailsProposalQueryHandler } from '@Contexts/Payments/Application/Queries/GetBankDetailsProposal/GetBankDetailsProposalQueryHandler';
 import { GetBankDetailsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBankDetails/GetBankDetailsQueryHandler';
 import { GetPaymentInstructionsQueryHandler } from '@Contexts/Payments/Application/Queries/GetPaymentInstructions/GetPaymentInstructionsQueryHandler';
+import { PostgresBankDetailsProposalQueries } from '@Contexts/Payments/Infrastructure/PostgresBankDetailsProposalQueries';
+import { PostgresBankDetailsProposals } from '@Contexts/Payments/Infrastructure/PostgresBankDetailsProposals';
 import { PostgresBankDetails } from '@Contexts/Payments/Infrastructure/PostgresBankDetails';
 import { PostgresBankDetailsQueries } from '@Contexts/Payments/Infrastructure/PostgresBankDetailsQueries';
 import { PausePayoutsCommandEvent } from '@Contexts/Payments/Application/Commands/PausePayouts/PausePayoutsCommandEvent';
@@ -182,6 +189,8 @@ export function paymentsWiring(
 
   const bankDetails = new PostgresBankDetails(database);
   const bankDetailsQueries = new PostgresBankDetailsQueries(database);
+  const bankDetailsProposals = new PostgresBankDetailsProposals(database);
+  const bankDetailsProposalQueries = new PostgresBankDetailsProposalQueries(database);
 
   const module = new Module({
     name: 'Payments',
@@ -197,6 +206,16 @@ export function paymentsWiring(
       {
         event: SetBankDetailsCommandEvent,
         handlers: [new SetBankDetailsCommandHandler(bankDetails, hosts, clock)],
+      },
+      {
+        event: ProposeBankDetailsCommandEvent,
+        handlers: [new ProposeBankDetailsCommandHandler(bankDetailsProposals, hosts, clock)],
+      },
+      {
+        event: ApplyBankDetailsProposalCommandEvent,
+        handlers: [
+          new ApplyBankDetailsProposalCommandHandler(bankDetailsProposals, bankDetails, hosts, approvals, clock),
+        ],
       },
       {
         event: ApplyProviderEventEventCommandEvent,
@@ -335,6 +354,7 @@ export function paymentsWiring(
       new GetPayoutAccountQueryHandler(accountQueries, hosts),
       new GetPayoutScheduleQueryHandler(accountQueries, hosts),
       new GetBankDetailsQueryHandler(bankDetailsQueries, hosts),
+      new GetBankDetailsProposalQueryHandler(bankDetailsProposalQueries, bankDetailsQueries, hosts, clock),
       new GetPaymentInstructionsQueryHandler(bankDetailsQueries, clock),
       new GetMyPayoutsQueryHandler(payoutQueries, hosts),
       new GetMyStatementQueryHandler(new PostgresStatementQueries(database), hosts),

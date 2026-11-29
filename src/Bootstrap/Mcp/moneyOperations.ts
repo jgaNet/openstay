@@ -15,9 +15,12 @@ import { GetNoticePreferencesQueryHandler } from '@Contexts/Notifications/Applic
 import { GetNoticePreferencesResSchema } from '@Contexts/Notifications/Presentation/API/REST/Routes/notice-preferences.routes.schema';
 import { ConfirmTransferCommandEvent } from '@Contexts/Payments/Application/Commands/ConfirmTransfer/ConfirmTransferCommandEvent';
 import { ContestTransferCommandEvent } from '@Contexts/Payments/Application/Commands/ContestTransfer/ContestTransferCommandEvent';
+import { ApplyBankDetailsProposalCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyBankDetailsProposal/ApplyBankDetailsProposalCommandEvent';
+import { ProposeBankDetailsCommandEvent } from '@Contexts/Payments/Application/Commands/ProposeBankDetails/ProposeBankDetailsCommandEvent';
 import { DeclarePaidDirectlyCommandEvent } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandEvent';
 import { OpenPayoutAccountCommandEvent } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandEvent';
 import { SetPayoutScheduleCommandEvent } from '@Contexts/Payments/Application/Commands/SetPayoutSchedule/SetPayoutScheduleCommandEvent';
+import { GetBankDetailsProposalQueryHandler } from '@Contexts/Payments/Application/Queries/GetBankDetailsProposal/GetBankDetailsProposalQueryHandler';
 import { GetBankDetailsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBankDetails/GetBankDetailsQueryHandler';
 import { GetBookingPaymentQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingPayment/GetBookingPaymentQueryHandler';
 import { GetMyEarningsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyEarnings/GetMyEarningsQueryHandler';
@@ -26,7 +29,11 @@ import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queri
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
 import { GetPayoutScheduleQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutSchedule/GetPayoutScheduleQueryHandler';
 import { GetTouristTaxCollectedQueryHandler } from '@Contexts/Payments/Application/Queries/GetTouristTaxCollected/GetTouristTaxCollectedQueryHandler';
-import { GetBankDetailsResSchema } from '@Contexts/Payments/Presentation/API/REST/Routes/bank-details.routes.schema';
+import {
+  GetBankDetailsProposalResSchema,
+  GetBankDetailsResSchema,
+  ProposeBankDetailsBodySchema,
+} from '@Contexts/Payments/Presentation/API/REST/Routes/bank-details.routes.schema';
 import {
   GetMyEarningsQuerySchema,
   GetMyEarningsResSchema,
@@ -83,8 +90,8 @@ import {
  * The host's journey around their money, their reviews and their account (ADR 99, ADR 101): what Payments pays a host and how, the
  * decisions a host takes on a payment (declaring it paid directly, confirming or contesting a transfer; the two that hold a payment
  * for made without the provider run on the person's approval, bound to the payment's digest), the reviews a host answers and
- * writes, the claims a host answers, and the reads of the account. Setting the bank details stays on the web: an approval page
- * could show the person nothing of what a digest of an IBAN binds.
+ * writes, the claims a host answers, and the reads of the account. Setting the bank details runs on the person's approval of a
+ * stored intention: a proposal the host's agent makes, which the approval page reads in clear, and which `set_bank_details` applies.
  */
 type Input = Record<string, unknown>;
 type Build = (input: Input) => CommandEvent<unknown>;
@@ -260,6 +267,60 @@ export const moneyOperations: Operation[] = [
     (_input, context, application) =>
       application.getModule('Payments').getQuery(GetBankDetailsQueryHandler).handle(undefined, context),
   ),
+  // The stored intention of setting the bank details (ADR 100): proposed, read, applied on the person's approval.
+  {
+    name: 'ProposeBankDetails',
+    kind: 'command',
+    context: 'Payments',
+    anonymous: false,
+    idempotent: false,
+    input: ProposeBankDetailsBodySchema as unknown as JsonSchema,
+    output: answer(GetBankDetailsProposalResSchema as unknown as Answers),
+    command: input => ProposeBankDetailsCommandEvent.set({ iban: String(input.iban), holder: String(input.holder) }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, result =>
+        application
+          .getModule('Payments')
+          .getQuery(GetBankDetailsProposalQueryHandler)
+          .handle({ proposalId: (result as { id: string }).id }, context),
+      );
+    },
+  },
+  query(
+    'GetBankDetailsProposal',
+    'Payments',
+    ONE('proposalId'),
+    GetBankDetailsProposalResSchema as unknown as Answers,
+    (input, context, application) =>
+      application
+        .getModule('Payments')
+        .getQuery(GetBankDetailsProposalQueryHandler)
+        .handle({ proposalId: String(input.proposalId) }, context),
+  ),
+  {
+    name: 'ApplyBankDetailsProposal',
+    kind: 'command',
+    context: 'Payments',
+    anonymous: false,
+    idempotent: false,
+    approvable: true,
+    input: APPROVED_ACTION_INPUT(
+      'proposalId',
+      'The proposal of bank details to apply, from propose_bank_details',
+      'change of bank details',
+    ),
+    output: answer(GetBankDetailsResSchema as unknown as Answers),
+    command: input =>
+      ApplyBankDetailsProposalCommandEvent.set({
+        proposalId: String(input.proposalId),
+        approvalId: str(input.approvalId),
+      }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        application.getModule('Payments').getQuery(GetBankDetailsQueryHandler).handle(undefined, context),
+      );
+    },
+  },
   query(
     'GetMyEarnings',
     'Payments',

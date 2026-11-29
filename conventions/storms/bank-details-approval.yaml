@@ -1,0 +1,66 @@
+# The host's journey over MCP, last engaging operation (ADR 100), as the session of 29 November decided it: setting the bank
+# details a host is paid on directly, asked by an agent, runs on the person's approval, bound to a stored intention — a proposal
+# Payments keeps, which the approval page reads in clear.
+schemaVersion: 1
+
+feature: bank-details-approval
+intent: >-
+  Where the money goes is never set on an agent's word alone, and a digest of an IBAN shows the person nothing. So the
+  intention is stored: the agent proposes the details (ProposeBankDetails), Payments keeps the proposal with its expiry and
+  answers its id; the person, signed in on OpenStay's page, reads the proposal in clear beside the details they have now
+  (GetBankDetailsProposal) and approves; the agent then applies the proposal with the approval
+  (ApplyBankDetailsProposal), which the handler uses once for that proposal, and the details are set from what was stored —
+  never from what the agent sends then.
+
+done: true
+
+hotSpots:
+  - question: What is the intention of setting bank details, when a digest of an IBAN shows nothing?
+    decision: >-
+      A proposal Payments stores (BankDetailsProposal): the host, the IBAN and the holder as the domain would keep them,
+      when it was proposed and when it expires (thirty minutes), whether it was applied. The approval page reads it by its
+      id, in clear, beside the current details, so that the person approves an IBAN they can read, not a hash. The digest
+      binds the approval to the proposal's content — its id, the host, the IBAN, the holder — and the handler sets the
+      details from the stored proposal, so what is applied is what was read.
+  - question: What does a proposal refuse, and when?
+    decision: >-
+      At the proposal, what the details would refuse: an IBAN that is not one (InvalidIban), a holder out of bounds
+      (InvalidHolder), a caller who is not a host (NotAHost); nothing is kept that could not be set. At the application:
+      another host's proposal or one that is not there (NotFound), one past its expiry (BankDetailsProposalExpired), one
+      already applied (BankDetailsProposalAlreadyApplied). A proposal is applied once; the same details again are proposed
+      again.
+  - question: Which level?
+    decision: >-
+      L4 for applying: where the money goes changes for good, and a wrong IBAN is a loss; the brief's table puts it with
+      the refund. Proposing is L2: a proposal is stored and nothing moves. Reading one is L1, the host's own.
+  - question: Does the web change?
+    decision: >-
+      No. SetBankDetails stays the web's one step, with no approval; ApplyBankDetailsProposal is the second way to the same
+      aggregate, from a stored proposal, with the approval the MCP channel requires and the web does not ask for. Two
+      commands, two intents, one BankDetails.
+
+contexts:
+  - id: Payments
+    commands:
+      - name: ProposeBankDetails
+        actor: a signed-in account
+        route: POST /hosts/me/bank-details/proposals
+        aggregate: BankDetailsProposal
+        events: [BankDetailsProposed]
+      - name: ApplyBankDetailsProposal
+        actor: a signed-in account
+        route: POST /hosts/me/bank-details/proposals/{param}/apply
+        aggregate: BankDetails
+        events: [BankDetailsProposalApplied, BankDetailsSet]
+    queries:
+      - name: GetBankDetailsProposal
+        actor: a signed-in account
+        route: GET /hosts/me/bank-details/proposals/{param}
+    events: [BankDetailsProposed, BankDetailsProposalApplied, BankDetailsSet]
+    policies: []
+
+links:
+  - mechanism: owned-port
+    upstream: Accounts
+    downstream: Payments
+    contracts: [Approvals, Hosts]

@@ -79,9 +79,13 @@ occupancy) and decides on (a request declined, or accepted on the person's appro
 digest (`GET /v1/bookings/{id}/payment`), declared paid directly or its transfer confirmed on the person's approval, a
 transfer contested, the payout account opened, the payout schedule set, and the reads of payouts, earnings, statement,
 tourist tax and bank details. The reviews a host answers, reports and writes, the claims a host answers, and the reads of the
-account, the trader information, the organisations and the notice preferences. The account's own operations (terms, trader
-information, organisations, email, two-factor, closing) and setting the bank details stay on the web: no scope of ADR 104 lends
-them, and an approval page could show nothing of what a digest of an IBAN binds.
+account, the trader information, the organisations and the notice preferences. Setting the bank details runs on the person's
+approval of a stored intention, since a digest of an IBAN would show them nothing: the agent proposes the details
+(`POST /v1/hosts/me/bank-details/proposals`, `propose_bank_details`), the person reads the proposal in clear beside their current
+details on OpenStay's page (`GET /v1/hosts/me/bank-details/proposals/{id}`) and grants, and the agent applies it
+(`POST …/proposals/{id}/apply`, `set_bank_details`, L4); the details are set from what was stored, never from what is sent then.
+The account's own operations (terms, trader information, organisations, email, two-factor, closing) stay on the web: no scope of
+ADR 104 lends them.
 
 A traveller's assistant follows the traveller's journey the same way: it holds nights while they decide and releases them,
 reads their holds, quotes (one by its id, shown in another currency on request), bookings, favourites (marked and removed)
