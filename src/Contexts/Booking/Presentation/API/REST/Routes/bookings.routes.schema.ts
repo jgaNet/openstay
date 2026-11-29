@@ -44,6 +44,21 @@ export const CancelBookingResSchema = {
 export const ChangeBookingDatesBodySchema = {
   type: 'object',
   required: ['checkIn', 'checkOut'],
+  properties: {
+    checkIn: { type: 'string' },
+    checkOut: { type: 'string' },
+    approvalId: {
+      type: 'string',
+      description:
+        'The person’s approval of this change (ADR 100), which a channel that requires one sends; whether it holds is the domain’s',
+    },
+  },
+} as const;
+
+/** The new dates, as the body of the change carries them: the shape only; whether the stay can be given is the domain's. */
+export const DateChangePreviewQuerySchema = {
+  type: 'object',
+  required: ['checkIn', 'checkOut'],
   properties: { checkIn: { type: 'string' }, checkOut: { type: 'string' } },
 } as const;
 
@@ -311,6 +326,61 @@ export const GetBookingConditionsResSchema = {
   200: { type: 'array', items: ConditionsVersionSchema, description: 'Every version, oldest first' },
   401: RefusedSchema,
   404: { ...RefusedSchema, description: 'No booking the caller may read has that id' },
+} as const;
+
+/** The intention of a change of dates (ADR 100): the stay the booking would become, what it costs now, and the digest an approval binds to. */
+export const DateChangePreviewResSchema = {
+  200: {
+    type: 'object',
+    required: [
+      'bookingId',
+      'checkIn',
+      'checkOut',
+      'nights',
+      'lines',
+      'nightlyPrices',
+      'total',
+      'currency',
+      'currentCheckIn',
+      'currentCheckOut',
+      'currentTotal',
+      'difference',
+      'digest',
+    ],
+    properties: {
+      bookingId: { type: 'string' },
+      checkIn: { type: 'string', description: 'The new check-in, YYYY-MM-DD' },
+      checkOut: { type: 'string', description: 'The new check-out, YYYY-MM-DD' },
+      nights: { type: 'number' },
+      lines: { type: 'array', items: LineSchema },
+      nightlyPrices: {
+        type: 'array',
+        items: NightlyPriceSchema,
+        description: 'The price of each night of the new stay, in date order, before any discount',
+      },
+      total: { type: 'number', description: 'What the booking would cost, in cents' },
+      currency: { type: 'string' },
+      currentCheckIn: { type: 'string' },
+      currentCheckOut: { type: 'string' },
+      currentTotal: { type: 'number', description: 'What the booking costs now, in cents' },
+      difference: {
+        type: 'number',
+        description: 'total minus currentTotal: what more, or less when negative, would be owed',
+      },
+      digest: {
+        type: 'string',
+        description:
+          'What binds an approval of this change: a SHA-256 of the booking as it is, the new dates and the new total',
+      },
+    },
+  },
+  400: {
+    type: 'object',
+    required: ['error', 'message'],
+    properties: { error: { type: 'string' }, message: { type: 'string' } },
+  },
+  401: RefusedSchema,
+  404: RefusedSchema,
 } as const;
 
 export const GetBookingResSchema = {

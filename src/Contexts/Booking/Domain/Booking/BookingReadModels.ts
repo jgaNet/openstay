@@ -147,3 +147,29 @@ export interface TransferStatusView {
   proof: { id: string; name: string; type: string; size: number };
   at: string;
 }
+
+/**
+ * The intention of a change of dates, prepared before the person's approval is asked (ADR 100): the stay the booking would become,
+ * priced as the command would price it today, beside what it costs now, and the digest that binds an approval to it.
+ */
+export interface DateChangePreviewView {
+  bookingId: string;
+  /** The new check-in and check-out, YYYY-MM-DD. */
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  /** The lines of the new stay, and the price of each of its nights before any discount, as a quote for it would show them. */
+  lines: QuoteLine[];
+  nightlyPrices: QuoteNight[];
+  /** What the booking would cost, in cents, in its currency. */
+  total: number;
+  currency: string;
+  /** The booking as it is: its dates and what it costs now. */
+  currentCheckIn: string;
+  currentCheckOut: string;
+  currentTotal: number;
+  /** What more (or less, negative) the booking would owe: total minus currentTotal. */
+  difference: number;
+  /** What binds an approval of this change: a SHA-256 of the booking as it is, the new dates and the new total. */
+  digest: string;
+}

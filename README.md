@@ -86,9 +86,11 @@ them, and an approval page could show nothing of what a digest of an IBAN binds.
 A traveller's assistant follows the traveller's journey the same way: it holds nights while they decide and releases them,
 reads their holds, quotes (one by its id, shown in another currency on request), bookings, favourites (marked and removed)
 and receipts, reads how a booking is paid directly to its host, writes the review of a stay and opens a claim on one, each
-answering what the traveller reads afterwards; the rules a review follows are anyone's. Paying stays with the person, at the
-provider's page or their bank (ADR 104: an agent does not pay), and changing a booking's dates waits for a prepared intention
-of its own, as refunding does.
+answering what the traveller reads afterwards; the rules a review follows are anyone's. Moving a confirmed booking to other
+dates runs on the person's approval, bound to a prepared intention as refunding is: `GET
+/v1/bookings/{id}/change-dates/preview?checkIn=&checkOut=` (`preview_date_change`) says what the booking would become, priced as
+the change prices it today, what it costs now, and the `digest` the approval binds; a booking, a term or a price changed in
+between voids it. Paying stays with the person, at the provider's page or their bank (ADR 104: an agent does not pay).
 
 ## First steps
 

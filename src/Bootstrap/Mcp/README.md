@@ -61,9 +61,10 @@ the same at every start.
   and claims a host answers; the reads of the account. Setting the bank details stays on the web.
 - **The traveller's journey** ([`travellerOperations.ts`](travellerOperations.ts)): the nights held while deciding and released,
   the traveller's holds, quotes, bookings, favourites and receipts, the instructions of a direct transfer, the review of a stay and
-  the claim opened on one, each answering what the traveller reads afterwards; the rules a review follows are anyone's. Paying
-  stays with the person at the provider's page or their bank (ADR 104: an agent does not pay), and changing a booking's dates waits
-  for a prepared intention of its own.
+  the claim opened on one, each answering what the traveller reads afterwards; the rules a review follows are anyone's.
+  `change_booking_dates` (L3) runs on the intention `preview_date_change` prepares — the stay the booking would become, priced as
+  the command prices it (the same rehearsal, run without saving), what it costs now, and the digest an approval binds to. Paying
+  stays with the person at the provider's page or their bank (ADR 104: an agent does not pay).
 - **Logs**: every call is logged with its trace, tool, caller, client, outcome and duration; never its arguments, never a
   token. Standard output is the protocol's, so the STDIO entry logs on standard error (`StderrLogger`).
 
