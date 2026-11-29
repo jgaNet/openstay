@@ -862,8 +862,7 @@ describe('the MCP channel', () => {
         }),
       ),
     ).toMatchObject({ error: 'NotFound' });
-    // Paying is not the agent's: no tool pays, and a message scope it was not given is refused before anything runs.
-    expect((await client.listTools()).tools.map(tool => tool.name)).not.toContain('pay_booking');
+    // A message scope it was not given is refused before anything runs.
     expect(refusal(await client.callTool({ name: 'get_my_conversations', arguments: {} }))).toMatchObject({
       error: 'InsufficientScope',
       scope: 'message:read',
@@ -1016,6 +1015,62 @@ describe('the MCP channel', () => {
         }
       ).status,
     ).toBe('applied');
+    await close();
+  });
+
+  it('starts the payment of a booking on the person’s approval alone, bound to the payment as it stands, and gives the approval back when the provider refuses (ADR 108)', async () => {
+    const traveller = await account(`mcp-pay-${Date.now()}@example.com`, ['traveller']);
+    const { client, close } = await mcp({
+      auth: { subjectId: traveller.id, role: 'USER' },
+      agent: { clientId: 'assistant-p', scopes: ['payment:read', 'payment:write', 'profile:write'] },
+    });
+    const quoteId = (
+      await command(
+        'POST',
+        '/quotes',
+        { listingId, checkIn: '2027-10-02', checkOut: '2027-10-04', guests: 2 },
+        traveller.token,
+      )
+    ).result!.id;
+    const bookingId = (await command('POST', '/bookings', { quoteId }, traveller.token)).result!.id;
+
+    expect(refusal(await client.callTool({ name: 'pay_booking', arguments: { bookingId } }))).toMatchObject({
+      error: 'ApprovalRequired',
+    });
+    const payment = structured(await client.callTool({ name: 'get_booking_payment', arguments: { bookingId } })) as {
+      status: string;
+      digest: string;
+    };
+    expect(payment.status).toBe('due');
+    const approval = structured(
+      await client.callTool({
+        name: 'request_approval',
+        arguments: {
+          operation: 'PayBooking',
+          intentionId: bookingId,
+          digest: payment.digest,
+          expiresAt: new Date(Date.now() + 1800_000).toISOString(),
+        },
+      }),
+    ) as { id: string };
+    await command('POST', `/accounts/me/approvals/${approval.id}/grant`, undefined, traveller.token);
+
+    // This suite runs without a provider: the payment is refused by name, and the approval is given back, still granted.
+    expect(
+      refusal(await client.callTool({ name: 'pay_booking', arguments: { bookingId, approvalId: approval.id } })),
+    ).toMatchObject({ error: 'PaymentProviderNotConfigured' });
+    const approvals = (await (await request('GET', '/accounts/me/approvals', undefined, traveller.token)).json()) as {
+      id: string;
+      status: string;
+    }[];
+    expect(approvals.find(view => view.id === approval.id)).toMatchObject({ status: 'granted' });
+    expect(
+      (
+        structured(await client.callTool({ name: 'get_booking_payment', arguments: { bookingId } })) as {
+          status: string;
+        }
+      ).status,
+    ).toBe('due');
     await close();
   });
 

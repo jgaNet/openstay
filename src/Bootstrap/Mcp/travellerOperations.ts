@@ -25,6 +25,7 @@ import { FavouriteListingCommandEvent } from '@Contexts/Listings/Application/Com
 import { UnfavouriteListingCommandEvent } from '@Contexts/Listings/Application/Commands/UnfavouriteListing/UnfavouriteListingCommandEvent';
 import { GetMyFavouritesQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyFavourites/GetMyFavouritesQueryHandler';
 import { GetFavouritesResSchema } from '@Contexts/Listings/Presentation/API/REST/Routes/favourites.routes.schema';
+import { PayBookingCommandEvent } from '@Contexts/Payments/Application/Commands/PayBooking/PayBookingCommandEvent';
 import { GetMyReceiptsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyReceipts/GetMyReceiptsQueryHandler';
 import { GetPaymentInstructionsQueryHandler } from '@Contexts/Payments/Application/Queries/GetPaymentInstructions/GetPaymentInstructionsQueryHandler';
 import { GetPaymentInstructionsResSchema } from '@Contexts/Payments/Presentation/API/REST/Routes/bank-details.routes.schema';
@@ -40,14 +41,23 @@ import {
   OpenClaimBodySchema,
 } from '@Contexts/Support/Presentation/API/REST/Routes/claims.routes.schema';
 
-import { answer, Operation, PendingOperation, str, withId, type Answers, type JsonSchema } from './table';
+import {
+  answer,
+  APPROVED_ACTION_INPUT,
+  Operation,
+  PendingOperation,
+  str,
+  withId,
+  type Answers,
+  type JsonSchema,
+} from './table';
 
 /**
  * The traveller's journey (ADR 99, ADR 101), beside the quote and the booking of the earlier phases: the nights they hold and
  * release, their quotes, holds and bookings, their favourites, what they owe and were given (the instructions of a direct
- * transfer, their receipts), the review they write of a stay, the claim they open. Paying stays with the person, at the
- * provider's page (ADR 104: an agent does not pay); changing a booking's dates runs on the person's approval, bound to the
- * intention `preview_date_change` prepares (ADR 100).
+ * transfer, their receipts), the review they write of a stay, the claim they open. Paying starts on the person's approval, bound
+ * to the payment as it stands, and the person pays at the provider's page the tool answers (ADR 108); changing a booking's dates
+ * runs on the person's approval, bound to the intention `preview_date_change` prepares (ADR 100).
  */
 type Input = Record<string, unknown>;
 type Build = (input: Input) => CommandEvent<unknown>;
@@ -257,6 +267,33 @@ export const travellerOperations: Operation[] = [
         .getQuery(GetPaymentInstructionsQueryHandler)
         .handle({ bookingId: String(input.bookingId) }, context),
   ),
+  {
+    // Answers what the route's operation answers: the provider's payment id and the page the person pays on (ADR 108).
+    name: 'PayBooking',
+    kind: 'command',
+    context: 'Payments',
+    anonymous: false,
+    idempotent: false,
+    approvable: true,
+    input: APPROVED_ACTION_INPUT('bookingId', 'The booking whose payment the person pays at the provider', 'payment'),
+    output: {
+      type: 'object',
+      required: ['paymentId', 'payUrl'],
+      properties: {
+        paymentId: { type: 'string', description: 'The provider’s payment id' },
+        payUrl: { type: 'string', description: 'The provider’s page where the person pays: hand it to them' },
+        actionUrl: {
+          type: 'string',
+          description: 'The page to act on, while the payment requires the person’s action',
+        },
+      },
+    },
+    command: input =>
+      PayBookingCommandEvent.set({ bookingId: String(input.bookingId), approvalId: str(input.approvalId) }),
+    async run(input, context) {
+      return publishThen(this.command!, input, context, result => Promise.resolve(Result.ok(result)));
+    },
+  },
   query(
     'GetMyReceipts',
     'Payments',

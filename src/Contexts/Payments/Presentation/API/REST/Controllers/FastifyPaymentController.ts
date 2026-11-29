@@ -25,8 +25,12 @@ export class FastifyPaymentController {
    * Accepted at once; the provider's payment id and the page to pay on are the operation's result. The traveller who made the
    * booking is checked by the domain when the operation runs; a caller nobody signed in is a 401.
    */
-  async pay(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    return reply.acceptCommand(PayBookingCommandEvent.set({ bookingId: req.params.id }));
+  /** The body is optional: `{ approvalId }` from a channel that requires an approval (ADR 100, ADR 108); the web sends none. */
+  async pay(req: FastifyRequest<{ Params: { id: string }; Body?: unknown }>, reply: FastifyReply) {
+    const approvalId = optionalApprovalId(req.body);
+    if (approvalId === INVALID)
+      return reply.code(400).send({ message: 'The body, when sent, is { approvalId: string }' });
+    return reply.acceptCommand(PayBookingCommandEvent.set({ bookingId: req.params.id, approvalId }));
   }
 
   /**

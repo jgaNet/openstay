@@ -247,7 +247,7 @@ export function paymentsWiring(
       },
       {
         event: PayBookingCommandEvent,
-        handlers: [new PayBookingCommandHandler(payments, provider)],
+        handlers: [new PayBookingCommandHandler(payments, provider, approvals, clock)],
       },
       {
         event: DeclarePaidDirectlyCommandEvent,
