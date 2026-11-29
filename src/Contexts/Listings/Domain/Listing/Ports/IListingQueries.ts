@@ -1,6 +1,12 @@
 import { AmenityName } from '@SharedKernel/Domain/Amenities';
 
-import { ListingTranslationView, ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
+import {
+  ListingTranslationView,
+  ListingVerificationView,
+  ListingView,
+  VerificationDocumentFileView,
+  VerificationRequestView,
+} from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 
 /**
  * What a search narrows the published listings by. Each filter only removes listings: a highest nightly price
@@ -62,4 +68,10 @@ export interface IListingQueries {
   ): Promise<ListingView[]>;
   /** The ids of the listings an organisation holds, in the order they were created; none when it holds none. */
   findIdsByOrganisation(organisationId: string): Promise<string[]>;
+  /** Where the listing's verification stands, its documents in the order sent; null when there is no listing (feature 106). */
+  findVerification(listingId: string): Promise<ListingVerificationView | null>;
+  /** Every verification request pending, the oldest request first, then by listing id (feature 106). */
+  findPendingVerificationRequests(): Promise<VerificationRequestView[]>;
+  /** The bytes of a document the listing holds, with their type; null when the listing or the document is not there, or was discarded (feature 106). */
+  findVerificationDocumentFile(listingId: string, documentId: string): Promise<VerificationDocumentFileView | null>;
 }

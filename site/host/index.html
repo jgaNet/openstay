@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mes annonces OpenStay</title>
+    <meta name="description" content="Vos annonces et leur vérification par OpenStay." />
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href="https://jganet.github.io/openstay/host/" />
+    <link rel="alternate" hreflang="fr" href="https://jganet.github.io/openstay/host/" />
+    <link rel="alternate" hreflang="en" href="https://jganet.github.io/openstay/en/host/" />
+    <link rel="alternate" hreflang="x-default" href="https://jganet.github.io/openstay/en/host/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <!-- The API this page talks to, e.g. https://api.openstay.example/v1; empty while OpenStay is in pre-launch. -->
+    <meta name="openstay-api" content="" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../home.css" />
+    <link rel="stylesheet" href="../account.css" />
+  </head>
+  <body data-page="host">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Principal">
+          <a href="../">Accueil</a>
+          <a href="../bookings/" data-keep>Mes réservations</a>
+          <a href="../account/" data-keep>Mon compte</a>
+          <a href="../en/host/" lang="en" hreflang="en">English</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button">Se déconnecter</button>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="account-col">
+        <h1>Mes annonces</h1>
+        <p class="lede">Chaque annonce, et où en est sa vérification par OpenStay.</p>
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <div id="list"></div>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "fr-FR", "prelaunch": "OpenStay est en pré-lancement : les annonces ouvriront avec les premiers hôtes.", "loading": "Chargement…", "working": "Un instant…", "network": "Impossible de joindre OpenStay. Vérifiez votre connexion et réessayez.", "badShape": "La demande est mal formée.", "stillPending": "Toujours en cours ; rechargez dans un instant.", "notAHost": "Votre compte n'a pas le rôle hôte.", "becomeHost": "Devenir hôte", "none": "Vous n'avez pas encore d'annonce.", "seePage": "voir la fiche", "status": {"draft": "brouillon", "published": "publiée", "suspended": "suspendue", "archived": "archivée", "none": "non vérifiée", "pending": "vérification demandée", "refused": "vérification refusée", "verified": "vérifiée"}, "verifiedOn": "Annonce vérifiée par OpenStay le {when}.", "verifiedNote": "Vos voyageurs le voient sur la fiche ; le virement direct leur est proposé sur cette annonce.", "pendingSince": "Demande envoyée le {when}. Un administrateur la lit.", "pendingNote": "Vous serez fixé sur cette page. Les documents sont lus par un administrateur seulement et supprimés dès sa décision.", "refusedOn": "Demande refusée le {when}.", "reason": "Raison :", "refusedNote": "Vos documents ont été supprimés à la décision. Envoyez-en de nouveaux et redemandez la vérification.", "noneYet": "Cette annonce n'est pas encore vérifiée.", "why": "Une annonce vérifiée rassure les voyageurs et ouvre le virement direct. Envoyez deux documents, puis demandez la vérification.", "kinds": {"identity": "Votre identité", "home": "Le logement"}, "kindHints": {"identity": "Carte d'identité ou passeport, à votre nom.", "home": "Taxe foncière, facture d'énergie, ou bail avec l'accord du propriétaire, à l'adresse de l'annonce."}, "notSent": "Pas encore envoyé", "send": "Envoyer", "replace": "Remplacer", "fileRule": "PDF, JPEG ou PNG, 5 Mo au plus.", "privacy": "Les documents sont lus par un administrateur d'OpenStay seulement, jamais montrés aux voyageurs, et supprimés dès la décision, acceptée ou refusée.", "ask": "Demander la vérification", "sent": "{name} envoyé.", "asked": "Demande envoyée. Un administrateur la lit ; la réponse s'affichera ici.", "errors": {"VerificationDocumentMissing": "Envoyez les deux documents avant de demander la vérification.", "VerificationRequestPending": "Une demande est déjà en cours sur cette annonce.", "ListingAlreadyVerified": "Cette annonce est déjà vérifiée.", "ListingIsArchived": "Cette annonce est archivée.", "InvalidVerificationDocumentKind": "Type de document inconnu.", "InvalidVerificationDocumentName": "Le nom du fichier fait 1 à 200 caractères.", "InvalidVerificationDocumentSize": "Le fichier fait plus de 5 Mo, ou est vide.", "UnsupportedVerificationDocumentType": "Le fichier doit être un PDF, un JPEG ou un PNG.", "NotYourListing": "Cette annonce n'est pas la vôtre.", "NotAHost": "Votre compte n'a pas le rôle hôte.", "unknown": "Refusé : {name}."}};
+    </script>
+    <script src="../api.js"></script>
+    <script src="../host.js"></script>
+  </body>
+</html>

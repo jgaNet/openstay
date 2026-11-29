@@ -254,6 +254,39 @@ describe('Listings → Backoffice', () => {
       note: 'Checked',
     });
   });
+
+  it('writes the entry of a verification request refused, found by the listing id the listing request answered, with the reason as its note (feature 106)', async () => {
+    const host = await signedUp('shared-kernel-listings-host-4@example.com', ['host']);
+    const admin = await signedUp(ADMIN, ['traveller']);
+    const listingId = await publishedListing(host, 'A place whose verification is refused');
+    const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]);
+    for (const kind of ['identity', 'home']) {
+      const sent = await fetch(`${api}/listings/${listingId}/verification-documents?kind=${kind}&name=${kind}.pdf`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/octet-stream', authorization: `Bearer ${host.token}` },
+        body: Buffer.from(PDF),
+      });
+      expect(sent.status).toBe(202);
+      await settled(((await sent.json()) as { operationId: string }).operationId, host.token);
+    }
+    expect((await command('POST', `/listings/${listingId}/verification-request`, undefined, host.token)).status).toBe(
+      'SUCCESS',
+    );
+
+    await decided(
+      'POST',
+      `/admin/listings/${listingId}/verification/refuse`,
+      { reason: 'The bill names another address' },
+      admin.token,
+    );
+
+    const entries = await entriesOf(listingId, admin.token, 'listing-verification-refused');
+    expect(entries.find(each => each.action === 'listing-verification-refused')).toMatchObject({
+      adminId: admin.id,
+      subjectId: listingId,
+      note: 'The bill names another address',
+    });
+  });
 });
 
 describe('Moderation → Backoffice', () => {
@@ -1043,6 +1076,30 @@ describe('Sustainability → Backoffice', () => {
     expect(entries.find(each => each.action === 'running-costs-set')).toMatchObject({
       adminId: admin.id,
       subjectId: '2026-09',
+      note: null,
+    });
+  });
+});
+
+describe('Payments → Backoffice', () => {
+  useApplication(() => ({ adminEmails: ADMIN }));
+
+  it('writes the entries of the payouts paused and resumed, found at the subject payouts, with the administrator the sign-up answered', async () => {
+    const admin = await signedUp(ADMIN, ['traveller']);
+
+    await decided('POST', '/admin/payouts/pause', { reason: 'fraud under way' }, admin.token);
+    const paused = await entriesOf('payouts', admin.token, 'payouts-paused');
+    expect(paused.find(each => each.action === 'payouts-paused')).toMatchObject({
+      adminId: admin.id,
+      subjectId: 'payouts',
+      note: 'fraud under way',
+    });
+
+    await decided('POST', '/admin/payouts/resume', undefined, admin.token);
+    const resumed = await entriesOf('payouts', admin.token, 'payouts-resumed');
+    expect(resumed.find(each => each.action === 'payouts-resumed')).toMatchObject({
+      adminId: admin.id,
+      subjectId: 'payouts',
       note: null,
     });
   });

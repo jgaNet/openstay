@@ -285,6 +285,82 @@ export const VerifyListingResSchema = {
   404: RefusedSchema,
 } as const;
 
+/** The shape only: the kind and the name are text. Whether the kind is one of the two, and the name's length, are the listing's to refuse (API-BODY-SHAPE). */
+export const SendVerificationDocumentQuerySchema = {
+  type: 'object',
+  required: ['kind', 'name'],
+  properties: { kind: { type: 'string' }, name: { type: 'string' } },
+} as const;
+
+/** The shape only: a reason is text. Its length, 1 to 500 characters, is the listing's to refuse (API-BODY-SHAPE). */
+export const RefuseListingVerificationBodySchema = {
+  type: 'object',
+  required: ['reason'],
+  properties: { reason: { type: 'string' } },
+} as const;
+
+/** The refused request, `{ id, refusedAt }` once it is refused; a refusal named by its rule otherwise (feature 106). */
+export const RefuseListingVerificationResSchema = {
+  200: {
+    type: 'object',
+    required: ['id', 'refusedAt'],
+    properties: { id: { type: 'string' }, refusedAt: { type: 'string' } },
+  },
+  403: RefusedSchema,
+  404: RefusedSchema,
+} as const;
+
+/** A document sent for a verification, as the host side reads it: what it is, never its bytes (feature 106). */
+const VerificationDocumentSchema = {
+  type: 'object',
+  required: ['id', 'kind', 'name', 'type', 'size', 'sentAt'],
+  properties: {
+    id: { type: 'string' },
+    kind: { type: 'string', enum: ['identity', 'home'] },
+    name: { type: 'string' },
+    type: { type: 'string', description: 'application/pdf, image/jpeg or image/png, read from the bytes' },
+    size: { type: 'integer', description: 'In bytes' },
+    sentAt: { type: 'string' },
+  },
+} as const;
+
+/** Where a listing's verification stands, as its host side reads it (feature 106). */
+export const GetListingVerificationResSchema = {
+  200: {
+    type: 'object',
+    required: ['status', 'documents', 'requestedAt', 'refusalReason', 'refusedAt', 'verifiedAt'],
+    properties: {
+      status: { type: 'string', enum: ['none', 'pending', 'refused', 'verified'] },
+      documents: { type: 'array', items: VerificationDocumentSchema },
+      requestedAt: { type: ['string', 'null'] },
+      refusalReason: { type: ['string', 'null'] },
+      refusedAt: { type: ['string', 'null'] },
+      verifiedAt: { type: ['string', 'null'] },
+    },
+  },
+  401: RefusedSchema,
+  404: RefusedSchema,
+} as const;
+
+/** The verification requests pending, the oldest first, as an administrator reads the queue (feature 106). */
+export const ListVerificationRequestsResSchema = {
+  200: {
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['listingId', 'title', 'hostId', 'requestedAt'],
+      properties: {
+        listingId: { type: 'string' },
+        title: { type: 'string' },
+        hostId: { type: 'string' },
+        requestedAt: { type: 'string' },
+      },
+    },
+  },
+  401: RefusedSchema,
+  403: RefusedSchema,
+} as const;
+
 export const ActionResSchema = {
   202: { ...AcceptedSchema, description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}' },
   401: RefusedSchema,

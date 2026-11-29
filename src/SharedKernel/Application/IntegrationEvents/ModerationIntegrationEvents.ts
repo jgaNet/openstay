@@ -34,6 +34,7 @@ export type AdministratorAction =
   | 'report-upheld'
   | 'listing-reinstated'
   | 'listing-verified'
+  | 'listing-verification-refused'
   | 'account-suspended'
   | 'account-reinstated'
   | 'claim-decided'

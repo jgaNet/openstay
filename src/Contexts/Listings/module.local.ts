@@ -72,14 +72,29 @@ import { IAdministrators } from '@Contexts/Listings/Application/Ports/IAdministr
 import { ICityRegistrations } from '@Contexts/Listings/Application/Ports/ICityRegistrations';
 import { ICityTouristTaxes } from '@Contexts/Listings/Application/Ports/ICityTouristTaxes';
 import { ListingReinstatedHandler } from '@Contexts/Listings/Application/Events/ListingReinstatedHandler';
-import { ListingReinstatedEvent, ListingVerifiedEvent } from '@Contexts/Listings/Domain/Listing/ListingEvents';
+import {
+  ListingReinstatedEvent,
+  ListingVerificationRefusedEvent,
+  ListingVerifiedEvent,
+} from '@Contexts/Listings/Domain/Listing/ListingEvents';
+import { SendVerificationDocumentCommandEvent } from '@Contexts/Listings/Application/Commands/SendVerificationDocument/SendVerificationDocumentCommandEvent';
+import { SendVerificationDocumentCommandHandler } from '@Contexts/Listings/Application/Commands/SendVerificationDocument/SendVerificationDocumentCommandHandler';
+import { RequestListingVerificationCommandEvent } from '@Contexts/Listings/Application/Commands/RequestListingVerification/RequestListingVerificationCommandEvent';
+import { RequestListingVerificationCommandHandler } from '@Contexts/Listings/Application/Commands/RequestListingVerification/RequestListingVerificationCommandHandler';
+import { RefuseListingVerificationCommandEvent } from '@Contexts/Listings/Application/Commands/RefuseListingVerification/RefuseListingVerificationCommandEvent';
+import { RefuseListingVerificationCommandHandler } from '@Contexts/Listings/Application/Commands/RefuseListingVerification/RefuseListingVerificationCommandHandler';
+import { ListingVerificationRefusedHandler } from '@Contexts/Listings/Application/Events/ListingVerificationRefusedHandler';
+import { GetListingVerificationQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingVerification/GetListingVerificationQueryHandler';
+import { ListVerificationRequestsQueryHandler } from '@Contexts/Listings/Application/Queries/ListVerificationRequests/ListVerificationRequestsQueryHandler';
+import { GetVerificationDocumentQueryHandler } from '@Contexts/Listings/Application/Queries/GetVerificationDocument/GetVerificationDocumentQueryHandler';
+import { PostgresVerificationDocumentFiles } from '@Contexts/Listings/Infrastructure/PostgresVerificationDocumentFiles';
 
 /**
  * The Listings context, wired to the database the application keeps its state in. `hosts` answers whether
  * an account is a host: the composition root gives the adapter over Accounts' read model (ADR 3). `collaborators`
  * answers whether an account owns an organisation, for a move into it (ADR 26). `pricing` answers the discounts and the
  * extra guest fee a listing shows, from Pricing (ADR 45). `ratings` answers a listing's rating, from Reviews' published reviews as of
- * `clock`'s day (ADR 61). `administrators` answers whether an account is an administrator, who alone reinstates a listing (ADR 3). `commitments` answers whether a listing has a booking or a quote still valid, from Booking, before its currency changes (ADR 86). It returns the module and the read model, which the composition root gives to Booking's search (ADR 4).
+ * `clock`'s day (ADR 61). `administrators` answers whether an account is an administrator, who alone reinstates a listing, verifies it or refuses its verification request (ADR 3); the verification documents' bytes are kept apart in `PostgresVerificationDocumentFiles`, written and deleted in the handlers' transactions (feature 106). `commitments` answers whether a listing has a booking or a quote still valid, from Booking, before its currency changes (ADR 86). It returns the module and the read model, which the composition root gives to Booking's search (ADR 4).
  */
 export function listingsWiring(
   database: PostgresDatabase,
@@ -98,6 +113,7 @@ export function listingsWiring(
   const listingQueries = new PostgresListingQueries(database);
   const favourites = new PostgresFavourites(database);
   const favouriteQueries = new PostgresFavouriteQueries(database);
+  const verificationDocumentFiles = new PostgresVerificationDocumentFiles(database);
 
   const module = new Module({
     name: 'Listings',
@@ -156,13 +172,35 @@ export function listingsWiring(
         event: ReinstateListingCommandEvent,
         handlers: [new ReinstateListingCommandHandler(listings, administrators)],
       },
-      { event: VerifyListingCommandEvent, handlers: [new VerifyListingCommandHandler(listings, administrators)] },
+      {
+        event: VerifyListingCommandEvent,
+        handlers: [new VerifyListingCommandHandler(listings, administrators, verificationDocumentFiles, clock)],
+      },
+      {
+        event: SendVerificationDocumentCommandEvent,
+        handlers: [
+          new SendVerificationDocumentCommandHandler(listings, collaborators, verificationDocumentFiles, clock),
+        ],
+      },
+      {
+        event: RequestListingVerificationCommandEvent,
+        handlers: [new RequestListingVerificationCommandHandler(listings, collaborators, clock)],
+      },
+      {
+        event: RefuseListingVerificationCommandEvent,
+        handlers: [
+          new RefuseListingVerificationCommandHandler(listings, administrators, verificationDocumentFiles, clock),
+        ],
+      },
     ],
     queries: [
       new GetListingQueryHandler(listingQueries, collaborators, pricing, ratings, hosts, cityTouristTaxes, clock),
       new GetMyListingsQueryHandler(listingQueries, collaborators, pricing),
       new GetListingTranslationsQueryHandler(listingQueries, collaborators),
       new GetMyFavouritesQueryHandler(favouriteQueries),
+      new GetListingVerificationQueryHandler(listingQueries, collaborators),
+      new ListVerificationRequestsQueryHandler(listingQueries, administrators),
+      new GetVerificationDocumentQueryHandler(listingQueries, administrators),
     ],
     integrationEvents: [
       {
@@ -177,6 +215,7 @@ export function listingsWiring(
     domainEvents: [
       { event: ListingReinstatedEvent, handlers: [new ListingReinstatedHandler()] },
       { event: ListingVerifiedEvent, handlers: [new ListingVerifiedHandler()] },
+      { event: ListingVerificationRefusedEvent, handlers: [new ListingVerificationRefusedHandler()] },
     ],
   });
   return { module, listingQueries };

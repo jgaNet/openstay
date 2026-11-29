@@ -3,7 +3,14 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { AMENITIES, AmenityName } from '@SharedKernel/Domain/Amenities';
 
 import { IListingQueries, ListingFilters, ListingPlace } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
-import { ListingTranslationView, ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
+import {
+  ListingTranslationView,
+  ListingVerificationView,
+  ListingView,
+  VerificationDocumentFileView,
+  VerificationDocumentView,
+  VerificationRequestView,
+} from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 import { CountryCode } from '@Contexts/Listings/Domain/Listing/Country';
 import { chooseLanguage } from '@Contexts/Listings/Domain/Listing/Language';
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/ListingDescription';
@@ -44,9 +51,14 @@ type Row = {
   verified_at: string | null;
   registration_number: string | null;
   currency: string;
+  verification_requested_at: string | null;
+  verification_refusal_reason: string | null;
+  verification_refused_at: string | null;
 };
 
 type TranslationRow = { listing_id: string; language: string; title: string; description: string };
+
+type DocumentRow = { id: string; kind: string; name: string; type: string; size: number; sent_at: string };
 
 /** The listings' read models, read from the table the aggregates are saved to. Created by PostgresListings. */
 export class PostgresListingQueries implements IListingQueries {
@@ -100,6 +112,66 @@ export class PostgresListingQueries implements IListingQueries {
   async findByHost(hostId: string): Promise<ListingView[]> {
     const rows = await this.database.all<Row>('SELECT * FROM listings WHERE host_id = ? ORDER BY seq DESC', hostId);
     return this.toViews(rows, null);
+  }
+
+  async findVerification(listingId: string): Promise<ListingVerificationView | null> {
+    const row = await this.database.get<Row>('SELECT * FROM listings WHERE id = ?', listingId);
+    if (!row) return null;
+    const documents = await this.database.all<DocumentRow>(
+      'SELECT id, kind, name, type, size, sent_at FROM listing_verification_documents WHERE listing_id = ? ORDER BY seq',
+      listingId,
+    );
+    // Verified stands over everything; a request pending is read before the refusal it leaves behind.
+    const status =
+      row.verified_at !== null
+        ? 'verified'
+        : row.verification_requested_at !== null
+          ? 'pending'
+          : row.verification_refused_at !== null
+            ? 'refused'
+            : 'none';
+    return {
+      status,
+      documents: documents.map(toDocumentView),
+      requestedAt: row.verification_requested_at,
+      refusalReason: status === 'refused' ? row.verification_refusal_reason : null,
+      refusedAt: status === 'refused' ? row.verification_refused_at : null,
+      verifiedAt: row.verified_at,
+    };
+  }
+
+  async findPendingVerificationRequests(): Promise<VerificationRequestView[]> {
+    const rows = await this.database.all<{
+      id: string;
+      title: string;
+      host_id: string;
+      verification_requested_at: string;
+    }>(
+      `SELECT id, title, host_id, verification_requested_at FROM listings
+        WHERE verification_requested_at IS NOT NULL
+        ORDER BY verification_requested_at COLLATE "C" ASC, id COLLATE "C" ASC`,
+    );
+    return rows.map(row => ({
+      listingId: row.id,
+      title: row.title,
+      hostId: row.host_id,
+      requestedAt: row.verification_requested_at,
+    }));
+  }
+
+  async findVerificationDocumentFile(
+    listingId: string,
+    documentId: string,
+  ): Promise<VerificationDocumentFileView | null> {
+    const row = await this.database.get<{ type: string; bytes: Buffer }>(
+      `SELECT f.type, f.bytes
+         FROM listing_verification_documents d JOIN listing_verification_document_files f ON f.id = d.id
+        WHERE d.listing_id = ? AND d.id = ?`,
+      listingId,
+      documentId,
+    );
+    if (!row) return null;
+    return { type: row.type, bytes: new Uint8Array(row.bytes) };
   }
 
   async findByHostOrOrganisations(hostId: string, organisationIds: string[]): Promise<ListingView[]> {
@@ -195,6 +267,10 @@ function toView(row: Row, translations: TranslationRow[], acceptLanguage: string
     verifiedAt: row.verified_at,
     registrationNumber: row.registration_number,
   };
+}
+
+function toDocumentView({ id, kind, name, type, size, sent_at }: DocumentRow): VerificationDocumentView {
+  return { id, kind, name, type, size, sentAt: sent_at };
 }
 
 /** The amenities are kept in the order the host gave them, and read in the order of the fixed list. */

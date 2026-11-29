@@ -560,3 +560,67 @@
   font: 500 1rem var(--body);
   padding: 11px 12px;
 }
+/* My listings: the verification of each. */
+.listing-card + .listing-card {
+  margin-top: 16px;
+}
+.listing-card h2 {
+  font-size: 1.2rem;
+}
+.verification {
+  margin-top: 12px;
+}
+.docs {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+}
+.doc-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: start;
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.doc-row > div:first-child {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.doc-form {
+  display: grid;
+  gap: 8px;
+  flex: 0 1 260px;
+}
+.doc-form input[type='file'] {
+  font-size: 0.9rem;
+  max-width: 100%;
+}
+.doc-ok {
+  color: var(--teal-ink);
+  font-weight: 600;
+  word-break: break-all;
+}
+.pill.ver-verified {
+  background: var(--teal-soft);
+  color: var(--teal-ink);
+}
+.pill.ver-pending {
+  background: var(--sun-soft);
+}
+.pill.ver-refused {
+  background: #fde8e8;
+  color: #7f1d1d;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .pill.ver-refused {
+    background: #3b1515;
+    color: #fecaca;
+  }
+}
+:root[data-theme='dark'] .pill.ver-refused {
+  background: #3b1515;
+  color: #fecaca;
+}

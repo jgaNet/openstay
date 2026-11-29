@@ -81,3 +81,43 @@ export interface ListingPricingView {
 
 /** A listing as a screen reads it: what the host said about it, its pricing terms, and where it is in its life. */
 export type ListingDetailView = ListingView & ListingPricingView;
+
+/** A document sent for a listing's verification, as its host side reads it: what it is, never its bytes (feature 106). */
+export interface VerificationDocumentView {
+  id: string;
+  kind: string;
+  name: string;
+  type: string;
+  size: number;
+  /** When it was sent, ISO 8601. */
+  sentAt: string;
+}
+
+/**
+ * Where a listing's verification stands, as its host side reads it (feature 106): `none` until a request is made, `pending` from the
+ * request to the decision, `refused` after a refusal until a new request, `verified` once an administrator verified it. `documents` are
+ * the ones the listing holds now: those sent before the request, those of the pending request, none after a decision. The reason and
+ * the time of a refusal, and the time of the verification, are given where the state is theirs and `null` elsewhere.
+ */
+export interface ListingVerificationView {
+  status: 'none' | 'pending' | 'refused' | 'verified';
+  documents: VerificationDocumentView[];
+  requestedAt: string | null;
+  refusalReason: string | null;
+  refusedAt: string | null;
+  verifiedAt: string | null;
+}
+
+/** A verification request waiting for an administrator, as the queue reads it: the listing, its title and host, and when it was asked (feature 106). */
+export interface VerificationRequestView {
+  listingId: string;
+  title: string;
+  hostId: string;
+  requestedAt: string;
+}
+
+/** The bytes of a verification document as sent, with their type: what an administrator reads back (feature 106). */
+export interface VerificationDocumentFileView {
+  type: string;
+  bytes: Uint8Array;
+}

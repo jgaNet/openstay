@@ -28,6 +28,12 @@ import { VerifyListingCommandEvent } from '@Contexts/Listings/Application/Comman
 import { MoveListingToOrganisationCommandEvent } from '@Contexts/Listings/Application/Commands/MoveListingToOrganisation/MoveListingToOrganisationCommandEvent';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
+import { SendVerificationDocumentCommandEvent } from '@Contexts/Listings/Application/Commands/SendVerificationDocument/SendVerificationDocumentCommandEvent';
+import { RequestListingVerificationCommandEvent } from '@Contexts/Listings/Application/Commands/RequestListingVerification/RequestListingVerificationCommandEvent';
+import { RefuseListingVerificationCommandEvent } from '@Contexts/Listings/Application/Commands/RefuseListingVerification/RefuseListingVerificationCommandEvent';
+import { GetListingVerificationQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingVerification/GetListingVerificationQueryHandler';
+import { ListVerificationRequestsQueryHandler } from '@Contexts/Listings/Application/Queries/ListVerificationRequests/ListVerificationRequestsQueryHandler';
+import { GetVerificationDocumentQueryHandler } from '@Contexts/Listings/Application/Queries/GetVerificationDocument/GetVerificationDocumentQueryHandler';
 
 type ListingBody = {
   title: string;
@@ -199,6 +205,79 @@ export class FastifyListingController {
 
   async archive(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(ArchiveListingCommandEvent.set({ listingId: req.params.id }));
+  }
+
+  /**
+   * The file is the body, its kind and its name the query: the listing checks who sends it, the kind, the name, the size and the type
+   * read from the bytes when the operation runs; the document as it is kept is the operation's result (feature 106).
+   */
+  async sendVerificationDocument(
+    req: FastifyRequest<{
+      Params: { id: string };
+      Querystring: { kind: string; name: string };
+      Body: Buffer | undefined;
+    }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      SendVerificationDocumentCommandEvent.set({
+        listingId: req.params.id,
+        kind: req.query.kind,
+        name: req.query.name,
+        bytes: new Uint8Array(req.body ?? []),
+      }),
+    );
+  }
+
+  /** Accepted at once: whether both documents were sent, and whether a request may be made, are decided when the operation runs (feature 106). */
+  async requestVerification(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(RequestListingVerificationCommandEvent.set({ listingId: req.params.id }));
+  }
+
+  /** Refuses the verification request pending on a listing, with the reason the host reads: `{ id, refusedAt }` once it is done, a refusal named by its rule otherwise (feature 106). */
+  async refuseVerification(
+    req: FastifyRequest<{ Params: { id: string }; Body: { reason: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.awaitCommand(
+      RefuseListingVerificationCommandEvent.set({ listingId: req.params.id, reason: req.body.reason }),
+    );
+  }
+
+  /** Where the listing's verification stands, to its host side; to anyone else, and for an id that is not there, a 404 (feature 106). */
+  async getVerification(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetListingVerificationQueryHandler)
+      .handle({ listingId: req.params.id }, req.executionContext);
+    if (result.isFailure())
+      return reply.code(result.error.type === 'NotFound' ? 404 : 403).send({ message: result.error.message });
+    return result.data;
+  }
+
+  /** The verification requests pending, the oldest first, to an administrator; 403 to anyone else (feature 106). */
+  async listVerificationRequests(req: FastifyRequest, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module.getQuery(ListVerificationRequestsQueryHandler).handle({}, req.executionContext);
+    if (result.isFailure()) return reply.code(403).send({ message: result.error.message });
+    return result.data;
+  }
+
+  /** A document's bytes as sent, with their type, to an administrator; 403 to anyone else, and a 404 for a document that is not there or was discarded (feature 106). */
+  async getVerificationDocument(
+    req: FastifyRequest<{ Params: { id: string; document: string } }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetVerificationDocumentQueryHandler)
+      .handle({ listingId: req.params.id, documentId: req.params.document }, req.executionContext);
+    if (result.isFailure())
+      return reply.code(result.error.type === 'NotFound' ? 404 : 403).send({ message: result.error.message });
+    return reply.type(result.data.type).send(Buffer.from(result.data.bytes));
   }
 
   /** A listing that is not visible to the caller answers 404, the same as one that is not there. */

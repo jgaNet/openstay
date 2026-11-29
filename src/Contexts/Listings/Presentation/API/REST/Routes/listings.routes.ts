@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify';
 
 import { Module } from '@Architecture/Application';
 
+import { VerificationDocumentFile } from '@Contexts/Listings/Domain/Listing/VerificationDocumentFile';
 import { FastifyListingController } from '@Contexts/Listings/Presentation/API/REST/Controllers/FastifyListingController';
 import {
   ActionResSchema,
@@ -29,6 +30,11 @@ import {
   VerifyListingBodySchema,
   VerifyListingResSchema,
   GetMyListingsResSchema,
+  SendVerificationDocumentQuerySchema,
+  RefuseListingVerificationBodySchema,
+  RefuseListingVerificationResSchema,
+  GetListingVerificationResSchema,
+  ListVerificationRequestsResSchema,
 } from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes.schema';
 
 export const listingRoutes = function (
@@ -168,6 +174,57 @@ export const listingRoutes = function (
       },
     },
     controller.verify.bind(controller),
+  );
+
+  // A verification document's body is the file itself, as a transfer proof's is (ADR 76). The parser is scoped to this plugin; the
+  // file is kept as bytes, and its size is limited to the largest file the domain accepts, so a larger body is answered 413 before it
+  // is read (feature 106).
+  fastify.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_request, body, next) => {
+    next(null, body);
+  });
+  fastify.post(
+    '/listings/:id/verification-documents',
+    {
+      bodyLimit: VerificationDocumentFile.MAX_BYTES,
+      schema: { tags: ['listings'], querystring: SendVerificationDocumentQuerySchema, response: ActionResSchema },
+    },
+    controller.sendVerificationDocument.bind(controller),
+  );
+
+  fastify.post(
+    '/listings/:id/verification-request',
+    { schema: { tags: ['listings'], response: ActionResSchema } },
+    controller.requestVerification.bind(controller),
+  );
+
+  fastify.get(
+    '/listings/:id/verification',
+    { schema: { tags: ['listings'], response: GetListingVerificationResSchema } },
+    controller.getVerification.bind(controller),
+  );
+
+  fastify.post(
+    '/admin/listings/:id/verification/refuse',
+    {
+      schema: {
+        tags: ['listings'],
+        body: RefuseListingVerificationBodySchema,
+        response: RefuseListingVerificationResSchema,
+      },
+    },
+    controller.refuseVerification.bind(controller),
+  );
+
+  fastify.get(
+    '/admin/verification-requests',
+    { schema: { tags: ['listings'], response: ListVerificationRequestsResSchema } },
+    controller.listVerificationRequests.bind(controller),
+  );
+
+  // A document's bytes, not JSON: no response schema, and its refusals are the same JSON as the other reads.
+  fastify.get(
+    '/admin/listings/:id/verification-documents/:document',
+    controller.getVerificationDocument.bind(controller),
   );
 
   fastify.post(
