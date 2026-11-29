@@ -84,7 +84,7 @@ window.OpenStay = (() => {
     async function command(path, { method = 'POST', body, auth, raw }) {
       const accepted = await call(path, { method, body, auth, raw });
       if (accepted.status === 401) return (signedOut(), null);
-      if (accepted.status === 200) return { status: 'SUCCESS', result: accepted.data };
+      if (accepted.status === 200 || accepted.status === 201) return { status: 'SUCCESS', result: accepted.data };
       if (accepted.status !== 202) {
         show('error', accepted.status === 400 ? T.badShape : reason(accepted.data && accepted.data.error));
         return null;

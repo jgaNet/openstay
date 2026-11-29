@@ -1,0 +1,112 @@
+# A host asks for the verification of a listing with documents, and an administrator decides on them, as the
+# session of 29 November 2026 decided it. The verification itself is ADR 73's (an administrator, a note, a change
+# of address undoes it); this storm gives it a request: the documents the host sends, the queue an administrator
+# reads, the refusal with its reason, and the documents discarded at the decision. It is what makes the direct
+# transfer reachable (trusted-direct-transfer: a verified listing only) for an honest host.
+schemaVersion: 1
+feature: listing-verification-request
+intent: >-
+  A host sends two documents for a listing — a proof of their identity and a proof of the home — and asks for its
+  verification; an administrator reads the queue and the documents, verifies the listing with a note or refuses
+  the request with a reason the host reads; the documents are discarded at the decision, whichever it is, and the
+  host reads the state of their request on the listing.
+done: false
+hotSpots:
+- question: Which documents does the host send?
+  decision: >-
+    Two, each of a kind the request names: the host's identity (an identity card, a passport) and a proof of the home
+    (a property tax notice, an energy bill, a lease with the owner's consent). A request with a kind missing is
+    refused (VerificationDocumentMissing); a document of a kind already sent replaces it while the request is not
+    made. The administrator says what was checked in the note ADR 73 already has.
+- question: What is a document, as a file?
+  decision: >-
+    As the attachments and the transfer proof already are (ADR 76): a PDF, a JPEG or a PNG read from its first bytes,
+    1 byte to 5 MB, named with 1 to 200 characters; the bytes are kept apart from the listing, under the document's
+    own id, written in the same transaction as the fact. Nobody but an administrator ever reads them back.
+- question: What becomes of the documents once the verification is decided?
+  decision: >-
+    They are discarded at the decision, verified or refused, in the same transaction: VerificationDocumentsDiscarded
+    is recorded with the decision and the bytes are gone; only the administrator's note or reason stays. A refused
+    host sends documents again for a new request. Nothing of them is kept for a later look.
+- question: What happens to the host when the administrator refuses?
+  decision: >-
+    The refusal carries a reason the host reads (a document unreadable, a name that differs, an address that does not
+    match); the host may ask again with other documents. One request is pending at a time on a listing
+    (VerificationRequestPending); a listing already verified takes no request (ListingAlreadyVerified); a listing
+    archived takes none either.
+- question: Where does the request live?
+  decision: >-
+    In Listings, on the listing, as the verification does (ADR 73): the request, its documents and the decision are
+    the listing's; no new context, no new relationship. Who may send and ask is the listing's host, or a manager or
+    owner of its organisation, which Listings knows itself.
+- question: How is the host told of the decision?
+  decision: >-
+    They read it on the listing and in their listings: the state of the request, pending, refused with its reason, or
+    verified. No notice: the map declares no relationship from Listings to Notifications, and declaring one is a
+    decision of its own, to be taken for every news of a listing at once, not here.
+- question: Is any of this a rule for every feature?
+  decision: >-
+    The discarding of sensitive documents at the decision is a principle worth a decision record when the code lands
+    (what a sensitive file is, and that it is kept no longer than the decision it serves); the rest is this feature's.
+contexts:
+- id: Listings
+  commands:
+  - name: SendVerificationDocument
+    actor: a signed-in account
+    route: POST /listings/{id}/verification-documents
+    aggregate: Listing
+    events:
+    - VerificationDocumentSent
+  - name: RequestListingVerification
+    actor: a signed-in account
+    route: POST /listings/{id}/verification-request
+    aggregate: Listing
+    events:
+    - ListingVerificationRequested
+  - name: RefuseListingVerification
+    actor: a signed-in account
+    route: POST /admin/listings/{id}/verification/refuse
+    aggregate: Listing
+    events:
+    - ListingVerificationRefused
+    - VerificationDocumentsDiscarded
+  - name: VerifyListing
+    actor: a signed-in account
+    route: POST /admin/listings/{id}/verify
+    aggregate: Listing
+    events:
+    - ListingDrafted
+    - ListingVerified
+    - VerificationDocumentsDiscarded
+  queries:
+  - name: GetListingVerification
+    actor: a signed-in account
+    route: GET /listings/{id}/verification
+  - name: ListVerificationRequests
+    actor: a signed-in account
+    route: GET /admin/verification-requests
+  - name: GetVerificationDocument
+    actor: a signed-in account
+    route: GET /admin/listings/{id}/verification-documents/{document}
+  events:
+  - VerificationDocumentSent
+  - ListingVerificationRequested
+  - ListingVerificationRefused
+  - VerificationDocumentsDiscarded
+  policies:
+  - 'on': ListingVerificationRefused
+    kind: domain-event
+    publishes:
+    - AdministratorDecided
+    events: []
+links:
+- mechanism: owned-port
+  upstream: Accounts
+  downstream: Listings
+  contracts:
+  - Administrators
+- mechanism: integration-event
+  upstream: Listings
+  downstream: Backoffice
+  contracts:
+  - AdministratorDecided

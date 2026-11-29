@@ -128,7 +128,9 @@
       <section class="auth-card"><h3>${T.total}</h3><table class="ledger-table tabular"><tbody>${lines}<tr class="total"><td>${T.totalLine}</td><td>${money(b.total, b.currency)}</td></tr></tbody></table>
         <p class="muted small">${T.policy}: ${esc(b.cancellationPolicy)}</p></section>
       <section class="auth-card" id="pay-card"><h3>${T.paymentTitle}</h3>${payBlock}</section>
-      <section class="auth-card" id="receipts" hidden><h3>${T.receipts}</h3><ul id="receipts-list"></ul></section>`;
+      <section class="auth-card" id="receipts" hidden><h3>${T.receipts}</h3><ul id="receipts-list"></ul></section>
+      <section class="auth-card trust" id="trust"></section>`;
+    protections(b);
     document.getElementById('refresh')?.addEventListener('click', () => one(id));
     document.getElementById('pay')?.addEventListener('click', e =>
       busy(e.currentTarget, async () => {
@@ -145,6 +147,60 @@
     );
     if (p && p.status === 'due' && !p.transfer) transferBlock(id);
     receipts(id, b.currency);
+  }
+
+  // ---- the traveller's protections on this booking, and the claim once the stay took place ----------------------
+  function protections(b) {
+    const box = document.getElementById('trust');
+    const today = new Date().toISOString().slice(0, 10);
+    const p = b.payment;
+    const afterStay = b.status === 'confirmed' && b.checkOut < today;
+    const windowEnd = new Date(new Date(b.checkOut).getTime() + 14 * 86400000).toISOString().slice(0, 10);
+    const inWindow = afterStay && today <= windowEnd;
+    const items = [
+      { ok: true, text: T.trust.held },
+      {
+        ok: !p || p.status !== 'declared',
+        text: p && p.status === 'declared' ? T.trust.declared : T.trust.providerOnly,
+      },
+      { ok: true, text: T.trust.hidden },
+      {
+        ok: true,
+        text: inWindow
+          ? T.trust.claimOpen.replace('{until}', day(windowEnd))
+          : afterStay
+            ? T.trust.claimClosed.replace('{until}', day(windowEnd))
+            : T.trust.claimLater.replace('{until}', day(windowEnd)),
+      },
+    ];
+    box.innerHTML = `<h3>${T.trust.title}</h3>
+      <ul class="trust-list">${items.map(i => `<li class="${i.ok ? 'ok' : 'no'}">${i.text}</li>`).join('')}</ul>
+      <p class="alert notice trust-rule">${T.trust.never}</p>
+      <p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(b.listingId)}">${T.trust.reportListing}</a></p>
+      ${
+        inWindow
+          ? `<details class="report"><summary>${T.trust.claim}</summary>
+        <form id="claim" class="report-form">
+          <div class="field"><label for="claim-amount">${T.trust.claimAmount}</label><input id="claim-amount" name="amount" type="number" min="0" step="0.01" required /></div>
+          <div class="field"><label for="claim-text">${T.trust.claimText}</label><textarea id="claim-text" name="description" rows="4" required></textarea></div>
+          <button class="pill-btn" type="submit">${T.trust.claimSend}</button>
+        </form></details>`
+          : ''
+      }`;
+    document.getElementById('claim')?.addEventListener('submit', e => {
+      e.preventDefault();
+      busy(e.target.querySelector('button'), async () => {
+        hide();
+        const amount = Math.round(Number(e.target.elements.amount.value) * 100);
+        const made = await command('/bookings/' + encodeURIComponent(b.id) + '/claims', {
+          body: { amount, description: e.target.elements.description.value.trim() },
+          auth,
+        });
+        if (!made) return;
+        show('ok', T.trust.claimSent);
+        e.target.closest('details').open = false;
+      });
+    });
   }
 
   // The direct transfer: the host's instructions, and the proof as bytes.
