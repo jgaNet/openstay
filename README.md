@@ -55,7 +55,8 @@ the token, and the tenant is asked to forget the grant through the Management AP
 authorization server on a `/v1` route is refused by name (`DelegatedTokenNotAccepted`).
 
 An engaging operation an agent asks for runs on the person's approval (ADR 100): a quote answers its `digest`; the agent asks
-for an approval bound to it (`POST /v1/accounts/me/approvals`, the tool `request_approval`) and is answered the page of
+for an approval bound to it (`POST /v1/accounts/me/approvals`, the tool `request_approval`, under `profile:write`: asking is an
+act on the account, ADR 106) and is answered the page of
 OpenStay's where the person grants it (`APPROVAL_PAGE_URL`, with `{id}`; the first web origin's `/approvals/{id}` when not
 set); the person reads their approvals (`GET /v1/accounts/me/approvals`) and grants one under their own session
 (`POST /v1/accounts/me/approvals/{id}/grant`, exposed to no agent); the booking then runs with `approvalId`

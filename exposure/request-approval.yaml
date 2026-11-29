@@ -8,12 +8,12 @@ mcp:
     quote's id, digest the quote's digest and expiresAt its validUntil, copied from create_booking_quote. Hand the person the
     URL and wait: nothing here grants, and no tool can — the person grants on OpenStay's page, signed in there. Then call
     confirm_booking with the approvalId. A quote that changed since is a mismatch at confirmation, and a new quote needs a new
-    approval.
+    approval. Asking is an act on the account (profile:write, ADR 106); the operation approved keeps its own scope.
   read_only: false
   risk: L2
   approval: none
 security:
   caller: signed-in
-  scopes: [booking:write]
+  scopes: [profile:write]
 execution:
   idempotent: false

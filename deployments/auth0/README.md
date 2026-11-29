@@ -34,10 +34,10 @@ Options:
 | tenant | `client_id_metadata_document_supported`, and the dynamic variant where the tenant is entitled | clients register by their metadata document; by hand until the tenant is entitled |
 | tenant | `flags.enable_dynamic_client_registration`, `dynamic_client_registration_security_mode: strict` | the fallback the specification keeps for clients that cannot use a metadata document |
 | API | identifier = the MCP resource's URI, `RS256`, `token_dialect: rfc9068_profile`, `enforce_policies: false`, consent never skipped, refresh allowed, one hour | an RFC 9068 token the adapter verifies by JWKS; the scopes are the person's consent, not a role assigned in Auth0, so RBAC stays off and every account may hold every scope — the aggregate decides what the person may do |
-| grant | a default grant for third-party clients on the nine scopes | a CIMD or DCR client may ask the person for them; the person consents on each |
+| grant | a default grant for third-party clients on the ten scopes | a CIMD or DCR client may ask the person for them; the person consents on each |
 | Action | `openstay-mcp-email-claims`, bound after the existing post-login bindings | `AccountLink` is made on an email the provider marks verified; Auth0 puts no email in an access token by itself |
 
-The scopes are those of ADR 104, in `SCOPES`; the exposure fragments name the same words.
+The scopes are those of ADR 104 and ADR 106, in `SCOPES`; the exposure fragments name the same words.
 
 ## What the script does not do
 

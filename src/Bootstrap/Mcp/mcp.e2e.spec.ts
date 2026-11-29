@@ -359,7 +359,7 @@ describe('the MCP channel', () => {
     const traveller = await account(`mcp-approval-${Date.now()}@example.com`, ['traveller']);
     const { client, close } = await mcp({
       auth: { subjectId: traveller.id, role: 'USER' },
-      agent: { clientId: 'assistant-a', scopes: ['booking:write'] },
+      agent: { clientId: 'assistant-a', scopes: ['booking:write', 'profile:write'] },
     });
     const quote = structured(
       await client.callTool({
@@ -413,7 +413,7 @@ describe('the MCP channel', () => {
     const traveller = await account(`mcp-cancel-${Date.now()}@example.com`, ['traveller']);
     const agent = await mcp({
       auth: { subjectId: traveller.id, role: 'USER' },
-      agent: { clientId: 'assistant-c', scopes: ['booking:write'] },
+      agent: { clientId: 'assistant-c', scopes: ['booking:write', 'profile:write'] },
     });
     const quoteId = (
       await command(
@@ -459,7 +459,7 @@ describe('the MCP channel', () => {
     // The host's agent publishes a draft on the host's approval, bound to the listing's terms.
     const hostAgent = await mcp({
       auth: { subjectId: hostId, role: 'USER' },
-      agent: { clientId: 'assistant-h', scopes: ['accommodation:write', 'booking:write'] },
+      agent: { clientId: 'assistant-h', scopes: ['accommodation:write', 'profile:write'] },
     });
     const draftId = (
       await command(
@@ -602,6 +602,7 @@ describe('the MCP channel', () => {
           'booking:write',
           'message:read',
           'message:write',
+          'profile:write',
         ],
       },
     });
@@ -868,7 +869,7 @@ describe('the MCP channel', () => {
     const traveller = await account(`mcp-dates-${Date.now()}@example.com`, ['traveller']);
     const { client, close } = await mcp({
       auth: { subjectId: traveller.id, role: 'USER' },
-      agent: { clientId: 'assistant-d', scopes: ['booking:read', 'booking:write'] },
+      agent: { clientId: 'assistant-d', scopes: ['booking:read', 'booking:write', 'profile:write'] },
     });
     const quoteId = (
       await command(
@@ -952,8 +953,8 @@ describe('the MCP channel', () => {
     const host = await account(`mcp-bank-${Date.now()}@example.com`, ['host']);
     const { client, close } = await mcp({
       auth: { subjectId: host.id, role: 'USER' },
-      // request_approval is under booking:write (its fragment), whatever the operation approved: see the note in the PR.
-      agent: { clientId: 'assistant-b', scopes: ['payment:read', 'payment:write', 'booking:write'] },
+      // Asking the person's approval is an act on the account: profile:write (ADR 106), beside the payment scopes.
+      agent: { clientId: 'assistant-b', scopes: ['payment:read', 'payment:write', 'profile:write'] },
     });
 
     const proposed = await client.callTool({
