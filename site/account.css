@@ -273,3 +273,14 @@
     margin-bottom: 8px;
   }
 }
+.tag {
+  display: inline-block;
+  font: 600 0.72rem var(--body);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-radius: 999px;
+  padding: 3px 9px;
+  background: var(--teal-soft);
+  color: var(--teal-ink);
+  vertical-align: middle;
+}
