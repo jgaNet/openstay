@@ -173,6 +173,7 @@ export const listingRoutes = function (
 
   fastify.post(
     '/listings/:id/archive',
+    // No body schema: the body is optional (the web sends none), and the controller checks its shape (ADR 100).
     { schema: { tags: ['listings'], response: ActionResSchema } },
     controller.archive.bind(controller),
   );

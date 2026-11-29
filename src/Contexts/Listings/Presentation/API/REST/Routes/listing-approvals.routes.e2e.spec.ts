@@ -126,3 +126,33 @@ describe('Accounts → Listings (Approvals)', () => {
     expect(await publish(host, listingId, 'nope')).toMatchObject({ status: 'ERROR', error: 'ApprovalNotFound' });
   });
 });
+
+describe('Accounts → Listings (Approvals: archiving)', () => {
+  it('archives on the approval the request answered, by its id, once the person granted it; from the web none is asked', async () => {
+    const host = await account('archive-approval-host-1@example.com', ['host']);
+    const listingId = (await command('POST', '/listings', flat, host)).result!.id;
+    const draft = await read(listingId, host);
+
+    const asked = await request(
+      'POST',
+      '/accounts/me/approvals',
+      { operation: 'ArchiveListing', intentionId: listingId, digest: draft.digest, expiresAt: soon() },
+      host,
+    );
+    expect(asked.status).toBe(201);
+    const approvalId = ((await asked.json()) as { id: string }).id;
+    const archive = (approval?: string) =>
+      command('POST', `/listings/${listingId}/archive`, approval ? { approvalId: approval } : undefined, host);
+
+    expect(await archive(approvalId)).toMatchObject({ status: 'ERROR', error: 'ApprovalNotGranted' });
+    await command('POST', `/accounts/me/approvals/${approvalId}/grant`, undefined, host);
+    expect((await archive(approvalId)).status).toBe('SUCCESS');
+    expect((await read(listingId, host)).status).toBe('archived');
+    expect((await approvalsOf(host)).find(view => view.id === approvalId)).toMatchObject({ status: 'used' });
+
+    const other = (await command('POST', '/listings', flat, host)).result!.id;
+    expect((await request('POST', `/listings/${other}/archive`, { approvalId: 3 }, host)).status).toBe(400);
+    expect((await archive()).status).toBe('ERROR'); // archived already: refused by name, approval or not
+    expect((await command('POST', `/listings/${other}/archive`, undefined, host)).status).toBe('SUCCESS');
+  });
+});

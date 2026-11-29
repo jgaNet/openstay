@@ -1,0 +1,14 @@
+operation: SetSeasonalPriceInListings
+context: Pricing
+mcp:
+  name: set_seasonal_price_in_listings
+  description: >-
+    Prices the same season at several listings of the host's at once: listingIds, from and to (YYYY-MM-DD), nightlyPrice in cents. Answers that it was done, with the listings.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

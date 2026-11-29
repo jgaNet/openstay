@@ -1,0 +1,14 @@
+operation: TranslateListing
+context: Listings
+mcp:
+  name: translate_listing
+  description: >-
+    Gives a listing of the host's a title and a description in another language (translationLanguage, a BCP 47 tag). A reader whose language matches reads them. Answers the listing in that language.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

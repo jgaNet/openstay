@@ -1,0 +1,14 @@
+operation: GetMyListings
+context: Listings
+mcp:
+  name: get_my_listings
+  description: >-
+    The listings of the signed-in host, and those of the organisations they belong to, in every state (draft, published, suspended, archived), each as the host reads it.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:read]
+execution:
+  idempotent: true

@@ -49,6 +49,9 @@ the same at every start.
   `cancel_booking` and `publish_listing` run the same way, each bound to the thing as it is (the booking and what cancelling
   it now refunds, the listing's terms), which `get_accommodation_details` and the booking's read answer as `digest`;
   `refund_booking` (L4) runs on the intention `preview_refund` prepares — the amount, and what is refundable of the payment now.
+- **The host's journey over a listing** ([`listingOperations.ts`](listingOperations.ts)): the commands of Listings and Pricing a
+  host sends about a listing, each the REST route's body with the listing's id beside it, answering the listing as the host reads
+  it afterwards; `archive_listing` on an approval, as `publish_listing`. The table's helpers are in [`table.ts`](table.ts).
 - **Logs**: every call is logged with its trace, tool, caller, client, outcome and duration; never its arguments, never a
   token. Standard output is the protocol's, so the STDIO entry logs on standard error (`StderrLogger`).
 

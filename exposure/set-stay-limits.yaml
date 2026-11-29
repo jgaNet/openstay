@@ -1,0 +1,14 @@
+operation: SetStayLimits
+context: Listings
+mcp:
+  name: set_stay_limits
+  description: >-
+    Sets the shortest and the longest stay a listing of the host's takes, in nights (minNights, maxNights). Answers the listing afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

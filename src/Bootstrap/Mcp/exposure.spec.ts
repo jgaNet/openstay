@@ -13,23 +13,53 @@ describe('the exposure fragments', () => {
     expect(exposures.length).toBeGreaterThan(0);
   });
 
-  it('are the catalogue of phases 1 to 3: public reads, the quote, the approval and the booking that runs on it', () => {
+  it('are the catalogue: the public reads, the traveller’s journey, the host’s journey over a listing, and the approvals the engaging ones run on', () => {
     expect(exposures.map(exposure => exposure.mcp.name).sort()).toEqual([
+      'archive_listing',
       'calculate_total_price',
       'cancel_booking',
       'check_availability',
+      'clear_seasonal_prices',
       'confirm_booking',
       'create_booking_quote',
+      'create_promotion_code',
+      'declare_amenities',
+      'declare_house_rules',
+      'declare_tourist_tax',
+      'describe_listing',
+      'draft_listing',
       'get_accommodation_details',
       'get_accommodation_reviews',
       'get_exchange_rates',
       'get_host_rating',
+      'get_listing_translations',
+      'get_my_listings',
+      'get_nightly_prices',
       'get_platform_fees',
+      'get_promotion_codes',
+      'locate_listing',
+      'move_listing_to_organisation',
       'preview_refund',
       'publish_listing',
       'refund_booking',
       'request_approval',
       'search_accommodations',
+      'set_arrival_days',
+      'set_booking_mode',
+      'set_booking_window',
+      'set_discounts',
+      'set_extra_guest_fee',
+      'set_last_minute_discount',
+      'set_listing_country',
+      'set_listing_currency',
+      'set_listing_default_language',
+      'set_nightly_prices',
+      'set_registration_number',
+      'set_seasonal_price',
+      'set_seasonal_price_in_listings',
+      'set_stay_limits',
+      'suspend_listing',
+      'translate_listing',
     ]);
     // Every engaging operation runs on an approval (ADR 100); nothing else is above L2.
     expect(
@@ -38,6 +68,7 @@ describe('the exposure fragments', () => {
         .map(exposure => [exposure.mcp.name, exposure.mcp.approval])
         .sort(),
     ).toEqual([
+      ['archive_listing', 'required'],
       ['cancel_booking', 'required'],
       ['confirm_booking', 'required'],
       ['publish_listing', 'required'],

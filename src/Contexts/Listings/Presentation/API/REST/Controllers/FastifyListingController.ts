@@ -204,8 +204,12 @@ export class FastifyListingController {
     return reply.awaitCommand(VerifyListingCommandEvent.set({ listingId: req.params.id, note: req.body.note }));
   }
 
-  async archive(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    return reply.acceptCommand(ArchiveListingCommandEvent.set({ listingId: req.params.id }));
+  /** The body is optional, as the publication's: `{ approvalId }` from a channel that requires one (ADR 100); the web sends none. */
+  async archive(req: FastifyRequest<{ Params: { id: string }; Body?: unknown }>, reply: FastifyReply) {
+    const approvalId = optionalApprovalId(req.body);
+    if (approvalId === INVALID)
+      return reply.code(400).send({ message: 'The body, when sent, is { approvalId: string }' });
+    return reply.acceptCommand(ArchiveListingCommandEvent.set({ listingId: req.params.id, approvalId }));
   }
 
   /** A listing that is not visible to the caller answers 404, the same as one that is not there. */
