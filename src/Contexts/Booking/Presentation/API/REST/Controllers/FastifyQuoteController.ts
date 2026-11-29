@@ -114,6 +114,7 @@ export class FastifyQuoteController {
       houseRules: quote.houseRules,
       validUntil: quote.validUntil,
       code: quote.code,
+      digest: quote.digest,
       ...(quote.indicative ? { indicative: quote.indicative } : {}),
     };
   }

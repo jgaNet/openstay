@@ -112,6 +112,7 @@ export const GetQuoteResSchema = {
       'cancellationPolicy',
       'houseRules',
       'validUntil',
+      'digest',
     ],
     properties: {
       id: { type: 'string' },
@@ -135,6 +136,11 @@ export const GetQuoteResSchema = {
       code: {
         type: ['string', 'null'],
         description: 'The promotion code (in capitals) whose discount the quote applied, or null',
+      },
+      digest: {
+        type: 'string',
+        description:
+          'What binds an approval to this quote (ADR 100): a SHA-256 of its binding content, to request an approval with',
       },
       indicative: {
         type: 'object',

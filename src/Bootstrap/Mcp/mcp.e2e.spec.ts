@@ -355,6 +355,60 @@ describe('the MCP channel', () => {
     await close();
   });
 
+  it('books on the person’s approval alone (ADR 100): required of the tool, asked through request_approval, granted on OpenStay’s page', async () => {
+    const traveller = await account(`mcp-approval-${Date.now()}@example.com`, ['traveller']);
+    const { client, close } = await mcp({
+      auth: { subjectId: traveller.id, role: 'USER' },
+      agent: { clientId: 'assistant-a', scopes: ['booking:write'] },
+    });
+    const quote = structured(
+      await client.callTool({
+        name: 'create_booking_quote',
+        arguments: { listingId, checkIn: '2027-07-01', checkOut: '2027-07-04', guests: 2 },
+      }),
+    ) as { id: string; digest: string; validUntil: string; total: number };
+    expect(quote.digest).toMatch(/^[0-9a-f]{64}$/);
+
+    // Without an approval the tool is refused before anything is published.
+    const unapproved = await client.callTool({ name: 'confirm_booking', arguments: { quoteId: quote.id } });
+    expect(refusal(unapproved)).toMatchObject({ error: 'ApprovalRequired', status: 403 });
+
+    const requested = await client.callTool({
+      name: 'request_approval',
+      arguments: { operation: 'BookStay', intentionId: quote.id, digest: quote.digest, expiresAt: quote.validUntil },
+    });
+    expect(requested.isError).toBeFalsy();
+    const approval = structured(requested) as { id: string; approveUrl: string; expiresAt: string };
+    expect(approval.approveUrl).toContain(`/approvals/${approval.id}`);
+
+    // Not granted yet: the booking waits for the person, who grants on OpenStay's page, under their own session.
+    const waiting = await client.callTool({
+      name: 'confirm_booking',
+      arguments: { quoteId: quote.id, approvalId: approval.id },
+    });
+    expect(refusal(waiting)).toMatchObject({ error: 'ApprovalNotGranted', status: 422 });
+    expect(await (await request('GET', '/bookings/mine', undefined, traveller.token)).json()).toEqual([]);
+
+    await command('POST', `/accounts/me/approvals/${approval.id}/grant`, undefined, traveller.token);
+
+    const booked = await client.callTool({
+      name: 'confirm_booking',
+      arguments: { quoteId: quote.id, approvalId: approval.id, idempotencyKey: 'once' },
+    });
+    expect(booked.isError).toBeFalsy();
+    const booking = structured(booked) as { id: string; status: string; total: number };
+    expect(booking).toMatchObject({ status: 'confirmed', total: quote.total });
+    expect(await (await request('GET', `/bookings/${booking.id}`, undefined, traveller.token)).json()).toEqual(booking);
+
+    // The same key answers the same booking; the approval is spent for any other ask.
+    const again = await client.callTool({
+      name: 'confirm_booking',
+      arguments: { quoteId: quote.id, approvalId: approval.id, idempotencyKey: 'once' },
+    });
+    expect((structured(again) as { id: string }).id).toBe(booking.id);
+    await close();
+  });
+
   it('offers the prompt that sequences the tools and decides nothing', async () => {
     const { client, close } = await mcp();
     expect((await client.listPrompts()).prompts.map(prompt => prompt.name)).toEqual(['find_best_value_accommodation']);

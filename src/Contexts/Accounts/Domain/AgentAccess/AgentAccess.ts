@@ -63,8 +63,8 @@ export class AgentAccess extends AggregateRoot {
     this.#revokedAt = revokedAt;
   }
 
-  /** The first call of the pair: the access is made, with the delegation scopes the call carries. Records `AgentAccessGranted`. */
-  static grant({ accountId, call, at }: { accountId: Id; call: AgentCall; at: Date }): IResult<AgentAccess> {
+  /** The first call of the pair opens the access, with the delegation scopes the call carries. Records `AgentAccessGranted`. */
+  static open({ accountId, call, at }: { accountId: Id; call: AgentCall; at: Date }): IResult<AgentAccess> {
     const scopes = delegationScopesOf(call.scopes);
     const access = new AgentAccess(Id.generate(), accountId, call.clientId, call.clientName, scopes, at, at, null, 0);
     access.record(
@@ -108,7 +108,7 @@ export class AgentAccess extends AggregateRoot {
    * A later call of the pair: refused once the account revoked the access (AccessRevoked); otherwise noted, with the client's
    * name when the call brings one, and the scopes widened to what the call carries. Records `AgentScopesWidened` when it does.
    */
-  use({ call, at }: { call: AgentCall; at: Date }): IResult<undefined> {
+  noteCall({ call, at }: { call: AgentCall; at: Date }): IResult<undefined> {
     if (this.#revokedAt) return Result.fail(new AccessRevoked());
 
     this.#lastUsedAt = at;

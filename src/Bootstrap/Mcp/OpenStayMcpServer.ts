@@ -244,6 +244,15 @@ export class OpenStayMcpServer {
           : AUTHENTICATION_REQUIRED,
       );
     }
+    if (tool.exposure.mcp.approval === 'required' && typeof args.approvalId !== 'string') {
+      audit('approval-required');
+      return refused({
+        error: 'ApprovalRequired',
+        message:
+          'This operation runs on the person’s approval (ADR 100): request one with request_approval, have the person grant it on OpenStay’s page, and call again with its approvalId',
+        status: 403,
+      });
+    }
     const missing = this.missingScopes(tool.exposure);
     if (missing.length) {
       audit('insufficient-scope', { scope: missing.join(' ') });

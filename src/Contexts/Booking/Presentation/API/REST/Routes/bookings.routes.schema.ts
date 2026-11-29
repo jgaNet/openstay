@@ -4,7 +4,14 @@ import { NightlyPriceSchema } from './quotes.routes.schema';
 export const BookStayBodySchema = {
   type: 'object',
   required: ['quoteId'],
-  properties: { quoteId: { type: 'string' } },
+  properties: {
+    quoteId: { type: 'string' },
+    approvalId: {
+      type: 'string',
+      description:
+        'The person’s approval of this quote (ADR 100), which a channel that requires one sends; whether it holds is the domain’s',
+    },
+  },
 } as const;
 
 const RefusedSchema = {

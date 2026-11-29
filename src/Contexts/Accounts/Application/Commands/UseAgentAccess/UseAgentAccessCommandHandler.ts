@@ -35,12 +35,12 @@ export class UseAgentAccessCommandHandler extends CommandHandler<UseAgentAccessC
 
     let access = await this.accesses.findByPair(by.data.value, payload.clientId);
     if (access) {
-      const used = access.use({ call, at });
-      if (used.isFailure()) return used;
+      const noted = access.noteCall({ call, at });
+      if (noted.isFailure()) return noted;
     } else {
-      const granted = AgentAccess.grant({ accountId: by.data, call, at });
-      if (granted.isFailure()) return granted;
-      access = granted.data;
+      const opened = AgentAccess.open({ accountId: by.data, call, at });
+      if (opened.isFailure()) return opened;
+      access = opened.data;
     }
 
     const saved = await this.accesses.save(access);

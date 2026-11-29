@@ -6,6 +6,17 @@ import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQ
 import { GetStayPriceQueryHandler } from '@Contexts/Booking/Application/Queries/GetStayPrice/GetStayPriceQueryHandler';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
 import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
+import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
+import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
+import {
+  BookStayBodySchema,
+  GetBookingResSchema,
+} from '@Contexts/Booking/Presentation/API/REST/Routes/bookings.routes.schema';
+import { RequestApprovalCommandEvent } from '@Contexts/Accounts/Application/Commands/RequestApproval/RequestApprovalCommandEvent';
+import {
+  RequestApprovalBodySchema,
+  RequestApprovalResSchema,
+} from '@Contexts/Accounts/Presentation/API/REST/Routes/approvals.routes.schema';
 import {
   CalendarQuerySchema,
   GetCalendarResSchema,
@@ -254,7 +265,63 @@ export const operations: Operation[] = [
       return application.getModule('Booking').getQuery(GetQuoteQueryHandler).handle({ quoteId: id }, context);
     },
   },
+  {
+    name: 'RequestApproval',
+    kind: 'command',
+    context: 'Accounts',
+    anonymous: false,
+    idempotent: false,
+    input: RequestApprovalBodySchema as unknown as JsonSchema,
+    output: answer(RequestApprovalResSchema[201] as unknown as JsonSchema),
+    command: input => RequestApprovalCommandEvent.set(input as unknown as RequestApprovalPayload),
+    // Answered at once, as the route is: the approval's id, the page of OpenStay's to hand the person, and the expiry.
+    async run(input, context) {
+      const operation = await awaitOperation(context.eventBus.publish(this.command!(input), context));
+      if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
+      if (operation.status !== OperationStatus.SUCCESS || !operation.result?.isSuccess())
+        return Result.fail(new PendingOperation(operation.id));
+      return operation.result;
+    },
+  },
+  {
+    name: 'BookStay',
+    kind: 'command',
+    context: 'Booking',
+    anonymous: false,
+    idempotent: true,
+    approvable: true,
+    // The route's body, and what its controller reads from the headers: the idempotency key. The approval is the body's (ADR 100).
+    input: {
+      ...(BookStayBodySchema as unknown as JsonSchema),
+      properties: {
+        ...(BookStayBodySchema as unknown as { properties: Record<string, unknown> }).properties,
+        idempotencyKey: {
+          type: 'string',
+          description: 'A key of the client’s own: the same key books once, and answers the same booking again',
+        },
+      },
+    },
+    output: answer(GetBookingResSchema as unknown as Answers),
+    command: input =>
+      BookStayCommandEvent.set({
+        quoteId: String(input.quoteId),
+        approvalId: str(input.approvalId),
+        idempotencyKey: str(input.idempotencyKey),
+      }),
+    // Published and waited for; the booking is then read as the traveller reads it, so the tool answers the booking itself.
+    async run(input, context, application) {
+      const operation = await awaitOperation(context.eventBus.publish(this.command!(input), context));
+      if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
+      if (operation.status !== OperationStatus.SUCCESS || !operation.result?.isSuccess())
+        return Result.fail(new PendingOperation(operation.id));
+      const { id } = operation.result.data as { id: string };
+      return application.getModule('Booking').getQuery(GetBookingQueryHandler).handle({ bookingId: id }, context);
+    },
+  },
 ];
+
+/** An approval's command payload, as the route's body schema describes it. */
+type RequestApprovalPayload = { operation: string; intentionId: string; digest: string; expiresAt: string };
 
 /** The quote's command payload, as the route's body schema describes it (checked by the tool's input schema before it is built). */
 type QuoteStayPayload = {

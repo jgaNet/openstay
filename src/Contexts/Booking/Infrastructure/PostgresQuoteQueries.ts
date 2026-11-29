@@ -3,6 +3,7 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { DAY_MS, parseDay } from '@Contexts/Booking/Domain/Night';
 import { IQuoteQueries } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteQueries';
 import { HouseRules, QuoteLine, QuoteNight, QuoteView, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { digestOfQuote } from '@Contexts/Booking/Domain/Quote/QuoteDigest';
 
 import { QuoteRow } from './PostgresQuotes';
 
@@ -58,5 +59,16 @@ function toView(row: QuoteRow): QuoteView {
     validUntil: row.valid_until,
     code: row.code,
     currency: row.currency,
+    digest: digestOfQuote({
+      listingId: row.listing_id,
+      checkIn: row.check_in,
+      checkOut: row.check_out,
+      guests: row.guests,
+      children: row.children,
+      lines,
+      currency: row.currency,
+      cancellationPolicy: row.cancellation_policy,
+      code: row.code,
+    }),
   };
 }

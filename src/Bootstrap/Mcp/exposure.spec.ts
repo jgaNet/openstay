@@ -13,19 +13,26 @@ describe('the exposure fragments', () => {
     expect(exposures.length).toBeGreaterThan(0);
   });
 
-  it('are the catalogue of phase 1: public reads and the quote, nothing engaging', () => {
+  it('are the catalogue of phases 1 to 3: public reads, the quote, the approval and the booking that runs on it', () => {
     expect(exposures.map(exposure => exposure.mcp.name).sort()).toEqual([
       'calculate_total_price',
       'check_availability',
+      'confirm_booking',
       'create_booking_quote',
       'get_accommodation_details',
       'get_accommodation_reviews',
       'get_exchange_rates',
       'get_host_rating',
       'get_platform_fees',
+      'request_approval',
       'search_accommodations',
     ]);
-    expect(exposures.filter(exposure => exposure.mcp.risk === 'L3' || exposure.mcp.risk === 'L4')).toEqual([]);
+    // The one engaging operation runs on an approval (ADR 100); nothing else is above L2.
+    expect(
+      exposures
+        .filter(exposure => exposure.mcp.risk === 'L3' || exposure.mcp.risk === 'L4')
+        .map(exposure => [exposure.mcp.name, exposure.mcp.approval]),
+    ).toEqual([['confirm_booking', 'required']]);
   });
 
   const fragment = (overrides: Record<string, unknown> = {}) =>
@@ -64,6 +71,14 @@ describe('the exposure fragments', () => {
     expect(validateExposures([quote('L2', ['booking:read'])], operations)).toEqual([
       expect.stringMatching(/needs a :write scope/),
     ]);
+    const approved = parsed({
+      operation: 'QuoteStay',
+      context: 'Booking',
+      mcp: { name: 'create_booking_quote', description: 'd', read_only: false, risk: 'L3', approval: 'required' },
+      security: { caller: 'signed-in', scopes: ['booking:write'] },
+      execution: { idempotent: false },
+    });
+    expect(validateExposures([approved], operations)).toEqual([expect.stringMatching(/takes no approval/)]);
     expect(validateExposures([quote('L2', ['everything'])], operations)).toEqual([
       expect.stringMatching(/not a scope OpenStay publishes/),
       expect.stringMatching(/needs a :write scope/),
@@ -77,7 +92,7 @@ describe('the exposure fragments', () => {
 
   it('refuse a fragment that contradicts the table', () => {
     const parsed = (overrides: Record<string, unknown>) => parseExposure(fragment(overrides), 'x.yaml');
-    expect(validateExposures([parsed({ operation: 'BookStay', context: 'Booking' })], operations)).toEqual([
+    expect(validateExposures([parsed({ operation: 'CancelBooking', context: 'Booking' })], operations)).toEqual([
       expect.stringMatching(/no operation of that name/),
     ]);
     expect(
