@@ -21,6 +21,9 @@ import { regulationsRoutes } from '@Contexts/Regulations/Presentation/API/REST/R
 import { accountsWiring } from '@Contexts/Accounts/module.local';
 import { accountLinkRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/account-links.routes';
 import { agentAccessRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/agent-accesses.routes';
+import { approvalRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/approvals.routes';
+import { PostgresApprovalUses } from '@Contexts/Accounts/Infrastructure/PostgresApprovalUses';
+import { AccountsApprovals } from '@Contexts/Booking/Infrastructure/AccountsApprovals';
 import { IProviderGrants } from '@Contexts/Accounts/Application/Ports/IProviderGrants';
 import { Auth0ProviderGrants } from '@Contexts/Accounts/Infrastructure/Auth0ProviderGrants';
 import { NoProviderGrants } from '@Contexts/Accounts/Infrastructure/NoProviderGrants';
@@ -195,6 +198,8 @@ const NOTICE_DELIVERY_MS = 1_000;
  * `AUTH0_MGMT_CLIENT_ID` / `AUTH0_MGMT_CLIENT_SECRET` name (ADR 104, best effort); without them, OpenStay's own fact alone refuses it.
  * The MCP server is served over Streamable HTTP at `/mcp`, stateless, beside the API, from the fragments under `exposure/`
  * (ADR 105); the STDIO entry builds the same server over the same application.
+ * An engaging operation an agent asks for runs on an approval the person grants on the front end's page (ADR 100): its address is
+ * `APPROVAL_PAGE_URL`, with `{id}` for the approval's id (`<first web origin>/approvals/{id}` when not set), answered to the asker.
  * A new context is wired here as those are: its module after the others, its routes as full paths from the root, as
  * Booking's and Listings' are (docs/adr/0016-listings-mounts-its-routes-from-the-root.md).
  */
@@ -228,6 +233,7 @@ export async function createApplication({
   managementClientId = process.env.AUTH0_MGMT_CLIENT_ID || undefined,
   managementClientSecret = process.env.AUTH0_MGMT_CLIENT_SECRET || undefined,
   providerGrants,
+  approvalPageUrl = process.env.APPROVAL_PAGE_URL || undefined,
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -260,6 +266,8 @@ export async function createApplication({
   managementClientSecret?: string;
   /** The provider's grants; a test gives one that records what it is asked, instead of the one over the tenant's Management API. */
   providerGrants?: IProviderGrants;
+  /** Where the person grants an approval (ADR 100): the front end's page, `{id}` standing for the approval's id. */
+  approvalPageUrl?: string;
 } = {}): Promise<FastifyApplication> {
   // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
@@ -287,6 +295,9 @@ export async function createApplication({
     (issuer && mcpResource
       ? JwksDelegatedTokens.remote(issuer, mcpResource, claimsNamespace)
       : new NoDelegatedTokens());
+  // The page where the person grants an approval is the front end's: its address is configuration, never a route of this server.
+  const approvalPage = (id: string): string =>
+    (approvalPageUrl ?? `${webOrigins[0] ?? `http://localhost:${port}`}/approvals/{id}`).replace('{id}', id);
   const grantsOfProvider =
     providerGrants ??
     (authorizationServerDomain && managementClientId && managementClientSecret
@@ -317,6 +328,7 @@ export async function createApplication({
     undefined,
     tokensOfProvider,
     grantsOfProvider,
+    approvalPage,
   );
   // Listings shows the discounts and the extra guest fee of a listing from Pricing's read model, which is stateless over the one database (ADR 45).
   const collaborators = new AccountsCollaborators(accounts.organisationQueries);
@@ -406,6 +418,8 @@ export async function createApplication({
     new CityNightCapsOfRegulations(regulations.queries),
     // Booking needs the traveller to have accepted the terms in force, and keeps the version a booking is made under (request 98, ADR 96).
     new BookingAccountsTermsAcceptances(accounts.accountQueries),
+    // A booking an agent asks for runs on the person's approval, used once in a transaction of Accounts' own (ADR 100, after ADR 47).
+    new AccountsApprovals(new PostgresApprovalUses(database)),
   );
   // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
   // it is wired all the same: what needs the provider is refused, and the rest runs as before.
@@ -533,6 +547,7 @@ export async function createApplication({
     .registerRoutes('/', accountRoutes, { accountsModule: accounts.module, tokens: accounts.tokens })
     .registerRoutes('/', accountLinkRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', agentAccessRoutes, { accountsModule: accounts.module })
+    .registerRoutes('/', approvalRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', organisationRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', traderRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', listingRoutes, { listingsModule: listings.module })

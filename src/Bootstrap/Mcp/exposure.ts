@@ -13,7 +13,7 @@ import { isDelegationScope } from '@Contexts/Accounts/Domain/AgentAccess/Scopes'
  *
  * `validateExposures()` holds the declared to the derived: every fragment names an operation the transport's table
  * knows; a tool name is used once; `read_only` is true of a query and false of a command; a command is at least L2;
- * L3 and L4 need an approval; the caller and the scopes agree; every scope is one OpenStay publishes, a personal read (L1)
+ * L3 and L4 need an approval, and an approval is required of a command that takes one; the caller and the scopes agree; every scope is one OpenStay publishes, a personal read (L1)
  * names only `:read` scopes and a write (L2 and above) names a `:write` one (ADR 104). The transport refuses to start on a problem, and
  * `exposure.spec.ts` holds the fragments of this repository.
  */
@@ -44,6 +44,8 @@ export interface ExposedOperation {
   anonymous: boolean;
   /** True when the command takes an idempotency key; a query is idempotent by nature. */
   idempotent: boolean;
+  /** True when the command takes the person's approval (`approvalId`, ADR 100); only such an operation may be exposed at L3 or L4. */
+  approvable?: boolean;
 }
 
 export const EXPOSURE_DIR = 'exposure';
@@ -127,6 +129,8 @@ export function validateExposures(exposures: Exposure[], operations: ExposedOper
       problems.push(`${where}: a command changes the state, so its risk is L2 at least`);
     if ((exposure.mcp.risk === 'L3' || exposure.mcp.risk === 'L4') && exposure.mcp.approval !== 'required')
       problems.push(`${where}: an operation at ${exposure.mcp.risk} runs on an approval (ADR 100)`);
+    if (exposure.mcp.approval === 'required' && !operation.approvable)
+      problems.push(`${where}: the command takes no approval, so none can be required of it (ADR 100)`);
     if (exposure.mcp.risk !== 'L0' && exposure.security.caller !== 'signed-in')
       problems.push(`${where}: only a public read (L0) is open to anyone`);
     if (exposure.security.caller === 'anyone' && exposure.security.scopes.length)

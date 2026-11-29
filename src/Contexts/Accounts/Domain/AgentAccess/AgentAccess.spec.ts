@@ -10,7 +10,7 @@ const call = { clientId: 'assistant-1', clientName: null, scopes: ['openid', 'bo
 describe('AgentAccess', () => {
   it('is granted on the first call of the pair, keeping the delegation scopes alone, and records it', () => {
     const accountId = Id.generate();
-    const granted = AgentAccess.grant({ accountId, call, at });
+    const granted = AgentAccess.open({ accountId, call, at });
 
     expect(granted.isSuccess()).toBe(true);
     const access = granted.data!;
@@ -34,15 +34,15 @@ describe('AgentAccess', () => {
   });
 
   it('notes a later call, takes the name the call brings, and widens the scopes once, recording it', () => {
-    const access = AgentAccess.grant({ accountId: Id.generate(), call, at }).data!;
+    const access = AgentAccess.open({ accountId: Id.generate(), call, at }).data!;
     access.pullDomainEvents();
 
-    expect(access.use({ call: { ...call, clientName: 'Claude' }, at: later }).isSuccess()).toBe(true);
+    expect(access.noteCall({ call: { ...call, clientName: 'Claude' }, at: later }).isSuccess()).toBe(true);
     expect(access.toSnapshot()).toMatchObject({ clientName: 'Claude', lastUsedAt: later.toISOString() });
     expect(access.pullDomainEvents()).toEqual([]);
 
     const wider = { ...call, scopes: ['booking:write', 'booking:read'] };
-    expect(access.use({ call: wider, at: later }).isSuccess()).toBe(true);
+    expect(access.noteCall({ call: wider, at: later }).isSuccess()).toBe(true);
     expect(access.scopes).toEqual(['booking:read', 'booking:write', 'profile:read']);
     expect(access.pullDomainEvents()).toEqual([
       AgentScopesWidenedEvent.set({
@@ -56,7 +56,7 @@ describe('AgentAccess', () => {
 
   it('is revoked by its account once, records who and when, and refuses every call from then on', () => {
     const accountId = Id.generate();
-    const access = AgentAccess.grant({ accountId, call, at }).data!;
+    const access = AgentAccess.open({ accountId, call, at }).data!;
     access.pullDomainEvents();
 
     const stranger = access.revoke({ by: Id.generate(), at: later });
@@ -76,7 +76,7 @@ describe('AgentAccess', () => {
 
     const again = access.revoke({ by: accountId, at: later });
     expect(again.isFailure() && again.error.type).toBe('AgentAccessAlreadyRevoked');
-    const used = access.use({ call, at: later });
+    const used = access.noteCall({ call, at: later });
     expect(used.isFailure() && used.error.type).toBe('AccessRevoked');
   });
 

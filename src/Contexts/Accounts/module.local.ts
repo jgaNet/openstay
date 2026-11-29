@@ -100,6 +100,16 @@ import { IProviderGrants } from '@Contexts/Accounts/Application/Ports/IProviderG
 import { NoProviderGrants } from '@Contexts/Accounts/Infrastructure/NoProviderGrants';
 import { PostgresAgentAccesses } from '@Contexts/Accounts/Infrastructure/PostgresAgentAccesses';
 import { PostgresAgentAccessQueries } from '@Contexts/Accounts/Infrastructure/PostgresAgentAccessQueries';
+import { RequestApprovalCommandEvent } from '@Contexts/Accounts/Application/Commands/RequestApproval/RequestApprovalCommandEvent';
+import {
+  ApprovalPage,
+  RequestApprovalCommandHandler,
+} from '@Contexts/Accounts/Application/Commands/RequestApproval/RequestApprovalCommandHandler';
+import { GrantApprovalCommandEvent } from '@Contexts/Accounts/Application/Commands/GrantApproval/GrantApprovalCommandEvent';
+import { GrantApprovalCommandHandler } from '@Contexts/Accounts/Application/Commands/GrantApproval/GrantApprovalCommandHandler';
+import { GetMyApprovalsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyApprovals/GetMyApprovalsQueryHandler';
+import { PostgresApprovals } from '@Contexts/Accounts/Infrastructure/PostgresApprovals';
+import { PostgresApprovalQueries } from '@Contexts/Accounts/Infrastructure/PostgresApprovalQueries';
 
 /**
  * The Accounts context, wired to the database the application keeps its state in. The signing key
@@ -119,6 +129,8 @@ import { PostgresAgentAccessQueries } from '@Contexts/Accounts/Infrastructure/Po
  * proves anything and linking refuses every subject; a test gives one that knows its tokens.
  * `providerGrants` asks the authorization server to forget a person's grant to a client they revoked (ADR 104, best effort): the
  * composition root gives the adapter over Auth0's Management API when its application's credentials are set, and none otherwise.
+ * `approvalPage` is where the person grants an approval (ADR 100): the front end's page for it, given the approval's id, which the
+ * composition root knows from APPROVAL_PAGE_URL; the answer to a request carries it.
  */
 export function accountsWiring(
   database: PostgresDatabase,
@@ -136,6 +148,7 @@ export function accountsWiring(
   twoFactorCodes: ITwoFactorCodes = new Rfc6238TwoFactorCodes(),
   delegatedTokens: IDelegatedTokens = new NoDelegatedTokens(),
   providerGrants: IProviderGrants = new NoProviderGrants(),
+  approvalPage: ApprovalPage = id => `/approvals/${id}`,
 ) {
   const accounts = new PostgresAccounts(database);
   const accountQueries = new PostgresAccountQueries(database, new Administrators(administratorEmails));
@@ -149,6 +162,8 @@ export function accountsWiring(
   const linkQueries = new PostgresAccountLinkQueries(database);
   const agentAccesses = new PostgresAgentAccesses(database);
   const agentAccessQueries = new PostgresAgentAccessQueries(database);
+  const approvals = new PostgresApprovals(database);
+  const approvalQueries = new PostgresApprovalQueries(database);
 
   const module = new Module({
     name: 'Accounts',
@@ -212,6 +227,11 @@ export function accountsWiring(
       { event: UnlinkSubjectCommandEvent, handlers: [new UnlinkSubjectCommandHandler(links, clock)] },
       { event: UseAgentAccessCommandEvent, handlers: [new UseAgentAccessCommandHandler(agentAccesses, clock)] },
       { event: RevokeAgentAccessCommandEvent, handlers: [new RevokeAgentAccessCommandHandler(agentAccesses, clock)] },
+      {
+        event: RequestApprovalCommandEvent,
+        handlers: [new RequestApprovalCommandHandler(approvals, clock, approvalPage)],
+      },
+      { event: GrantApprovalCommandEvent, handlers: [new GrantApprovalCommandHandler(approvals, clock)] },
     ],
     domainEvents: [
       { event: AccountClosedEvent, handlers: [new AccountClosedHandler()] },
@@ -238,6 +258,7 @@ export function accountsWiring(
       new GetTermsQueryHandler(termsQueries),
       new GetMyLinksQueryHandler(linkQueries),
       new GetMyAgentsQueryHandler(agentAccessQueries),
+      new GetMyApprovalsQueryHandler(approvalQueries, clock),
     ],
   });
 

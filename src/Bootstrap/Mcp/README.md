@@ -40,6 +40,12 @@ the same at every start.
   account's delegation through Accounts' `UseAgentAccess` command, run as the caller — the first call grants it, and one
   the account revoked is refused by name, `AccessRevoked` (401), on every call, without a cache. The audit line names the
   client beside the caller.
+- **An engaging operation runs on an approval** (ADR 100): a fragment at L3 or L4 says `approval: required`, and the check
+  holds it to a command that takes one (`approvable` in the table); a call without `approvalId` is refused by name
+  (`ApprovalRequired`, 403) before anything is published. The agent asks for the approval with `request_approval` (Accounts'
+  `RequestApproval`, the quote's `digest` and `validUntil` copied from `create_booking_quote`), hands the person the
+  `approveUrl` it is answered, and calls `confirm_booking` once they granted on OpenStay's page; the handler decides the rest
+  (`ApprovalNotGranted`, `ApprovalExpired`, `ApprovalAlreadyUsed`, `ApprovalMismatch`), and the tool answers the booking.
 - **Logs**: every call is logged with its trace, tool, caller, client, outcome and duration; never its arguments, never a
   token. Standard output is the protocol's, so the STDIO entry logs on standard error (`StderrLogger`).
 
