@@ -15,6 +15,7 @@ export const DELEGATION_SCOPES = [
   'message:read',
   'message:write',
   'profile:read',
+  'profile:write',
 ] as const;
 
 export type DelegationScope = (typeof DELEGATION_SCOPES)[number];

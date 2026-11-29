@@ -193,6 +193,7 @@ describe('Accounts as a resource server: POST /v1/accounts/links, GET /v1/accoun
           'message:read',
           'message:write',
           'profile:read',
+          'profile:write',
         ],
         bearer_methods_supported: ['header'],
       });
