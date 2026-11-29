@@ -14,6 +14,7 @@ import {
   RefundBookingResSchema,
   RefundPreviewQuerySchema,
   RefundPreviewResSchema,
+  GetBookingPaymentResSchema,
   SendTransferProofQuerySchema,
   SendTransferProofResSchema,
 } from '@Contexts/Payments/Presentation/API/REST/Routes/payments.routes.schema';
@@ -37,6 +38,7 @@ export const paymentRoutes = function (
   );
   fastify.post(
     '/bookings/:id/declare-paid',
+    // No body schema: the body is optional (the web sends none), and the controller checks its shape (ADR 100).
     { schema: { tags: ['payments'], response: DeclarePaidResSchema } },
     controller.declarePaid.bind(controller),
   );
@@ -49,6 +51,11 @@ export const paymentRoutes = function (
     '/bookings/:id/refunds',
     { schema: { tags: ['payments'], response: BookingRefundsResSchema } },
     controller.refunds.bind(controller),
+  );
+  fastify.get(
+    '/bookings/:id/payment',
+    { schema: { tags: ['payments'], response: GetBookingPaymentResSchema } },
+    controller.payment.bind(controller),
   );
   fastify.get(
     '/bookings/:id/refunds/preview',
@@ -73,6 +80,7 @@ export const paymentRoutes = function (
   fastify.get('/bookings/:id/transfer-proof', controller.transferProof.bind(controller));
   fastify.post(
     '/bookings/:id/transfer/confirm',
+    // No body schema: the body is optional (the web sends none), and the controller checks its shape (ADR 100).
     { schema: { tags: ['payments'], response: ConfirmTransferResSchema } },
     controller.confirmTransfer.bind(controller),
   );

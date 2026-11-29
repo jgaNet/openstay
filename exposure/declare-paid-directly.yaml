@@ -1,0 +1,14 @@
+operation: DeclarePaidDirectly
+context: Payments
+mcp:
+  name: declare_paid_directly
+  description: >-
+    Declares a booking's payment made outside OpenStay, for the host of its listing or a manager of its organisation, on the person's approval (ADR 100): the payment is declared, never verified, and nothing is paid out of it. Read the payment first (get_booking_payment, its digest binds the approval), ask the person's approval with request_approval (operation "DeclarePaidDirectly", intentionId the booking's id, the digest, an expiresAt), and call with the approvalId once they granted on OpenStay's page. Answers the payment, declared. A payment paid or declared already is refused by name.
+  read_only: false
+  risk: L3
+  approval: required
+security:
+  caller: signed-in
+  scopes: [payment:write]
+execution:
+  idempotent: false

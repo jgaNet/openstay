@@ -1,0 +1,14 @@
+operation: AnswerClaim
+context: Support
+mcp:
+  name: answer_claim
+  description: >-
+    Answers, as the host side, a claim a traveller opened on a booking of the host's: text, once. An administrator then decides. Answers the claim as it stands.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

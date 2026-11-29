@@ -1,0 +1,14 @@
+operation: SetPayoutSchedule
+context: Payments
+mcp:
+  name: set_payout_schedule
+  description: >-
+    Sets how the host is paid out: schedule daily or weekly, and for a weekly one the weekday (monday to sunday, null for daily). Answers the schedule.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:write]
+execution:
+  idempotent: false

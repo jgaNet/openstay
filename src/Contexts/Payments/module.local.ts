@@ -60,6 +60,7 @@ import { PaymentDeclaredHandler } from '@Contexts/Payments/Application/Events/Pa
 import { PaymentSucceededHandler } from '@Contexts/Payments/Application/Events/PaymentSucceededHandler';
 import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
 import { GetRefundPreviewQueryHandler } from '@Contexts/Payments/Application/Queries/GetRefundPreview/GetRefundPreviewQueryHandler';
+import { GetBookingPaymentQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingPayment/GetBookingPaymentQueryHandler';
 import { IApprovals } from '@Contexts/Payments/Application/Ports/IApprovals';
 import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
 import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
@@ -231,7 +232,7 @@ export function paymentsWiring(
       },
       {
         event: DeclarePaidDirectlyCommandEvent,
-        handlers: [new DeclarePaidDirectlyCommandHandler(payments, listingActors, clock, directPayments)],
+        handlers: [new DeclarePaidDirectlyCommandHandler(payments, listingActors, clock, directPayments, approvals)],
       },
       {
         event: SendTransferProofCommandEvent,
@@ -239,7 +240,7 @@ export function paymentsWiring(
       },
       {
         event: ConfirmTransferCommandEvent,
-        handlers: [new ConfirmTransferCommandHandler(payments, listingActors, clock, directPayments)],
+        handlers: [new ConfirmTransferCommandHandler(payments, listingActors, clock, directPayments, approvals)],
       },
       {
         event: ContestTransferCommandEvent,
@@ -341,6 +342,7 @@ export function paymentsWiring(
       new GetTouristTaxCollectedQueryHandler(new PostgresTouristTaxQueries(database), hosts),
       new GetBookingRefundsQueryHandler(paymentQueries, listingActors),
       new GetRefundPreviewQueryHandler(paymentQueries, listingActors),
+      new GetBookingPaymentQueryHandler(paymentQueries, listingActors),
       new GetTransferProofQueryHandler(paymentQueries, listingActors),
       new ReconcileQueryHandler(new PostgresLedgerMovements(database), administrators, provider),
       new GetPaymentCostsQueryHandler(new PostgresPaymentCostsQueries(database), administrators),

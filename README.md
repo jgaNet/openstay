@@ -75,8 +75,13 @@ listing afterwards; archiving, like publishing, runs on the person's approval. A
 blocked and freed, the calendar file's address, the outside calendars followed and their conflicts, the nights booked in a
 year), the bookings a host reads (one booking, its history and conditions, a listing's, the host's over a range, the
 occupancy) and decides on (a request declined, or accepted on the person's approval), and the conversations with travellers
-(read, started, answered, marked read, a message reported). The account's own operations (terms, trader information,
-organisations, email, two-factor, closing) stay on the web: no scope of ADR 104 lends them.
+(read, started, answered, marked read, a message reported). Around the money: the payment of a booking read with its
+digest (`GET /v1/bookings/{id}/payment`), declared paid directly or its transfer confirmed on the person's approval, a
+transfer contested, the payout account opened, the payout schedule set, and the reads of payouts, earnings, statement,
+tourist tax and bank details. The reviews a host answers, reports and writes, the claims a host answers, and the reads of the
+account, the trader information, the organisations and the notice preferences. The account's own operations (terms, trader
+information, organisations, email, two-factor, closing) and setting the bank details stay on the web: no scope of ADR 104 lends
+them, and an approval page could show nothing of what a digest of an IBAN binds.
 
 ## First steps
 

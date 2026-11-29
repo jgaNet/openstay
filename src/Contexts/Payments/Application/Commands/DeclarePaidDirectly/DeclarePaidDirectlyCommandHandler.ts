@@ -1,4 +1,4 @@
-import { CommandHandler, ExecutionContext } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation, OperationStatus } from '@Architecture/Application';
 import { IResult, NotAllowedException, Result } from '@Architecture/Domain';
 import { Clock } from '@SharedKernel/Application/Clock';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
@@ -7,6 +7,8 @@ import { IDirectPaymentLedger } from '@Contexts/Payments/Application/Ports/IDire
 import { IListingActors } from '@Contexts/Payments/Application/Ports/IListingActors';
 import { PaymentNotDue } from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
+import { IApprovals } from '@Contexts/Payments/Application/Ports/IApprovals';
+import { digestOfPayment } from '@Contexts/Payments/Domain/Payment/PaymentDigest';
 
 import { DeclarePaidDirectlyCommandEvent } from './DeclarePaidDirectlyCommandEvent';
 
@@ -22,8 +24,39 @@ export class DeclarePaidDirectlyCommandHandler extends CommandHandler<DeclarePai
     private readonly listingActors: IListingActors,
     private readonly clock: Clock,
     private readonly directs: IDirectPaymentLedger,
+    private readonly approvals: IApprovals,
   ) {
     super();
+  }
+
+  /**
+   * Asked for with an approval (ADR 100), the decision uses it before its transaction, for this operation and the payment's digest as
+   * it stands now — a payment that moved in between is a mismatch — and gives it back when the decision is then refused.
+   */
+  override async handle(
+    operation: IOperation<DeclarePaidDirectlyCommandEvent>,
+  ): Promise<IOperation<DeclarePaidDirectlyCommandEvent>> {
+    const { payload } = operation.event;
+    const accountId = operation.context.auth.subjectId;
+    if (payload.approvalId === undefined || !accountId) return super.handle(operation);
+
+    const payment = await this.payments.findByBooking(payload.bookingId);
+    const digest = payment
+      ? digestOfPayment({
+          bookingId: payload.bookingId,
+          status: payment.status,
+          amount: payment.amount,
+          currency: payment.currency,
+          refunded: payment.refunded,
+          transferStatus: payment.transfer?.status ?? null,
+        })
+      : '';
+    const used = await this.approvals.use(payload.approvalId, accountId, 'DeclarePaidDirectly', digest, this.clock());
+    if (used.isFailure()) return operation.failed(used.error);
+
+    const decided = await super.handle(operation);
+    if (decided.status === OperationStatus.ERROR) await this.approvals.giveBack(payload.approvalId, accountId);
+    return decided;
   }
 
   async execute({ payload }: DeclarePaidDirectlyCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
