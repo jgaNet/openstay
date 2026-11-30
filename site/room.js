@@ -65,7 +65,7 @@
         <h1>${esc(type.name)}</h1>
         <p class="muted">${esc(establishment.city)}${establishment.country ? ', ' + esc(establishment.country) : ''}</p>
       </div></div>
-      ${establishment.published === false ? `<p class="alert notice">${T.notPublished}</p>` : ''}
+      ${establishment.status !== 'published' ? `<p class="alert notice">${T.notPublished}</p>` : ''}
       ${
         photos.length
           ? `<div class="gallery"><a class="gallery-main" href="${esc(photos[0].url)}" target="_blank" rel="noopener"><img src="${esc(photos[0].url)}" alt="${esc(type.name)}" /></a>${
@@ -130,7 +130,19 @@
       checkOut: F.checkOut.value,
       guests: String(guestsPerRoom()),
     });
-    const r = await S.call('/listings/' + encodeURIComponent(units[0]) + '/price?' + q);
+    // The price of a room is a free unit's: the units free on every night, read on their own calendars.
+    const calendars = await Promise.all(
+      units.map(u =>
+        S.call('/listings/' + encodeURIComponent(u) + '/calendar?from=' + F.checkIn.value + '&to=' + F.checkOut.value),
+      ),
+    );
+    const free = units.filter(
+      (u, i) =>
+        calendars[i].status === 200 && Array.isArray(calendars[i].data) && calendars[i].data.every(n => n.available),
+    );
+    if (free.length < rooms())
+      return (priceBox.innerHTML = `<p class="alert error">${free.length ? T.onlyFree.replace('{n}', free.length) : reason('NotEnoughFreeUnits')}</p>`);
+    const r = await S.call('/listings/' + encodeURIComponent(free[0]) + '/price?' + q);
     if (r.status !== 200) {
       priceBox.innerHTML = `<p class="alert error">${r.status === 400 && r.data && r.data.error ? reason(r.data.error) : T.network}</p>`;
       return;
@@ -172,7 +184,7 @@
     }
     const stayBody = { checkIn: F.checkIn.value, checkOut: F.checkOut.value, guests: guestsPerRoom() };
     const allotted = await command('/room-types/' + encodeURIComponent(typeId) + '/allotments', {
-      body: { rooms: rooms(), from: stayBody.checkIn, to: stayBody.checkOut, guests: stayBody.guests },
+      body: { rooms: rooms(), from: stayBody.checkIn, to: stayBody.checkOut, guests: Number(F.guests.value || 1) },
       auth,
     });
     if (!allotted) return;

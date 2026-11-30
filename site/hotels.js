@@ -1,0 +1,351 @@
+// My establishments, for an organisation that runs a hotel (ADR 109): the organisation and its trader information first
+// (GET /organisations/mine, POST /organisations, GET and PUT /hosts/me/trader), then each establishment
+// (GET /establishments/mine): opened, described, published; its room types, each priced once for all its units, given
+// units in a batch or attached from a listing the organisation has, blocked a few units at a time, and read night by
+// night. A unit is an ordinary listing: its own page sets what the type does not (a registration number, photos). The
+// page decides nothing: every refusal is the API's rule, by its name, in the page's words.
+(() => {
+  const T = window.OPENSTAY_UI;
+  const S = window.OpenStay;
+  const alertBox = document.getElementById('alert');
+  const { show, hide, command, busy } = S.page({ T, alertBox, loginHref: '../login/' });
+  const esc = S.esc;
+  const money = (c, cur) => S.money(c, cur, T.locale);
+  const cents = v => Math.round(Number(String(v).replace(',', '.')) * 100);
+  const list = document.getElementById('list');
+  const setup = document.getElementById('setup');
+  const plural = (n, word) => `${n} ${n > 1 ? word : word.replace(/s$/, '')}`;
+  let organisations = [];
+
+  if (!S.api) return show('notice', T.prelaunch);
+  const auth = S.token.get();
+  if (!auth)
+    return void (location.href =
+      '../login/' + (S.keep ? S.keep + '&' : '?') + 'next=' + encodeURIComponent(location.pathname));
+  document.getElementById('signout').addEventListener('click', () => {
+    S.token.clear();
+    location.href = '../' + S.keep;
+  });
+  document.querySelectorAll('a[data-keep]').forEach(a => a.setAttribute('href', a.getAttribute('href') + S.keep));
+  const signedOut = () => (S.token.clear(), (location.href = '../login/' + S.keep));
+  const form = (html, onSubmit, cls = '') => {
+    const f = document.createElement('form');
+    f.className = 'hotel-form ' + cls;
+    f.noValidate = true;
+    f.innerHTML = html;
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      busy(f.querySelector('button[type=submit]'), async () => {
+        hide();
+        await onSubmit(f.elements, f);
+      });
+    });
+    return f;
+  };
+  const field = (name, label, attrs = '') =>
+    `<div class="field"><label>${label}</label><input name="${name}" ${attrs} /></div>`;
+  const area = (name, label, value = '') =>
+    `<div class="field"><label>${label}</label><textarea name="${name}" rows="3">${esc(value)}</textarea></div>`;
+  const today = new Date().toISOString().slice(0, 10);
+
+  start();
+
+  async function start() {
+    await prerequisites();
+    await load();
+  }
+
+  // ---- the organisation and its trader information: an establishment is an organisation's, a professional's ------
+  async function prerequisites() {
+    const [o, t] = await Promise.all([S.call('/organisations/mine', { auth }), S.call('/hosts/me/trader', { auth })]);
+    if (o.status === 401) return signedOut();
+    organisations = o.status === 200 && Array.isArray(o.data) ? o.data : [];
+    const trader = t.status === 200 && t.data && t.data.legalName ? t.data : null;
+    setup.innerHTML = `<h2>${T.setup.title}</h2>
+      <ul class="trust-list">
+        <li class="${organisations.length ? 'ok' : 'no'}">${organisations.length ? T.setup.organisations.replace('{names}', organisations.map(x => esc(x.name)).join(', ')) : T.setup.noOrganisation}</li>
+        <li class="${trader ? 'ok' : 'no'}">${trader ? T.setup.trader.replace('{name}', esc(trader.legalName)).replace('{number}', esc(trader.registrationNumber)) : T.setup.noTrader}</li>
+      </ul>`;
+    if (!organisations.length)
+      setup.appendChild(
+        form(
+          `<div class="inline">${field('name', T.setup.organisationName, 'required maxlength="100"')}<button class="pill-btn" type="submit">${T.setup.createOrganisation}</button></div>`,
+          async F => {
+            const made = await command('/organisations', { body: { name: F.name.value.trim() }, auth });
+            if (made) {
+              show('ok', T.setup.organisationCreated);
+              start();
+            }
+          },
+        ),
+      );
+    if (!trader) {
+      const d = document.createElement('details');
+      d.innerHTML = `<summary>${T.setup.declareTrader}</summary>`;
+      d.appendChild(
+        form(
+          `${field('legalName', T.setup.legalName, 'required')}${field('registrationNumber', T.setup.registrationNumber, 'required')}${field('address', T.setup.address, 'required')}<button class="pill-btn" type="submit">${T.setup.declare}</button>`,
+          async F => {
+            const made = await command('/hosts/me/trader', {
+              method: 'PUT',
+              body: {
+                legalName: F.legalName.value.trim(),
+                registrationNumber: F.registrationNumber.value.trim(),
+                address: F.address.value.trim(),
+              },
+              auth,
+            });
+            if (made) {
+              show('ok', T.setup.traderDeclared);
+              start();
+            }
+          },
+        ),
+      );
+      setup.appendChild(d);
+    }
+  }
+
+  // ---- my establishments ----------------------------------------------------------------------------------------
+  async function load() {
+    list.innerHTML = `<p class="muted">${T.loading}</p>`;
+    const r = await S.call('/establishments/mine', { auth });
+    if (r.status === 401) return signedOut();
+    if (r.status !== 200) return void (list.innerHTML = `<p class="alert error">${T.network}</p>`);
+    list.innerHTML = '';
+    if (organisations.length) list.appendChild(openForm());
+    if (!r.data.length) list.insertAdjacentHTML('afterbegin', `<div class="empty"><p>${T.none}</p></div>`);
+    for (const e of r.data) list.appendChild(establishmentCard(e));
+  }
+
+  function openForm() {
+    const d = document.createElement('details');
+    d.className = 'auth-card';
+    d.innerHTML = `<summary><b>${T.open.title}</b></summary>`;
+    d.appendChild(
+      form(
+        `<div class="field"><label>${T.open.organisation}</label><select name="organisationId">${organisations.map(o => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}</select></div>
+        ${field('name', T.open.name, 'required')}
+        ${area('description', T.open.description)}
+        ${field('address', T.open.address, 'required')}
+        <div class="two">${field('city', T.open.city, 'required')}${field('country', T.open.country, 'required maxlength="2" value="FR"')}</div>
+        <div class="two">${field('currency', T.open.currency, 'maxlength="3" value="EUR"')}<div class="field"><label>${T.open.reception}</label><div class="inline"><input name="from" type="time" value="07:00" /><input name="to" type="time" value="23:00" /></div></div></div>
+        <button class="pill-btn primary" type="submit">${T.open.submit}</button>`,
+        async F => {
+          const made = await command('/establishments', {
+            body: {
+              organisationId: F.organisationId.value,
+              name: F.name.value.trim(),
+              description: F.description.value.trim(),
+              address: F.address.value.trim(),
+              city: F.city.value.trim(),
+              country: F.country.value.trim().toUpperCase(),
+              currency: F.currency.value.trim().toUpperCase() || undefined,
+              receptionHours: F.from.value && F.to.value ? { from: F.from.value, to: F.to.value } : null,
+            },
+            auth,
+          });
+          if (made) {
+            show('ok', T.open.done);
+            load();
+          }
+        },
+      ),
+    );
+    return d;
+  }
+
+  const pill = s => `<span class="pill ${s}">${esc(T.status[s] || s)}</span>`;
+  function establishmentCard(e) {
+    const card = document.createElement('section');
+    card.className = 'auth-card listing-card';
+    card.id = 'e-' + e.id;
+    const base = '/establishments/' + encodeURIComponent(e.id);
+    card.innerHTML = `<div class="one-head"><div><h2>${esc(e.name)}</h2><p class="muted">${esc(e.address)} · ${esc(e.city)}, ${esc(e.country)}${e.receptionHours ? ' · ' + T.reception.replace('{from}', e.receptionHours.from).replace('{to}', e.receptionHours.to) : ''}</p></div><div>${pill(e.status)}</div></div>
+      <div class="actions head-actions"></div>
+      <div class="types"></div>`;
+    const actions = card.querySelector('.head-actions');
+    if (e.status !== 'published') {
+      const b = document.createElement('button');
+      b.className = 'pill-btn primary';
+      b.type = 'button';
+      b.textContent = T.publish;
+      b.addEventListener('click', () =>
+        busy(b, async () => {
+          hide();
+          const made = await command(base + '/publish', { body: undefined, auth });
+          if (made) {
+            show('ok', T.published);
+            load();
+          }
+        }),
+      );
+      actions.appendChild(b);
+    }
+    const describe = document.createElement('details');
+    describe.innerHTML = `<summary>${T.describe}</summary>`;
+    describe.appendChild(
+      form(
+        `${field('name', T.open.name, `required value="${esc(e.name)}"`)}${area('description', T.open.description, e.description)}${field('address', T.open.address, `required value="${esc(e.address)}"`)}<button class="pill-btn" type="submit">${T.save}</button>`,
+        async F => {
+          const body = {
+            name: F.name.value.trim(),
+            description: F.description.value.trim(),
+            address: F.address.value.trim(),
+          };
+          if (e.receptionHours) body.receptionHours = e.receptionHours;
+          const made = await command(base, { method: 'PUT', body, auth });
+          if (made) {
+            show('ok', T.saved);
+            load();
+          }
+        },
+      ),
+    );
+    actions.appendChild(describe);
+    const types = card.querySelector('.types');
+    types.innerHTML = `<h3>${T.types.title}</h3>${e.roomTypes.length ? '' : `<p class="muted small">${T.types.none}</p>`}`;
+    for (const t of e.roomTypes) types.appendChild(typeCard(e, t));
+    const add = document.createElement('details');
+    add.innerHTML = `<summary><b>${T.types.add}</b></summary>`;
+    add.appendChild(
+      form(
+        `${field('name', T.types.name, 'required')}${area('description', T.types.description)}<div class="two">${field('capacity', T.types.capacity, 'type="number" min="1" value="2" required')}${field('price', T.types.price.replace('{cur}', e.currency), 'type="number" min="0" step="0.01" required')}</div><button class="pill-btn primary" type="submit">${T.types.addSubmit}</button>`,
+        async F => {
+          const made = await command(base + '/room-types', {
+            body: {
+              name: F.name.value.trim(),
+              description: F.description.value.trim(),
+              capacity: Number(F.capacity.value),
+              nightlyPrice: cents(F.price.value),
+            },
+            auth,
+          });
+          if (made) {
+            show('ok', T.types.added);
+            load();
+          }
+        },
+      ),
+    );
+    types.appendChild(add);
+    return card;
+  }
+
+  // ---- a room type: its price, its units, its blocks, its nights ------------------------------------------------
+  function typeCard(e, t) {
+    const box = document.createElement('article');
+    box.className = 'room-type';
+    const base = '/establishments/' + encodeURIComponent(e.id) + '/room-types/' + encodeURIComponent(t.id);
+    box.innerHTML = `<div class="one-head"><div><h4>${esc(t.name)}</h4><p class="muted small">${plural(t.capacity, T.guests)} · ${money(t.nightlyPrice, t.currency)} ${T.perNight} · ${plural(t.units, T.units)}</p></div>
+      ${e.status === 'published' ? `<a class="small" href="../room/${S.keep}#${encodeURIComponent(e.id)}/${encodeURIComponent(t.id)}">${T.seePage}</a>` : ''}</div>
+      <div class="type-tools"></div>`;
+    const tools = box.querySelector('.type-tools');
+    const tool = (title, html, submit) => {
+      const d = document.createElement('details');
+      d.innerHTML = `<summary>${title}</summary>`;
+      d.appendChild(form(html, submit));
+      tools.appendChild(d);
+      return d;
+    };
+    tool(
+      T.type.price,
+      `<p class="muted small">${T.type.priceNote}</p><div class="inline">${field('price', T.types.price.replace('{cur}', t.currency), `type="number" min="0" step="0.01" value="${t.nightlyPrice / 100}" required`)}<button class="pill-btn" type="submit">${T.save}</button></div>`,
+      async F => {
+        const made = await command(base + '/price', {
+          method: 'PUT',
+          body: { nightlyPrice: cents(F.price.value) },
+          auth,
+        });
+        if (made) {
+          show('ok', T.type.priced);
+          load();
+        }
+      },
+    );
+    tool(
+      T.type.units,
+      `<p class="muted small">${T.type.unitsNote}</p><div class="inline">${field('count', T.type.count, 'type="number" min="1" max="50" value="1" required')}<button class="pill-btn" type="submit">${T.type.addUnits}</button></div>`,
+      async F => {
+        const made = await command(base + '/units', { body: { count: Number(F.count.value) }, auth });
+        if (made) {
+          show('ok', T.type.unitsAdded.replace('{n}', made.result.unitIds.length));
+          load();
+        }
+      },
+    );
+    tool(
+      T.type.attach,
+      `<p class="muted small">${T.type.attachNote}</p><div class="inline">${field('listingId', T.type.listingId, 'required')}<button class="pill-btn" type="submit">${T.type.attachSubmit}</button></div>`,
+      async F => {
+        const made = await command(base + '/units/attach', { body: { listingId: F.listingId.value.trim() }, auth });
+        if (made) {
+          show('ok', T.type.attached);
+          load();
+        }
+      },
+    );
+    tool(
+      T.type.block,
+      `<p class="muted small">${T.type.blockNote}</p><div class="two">${field('from', T.type.from, `type="date" min="${today}" required`)}${field('to', T.type.to, `type="date" min="${today}" required`)}</div><div class="inline">${field('count', T.type.count, 'type="number" min="1" value="1" required')}<button class="pill-btn" type="submit">${T.type.blockSubmit}</button></div>`,
+      async F => {
+        const made = await command(base + '/block', {
+          body: { count: Number(F.count.value), from: F.from.value, to: F.to.value },
+          auth,
+        });
+        if (made) show('ok', T.type.blocked.replace('{n}', made.result.unitIds.length));
+      },
+    );
+    const occ = tool(
+      T.type.occupancy,
+      `<div class="two">${field('from', T.type.from, `type="date" value="${today}" required`)}${field('to', T.type.to, `type="date" value="${new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10)}" required`)}</div><button class="pill-btn" type="submit">${T.type.read}</button><div class="occupancy"></div>`,
+      async (F, f) => {
+        const r = await S.call(`${base}/occupancy?from=${F.from.value}&to=${F.to.value}`, { auth });
+        const out = f.querySelector('.occupancy');
+        if (r.status !== 200)
+          return void (out.innerHTML = `<p class="alert error">${esc((r.data && T.errors[r.data.error]) || T.network)}</p>`);
+        out.innerHTML = `<table class="ledger-table tabular occupancy-table"><thead><tr><th>${T.type.night}</th><th>${T.type.free}</th><th>${T.type.booked}</th><th>${T.type.blockedW}</th></tr></thead><tbody>${r.data
+          .map(
+            n =>
+              `<tr><td>${S.day(n.date, T.locale)}</td><td>${n.free} / ${n.units}</td><td>${n.booked}</td><td>${n.blocked}</td></tr>`,
+          )
+          .join('')}</tbody></table>`;
+      },
+    );
+    occ.classList.add('occupancy-tool');
+    // The units, each an ordinary listing: its page, and detached from the type to be searched on its own again.
+    const units = document.createElement('details');
+    units.innerHTML = `<summary>${T.type.unitList}</summary><div class="unit-list"><p class="muted small">${T.loading}</p></div>`;
+    units.addEventListener('toggle', async () => {
+      if (!units.open) return;
+      const r = await S.call(base, { auth });
+      const out = units.querySelector('.unit-list');
+      if (r.status !== 200) return void (out.innerHTML = `<p class="alert error">${T.network}</p>`);
+      if (!r.data.unitIds.length) return void (out.innerHTML = `<p class="muted small">${T.type.noUnits}</p>`);
+      out.innerHTML = `<p class="muted small">${T.type.unitListNote}</p><ul class="unit-items">${r.data.unitIds
+        .map(
+          (u, i) =>
+            `<li><a href="../listing/${S.keep}#${encodeURIComponent(u)}">${T.type.unitN.replace('{n}', i + 1)}</a> <code>${esc(u)}</code> <button type="button" class="linkbtn" data-detach="${esc(u)}">${T.type.detach}</button></li>`,
+        )
+        .join('')}</ul>`;
+      out.querySelectorAll('[data-detach]').forEach(b =>
+        b.addEventListener('click', () =>
+          busy(b, async () => {
+            hide();
+            if (!confirm(T.type.detachConfirm)) return;
+            const made = await command(base + '/units/' + encodeURIComponent(b.dataset.detach) + '/detach', {
+              body: undefined,
+              auth,
+            });
+            if (made) {
+              show('ok', T.type.detached);
+              load();
+            }
+          }),
+        ),
+      );
+    });
+    tools.appendChild(units);
+    return box;
+  }
+})();

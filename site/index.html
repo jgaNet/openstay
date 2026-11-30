@@ -495,10 +495,14 @@
     if (q.pets) params.set('pets', 'true');
     const [r, rt] = await Promise.all([
       S.call('/listings?' + params),
-      S.call('/room-types?' + new URLSearchParams({ city: q.city, from: checkIn, to: checkOut, guests: String(q.guests) })),
+      S.call('/room-types?' + new URLSearchParams({ city: q.city, from: checkIn, to: checkOut, guests: '1' })),
     ]);
     // The room types of the establishments of the city, free on every night, beside the homes: one list.
-    const types = rt.status === 200 ? (Array.isArray(rt.data) ? rt.data : (rt.data && rt.data.items) || []) : [];
+    // A party larger than a room takes several rooms of the type, three at most (a traveller holds three stays at once).
+    const roomsFor = t => Math.ceil(q.guests / t.capacity);
+    const types = (rt.status === 200 && Array.isArray(rt.data) ? rt.data : []).filter(
+      t => roomsFor(t) <= Math.min(3, t.freeUnits),
+    );
     const where = `${SEARCH_T.whereW} ${q.city}`;
     const span = `${nightsLabel(q.nights)} ${checkIn} → ${checkOut}`;
     if (r.status !== 200) { body.innerHTML = `<p>${fill(SEARCH_T.failed, { why: (r.data && (r.data.error || r.data.message)) || r.status })}</p>`; return; }
@@ -534,8 +538,8 @@
     types.forEach(t => {
       const a = document.createElement('a');
       a.className = 'card room-card';
-      a.href = `room/${S.keep ? S.keep + '&' : '?'}checkIn=${checkIn}&checkOut=${checkOut}&guests=${q.guests}#${encodeURIComponent(t.establishmentId)}/${encodeURIComponent(t.id)}`;
-      const cover = t.cover ? `<img src="${S.esc(t.cover)}" alt="" loading="lazy" class="cover-photo" />` : `<svg aria-hidden="true"><use href="#sc-city"/></svg>`;
+      a.href = `room/${S.keep ? S.keep + '&' : '?'}checkIn=${checkIn}&checkOut=${checkOut}&guests=${q.guests}&rooms=${roomsFor(t)}#${encodeURIComponent(t.establishmentId)}/${encodeURIComponent(t.id)}`;
+      const cover = t.coverPhotoUrl ? `<img src="${S.esc(t.coverPhotoUrl)}" alt="" loading="lazy" class="cover-photo" />` : `<svg aria-hidden="true"><use href="#sc-city"/></svg>`;
       const free = t.freeUnits > 1 ? fill(SEARCH_T.roomsFreeN, { n: t.freeUnits }) : SEARCH_T.roomsFree1;
       a.innerHTML = `<div class="cover">${cover}<span class="badge">${SEARCH_T.hotelW}</span></div>
         <div class="row"><h3>${S.esc(t.name)}</h3></div>

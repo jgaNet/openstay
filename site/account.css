@@ -743,3 +743,28 @@
   margin: 10px 0 0;
   text-align: right;
 }
+
+/* My establishments: a room type inside its establishment, its tools folded. */
+.room-type {
+  border-top: 1px solid var(--line, #e3e7e6);
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.room-type h4 {
+  margin: 0 0 4px;
+}
+.type-tools details,
+.head-actions details {
+  border: 1px solid var(--line, #e3e7e6);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin: 8px 0;
+}
+.type-tools summary,
+.head-actions summary {
+  cursor: pointer;
+}
+.unit-items code {
+  font-size: 0.75rem;
+  word-break: break-all;
+}
