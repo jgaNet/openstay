@@ -481,7 +481,7 @@
   }
 
   // With an API, the request is a real search (GET /listings), and each card leads to the listing's page with the stay.
-  const SEARCH_T = {"needCity": "Tell me which city, and I will search.", "none": "Nothing matches, for now", "noneBody": "I have nothing {where} on these terms. Try other dates or another budget.", "found": "{n} home{s} {where}, {span}", "foundBody": "{n} home{s} {verb} {where}, {span}, for {guests} guest{gs}{budget}.", "best": "Best rated: <b>{title}</b> ({city}), {rating}. <b>Total: {total}</b> for {nights}, cleaning and tourist tax included, commission €0. Open it to hold this price with a quote.", "free1": "is free", "freeN": "are free", "sub": "For {guests} guest{gs}{budget}. Total with cleaning and tourist tax included, read just now.", "failed": "The search was refused: {why}.", "nightsW": "night", "aNight": "a night", "forW": "for", "allIn": "all included", "under": ", under {b} a night", "whereW": "in", "locale": "en-GB"};
+  const SEARCH_T = {"needCity": "Tell me which city, and I will search.", "none": "Nothing matches, for now", "noneBody": "I have nothing {where} on these terms. Try other dates or another budget.", "found": "{n} home{s} {where}, {span}", "foundBody": "{n} home{s} {verb} {where}, {span}, for {guests} guest{gs}{budget}.", "best": "Best rated: <b>{title}</b> ({city}), {rating}. <b>Total: {total}</b> for {nights}, cleaning and tourist tax included, commission €0. Open it to hold this price with a quote.", "free1": "is free", "freeN": "are free", "sub": "For {guests} guest{gs}{budget}. Total with cleaning and tourist tax included, read just now.", "failed": "The search was refused: {why}.", "nightsW": "night", "aNight": "a night", "forW": "for", "allIn": "all included", "under": ", under {b} a night", "whereW": "in", "locale": "en-GB", "hotelW": "Hotel", "roomsFree1": "1 room free", "roomsFreeN": "{n} rooms free", "roomW": "a room"};
   const fill = (str, v) => str.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
   const toDate = d => d.toISOString().slice(0, 10);
   const nightsLabel = n => `${n} ${SEARCH_T.nightsW}${n > 1 ? 's' : ''}`;
@@ -502,7 +502,12 @@
     const params = new URLSearchParams({ city: q.city, checkIn, checkOut, guests: String(q.guests) });
     if (q.budget) params.set('maxPrice', String(q.budget * 100));
     if (q.pets) params.set('pets', 'true');
-    const r = await S.call('/listings?' + params);
+    const [r, rt] = await Promise.all([
+      S.call('/listings?' + params),
+      S.call('/room-types?' + new URLSearchParams({ city: q.city, from: checkIn, to: checkOut, guests: String(q.guests) })),
+    ]);
+    // The room types of the establishments of the city, free on every night, beside the homes: one list.
+    const types = rt.status === 200 ? (Array.isArray(rt.data) ? rt.data : (rt.data && rt.data.items) || []) : [];
     const where = `${SEARCH_T.whereW} ${q.city}`;
     const span = `${nightsLabel(q.nights)} ${checkIn} → ${checkOut}`;
     if (r.status !== 200) { body.innerHTML = `<p>${fill(SEARCH_T.failed, { why: (r.data && (r.data.error || r.data.message)) || r.status })}</p>`; return; }
@@ -510,12 +515,13 @@
     const budget = q.budget ? fill(SEARCH_T.under, { b: eur0(q.budget) }) : '';
     document.getElementById('results-sub').textContent = fill(SEARCH_T.sub, { guests: q.guests, gs: q.guests > 1 ? 's' : '', budget });
     cards.innerHTML = '';
-    if (!list.length) {
+    const count = list.length + types.length;
+    if (!count) {
       document.getElementById('results-title').textContent = SEARCH_T.none;
       body.innerHTML = `<p>${fill(SEARCH_T.noneBody, { where })}</p>`;
       return;
     }
-    document.getElementById('results-title').textContent = fill(SEARCH_T.found, { n: list.length, s: list.length > 1 ? 's' : '', where, span });
+    document.getElementById('results-title').textContent = fill(SEARCH_T.found, { n: count, s: count > 1 ? 's' : '', where, span });
     const totals = await Promise.all(list.map(async l => {
       const p = await S.call(`/listings/${encodeURIComponent(l.id)}/price?checkIn=${checkIn}&checkOut=${checkOut}&guests=${q.guests}`);
       return p.status === 200 ? p.data : null;
@@ -531,11 +537,27 @@
         <div class="row"><h3>${S.esc(l.title)}</h3>${rating ? `<span class="rate"><svg aria-hidden="true"><use href="#ic-star"/></svg>${rating}</span>` : ''}</div>
         <div class="sub">${S.esc(l.city)}</div>
         <div class="price tabular"><b>${eur0(l.nightlyPrice / 100)}</b> <span class="muted">${SEARCH_T.aNight}</span>${total ? `<span class="total">${eur(total.total / 100)} ${SEARCH_T.forW} ${nightsLabel(total.nights)}, ${SEARCH_T.allIn}</span>` : ''}</div>`;
+      a.dataset.price = l.nightlyPrice;
       cards.appendChild(a);
     });
+    types.forEach(t => {
+      const a = document.createElement('a');
+      a.className = 'card room-card';
+      a.href = `room/${S.keep ? S.keep + '&' : '?'}checkIn=${checkIn}&checkOut=${checkOut}&guests=${q.guests}#${encodeURIComponent(t.establishmentId)}/${encodeURIComponent(t.id)}`;
+      const cover = t.cover ? `<img src="${S.esc(t.cover)}" alt="" loading="lazy" class="cover-photo" />` : `<svg aria-hidden="true"><use href="#sc-city"/></svg>`;
+      const free = t.freeUnits > 1 ? fill(SEARCH_T.roomsFreeN, { n: t.freeUnits }) : SEARCH_T.roomsFree1;
+      a.innerHTML = `<div class="cover">${cover}<span class="badge">${SEARCH_T.hotelW}</span></div>
+        <div class="row"><h3>${S.esc(t.name)}</h3></div>
+        <div class="sub">${S.esc(t.establishmentName)} · ${S.esc(t.city)}</div>
+        <div class="price tabular"><b>${eur0(t.nightlyPrice / 100)}</b> <span class="muted">${SEARCH_T.roomW}</span><span class="total">${free}</span></div>`;
+      a.dataset.price = t.nightlyPrice;
+      cards.appendChild(a);
+    });
+    // Homes and rooms in one list, by the price of a night.
+    [...cards.children].sort((x, y) => x.dataset.price - y.dataset.price).forEach(c => cards.appendChild(c));
     const best = list.slice().sort((a, b) => ((b.rating && b.rating.overall) || 0) - ((a.rating && a.rating.overall) || 0))[0];
     const bt = totals[list.indexOf(best)];
-    body.innerHTML = `<p>${fill(SEARCH_T.foundBody, { n: list.length, s: list.length > 1 ? 's' : '', verb: list.length > 1 ? SEARCH_T.freeN : SEARCH_T.free1, where, span, guests: q.guests, gs: q.guests > 1 ? 's' : '', budget })}</p>` +
+    body.innerHTML = `<p>${fill(SEARCH_T.foundBody, { n: count, s: count > 1 ? 's' : '', verb: count > 1 ? SEARCH_T.freeN : SEARCH_T.free1, where, span, guests: q.guests, gs: q.guests > 1 ? 's' : '', budget })}</p>` +
       (bt ? `<p>${fill(SEARCH_T.best, { title: S.esc(best.title), city: S.esc(best.city), rating: best.rating && best.rating.count ? '★ ' + best.rating.overall.toLocaleString(SEARCH_T.locale, { maximumFractionDigits: 1 }) : '', total: eur(bt.total / 100), nights: nightsLabel(bt.nights) })}</p>` : '');
   }
   // The category chips filter the examples only; with an API the request is the way in.

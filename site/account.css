@@ -730,3 +730,16 @@
   border-radius: 8px;
   display: block;
 }
+
+/* A room type's page: the establishment above the type's name, and the total of several rooms. */
+.kicker {
+  margin: 0 0 4px;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted, #5b6766);
+}
+.total-rooms {
+  margin: 10px 0 0;
+  text-align: right;
+}

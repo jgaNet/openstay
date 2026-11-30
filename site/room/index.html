@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chambre d'hôtel — OpenStay</title>
+    <meta name="description" content="Une chambre d'un établissement sur OpenStay : le type de chambre, le prix complet, une ou plusieurs chambres retenues ensemble, sans commission." />
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href="https://jganet.github.io/openstay/room/" />
+    <link rel="alternate" hreflang="fr" href="https://jganet.github.io/openstay/room/" />
+    <link rel="alternate" hreflang="en" href="https://jganet.github.io/openstay/en/room/" />
+    <link rel="alternate" hreflang="x-default" href="https://jganet.github.io/openstay/en/room/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <!-- The API this page talks to, e.g. https://api.openstay.example/v1; empty while OpenStay is in pre-launch. -->
+    <meta name="openstay-api" content="" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../home.css" />
+    <link rel="stylesheet" href="../account.css" />
+  </head>
+  <body data-page="room">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe9f5"/><stop offset="1" stop-color="#f4f1e6"/></linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3aa0b5"/><stop offset="1" stop-color="#1a6f84"/></linearGradient>
+    <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8c9a2"/><stop offset="1" stop-color="#e9e2d6"/></linearGradient>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f2a44"/><stop offset="1" stop-color="#4a5a86"/></linearGradient>
+    <linearGradient id="field" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dcefe0"/><stop offset="1" stop-color="#f3f0e4"/></linearGradient>
+    <symbol id="sc-sea" viewBox="0 0 200 190"><rect width="200" height="190" fill="url(#sky)"/><rect y="118" width="200" height="72" fill="url(#sea)"/><circle cx="150" cy="56" r="20" fill="#fff3c4"/><path d="M0 124q30-8 60 0t60 0 60 0 20 0v10H0z" fill="#fff" opacity=".35"/><path d="M30 118l26-30 26 30z" fill="#f1e6cf"/><rect x="48" y="96" width="16" height="22" fill="#e6d7b8"/></symbol>
+    <symbol id="sc-mount" viewBox="0 0 200 190"><rect width="200" height="190" fill="url(#dusk)"/><path d="M0 150L60 70l40 50 30-38 70 68v40H0z" fill="#6b7f8c"/><path d="M60 70l18 24-18 10-18-10z" fill="#fff"/><path d="M130 82l12 16-12 6-12-6z" fill="#fff"/><path d="M80 150l20-24 20 24z" fill="#4e3f33"/><rect x="95" y="138" width="10" height="12" fill="#f5c76a"/></symbol>
+    <symbol id="sc-city" viewBox="0 0 200 190"><rect width="200" height="190" fill="url(#night)"/><g fill="#2d3a5c"><rect x="10" y="90" width="34" height="100"/><rect x="52" y="60" width="28" height="130"/><rect x="88" y="100" width="40" height="90"/><rect x="136" y="50" width="24" height="140"/><rect x="166" y="110" width="30" height="80"/></g><g fill="#ffd98a"><rect x="16" y="100" width="6" height="8"/><rect x="30" y="118" width="6" height="8"/><rect x="60" y="72" width="6" height="8"/><rect x="66" y="110" width="6" height="8"/><rect x="96" y="112" width="6" height="8"/><rect x="112" y="140" width="6" height="8"/><rect x="142" y="64" width="6" height="8"/><rect x="148" y="96" width="6" height="8"/><rect x="174" y="124" width="6" height="8"/></g><circle cx="40" cy="36" r="12" fill="#fff6d6"/></symbol>
+    <symbol id="sc-field" viewBox="0 0 200 190"><rect width="200" height="190" fill="url(#field)"/><ellipse cx="100" cy="190" rx="160" ry="60" fill="#9fcf9a"/><path d="M70 130l30-30 30 30z" fill="#b85c4a"/><rect x="80" y="130" width="40" height="30" fill="#f4e9d2"/><rect x="95" y="142" width="10" height="18" fill="#6b4a3a"/><circle cx="40" cy="120" r="14" fill="#6aa96a"/><rect x="38" y="130" width="4" height="18" fill="#5a4030"/><circle cx="160" cy="112" r="18" fill="#7bb27a"/><rect x="158" y="126" width="4" height="22" fill="#5a4030"/></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="ic-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></symbol>
+    <symbol id="ic-heart" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10A4.5 4.5 0 0 1 12 8a4.5 4.5 0 0 1 7.5 2.5c0 5.4-7.5 10-7.5 10z" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="ic-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Principal">
+          <a href="../">Accueil</a>
+          <a href="../bookings/" data-keep>Mes réservations</a>
+          <a href="../account/" data-keep>Mon compte</a>
+          <a href="../en/room/" lang="en" hreflang="en" id="other-lang">English</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="listing-grid">
+        <div>
+          <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+          <div id="room"><p class="muted">…</p></div>
+        </div>
+        <aside class="auth-card stay-card">
+          <h2>Votre séjour</h2>
+          <form id="stay" novalidate="">
+            <div class="two">
+              <div class="field"><label for="checkIn">Arrivée</label><input id="checkIn" name="checkIn" type="date" required /></div>
+              <div class="field"><label for="checkOut">Départ</label><input id="checkOut" name="checkOut" type="date" required /></div>
+            </div>
+            <div class="two">
+              <div class="field"><label for="guests">Voyageurs</label><input id="guests" name="guests" type="number" min="1" value="2" required /></div>
+              <div class="field"><label for="rooms">Chambres</label><input id="rooms" name="rooms" type="number" min="1" max="3" value="1" required /></div>
+            </div>
+            <button class="submit" type="submit">Voir le prix complet</button>
+          </form>
+          <div id="price" style="margin-top:16px"></div>
+          <div id="quote" style="margin-top:16px" hidden></div>
+        </aside>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "fr-FR", "demo": "Logement d'exemple : OpenStay est en pré-lancement, les fiches réelles arriveront avec les premières annonces. Le prix et les règles ci-dessous sont ceux de l'exemple.", "demoQuote": "Le devis et la réservation ouvriront avec les premières annonces. En attendant, vous pouvez <a href=\"../signup/\">créer votre compte</a>.", "trust": {"title": "Pourquoi vous pouvez réserver en confiance", "held": "Votre paiement est conservé par le prestataire de paiement et n'est versé à l'hôte qu'au début du séjour.", "hidden": "Les coordonnées (téléphone, e-mail, IBAN) restent masquées dans la messagerie tant qu'aucun séjour n'est payé.", "verified": "Annonce vérifiée par OpenStay le {when}.", "notVerified": "Annonce pas encore vérifiée par OpenStay.", "reviewed": "{count} avis publiés après des séjours payés.", "noReviews": "Pas encore d'avis : personne n'y a encore séjourné via OpenStay.", "hostRated": "L'hôte est noté {rating} sur {count} avis, tous logements confondus.", "hostNew": "L'hôte n'a pas encore d'avis.", "trader": "Hôte professionnel déclaré : {name}, n° {number}.", "privateHost": "Hôte particulier.", "registered": "Numéro d'enregistrement de la commune : {number}.", "claim": "Un problème sur place ? Une réclamation peut être ouverte jusqu'à 14 jours après le départ, décidée par OpenStay et remboursée par le prestataire.", "never": "OpenStay ne vous demandera jamais de payer hors de la plateforme. Un hôte qui propose de payer ailleurs ou plus tôt, c'est le signe numéro un d'une arnaque : refusez et signalez l'annonce.", "report": "Signaler cette annonce", "reason": "Motif", "reasons": {"scam": "Arnaque ou fausse annonce", "inaccurate": "Annonce inexacte", "unsafe": "Logement dangereux", "offensive": "Contenu offensant", "other": "Autre"}, "details": "Précisions (facultatif)", "send": "Envoyer le signalement", "reported": "Signalement envoyé. L'équipe de modération le lit.", "demoReport": "Le signalement ouvrira avec les premières annonces ; ceci est un exemple.", "traderUnknown": "L'exploitant n'a pas encore déclaré ses informations de professionnel sur ces chambres."}, "prelaunch": "OpenStay est en pré-lancement : les fiches de logements ouvriront avec les premières annonces.", "noId": "Aucun logement n'est désigné.", "notFound": "Aucun logement n'a cet identifiant.", "network": "Impossible de joindre OpenStay. Vérifiez votre connexion et réessayez.", "working": "Un instant…", "loading": "Chargement…", "badShape": "La demande est mal formée.", "stillPending": "Toujours en cours ; réessayez dans un instant.", "guests": "voyageurs", "nights": "nuits", "perNight": "la nuit", "notPublished": "Ce logement n'est pas publié pour le moment : il ne peut pas être réservé.", "policy": {"flexible": "Annulation flexible", "moderate": "Annulation modérée", "strict": "Annulation stricte"}, "needDates": "Choisissez une date d'arrivée et une date de départ.", "badDates": "Le départ doit être après l'arrivée.", "priceTitle": "Le prix complet, {nights}", "total": "Total", "priceNote": "Prix lu à l'instant ; rien n'est retenu.", "quoteTitle": "Votre devis", "quoteValid": "Valable jusqu'au {when}.", "countdown": "Il reste {m} min {s} s.", "quoteExpired": "Ce devis a expiré ; demandez-en un nouveau.", "book": "Réserver", "bookNote": "La réservation est faite à partir de ce devis, puis le paiement vous est demandé.", "booked": "Réservation créée. Direction votre réservation.", "errors": {"CannotReportThisListing": "Vous ne pouvez pas signaler cette annonce.", "ListingAlreadyReported": "Vous avez déjà signalé cette annonce ; la modération la lit.", "InvalidListingReportReason": "Choisissez un motif.", "InvalidListingReportDetails": "Les précisions font 1 000 caractères au plus.", "NightsNotAvailable": "Ces nuits ne sont plus libres.", "NightsAlreadyBooked": "Ces nuits viennent d'être réservées par quelqu'un d'autre.", "TooManyGuests": "Le logement n'accueille pas autant de voyageurs.", "StayShorterThanListingTakes": "Le séjour est plus court que le minimum du logement.", "StayLongerThanListingTakes": "Le séjour est plus long que le maximum du logement.", "CheckInDayNotAllowed": "L'hôte n'accepte pas d'arrivée ce jour-là.", "CheckOutDayNotAllowed": "L'hôte n'accepte pas de départ ce jour-là.", "CheckInInThePast": "La date d'arrivée est passée.", "StartsTooFarAhead": "L'hôte n'ouvre pas ses réservations aussi loin.", "PromotionCodeNotAvailable": "Ce code promo n'existe pas ou n'a plus d'utilisation.", "QuoteExpired": "Le devis a expiré ; demandez-en un nouveau.", "TermsNotAccepted": "Acceptez d'abord les conditions d'OpenStay dans <a href=\"../account/\">votre compte</a>.", "HostCannotQuoteOwnListing": "Vous ne pouvez pas réserver votre propre logement.", "NotATraveller": "Votre compte n'a pas le rôle voyageur.", "ListingNotPublished": "Ce logement n'est pas publié.", "ListingNoLongerPublished": "Ce logement n'est plus publié.", "HostSuspended": "L'hôte de ce logement est suspendu.", "NightCapReached": "Ce logement a atteint le plafond de nuits autorisé par sa commune.", "InvalidDate": "Une date n'est pas valide.", "InvalidGuests": "Le nombre de voyageurs n'est pas valide.", "InvalidChildren": "Le nombre d'enfants n'est pas valide.", "MoreChildrenThanGuests": "Il y a plus d'enfants que de voyageurs.", "NoNight": "Le séjour doit faire au moins une nuit.", "TooManyHolds": "Vous avez trop de devis en cours ; attendez qu'ils expirent.", "QuoteNotTheTravellers": "Ce devis n'est pas le vôtre.", "unknown": "Refusé : {name}."}, "units": "chambres", "hotel": "Hôtel", "establishment": "L'établissement", "otherTypes": "Les autres chambres", "noUnits": "Ce type de chambre n'a pas encore de chambre ouverte à la réservation.", "tooManyPerRoom": "Une chambre accueille {n} voyageurs au plus : ajoutez une chambre.", "timesRooms": "× {n} chambres : {total}", "holdRoom": "Retenir la chambre", "holdRooms": "Retenir les {n} chambres", "holdNote": "Les chambres sont retenues pour vous le temps de décider, toutes ensemble ou aucune ; un voyageur retient trois séjours au plus à la fois.", "quotesTitle": "Vos {n} devis", "roomN": "Chambre {n}", "allRooms": "Total des chambres : {total}", "bookRooms": "Réserver les {n} chambres", "letGo": "Libérer les chambres", "released": "Les chambres sont libérées.", "partlyBooked": "{n} chambre(s) sont déjà réservées : retrouvez-les dans vos réservations."};
+    </script>
+    <script src="../examples.js"></script>
+    <script src="../api.js"></script>
+    <script src="../room.js"></script>
+    <script>
+      // The other language's page of the same room type, with the same stay.
+      document.getElementById('other-lang').href += location.search + location.hash;
+    </script>
+  </body>
+</html>
