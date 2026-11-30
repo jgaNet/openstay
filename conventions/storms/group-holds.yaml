@@ -7,7 +7,7 @@ intent: >-
   decision: every listing's nights are held, or none is and the refusal is the first listing's rule by name. The group is
   one stay towards the three a traveller may hold at a time; its holds end together, released or lapsed; each room is then
   quoted and booked as today, its booking using its own hold.
-done: false
+done: true
 hotSpots:
 - question: How many rooms, and how do they count?
   decision: >-
