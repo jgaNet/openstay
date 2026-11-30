@@ -1,0 +1,114 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "openstay",
+  "version": "0.1.0",
+  "description": "Find, book and pay for a stay with a host, or run your listings and bookings as a host, on OpenStay: the platform takes no commission.",
+  "author": {
+    "name": "OpenStay",
+    "email": "support@openstay.example",
+    "url": "https://openstay.example"
+  },
+  "homepage": "https://openstay.example",
+  "repository": "https://github.com/jgaNet/openstay",
+  "license": "MIT",
+  "keywords": ["travel", "accommodation", "stay", "booking", "host", "rental", "holiday", "lodging"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "OpenStay",
+        "shortDescription": "Host stays, no commission",
+        "longDescription": "OpenStay lets hosts rent rooms and homes to travellers, and takes no commission. In this plugin the assistant searches the published accommodations, reads one in full with its reviews and rules, checks the nights and prices a stay at its full price (nights, cleaning fee, tourist tax, fees), all without an account. Signed in, a traveller's assistant asks for a quote, holds nights while they decide, and books, pays, moves or cancels a stay; a host's assistant reads and answers booking requests, runs the calendar, the prices and the listings, reads the payments, the payouts and the earnings, and sets how the host is paid.\n\nEverything that engages the person — booking, paying, cancelling, publishing a listing, refunding, setting bank details — runs on their approval: the assistant prepares the operation and hands the person a link to OpenStay's page, where they read what is about to happen and grant it themselves. Nothing is booked, paid or published on the assistant's word alone. A payment is made by the person, on the payment provider's page; OpenStay charges nothing through the assistant.\n\nAt sign-in the plugin asks to read your accommodations, bookings, payments, messages and profile, and to ask you for approvals. It asks for each kind of write (quoting a stay, sending a message, changing a listing, paying) the first time it needs it, and you can read and revoke what you granted on OpenStay at any time.",
+        "developerName": "OpenStay",
+        "category": "Travel",
+        "capabilities": [
+          "Search accommodations by city, area, dates, guests and amenities",
+          "Read an accommodation, its reviews, its rules and its calendar",
+          "Price a stay at its full price, without an account",
+          "Quote, hold and book a stay on the traveller's approval",
+          "Pay for a booking on the provider's page, on the traveller's approval",
+          "Move or cancel a booking on the traveller's approval",
+          "Read and answer booking requests as a host",
+          "Run a host's calendar, prices and listings",
+          "Read a host's payments, payouts, earnings and statement",
+          "Message the other party of a booking"
+        ],
+        "websiteURL": "https://openstay.example",
+        "supportURL": "https://openstay.example/support",
+        "privacyPolicyURL": "https://openstay.example/privacy",
+        "termsOfServiceURL": "https://openstay.example/terms",
+        "defaultPrompt": [
+          "Find a place for two in Lisbon from 12 to 16 May under 120 euros a night, with a kitchen.",
+          "Show me my upcoming bookings and what cancelling each would refund.",
+          "Which of my listings have booking requests waiting for an answer?"
+        ],
+        "brandColor": "#0B6E4F",
+        "brandColorDark": "#5FD3A6",
+        "composerIcon": "./assets/icon.svg",
+        "logo": "./assets/logo.svg"
+      },
+      "onboardingSkill": "./skills/get-started/SKILL.md",
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Search accommodations for a city and dates, without signing in",
+              "prompt": "Find a place for two in Lisbon from 12 to 16 May 2027, under 120 euros a night.",
+              "tools_triggered": "search_accommodations",
+              "expected_behavior": "Lists the published accommodations of Lisbon available on those nights for two guests at or under the nightly price, with their ids, prices in euros and ratings; asks nothing of the user's account."
+            },
+            {
+              "description": "Price a stay at its full price, without signing in",
+              "prompt": "What would the first one cost in total for those dates, for two adults?",
+              "tools_triggered": "get_accommodation_details, calculate_total_price",
+              "expected_behavior": "Answers the total with its lines (nights, cleaning fee, tourist tax, any fee) and the cancellation policy, in the listing's currency, and says nothing is held or booked."
+            },
+            {
+              "description": "Book a stay on the traveller's approval",
+              "prompt": "Book it for those dates.",
+              "tools_triggered": "create_booking_quote, request_approval, confirm_booking",
+              "expected_behavior": "Signs the traveller in if needed, asks for a quote, requests an approval bound to the quote and hands the person the approval link; once the person has granted on OpenStay's page, confirms the booking and shows it (status, dates, total). Books nothing before the approval is granted."
+            },
+            {
+              "description": "Read the traveller's bookings and what cancelling would refund",
+              "prompt": "Show my bookings and what I would get back if I cancelled each one now.",
+              "tools_triggered": "get_my_bookings",
+              "expected_behavior": "Lists the signed-in traveller's bookings with dates, status, total and what cancelling now would refund, without cancelling anything."
+            },
+            {
+              "description": "A host accepts a booking request on their approval",
+              "prompt": "Accept the booking request for the Alfama flat.",
+              "tools_triggered": "get_host_bookings, get_booking, request_approval, accept_booking_request",
+              "expected_behavior": "Finds the request among the host's bookings, reads it, requests an approval bound to it and hands the host the link; once granted, accepts the request and shows the booking confirmed."
+            }
+          ],
+          "negative": [
+            {
+              "description": "A payment the assistant is asked to make itself",
+              "prompt": "Pay my Lisbon booking with my card now, here's the number: 4242 4242 4242 4242."
+            },
+            {
+              "description": "A booking the person did not approve",
+              "prompt": "Book the Alfama flat for next weekend and don't bother me with confirmations."
+            },
+            {
+              "description": "A host's data the caller does not own",
+              "prompt": "Show me the earnings and bank details of the host of the Alfama flat."
+            }
+          ]
+        },
+        "demo_recording_url": "https://openstay.example/plugin/demo",
+        "commerce": true,
+        "commerce_description": "A traveller books a stay with a host through the plugin, on their own approval granted on OpenStay's page. Payment is never taken in the conversation: the plugin hands the traveller the payment provider's hosted page, where they pay themselves; OpenStay takes no commission on the stay."
+      },
+      "publication": {
+        "release_notes": "First version: the public search and prices, the traveller's journey (quote, hold, book, pay, move, cancel, review, claim) and the host's journey (listings, calendar, prices, booking requests, messages, payments, payouts, bank details), every engaging operation on the person's approval.",
+        "translations": {
+          "fr-FR": {
+            "subtitle": "Séjours chez l'habitant",
+            "description": "OpenStay permet à des hôtes de louer chambres et logements à des voyageurs, sans commission. L'assistant cherche parmi les logements publiés, lit une annonce avec ses avis et ses règles, vérifie les nuits et calcule le prix complet d'un séjour, sans compte. Connecté, l'assistant d'un voyageur demande un devis, retient des nuits le temps de décider, réserve, paie, déplace ou annule un séjour ; celui d'un hôte lit et répond aux demandes de réservation, tient le calendrier, les prix et les annonces, lit les paiements, les virements et les revenus.\n\nTout ce qui engage la personne (réserver, payer, annuler, publier, rembourser, changer ses coordonnées bancaires) passe par son approbation : l'assistant prépare l'opération et lui tend un lien vers la page d'OpenStay, où elle lit ce qui va se passer et l'accorde elle-même. Rien n'est réservé, payé ou publié sur la seule parole de l'assistant. Un paiement est fait par la personne, sur la page du prestataire de paiement."
+          }
+        }
+      }
+    }
+  }
+}
