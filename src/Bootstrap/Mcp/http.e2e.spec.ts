@@ -48,6 +48,7 @@ beforeAll(async () => {
     authorizationServerDomain: 'tenant.example.auth0.com',
     mcpResource: RESOURCE,
     webOrigins: [WEB_ORIGIN],
+    openaiAppsChallenge: 'the-token-the-directory-handed-at-submission',
   });
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
@@ -170,7 +171,20 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
       status: 401,
       resource_metadata: `${app.address}/.well-known/oauth-protected-resource`,
     });
+    // The challenge a client opens its sign-in on (ADR 109): the metadata, the scopes the tool wants, a sentence.
+    expect(result._meta).toEqual({
+      'mcp/www_authenticate': [
+        `Bearer resource_metadata="${app.address}/.well-known/oauth-protected-resource", error="insufficient_scope", error_description="Sign in to OpenStay to continue", scope="booking:write"`,
+      ],
+    });
     await close();
+  });
+
+  it('serves the token a plugin directory verifies the host with, as plain text, at its well-known path (ADR 109)', async () => {
+    const response = await fetch(`${app.address}/.well-known/openai-apps-challenge`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toMatch(/^text\/plain/);
+    expect(await response.text()).toBe('the-token-the-directory-handed-at-submission');
   });
 
   it('answers a token that proves nothing with 401 at the HTTP layer, challenged, and never serves it as anonymous', async () => {
@@ -198,6 +212,10 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
       arguments: { listingId, checkIn: '2027-06-01', checkOut: '2027-06-04', guests: 2 },
     });
     expect(refusal(refused)).toMatchObject({ error: 'InsufficientScope', status: 403, scope: 'booking:write' });
+    // The step-up a client opens on the same challenge, for the scope wanted and no other (ADR 109).
+    expect((refused._meta as { 'mcp/www_authenticate': string[] })['mcp/www_authenticate'][0]).toMatch(
+      /^Bearer resource_metadata=".*", error="insufficient_scope", error_description=".*", scope="booking:write"$/,
+    );
     // A call refused for want of a scope is not noted; a public tool needs none, and that call is.
     expect((await limited.client.callTool({ name: 'get_exchange_rates', arguments: {} })).isError).toBeFalsy();
     await limited.close();

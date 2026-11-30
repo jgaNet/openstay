@@ -36,7 +36,11 @@ The application is also served to AI assistants over the Model Context Protocol,
 the API server serves the same catalogue over Streamable HTTP at `POST /mcp`, stateless, beside the API (ADR 105), for a
 remote client that holds a token of the authorization server; `GET /mcp` answers 405, and a browser page calls it from
 `WEB_ORIGINS` only. A tool exists where a fragment under [`exposure/`](exposure/README.md) declares it (ADR 101); the
-transport is [`src/Bootstrap/Mcp`](src/Bootstrap/Mcp/README.md).
+transport is [`src/Bootstrap/Mcp`](src/Bootstrap/Mcp/README.md). The catalogue is what a directory of plugins (OpenAI's,
+shared by ChatGPT and Codex) reviews and lists (ADR 109): each tool says as `_meta`, from its fragment, who may call it
+and under which scopes, the read of the account is the profile, a refusal for want of a caller or a scope carries the
+challenge the client signs in or steps up on, and the host is proved at `/.well-known/openai-apps-challenge` by the
+token `OPENAI_APPS_CHALLENGE` holds.
 
 OpenStay is an OAuth 2.1 resource server, and the authorization server is Auth0 (ADR 103): with `AUTH0_DOMAIN` (the
 tenant's domain) and `MCP_RESOURCE` (the resource's URI, the audience its tokens carry), a token the tenant signed for

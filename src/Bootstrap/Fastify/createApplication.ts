@@ -35,6 +35,7 @@ import { NoDelegatedTokens } from '@Contexts/Accounts/Infrastructure/NoDelegated
 import { ProtectedResource } from '@Bootstrap/Fastify/protectedResource';
 import { loadExposures } from '@Bootstrap/Mcp/exposure';
 import { serveMcpOverHttp } from '@Bootstrap/Mcp/http';
+import { serveOpenAiAppsChallenge } from '@Bootstrap/Fastify/openaiAppsChallenge';
 import { operations as mcpOperations } from '@Bootstrap/Mcp/operations';
 import { listingsWiring } from '@Contexts/Listings/module.local';
 import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/PostgresListingQueries';
@@ -236,6 +237,7 @@ export async function createApplication({
   managementClientSecret = process.env.AUTH0_MGMT_CLIENT_SECRET || undefined,
   providerGrants,
   approvalPageUrl = process.env.APPROVAL_PAGE_URL || undefined,
+  openaiAppsChallenge = process.env.OPENAI_APPS_CHALLENGE || undefined,
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -260,6 +262,8 @@ export async function createApplication({
   /** The authorization server's domain (`<tenant>.eu.auth0.com`), with `mcpResource` (ADR 103); none: no delegated token is accepted. */
   authorizationServerDomain?: string;
   mcpResource?: string;
+  /** The token a plugin directory verifies the MCP host with (`OPENAI_APPS_CHALLENGE`, ADR 109); none: the path answers 404. */
+  openaiAppsChallenge?: string;
   claimsNamespace?: string;
   /** The verifier of the authorization server's tokens; a test gives one that knows its tokens, instead of the one over the tenant's keys. */
   delegatedTokens?: IDelegatedTokens;
@@ -605,6 +609,7 @@ export async function createApplication({
     webOrigins,
     protectedResource,
   });
+  serveOpenAiAppsChallenge(app.fastify, openaiAppsChallenge);
 
   if (!Number.isInteger(jobsIntervalSeconds) || jobsIntervalSeconds < 1) {
     throw new Error('JOBS_INTERVAL_SECONDS is a whole number of seconds, 1 or more');

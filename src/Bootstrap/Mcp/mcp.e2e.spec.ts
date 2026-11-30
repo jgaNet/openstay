@@ -144,6 +144,41 @@ describe('the MCP channel', () => {
     await second.close();
   });
 
+  it('says of each tool, as data in its _meta, who may call it and what the fragment decided; the description is the person’s (ADR 109)', async () => {
+    const { client, close } = await mcp();
+    const tools = (await client.listTools()).tools;
+    const search = tools.find(tool => tool.name === 'search_accommodations')!;
+    expect(search._meta).toEqual({
+      securitySchemes: [{ type: 'noauth' }],
+      'openai/toolInvocation/invoking': 'Search accommodations…',
+      'openai/toolInvocation/invoked': 'Search accommodations: done',
+      'openstay/context': 'Booking',
+      'openstay/operation': 'SearchListings',
+      'openstay/risk': 'L0',
+      'openstay/approval': 'none',
+    });
+    const quote = tools.find(tool => tool.name === 'create_booking_quote')!;
+    expect(quote._meta).toMatchObject({
+      securitySchemes: [{ type: 'oauth2', scopes: ['booking:write'] }],
+      'openstay/risk': 'L2',
+    });
+    expect(tools.find(tool => tool.name === 'confirm_booking')!._meta).toMatchObject({
+      securitySchemes: [{ type: 'oauth2', scopes: ['booking:write'] }],
+      'openstay/risk': 'L3',
+      'openstay/approval': 'required',
+    });
+    // The one read of the account is the profile; no other tool is.
+    expect(tools.filter(tool => tool._meta?.['openai/profile']).map(tool => tool.name)).toEqual(['get_my_account']);
+    for (const tool of tools) {
+      expect(tool.description).toBe(exposures.find(exposure => exposure.mcp.name === tool.name)!.mcp.description);
+      expect(tool.description).not.toMatch(/\[.*risk L[0-4].*\]$/);
+      const meta = tool._meta as Record<string, string>;
+      expect(meta['openai/toolInvocation/invoking'].length).toBeLessThanOrEqual(64);
+      expect(meta['openai/toolInvocation/invoked'].length).toBeLessThanOrEqual(64);
+    }
+    await close();
+  });
+
   it('answers a search as the REST API answers it (parity), and in its stated order', async () => {
     const { client, close } = await mcp();
     const result = await client.callTool({ name: 'search_accommodations', arguments: { city } });
@@ -237,6 +272,7 @@ describe('the MCP channel', () => {
     });
     expect(result.isError).toBe(true);
     expect(refusal(result)).toMatchObject({ error: 'AuthenticationRequired', status: 401 });
+    expect(result._meta).toBeUndefined();
     const quotes = await request('GET', '/quotes/mine', undefined, hostToken);
     expect(await quotes.json()).toEqual([]);
     await close();

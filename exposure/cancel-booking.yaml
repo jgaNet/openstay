@@ -3,7 +3,7 @@ context: Booking
 mcp:
   name: cancel_booking
   description: >-
-    Cancels a confirmed booking, for the traveller who made it or the host of its listing, on the person's approval (ADR 100).
+    Cancels a confirmed booking, for the traveller who made it or the host of its listing, on the person's approval.
     Read the booking first (its cancellationNow says what cancelling now would refund the traveller for the caller, and its
     digest binds the approval), ask the person's approval with request_approval (operation "CancelBooking", intentionId the
     booking's id, its digest, an expiresAt soon — the refund depends on the day), and call with the approvalId once they granted

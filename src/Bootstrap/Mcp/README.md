@@ -19,7 +19,8 @@ the same at every start.
   so any instance serves any request and a client that disconnected asks again (the quote, the hold, the operation it
   follows by its id are in the domain). `GET` and `DELETE` answer 405: no stream is opened, no session kept. Before the
   SDK sees a request: the `Origin` is held to `WEB_ORIGINS` (403 otherwise); a token that proves nothing is a 401 with
-  `WWW-Authenticate: Bearer resource_metadata="…", error="invalid_token"`, never served as anonymous; a client the
+  `WWW-Authenticate: Bearer resource_metadata="…", error="invalid_token"`, never served as anonymous; the token a plugin directory
+  verifies the host with is served at `/.well-known/openai-apps-challenge` (`OPENAI_APPS_CHALLENGE`, ADR 109); a client the
   account revoked is the 401 `AccessRevoked` of the authentication hook (ADR 104). An anonymous request is served the
   public tools and refused the others with `AuthenticationRequired` carrying `resource_metadata`. The request's
   `x-trace-id` is the call's trace when it sends one. The body is Fastify's JSON, under its default limit (1 MB).
@@ -27,6 +28,13 @@ the same at every start.
 - **A tool is an operation.** A query runs the handler the Module lists; a command is published on the bus and
   waited for (`awaitOperation()`), and the tool answers the result read as the caller reads it (the quote itself).
   The answer is projected through the route's response schema, so a tool answers the shape REST answers.
+- **A tool says who may call it as data** (ADR 109): its `_meta` is read from its fragment — `securitySchemes` (`noauth`
+  for a tool anyone may call, `oauth2` with the scopes for a signed-in caller's), `openai/profile` on the one read of the
+  account (`profile: true` in its fragment), the short texts a client shows while it runs and once it ran, and the
+  operation, context, risk and approval under `openstay/…`. The description is the fragment's alone, in the person's
+  words; `exposure.spec.ts` refuses one that names a decision, a level or a scope. A refusal for want of a caller or a
+  scope also carries `_meta["mcp/www_authenticate"]`, the challenge (metadata URL, `insufficient_scope`, the scopes
+  wanted) a directory's client opens its sign-in or its step-up on; none over STDIO, which names no metadata.
 - **A refusal is structured**: `{ error, message, status }`, `error` the name of the rule that refused (the same name
   the operation's record carries), `status` the HTTP status the same refusal has over REST. `InvalidInput` (400) for a
   shape the input schema refuses, `AuthenticationRequired` (401) for a signed-in operation called by an anonymous

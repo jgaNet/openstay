@@ -3,7 +3,7 @@ context: Booking
 mcp:
   name: preview_date_change
   description: >-
-    Prepares the move of a confirmed booking to other dates before asking the person's approval (ADR 100), for the traveller who
+    Prepares the move of a confirmed booking to other dates before asking the person's approval, for the traveller who
     made it: the booking's id, the new checkIn and checkOut (YYYY-MM-DD). Answers the stay the booking would become — its nights,
     each at its price, its lines and total in the booking's currency, priced as the change prices it today — beside what the
     booking costs now (currentTotal) and the difference, and the digest that binds an approval to it. Refused by name as the
