@@ -202,6 +202,7 @@
         <button type="button" class="chip">A house by the sea in Brittany for 4, a week in July</button>
         <button type="button" class="chip">A chalet in the mountains from 20 to 27 February, pets welcome</button>
         <button type="button" class="chip">A room in the countryside this weekend, under €70</button>
+        <button type="button" class="chip">Two hotel rooms in Nantes for 4 adults, 3 nights</button>
       </div>
       <div class="trust">
         <span><svg aria-hidden="true"><use href="#ic-check"/></svg>No commission, for you or for the host</span>
@@ -217,6 +218,7 @@
         <button class="cat" aria-pressed="false" data-cat="field"><svg aria-hidden="true"><use href="#sc-field"/></svg>Countryside</button>
         <button class="cat" aria-pressed="false" data-cat="long">Long stays</button>
         <button class="cat" aria-pressed="false" data-cat="pets">Pets welcome</button>
+        <button class="cat" aria-pressed="false" data-cat="hotel">Hotels</button>
       </div>
     </div>
   </section>
@@ -372,7 +374,11 @@
   const eur = n => '€' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const eur0 = n => '€' + Math.round(n).toLocaleString('en-GB');
   // Example listings, marked as such on every card.
-  const listings = window.OPENSTAY_EXAMPLES.list();
+  const listings = [...window.OPENSTAY_EXAMPLES.list(), ...window.OPENSTAY_EXAMPLES.rooms()];
+  // A room type takes as many rooms as the party needs, three at most; its total is theirs.
+  const roomsOf = (l, guests) => (l.room ? Math.ceil(guests / l.cap) : 1);
+  const totalOf = (l, nights, guests) => roomsOf(l, guests) * (nights * l.p + l.clean) + nights * guests * l.tax;
+  const fits = (l, guests) => (l.room ? roomsOf(l, guests) <= Math.min(3, l.free) : l.cap >= guests);
   const cards = document.getElementById('cards');
   const sceneWord = { sea: 'by the sea', mount: 'in the mountains', city: 'in town', field: 'in the countryside' };
   const stay = { checkIn: '', checkOut: '' };
@@ -386,9 +392,19 @@
   function render(list, nights, guests) {
     cards.innerHTML = '';
     list.forEach(l => {
-      const total = nights * l.p + l.clean + nights * guests * l.tax;
+      const total = totalOf(l, nights, guests);
       const a = document.createElement('a');
       a.className = 'card';
+      if (l.room) {
+        const r = roomsOf(l, guests);
+        a.href = `room/?checkIn=${stay.checkIn}&checkOut=${stay.checkOut}&guests=${guests}&rooms=${r}#${l.id}`;
+        a.innerHTML = `<div class="cover"><svg aria-hidden="true"><use href="#sc-${l.s}"/></svg><span class="badge">Example · Hotel</span><span class="heart" aria-hidden="true"><svg><use href="#ic-heart"/></svg></span></div>
+        <div class="row"><h3>${l.t}</h3><span class="rate"><svg aria-hidden="true"><use href="#ic-star"/></svg>${l.r.toLocaleString('en-GB')} <span class="muted" style="font-weight:400">(${l.n})</span></span></div>
+        <div class="sub">${l.hotel} · ${l.c}</div>
+        <div class="price tabular"><b>${eur0(l.p)}</b> <span class="muted">a room</span><span class="total">${eur(total)} for ${nights} night${nights > 1 ? 's' : ''}, ${r} room${r > 1 ? 's' : ''}, all included</span></div>`;
+        cards.appendChild(a);
+        return;
+      }
       a.href = `listing/?checkIn=${stay.checkIn}&checkOut=${stay.checkOut}&guests=${guests}#${l.id}`;
       a.innerHTML = `<div class="cover"><svg aria-hidden="true"><use href="#sc-${l.s}"/></svg><span class="badge">Example</span><span class="heart" aria-hidden="true"><svg><use href="#ic-heart"/></svg></span></div>
         <div class="row"><h3>${l.t}</h3><span class="rate"><svg aria-hidden="true"><use href="#ic-star"/></svg>${l.r.toLocaleString('en-GB')} <span class="muted" style="font-weight:400">(${l.n})</span></span></div>
@@ -451,10 +467,14 @@
     }
     return q;
   }
+  // What the answer counts: room types when it found only hotels' rooms, homes otherwise.
+  const what = list => list.every(l => l.room) ? (list.length > 1 ? 'room types' : 'room type') : (list.length > 1 ? 'homes' : 'home');
   function answer(text) {
     const q = understand(text);
     if (window.OpenStay && window.OpenStay.api) return search(q);
-    let list = listings.filter(l => (!q.scene || l.s === q.scene) && (!q.budget || l.p <= q.budget) && (!q.pets || l.tags.includes('pets')) && l.cap >= q.guests);
+    let list = listings.filter(l => (!q.scene || l.s === q.scene) && (!q.budget || l.p <= q.budget) && (!q.pets || l.tags.includes('pets')) && fits(l, q.guests));
+    // Asked for a hotel, the room types only, whatever the scene a word of the sentence suggested.
+    if (/hotel/.test(norm(text))) list = listings.filter(l => l.room && (!q.budget || l.p <= q.budget) && fits(l, q.guests));
     if (q.city) list = list.filter(l => l.c.startsWith(q.city));
     list.sort((a, b) => b.r - a.r);
     const body = document.getElementById('answer-body');
@@ -468,15 +488,15 @@
     setStay(q.checkIn, q.checkOut, q.nights);
     setTimeout(() => {
       render(list, q.nights, q.guests);
-      document.getElementById('results-title').textContent = list.length ? `${list.length} home${list.length > 1 ? 's' : ''} ${where}, ${span}` : 'Nothing matches, for now';
+      document.getElementById('results-title').textContent = list.length ? `${list.length} ${what(list)} ${where}, ${span}` : 'Nothing matches, for now';
       document.getElementById('results-sub').textContent = `For ${guests}${q.budget ? ', under ' + eur0(q.budget) + ' a night' : ''}${q.pets ? ', pets welcome' : ''}. Total with cleaning and tourist tax included.`;
       if (!list.length) {
         body.innerHTML = `<p>I have nothing ${where} on these terms. I can widen the budget or look at nearby dates. <span class="demo">Demo on examples</span></p>`;
         return;
       }
-      const best = list[0]; const total = q.nights * best.p + best.clean + q.nights * q.guests * best.tax;
-      body.innerHTML = `<p>${list.length} home${list.length > 1 ? 's are' : ' is'} free ${where}, ${span}, for ${guests}${q.budget ? ' under ' + eur0(q.budget) + ' a night' : ''}. <span class="demo">Demo on examples</span></p>
-        <p>Best rated: <b>${best.t}</b> (${best.c}), ${best.r.toLocaleString('en-GB')} over ${best.n} reviews. <b>Total: ${eur(total)}</b> for ${q.nights} night${q.nights > 1 ? 's' : ''}, cleaning and tourist tax included, commission €0. I can prepare the quote whenever you like: it will hold this price for thirty minutes.</p>`;
+      const best = list[0]; const total = totalOf(best, q.nights, q.guests);
+      body.innerHTML = `<p>${list.length} ${what(list)} ${list.length > 1 ? 'are' : 'is'} free ${where}, ${span}, for ${guests}${q.budget ? ' under ' + eur0(q.budget) + ' a night' : ''}. <span class="demo">Demo on examples</span></p>
+        <p>Best rated: <b>${best.room ? best.t + ', ' + best.hotel : best.t}</b> (${best.c}), ${best.r.toLocaleString('en-GB')} over ${best.n} reviews. <b>Total: ${eur(total)}</b> for ${q.nights} night${q.nights > 1 ? 's' : ''}, cleaning and tourist tax included, commission €0. I can prepare the quote whenever you like: it will hold this price for thirty minutes.</p>`;
     }, 700);
   }
 

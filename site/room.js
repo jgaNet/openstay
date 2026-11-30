@@ -117,7 +117,8 @@
     `<table class="ledger-table tabular"><tbody>${(p.lines || []).map(l => `<tr class="${l.for === 'platform' ? 'zero' : ''}"><td>${esc(l.label)}</td><td>${money(l.amount, cur)}</td></tr>`).join('')}<tr class="total"><td>${T.total}</td><td>${money(p.total, cur)}</td></tr></tbody></table>`;
 
   async function price() {
-    hide();
+    // On the examples, the notice that this is one stays.
+    if (!S.demo) hide();
     stay = null;
     quoteBox.hidden = true;
     const units = (type && type.unitIds) || [];
