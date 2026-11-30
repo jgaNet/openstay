@@ -310,6 +310,85 @@ describe('the MCP channel', () => {
     await close();
   });
 
+  it('serves the hotels: a host opens and fills an establishment, a traveller searches it and is allotted rooms, as REST answers', async () => {
+    const host = await account(`mcp-hotel-${Date.now()}@example.com`, ['host']);
+    await command(
+      'PUT',
+      '/hosts/me/trader',
+      { legalName: 'Hotel Mcp Lda', registrationNumber: 'PT 1', address: 'Rua 1' },
+      host.token,
+    );
+    const organisationId = (await command('POST', '/organisations', { name: 'Hotel Mcp' }, host.token)).result!.id;
+    const hotelCity = `Mcphotel-${Date.now()}`;
+    const asHost = await mcp({ auth: { subjectId: host.id, role: 'USER' } });
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const result = await asHost.client.callTool({ name, arguments: args });
+      expect(result.isError).toBeFalsy();
+      return structured(result);
+    };
+    const { id: establishmentId } = (await call('open_establishment', {
+      organisationId,
+      name: 'Hotel Mcp',
+      description: '',
+      address: 'Rua 1',
+      city: hotelCity,
+      country: 'PT',
+    })) as { id: string };
+    await command('POST', `/establishments/${establishmentId}/publish`, undefined, host.token);
+    const { id: roomTypeId } = (await call('add_room_type', {
+      establishmentId,
+      name: 'Double',
+      description: 'Two guests',
+      capacity: 2,
+      nightlyPrice: 9000,
+    })) as { id: string };
+    const { unitIds } = (await call('add_units', { establishmentId, roomTypeId, count: 2 })) as { unitIds: string[] };
+    expect(unitIds).toHaveLength(2);
+    expect(await call('set_room_type_price', { establishmentId, roomTypeId, nightlyPrice: 9500 })).toEqual({
+      id: roomTypeId,
+    });
+    expect(
+      await call('block_units', { establishmentId, roomTypeId, count: 1, from: '2027-04-01', to: '2027-04-02' }),
+    ).toEqual({ unitIds: [unitIds[0]], from: '2027-04-01', to: '2027-04-02' });
+    await asHost.close();
+
+    const anonymous = await mcp();
+    const search = await anonymous.client.callTool({
+      name: 'search_room_types',
+      arguments: { city: hotelCity, from: '2027-04-01', to: '2027-04-02', guests: '2' },
+    });
+    const rest = await request(
+      'GET',
+      `/room-types?city=${encodeURIComponent(hotelCity)}&from=2027-04-01&to=2027-04-02&guests=2`,
+    );
+    expect(structured(search)).toEqual({ items: await rest.json() });
+    expect((structured(search).items as { freeUnits: number }[])[0].freeUnits).toBe(1);
+    const type = await anonymous.client.callTool({ name: 'get_room_type', arguments: { establishmentId, roomTypeId } });
+    expect(structured(type)).toEqual(
+      await (await request('GET', `/establishments/${establishmentId}/room-types/${roomTypeId}`)).json(),
+    );
+    const refused = await anonymous.client.callTool({
+      name: 'allot_rooms',
+      arguments: { roomTypeId, rooms: 1, from: '2027-04-01', to: '2027-04-02', guests: 1 },
+    });
+    expect(refusal(refused)).toMatchObject({ error: 'AuthenticationRequired', status: 401 });
+    await anonymous.close();
+
+    const traveller = await account(`mcp-hotel-traveller-${Date.now()}@example.com`, ['traveller']);
+    const asTraveller = await mcp({ auth: { subjectId: traveller.id, role: 'USER' } });
+    const allotted = await asTraveller.client.callTool({
+      name: 'allot_rooms',
+      arguments: { roomTypeId, rooms: 1, from: '2027-04-01', to: '2027-04-02', guests: 2 },
+    });
+    expect(structured(allotted)).toMatchObject({ unitIds: [unitIds[1]] });
+    const full = await asTraveller.client.callTool({
+      name: 'allot_rooms',
+      arguments: { roomTypeId, rooms: 2, from: '2027-04-01', to: '2027-04-02', guests: 2 },
+    });
+    expect(refusal(full)).toMatchObject({ error: 'NotEnoughFreeUnits' });
+    await asTraveller.close();
+  });
+
   it('offers the prompt that sequences the tools and decides nothing', async () => {
     const { client, close } = await mcp();
     expect((await client.listPrompts()).prompts.map(prompt => prompt.name)).toEqual(['find_best_value_accommodation']);

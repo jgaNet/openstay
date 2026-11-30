@@ -128,3 +128,12 @@ export class ListingPhotosReorderedEvent extends DomainEvent<{ listingId: string
  * and a reaction of Listings removes the object `key` from the store, after this fact is durable.
  */
 export class ListingPhotoRemovedEvent extends DomainEvent<{ listingId: string; photoId: string; key: string }> {}
+
+/**
+ * A listing was kept out of the search on its own: it became a unit of a room type, searched in its place (ADR 109). Nothing else of
+ * the listing changed.
+ */
+export class ListingUnlistedEvent extends DomainEvent<{ listingId: string }> {}
+
+/** A listing is searched on its own again: it is a unit of no room type any more (ADR 109). */
+export class ListingRelistedEvent extends DomainEvent<{ listingId: string }> {}

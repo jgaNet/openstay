@@ -99,6 +99,12 @@ import { ratesRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes/rate
 import { PricingExchangeRates } from '@Contexts/Booking/Infrastructure/PricingExchangeRates';
 import { messagingWiring } from '@Contexts/Messaging/module.local';
 import { hotelsWiring } from '@Contexts/Hotels/module.local';
+import { AccountsEstablishmentActors } from '@Contexts/Hotels/Infrastructure/AccountsEstablishmentActors';
+import { ListingsUnitListings } from '@Contexts/Hotels/Infrastructure/ListingsUnitListings';
+import { BookingUnitNights } from '@Contexts/Hotels/Infrastructure/BookingUnitNights';
+import { hotelRoutes } from '@Contexts/Hotels/Presentation/API/REST/Routes/hotels.routes';
+import { CalendarNightsOfListings } from '@Contexts/Booking/Infrastructure/CalendarNightsOfListings';
+import { PostgresListingCalendars } from '@Contexts/Booking/Infrastructure/PostgresListingCalendars';
 import { ListingsHosts as MessagingListingsHosts } from '@Contexts/Messaging/Infrastructure/ListingsHosts';
 import { PaidBookings as MessagingPaidBookings } from '@Contexts/Messaging/Infrastructure/PaidBookings';
 import { BookingsOfTravellers as MessagingBookingsOfTravellers } from '@Contexts/Messaging/Infrastructure/BookingsOfTravellers';
@@ -359,8 +365,16 @@ export async function createApplication({
     : new NoPaymentProvider();
   // Messaging asks Listings who hosts a listing and who acts for it, and Booking which bookings a traveller has of it, over their
   // read models (ADR 54).
-  // Hotels, declared before its first feature (ADR 109): its module is empty until the storm gives it its commands.
-  const hotels = hotelsWiring();
+  // Hotels (ADR 109, the hotels storm) asks Accounts who owns, manages or views an organisation and whether its owner declared its
+  // trader information, Listings what a unit's listing is, and Booking what each night of a unit is, each through a port it owns,
+  // answered over their read models.
+  const hotels = hotelsWiring(
+    database,
+    new AccountsEstablishmentActors(accounts.organisationQueries, accounts.accountQueries),
+    new ListingsUnitListings(listings.listingQueries),
+    new BookingUnitNights(new CalendarNightsOfListings(new PostgresListingCalendars(database))),
+    clock,
+  );
   const messaging = messagingWiring(
     database,
     new MessagingListingsHosts(listings.listingQueries, accounts.organisationQueries),
@@ -547,6 +561,7 @@ export async function createApplication({
     .registerRoutes('/', regulationsRoutes, { regulationsModule: regulations.module })
     .registerRoutes('/', feePassThroughRoutes, { regulationsModule: regulations.module })
     .registerRoutes('/', reviewRoutes, { reviewsModule: reviews })
+    .registerRoutes('/', hotelRoutes, { hotelsModule: hotels.module })
     .registerRoutes('/', claimRoutes, { supportModule: support })
     .registerRoutes('/', ticketRoutes, { supportModule: support })
     .registerRoutes('/', donationRoutes, { sustainabilityModule: sustainability })

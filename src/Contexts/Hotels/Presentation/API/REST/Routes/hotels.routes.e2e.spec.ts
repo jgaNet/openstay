@@ -1,0 +1,766 @@
+import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { createApplication } from '@Bootstrap/Fastify/createApplication';
+
+/**
+ * Hotels over HTTP (ADR 109, the hotels storm), against a real PostgreSQL: an organisation that declared its trader information opens
+ * an establishment, adds room types and their units — ordinary listings, kept out of the search on their own — prices and blocks them by
+ * the type, and a traveller searches the types, is allotted free units and quotes and holds each as any listing. Each relationship the
+ * feature crosses is held here by name: the thing made upstream through the API, found downstream by the id that very request answered.
+ */
+const ADMIN = 'hotels-admin@example.com';
+let app: FastifyApplication;
+let api: string;
+beforeAll(async () => {
+  app = await createApplication({ adminEmails: ADMIN });
+  await app.start(0);
+  api = `${app.address}/${app.apiPrefix}`;
+});
+afterAll(() => app.stop());
+
+type Settled = { status: string; result?: Record<string, unknown>; error?: string };
+
+const request = (method: string, path: string, body?: unknown, token?: string) =>
+  fetch(`${api}${path}`, {
+    method,
+    headers: {
+      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+const read = async <T>(path: string, token?: string): Promise<{ status: number; body: T }> => {
+  const response = await request('GET', path, undefined, token);
+  return { status: response.status, body: (await response.json()) as T };
+};
+
+async function settled(operationId: string, token?: string): Promise<Settled> {
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const record = (await (
+      await fetch(`${api}/operations/${operationId}`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
+    ).json()) as Settled;
+    if (record.status && record.status !== 'PENDING' && record.status !== 'SENT') return record;
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  throw new Error('The operation never ended');
+}
+
+async function command(method: string, path: string, body: unknown, token: string): Promise<Settled> {
+  const accepted = await request(method, path, body, token);
+  expect(accepted.status).toBe(202);
+  return settled(((await accepted.json()) as { operationId: string }).operationId, token);
+}
+
+let accounts = 0;
+async function account(roles: string[], email = `hotels-${++accounts}-${Date.now()}@example.com`): Promise<string> {
+  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  await settled(((await accepted.json()) as { operationId: string }).operationId);
+  const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
+  return ((await login.json()) as { token: string }).token;
+}
+
+/** A host who declared its trader information, and an organisation it owns. */
+async function trader(): Promise<{ token: string; organisationId: string }> {
+  const token = await account(['host']);
+  const declared = await command(
+    'PUT',
+    '/hosts/me/trader',
+    { legalName: 'Hotel Azul Lda', registrationNumber: 'PT 509 000 000', address: 'Rua Azul 1, Porto' },
+    token,
+  );
+  expect(declared.status).toBe('SUCCESS');
+  const organisationId = (await command('POST', '/organisations', { name: 'Hotel Azul' }, token)).result!.id as string;
+  return { token, organisationId };
+}
+
+/** A member of the organisation, brought in by its owner with `role` (manager or viewer). */
+async function member(owner: string, organisationId: string, role: 'manager' | 'viewer'): Promise<string> {
+  const email = `hotels-member-${++accounts}-${Date.now()}@example.com`;
+  const token = await account(['host'], email);
+  expect((await command('POST', `/organisations/${organisationId}/members`, { email, role }, owner)).status).toBe(
+    'SUCCESS',
+  );
+  return token;
+}
+
+let cities = 0;
+const city = () => `Hotelton ${++cities} ${Date.now()}`;
+const day = (inDays: number) => new Date(Date.now() + inDays * 86_400_000).toISOString().slice(0, 10);
+
+const establishmentBody = (organisationId: string, where: string) => ({
+  organisationId,
+  name: 'Hotel Azul',
+  description: 'A hotel by the river',
+  address: 'Rua Azul 1',
+  city: where,
+  country: 'PT',
+  currency: 'EUR',
+  receptionHours: { from: '07:00', to: '23:00' },
+});
+
+/** A published establishment in `where`, with one room type of `capacity` at `nightlyPrice`, and `units` units. */
+async function hotel(
+  owner: { token: string; organisationId: string },
+  where = city(),
+  { units = 3, capacity = 2, nightlyPrice = 9000, publish = true } = {},
+): Promise<{ establishmentId: string; roomTypeId: string; unitIds: string[]; city: string }> {
+  const opened = await command('POST', '/establishments', establishmentBody(owner.organisationId, where), owner.token);
+  expect(opened.status).toBe('SUCCESS');
+  const establishmentId = opened.result!.id as string;
+  if (publish) {
+    expect((await command('POST', `/establishments/${establishmentId}/publish`, undefined, owner.token)).status).toBe(
+      'SUCCESS',
+    );
+  }
+  const added = await command(
+    'POST',
+    `/establishments/${establishmentId}/room-types`,
+    { name: 'Double room, river view', description: 'Two guests, a river view', capacity, nightlyPrice },
+    owner.token,
+  );
+  expect(added.status).toBe('SUCCESS');
+  const roomTypeId = added.result!.id as string;
+  const unitIds = units === 0 ? [] : await addUnits(owner.token, establishmentId, roomTypeId, units);
+  return { establishmentId, roomTypeId, unitIds, city: where };
+}
+
+async function addUnits(token: string, establishmentId: string, roomTypeId: string, count: number): Promise<string[]> {
+  const added = await command(
+    'POST',
+    `/establishments/${establishmentId}/room-types/${roomTypeId}/units`,
+    { count },
+    token,
+  );
+  expect(added.status).toBe('SUCCESS');
+  return added.result!.unitIds as string[];
+}
+
+/** A host's listing in `where`, drafted, moved into the organisation when one is given, and published: its id. */
+async function listing(token: string, where: string, organisationId?: string): Promise<string> {
+  const drafted = await command(
+    'POST',
+    '/listings',
+    { title: 'A flat', city: where, capacity: 2, nightlyPrice: 12000, cleaningFee: 0, cancellationPolicy: 'flexible' },
+    token,
+  );
+  const id = drafted.result!.id as string;
+  if (organisationId) await command('POST', `/listings/${id}/move-to-organisation`, { organisationId }, token);
+  expect((await command('POST', `/listings/${id}/publish`, undefined, token)).status).toBe('SUCCESS');
+  return id;
+}
+
+type SearchedType = { id: string; freeUnits: number } & Record<string, unknown>;
+const searchTypes = (where: string, from: string, to: string, guests?: number) =>
+  read<SearchedType[]>(
+    `/room-types?city=${encodeURIComponent(where)}&from=${from}&to=${to}${guests ? `&guests=${guests}` : ''}`,
+  );
+const searchHomes = async (where: string) =>
+  (await read<{ id: string }[]>(`/listings?city=${encodeURIComponent(where)}`)).body.map(each => each.id);
+type Night = { date: string; units: number; free: number; booked: number; blocked: number };
+const occupancy = (token: string, h: { establishmentId: string; roomTypeId: string }, from: string, to: string) =>
+  read<Night[]>(
+    `/establishments/${h.establishmentId}/room-types/${h.roomTypeId}/occupancy?from=${from}&to=${to}`,
+    token,
+  );
+
+describe('Hotels: establishments and room types', () => {
+  it('opens, describes and publishes an establishment, and answers it with its room types and their units', async () => {
+    const owner = await trader();
+    const where = city();
+    const opened = await command(
+      'POST',
+      '/establishments',
+      establishmentBody(owner.organisationId, where),
+      owner.token,
+    );
+    expect(opened.status).toBe('SUCCESS');
+    const id = opened.result!.id as string;
+
+    // A draft is not read by anyone but the organisation.
+    expect((await read(`/establishments/${id}`)).status).toBe(404);
+    expect((await read(`/establishments/${id}`, owner.token)).body).toMatchObject({ id, status: 'draft' });
+
+    const described = await command(
+      'PUT',
+      `/establishments/${id}`,
+      { name: 'Hotel Azul & Spa', description: 'By the river', address: 'Rua Azul 2', receptionHours: null },
+      owner.token,
+    );
+    expect(described).toMatchObject({ status: 'SUCCESS', result: { id } });
+    expect((await command('POST', `/establishments/${id}/publish`, undefined, owner.token)).status).toBe('SUCCESS');
+    const type = await command(
+      'POST',
+      `/establishments/${id}/room-types`,
+      { name: 'Single room', description: 'One guest', capacity: 1, nightlyPrice: 6000 },
+      owner.token,
+    );
+    await addUnits(owner.token, id, type.result!.id as string, 2);
+
+    const { status, body } = await read(`/establishments/${id}`);
+    expect(status).toBe(200);
+    expect(body).toEqual({
+      id,
+      organisationId: owner.organisationId,
+      name: 'Hotel Azul & Spa',
+      description: 'By the river',
+      address: 'Rua Azul 2',
+      receptionHours: null,
+      city: where,
+      country: 'PT',
+      currency: 'EUR',
+      status: 'published',
+      roomTypes: [
+        {
+          id: type.result!.id,
+          name: 'Single room',
+          description: 'One guest',
+          capacity: 1,
+          nightlyPrice: 6000,
+          currency: 'EUR',
+          units: 2,
+        },
+      ],
+    });
+  });
+
+  it('refuses by name a value the domain does not allow, and a body of the wrong shape with a 400', async () => {
+    const owner = await trader();
+    const where = city();
+    const refused = async (body: Record<string, unknown>) =>
+      (
+        await command(
+          'POST',
+          '/establishments',
+          { ...establishmentBody(owner.organisationId, where), ...body },
+          owner.token,
+        )
+      ).error;
+    expect(await refused({ name: ' ' })).toBe('InvalidEstablishmentName');
+    expect(await refused({ country: 'portugal' })).toBe('InvalidEstablishmentCountry');
+    expect(await refused({ currency: 'USD' })).toBe('InvalidCurrency');
+    expect(await refused({ receptionHours: { from: '23:00', to: '07:00' } })).toBe('InvalidReceptionHours');
+    expect(await refused({ organisationId: 'no-such-organisation' })).toBe('NotFound');
+    expect((await request('POST', '/establishments', { name: 'x' }, owner.token)).status).toBe(400);
+    expect((await request('POST', '/establishments', establishmentBody(owner.organisationId, where))).status).toBe(401);
+
+    const h = await hotel(owner, where, { units: 0 });
+    const path = `/establishments/${h.establishmentId}/room-types`;
+    const type = (body: Record<string, unknown>) =>
+      command('POST', path, { name: 'Room', description: '', capacity: 2, nightlyPrice: 9000, ...body }, owner.token);
+    expect((await type({ capacity: 17 })).error).toBe('InvalidRoomTypeCapacity');
+    expect((await type({ nightlyPrice: 99 })).error).toBe('InvalidRoomTypePrice');
+    expect((await type({ name: '' })).error).toBe('InvalidRoomTypeName');
+    expect((await request('POST', path, { name: 'Room', capacity: 'two' }, owner.token)).status).toBe(400);
+    const units = `/establishments/${h.establishmentId}/room-types/${h.roomTypeId}/units`;
+    expect((await command('POST', units, { count: 0 }, owner.token)).error).toBe('InvalidUnitCount');
+    expect((await command('POST', units, { count: 51 }, owner.token)).error).toBe('InvalidUnitCount');
+    expect(
+      (await command('POST', `/establishments/${h.establishmentId}/room-types/nope/units`, { count: 1 }, owner.token))
+        .error,
+    ).toBe('NotFound');
+  });
+
+  it('describes a room type and answers it publicly with the listing ids of its units', async () => {
+    const owner = await trader();
+    const h = await hotel(owner, city(), { units: 2 });
+    const path = `/establishments/${h.establishmentId}/room-types/${h.roomTypeId}`;
+    expect(
+      (await command('PUT', path, { name: 'Twin room', description: 'Two beds', capacity: 2 }, owner.token)).status,
+    ).toBe('SUCCESS');
+
+    const { status, body } = await read(path);
+    expect(status).toBe(200);
+    expect(body).toEqual({
+      id: h.roomTypeId,
+      establishmentId: h.establishmentId,
+      establishmentName: 'Hotel Azul',
+      city: h.city,
+      country: 'PT',
+      name: 'Twin room',
+      description: 'Two beds',
+      capacity: 2,
+      nightlyPrice: 9000,
+      currency: 'EUR',
+      unitIds: h.unitIds,
+    });
+    expect((await read(`/establishments/${h.establishmentId}/room-types/no-such-type`)).status).toBe(404);
+  });
+});
+
+describe('Accounts → Hotels', () => {
+  it('opens an establishment only for an organisation whose owner declared its trader information, and its owner and managers change it', async () => {
+    const host = await account(['host']);
+    const organisationId = (await command('POST', '/organisations', { name: 'No trader' }, host)).result!.id as string;
+    const refused = await command('POST', '/establishments', establishmentBody(organisationId, city()), host);
+    expect(refused).toMatchObject({ status: 'ERROR', error: 'TraderInformationRequired' });
+
+    const owner = await trader();
+    const manager = await member(owner.token, owner.organisationId, 'manager');
+    const viewer = await member(owner.token, owner.organisationId, 'viewer');
+    const stranger = await account(['host']);
+
+    // A manager opens one for the organisation; the establishment is found by the id that very request answered.
+    const opened = await command('POST', '/establishments', establishmentBody(owner.organisationId, city()), manager);
+    expect(opened.status).toBe('SUCCESS');
+    const id = opened.result!.id as string;
+    expect((await read(`/establishments/${id}`, viewer)).body).toMatchObject({
+      id,
+      organisationId: owner.organisationId,
+    });
+    expect((await read(`/establishments/${id}`, stranger)).status).toBe(404);
+
+    const mine = await read<{ id: string; roomTypes: unknown[] }[]>('/establishments/mine', viewer);
+    expect(mine.status).toBe(200);
+    expect(mine.body.map(each => each.id)).toContain(id);
+    expect((await read<unknown[]>('/establishments/mine', stranger)).body).toEqual([]);
+    expect((await read('/establishments/mine')).status).toBe(401);
+
+    const describe = { name: 'Renamed', description: '', address: 'Rua 3' };
+    expect((await command('PUT', `/establishments/${id}`, describe, viewer)).error).toBe('NotAnEstablishmentManager');
+    expect((await command('PUT', `/establishments/${id}`, describe, stranger)).error).toBe('NotAnEstablishmentManager');
+    expect((await command('PUT', `/establishments/${id}`, describe, owner.token)).status).toBe('SUCCESS');
+    expect(
+      (await command('POST', '/establishments', establishmentBody(owner.organisationId, city()), stranger)).error,
+    ).toBe('NotAnEstablishmentManager');
+  });
+});
+
+describe('Hotels → Listings', () => {
+  it('drafts and publishes each unit as a listing on the id AddUnits answered, kept out of the search until it is detached', async () => {
+    const owner = await trader();
+    const where = city();
+    const home = await listing(owner.token, where);
+    const h = await hotel(owner, where, { units: 2 });
+    expect(h.unitIds).toHaveLength(2);
+
+    for (const unitId of h.unitIds) {
+      const unit = await read<Record<string, unknown>>(`/listings/${unitId}`);
+      expect(unit.status).toBe(200);
+      expect(unit.body).toMatchObject({
+        id: unitId,
+        title: 'Double room, river view',
+        description: 'Two guests, a river view',
+        city: where,
+        country: 'PT',
+        capacity: 2,
+        nightlyPrice: 9000,
+        currency: 'EUR',
+        status: 'published',
+        organisationId: owner.organisationId,
+      });
+    }
+    // The home is searched; the units never are, on their own.
+    expect(await searchHomes(where)).toEqual([home]);
+
+    const detached = await command(
+      'POST',
+      `/establishments/${h.establishmentId}/room-types/${h.roomTypeId}/units/${h.unitIds[0]}/detach`,
+      undefined,
+      owner.token,
+    );
+    expect(detached).toMatchObject({ status: 'SUCCESS', result: { unitId: h.unitIds[0] } });
+    expect((await searchHomes(where)).sort()).toEqual([home, h.unitIds[0]].sort());
+    expect(
+      (await read<{ unitIds: string[] }>(`/establishments/${h.establishmentId}/room-types/${h.roomTypeId}`)).body
+        .unitIds,
+    ).toEqual([h.unitIds[1]]);
+  });
+
+  it('keeps a listing the organisation attached as a unit out of the search', async () => {
+    const owner = await trader();
+    const where = city();
+    const h = await hotel(owner, where, { units: 0 });
+    const flat = await listing(owner.token, where, owner.organisationId);
+    expect(await searchHomes(where)).toEqual([flat]);
+
+    const attached = await command(
+      'POST',
+      `/establishments/${h.establishmentId}/room-types/${h.roomTypeId}/units/attach`,
+      { listingId: flat },
+      owner.token,
+    );
+    expect(attached).toMatchObject({ status: 'SUCCESS', result: { unitId: flat } });
+    expect(await searchHomes(where)).toEqual([]);
+    expect((await read(`/listings/${flat}`)).status).toBe(200);
+  });
+});
+
+describe('Listings → Hotels', () => {
+  it('attaches the listing Listings answered by its id, and refuses one of another organisation or already a unit by name', async () => {
+    const owner = await trader();
+    const other = await trader();
+    const where = city();
+    const h = await hotel(owner, where, { units: 0 });
+    const attach = (listingId: string, token = owner.token) =>
+      command(
+        'POST',
+        `/establishments/${h.establishmentId}/room-types/${h.roomTypeId}/units/attach`,
+        { listingId },
+        token,
+      );
+
+    const ours = await listing(owner.token, where, owner.organisationId);
+    const theirs = await listing(other.token, where, other.organisationId);
+    const loose = await listing(owner.token, where);
+    expect((await attach(theirs)).error).toBe('ListingNotInOrganisation');
+    expect((await attach(loose)).error).toBe('ListingNotInOrganisation');
+    expect((await attach('no-such-listing')).error).toBe('NotFound');
+    expect((await attach(ours)).status).toBe('SUCCESS');
+    expect((await attach(ours)).error).toBe('ListingAlreadyAUnit');
+    expect(
+      (await read<{ unitIds: string[] }>(`/establishments/${h.establishmentId}/room-types/${h.roomTypeId}`)).body
+        .unitIds,
+    ).toEqual([ours]);
+    expect(
+      (
+        await command(
+          'POST',
+          `/establishments/${h.establishmentId}/room-types/${h.roomTypeId}/units/${theirs}/detach`,
+          undefined,
+          owner.token,
+        )
+      ).error,
+    ).toBe('NotAUnitOfTheType');
+  });
+});
+
+describe('Accounts → Listings', () => {
+  it('puts each unit listing in the organisation Accounts answered, hosted by its owner, so that its managers act on it', async () => {
+    const owner = await trader();
+    const manager = await member(owner.token, owner.organisationId, 'manager');
+    const h = await hotel(owner, city(), { units: 1 });
+    const unit = await read<{ organisationId: string; hostId: string }>(`/listings/${h.unitIds[0]}`);
+    expect(unit.body.organisationId).toBe(owner.organisationId);
+    // A manager of the organisation changes the unit listing as the host would.
+    expect(
+      (await command('PUT', `/listings/${h.unitIds[0]}/stay-limits`, { minNights: 1, maxNights: 30 }, manager)).status,
+    ).toBe('SUCCESS');
+  });
+});
+
+describe('Hotels → Pricing', () => {
+  it('prices each unit at the type’s price, found by the unit id AddUnits answered', async () => {
+    const owner = await trader();
+    const h = await hotel(owner, city(), { units: 2, nightlyPrice: 9000 });
+    const priced = await command(
+      'PUT',
+      `/establishments/${h.establishmentId}/room-types/${h.roomTypeId}/price`,
+      { nightlyPrice: 11000 },
+      owner.token,
+    );
+    expect(priced).toMatchObject({ status: 'SUCCESS', result: { id: h.roomTypeId } });
+
+    const [from, to] = [day(10), day(13)];
+    for (const unitId of h.unitIds) {
+      const prices = await read<{ date: string; nightlyPrice: number }[]>(
+        `/listings/${unitId}/prices?from=${from}&to=${to}`,
+        owner.token,
+      );
+      expect(prices.body.map(each => each.nightlyPrice)).toEqual([11000, 11000, 11000]);
+    }
+    expect(
+      (await read<{ nightlyPrice: number }>(`/establishments/${h.establishmentId}/room-types/${h.roomTypeId}`)).body
+        .nightlyPrice,
+    ).toBe(11000);
+    expect(
+      (
+        await command(
+          'PUT',
+          `/establishments/${h.establishmentId}/room-types/${h.roomTypeId}/price`,
+          { nightlyPrice: 50 },
+          owner.token,
+        )
+      ).error,
+    ).toBe('InvalidRoomTypePrice');
+  });
+});
+
+describe('Listings → Pricing', () => {
+  it('quotes a unit, the listing Listings made, at the type’s price', async () => {
+    const owner = await trader();
+    const traveller = await account(['traveller']);
+    const h = await hotel(owner, city(), { units: 1, nightlyPrice: 9000 });
+    await command(
+      'PUT',
+      `/establishments/${h.establishmentId}/room-types/${h.roomTypeId}/price`,
+      { nightlyPrice: 10500 },
+      owner.token,
+    );
+    const quoted = await command(
+      'POST',
+      '/quotes',
+      { listingId: h.unitIds[0], checkIn: day(20), checkOut: day(22), guests: 2 },
+      traveller,
+    );
+    expect(quoted.status).toBe('SUCCESS');
+    const quote = await read<{ nightlyPrices: { price: number }[]; total: number }>(
+      `/quotes/${quoted.result!.id}`,
+      traveller,
+    );
+    expect(quote.body.nightlyPrices.map(each => each.price)).toEqual([10500, 10500]);
+  });
+});
+
+describe('Accounts → Pricing', () => {
+  it('lets a manager of the organisation Accounts answered set the type’s price, which each unit’s prices then answer', async () => {
+    const owner = await trader();
+    const manager = await member(owner.token, owner.organisationId, 'manager');
+    const h = await hotel(owner, city(), { units: 1, publish: false });
+    await command(
+      'PUT',
+      `/establishments/${h.establishmentId}/room-types/${h.roomTypeId}/price`,
+      { nightlyPrice: 12500 },
+      manager,
+    );
+    const path = `/listings/${h.unitIds[0]}/prices?from=${day(5)}&to=${day(6)}`;
+    expect((await read<{ nightlyPrice: number }[]>(path, manager)).body).toEqual([
+      { date: day(5), nightlyPrice: 12500 },
+    ]);
+  });
+});
+
+describe('Hotels → Booking', () => {
+  it('blocks the calendars of the units BlockUnits chose, found by the unit ids it answered', async () => {
+    const owner = await trader();
+    const h = await hotel(owner, city(), { units: 3 });
+    const [from, to] = [day(30), day(32)];
+    const blocked = await command(
+      'POST',
+      `/establishments/${h.establishmentId}/room-types/${h.roomTypeId}/block`,
+      { count: 2, from, to },
+      owner.token,
+    );
+    expect(blocked).toMatchObject({ status: 'SUCCESS', result: { unitIds: h.unitIds.slice(0, 2), from, to } });
+
+    for (const unitId of h.unitIds.slice(0, 2)) {
+      const calendar = await read<{ date: string; available: boolean }[]>(
+        `/listings/${unitId}/calendar?from=${from}&to=${to}`,
+      );
+      expect(calendar.body.map(each => each.available)).toEqual([false, false]);
+    }
+    expect((await occupancy(owner.token, h, from, to)).body).toEqual([
+      { date: from, units: 3, free: 1, booked: 0, blocked: 2 },
+      { date: day(31), units: 3, free: 1, booked: 0, blocked: 2 },
+    ]);
+    // The third unit is the only one free: a second block of two is refused by name.
+    const again = await command(
+      'POST',
+      `/establishments/${h.establishmentId}/room-types/${h.roomTypeId}/block`,
+      { count: 2, from, to },
+      owner.token,
+    );
+    expect(again.error).toBe('NotEnoughFreeUnits');
+    expect(
+      (
+        await command(
+          'POST',
+          `/establishments/${h.establishmentId}/room-types/${h.roomTypeId}/block`,
+          { count: 1, from: to, to: from },
+          owner.token,
+        )
+      ).error,
+    ).toBe('InvalidNights');
+  });
+});
+
+describe('Listings → Booking', () => {
+  it('never finds a unit listing in the homes’ search, but its type in the room types’ search, until the units are blocked', async () => {
+    const owner = await trader();
+    const where = city();
+    const h = await hotel(owner, where, { units: 1 });
+    const [from, to] = [day(40), day(42)];
+    expect(await searchHomes(where)).toEqual([]);
+    expect((await searchTypes(where, from, to)).body.map(each => [each.id, each.freeUnits])).toEqual([
+      [h.roomTypeId, 1],
+    ]);
+
+    await command(
+      'POST',
+      `/establishments/${h.establishmentId}/room-types/${h.roomTypeId}/block`,
+      { count: 1, from, to },
+      owner.token,
+    );
+    expect((await searchTypes(where, from, to)).body).toEqual([]);
+    expect((await searchTypes(where, to, day(44))).body.map(each => each.id)).toEqual([h.roomTypeId]);
+  });
+});
+
+describe('Booking → Hotels', () => {
+  it('reads a unit held through Booking as booked, and allots only the units its calendar gives', async () => {
+    const owner = await trader();
+    const holder = await account(['traveller']);
+    const h = await hotel(owner, city(), { units: 2 });
+    const [from, to] = [day(50), day(52)];
+
+    const held = await command(
+      'POST',
+      '/holds',
+      { listingId: h.unitIds[0], checkIn: from, checkOut: to, guests: 2 },
+      holder,
+    );
+    expect(held.status).toBe('SUCCESS');
+    expect((await occupancy(owner.token, h, from, to)).body[0]).toEqual({
+      date: from,
+      units: 2,
+      free: 1,
+      booked: 1,
+      blocked: 0,
+    });
+
+    const traveller = await account(['traveller']);
+    const allotted = await command(
+      'POST',
+      `/room-types/${h.roomTypeId}/allotments`,
+      { rooms: 1, from, to, guests: 2 },
+      traveller,
+    );
+    expect(allotted).toMatchObject({ status: 'SUCCESS', result: { unitIds: [h.unitIds[1]] } });
+    const two = await command(
+      'POST',
+      `/room-types/${h.roomTypeId}/allotments`,
+      { rooms: 2, from, to, guests: 2 },
+      traveller,
+    );
+    expect(two.error).toBe('NotEnoughFreeUnits');
+  });
+
+  it('allots the last unit to two travellers, and Booking refuses the second hold by name', async () => {
+    const owner = await trader();
+    const h = await hotel(owner, city(), { units: 1 });
+    const [from, to] = [day(60), day(63)];
+    const first = await account(['traveller']);
+    const second = await account(['traveller']);
+    const allot = (token: string) =>
+      command('POST', `/room-types/${h.roomTypeId}/allotments`, { rooms: 1, from, to, guests: 1 }, token);
+    const [a, b] = [await allot(first), await allot(second)];
+    expect(a.result!.unitIds).toEqual(h.unitIds);
+    expect(b.result!.unitIds).toEqual(h.unitIds);
+
+    const hold = (token: string) =>
+      command('POST', '/holds', { listingId: h.unitIds[0], checkIn: from, checkOut: to, guests: 1 }, token);
+    expect((await hold(first)).status).toBe('SUCCESS');
+    expect((await hold(second)).error).toBe('NightNotBookable');
+  });
+});
+
+describe('Regulations → Listings', () => {
+  it('leaves a unit a draft, out of every search, when its city requires a registration number', async () => {
+    const admin = await account(['traveller'], ADMIN);
+    const owner = await trader();
+    const where = city();
+    const rule = await request(
+      'PUT',
+      `/admin/cities/${encodeURIComponent(where)}/registration`,
+      { required: true, pattern: 'AL\\d+' },
+      admin,
+    );
+    expect(rule.status).toBe(200);
+
+    const h = await hotel(owner, where, { units: 1 });
+    const unit = await read<{ status: string }>(`/listings/${h.unitIds[0]}`, owner.token);
+    expect(unit.body.status).toBe('draft');
+    const [from, to] = [day(15), day(16)];
+    expect((await searchTypes(where, from, to)).body).toEqual([]);
+    expect(await searchHomes(where)).toEqual([]);
+
+    // The host gives the unit its number and publishes it through the listing's own routes: the type is searched.
+    await command('PUT', `/listings/${h.unitIds[0]}/registration-number`, { number: 'AL123' }, owner.token);
+    expect((await command('POST', `/listings/${h.unitIds[0]}/publish`, undefined, owner.token)).status).toBe('SUCCESS');
+    expect((await searchTypes(where, from, to)).body.map(each => each.id)).toEqual([h.roomTypeId]);
+    expect(await searchHomes(where)).toEqual([]);
+  });
+});
+
+describe('Hotels: the search of room types and the allotments', () => {
+  it('answers the published types of a city with a free unit, their capacity enough, in the stated shape', async () => {
+    const owner = await trader();
+    const where = city();
+    const h = await hotel(owner, where, { units: 2, capacity: 2, nightlyPrice: 9000 });
+    await hotel(owner, where, { units: 1, publish: false });
+    const [from, to] = [day(70), day(72)];
+
+    const found = await searchTypes(where.toUpperCase(), from, to, 2);
+    expect(found.status).toBe(200);
+    expect(found.body).toEqual([
+      {
+        id: h.roomTypeId,
+        establishmentId: h.establishmentId,
+        establishmentName: 'Hotel Azul',
+        city: where,
+        country: 'PT',
+        name: 'Double room, river view',
+        description: 'Two guests, a river view',
+        capacity: 2,
+        nightlyPrice: 9000,
+        currency: 'EUR',
+        freeUnits: 2,
+        coverPhotoUrl: null,
+      },
+    ]);
+    expect((await searchTypes(where, from, to, 3)).body).toEqual([]);
+    const refused = await read<{ error: string }>(`/room-types?city=&from=${from}&to=${to}`);
+    expect(refused).toEqual({ status: 400, body: expect.objectContaining({ error: 'InvalidRoomTypeSearch' }) });
+    expect((await read<{ error: string }>(`/room-types?city=x&from=${to}&to=${from}`)).body.error).toBe(
+      'InvalidNights',
+    );
+  });
+
+  it('allots rooms to a signed-in traveller, who alone reads the allotment, and refuses what makes no sense by name', async () => {
+    const owner = await trader();
+    const traveller = await account(['traveller']);
+    const other = await account(['traveller']);
+    const h = await hotel(owner, city(), { units: 3, capacity: 2 });
+    const [from, to] = [day(80), day(83)];
+    const path = `/room-types/${h.roomTypeId}/allotments`;
+    expect((await request('POST', path, { rooms: 1, from, to, guests: 1 })).status).toBe(401);
+    expect((await request('POST', path, { rooms: 'two', from, to, guests: 1 }, traveller)).status).toBe(400);
+
+    const allotted = await command('POST', path, { rooms: 2, from, to, guests: 3 }, traveller);
+    expect(allotted.status).toBe('SUCCESS');
+    const id = allotted.result!.id as string;
+    expect(allotted.result).toEqual({ id, unitIds: h.unitIds.slice(0, 2) });
+
+    const { status, body } = await read(`/allotments/${id}`, traveller);
+    expect(status).toBe(200);
+    expect(body).toEqual({
+      id,
+      roomTypeId: h.roomTypeId,
+      establishmentId: h.establishmentId,
+      unitIds: h.unitIds.slice(0, 2),
+      from,
+      to,
+      guests: 3,
+      allottedAt: expect.any(String),
+    });
+    expect((await read(`/allotments/${id}`, other)).status).toBe(404);
+    expect((await read(`/allotments/${id}`)).status).toBe(401);
+
+    const refused = async (body: Record<string, unknown>) =>
+      (await command('POST', path, { rooms: 1, from, to, guests: 1, ...body }, traveller)).error;
+    expect(await refused({ rooms: 0 })).toBe('InvalidRoomCount');
+    expect(await refused({ rooms: 2, guests: 5 })).toBe('TooManyGuests');
+    expect(await refused({ rooms: 2, guests: 1 })).toBe('InvalidGuests');
+    expect(await refused({ from: day(-3), to: day(-1) })).toBe('StayInThePast');
+    expect(await refused({ rooms: 4, guests: 4 })).toBe('NotEnoughFreeUnits');
+    expect(
+      (await command('POST', '/room-types/no-such-type/allotments', { rooms: 1, from, to, guests: 1 }, traveller))
+        .error,
+    ).toBe('NotFound');
+  });
+
+  it('answers the occupancy to the organisation only, night by night', async () => {
+    const owner = await trader();
+    const viewer = await member(owner.token, owner.organisationId, 'viewer');
+    const stranger = await account(['host']);
+    const h = await hotel(owner, city(), { units: 2 });
+    const [from, to] = [day(90), day(91)];
+    expect((await occupancy(viewer, h, from, to)).body).toEqual([
+      { date: from, units: 2, free: 2, booked: 0, blocked: 0 },
+    ]);
+    expect((await occupancy(stranger, h, from, to)).status).toBe(403);
+    expect(
+      (await read(`/establishments/${h.establishmentId}/room-types/${h.roomTypeId}/occupancy?from=${from}&to=${to}`))
+        .status,
+    ).toBe(401);
+  });
+});

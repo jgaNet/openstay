@@ -12,7 +12,7 @@ intent: >-
   traveller searches room types by city and dates, reads a type and its establishment, is allotted the free units a stay
   needs — one or several — and quotes and books each as any listing, the quotes held together under the allotment. The
   host side reads its establishments and each type's occupancy.
-done: false
+done: true
 hotSpots:
 - question: How are a type's units made?
   decision: >-

@@ -76,3 +76,13 @@ export interface CalendarConflictView {
   from: string;
   to: string;
 }
+
+/**
+ * The nights of a listing as its calendar says them at an instant, for another context that asks (the hotels storm): `free` while a
+ * traveller may take the night, `booked` while a booking or a hold takes it, `blocked` while its host or an outside calendar keeps it.
+ */
+export interface ListingNightStates {
+  listingId: string;
+  /** In the order the nights were asked. */
+  nights: { date: string; state: 'free' | 'booked' | 'blocked' }[];
+}

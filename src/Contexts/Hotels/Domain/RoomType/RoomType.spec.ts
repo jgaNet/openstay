@@ -1,0 +1,194 @@
+import { Id } from '@Architecture/Domain';
+
+import { EstablishmentActor } from '@Contexts/Hotels/Domain/Actor';
+import { NightState, Nights } from '@Contexts/Hotels/Domain/Nights';
+
+import { CandidateListing, EstablishmentTerms, RoomType, UNITS_MAX } from './RoomType';
+import {
+  RoomTypeAddedEvent,
+  RoomTypeDescribedEvent,
+  RoomTypePriceSetEvent,
+  UnitAttachedEvent,
+  UnitDetachedEvent,
+  UnitsAddedEvent,
+  UnitsBlockedEvent,
+} from './RoomTypeEvents';
+import { checkNightlyPrice, checkRoomType, checkUnitCount } from './RoomTypeRules';
+
+const AT = new Date('2026-11-30T10:00:00.000Z');
+const ESTABLISHMENT: EstablishmentTerms = {
+  id: 'est-1',
+  organisationId: 'org-1',
+  hostId: 'owner-1',
+  city: 'Porto',
+  country: 'PT',
+  currency: 'EUR',
+};
+const as = (permission: EstablishmentActor['permission']): EstablishmentActor => ({ id: new Id('acc-1'), permission });
+const DETAILS = { name: 'Double room', description: 'River view', capacity: 2 };
+const typeOf = (error: unknown) => (error as { type?: string }).type;
+const NIGHTS = Nights.create({ from: '2027-03-01', to: '2027-03-03' }).data as Nights;
+
+function added(units = 0): RoomType {
+  const roomType = RoomType.addType({
+    establishment: ESTABLISHMENT,
+    by: as('owner'),
+    details: DETAILS,
+    nightlyPrice: 9000,
+    at: AT,
+  }).data as RoomType;
+  if (units > 0) roomType.addUnits(as('owner'), units, AT);
+  roomType.pullDomainEvents();
+  return roomType;
+}
+
+describe('RoomType (the hotels storm)', () => {
+  it('is added by the owner or a manager, with the establishment’s place and no unit, and records it', () => {
+    const result = RoomType.addType({
+      establishment: ESTABLISHMENT,
+      by: as('manager'),
+      details: DETAILS,
+      nightlyPrice: 9000,
+      at: AT,
+    });
+    const roomType = result.data as RoomType;
+    expect(roomType.toSnapshot()).toMatchObject({
+      establishmentId: 'est-1',
+      organisationId: 'org-1',
+      hostId: 'owner-1',
+      unitIds: [],
+      currency: 'EUR',
+    });
+    expect(roomType.pullDomainEvents()).toEqual([
+      RoomTypeAddedEvent.set({
+        roomTypeId: roomType._id.value,
+        establishmentId: 'est-1',
+        by: 'acc-1',
+        at: AT.toISOString(),
+      }),
+    ]);
+    const refused = RoomType.addType({
+      establishment: ESTABLISHMENT,
+      by: as('viewer'),
+      details: DETAILS,
+      nightlyPrice: 9000,
+      at: AT,
+    });
+    expect(typeOf(refused.error)).toBe('NotAnEstablishmentManager');
+  });
+
+  it('adds units in a batch, each with an id born here, announced with the type’s text and the establishment’s place', () => {
+    const roomType = added();
+    const result = roomType.addUnits(as('manager'), 3, AT);
+    const unitIds = result.data as string[];
+    expect(unitIds).toHaveLength(3);
+    expect(new Set(unitIds).size).toBe(3);
+    expect(roomType.unitIds).toEqual(unitIds);
+    expect(roomType.pullDomainEvents()).toEqual([
+      UnitsAddedEvent.set({
+        roomTypeId: roomType._id.value,
+        establishmentId: 'est-1',
+        organisationId: 'org-1',
+        hostId: 'owner-1',
+        addedBy: 'acc-1',
+        unitIds,
+        title: 'Double room',
+        description: 'River view',
+        capacity: 2,
+        nightlyPrice: 9000,
+        currency: 'EUR',
+        city: 'Porto',
+        country: 'PT',
+        at: AT.toISOString(),
+      }),
+    ]);
+    expect(typeOf(roomType.addUnits(as('viewer'), 1, AT).error)).toBe('NotAnEstablishmentManager');
+    expect(typeOf(roomType.addUnits(as('owner'), UNITS_MAX - 2, AT).error)).toBe('TooManyUnits');
+  });
+
+  it('is described and priced by the owner or a manager; the price names the units it prices', () => {
+    const roomType = added(2);
+    expect(typeOf(roomType.setPrice(as('viewer'), 10000, AT).error)).toBe('NotAnEstablishmentManager');
+    expect(typeOf(roomType.describeType(as(null), DETAILS, AT).error)).toBe('NotAnEstablishmentManager');
+    expect(roomType.describeType(as('owner'), { ...DETAILS, name: 'Twin' }, AT).isSuccess()).toBe(true);
+    expect(roomType.setPrice(as('owner'), 10000, AT).isSuccess()).toBe(true);
+    const id = roomType._id.value;
+    expect(roomType.pullDomainEvents()).toEqual([
+      RoomTypeDescribedEvent.set({ roomTypeId: id, by: 'acc-1', at: AT.toISOString() }),
+      RoomTypePriceSetEvent.set({
+        roomTypeId: id,
+        unitIds: roomType.unitIds,
+        nightlyPrice: 10000,
+        currency: 'EUR',
+        at: AT.toISOString(),
+      }),
+    ]);
+    expect(roomType.toSnapshot()).toMatchObject({ name: 'Twin', nightlyPrice: 10000 });
+  });
+
+  it('attaches a listing of its organisation once, and detaches one of its units', () => {
+    const roomType = added();
+    const listing: CandidateListing = { id: 'listing-1', organisationId: 'org-1', archived: false };
+    const attach = (raw = listing, already = false) => roomType.attachUnit(as('owner'), raw, already, AT);
+    expect(typeOf(attach({ ...listing, organisationId: 'org-2' }).error)).toBe('ListingNotInOrganisation');
+    expect(typeOf(attach({ ...listing, organisationId: null }).error)).toBe('ListingNotInOrganisation');
+    expect(typeOf(attach({ ...listing, archived: true }).error)).toBe('ListingArchived');
+    expect(typeOf(attach(listing, true).error)).toBe('ListingAlreadyAUnit');
+    expect(typeOf(roomType.attachUnit(as('viewer'), listing, false, AT).error)).toBe('NotAnEstablishmentManager');
+    expect(attach().data).toBe('listing-1');
+    expect(typeOf(attach().error)).toBe('ListingAlreadyAUnit');
+    expect(typeOf(roomType.detachUnit(as('owner'), 'listing-2', AT).error)).toBe('NotAUnitOfTheType');
+    expect(roomType.detachUnit(as('manager'), 'listing-1', AT).data).toBe('listing-1');
+    expect(roomType.unitIds).toEqual([]);
+    const id = roomType._id.value;
+    expect(roomType.pullDomainEvents()).toEqual([
+      UnitAttachedEvent.set({ roomTypeId: id, listingId: 'listing-1', by: 'acc-1', at: AT.toISOString() }),
+      UnitDetachedEvent.set({ roomTypeId: id, listingId: 'listing-1', by: 'acc-1', at: AT.toISOString() }),
+    ]);
+  });
+
+  it('blocks the first units free on every night, in its order, and refuses by name when fewer are free', () => {
+    const roomType = added(3);
+    const [a, b, c] = roomType.unitIds;
+    const states = new Map<string, NightState[]>([
+      [a, ['free', 'booked']],
+      [b, ['free', 'free']],
+      [c, ['free', 'free']],
+    ]);
+    expect(typeOf(roomType.blockUnits(as('owner'), 3, NIGHTS, states, AT).error)).toBe('NotEnoughFreeUnits');
+    expect(typeOf(roomType.blockUnits(as('viewer'), 1, NIGHTS, states, AT).error)).toBe('NotAnEstablishmentManager');
+    expect(roomType.blockUnits(as('owner'), 2, NIGHTS, states, AT).data).toEqual([b, c]);
+    expect(roomType.pullDomainEvents()).toEqual([
+      UnitsBlockedEvent.set({
+        roomTypeId: roomType._id.value,
+        unitIds: [b, c],
+        from: '2027-03-01',
+        to: '2027-03-03',
+        by: 'acc-1',
+        at: AT.toISOString(),
+      }),
+    ]);
+  });
+
+  it('is rebuilt from its snapshot, records nothing, and throws on a corrupted one', () => {
+    const roomType = added(2);
+    const again = RoomType.fromSnapshot({ ...roomType.toSnapshot(), version: 4 });
+    expect(again.toSnapshot()).toEqual({ ...roomType.toSnapshot(), version: 4 });
+    expect(again.pullDomainEvents()).toEqual([]);
+    const [unit] = roomType.unitIds;
+    expect(() => RoomType.fromSnapshot({ ...roomType.toSnapshot(), unitIds: [unit, unit] })).toThrow();
+  });
+
+  it('holds its values to their rules, each refused by name', () => {
+    expect(typeOf(checkRoomType({ ...DETAILS, name: ' ' }).error)).toBe('InvalidRoomTypeName');
+    expect(typeOf(checkRoomType({ ...DETAILS, description: 'x'.repeat(5001) }).error)).toBe(
+      'InvalidRoomTypeDescription',
+    );
+    expect(typeOf(checkRoomType({ ...DETAILS, capacity: 0 }).error)).toBe('InvalidRoomTypeCapacity');
+    expect(typeOf(checkRoomType({ ...DETAILS, capacity: 1.5 }).error)).toBe('InvalidRoomTypeCapacity');
+    expect(typeOf(checkNightlyPrice(99).error)).toBe('InvalidRoomTypePrice');
+    expect(checkNightlyPrice(100).data).toBe(100);
+    expect(typeOf(checkUnitCount(51).error)).toBe('InvalidUnitCount');
+    expect(checkUnitCount(50).data).toBe(50);
+  });
+});

@@ -1,0 +1,17 @@
+operation: OpenEstablishment
+context: Hotels
+mcp:
+  name: open_establishment
+  description: >-
+    Opens a hotel or a guest house, a draft, for an organisation whose owner declared its trader information: its name,
+    description, address, city, country (ISO code), currency (the euro when left out) and reception hours. The owner or
+    a manager of the organisation may; it answers the establishment's id. Refused by name: TraderInformationRequired,
+    NotAnEstablishmentManager, and the value a rule refuses.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

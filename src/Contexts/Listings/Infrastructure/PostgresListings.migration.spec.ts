@@ -40,6 +40,15 @@ describe('PostgresListings migration', () => {
     // The second open of the same database: the migration changes nothing it already changed.
     await database.migrate();
     expect((await new PostgresListingQueries(database).findView('old-listing'))?.touristTax).toBe(0);
+    // A listing made before the units of a room type (ADR 109) is searched on its own, as it always was.
+    expect((await new PostgresListings(database).findById('old-listing'))?.unlisted).toBe(false);
+    const searched = await new PostgresListingQueries(database).findPublished({ city: 'Lisbon', area: null }, 1, {
+      currency: null,
+      maxNightlyPrice: null,
+      amenities: [],
+      petsAllowed: false,
+    });
+    expect(searched.map(each => each.id)).toEqual(['old-listing']);
     await database.close();
   });
 });

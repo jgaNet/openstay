@@ -13,9 +13,13 @@ describe('the exposure fragments', () => {
     expect(exposures.length).toBeGreaterThan(0);
   });
 
-  it('are the catalogue of phase 1 and the host’s photos: public reads, the quote and the photos at L2, nothing engaging', () => {
+  it('are the catalogue of phase 1, the host’s photos and the hotels: public reads, the commands at L2, nothing engaging', () => {
     expect(exposures.map(exposure => exposure.mcp.name).sort()).toEqual([
       'add_listing_photo',
+      'add_room_type',
+      'add_units',
+      'allot_rooms',
+      'block_units',
       'calculate_total_price',
       'check_availability',
       'create_booking_quote',
@@ -24,9 +28,13 @@ describe('the exposure fragments', () => {
       'get_exchange_rates',
       'get_host_rating',
       'get_platform_fees',
+      'get_room_type',
+      'open_establishment',
       'remove_listing_photo',
       'reorder_listing_photos',
       'search_accommodations',
+      'search_room_types',
+      'set_room_type_price',
     ]);
     for (const name of ['add_listing_photo', 'reorder_listing_photos', 'remove_listing_photo']) {
       expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
@@ -36,6 +44,27 @@ describe('the exposure fragments', () => {
         execution: { idempotent: false },
       });
     }
+    // The hotels (the hotels storm): the traveller's public reads, and the commands of the host and the traveller at L2.
+    for (const name of ['search_room_types', 'get_room_type']) {
+      expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
+        context: 'Hotels',
+        mcp: { read_only: true, risk: 'L0' },
+        security: { caller: 'anyone', scopes: [] },
+      });
+    }
+    for (const name of ['open_establishment', 'add_room_type', 'add_units', 'set_room_type_price', 'block_units']) {
+      expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
+        context: 'Hotels',
+        mcp: { read_only: false, risk: 'L2', approval: 'none' },
+        security: { caller: 'signed-in', scopes: ['accommodation:write'] },
+        execution: { idempotent: false },
+      });
+    }
+    expect(exposures.find(exposure => exposure.mcp.name === 'allot_rooms')).toMatchObject({
+      context: 'Hotels',
+      mcp: { read_only: false, risk: 'L2' },
+      security: { caller: 'signed-in', scopes: ['booking:write'] },
+    });
     expect(exposures.filter(exposure => exposure.mcp.risk === 'L3' || exposure.mcp.risk === 'L4')).toEqual([]);
   });
 

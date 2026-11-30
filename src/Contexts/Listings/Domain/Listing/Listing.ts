@@ -51,6 +51,8 @@ import {
   ListingDescribedEvent,
   ListingDraftedEvent,
   ListingTranslatedEvent,
+  ListingRelistedEvent,
+  ListingUnlistedEvent,
   ListingLocatedEvent,
   ListingMovedToOrganisationEvent,
   ListingPublishedEvent,
@@ -144,6 +146,11 @@ export interface ListingSnapshot {
   translations: { language: string; title: string; description: string }[];
   /** The currency every amount of the listing is in, ISO 4217; `EUR` until its host sets another (ADR 86). */
   currency: string;
+  /**
+   * Whether the listing is kept out of the search on its own: a unit of a room type is (ADR 109); `false` for every other listing, and
+   * for every listing made before units.
+   */
+  unlisted: boolean;
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -179,6 +186,7 @@ export class Listing extends AggregateRoot {
   #text: string;
   #translations: ListingTranslation[];
   #currency: Currency;
+  #unlisted = false;
 
   private constructor(
     id: Id,
@@ -239,20 +247,26 @@ export class Listing extends AggregateRoot {
     this.#location = location;
   }
 
-  /** A new listing is a draft. It records that a host drafted it. */
+  /**
+   * A new listing is a draft. It records that a host drafted it. Its id is born here, unless the listing is taken up from a thing another
+   * context made and announced with its id — a unit of a room type (ADR 109): then it is built on that id, never on a new one
+   * (DOMAIN-IDENTITY).
+   */
   static create({
+    id,
     hostId,
     description,
     country = Country.unset(),
     currency = Currency.default(),
   }: {
+    id?: Id;
     hostId: Id;
     description: ListingDescription;
     country?: Country;
     currency?: Currency;
   }): Listing {
     const listing = new Listing(
-      Id.generate(),
+      id ?? Id.generate(),
       hostId,
       description,
       ListingStatus.DRAFT,
@@ -387,7 +401,7 @@ export class Listing extends AggregateRoot {
       throw new Error(`Listing ${snapshot.id} holds a photo twice`);
     }
 
-    return new Listing(
+    const listing = new Listing(
       new Id(snapshot.id),
       new Id(snapshot.hostId),
       description.data,
@@ -420,6 +434,9 @@ export class Listing extends AggregateRoot {
       photos,
       snapshot.version,
     );
+    if (typeof snapshot.unlisted !== 'boolean') throw new Error(`Listing ${snapshot.id} holds an unknown search state`);
+    listing.#unlisted = snapshot.unlisted;
+    return listing;
   }
 
   get hostId(): Id {
@@ -1052,6 +1069,31 @@ export class Listing extends AggregateRoot {
     return Result.ok();
   }
 
+  /** Whether the listing is kept out of the search on its own, as a unit of a room type is (ADR 109). */
+  get unlisted(): boolean {
+    return this.#unlisted;
+  }
+
+  /**
+   * The listing is kept out of the search on its own: it became a unit of a room type, which is searched in its place (ADR 109). Nothing
+   * else of it changes — its state, its calendar, its price and its booking stay a listing's. A listing already out of the search
+   * changes nothing and records nothing.
+   */
+  unlist(): boolean {
+    if (this.#unlisted) return false;
+    this.#unlisted = true;
+    this.record(ListingUnlistedEvent.set({ listingId: this._id.value }));
+    return true;
+  }
+
+  /** The listing is searched on its own again: it is a unit of no room type any more. One searched already records nothing. */
+  relist(): boolean {
+    if (!this.#unlisted) return false;
+    this.#unlisted = false;
+    this.record(ListingRelistedEvent.set({ listingId: this._id.value }));
+    return true;
+  }
+
   toSnapshot(): ListingSnapshot {
     const { title, city, capacity, nightlyPrice, cleaningFee, cancellationPolicy } = this.#description.value;
     return {
@@ -1099,6 +1141,7 @@ export class Listing extends AggregateRoot {
         description: each.description,
       })),
       currency: this.#currency.code,
+      unlisted: this.#unlisted,
       version: this.version,
     };
   }

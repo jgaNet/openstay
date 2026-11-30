@@ -1,0 +1,85 @@
+import { IntegrationEvent } from '@Architecture/Domain/EventTypes';
+
+/**
+ * Units were added to a room type in a batch, as Hotels says it to Listings (ADR 109, the hotels storm). Each unit is an ordinary listing
+ * born here: `unitIds` are the ids Hotels generated, one per unit, the ids the host was answered, and Listings drafts each listing on its
+ * id, never on one of its own (DOMAIN-IDENTITY). `title`, `description`, `capacity` and `nightlyPrice` (in the minor unit of `currency`)
+ * are the type's when the units were added; `city`, `country` (ISO 3166-1 alpha-2) and `currency` (ISO 4217) are the establishment's;
+ * `hostId` is the owner of the establishment's organisation `organisationId`, the account every unit listing is hosted by, and `addedBy`
+ * the account that asked. `at` is when they were added, in ISO 8601. Delivery is at least once: a unit already drafted is drafted once.
+ */
+export interface UnitsAddedPayload {
+  roomTypeId: string;
+  establishmentId: string;
+  organisationId: string;
+  hostId: string;
+  addedBy: string;
+  unitIds: string[];
+  title: string;
+  description: string;
+  capacity: number;
+  nightlyPrice: number;
+  currency: string;
+  city: string;
+  country: string;
+  at: string;
+}
+
+export class UnitsAddedIntegrationEvent extends IntegrationEvent<UnitsAddedPayload> {}
+
+/**
+ * A listing the organisation already had was attached to a room type as one of its units (ADR 109): `listingId` is the listing's own id,
+ * the thing announced, and Listings keeps it out of its search from then on. `at` is when, in ISO 8601. Delivery is at least once: a
+ * listing already out of the search stays out and nothing is recorded again.
+ */
+export interface UnitAttachedPayload {
+  roomTypeId: string;
+  listingId: string;
+  at: string;
+}
+
+export class UnitAttachedIntegrationEvent extends IntegrationEvent<UnitAttachedPayload> {}
+
+/**
+ * A unit was detached from its room type (ADR 109): `listingId` is the listing's id, and Listings searches it on its own again. `at` is
+ * when, in ISO 8601. Delivery is at least once: a listing already searched stays so and nothing is recorded again.
+ */
+export interface UnitDetachedPayload {
+  roomTypeId: string;
+  listingId: string;
+  at: string;
+}
+
+export class UnitDetachedIntegrationEvent extends IntegrationEvent<UnitDetachedPayload> {}
+
+/**
+ * The nightly price of a room type was set, as Hotels says it to Pricing (the hotels storm): `unitIds` are the listings of its units when
+ * it was set, `nightlyPrice` is the price of a night of any of them in the minor unit of `currency`. Pricing prices each unit's nights as a
+ * host would through SetNightlyPrices. `at` is when it was set, in ISO 8601. Delivery is at least once: the same prices set again change
+ * nothing.
+ */
+export interface RoomTypePriceSetPayload {
+  roomTypeId: string;
+  unitIds: string[];
+  nightlyPrice: number;
+  currency: string;
+  at: string;
+}
+
+export class RoomTypePriceSetIntegrationEvent extends IntegrationEvent<RoomTypePriceSetPayload> {}
+
+/**
+ * A few units of a room type were blocked for some nights, as Hotels says it to Booking (the hotels storm): `unitIds` are the listings
+ * Hotels chose, each free on every night when it chose them, and the nights run from `from` up to the night before `to` (YYYY-MM-DD).
+ * Booking blocks each calendar as a host would through BlockNights. `at` is when, in ISO 8601. Delivery is at least once: nights already
+ * blocked stay blocked and nothing is recorded again.
+ */
+export interface UnitsBlockedPayload {
+  roomTypeId: string;
+  unitIds: string[];
+  from: string;
+  to: string;
+  at: string;
+}
+
+export class UnitsBlockedIntegrationEvent extends IntegrationEvent<UnitsBlockedPayload> {}

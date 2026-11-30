@@ -1,0 +1,18 @@
+operation: AllotRooms
+context: Hotels
+mcp:
+  name: allot_rooms
+  description: >-
+    Names, for a signed-in traveller, the units of a room type free on every night of a stay: the number of rooms, the
+    nights (from and to, YYYY-MM-DD) and the whole party (at least one guest per room, no more than the rooms take). It
+    holds nothing: quote and hold each unit named as any accommodation, keep them together under the allotment's id,
+    and release them all if one is refused. Refused by name: NotEnoughFreeUnits, TooManyGuests, InvalidGuests,
+    InvalidRoomCount, StayInThePast, InvalidNights.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

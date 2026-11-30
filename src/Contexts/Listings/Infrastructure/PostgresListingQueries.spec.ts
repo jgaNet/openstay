@@ -294,3 +294,29 @@ describe('PostgresListingQueries.findPublished by an area', () => {
     expect((await queries.findView(unplaced))?.location).toBeNull();
   });
 });
+
+describe('PostgresListingQueries.findPublished and the units of a room type (ADR 109)', () => {
+  it('never finds a listing kept out of the search on its own, and finds it again once it is searched again', async () => {
+    const host = Id.generate();
+    const home = await save(host, { at: new Date('2027-01-01T10:00:00Z') });
+    const unitId = await save(host, { at: new Date('2027-01-02T10:00:00Z') });
+    const unit = (await listings.findById(unitId)) as Listing;
+    unit.unlist();
+    await listings.save(unit);
+
+    expect((await queries.findPublished({ city: 'Lisbon', area: null }, 1, NO_FILTERS)).map(each => each.id)).toEqual([
+      home,
+    ]);
+    // Read by its id, the unit is a listing like any other: published, bookable, with its own calendar.
+    expect((await queries.findView(unitId))?.status).toBe('published');
+
+    const again = (await listings.findById(unitId)) as Listing;
+    expect(again.unlisted).toBe(true);
+    again.relist();
+    await listings.save(again);
+    expect((await queries.findPublished({ city: 'Lisbon', area: null }, 1, NO_FILTERS)).map(each => each.id)).toEqual([
+      home,
+      unitId,
+    ]);
+  });
+});

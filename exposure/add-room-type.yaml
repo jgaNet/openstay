@@ -1,0 +1,16 @@
+operation: AddRoomType
+context: Hotels
+mcp:
+  name: add_room_type
+  description: >-
+    Adds a room type to one of the organisation's establishments: its name (each unit's title), description, capacity
+    (1 to 16) and nightly price in the currency's minor unit (100 or more). It has no unit until add_units gives it
+    some; it answers the type's id. The owner or a manager of the organisation may.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

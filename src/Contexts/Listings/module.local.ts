@@ -100,13 +100,21 @@ import { RemoveListingPhotoCommandHandler } from '@Contexts/Listings/Application
 import { ListingPhotoRemovedHandler } from '@Contexts/Listings/Application/Events/ListingPhotoRemovedHandler';
 import { IListingPhotoFiles } from '@Contexts/Listings/Application/Ports/IListingPhotoFiles';
 import { IPhotoFetcher } from '@Contexts/Listings/Application/Ports/IPhotoFetcher';
+import { UnitsAddedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/UnitsAddedIntegrationEventHandler';
+import { UnitAttachedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/UnitAttachedIntegrationEventHandler';
+import { UnitDetachedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/UnitDetachedIntegrationEventHandler';
+import {
+  UnitAttachedIntegrationEvent,
+  UnitDetachedIntegrationEvent,
+  UnitsAddedIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/HotelsIntegrationEvents';
 
 /**
  * The Listings context, wired to the database the application keeps its state in. `hosts` answers whether
  * an account is a host: the composition root gives the adapter over Accounts' read model (ADR 3). `collaborators`
  * answers whether an account owns an organisation, for a move into it (ADR 26). `pricing` answers the discounts and the
  * extra guest fee a listing shows, from Pricing (ADR 45). `ratings` answers a listing's rating, from Reviews' published reviews as of
- * `clock`'s day (ADR 61). `administrators` answers whether an account is an administrator, who alone reinstates a listing, verifies it or refuses its verification request (ADR 3); the verification documents' bytes are kept apart in `PostgresVerificationDocumentFiles`, written and deleted in the handlers' transactions (feature 106). `commitments` answers whether a listing has a booking or a quote still valid, from Booking, before its currency changes (ADR 86). `photoFiles` is the object store the photos' bytes are kept in — the bucket, the local stand-in, or the one that refuses `PhotosNotConfigured` — and `photoFetcher` answers what an address holds for the assistant's way in; both come from the composition root (feature listing-photos, ADR 108). It returns the module and the read model, which the composition root gives to Booking's search (ADR 4).
+ * `clock`'s day (ADR 61). `administrators` answers whether an account is an administrator, who alone reinstates a listing, verifies it or refuses its verification request (ADR 3); the verification documents' bytes are kept apart in `PostgresVerificationDocumentFiles`, written and deleted in the handlers' transactions (feature 106). `commitments` answers whether a listing has a booking or a quote still valid, from Booking, before its currency changes (ADR 86). `photoFiles` is the object store the photos' bytes are kept in — the bucket, the local stand-in, or the one that refuses `PhotosNotConfigured` — and `photoFetcher` answers what an address holds for the assistant's way in; both come from the composition root (feature listing-photos, ADR 108). Hotels' units (ADR 109) are drafted, published and kept out of the search on its word, through the same `cityRegistrations` and `termsAcceptances` a host's publication asks. It returns the module and the read model, which the composition root gives to Booking's search (ADR 4).
  */
 export function listingsWiring(
   database: PostgresDatabase,
@@ -241,6 +249,12 @@ export function listingsWiring(
         event: ReportUpheldIntegrationEvent,
         handlers: [new ReportUpheldIntegrationEventHandler(listings)],
       },
+      {
+        event: UnitsAddedIntegrationEvent,
+        handlers: [new UnitsAddedIntegrationEventHandler(listings, cityRegistrations, termsAcceptances, clock)],
+      },
+      { event: UnitAttachedIntegrationEvent, handlers: [new UnitAttachedIntegrationEventHandler(listings)] },
+      { event: UnitDetachedIntegrationEvent, handlers: [new UnitDetachedIntegrationEventHandler(listings)] },
     ],
     domainEvents: [
       { event: ListingReinstatedEvent, handlers: [new ListingReinstatedHandler()] },

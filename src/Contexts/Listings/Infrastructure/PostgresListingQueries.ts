@@ -214,6 +214,7 @@ export class PostgresListingQueries implements IListingQueries {
     // place never satisfies the area's BETWEEN, so a listing with no location is never in one. Filters only remove.
     // A currency asked keeps only the listings priced in it; a highest price is in the search's currency, the euro when
     // none is asked, and keeps only the listings priced in that currency: two currencies are never compared (ADR 86).
+    // A listing kept out of the search on its own, a unit of a room type, is never found here: its type is searched (ADR 109).
     const params: (number | string)[] = [guests];
     const currency = filters.currency ?? (filters.maxNightlyPrice === null ? null : 'EUR');
     const currencyClause = currency === null ? '' : 'AND currency = ?';
@@ -225,7 +226,7 @@ export class PostgresListingQueries implements IListingQueries {
     if (place.area) params.push(place.area.south, place.area.north, place.area.west, place.area.east);
     const rows = await this.database.all<Row>(
       `SELECT * FROM listings
-        WHERE status = 'published' AND capacity >= ? ${currencyClause} ${priceClause} ${petsClause} ${areaClause}
+        WHERE status = 'published' AND unlisted = 0 AND capacity >= ? ${currencyClause} ${priceClause} ${petsClause} ${areaClause}
         ORDER BY currency COLLATE "C" ASC, nightly_price ASC, first_published_at COLLATE "C" ASC NULLS FIRST, id COLLATE "C" ASC`,
       ...params,
     );

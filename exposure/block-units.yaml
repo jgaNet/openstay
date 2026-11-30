@@ -1,0 +1,16 @@
+operation: BlockUnits
+context: Hotels
+mcp:
+  name: block_units
+  description: >-
+    Blocks 1 to 50 units of a room type for some nights (from and to, YYYY-MM-DD): the first units free on every night
+    are chosen and their calendars blocked, as a host would block each. Refused by name when fewer are free
+    (NotEnoughFreeUnits). Answers the units chosen and the nights. The owner or a manager of the organisation may.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

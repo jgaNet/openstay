@@ -33,6 +33,8 @@ import { RatesSetHandler } from '@Contexts/Pricing/Application/Events/RatesSetHa
 import { RatesSetEvent } from '@Contexts/Pricing/Domain/ExchangeRates/ExchangeRatesEvents';
 import { PostgresExchangeRates } from '@Contexts/Pricing/Infrastructure/PostgresExchangeRates';
 import { PostgresExchangeRateQueries } from '@Contexts/Pricing/Infrastructure/PostgresExchangeRateQueries';
+import { RoomTypePriceSetIntegrationEventHandler } from '@Contexts/Pricing/Application/Events/RoomTypePriceSetIntegrationEventHandler';
+import { RoomTypePriceSetIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/HotelsIntegrationEvents';
 
 /**
  * The Pricing context, wired to the database the application keeps its state in (ADR 45). `listings` answers whose listing it is,
@@ -40,7 +42,8 @@ import { PostgresExchangeRateQueries } from '@Contexts/Pricing/Infrastructure/Po
  * models. Pricing's tables are declared here, after Listings' (the copy of its prices reads them), so this is wired after Listings.
  * A host's promotion codes are kept here too (ADR 47); a booking takes their uses through `PostgresPromotionCodeUses`, wired by the
  * composition root for Booking. The exchange rates (feature 88, ADR 87) are set by an administrator, whom `administrators` answers from
- * Accounts, and `clock` says when they are set; setting them records RatesSet, and its policy says the decision to the audit log.
+ * Accounts, and `clock` says when they are set; setting them records RatesSet, and its policy says the decision to the audit log. A room type's price set in Hotels prices each of its units here,
+ * through an anti-corruption handler, as a host would (the hotels storm), on OpenStay's day `clock` gives.
  */
 export function pricingWiring(
   database: PostgresDatabase,
@@ -93,5 +96,11 @@ export function pricingWiring(
       new GetRatesQueryHandler(new PostgresExchangeRateQueries(database)),
     ],
     domainEvents: [{ event: RatesSetEvent, handlers: [new RatesSetHandler()] }],
+    integrationEvents: [
+      {
+        event: RoomTypePriceSetIntegrationEvent,
+        handlers: [new RoomTypePriceSetIntegrationEventHandler(prices, listings, clock)],
+      },
+    ],
   });
 }

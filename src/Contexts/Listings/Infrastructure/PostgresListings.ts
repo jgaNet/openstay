@@ -27,7 +27,8 @@ import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/ILis
  *   has no translation; the translations of a listing are in their own table, one row per language, replaced when it is saved;
  * - the verification request (feature 106): a listing made before it has no request, no refusal and no document, `NULL` and none;
  *   the documents of a listing are in their own table, one row per document, replaced when it is saved, their bytes apart in
- *   `listing_verification_document_files` (PostgresVerificationDocumentFiles), under the document's id.
+ *   `listing_verification_document_files` (PostgresVerificationDocumentFiles), under the document's id;
+ * - the search state (ADR 109): a listing made before units is searched on its own, `0`, until it becomes a unit of a room type.
  */
 export const LISTINGS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS listings (
@@ -96,6 +97,7 @@ export const LISTINGS_SCHEMA = `
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS verification_requested_at TEXT;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS verification_refusal_reason TEXT;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS verification_refused_at TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS unlisted INTEGER NOT NULL DEFAULT 0;
   UPDATE listings SET suspended_by = 'host' WHERE status = 'suspended' AND suspended_by IS NULL;
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, seq);
   CREATE TABLE IF NOT EXISTS listing_seasonal_prices (
@@ -173,6 +175,7 @@ type Row = {
   verification_requested_at: string | null;
   verification_refusal_reason: string | null;
   verification_refused_at: string | null;
+  unlisted: number;
   version: number;
 };
 
@@ -272,7 +275,7 @@ export class PostgresListings implements IListingRepository {
 
     if (listing.version === 0) {
       await this.database.run(
-        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, suspended_by, verified_at, registration_number, country, default_language, description, currency, verification_requested_at, verification_refusal_reason, verification_refused_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, suspended_by, verified_at, registration_number, country, default_language, description, currency, verification_requested_at, verification_refusal_reason, verification_refused_at, unlisted, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         s.id,
         s.hostId,
         s.title,
@@ -305,6 +308,7 @@ export class PostgresListings implements IListingRepository {
         s.verificationRequestedAt,
         s.verificationRefusal?.reason ?? null,
         s.verificationRefusal?.at ?? null,
+        s.unlisted ? 1 : 0,
         1,
       );
       await this.saveTranslations(s.id, s.translations);
@@ -314,7 +318,7 @@ export class PostgresListings implements IListingRepository {
     }
 
     const changes = await this.database.run(
-      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, suspended_by = ?, verified_at = ?, registration_number = ?, country = ?, default_language = ?, description = ?, currency = ?, verification_requested_at = ?, verification_refusal_reason = ?, verification_refused_at = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, suspended_by = ?, verified_at = ?, registration_number = ?, country = ?, default_language = ?, description = ?, currency = ?, verification_requested_at = ?, verification_refusal_reason = ?, verification_refused_at = ?, unlisted = ?, version = ? WHERE id = ? AND version = ?',
       s.title,
       s.city,
       s.capacity,
@@ -345,6 +349,7 @@ export class PostgresListings implements IListingRepository {
       s.verificationRequestedAt,
       s.verificationRefusal?.reason ?? null,
       s.verificationRefusal?.at ?? null,
+      s.unlisted ? 1 : 0,
       listing.version + 1,
       s.id,
       listing.version,
@@ -483,6 +488,7 @@ function toSnapshot(
     })),
     defaultLanguage: row.default_language,
     currency: row.currency,
+    unlisted: row.unlisted === 1,
     description: row.description,
     translations: translations.map(each => ({
       language: each.language,
