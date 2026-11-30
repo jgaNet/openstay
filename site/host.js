@@ -35,12 +35,89 @@
       const card = document.createElement('section');
       card.className = 'auth-card listing-card';
       card.id = 'l-' + l.id;
-      card.innerHTML = `<div class="one-head"><div><h2>${esc(l.title)}</h2><p class="muted">${esc(l.city)} · <a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p></div><div>${pill(l.status)}</div></div><div class="verification"><p class="muted">${T.loading}</p></div>`;
+      card.innerHTML = `<div class="one-head"><div><h2>${esc(l.title)}</h2><p class="muted">${esc(l.city)} · <a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p></div><div>${pill(l.status)}</div></div><div class="photos"></div><div class="verification"><p class="muted">${T.loading}</p></div>`;
       list.appendChild(card);
+      photos(l, card.querySelector('.photos'));
       verification(l, card.querySelector('.verification'));
     }
   }
   const pill = (s, cls) => `<span class="pill ${cls || s}">${esc(T.status[s] || s)}</span>`;
+
+  // ---- the photos: in order, the first is the cover; added from a file or from an address, moved, removed ---------
+  function photos(l, box) {
+    const P = T.photos;
+    const items = l.photos || [];
+    box.innerHTML = `<h3>${P.title} <span class="muted small">${P.count.replace('{n}', items.length)}</span></h3>
+      ${items.length ? `<ul class="photo-grid">${items.map((ph, i) => `<li class="${i === 0 ? 'cover' : ''}"><img src="${esc(ph.url)}" alt="" loading="lazy" />${i === 0 ? `<span class="badge">${P.cover}</span>` : ''}<div class="photo-actions">${i > 0 ? `<button type="button" data-move="${esc(ph.id)}" data-dir="-1" aria-label="${P.left}">←</button>` : ''}${i < items.length - 1 ? `<button type="button" data-move="${esc(ph.id)}" data-dir="1" aria-label="${P.right}">→</button>` : ''}<button type="button" data-remove="${esc(ph.id)}" aria-label="${P.remove}">✕</button></div></li>`).join('')}</ul>` : `<p class="muted small">${P.none}</p>`}
+      <p class="muted small">${P.hint}</p>
+      <div class="photo-add">
+        <form class="inline" data-add="url"><div class="field"><label>${P.fromUrl}</label><input name="url" type="url" placeholder="https://…" required /></div><button class="pill-btn" type="submit">${P.add}</button></form>
+        <form class="inline" data-add="file"><div class="field"><label>${P.fromFile}</label><input name="file" type="file" accept="image/jpeg,image/png,image/webp" required /></div><button class="pill-btn" type="submit">${P.add}</button></form>
+      </div>
+      <p class="muted small">${P.rule}</p>`;
+    const reload = async () => {
+      const r = await S.call('/listings/' + encodeURIComponent(l.id));
+      if (r.status === 200) photos(r.data, box);
+    };
+    box.querySelectorAll('form[data-add]').forEach(f =>
+      f.addEventListener('submit', e => {
+        e.preventDefault();
+        busy(f.querySelector('button'), async () => {
+          hide();
+          let made;
+          if (f.dataset.add === 'url') {
+            made = await command('/listings/' + encodeURIComponent(l.id) + '/photos/from-url', {
+              body: { url: f.elements.url.value.trim() },
+              auth,
+            });
+          } else {
+            const file = f.elements.file.files[0];
+            if (!file) return;
+            if (file.size > 10485760) return show('error', T.errors.InvalidPhotoSize);
+            made = await command(
+              '/listings/' + encodeURIComponent(l.id) + '/photos?name=' + encodeURIComponent(file.name),
+              { raw: await file.arrayBuffer(), auth },
+            );
+          }
+          if (!made) return;
+          show('ok', P.added);
+          reload();
+        });
+      }),
+    );
+    box.querySelectorAll('button[data-move]').forEach(b =>
+      b.addEventListener('click', () =>
+        busy(b, async () => {
+          hide();
+          const ids = items.map(ph => ph.id);
+          const i = ids.indexOf(b.dataset.move);
+          const j = i + Number(b.dataset.dir);
+          [ids[i], ids[j]] = [ids[j], ids[i]];
+          const made = await command('/listings/' + encodeURIComponent(l.id) + '/photos/order', {
+            method: 'PUT',
+            body: { photoIds: ids },
+            auth,
+          });
+          if (made) reload();
+        }),
+      ),
+    );
+    box.querySelectorAll('button[data-remove]').forEach(b =>
+      b.addEventListener('click', () =>
+        busy(b, async () => {
+          hide();
+          const made = await command(
+            '/listings/' + encodeURIComponent(l.id) + '/photos/' + encodeURIComponent(b.dataset.remove) + '/remove',
+            { body: {}, auth },
+          );
+          if (made) {
+            show('ok', P.removed);
+            reload();
+          }
+        }),
+      ),
+    );
+  }
 
   async function verification(l, box) {
     const r = await S.call('/listings/' + encodeURIComponent(l.id) + '/verification', { auth });

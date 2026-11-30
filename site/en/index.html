@@ -526,7 +526,8 @@
       a.className = 'card';
       a.href = `listing/${S.keep ? S.keep + '&' : '?'}checkIn=${checkIn}&checkOut=${checkOut}&guests=${q.guests}#${encodeURIComponent(l.id)}`;
       const rating = l.rating && l.rating.count ? `${l.rating.overall.toLocaleString(SEARCH_T.locale, { maximumFractionDigits: 1 })} <span class="muted" style="font-weight:400">(${l.rating.count})</span>` : '';
-      a.innerHTML = `<div class="cover"><svg aria-hidden="true"><use href="#sc-${['sea', 'mount', 'city', 'field'][(l.id.charCodeAt(0) || 0) % 4]}"/></svg><span class="heart" aria-hidden="true"><svg><use href="#ic-heart"/></svg></span></div>
+      const cover = l.photos && l.photos.length ? `<img src="${S.esc(l.photos[0].url)}" alt="" loading="lazy" class="cover-photo" />` : `<svg aria-hidden="true"><use href="#sc-${['sea', 'mount', 'city', 'field'][(l.id.charCodeAt(0) || 0) % 4]}"/></svg>`;
+      a.innerHTML = `<div class="cover">${cover}<span class="heart" aria-hidden="true"><svg><use href="#ic-heart"/></svg></span></div>
         <div class="row"><h3>${S.esc(l.title)}</h3>${rating ? `<span class="rate"><svg aria-hidden="true"><use href="#ic-star"/></svg>${rating}</span>` : ''}</div>
         <div class="sub">${S.esc(l.city)}</div>
         <div class="price tabular"><b>${eur0(l.nightlyPrice / 100)}</b> <span class="muted">${SEARCH_T.aNight}</span>${total ? `<span class="total">${eur(total.total / 100)} ${SEARCH_T.forW} ${nightsLabel(total.nights)}, ${SEARCH_T.allIn}</span>` : ''}</div>`;

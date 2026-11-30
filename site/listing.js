@@ -67,7 +67,21 @@
         <div><h1>${esc(l.title)}</h1><p class="muted">${esc(l.city)}, ${esc(l.country)} · ${rating}</p></div>
       </div>
       ${l.status !== 'published' ? `<p class="alert notice">${T.notPublished}</p>` : ''}
-      <div class="cover listing-cover"><svg aria-hidden="true"><use href="#sc-${['sea', 'mount', 'city', 'field'][(l.id.charCodeAt(0) || 0) % 4]}"/></svg></div>
+      ${
+        l.photos && l.photos.length
+          ? `<div class="gallery"><a class="gallery-main" href="${esc(l.photos[0].url)}" target="_blank" rel="noopener"><img src="${esc(l.photos[0].url)}" alt="${esc(l.title)}" /></a>${
+              l.photos.length > 1
+                ? `<div class="gallery-thumbs">${l.photos
+                    .slice(1)
+                    .map(
+                      ph =>
+                        `<a href="${esc(ph.url)}" target="_blank" rel="noopener"><img src="${esc(ph.url)}" alt="" loading="lazy" /></a>`,
+                    )
+                    .join('')}</div>`
+                : ''
+            }</div>`
+          : `<div class="cover listing-cover"><svg aria-hidden="true"><use href="#sc-${['sea', 'mount', 'city', 'field'][(l.id.charCodeAt(0) || 0) % 4]}"/></svg></div>`
+      }
       <p class="desc">${esc(l.description).replace(/\n/g, '<br>')}</p>
       <ul class="facts-list">${facts.map(f => `<li>${f}</li>`).join('')}</ul>
       ${l.amenities && l.amenities.length ? `<h3>${T.amenities}</h3><ul class="chips-list">${l.amenities.map(a => `<li>${esc(T.amenity[a] || a)}</li>`).join('')}</ul>` : ''}
