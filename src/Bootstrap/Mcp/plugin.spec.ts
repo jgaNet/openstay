@@ -3,7 +3,9 @@ import { join } from 'node:path';
 
 import { DELEGATION_SCOPES } from '@Contexts/Accounts/Domain/AgentAccess/Scopes';
 
+import { CATALOGUE_PATH, publishedContract, renderContract } from './catalogue';
 import { loadExposures } from './exposure';
+import { operations } from './operations';
 
 /**
  * The plugin package under `plugins/openstay` is held to the catalogue (ADR 110): a skill or a review case names tools
@@ -117,6 +119,18 @@ describe('the plugin package', () => {
         }
       }
     }
+  });
+
+  it('carries the published contract as a file, equal to the catalogue the server serves (yarn plugin:catalogue --write)', () => {
+    const file = readFileSync(join(process.cwd(), CATALOGUE_PATH), 'utf8');
+    expect(file).toBe(renderContract(publishedContract(exposures, operations)));
+    const contract = JSON.parse(file) as {
+      instructions: string;
+      tools: { name: string; _meta: Record<string, unknown> }[];
+    };
+    expect(contract.tools.map(tool => tool.name)).toEqual(exposures.map(exposure => exposure.mcp.name));
+    expect(contract.instructions.length).toBeGreaterThan(0);
+    for (const tool of contract.tools) expect(tool._meta.securitySchemes).toBeDefined();
   });
 
   it('is listed in the repository’s local marketplace, for a desktop test', () => {
