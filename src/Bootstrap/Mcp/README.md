@@ -79,7 +79,8 @@ the same at every start.
   and answers the provider's page, where the person pays; a transfer to the host stays the person's, at their bank.
 - **The package a directory installs** is [`plugins/openstay`](../../../plugins/openstay/README.md) (ADR 110): the manifest,
   the skills, the MCP configuration; [`plugin.spec.ts`](plugin.spec.ts) holds it to the catalogue (every tool a skill or a review
-  case names exists, the engaging ones with `request_approval`, the scopes at the link those of ADR 109).
+  case names exists, the engaging ones with `request_approval`, the scopes at the link those of ADR 109), and the published
+  contract `tools.json` equal to the catalogue ([`catalogue.ts`](catalogue.ts), `yarn plugin:catalogue --write`).
 - **Logs**: every call is logged with its trace, tool, caller, client, outcome and duration; never its arguments, never a
   token. Standard output is the protocol's, so the STDIO entry logs on standard error (`StderrLogger`).
 

@@ -81,7 +81,8 @@ import { travellerOperations } from './travellerOperations';
  * reader's language is a field, since a tool has no `Accept-Language` header. A result that is a list is answered
  * under `items`, because a tool's structured answer is an object.
  */
-export { Operation, PendingOperation, JsonSchema } from './table';
+export { PendingOperation } from './table';
+export type { Operation, JsonSchema } from './table';
 
 const coreOperations: Operation[] = [
   {

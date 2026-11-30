@@ -34,6 +34,12 @@ that runs it; and the scopes the link asks for, decided in ADR 109, written in t
   document, no header and no secret, and `defaultScopes` exactly the five `:read` scopes and `profile:write` (ADR 109);
   the skills name no provider — the directory asks for provider-neutral instructions, and a skill written for one
   assistant is wrong for the next — and carry no secret.
+- **The published contract is a file of the package**, `tools.json`: the server's instructions and every tool as the
+  directory's scan reads them (name, title, description, schemas, annotations, `_meta`), written from the fragments and
+  the table by `yarn plugin:catalogue --write` and held equal to the catalogue by the same check, as the inventory is
+  held to the tree. The directory stores that contract at the scan and re-reads it daily, holding a tool whose
+  definition changed until it passes again; a diff on the file in a pull request is that change, seen where it is
+  decided and not a day later in the portal.
 - **The placeholders are the publisher's**: the production URL, the four listing pages (website, support, privacy,
   terms), the verified name, the recording, the brand's icon. The README lists them; the check cannot hold a URL to
   resolving, and the upload does.

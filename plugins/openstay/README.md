@@ -12,7 +12,15 @@ mcp.json         the one MCP server: Streamable HTTP, mixed access (public tools
                  client identified by its metadata document (CIMD), and the scopes asked at the link (ADR 109)
 skills/          one SKILL.md per workflow: get-started (onboarding), find-a-stay, book-a-stay, host-bookings, host-money
 assets/          the icon and the logo (square SVG)
+tools.json       the published contract: the server's instructions and every tool as the directory's scan reads it
+                 (schemas, annotations, _meta), written by `yarn plugin:catalogue --write`, never by hand
 ```
+
+`tools.json` is what the directory stores at the scan and re-reads daily: a tool whose definition changed is held until
+it passes again, a tool removed goes at once, a tool added is reviewed on its own. The file makes that change visible
+where it is decided, in a pull request: a diff on it is a change to the published contract. `yarn plugin:catalogue`
+says whether it is the catalogue, and the check below holds it. `yarn plugin:zip` writes `plugins/openstay.zip`, the
+archive the portal takes.
 
 `src/Bootstrap/Mcp/plugin.spec.ts` holds the package to the catalogue: every tool a skill or a review case names exists,
 every engaging one is named with `request_approval`, the limits of the listing hold, the scopes at the link are the five
@@ -47,8 +55,8 @@ or does not identify the publisher:
 ## Submitting it
 
 1. Verify the identity on the platform, hold the `api.apps.write` permission, use a project with global data residency.
-2. Zip this folder (the folder's contents at the archive root, or the folder as its single top-level directory) and
-   upload it at the plugin submission portal as a plugin **With MCP**.
+2. `yarn plugin:zip` (the folder as the archive's single top-level directory), and upload `plugins/openstay.zip` at the
+   plugin submission portal as a plugin **With MCP**.
 3. Connect the server: the portal hands a token to serve at `/.well-known/openai-apps-challenge` — set
    `OPENAI_APPS_CHALLENGE` to it and redeploy (ADR 109) — then scans the tools and shows the annotations the server
    advertises.
