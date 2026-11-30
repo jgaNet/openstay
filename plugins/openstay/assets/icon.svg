@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="OpenStay">
+  <rect width="96" height="96" rx="20" fill="#0B6E4F"/>
+  <path d="M48 20 20 44h8v28h40V44h8z" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linejoin="round"/>
+  <rect x="40" y="52" width="16" height="20" rx="2" fill="#FFFFFF"/>
+</svg>

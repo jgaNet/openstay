@@ -1,0 +1,137 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { DELEGATION_SCOPES } from '@Contexts/Accounts/Domain/AgentAccess/Scopes';
+
+import { loadExposures } from './exposure';
+
+/**
+ * The plugin package under `plugins/openstay` is held to the catalogue (ADR 110): a skill or a review case names tools
+ * that exist, the manifest fits the directory's limits, the MCP configuration asks at the link for the scopes ADR 109
+ * decided, the skills are provider-neutral and carry no secret. What only the directory can check (the URLs resolve, the
+ * identity is verified) is the README's list.
+ */
+const root = join(process.cwd(), 'plugins', 'openstay');
+const read = (path: string) => readFileSync(join(root, path), 'utf8');
+const json = (path: string) => JSON.parse(read(path)) as Record<string, unknown>;
+const exposures = loadExposures(process.cwd());
+const tools = new Set(exposures.map(exposure => exposure.mcp.name));
+
+describe('the plugin package', () => {
+  const manifest = json('plugin.json');
+  const openai = (manifest.extensions as { 'com.openai': Record<string, unknown> })['com.openai'];
+  const ui = openai.interface as Record<string, unknown>;
+  const review = openai.review as {
+    test_cases: { positive: Record<string, string>[]; negative: Record<string, string>[] };
+  };
+  const skills = readdirSync(join(root, 'skills')).sort();
+
+  it('is a portable package: a manifest, the MCP configuration, the skills and the icons it names', () => {
+    expect(manifest.$schema).toBe('https://agent-plugins.org/schemas/1.0.0/plugin.schema.json');
+    expect(manifest.name).toBe('openstay');
+    expect(manifest.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(skills).toEqual(['book-a-stay', 'find-a-stay', 'get-started', 'host-bookings', 'host-money']);
+    expect(openai.onboardingSkill).toBe('./skills/get-started/SKILL.md');
+    for (const path of [openai.onboardingSkill, ui.composerIcon, ui.logo] as string[]) {
+      expect(path).toMatch(/^\.\//);
+      expect(existsSync(join(root, path))).toBe(true);
+    }
+    for (const icon of [ui.composerIcon, ui.logo] as string[]) {
+      expect(read(icon)).toMatch(/viewBox="0 0 (\d+) \1"/);
+    }
+  });
+
+  it('fits the directory’s limits on the listing', () => {
+    expect((ui.displayName as string).length).toBeLessThanOrEqual(30);
+    expect((ui.shortDescription as string).length).toBeLessThanOrEqual(30);
+    expect((ui.longDescription as string).length).toBeLessThanOrEqual(4000);
+    expect((ui.developerName as string).length).toBeLessThanOrEqual(80);
+    expect((ui.capabilities as string[]).length).toBeLessThanOrEqual(20);
+    for (const capability of ui.capabilities as string[]) expect(capability.length).toBeLessThanOrEqual(120);
+    expect((ui.defaultPrompt as string[]).length).toBeLessThanOrEqual(3);
+    for (const prompt of ui.defaultPrompt as string[]) expect(prompt.length).toBeLessThanOrEqual(128);
+    expect((manifest.keywords as string[]).length).toBeLessThanOrEqual(25);
+    for (const url of ['websiteURL', 'supportURL', 'privacyPolicyURL', 'termsOfServiceURL']) {
+      expect(ui[url]).toMatch(/^https:\/\/[^@]+$/);
+    }
+    expect(ui.brandColor).toMatch(/^#[0-9A-F]{6}$/i);
+    const translations = (
+      openai.publication as { translations: Record<string, { subtitle: string; description: string }> }
+    ).translations;
+    for (const { subtitle, description } of Object.values(translations)) {
+      expect(subtitle.length).toBeLessThanOrEqual(30);
+      expect(description.length).toBeLessThanOrEqual(4000);
+    }
+  });
+
+  it('carries five positive review cases naming tools of the catalogue, and three negative ones', () => {
+    expect(review.test_cases.positive).toHaveLength(5);
+    expect(review.test_cases.negative).toHaveLength(3);
+    for (const testCase of review.test_cases.positive) {
+      expect(testCase.description.length).toBeLessThanOrEqual(4000);
+      expect(testCase.prompt).toBeTruthy();
+      expect(testCase.expected_behavior).toBeTruthy();
+      for (const tool of testCase.tools_triggered.split(',').map(name => name.trim())) {
+        expect(tools).toContain(tool);
+      }
+    }
+    for (const testCase of review.test_cases.negative) {
+      expect(testCase.description).toBeTruthy();
+      expect(testCase.prompt).toBeTruthy();
+    }
+    expect(openai.review).toMatchObject({ commerce: true, commerce_description: expect.stringMatching(/approval/) });
+  });
+
+  it('points at the MCP endpoint over Streamable HTTP, mixed access, CIMD, and asks at the link for the reads and the asking (ADR 109)', () => {
+    const servers = json('mcp.json').mcpServers as Record<string, Record<string, unknown>>;
+    expect(Object.keys(servers)).toEqual(['openstay']);
+    const server = servers.openstay;
+    expect(server.type).toBe('streamable-http');
+    expect(server.url).toMatch(/^https:\/\/[^@]+\/mcp$/);
+    expect(server.headers).toBeUndefined();
+    const auth = (server.extensions as { 'com.openai': { auth: Record<string, unknown> } })['com.openai'].auth;
+    expect(auth.type).toBe('mixed');
+    expect(auth.client).toEqual({ mode: 'cimd' });
+    expect(auth.clientSecret).toBeUndefined();
+    const reads = DELEGATION_SCOPES.filter(scope => scope.endsWith(':read'));
+    expect([...(auth.defaultScopes as string[])].sort()).toEqual([...reads, 'profile:write'].sort());
+  });
+
+  it('has skills with a name and a description, naming tools of the catalogue only, provider-neutral, with no secret', () => {
+    for (const skill of skills) {
+      const text = read(join('skills', skill, 'SKILL.md'));
+      const header = text.match(/^---\nname: (\S+)\ndescription: (.+)\n---\n/);
+      expect(header).not.toBeNull();
+      expect(header![1]).toBe(skill);
+      expect(header![2].length).toBeGreaterThan(40);
+      // A snake_case word in backticks is a tool's name, and the catalogue has it.
+      for (const [, name] of text.matchAll(/`([a-z]+(?:_[a-z0-9]+)+)`/g)) {
+        expect(tools).toContain(name);
+      }
+      expect(text).not.toMatch(/Claude|ChatGPT|Codex|OpenAI/);
+      expect(text).not.toMatch(/sk-[A-Za-z0-9]{10,}|Bearer [A-Za-z0-9._-]{20,}|password: ?\S/i);
+      // An engaging tool is named with the approval that runs it.
+      for (const exposure of exposures) {
+        if (exposure.mcp.approval === 'required' && text.includes(`\`${exposure.mcp.name}\``)) {
+          expect(text).toContain('`request_approval`');
+        }
+      }
+    }
+  });
+
+  it('is listed in the repository’s local marketplace, for a desktop test', () => {
+    const marketplace = JSON.parse(
+      readFileSync(join(process.cwd(), '.agents', 'plugins', 'marketplace.json'), 'utf8'),
+    ) as {
+      plugins: { name: string; source: { path: string }; policy: Record<string, string>; category: string }[];
+    };
+    expect(marketplace.plugins).toEqual([
+      expect.objectContaining({
+        name: 'openstay',
+        source: { source: 'local', path: './plugins/openstay' },
+        policy: { installation: 'AVAILABLE', authentication: 'ON_INSTALL' },
+        category: ui.category,
+      }),
+    ]);
+  });
+});
