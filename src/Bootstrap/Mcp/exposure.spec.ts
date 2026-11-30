@@ -13,7 +13,7 @@ describe('the exposure fragments', () => {
     expect(exposures.length).toBeGreaterThan(0);
   });
 
-  it('describe each tool in the person’s words: no decision number, no risk level, no scope (ADR 109)', () => {
+  it('describe each tool in the person’s words: no decision number, no risk level, no scope (ADR 113)', () => {
     for (const exposure of exposures) {
       expect(exposure.mcp.description).not.toMatch(/ADR \d|\bL[0-4]\b|\w+:(read|write)\b/);
     }
@@ -219,7 +219,7 @@ describe('the exposure fragments', () => {
     expect(validateExposures([read], operations)).toEqual([expect.stringMatching(/L1\) needs a :read scope/)]);
   });
 
-  it('hold the profile to one personal read of the account under profile:read (ADR 109)', () => {
+  it('hold the profile to one personal read of the account under profile:read (ADR 113)', () => {
     const parsed = (overrides: Record<string, unknown>) => parseExposure(fragment(overrides), 'x.yaml');
     const me = (name: string, risk: string, scopes: string[]) =>
       parsed({

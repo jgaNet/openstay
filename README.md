@@ -37,11 +37,11 @@ the API server serves the same catalogue over Streamable HTTP at `POST /mcp`, st
 remote client that holds a token of the authorization server; `GET /mcp` answers 405, and a browser page calls it from
 `WEB_ORIGINS` only. A tool exists where a fragment under [`exposure/`](exposure/README.md) declares it (ADR 101); the
 transport is [`src/Bootstrap/Mcp`](src/Bootstrap/Mcp/README.md). The catalogue is what a directory of plugins (OpenAI's,
-shared by ChatGPT and Codex) reviews and lists (ADR 109): each tool says as `_meta`, from its fragment, who may call it
+shared by ChatGPT and Codex) reviews and lists (ADR 113): each tool says as `_meta`, from its fragment, who may call it
 and under which scopes, the read of the account is the profile, a refusal for want of a caller or a scope carries the
 challenge the client signs in or steps up on, and the host is proved at `/.well-known/openai-apps-challenge` by the
 token `OPENAI_APPS_CHALLENGE` holds. The package the directory installs is [`plugins/openstay`](plugins/openstay/README.md)
-(ADR 110): the manifest and its listing, five skills that sequence the tools (the search on the full price, the booking
+(ADR 114): the manifest and its listing, five skills that sequence the tools (the search on the full price, the booking
 and the payment on approval, the host's bookings, the host's money), the MCP configuration that asks at the link for the
 reads and `profile:write`, the review cases; `plugin.spec.ts` holds it to the catalogue.
 
@@ -63,9 +63,9 @@ authorization server on a `/v1` route is refused by name (`DelegatedTokenNotAcce
 
 An engaging operation an agent asks for runs on the person's approval (ADR 100): a quote answers its `digest`; the agent asks
 for an approval bound to it (`POST /v1/accounts/me/approvals`, the tool `request_approval`, under `profile:write`: asking is an
-act on the account, ADR 106) and is answered the page of
+act on the account, ADR 110) and is answered the page of
 OpenStay's where the person grants it (`APPROVAL_PAGE_URL`, with `{id}`; the first web origin's `/approvals/{id}` when not
-set); the person reads their approvals (`GET /v1/accounts/me/approvals`, each naming the `client` that asked, ADR 107) and grants one under their own session
+set); the person reads their approvals (`GET /v1/accounts/me/approvals`, each naming the `client` that asked, ADR 111) and grants one under their own session
 (`POST /v1/accounts/me/approvals/{id}/grant`, exposed to no agent); the booking then runs with `approvalId`
 (`confirm_booking`), which the handler uses once, for that quote's digest as it is now: a price or a condition that changed
 since is a mismatch, and a booking refused after the use gives the approval back. From the web, under the person's own
@@ -102,7 +102,7 @@ answering what the traveller reads afterwards; the rules a review follows are an
 dates runs on the person's approval, bound to a prepared intention as refunding is: `GET
 /v1/bookings/{id}/change-dates/preview?checkIn=&checkOut=` (`preview_date_change`) says what the booking would become, priced as
 the change prices it today, what it costs now, and the `digest` the approval binds; a booking, a term or a price changed in
-between voids it. Paying runs the same way (ADR 108): `pay_booking` (L4) starts the payment on the person's approval, bound to the
+between voids it. Paying runs the same way (ADR 112): `pay_booking` (L4) starts the payment on the person's approval, bound to the
 payment as `GET /v1/bookings/{id}/payment` answers it, and hands the person the provider's page, where they pay themselves; a
 transfer to the host stays the person's, at their bank (`get_payment_instructions`).
 

@@ -1,15 +1,15 @@
-# The plugin package (ADR 110)
+# The plugin package (ADR 114)
 
 What a directory of plugins — OpenAI's, shared by ChatGPT and Codex — installs: this folder, zipped. It holds no code:
 the server is `/mcp` (ADR 105), reached at the URL `mcp.json` names; the package says what the directory cannot read from
 the server — the listing, the skills, the review cases, which scopes the link asks for — and nothing the server says
-already (the tools, their schemas, who may call them: ADR 109).
+already (the tools, their schemas, who may call them: ADR 113).
 
 ```
 plugin.json      the portable manifest (Agent Plugins 1.0.0) and, under extensions.com.openai, the listing, the onboarding
                  skill, the five positive and three negative review cases, the commerce statement, the release notes
 mcp.json         the one MCP server: Streamable HTTP, mixed access (public tools anonymous, the rest under OAuth), the
-                 client identified by its metadata document (CIMD), and the scopes asked at the link (ADR 109)
+                 client identified by its metadata document (CIMD), and the scopes asked at the link (ADR 113)
 skills/          one SKILL.md per workflow: get-started (onboarding), find-a-stay, book-a-stay, host-bookings, host-money
 assets/          the icon and the logo (square SVG)
 tools.json       the published contract: the server's instructions and every tool as the directory's scan reads it
@@ -58,7 +58,7 @@ or does not identify the publisher:
 2. `yarn plugin:zip` (the folder as the archive's single top-level directory), and upload `plugins/openstay.zip` at the
    plugin submission portal as a plugin **With MCP**.
 3. Connect the server: the portal hands a token to serve at `/.well-known/openai-apps-challenge` — set
-   `OPENAI_APPS_CHALLENGE` to it and redeploy (ADR 109) — then scans the tools and shows the annotations the server
+   `OPENAI_APPS_CHALLENGE` to it and redeploy (ADR 113) — then scans the tools and shows the annotations the server
    advertises.
 4. Enter the reviewers' credentials in the portal, never in the package: a demo account with sample data (a traveller
    with a booking, a host with a listing, a request and a payment), no second factor, no code by email.

@@ -365,7 +365,7 @@ say(
     2,
   ),
 );
-say('\nWhat a directory’s client (ChatGPT, Codex) reads of the tenant (ADR 109):');
+say('\nWhat a directory’s client (ChatGPT, Codex) reads of the tenant (ADR 113):');
 say(`  OpenID discovery ${issuer}.well-known/openid-configuration (S256, the iss parameter, CIMD, DCR)`);
 say(`  user info ${issuer}userinfo: email and email_verified, for a token asked with openid and email`);
 say('  the client’s metadata document https://chatgpt.com/oauth/client.json, fetched by the tenant (CIMD);');

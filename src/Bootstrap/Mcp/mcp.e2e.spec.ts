@@ -144,7 +144,7 @@ describe('the MCP channel', () => {
     await second.close();
   });
 
-  it('says of each tool, as data in its _meta, who may call it and what the fragment decided; the description is the person’s (ADR 109)', async () => {
+  it('says of each tool, as data in its _meta, who may call it and what the fragment decided; the description is the person’s (ADR 113)', async () => {
     const { client, close } = await mcp();
     const tools = (await client.listTools()).tools;
     const search = tools.find(tool => tool.name === 'search_accommodations')!;
@@ -426,7 +426,7 @@ describe('the MCP channel', () => {
     expect(await (await request('GET', '/bookings/mine', undefined, traveller.token)).json()).toEqual([]);
 
     await command('POST', `/accounts/me/approvals/${approval.id}/grant`, undefined, traveller.token);
-    // The approval names the client that asked for the person (ADR 107): the page says who is asking.
+    // The approval names the client that asked for the person (ADR 111): the page says who is asking.
     const listed = (await (await request('GET', '/accounts/me/approvals', undefined, traveller.token)).json()) as {
       id: string;
       client: { id: string; name: string | null } | null;
@@ -994,7 +994,7 @@ describe('the MCP channel', () => {
     const host = await account(`mcp-bank-${Date.now()}@example.com`, ['host']);
     const { client, close } = await mcp({
       auth: { subjectId: host.id, role: 'USER' },
-      // Asking the person's approval is an act on the account: profile:write (ADR 106), beside the payment scopes.
+      // Asking the person's approval is an act on the account: profile:write (ADR 110), beside the payment scopes.
       agent: { clientId: 'assistant-b', scopes: ['payment:read', 'payment:write', 'profile:write'] },
     });
 
@@ -1054,7 +1054,7 @@ describe('the MCP channel', () => {
     await close();
   });
 
-  it('starts the payment of a booking on the person’s approval alone, bound to the payment as it stands, and gives the approval back when the provider refuses (ADR 108)', async () => {
+  it('starts the payment of a booking on the person’s approval alone, bound to the payment as it stands, and gives the approval back when the provider refuses (ADR 112)', async () => {
     const traveller = await account(`mcp-pay-${Date.now()}@example.com`, ['traveller']);
     const { client, close } = await mcp({
       auth: { subjectId: traveller.id, role: 'USER' },

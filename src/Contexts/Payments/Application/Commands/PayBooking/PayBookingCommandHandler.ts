@@ -26,7 +26,7 @@ import { PayBookingCommandEvent } from './PayBookingCommandEvent';
  * provider is asked under the payment's attempt key, so a retry after a crash finds its first payment and never a second one
  * (ADR 32). A booking that owes nothing, or is paid, is refused.
  *
- * A payment asked for with an approval (ADR 100, ADR 108) uses it before its transaction: the approval must be the caller's,
+ * A payment asked for with an approval (ADR 100, ADR 112) uses it before its transaction: the approval must be the caller's,
  * granted, still valid, never used, for this operation and for the payment's digest as it stands — the booking, its status, its
  * amount and currency, what was refunded, its transfer's state. A payment the command then refuses gives the approval back. The
  * person then pays at the provider's page the command answers: nothing is charged here.

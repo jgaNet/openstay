@@ -1,4 +1,4 @@
-# 107. The execution context names the client acting for the caller
+# 111. The execution context names the client acting for the caller
 
 Date: 2026-11-29. **Proposed**, for the maintainer. Completes ADR 104 (the audit names the agent) for ADR 100 (the
 approval); a change of the building blocks.

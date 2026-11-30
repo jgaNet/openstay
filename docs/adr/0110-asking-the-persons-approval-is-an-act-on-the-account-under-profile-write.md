@@ -1,4 +1,4 @@
-# 106. Asking the person's approval is an act on the account, under `profile:write`
+# 110. Asking the person's approval is an act on the account, under `profile:write`
 
 Date: 2026-11-29. **Proposed**, for the maintainer. Amends ADR 104 (the scopes) for ADR 100 (the approval).
 

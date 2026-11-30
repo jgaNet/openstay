@@ -15,7 +15,7 @@ import { isDelegationScope } from '@Contexts/Accounts/Domain/AgentAccess/Scopes'
  * knows; a tool name is used once; `read_only` is true of a query and false of a command; a command is at least L2;
  * L3 and L4 need an approval, and an approval is required of a command that takes one; the caller and the scopes agree; every scope is one OpenStay publishes, a personal read (L1)
  * names only `:read` scopes and a write (L2 and above) names a `:write` one (ADR 104); the profile is one personal read of the
- * account (ADR 109). The transport refuses to start on a problem, and `exposure.spec.ts` holds the fragments of this repository.
+ * account (ADR 113). The transport refuses to start on a problem, and `exposure.spec.ts` holds the fragments of this repository.
  */
 
 export type RiskLevel = 'L0' | 'L1' | 'L2' | 'L3' | 'L4';
@@ -30,7 +30,7 @@ export interface Exposure {
     read_only: boolean;
     risk: RiskLevel;
     approval: 'none' | 'required';
-    /** True of the one read of the signed-in account (ADR 109): a client that links several accounts tells them apart by it. */
+    /** True of the one read of the signed-in account (ADR 113): a client that links several accounts tells them apart by it. */
     profile: boolean;
   };
   security: { caller: Caller; scopes: string[] };

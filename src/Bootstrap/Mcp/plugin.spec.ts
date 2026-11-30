@@ -8,8 +8,8 @@ import { loadExposures } from './exposure';
 import { operations } from './operations';
 
 /**
- * The plugin package under `plugins/openstay` is held to the catalogue (ADR 110): a skill or a review case names tools
- * that exist, the manifest fits the directory's limits, the MCP configuration asks at the link for the scopes ADR 109
+ * The plugin package under `plugins/openstay` is held to the catalogue (ADR 114): a skill or a review case names tools
+ * that exist, the manifest fits the directory's limits, the MCP configuration asks at the link for the scopes ADR 113
  * decided, the skills are provider-neutral and carry no secret. What only the directory can check (the URLs resolve, the
  * identity is verified) is the README's list.
  */
@@ -84,7 +84,7 @@ describe('the plugin package', () => {
     expect(openai.review).toMatchObject({ commerce: true, commerce_description: expect.stringMatching(/approval/) });
   });
 
-  it('points at the MCP endpoint over Streamable HTTP, mixed access, CIMD, and asks at the link for the reads and the asking (ADR 109)', () => {
+  it('points at the MCP endpoint over Streamable HTTP, mixed access, CIMD, and asks at the link for the reads and the asking (ADR 113)', () => {
     const servers = json('mcp.json').mcpServers as Record<string, Record<string, unknown>>;
     expect(Object.keys(servers)).toEqual(['openstay']);
     const server = servers.openstay;

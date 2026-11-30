@@ -20,7 +20,7 @@ the same at every start.
   follows by its id are in the domain). `GET` and `DELETE` answer 405: no stream is opened, no session kept. Before the
   SDK sees a request: the `Origin` is held to `WEB_ORIGINS` (403 otherwise); a token that proves nothing is a 401 with
   `WWW-Authenticate: Bearer resource_metadata="…", error="invalid_token"`, never served as anonymous; the token a plugin directory
-  verifies the host with is served at `/.well-known/openai-apps-challenge` (`OPENAI_APPS_CHALLENGE`, ADR 109); a client the
+  verifies the host with is served at `/.well-known/openai-apps-challenge` (`OPENAI_APPS_CHALLENGE`, ADR 113); a client the
   account revoked is the 401 `AccessRevoked` of the authentication hook (ADR 104). An anonymous request is served the
   public tools and refused the others with `AuthenticationRequired` carrying `resource_metadata`. The request's
   `x-trace-id` is the call's trace when it sends one. The body is Fastify's JSON, under its default limit (1 MB).
@@ -28,7 +28,7 @@ the same at every start.
 - **A tool is an operation.** A query runs the handler the Module lists; a command is published on the bus and
   waited for (`awaitOperation()`), and the tool answers the result read as the caller reads it (the quote itself).
   The answer is projected through the route's response schema, so a tool answers the shape REST answers.
-- **A tool says who may call it as data** (ADR 109): its `_meta` is read from its fragment — `securitySchemes` (`noauth`
+- **A tool says who may call it as data** (ADR 113): its `_meta` is read from its fragment — `securitySchemes` (`noauth`
   for a tool anyone may call, `oauth2` with the scopes for a signed-in caller's), `openai/profile` on the one read of the
   account (`profile: true` in its fragment), the short texts a client shows while it runs and once it ran, and the
   operation, context, risk and approval under `openstay/…`. The description is the fragment's alone, in the person's
@@ -47,12 +47,12 @@ the same at every start.
   `InsufficientScope` (403) with the `scope` wanted, before anything is published; every other call is noted on the
   account's delegation through Accounts' `UseAgentAccess` command, run as the caller — the first call grants it, and one
   the account revoked is refused by name, `AccessRevoked` (401), on every call, without a cache. The audit line names the
-  client beside the caller, and so does the call's `ExecutionContext` (`auth.clientId`, `auth.clientName`, ADR 107): an approval an
+  client beside the caller, and so does the call's `ExecutionContext` (`auth.clientId`, `auth.clientName`, ADR 111): an approval an
   agent asks for records which client asked, and the person reads it.
 - **An engaging operation runs on an approval** (ADR 100): a fragment at L3 or L4 says `approval: required`, and the check
   holds it to a command that takes one (`approvable` in the table); a call without `approvalId` is refused by name
   (`ApprovalRequired`, 403) before anything is published. The agent asks for the approval with `request_approval` (Accounts'
-  `RequestApproval`, under `profile:write` whatever the operation approved, ADR 106; the quote's `digest` and `validUntil` copied from `create_booking_quote`), hands the person the
+  `RequestApproval`, under `profile:write` whatever the operation approved, ADR 110; the quote's `digest` and `validUntil` copied from `create_booking_quote`), hands the person the
   `approveUrl` it is answered, and calls `confirm_booking` once they granted on OpenStay's page; the handler decides the rest
   (`ApprovalNotGranted`, `ApprovalExpired`, `ApprovalAlreadyUsed`, `ApprovalMismatch`), and the tool answers the booking.
   `cancel_booking` and `publish_listing` run the same way, each bound to the thing as it is (the booking and what cancelling
@@ -75,11 +75,11 @@ the same at every start.
   the claim opened on one, each answering what the traveller reads afterwards; the rules a review follows are anyone's.
   `change_booking_dates` (L3) runs on the intention `preview_date_change` prepares — the stay the booking would become, priced as
   the command prices it (the same rehearsal, run without saving), what it costs now, and the digest an approval binds to. Paying
-  itself runs on the person's approval too (`pay_booking`, L4, bound to the payment's digest, ADR 108): the tool starts the payment
+  itself runs on the person's approval too (`pay_booking`, L4, bound to the payment's digest, ADR 112): the tool starts the payment
   and answers the provider's page, where the person pays; a transfer to the host stays the person's, at their bank.
-- **The package a directory installs** is [`plugins/openstay`](../../../plugins/openstay/README.md) (ADR 110): the manifest,
+- **The package a directory installs** is [`plugins/openstay`](../../../plugins/openstay/README.md) (ADR 114): the manifest,
   the skills, the MCP configuration; [`plugin.spec.ts`](plugin.spec.ts) holds it to the catalogue (every tool a skill or a review
-  case names exists, the engaging ones with `request_approval`, the scopes at the link those of ADR 109), and the published
+  case names exists, the engaging ones with `request_approval`, the scopes at the link those of ADR 113), and the published
   contract `tools.json` equal to the catalogue ([`catalogue.ts`](catalogue.ts), `yarn plugin:catalogue --write`).
 - **Logs**: every call is logged with its trace, tool, caller, client, outcome and duration; never its arguments, never a
   token. Standard output is the protocol's, so the STDIO entry logs on standard error (`StderrLogger`).

@@ -2,7 +2,7 @@ import Fastify from 'fastify';
 
 import { OPENAI_APPS_CHALLENGE_PATH, serveOpenAiAppsChallenge } from './openaiAppsChallenge';
 
-describe('the domain verification path of a plugin directory (ADR 109)', () => {
+describe('the domain verification path of a plugin directory (ADR 113)', () => {
   it('serves the token, as plain text and nothing else', async () => {
     const fastify = Fastify();
     serveOpenAiAppsChallenge(fastify, 'abc-123');

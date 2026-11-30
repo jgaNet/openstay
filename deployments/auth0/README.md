@@ -37,7 +37,7 @@ Options:
 | grant | a default grant for third-party clients on the ten scopes | a CIMD or DCR client may ask the person for them; the person consents on each |
 | Action | `openstay-mcp-email-claims`, bound after the existing post-login bindings | `AccountLink` is made on an email the provider marks verified; Auth0 puts no email in an access token by itself |
 
-The scopes are those of ADR 104 and ADR 106, in `SCOPES`; the exposure fragments name the same words.
+The scopes are those of ADR 104 and ADR 110, in `SCOPES`; the exposure fragments name the same words.
 
 ## What the script does not do
 
@@ -57,7 +57,7 @@ It does not replace the script. Its tools cover no tenant setting (the resource 
 
 ## A directory's client (ChatGPT, Codex)
 
-A plugin directory's client (ADR 109, ADR 110) reads the tenant as any MCP client does, and wants three things more,
+A plugin directory's client (ADR 113, ADR 114) reads the tenant as any MCP client does, and wants three things more,
 read from its documentation on 30 November 2026:
 
 - **OpenID with the resource.** It asks for `openid` and `email` beside OpenStay's scopes when the tenant advertises

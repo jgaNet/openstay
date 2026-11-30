@@ -56,7 +56,7 @@ import {
  * The traveller's journey (ADR 99, ADR 101), beside the quote and the booking of the earlier phases: the nights they hold and
  * release, their quotes, holds and bookings, their favourites, what they owe and were given (the instructions of a direct
  * transfer, their receipts), the review they write of a stay, the claim they open. Paying starts on the person's approval, bound
- * to the payment as it stands, and the person pays at the provider's page the tool answers (ADR 108); changing a booking's dates
+ * to the payment as it stands, and the person pays at the provider's page the tool answers (ADR 112); changing a booking's dates
  * runs on the person's approval, bound to the intention `preview_date_change` prepares (ADR 100).
  */
 type Input = Record<string, unknown>;
@@ -268,7 +268,7 @@ export const travellerOperations: Operation[] = [
         .handle({ bookingId: String(input.bookingId) }, context),
   ),
   {
-    // Answers what the route's operation answers: the provider's payment id and the page the person pays on (ADR 108).
+    // Answers what the route's operation answers: the provider's payment id and the page the person pays on (ADR 112).
     name: 'PayBooking',
     kind: 'command',
     context: 'Payments',

@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 
 /**
- * The well-known path at which a plugin directory verifies that OpenStay owns the host its MCP endpoint is on (ADR 109):
+ * The well-known path at which a plugin directory verifies that OpenStay owns the host its MCP endpoint is on (ADR 113):
  * the directory hands a token once, at submission, and reads it back here, as plain text and nothing else.
  */
 export const OPENAI_APPS_CHALLENGE_PATH = '/.well-known/openai-apps-challenge';

@@ -1,4 +1,4 @@
-# 109. OpenStay is a plugin of the assistants' directories, and the catalogue says so as data
+# 113. OpenStay is a plugin of the assistants' directories, and the catalogue says so as data
 
 Date: 2026-11-30. **Proposed**, for the maintainer. Extends ADR 101 (the exposure as data), ADR 104 (the delegation) and
 ADR 105 (the remote transport) to what a public directory of plugins — OpenAI's, shared by ChatGPT and Codex, the first
@@ -54,7 +54,7 @@ What the directory asks that the catalogue did not say, as of its documentation 
 - **The link asks for the reads and the asking; a write is granted when first refused.** The protected resource
   metadata keeps naming the ten scopes OpenStay publishes (that is what the document means). The plugin's package, when
   it is made (a later decision records it), asks the person at the link for the five `:read` scopes and `profile:write`
-  — the one an assistant needs to ask the person's approval (ADR 106), without which it can prepare nothing engaging —
+  — the one an assistant needs to ask the person's approval (ADR 110), without which it can prepare nothing engaging —
   and for each `:write` on the first `InsufficientScope` of a tool that needs it, through the challenge above, which the
   client answers by re-authorizing with the scope added. The person grants `booking:write` the first time their assistant
   wants to quote a stay, not at the link, and `payment:write` the first time it wants to pay; the delegation of ADR 104
@@ -69,7 +69,7 @@ What the directory asks that the catalogue did not say, as of its documentation 
 - The transport's `tools()` changes shape: the description is shorter, `_meta` is new. A client that read the
   description's tail reads `_meta` now; the MCP end-to-end suite holds both, and the texts to 64 characters.
 - A fragment's description that names a decision, a level or a scope is refused by the check; the eighteen that cited
-  ADR 100 and the three that cited ADR 106 or ADR 108 were reworded, the sentence kept.
+  ADR 100 and the three that cited ADR 110 or ADR 112 were reworded, the sentence kept.
 - The published contract is the server's live catalogue: a fragment reworded is a tool held until it passes the
   directory's check again, so a description changes for a reason, and a tool is never renamed in place (the old name is
   removed and the new one reviewed as new).

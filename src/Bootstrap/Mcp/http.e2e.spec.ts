@@ -171,7 +171,7 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
       status: 401,
       resource_metadata: `${app.address}/.well-known/oauth-protected-resource`,
     });
-    // The challenge a client opens its sign-in on (ADR 109): the metadata, the scopes the tool wants, a sentence.
+    // The challenge a client opens its sign-in on (ADR 113): the metadata, the scopes the tool wants, a sentence.
     expect(result._meta).toEqual({
       'mcp/www_authenticate': [
         `Bearer resource_metadata="${app.address}/.well-known/oauth-protected-resource", error="insufficient_scope", error_description="Sign in to OpenStay to continue", scope="booking:write"`,
@@ -180,7 +180,7 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
     await close();
   });
 
-  it('serves the token a plugin directory verifies the host with, as plain text, at its well-known path (ADR 109)', async () => {
+  it('serves the token a plugin directory verifies the host with, as plain text, at its well-known path (ADR 113)', async () => {
     const response = await fetch(`${app.address}/.well-known/openai-apps-challenge`);
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toMatch(/^text\/plain/);
@@ -212,7 +212,7 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
       arguments: { listingId, checkIn: '2027-06-01', checkOut: '2027-06-04', guests: 2 },
     });
     expect(refusal(refused)).toMatchObject({ error: 'InsufficientScope', status: 403, scope: 'booking:write' });
-    // The step-up a client opens on the same challenge, for the scope wanted and no other (ADR 109).
+    // The step-up a client opens on the same challenge, for the scope wanted and no other (ADR 113).
     expect((refused._meta as { 'mcp/www_authenticate': string[] })['mcp/www_authenticate'][0]).toMatch(
       /^Bearer resource_metadata=".*", error="insufficient_scope", error_description=".*", scope="booking:write"$/,
     );

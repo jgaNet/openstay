@@ -262,7 +262,7 @@ export async function createApplication({
   /** The authorization server's domain (`<tenant>.eu.auth0.com`), with `mcpResource` (ADR 103); none: no delegated token is accepted. */
   authorizationServerDomain?: string;
   mcpResource?: string;
-  /** The token a plugin directory verifies the MCP host with (`OPENAI_APPS_CHALLENGE`, ADR 109); none: the path answers 404. */
+  /** The token a plugin directory verifies the MCP host with (`OPENAI_APPS_CHALLENGE`, ADR 113); none: the path answers 404. */
   openaiAppsChallenge?: string;
   claimsNamespace?: string;
   /** The verifier of the authorization server's tokens; a test gives one that knows its tokens, instead of the one over the tenant's keys. */
