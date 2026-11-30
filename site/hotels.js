@@ -118,6 +118,21 @@
     for (const e of r.data) list.appendChild(establishmentCard(e));
   }
 
+  // The countries a listing can be in, hence an establishment (its rooms are listings), named in the page's language.
+  const COUNTRIES = ['AT', 'BE', 'CH', 'DE', 'ES', 'FR', 'GB', 'IE', 'IT', 'JP', 'LU', 'NL', 'PT', 'US'];
+  function countries() {
+    let name = c => c;
+    try {
+      const names = new Intl.DisplayNames([T.locale], { type: 'region' });
+      name = c => names.of(c);
+    } catch {
+      /* an old browser: the codes */
+    }
+    return COUNTRIES.map(c => [c, name(c)])
+      .sort((a, b) => a[1].localeCompare(b[1], T.locale))
+      .map(([c, n]) => `<option value="${c}" ${c === 'FR' ? 'selected' : ''}>${esc(n)}</option>`)
+      .join('');
+  }
   function openForm() {
     const d = document.createElement('details');
     d.className = 'auth-card';
@@ -128,7 +143,7 @@
         ${field('name', T.open.name, 'required')}
         ${area('description', T.open.description)}
         ${field('address', T.open.address, 'required')}
-        <div class="two">${field('city', T.open.city, 'required')}${field('country', T.open.country, 'required maxlength="2" value="FR"')}</div>
+        <div class="two">${field('city', T.open.city, 'required')}<div class="field"><label>${T.open.country}</label><select name="country">${countries()}</select></div></div>
         <div class="two">${field('currency', T.open.currency, 'maxlength="3" value="EUR"')}<div class="field"><label>${T.open.reception}</label><div class="inline"><input name="from" type="time" value="07:00" /><input name="to" type="time" value="23:00" /></div></div></div>
         <button class="pill-btn primary" type="submit">${T.open.submit}</button>`,
         async F => {

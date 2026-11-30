@@ -1,0 +1,64 @@
+# What a room type says reaches its rooms, as the session of 30 November 2026 decided it, following the hotels storm's
+# rule that the type decides for its units: its name, its description and how many guests a room takes, as its price
+# already does. And an establishment is opened only in a country a listing can be in, so that its rooms can be made.
+schemaVersion: 1
+feature: room-type-description
+intent: >-
+  When the owner or a manager describes a room type again (its name, its description, the guests a room takes), every unit
+  of the type is described the same way, as its host would describe the listing; a unit made afterwards takes the type's
+  words, as it does today. An establishment is opened only in a country Listings accepts for a listing, refused by name
+  otherwise, so that the units of its types can always be drafted.
+done: false
+hotSpots:
+- question: Who describes a room of a hotel?
+  decision: >-
+    Its type. DescribeRoomType records RoomTypeDescribed; Hotels says it to Listings with the ids of the type's units, its
+    name, description and capacity, and Listings describes each unit as DescribeListing and TranslateListing would
+    (ListingDescribed, ListingTranslated), keeping what the type does not decide (the city, the cleaning fee, the
+    cancellation policy, the price). A unit whose words already are the type's records nothing.
+- question: A host who describes a unit on its own listing page?
+  decision: >-
+    Allowed, as for any listing; the type's next description replaces it. The room type's page reads the type's words, not
+    the unit's, so a traveller sees the type's.
+- question: An establishment in a country a listing cannot be in?
+  decision: >-
+    Refused when it is opened, InvalidEstablishmentCountry, as today for a malformed code: Hotels asks Listings which
+    countries a listing can be in through its port UnitListings, and the establishment decides with that list. Before
+    this, the establishment was opened and the units of its types could never be drafted.
+contexts:
+- id: Hotels
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': RoomTypeDescribed
+    kind: domain-event
+    publishes:
+    - RoomTypeDescribed
+    events: []
+- id: Listings
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': RoomTypeDescribed
+    kind: integration-event
+    publishes: []
+    events:
+    - ListingDescribed
+    - ListingTranslated
+links:
+- mechanism: integration-event
+  upstream: Hotels
+  downstream: Listings
+  contracts:
+  - UnitsAdded
+  - UnitAttached
+  - UnitDetached
+  - EstablishmentLocated
+  - RoomTypeDescribed
+- mechanism: owned-port
+  upstream: Listings
+  downstream: Hotels
+  contracts:
+  - UnitListings
