@@ -56,7 +56,7 @@
     const facts = [
       plural(type.capacity, T.guests),
       `${money(type.nightlyPrice, type.currency || establishment.currency)} ${T.perNight}`,
-      plural(units.length, T.units),
+      `<span id="units-fact">${plural(units.length, T.units)}</span>`,
       unit && unit.cancellationPolicy ? T.policy[unit.cancellationPolicy] || unit.cancellationPolicy : '',
     ].filter(Boolean);
     box.innerHTML = `
@@ -141,6 +141,9 @@
       (u, i) =>
         calendars[i].status === 200 && Array.isArray(calendars[i].data) && calendars[i].data.every(n => n.available),
     );
+    // How many of the type's rooms are free on every night asked for, out of all of them.
+    const fact = document.getElementById('units-fact');
+    if (fact) fact.textContent = T.freeOf.replace('{free}', free.length).replace('{total}', units.length);
     if (free.length < rooms())
       return (priceBox.innerHTML = `<p class="alert error">${free.length ? T.onlyFree.replace('{n}', free.length) : reason('NotEnoughFreeUnits')}</p>`);
     const r = await S.call('/listings/' + encodeURIComponent(free[0]) + '/price?' + q);
