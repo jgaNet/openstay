@@ -73,6 +73,7 @@ import { ICityRegistrations } from '@Contexts/Listings/Application/Ports/ICityRe
 import { ICityTouristTaxes } from '@Contexts/Listings/Application/Ports/ICityTouristTaxes';
 import { ListingReinstatedHandler } from '@Contexts/Listings/Application/Events/ListingReinstatedHandler';
 import {
+  ListingPhotoRemovedEvent,
   ListingReinstatedEvent,
   ListingVerificationRefusedEvent,
   ListingVerifiedEvent,
@@ -88,13 +89,32 @@ import { GetListingVerificationQueryHandler } from '@Contexts/Listings/Applicati
 import { ListVerificationRequestsQueryHandler } from '@Contexts/Listings/Application/Queries/ListVerificationRequests/ListVerificationRequestsQueryHandler';
 import { GetVerificationDocumentQueryHandler } from '@Contexts/Listings/Application/Queries/GetVerificationDocument/GetVerificationDocumentQueryHandler';
 import { PostgresVerificationDocumentFiles } from '@Contexts/Listings/Infrastructure/PostgresVerificationDocumentFiles';
+import { AddListingPhotoCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhoto/AddListingPhotoCommandEvent';
+import { AddListingPhotoCommandHandler } from '@Contexts/Listings/Application/Commands/AddListingPhoto/AddListingPhotoCommandHandler';
+import { AddListingPhotoFromUrlCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandEvent';
+import { AddListingPhotoFromUrlCommandHandler } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandHandler';
+import { ReorderListingPhotosCommandEvent } from '@Contexts/Listings/Application/Commands/ReorderListingPhotos/ReorderListingPhotosCommandEvent';
+import { ReorderListingPhotosCommandHandler } from '@Contexts/Listings/Application/Commands/ReorderListingPhotos/ReorderListingPhotosCommandHandler';
+import { RemoveListingPhotoCommandEvent } from '@Contexts/Listings/Application/Commands/RemoveListingPhoto/RemoveListingPhotoCommandEvent';
+import { RemoveListingPhotoCommandHandler } from '@Contexts/Listings/Application/Commands/RemoveListingPhoto/RemoveListingPhotoCommandHandler';
+import { ListingPhotoRemovedHandler } from '@Contexts/Listings/Application/Events/ListingPhotoRemovedHandler';
+import { IListingPhotoFiles } from '@Contexts/Listings/Application/Ports/IListingPhotoFiles';
+import { IPhotoFetcher } from '@Contexts/Listings/Application/Ports/IPhotoFetcher';
+import { UnitsAddedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/UnitsAddedIntegrationEventHandler';
+import { UnitAttachedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/UnitAttachedIntegrationEventHandler';
+import { UnitDetachedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/UnitDetachedIntegrationEventHandler';
+import {
+  UnitAttachedIntegrationEvent,
+  UnitDetachedIntegrationEvent,
+  UnitsAddedIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/HotelsIntegrationEvents';
 
 /**
  * The Listings context, wired to the database the application keeps its state in. `hosts` answers whether
  * an account is a host: the composition root gives the adapter over Accounts' read model (ADR 3). `collaborators`
  * answers whether an account owns an organisation, for a move into it (ADR 26). `pricing` answers the discounts and the
  * extra guest fee a listing shows, from Pricing (ADR 45). `ratings` answers a listing's rating, from Reviews' published reviews as of
- * `clock`'s day (ADR 61). `administrators` answers whether an account is an administrator, who alone reinstates a listing, verifies it or refuses its verification request (ADR 3); the verification documents' bytes are kept apart in `PostgresVerificationDocumentFiles`, written and deleted in the handlers' transactions (feature 106). `commitments` answers whether a listing has a booking or a quote still valid, from Booking, before its currency changes (ADR 86). It returns the module and the read model, which the composition root gives to Booking's search (ADR 4).
+ * `clock`'s day (ADR 61). `administrators` answers whether an account is an administrator, who alone reinstates a listing, verifies it or refuses its verification request (ADR 3); the verification documents' bytes are kept apart in `PostgresVerificationDocumentFiles`, written and deleted in the handlers' transactions (feature 106). `commitments` answers whether a listing has a booking or a quote still valid, from Booking, before its currency changes (ADR 86). `photoFiles` is the object store the photos' bytes are kept in — the bucket, the local stand-in, or the one that refuses `PhotosNotConfigured` — and `photoFetcher` answers what an address holds for the assistant's way in; both come from the composition root (feature listing-photos, ADR 108). Hotels' units (ADR 109) are drafted, published and kept out of the search on its word, through the same `cityRegistrations` and `termsAcceptances` a host's publication asks. It returns the module and the read model, which the composition root gives to Booking's search (ADR 4).
  */
 export function listingsWiring(
   database: PostgresDatabase,
@@ -108,6 +128,8 @@ export function listingsWiring(
   cityTouristTaxes: ICityTouristTaxes,
   commitments: IListingCommitments,
   termsAcceptances: ITermsAcceptances,
+  photoFiles: IListingPhotoFiles,
+  photoFetcher: IPhotoFetcher,
 ): { module: Module; listingQueries: IListingQueries } {
   const listings = new PostgresListings(database);
   const listingQueries = new PostgresListingQueries(database);
@@ -192,6 +214,22 @@ export function listingsWiring(
           new RefuseListingVerificationCommandHandler(listings, administrators, verificationDocumentFiles, clock),
         ],
       },
+      {
+        event: AddListingPhotoCommandEvent,
+        handlers: [new AddListingPhotoCommandHandler(listings, collaborators, photoFiles, clock)],
+      },
+      {
+        event: AddListingPhotoFromUrlCommandEvent,
+        handlers: [new AddListingPhotoFromUrlCommandHandler(listings, collaborators, photoFiles, photoFetcher, clock)],
+      },
+      {
+        event: ReorderListingPhotosCommandEvent,
+        handlers: [new ReorderListingPhotosCommandHandler(listings, collaborators)],
+      },
+      {
+        event: RemoveListingPhotoCommandEvent,
+        handlers: [new RemoveListingPhotoCommandHandler(listings, collaborators)],
+      },
     ],
     queries: [
       new GetListingQueryHandler(listingQueries, collaborators, pricing, ratings, hosts, cityTouristTaxes, clock),
@@ -211,11 +249,18 @@ export function listingsWiring(
         event: ReportUpheldIntegrationEvent,
         handlers: [new ReportUpheldIntegrationEventHandler(listings)],
       },
+      {
+        event: UnitsAddedIntegrationEvent,
+        handlers: [new UnitsAddedIntegrationEventHandler(listings, cityRegistrations, termsAcceptances, clock)],
+      },
+      { event: UnitAttachedIntegrationEvent, handlers: [new UnitAttachedIntegrationEventHandler(listings)] },
+      { event: UnitDetachedIntegrationEvent, handlers: [new UnitDetachedIntegrationEventHandler(listings)] },
     ],
     domainEvents: [
       { event: ListingReinstatedEvent, handlers: [new ListingReinstatedHandler()] },
       { event: ListingVerifiedEvent, handlers: [new ListingVerifiedHandler()] },
       { event: ListingVerificationRefusedEvent, handlers: [new ListingVerificationRefusedHandler()] },
+      { event: ListingPhotoRemovedEvent, handlers: [new ListingPhotoRemovedHandler(photoFiles)] },
     ],
   });
   return { module, listingQueries };

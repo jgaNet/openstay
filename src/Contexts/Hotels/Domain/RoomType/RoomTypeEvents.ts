@@ -1,0 +1,58 @@
+import { DomainEvent } from '@Architecture/Domain';
+
+/** A room type was added to an establishment, with no unit yet. */
+export class RoomTypeAddedEvent extends DomainEvent<{
+  roomTypeId: string;
+  establishmentId: string;
+  by: string;
+  at: string;
+}> {}
+
+/** What a room type says of itself changed: its name, description or capacity. Its units' listings keep theirs. */
+export class RoomTypeDescribedEvent extends DomainEvent<{ roomTypeId: string; by: string; at: string }> {}
+
+/** The nightly price of a room type was set: the price of a night of each of its units, the listings named. */
+export class RoomTypePriceSetEvent extends DomainEvent<{
+  roomTypeId: string;
+  unitIds: string[];
+  nightlyPrice: number;
+  currency: string;
+  at: string;
+}> {}
+
+/**
+ * Units were added to a room type in a batch: one listing per unit, born with the id named here, with the type's text, capacity and
+ * price and the establishment's place, currency, organisation and owner.
+ */
+export class UnitsAddedEvent extends DomainEvent<{
+  roomTypeId: string;
+  establishmentId: string;
+  organisationId: string;
+  hostId: string;
+  addedBy: string;
+  unitIds: string[];
+  title: string;
+  description: string;
+  capacity: number;
+  nightlyPrice: number;
+  currency: string;
+  city: string;
+  country: string;
+  at: string;
+}> {}
+
+/** A listing the organisation had was attached to the room type as one of its units. */
+export class UnitAttachedEvent extends DomainEvent<{ roomTypeId: string; listingId: string; by: string; at: string }> {}
+
+/** A unit was detached from its room type: its listing is a listing on its own again. */
+export class UnitDetachedEvent extends DomainEvent<{ roomTypeId: string; listingId: string; by: string; at: string }> {}
+
+/** A few units of the room type, free on every night when chosen, were blocked for the nights from `from` up to the night before `to`. */
+export class UnitsBlockedEvent extends DomainEvent<{
+  roomTypeId: string;
+  unitIds: string[];
+  from: string;
+  to: string;
+  by: string;
+  at: string;
+}> {}

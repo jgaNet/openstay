@@ -90,6 +90,8 @@ import {
 } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
 import { AccountSuspendedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountSuspendedIntegrationEventHandler';
 import { AccountReinstatedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountReinstatedIntegrationEventHandler';
+import { UnitsBlockedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/UnitsBlockedIntegrationEventHandler';
+import { UnitsBlockedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/HotelsIntegrationEvents';
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
 import { PostgresSuspendedHosts } from '@Contexts/Booking/Infrastructure/PostgresSuspendedHosts';
 import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
@@ -141,6 +143,7 @@ import { Clock } from '@SharedKernel/Application/Clock';
  * calendar blocks the nights their events hold, kept apart from the host's own blocks (docs/adr/0094-a-listing-s-calendar-follows-outside-calendars-its-imported-nights-kept-apart-from-the-host-s.md).
  * An imported event that shares a night with a confirmed booking is a conflict (feature 97): the sweep recognises it, the booking stands,
  * and CalendarConflictFound tells Notifications of it once per calendar, event and booking (docs/adr/0095-an-imported-event-on-booked-nights-leaves-the-booking-standing-and-the-host-is-told-once.md).
+ * A few units of a Hotels room type blocked by their type block each unit listing's calendar here, as its host would (the hotels storm).
  */
 export function bookingWiring(
   database: PostgresDatabase,
@@ -362,6 +365,10 @@ export function bookingWiring(
       {
         event: AccountReinstatedIntegrationEvent,
         handlers: [new AccountReinstatedIntegrationEventHandler(suspended)],
+      },
+      {
+        event: UnitsBlockedIntegrationEvent,
+        handlers: [new UnitsBlockedIntegrationEventHandler(listingTerms, calendars, clock)],
       },
     ],
     queries: [

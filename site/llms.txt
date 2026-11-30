@@ -11,6 +11,7 @@ Status (November 2026): open source, in active development; the MCP server is se
 - Payment fees: shown; passed on with no margin only where regulation and the provider's contracts allow it (consumer card fees are not added in the European Union).
 - Full price before committing: nights, cleaning fee, tourist tax, payment fee where it is passed on, platform share (zero). A quote holds these terms for thirty minutes; the booking is made from the quote.
 - Availability: a night taken, or blocked by an outside calendar, is refused by the rule's name; no double booking.
+- Hotels: an establishment run by a declared professional offers room types; a room of a type is booked like any home, at the same zero commission. One stay can take several rooms of a type, held together or not at all (three at most at a time). Room types and homes are searched side by side.
 - Payments: a payment, a refund and a payout to the host each happen once, whatever the provider's webhooks do.
 - Transparency: every month, what the platform cost and received (bookings, provider fees, donations, running costs, cost per booking).
 - Search ranking: default or by rating.
@@ -31,6 +32,9 @@ A tool exists when a fragment under `exposure/` declares it; the list below is t
 - `get_exchange_rates` (read, open to anyone): the rates applied when a price is shown in another currency.
 - `get_platform_fees` (read, open to anyone): where each euro of a month (YYYY-MM) went.
 - `create_booking_quote` (write, signed-in traveller, scope `booking:write`): a quote valid for thirty minutes.
+- `search_room_types` (read, open to anyone): the room types of published hotels in a city with a room free on every night asked for, each with its hotel, capacity, nightly price and number of free rooms.
+- `get_room_type` (read, open to anyone): one room type, with the ids of its rooms; each room is quoted and booked with the listing tools.
+- `allot_rooms` (write, signed-in traveller, scope `booking:write`): names that many rooms of a type free on every night of a stay; nothing is held until each room is quoted.
 
 Resources: `openstay://accommodations/{id}`, `openstay://accommodations/{id}/availability{?from,to}`, `openstay://accommodations/{id}/price{?checkIn,checkOut,guests,children,code}`, `openstay://platform/fees/{month}`, `openstay://platform/rates`.
 Prompt: `find_best_value_accommodation` (city, dates, guests, budget) sequences the tools and decides nothing; it never books.

@@ -1,0 +1,287 @@
+import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
+
+import { EstablishmentActor, mayChange } from '@Contexts/Hotels/Domain/Actor';
+import { NotAnEstablishmentManager, NotEnoughFreeUnits } from '@Contexts/Hotels/Domain/HotelsExceptions';
+import { NightState, Nights, freeUnits } from '@Contexts/Hotels/Domain/Nights';
+
+import { RoomTypeSnapshot } from './DTOs';
+import {
+  RoomTypeAddedEvent,
+  RoomTypeDescribedEvent,
+  RoomTypePriceSetEvent,
+  UnitAttachedEvent,
+  UnitDetachedEvent,
+  UnitsAddedEvent,
+  UnitsBlockedEvent,
+} from './RoomTypeEvents';
+import {
+  ListingAlreadyAUnit,
+  ListingArchived,
+  ListingNotInOrganisation,
+  NotAUnitOfTheType,
+  TooManyUnits,
+} from './RoomTypeExceptions';
+import { RoomTypeDetails } from './RoomTypeRules';
+
+/** The establishment a room type is added to, as it stands when the type is added. */
+export interface EstablishmentTerms {
+  id: string;
+  organisationId: string;
+  hostId: string;
+  city: string;
+  country: string;
+  currency: string;
+}
+
+/** A listing asked to become a unit, as Listings says it: whose organisation it is in, and whether it is archived. */
+export interface CandidateListing {
+  id: string;
+  organisationId: string | null;
+  archived: boolean;
+}
+
+/** A room type has this many units at most. */
+export const UNITS_MAX = 200;
+
+/**
+ * A kind of room an establishment lets (ADR 109): its name, description, capacity and nightly price, and its units, each an ordinary
+ * listing kept out of the search on its own, known here by its listing's id only. The type is the consistency boundary of its units:
+ * a listing is added, attached or detached here, and here only. Units are made in a batch, each born with an id generated here and
+ * announced in UnitsAdded, so that Listings drafts it on that id (DOMAIN-IDENTITY); the type prices every unit (RoomTypePriceSet), and
+ * blocks a few of them for some nights, choosing those free on every night (UnitsBlocked). Whether a night is free is never decided here:
+ * each unit's calendar decides, and the choice reads it. The organisation's owner and managers change a type; its viewers read it.
+ */
+export class RoomType extends AggregateRoot {
+  readonly #establishmentId: string;
+  readonly #organisationId: string;
+  readonly #hostId: string;
+  readonly #city: string;
+  readonly #country: string;
+  readonly #currency: string;
+  readonly #addedAt: string;
+  #details: RoomTypeDetails;
+  #nightlyPrice: number;
+  #unitIds: string[];
+
+  private constructor(id: Id, version: number, s: Omit<RoomTypeSnapshot, 'id' | 'version'>) {
+    super(id, version);
+    this.#establishmentId = s.establishmentId;
+    this.#organisationId = s.organisationId;
+    this.#hostId = s.hostId;
+    this.#city = s.city;
+    this.#country = s.country;
+    this.#currency = s.currency;
+    this.#addedAt = s.addedAt;
+    this.#details = { name: s.name, description: s.description, capacity: s.capacity };
+    this.#nightlyPrice = s.nightlyPrice;
+    this.#unitIds = [...s.unitIds];
+  }
+
+  /**
+   * Adds a room type to the establishment, with no unit yet: the actor is the owner or a manager of the establishment's organisation.
+   * Named `addType`, not `add`, so that a set's `add()` in a handler is never read as this factory.
+   */
+  static addType(input: {
+    establishment: EstablishmentTerms;
+    by: EstablishmentActor;
+    details: RoomTypeDetails;
+    nightlyPrice: number;
+    at: Date;
+  }): IResult<RoomType> {
+    if (!mayChange(input.by)) return Result.fail(new NotAnEstablishmentManager());
+
+    const at = input.at.toISOString();
+    const { establishment } = input;
+    const roomType = new RoomType(Id.generate(), 0, {
+      establishmentId: establishment.id,
+      organisationId: establishment.organisationId,
+      hostId: establishment.hostId,
+      ...input.details,
+      nightlyPrice: input.nightlyPrice,
+      city: establishment.city,
+      country: establishment.country,
+      currency: establishment.currency,
+      unitIds: [],
+      addedAt: at,
+    });
+    roomType.record(
+      RoomTypeAddedEvent.set({
+        roomTypeId: roomType._id.value,
+        establishmentId: establishment.id,
+        by: input.by.id.value,
+        at,
+      }),
+    );
+    return Result.ok(roomType);
+  }
+
+  /** Rebuilds a room type from storage. It records nothing; corrupted data is a programming error. */
+  static fromSnapshot(snapshot: RoomTypeSnapshot): RoomType {
+    const { id, version, ...rest } = snapshot;
+    if (!Array.isArray(rest.unitIds) || new Set(rest.unitIds).size !== rest.unitIds.length) {
+      throw new Error(`Corrupted room type ${id}`);
+    }
+    if (!Number.isInteger(rest.capacity) || !Number.isInteger(rest.nightlyPrice)) {
+      throw new Error(`Corrupted room type ${id}`);
+    }
+    return new RoomType(new Id(id), version, rest);
+  }
+
+  get establishmentId(): string {
+    return this.#establishmentId;
+  }
+
+  get organisationId(): string {
+    return this.#organisationId;
+  }
+
+  get capacity(): number {
+    return this.#details.capacity;
+  }
+
+  /** The listing ids of its units, in their order: a copy. */
+  get unitIds(): string[] {
+    return [...this.#unitIds];
+  }
+
+  /** Its owner or a manager says again what the type says of itself. The units' listings keep what they say. */
+  describeType(by: EstablishmentActor, details: RoomTypeDetails, at: Date): IResult<string> {
+    if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
+
+    this.#details = details;
+    this.record(RoomTypeDescribedEvent.set({ roomTypeId: this._id.value, by: by.id.value, at: at.toISOString() }));
+    return Result.ok(this._id.value);
+  }
+
+  /**
+   * Its owner or a manager sets the nightly price of the type: the price of a night of every unit, which the units' prices follow
+   * (RoomTypePriceSet names them). A unit is never priced on its own here.
+   */
+  setPrice(by: EstablishmentActor, nightlyPrice: number, at: Date): IResult<string> {
+    if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
+
+    this.#nightlyPrice = nightlyPrice;
+    this.record(
+      RoomTypePriceSetEvent.set({
+        roomTypeId: this._id.value,
+        unitIds: [...this.#unitIds],
+        nightlyPrice,
+        currency: this.#currency,
+        at: at.toISOString(),
+      }),
+    );
+    return Result.ok(this._id.value);
+  }
+
+  /**
+   * Its owner or a manager adds `count` units in one batch, each a listing born with an id generated here, after the units the type
+   * has; a type has UNITS_MAX units at most. Answers the new units' ids, in their order.
+   */
+  addUnits(by: EstablishmentActor, count: number, at: Date): IResult<string[]> {
+    if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
+    if (this.#unitIds.length + count > UNITS_MAX) return Result.fail(new TooManyUnits(this.#unitIds.length + count));
+
+    const unitIds = Array.from({ length: count }, () => Id.generate().value);
+    this.#unitIds = [...this.#unitIds, ...unitIds];
+    this.record(
+      UnitsAddedEvent.set({
+        roomTypeId: this._id.value,
+        establishmentId: this.#establishmentId,
+        organisationId: this.#organisationId,
+        hostId: this.#hostId,
+        addedBy: by.id.value,
+        unitIds,
+        title: this.#details.name,
+        description: this.#details.description,
+        capacity: this.#details.capacity,
+        nightlyPrice: this.#nightlyPrice,
+        currency: this.#currency,
+        city: this.#city,
+        country: this.#country,
+        at: at.toISOString(),
+      }),
+    );
+    return Result.ok(unitIds);
+  }
+
+  /**
+   * Its owner or a manager attaches a listing the organisation already has, as the type's last unit. The listing is in the
+   * establishment's organisation, not archived, and a unit of no type yet (`alreadyAUnit` says whether it is one of any type).
+   */
+  attachUnit(by: EstablishmentActor, listing: CandidateListing, alreadyAUnit: boolean, at: Date): IResult<string> {
+    if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
+    if (listing.organisationId !== this.#organisationId) return Result.fail(new ListingNotInOrganisation(listing.id));
+    if (listing.archived) return Result.fail(new ListingArchived(listing.id));
+    if (alreadyAUnit || this.#unitIds.includes(listing.id)) return Result.fail(new ListingAlreadyAUnit(listing.id));
+    if (this.#unitIds.length + 1 > UNITS_MAX) return Result.fail(new TooManyUnits(this.#unitIds.length + 1));
+
+    this.#unitIds = [...this.#unitIds, listing.id];
+    this.record(
+      UnitAttachedEvent.set({
+        roomTypeId: this._id.value,
+        listingId: listing.id,
+        by: by.id.value,
+        at: at.toISOString(),
+      }),
+    );
+    return Result.ok(listing.id);
+  }
+
+  /** Its owner or a manager detaches one of the type's units: the listing is a listing on its own again. */
+  detachUnit(by: EstablishmentActor, listingId: string, at: Date): IResult<string> {
+    if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
+    if (!this.#unitIds.includes(listingId)) return Result.fail(new NotAUnitOfTheType(listingId));
+
+    this.#unitIds = this.#unitIds.filter(each => each !== listingId);
+    this.record(
+      UnitDetachedEvent.set({ roomTypeId: this._id.value, listingId, by: by.id.value, at: at.toISOString() }),
+    );
+    return Result.ok(listingId);
+  }
+
+  /**
+   * Its owner or a manager blocks `count` units for the nights: the first units, in the type's order, that their calendars say are free
+   * on every night (`states`, by unit, read when the command runs). Fewer free than asked refuses it by name. Answers the units chosen.
+   */
+  blockUnits(
+    by: EstablishmentActor,
+    count: number,
+    nights: Nights,
+    states: Map<string, NightState[]>,
+    at: Date,
+  ): IResult<string[]> {
+    if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
+    const free = freeUnits(this.#unitIds, states);
+    if (free.length < count) return Result.fail(new NotEnoughFreeUnits(count, free.length));
+
+    const unitIds = free.slice(0, count);
+    this.record(
+      UnitsBlockedEvent.set({
+        roomTypeId: this._id.value,
+        unitIds,
+        from: nights.from,
+        to: nights.to,
+        by: by.id.value,
+        at: at.toISOString(),
+      }),
+    );
+    return Result.ok(unitIds);
+  }
+
+  toSnapshot(): RoomTypeSnapshot {
+    return {
+      id: this._id.value,
+      version: this.version,
+      establishmentId: this.#establishmentId,
+      organisationId: this.#organisationId,
+      hostId: this.#hostId,
+      ...this.#details,
+      nightlyPrice: this.#nightlyPrice,
+      city: this.#city,
+      country: this.#country,
+      currency: this.#currency,
+      unitIds: [...this.#unitIds],
+      addedAt: this.#addedAt,
+    };
+  }
+}

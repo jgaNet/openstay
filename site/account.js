@@ -120,8 +120,10 @@
       me = r.data;
       document.getElementById('me-email').textContent = me.email;
       document.getElementById('me-roles').textContent = (me.roles || []).map(x => T.roleNames[x] || x).join(', ');
-      const mine = document.getElementById('my-listings');
-      if (mine) mine.hidden = !(me.roles || []).includes('host');
+      for (const id of ['my-listings', 'my-hotels']) {
+        const link = document.getElementById(id);
+        if (link) link.hidden = !(me.roles || []).includes('host');
+      }
       const select = document.getElementById('language');
       if (me.language && [...select.options].some(o => o.value === me.language)) select.value = me.language;
       document.getElementById('ver-tag').hidden = !me.emailVerified;

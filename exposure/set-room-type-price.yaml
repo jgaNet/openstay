@@ -1,0 +1,16 @@
+operation: SetRoomTypePrice
+context: Hotels
+mcp:
+  name: set_room_type_price
+  description: >-
+    Sets the nightly price of a room type, in the currency's minor unit (100 or more): every unit's nights from today
+    take it, as a host would set them. A unit is never priced on its own. The owner or a manager of the organisation
+    may; it answers the type's id.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

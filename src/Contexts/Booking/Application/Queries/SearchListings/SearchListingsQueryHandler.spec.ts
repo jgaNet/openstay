@@ -66,6 +66,7 @@ function listing(id: string, overrides: Partial<ListingTerms> = {}): ListingTerm
     bookingMode: 'instant',
     verified: false,
     verifiedAt: null,
+    photos: [],
     ...overrides,
   };
 }

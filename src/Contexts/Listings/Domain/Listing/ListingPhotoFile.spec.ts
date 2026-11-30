@@ -1,0 +1,43 @@
+import { ListingPhotoFile } from './ListingPhotoFile';
+
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00]);
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50]);
+const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]);
+// An ISO base media file whose brand is HEIC: `ftypheic` after the four bytes of the box length.
+const HEIC = new Uint8Array([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63]);
+
+describe('ListingPhotoFile (feature listing-photos)', () => {
+  it('reads the type from the first bytes, whatever the name says', () => {
+    expect(ListingPhotoFile.create('a.jpg', JPEG).data).toMatchObject({ type: 'image/jpeg', size: 5 });
+    expect(ListingPhotoFile.create('a.pdf', PNG).data).toMatchObject({ name: 'a.pdf', type: 'image/png', size: 9 });
+    expect(ListingPhotoFile.create('a.webp', WEBP).data).toMatchObject({ type: 'image/webp', size: 14 });
+  });
+
+  it('refuses a HEIC, a PDF, a RIFF that is not a WebP, an empty file, one over 10 MB, and a name outside 1 to 200 characters', () => {
+    expect(ListingPhotoFile.create('a.heic', HEIC).error?.type).toBe('UnsupportedPhotoType');
+    expect(ListingPhotoFile.create('a.pdf', PDF).error?.type).toBe('UnsupportedPhotoType');
+    expect(
+      ListingPhotoFile.create(
+        'a.wav',
+        WEBP.map((b, i) => (i === 8 ? 0x57 : i === 9 ? 0x41 : b)),
+      ).error?.type,
+    ).toBe('UnsupportedPhotoType');
+    expect(ListingPhotoFile.create('a.jpg', new Uint8Array(0)).error?.type).toBe('InvalidPhotoSize');
+    const huge = new Uint8Array(ListingPhotoFile.MAX_BYTES + 1);
+    huge.set(JPEG);
+    expect(ListingPhotoFile.create('a.jpg', huge).error?.type).toBe('InvalidPhotoSize');
+    const largest = new Uint8Array(ListingPhotoFile.MAX_BYTES);
+    largest.set(JPEG);
+    expect(ListingPhotoFile.create('a.jpg', largest).isSuccess()).toBe(true);
+    expect(ListingPhotoFile.create('', JPEG).error?.type).toBe('InvalidPhotoName');
+    expect(ListingPhotoFile.create('x'.repeat(201), JPEG).error?.type).toBe('InvalidPhotoName');
+    expect(ListingPhotoFile.create(42, JPEG).error?.type).toBe('InvalidPhotoName');
+    expect(ListingPhotoFile.create('x'.repeat(200), JPEG).isSuccess()).toBe(true);
+  });
+
+  it('knows its types', () => {
+    expect(ListingPhotoFile.isType('image/webp')).toBe(true);
+    expect(ListingPhotoFile.isType('application/pdf')).toBe(false);
+  });
+});

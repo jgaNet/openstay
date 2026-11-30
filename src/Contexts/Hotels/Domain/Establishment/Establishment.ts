@@ -1,0 +1,161 @@
+import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
+
+import { EstablishmentActor, mayChange } from '@Contexts/Hotels/Domain/Actor';
+import { NotAnEstablishmentManager } from '@Contexts/Hotels/Domain/HotelsExceptions';
+
+import { ESTABLISHMENT_STATUSES, EstablishmentSnapshot, EstablishmentStatus, ReceptionHours } from './DTOs';
+import {
+  EstablishmentDescribedEvent,
+  EstablishmentOpenedEvent,
+  EstablishmentPublishedEvent,
+} from './EstablishmentEvents';
+import { TraderInformationRequired } from './EstablishmentExceptions';
+import { EstablishmentDetails, EstablishmentPlace } from './EstablishmentRules';
+
+/**
+ * What Accounts says of the organisation an establishment is opened for, read when the command runs: its owner, the account every
+ * unit listing is hosted by (ADR 80: an organisation's listing is its owner's), and whether that owner declared its trader information.
+ */
+export interface OrganisationStanding {
+  id: string;
+  ownerId: string;
+  traderDeclared: boolean;
+}
+
+/**
+ * An establishment — a hotel, a guest house — of an organisation (ADR 109): what it says of itself, where it is and what it is priced
+ * in, and whether it is published. Only an organisation whose owner declared its trader information opens one (ADR 80); its owner and
+ * managers open it, describe it and publish it, its viewers read it. Its city, country and currency are said once, when it is opened:
+ * every unit of its room types is a listing there, in that currency. Its id is born here.
+ */
+export class Establishment extends AggregateRoot {
+  readonly #organisationId: string;
+  readonly #hostId: string;
+  readonly #place: EstablishmentPlace;
+  readonly #openedAt: string;
+  #details: EstablishmentDetails;
+  #status: EstablishmentStatus;
+  #publishedAt: string | null;
+
+  private constructor(id: Id, version: number, s: Omit<EstablishmentSnapshot, 'id' | 'version'>) {
+    super(id, version);
+    this.#organisationId = s.organisationId;
+    this.#hostId = s.hostId;
+    this.#place = { city: s.city, country: s.country, currency: s.currency };
+    this.#openedAt = s.openedAt;
+    this.#details = {
+      name: s.name,
+      description: s.description,
+      address: s.address,
+      receptionHours: s.receptionHours,
+    };
+    this.#status = s.status;
+    this.#publishedAt = s.publishedAt;
+  }
+
+  /**
+   * Opens an establishment for the organisation, a draft: the actor is its owner or one of its managers, and its owner declared its
+   * trader information. The details and the place were checked by their rules.
+   */
+  static open(input: {
+    organisation: OrganisationStanding;
+    by: EstablishmentActor;
+    details: EstablishmentDetails;
+    place: EstablishmentPlace;
+    at: Date;
+  }): IResult<Establishment> {
+    if (!mayChange(input.by)) return Result.fail(new NotAnEstablishmentManager());
+    if (!input.organisation.traderDeclared) return Result.fail(new TraderInformationRequired(input.organisation.id));
+
+    const at = input.at.toISOString();
+    const establishment = new Establishment(Id.generate(), 0, {
+      organisationId: input.organisation.id,
+      hostId: input.organisation.ownerId,
+      ...input.details,
+      ...input.place,
+      status: 'draft',
+      openedAt: at,
+      publishedAt: null,
+    });
+    establishment.record(
+      EstablishmentOpenedEvent.set({
+        establishmentId: establishment._id.value,
+        organisationId: input.organisation.id,
+        openedBy: input.by.id.value,
+        at,
+      }),
+    );
+    return Result.ok(establishment);
+  }
+
+  /** Rebuilds an establishment from storage. It records nothing; corrupted data is a programming error. */
+  static fromSnapshot(snapshot: EstablishmentSnapshot): Establishment {
+    const { id, version, ...rest } = snapshot;
+    if (!ESTABLISHMENT_STATUSES.includes(rest.status) || !rest.organisationId || !rest.hostId) {
+      throw new Error(`Corrupted establishment ${id}`);
+    }
+    return new Establishment(new Id(id), version, rest);
+  }
+
+  get organisationId(): string {
+    return this.#organisationId;
+  }
+
+  get hostId(): string {
+    return this.#hostId;
+  }
+
+  get name(): string {
+    return this.#details.name;
+  }
+
+  get place(): EstablishmentPlace {
+    return { ...this.#place };
+  }
+
+  get status(): EstablishmentStatus {
+    return this.#status;
+  }
+
+  get receptionHours(): ReceptionHours | null {
+    return this.#details.receptionHours;
+  }
+
+  /** Its owner or a manager says again what the establishment says of itself, replacing what it said; its place stays. */
+  describe(by: EstablishmentActor, details: EstablishmentDetails, at: Date): IResult<string> {
+    if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
+
+    this.#details = details;
+    this.record(
+      EstablishmentDescribedEvent.set({ establishmentId: this._id.value, by: by.id.value, at: at.toISOString() }),
+    );
+    return Result.ok(this._id.value);
+  }
+
+  /** Its owner or a manager publishes the establishment. Publishing a published one changes nothing and records nothing. */
+  publish(by: EstablishmentActor, at: Date): IResult<string> {
+    if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
+    if (this.#status === 'published') return Result.ok(this._id.value);
+
+    this.#status = 'published';
+    this.#publishedAt = at.toISOString();
+    this.record(
+      EstablishmentPublishedEvent.set({ establishmentId: this._id.value, by: by.id.value, at: this.#publishedAt }),
+    );
+    return Result.ok(this._id.value);
+  }
+
+  toSnapshot(): EstablishmentSnapshot {
+    return {
+      id: this._id.value,
+      version: this.version,
+      organisationId: this.#organisationId,
+      hostId: this.#hostId,
+      ...this.#details,
+      ...this.#place,
+      status: this.#status,
+      openedAt: this.#openedAt,
+      publishedAt: this.#publishedAt,
+    };
+  }
+}

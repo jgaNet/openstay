@@ -10,7 +10,7 @@ intent: >-
   lapse — only on a listing an administrator verified; on any other listing the payment goes through the provider
   alone, and the refusal says so by name without saying why. The host reads on their bank details whether their
   travellers are offered the direct transfer.
-done: false
+done: true
 hotSpots:
 - question: What makes a host trusted enough to be paid by direct transfer?
   decision: >-

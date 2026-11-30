@@ -1,0 +1,21 @@
+/** A room type as it is kept, with the version it was read at. */
+export interface RoomTypeSnapshot {
+  id: string;
+  version: number;
+  establishmentId: string;
+  /** The establishment's organisation and the owner its unit listings are hosted by, kept from the establishment. */
+  organisationId: string;
+  hostId: string;
+  name: string;
+  description: string;
+  capacity: number;
+  /** The nightly price of any of its units, in the minor unit of `currency`. */
+  nightlyPrice: number;
+  /** The establishment's place and currency, kept from it: every unit is a listing there, in that currency. */
+  city: string;
+  country: string;
+  currency: string;
+  /** The listing ids of its units, in the order they were added or attached. */
+  unitIds: string[];
+  addedAt: string;
+}

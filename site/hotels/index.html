@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mes établissements — OpenStay</title>
+    <meta name="description" content="Vos hôtels sur OpenStay : établissement, types de chambre, chambres, prix et occupation." />
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href="https://jganet.github.io/openstay/hotels/" />
+    <link rel="alternate" hreflang="fr" href="https://jganet.github.io/openstay/hotels/" />
+    <link rel="alternate" hreflang="en" href="https://jganet.github.io/openstay/en/hotels/" />
+    <link rel="alternate" hreflang="x-default" href="https://jganet.github.io/openstay/en/hotels/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <!-- The API this page talks to, e.g. https://api.openstay.example/v1; empty while OpenStay is in pre-launch. -->
+    <meta name="openstay-api" content="" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../home.css" />
+    <link rel="stylesheet" href="../account.css" />
+  </head>
+  <body data-page="host">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Principal">
+          <a href="../">Accueil</a>
+          <a href="../bookings/" data-keep>Mes réservations</a>
+          <a href="../account/" data-keep>Mon compte</a>
+          <a href="../en/hotels/" lang="en" hreflang="en">English</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button">Se déconnecter</button>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="account-col">
+        <h1>Mes établissements</h1>
+        <p class="lede">Vos hôtels : l'établissement, ses types de chambre, leurs chambres, leurs prix et leurs nuits.</p>
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <section class="auth-card" id="setup"></section>
+        <div id="list"></div>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "fr-FR", "prelaunch": "OpenStay est en pré-lancement : les annonces ouvriront avec les premiers hôtes.", "loading": "Chargement…", "working": "Un instant…", "network": "Impossible de joindre OpenStay. Vérifiez votre connexion et réessayez.", "badShape": "La demande est mal formée.", "stillPending": "Toujours en cours ; rechargez dans un instant.", "setup": {"title": "Avant d'ouvrir un établissement", "organisations": "Votre organisation : {names}.", "noOrganisation": "Un établissement appartient à une organisation : créez la vôtre.", "trader": "Informations de professionnel déclarées : {name}, n° {number}.", "noTrader": "Un hôtel est tenu par un professionnel : déclarez vos informations (raison sociale, numéro d'immatriculation, adresse). Elles sont montrées aux voyageurs.", "organisationName": "Nom de l'organisation", "createOrganisation": "Créer l'organisation", "organisationCreated": "L'organisation est créée.", "declareTrader": "Déclarer mes informations de professionnel", "legalName": "Raison sociale", "registrationNumber": "Numéro d'immatriculation (SIRET, RCS…)", "address": "Adresse du siège", "declare": "Déclarer", "traderDeclared": "Vos informations de professionnel sont déclarées."}, "none": "Aucun établissement pour l'instant.", "open": {"title": "Ouvrir un établissement", "organisation": "Organisation", "name": "Nom de l'établissement", "description": "Description", "address": "Adresse", "city": "Ville", "country": "Pays (code à deux lettres)", "currency": "Devise", "reception": "Réception", "submit": "Ouvrir l'établissement", "done": "L'établissement est ouvert, en brouillon : ajoutez ses chambres, puis publiez-le."}, "reception": "réception {from}–{to}", "status": {"draft": "brouillon", "published": "publié"}, "publish": "Publier l'établissement", "published": "L'établissement est publié : ses chambres libres apparaissent dans la recherche.", "describe": "Modifier la description", "save": "Enregistrer", "saved": "C'est enregistré.", "seePage": "Voir la page", "guests": "voyageurs", "perNight": "la nuit", "units": "chambres", "types": {"title": "Types de chambre", "none": "Aucun type de chambre pour l'instant.", "add": "Ajouter un type de chambre", "name": "Nom (ex. Chambre double vue mer)", "description": "Description", "capacity": "Voyageurs par chambre", "price": "Prix de la nuit ({cur})", "addSubmit": "Ajouter le type", "added": "Le type de chambre est ajouté : donnez-lui ses chambres."}, "type": {"price": "Changer le prix", "priceNote": "Le prix du type s'applique à chacune de ses chambres.", "priced": "Le prix est changé : il s'applique à chaque chambre du type.", "units": "Ajouter des chambres", "unitsNote": "Chaque chambre est une annonce à part entière, avec son calendrier, cachée de la recherche : c'est le type qu'on cherche et qu'on réserve.", "count": "Nombre de chambres", "addUnits": "Ajouter", "unitsAdded": "{n} chambre(s) ajoutée(s). Une chambre d'une ville qui exige un numéro d'enregistrement reste en brouillon jusqu'à ce que vous le donniez sur sa page.", "attach": "Rattacher une annonce existante", "attachNote": "Une annonce de votre organisation devient une chambre de ce type, et n'est plus cherchée seule.", "listingId": "Identifiant de l'annonce", "attachSubmit": "Rattacher", "attached": "L'annonce est rattachée au type.", "block": "Bloquer des chambres", "blockNote": "Bloque le nombre de chambres demandé, choisies parmi celles libres toutes ces nuits (travaux, groupe…).", "from": "Du", "to": "Au", "blockSubmit": "Bloquer", "blocked": "{n} chambre(s) bloquée(s) sur ces nuits.", "occupancy": "Occupation nuit par nuit", "read": "Lire", "night": "Nuit", "free": "Libres", "booked": "Réservées", "blockedW": "Bloquées", "unitList": "Les chambres du type", "unitListNote": "Chaque chambre a sa page d'annonce : photos, numéro d'enregistrement, blocage d'une seule chambre.", "noUnits": "Aucune chambre pour l'instant.", "unitN": "Chambre {n}", "detach": "Détacher", "detachConfirm": "Détacher cette chambre ? Elle redevient une annonce cherchée seule.", "detached": "La chambre est détachée : c'est de nouveau une annonce à part."}, "errors": {"NotAnEstablishmentManager": "Seuls le propriétaire et les gestionnaires de l'organisation peuvent faire cela.", "NotAnEstablishmentMember": "Cet établissement n'est pas celui de votre organisation.", "TraderInformationRequired": "Déclarez d'abord vos informations de professionnel.", "InvalidEstablishmentName": "Le nom de l'établissement n'est pas accepté.", "InvalidEstablishmentDescription": "La description n'est pas acceptée.", "InvalidEstablishmentAddress": "L'adresse n'est pas acceptée.", "InvalidEstablishmentCity": "La ville n'est pas acceptée.", "InvalidEstablishmentCountry": "Le pays doit être un code à deux lettres (FR, PT…).", "InvalidReceptionHours": "Les horaires de réception ne sont pas acceptés.", "InvalidCurrency": "La devise n'est pas acceptée (EUR, CHF…).", "InvalidRoomTypeName": "Le nom du type n'est pas accepté.", "InvalidRoomTypeDescription": "La description du type n'est pas acceptée.", "InvalidRoomTypeCapacity": "Le nombre de voyageurs par chambre n'est pas accepté.", "InvalidRoomTypePrice": "Le prix n'est pas accepté.", "InvalidUnitCount": "Ajoutez de 1 à 50 chambres à la fois.", "TooManyUnits": "Un type compte 200 chambres au plus.", "ListingNotInOrganisation": "Cette annonce n'est pas dans votre organisation.", "ListingAlreadyAUnit": "Cette annonce est déjà une chambre d'un type.", "ListingArchived": "Cette annonce est archivée.", "NotAUnitOfTheType": "Cette chambre n'est pas de ce type.", "NotEnoughFreeUnits": "Il n'y a pas assez de chambres libres toutes ces nuits.", "InvalidNights": "Les dates ne sont pas acceptées.", "StayInThePast": "Ces nuits sont dans le passé.", "NotFound": "Introuvable : rechargez la page.", "ConcurrencyConflict": "Quelqu'un a modifié la même chose en même temps : réessayez.", "OrganisationNameInvalid": "Le nom de l'organisation n'est pas accepté.", "NotAHost": "Votre compte n'est pas un compte d'hôte.", "unknown": "Refusé ({name})."}};
+    </script>
+    <script src="../api.js"></script>
+    <script src="../hotels.js"></script>
+  </body>
+</html>

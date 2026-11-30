@@ -36,11 +36,19 @@ export class FastifyBankDetailsController {
     return this.#answer(result, reply);
   }
 
-  /** What is not there for the caller is 404; a caller who is not a host is 403. */
+  /**
+   * What is not there for the caller is 404; a caller who is not a host, and a traveller whose booking's listing is not verified
+   * (DirectTransferNotOffered), is 403: a signed-in caller the rule refuses, named by the rule.
+   */
   #answer<T>(result: IResult<T>, reply: FastifyReply) {
     if (result.isFailure()) {
-      const status = result.error.type === 'NotFound' ? 404 : result.error.type === 'NotAHost' ? 403 : 400;
-      return reply.code(status).send({ message: result.error.message });
+      const status =
+        result.error.type === 'NotFound'
+          ? 404
+          : result.error.type === 'NotAHost' || result.error.type === 'DirectTransferNotOffered'
+            ? 403
+            : 400;
+      return reply.code(status).send({ error: result.error.type, message: result.error.message });
     }
     return result.data;
   }

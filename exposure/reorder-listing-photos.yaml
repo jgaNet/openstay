@@ -1,0 +1,17 @@
+operation: ReorderListingPhotos
+context: Listings
+mcp:
+  name: reorder_listing_photos
+  description: >-
+    Puts the photos of one of the signed-in host's accommodations in a new order: every photo's id, each once, the first
+    being the cover shown on the accommodation's page and cards. An order that is not exactly the accommodation's photos
+    is refused by name (InvalidPhotoOrder). It answers the photos in their new order. The host, or a manager of its
+    organisation, may; anyone else is refused.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

@@ -565,3 +565,74 @@ export class InvalidVerificationRefusalReason extends Exception {
     });
   }
 }
+
+/** A photo's name is 1 to 200 characters (feature listing-photos). */
+export class InvalidPhotoName extends Exception {
+  constructor(length: number | null) {
+    super({
+      service: 'Listings',
+      type: 'InvalidPhotoName',
+      message: 'A photo name is 1 to 200 characters',
+      context: { length },
+    });
+  }
+}
+
+/** A photo is 1 byte to 10 MB (feature listing-photos). */
+export class InvalidPhotoSize extends Exception {
+  constructor(size: number) {
+    super({
+      service: 'Listings',
+      type: 'InvalidPhotoSize',
+      message: 'A photo is 1 byte to 10 MB',
+      context: { size },
+    });
+  }
+}
+
+/** A photo is a JPEG, a PNG or a WebP, read from its first bytes: a HEIC, a PDF or anything else is refused (feature listing-photos). */
+export class UnsupportedPhotoType extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'UnsupportedPhotoType',
+      message: 'A photo is a JPEG, a PNG or a WebP',
+    });
+  }
+}
+
+/** A listing has twenty photos at most (feature listing-photos). */
+export class TooManyPhotos extends Exception {
+  constructor(max: number) {
+    super({
+      service: 'Listings',
+      type: 'TooManyPhotos',
+      message: `A listing has ${max} photos at most`,
+      context: { max },
+    });
+  }
+}
+
+/** A new order of the photos names each photo of the listing once, and no other (feature listing-photos). */
+export class InvalidPhotoOrder extends Exception {
+  constructor(photoIds: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidPhotoOrder',
+      message: 'The order names each photo of the listing once, and no other',
+      context: { photoIds },
+    });
+  }
+}
+
+/** The photo named is not one of the listing's (feature listing-photos). */
+export class PhotoNotFound extends Exception {
+  constructor(photoId: string) {
+    super({
+      service: 'Listings',
+      type: 'PhotoNotFound',
+      message: 'The listing has no such photo',
+      context: { photoId },
+    });
+  }
+}

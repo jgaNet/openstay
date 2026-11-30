@@ -1,0 +1,17 @@
+operation: AddUnits
+context: Hotels
+mcp:
+  name: add_units
+  description: >-
+    Adds 1 to 50 units to a room type in one batch: each is an ordinary accommodation of its own, with the type's text,
+    capacity and price, published and kept out of the search on its own (a city that requires a registration number
+    leaves it a draft until the host gives it one). Answers the new units' ids, which are the accommodations' ids. The
+    owner or a manager of the organisation may.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

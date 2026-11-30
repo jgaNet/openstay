@@ -126,6 +126,17 @@ subdomains:
     contexts:
       - Sustainability
 
+  - id: hospitality
+    name: Hospitality
+    kind: supporting
+    why: >-
+      Selling a room of a kind an establishment has several of — a hotel, a guest house — on top of the model made for one home:
+      an establishment and its room types, each a kind of room with its units, each unit a listing of its own that keeps its
+      calendar, its price and its payment as every listing does. Necessary to let hotels in, and the same in any marketplace
+      that sells rooms by the kind rather than by the one.
+    contexts:
+      - Hotels
+
 contexts:
   - id: Tracker
     purpose: >-
@@ -366,6 +377,32 @@ contexts:
         meaning: a calendar month written YYYY-MM, in UTC by OpenStay's clock, that the transparency figures are read of; a figure counts in the month it happened (feature 82, ADR 83).
       - term: Cost per booking
         meaning: running costs plus the provider's fees of the month, divided by the bookings confirmed in it, rounded half up to the cent; null when there was no booking (feature 82, ADR 83).
+  - id: Hotels
+    purpose: >-
+      An establishment — a hotel, a guest house — of an organisation that declared its trader information, its room types, and
+      the units of each type: a unit is an ordinary listing, kept out of the search on its own, whose calendar, price, payment
+      and reviews are the listing's; the type is what a traveller searches and reads, and Hotels allots a free unit to the dates
+      asked for so that the quote and the booking are made on that listing as on any other (ADR 109). The model made for one
+      home is untouched: Hotels builds on it, never beside it.
+    language:
+      - term: Establishment
+        meaning: >-
+          a place that lets several rooms by the kind — a hotel, a guest house — belonging to an organisation with trader
+          information declared; its address, its reception hours and what every room shares; draft, published, suspended or
+          archived like a listing.
+      - term: Room type
+        meaning: >-
+          a kind of room an establishment lets: its name, its description, its photos, its capacity, what it includes; what a
+          traveller searches and reads; it has units.
+      - term: Unit
+        meaning: >-
+          one physical room of a type, a listing of its own (ordinary in every way, but not searched on its own): its calendar
+          decides whether a night is free, its price is the type's, its booking, payment and review are the listing's.
+      - term: Allotment
+        meaning: >-
+          the unit Hotels names, among a type's units, for a stay's dates: the first unit free on every night, read from the
+          units' calendars when the traveller asks; the quote then holds that unit as it holds any listing, and a second
+          traveller on the last unit is refused by name.
 
 relationships:
   - upstream: Booking
@@ -951,3 +988,69 @@ relationships:
       AdministratorDecided (payouts-paused with the reason as the note, payouts-resumed with none), in its own words, with the subject payouts, the
       administrator and the time; Backoffice writes one audit entry for it, once (ADR 70, ADR 98). Carried by the integration event
       AdministratorDecided (SharedKernel), read by Backoffice through an anti-corruption handler.
+  - upstream: Accounts
+    downstream: Hotels
+    patterns:
+      - customer-supplier
+      - anti-corruption-layer
+    mechanism: owned-port
+    planned: true
+    why: >-
+      Who owns, manages or views an organisation, and whether it declared its trader information, are Accounts' facts: Hotels asks
+      in its own words through a port it owns (EstablishmentActors), answered from Accounts' read model, as Messaging and Pricing
+      do (ADR 26, ADR 54, ADR 80, ADR 109).
+  - upstream: Listings
+    downstream: Hotels
+    patterns:
+      - customer-supplier
+      - anti-corruption-layer
+    mechanism: owned-port
+    planned: true
+    why: >-
+      A unit is a listing: whether it exists, is published, which organisation it is in and what it costs are Listings' facts. Hotels
+      asks in its own words through a port it owns (UnitListings), answered from Listings' read model, and keeps no copy
+      (ADR 109).
+  - upstream: Hotels
+    downstream: Listings
+    patterns:
+      - published-language
+      - anti-corruption-layer
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A listing made a unit of a room type is no longer searched on its own; one detached is again. Hotels says so in its own words
+      (UnitAttached, UnitDetached, with the listing's id); Listings keeps the listing out of its search, or back in, through an
+      anti-corruption handler, and nothing else of the listing changes (ADR 109).
+  - upstream: Booking
+    downstream: Hotels
+    patterns:
+      - customer-supplier
+      - anti-corruption-layer
+    mechanism: owned-port
+    planned: true
+    why: >-
+      Whether a unit's nights are free is Booking's fact, kept by the unit's calendar. Hotels asks, for a type's units and a stay's
+      dates, through a port it owns (UnitNights), answered from Booking's calendar read model, to name the unit it allots; the
+      quote then holds it as Booking holds any listing (ADR 23, ADR 109).
+  - upstream: Hotels
+    downstream: Pricing
+    patterns:
+      - published-language
+      - anti-corruption-layer
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A unit is priced by its type, never on its own: when a room type's price is set, Hotels says so in its own words
+      (RoomTypePriceSet, with the units' listing ids and the nightly price), and Pricing sets each unit listing's prices through an
+      anti-corruption handler, as a host would through SetNightlyPrices; Pricing keeps the rule of what a price is (ADR 45, ADR 109).
+  - upstream: Hotels
+    downstream: Booking
+    patterns:
+      - published-language
+      - anti-corruption-layer
+    mechanism: integration-event
+    planned: true
+    why: >-
+      Blocking a few units of a type for some nights is, in Booking's words, blocking the nights of a few listings: Hotels names
+      the units it chose and says so (UnitsBlocked, with their listing ids and the nights), and Booking blocks each calendar through
+      an anti-corruption handler, as a host would; the calendar stays the one rule of what a night is (ADR 5, ADR 109).

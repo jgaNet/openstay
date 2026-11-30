@@ -1,0 +1,259 @@
+# Hotels, as the session of 30 November 2026 decided it, on top of ADR 109: an establishment of an organisation, its room
+# types, their units — ordinary listings kept out of the search on their own, made in a batch by the type, priced by the
+# type, blocked by the type — and what a traveller does: search a room type, be allotted free units for a stay, and
+# quote and book each unit as any listing, several together under one allotment. The model made for one home is
+# untouched: every unit's calendar, price, payment and review are a listing's.
+schemaVersion: 1
+feature: hotels
+intent: >-
+  An organisation that declared its trader information opens an establishment, describes it and publishes it; adds room
+  types, each described and priced once, each given units in a batch (one ordinary listing per unit, published and kept out
+  of the search on its own) or attached from listings it already has; blocks a few units of a type for some nights. A
+  traveller searches room types by city and dates, reads a type and its establishment, is allotted the free units a stay
+  needs — one or several — and quotes and books each as any listing, the quotes held together under the allotment. The
+  host side reads its establishments and each type's occupancy.
+done: true
+hotSpots:
+- question: How are a type's units made?
+  decision: >-
+    In a batch by the type: AddUnits with a count makes one unit per room, each a listing of its own, born with an id Hotels
+    generates and carries in UnitsAdded with the type's text, capacity, price and the establishment's organisation and owner;
+    Listings drafts and publishes each on that id through an anti-corruption handler and keeps it out of its search
+    (ListingUnlisted), so that the id the host was answered finds the listing (DOMAIN-IDENTITY). A listing the host already
+    has is attached (AttachUnit) and unlisted the same way; detached (DetachUnit), it is searched again (ListingRelisted).
+- question: Who prices a unit?
+  decision: >-
+    The type. SetRoomTypePrice sets the nightly price of the type; Hotels says RoomTypePriceSet with the units' listing ids, and
+    Pricing sets each unit's prices through an anti-corruption handler, as a host would through SetNightlyPrices; a unit is
+    never priced on its own, and the quote on a unit answers the type's price. Seasons and discounts come in a later storm.
+- question: How are a few units of a type blocked?
+  decision: >-
+    By unit, named, through the unit listing's own calendar as today; and in a batch by the type: BlockUnits with a count and
+    the nights chooses that many units free on every night, records UnitsBlocked with their listing ids, and Booking blocks
+    each calendar through an anti-corruption handler, as a host would through BlockNights. Never a counter: the calendar of
+    a listing stays the one rule of what a night is.
+- question: A traveller wants two rooms of a type for the same dates?
+  decision: >-
+    One allotment, several quotes. AllotRooms with the number of rooms names that many units free on every night, in one
+    decision, and records RoomsAllotted; the traveller then quotes each unit through Booking as any listing, and the quotes
+    are held together under the allotment's id by the site and the assistants: booked all, or released all. Booking keeps
+    one quote, one booking, one payment per unit, unchanged; a booking of several rooms as one thing is a later storm if the
+    need shows. Two travellers on the last units: the first quote holds its unit, the second is refused by name.
+- question: What does the traveller see in a search?
+  decision: >-
+    One list: the homes of SearchListings and the room types of SearchRoomTypes, mixed by the site and the assistants, each
+    card saying whether it is a whole home or a room of an establishment; a type appears while one of its units is free on
+    every night asked for, which Hotels reads from the units' calendars through its port UnitNights. Units are never in the
+    search on their own.
+- question: Who may?
+  decision: >-
+    An organisation that declared its trader information (ADR 80): its owners and managers open and change the establishment
+    and its types, its viewers read, which Hotels asks of Accounts through its port EstablishmentActors; a unit's listing
+    answers to the same organisation, which Listings keeps (ADR 26).
+- question: Is any of this a rule for every feature?
+  decision: >-
+    ADR 109 already is the rule: a unit is an ordinary listing, Hotels builds on the model made for one home and never
+    beside it. The relationships it declares are the ones this storm uses.
+contexts:
+- id: Hotels
+  commands:
+  - name: OpenEstablishment
+    actor: a signed-in account
+    route: POST /establishments
+    aggregate: Establishment
+    events:
+    - EstablishmentOpened
+  - name: DescribeEstablishment
+    actor: a signed-in account
+    route: PUT /establishments/{id}
+    aggregate: Establishment
+    events:
+    - EstablishmentDescribed
+  - name: PublishEstablishment
+    actor: a signed-in account
+    route: POST /establishments/{id}/publish
+    aggregate: Establishment
+    events:
+    - EstablishmentPublished
+  - name: AddRoomType
+    actor: a signed-in account
+    route: POST /establishments/{id}/room-types
+    aggregate: RoomType
+    events:
+    - RoomTypeAdded
+  - name: DescribeRoomType
+    actor: a signed-in account
+    route: PUT /establishments/{id}/room-types/{type}
+    aggregate: RoomType
+    events:
+    - RoomTypeDescribed
+  - name: SetRoomTypePrice
+    actor: a signed-in account
+    route: PUT /establishments/{id}/room-types/{type}/price
+    aggregate: RoomType
+    events:
+    - RoomTypePriceSet
+  - name: AddUnits
+    actor: a signed-in account
+    route: POST /establishments/{id}/room-types/{type}/units
+    aggregate: RoomType
+    events:
+    - UnitsAdded
+  - name: AttachUnit
+    actor: a signed-in account
+    route: POST /establishments/{id}/room-types/{type}/units/attach
+    aggregate: RoomType
+    events:
+    - UnitAttached
+  - name: DetachUnit
+    actor: a signed-in account
+    route: POST /establishments/{id}/room-types/{type}/units/{unit}/detach
+    aggregate: RoomType
+    events:
+    - UnitDetached
+  - name: BlockUnits
+    actor: a signed-in account
+    route: POST /establishments/{id}/room-types/{type}/block
+    aggregate: RoomType
+    events:
+    - UnitsBlocked
+  - name: AllotRooms
+    actor: a signed-in account
+    route: POST /room-types/{type}/allotments
+    aggregate: Allotment
+    events:
+    - RoomsAllotted
+  queries:
+  - name: SearchRoomTypes
+    actor: anyone
+    route: GET /room-types
+  - name: GetEstablishment
+    actor: anyone
+    route: GET /establishments/{id}
+  - name: GetRoomType
+    actor: anyone
+    route: GET /establishments/{id}/room-types/{type}
+  - name: GetMyEstablishments
+    actor: a signed-in account
+    route: GET /establishments/mine
+  - name: GetRoomTypeOccupancy
+    actor: a signed-in account
+    route: GET /establishments/{id}/room-types/{type}/occupancy
+  - name: GetAllotment
+    actor: a signed-in account
+    route: GET /allotments/{id}
+  events:
+  - EstablishmentOpened
+  - EstablishmentDescribed
+  - EstablishmentPublished
+  - RoomTypeAdded
+  - RoomTypeDescribed
+  - RoomTypePriceSet
+  - UnitsAdded
+  - UnitAttached
+  - UnitDetached
+  - UnitsBlocked
+  - RoomsAllotted
+  policies:
+  - 'on': UnitsAdded
+    kind: domain-event
+    publishes:
+    - UnitsAdded
+    events: []
+  - 'on': UnitAttached
+    kind: domain-event
+    publishes:
+    - UnitAttached
+    events: []
+  - 'on': UnitDetached
+    kind: domain-event
+    publishes:
+    - UnitDetached
+    events: []
+  - 'on': RoomTypePriceSet
+    kind: domain-event
+    publishes:
+    - RoomTypePriceSet
+    events: []
+  - 'on': UnitsBlocked
+    kind: domain-event
+    publishes:
+    - UnitsBlocked
+    events: []
+- id: Listings
+  commands: []
+  queries: []
+  events:
+  - ListingUnlisted
+  - ListingRelisted
+  policies:
+  - 'on': UnitsAdded
+    kind: integration-event
+    publishes: []
+    events:
+    - ListingDrafted
+    - ListingPublished
+    - ListingUnlisted
+  - 'on': UnitAttached
+    kind: integration-event
+    publishes: []
+    events:
+    - ListingUnlisted
+  - 'on': UnitDetached
+    kind: integration-event
+    publishes: []
+    events:
+    - ListingRelisted
+- id: Pricing
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': RoomTypePriceSet
+    kind: integration-event
+    publishes: []
+    events:
+    - NightlyPricesSet
+- id: Booking
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': UnitsBlocked
+    kind: integration-event
+    publishes: []
+    events:
+    - NightsBlocked
+links:
+- mechanism: owned-port
+  upstream: Accounts
+  downstream: Hotels
+  contracts:
+  - EstablishmentActors
+- mechanism: owned-port
+  upstream: Listings
+  downstream: Hotels
+  contracts:
+  - UnitListings
+- mechanism: owned-port
+  upstream: Booking
+  downstream: Hotels
+  contracts:
+  - UnitNights
+- mechanism: integration-event
+  upstream: Hotels
+  downstream: Listings
+  contracts:
+  - UnitsAdded
+  - UnitAttached
+  - UnitDetached
+- mechanism: integration-event
+  upstream: Hotels
+  downstream: Pricing
+  contracts:
+  - RoomTypePriceSet
+- mechanism: integration-event
+  upstream: Hotels
+  downstream: Booking
+  contracts:
+  - UnitsBlocked

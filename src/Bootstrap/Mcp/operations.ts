@@ -21,7 +21,16 @@ import {
   SearchQuerySchema,
 } from '@Contexts/Booking/Presentation/API/REST/Routes/search.routes.schema';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
-import { GetListingResSchema } from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes.schema';
+import { AddListingPhotoFromUrlCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandEvent';
+import { ReorderListingPhotosCommandEvent } from '@Contexts/Listings/Application/Commands/ReorderListingPhotos/ReorderListingPhotosCommandEvent';
+import { RemoveListingPhotoCommandEvent } from '@Contexts/Listings/Application/Commands/RemoveListingPhoto/RemoveListingPhotoCommandEvent';
+import {
+  AddListingPhotoFromUrlBodySchema,
+  AddListingPhotoResultSchema,
+  GetListingResSchema,
+  ListingPhotosResultSchema,
+  ReorderListingPhotosBodySchema,
+} from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes.schema';
 import { GetRatesQueryHandler } from '@Contexts/Pricing/Application/Queries/GetRates/GetRatesQueryHandler';
 import { GetRatesResSchema } from '@Contexts/Pricing/Presentation/API/REST/Routes/rates.routes.schema';
 import { GetHostRatingQueryHandler } from '@Contexts/Reviews/Application/Queries/GetHostRating/GetHostRatingQueryHandler';
@@ -31,6 +40,30 @@ import {
   GetTransparencyQuerySchema,
   GetTransparencyResSchema,
 } from '@Contexts/Sustainability/Presentation/API/REST/Routes/transparency.routes.schema';
+
+import { AddRoomTypeCommandEvent } from '@Contexts/Hotels/Application/Commands/AddRoomType/AddRoomTypeCommandEvent';
+import { AddUnitsCommandEvent } from '@Contexts/Hotels/Application/Commands/AddUnits/AddUnitsCommandEvent';
+import { AllotRoomsCommandEvent } from '@Contexts/Hotels/Application/Commands/AllotRooms/AllotRoomsCommandEvent';
+import { BlockUnitsCommandEvent } from '@Contexts/Hotels/Application/Commands/BlockUnits/BlockUnitsCommandEvent';
+import { OpenEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/OpenEstablishment/OpenEstablishmentCommandEvent';
+import { SetRoomTypePriceCommandEvent } from '@Contexts/Hotels/Application/Commands/SetRoomTypePrice/SetRoomTypePriceCommandEvent';
+import { GetRoomTypeQueryHandler } from '@Contexts/Hotels/Application/Queries/GetRoomType/GetRoomTypeQueryHandler';
+import { SearchRoomTypesQueryHandler } from '@Contexts/Hotels/Application/Queries/SearchRoomTypes/SearchRoomTypesQueryHandler';
+import {
+  AddRoomTypeBodySchema,
+  AddUnitsBodySchema,
+  AddUnitsResultSchema,
+  AllotRoomsBodySchema,
+  AllotRoomsResultSchema,
+  BlockUnitsBodySchema,
+  BlockUnitsResultSchema,
+  GetRoomTypeResSchema,
+  IdResultSchema,
+  OpenEstablishmentBodySchema,
+  SearchRoomTypesQuerySchema,
+  SearchRoomTypesResSchema,
+  SetRoomTypePriceBodySchema,
+} from '@Contexts/Hotels/Presentation/API/REST/Routes/hotels.routes.schema';
 
 import { ExposedOperation } from './exposure';
 
@@ -72,6 +105,33 @@ const withLanguage = (schema: JsonSchema): JsonSchema => ({
   },
 });
 const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+/** The route's body schema with the listing's id in front, as a tool's input: the route names the listing in its path. */
+const underListing = (schema: JsonSchema): JsonSchema => ({
+  type: 'object',
+  required: ['listingId', ...((schema as { required?: string[] }).required ?? [])],
+  properties: { listingId: { type: 'string' }, ...(schema.properties as Record<string, unknown>) },
+});
+/** The route's body schema with the ids its path names in front, as a tool's input: a route names them in its path. */
+const underPath = (ids: string[], schema: JsonSchema): JsonSchema => ({
+  type: 'object',
+  required: [...ids, ...((schema as { required?: string[] }).required ?? [])],
+  properties: {
+    ...Object.fromEntries(ids.map(id => [id, { type: 'string' }])),
+    ...(schema.properties as Record<string, unknown>),
+  },
+});
+const num = (value: unknown): number => value as number;
+/**
+ * A command published and waited for, as a route answered at once does (ADR 36): its result as the handler answered it, which the
+ * route's result schema then projects; a refusal as the rule's failed Result; one not ended within the deadline as pending.
+ */
+async function outcomeOf(command: CommandEvent<unknown>, context: ExecutionContext): Promise<IResult<unknown>> {
+  const operation = await awaitOperation(context.eventBus.publish(command, context));
+  if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
+  if (operation.status !== OperationStatus.SUCCESS || !operation.result?.isSuccess())
+    return Result.fail(new PendingOperation(operation.id));
+  return Result.ok(operation.result.data);
+}
 
 export const operations: Operation[] = [
   {
@@ -252,6 +312,206 @@ export const operations: Operation[] = [
         return Result.fail(new PendingOperation(operation.id));
       const { id } = operation.result.data as { id: string };
       return application.getModule('Booking').getQuery(GetQuoteQueryHandler).handle({ quoteId: id }, context);
+    },
+  },
+  // The photos of a listing, for the host's assistant (feature listing-photos, ADR 108): each published and waited for, as the quote
+  // is, and the result answered as the operation's result, which the route's result schema projects.
+  {
+    name: 'AddListingPhotoFromUrl',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    input: underListing(AddListingPhotoFromUrlBodySchema as unknown as JsonSchema),
+    output: AddListingPhotoResultSchema as unknown as JsonSchema,
+    command: input =>
+      AddListingPhotoFromUrlCommandEvent.set({ listingId: String(input.listingId), url: String(input.url) }),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
+    },
+  },
+  {
+    name: 'ReorderListingPhotos',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    input: underListing(ReorderListingPhotosBodySchema as unknown as JsonSchema),
+    output: ListingPhotosResultSchema as unknown as JsonSchema,
+    command: input =>
+      ReorderListingPhotosCommandEvent.set({
+        listingId: String(input.listingId),
+        photoIds: input.photoIds as string[],
+      }),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
+    },
+  },
+  {
+    name: 'RemoveListingPhoto',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    input: {
+      type: 'object',
+      required: ['listingId', 'photoId'],
+      properties: { listingId: { type: 'string' }, photoId: { type: 'string' } },
+    },
+    output: ListingPhotosResultSchema as unknown as JsonSchema,
+    command: input =>
+      RemoveListingPhotoCommandEvent.set({ listingId: String(input.listingId), photoId: String(input.photoId) }),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
+    },
+  },
+  // Hotels (the hotels storm): the traveller searches room types, reads one with the units it quotes, and is allotted free units;
+  // the host opens an establishment, adds a type, its units in a batch, prices and blocks them by the type. Each command is
+  // published and waited for, and answers the operation's result, which the result schema projects.
+  {
+    name: 'SearchRoomTypes',
+    kind: 'query',
+    context: 'Hotels',
+    anonymous: true,
+    idempotent: true,
+    input: SearchRoomTypesQuerySchema as unknown as JsonSchema,
+    output: answer(SearchRoomTypesResSchema as unknown as Answers),
+    // The guests are read as a number here, as the route's controller reads its query string.
+    async run(input, context, application) {
+      const { guests, ...rest } = input;
+      const result = await application
+        .getModule('Hotels')
+        .getQuery(SearchRoomTypesQueryHandler)
+        .handle({ ...rest, guests: guests === undefined ? undefined : Number(guests) }, context);
+      return result.isFailure() ? result : Result.ok(listed(result.data));
+    },
+  },
+  {
+    name: 'GetRoomType',
+    kind: 'query',
+    context: 'Hotels',
+    anonymous: true,
+    idempotent: true,
+    input: {
+      type: 'object',
+      required: ['establishmentId', 'roomTypeId'],
+      properties: { establishmentId: { type: 'string' }, roomTypeId: { type: 'string' } },
+    },
+    output: answer(GetRoomTypeResSchema as unknown as Answers),
+    async run(input, context, application) {
+      return application
+        .getModule('Hotels')
+        .getQuery(GetRoomTypeQueryHandler)
+        .handle({ establishmentId: String(input.establishmentId), roomTypeId: String(input.roomTypeId) }, context);
+    },
+  },
+  {
+    name: 'AllotRooms',
+    kind: 'command',
+    context: 'Hotels',
+    anonymous: false,
+    idempotent: false,
+    input: underPath(['roomTypeId'], AllotRoomsBodySchema as unknown as JsonSchema),
+    output: AllotRoomsResultSchema as unknown as JsonSchema,
+    command: input =>
+      AllotRoomsCommandEvent.set({
+        roomTypeId: String(input.roomTypeId),
+        rooms: num(input.rooms),
+        from: String(input.from),
+        to: String(input.to),
+        guests: num(input.guests),
+      }),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
+    },
+  },
+  {
+    name: 'OpenEstablishment',
+    kind: 'command',
+    context: 'Hotels',
+    anonymous: false,
+    idempotent: false,
+    input: OpenEstablishmentBodySchema as unknown as JsonSchema,
+    output: IdResultSchema as unknown as JsonSchema,
+    command: input => OpenEstablishmentCommandEvent.set(input as unknown as OpenEstablishmentCommandEvent['payload']),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
+    },
+  },
+  {
+    name: 'AddRoomType',
+    kind: 'command',
+    context: 'Hotels',
+    anonymous: false,
+    idempotent: false,
+    input: underPath(['establishmentId'], AddRoomTypeBodySchema as unknown as JsonSchema),
+    output: IdResultSchema as unknown as JsonSchema,
+    command: input =>
+      AddRoomTypeCommandEvent.set({
+        establishmentId: String(input.establishmentId),
+        name: String(input.name),
+        description: String(input.description),
+        capacity: num(input.capacity),
+        nightlyPrice: num(input.nightlyPrice),
+      }),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
+    },
+  },
+  {
+    name: 'AddUnits',
+    kind: 'command',
+    context: 'Hotels',
+    anonymous: false,
+    idempotent: false,
+    input: underPath(['establishmentId', 'roomTypeId'], AddUnitsBodySchema as unknown as JsonSchema),
+    output: AddUnitsResultSchema as unknown as JsonSchema,
+    command: input =>
+      AddUnitsCommandEvent.set({
+        establishmentId: String(input.establishmentId),
+        roomTypeId: String(input.roomTypeId),
+        count: num(input.count),
+      }),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
+    },
+  },
+  {
+    name: 'SetRoomTypePrice',
+    kind: 'command',
+    context: 'Hotels',
+    anonymous: false,
+    idempotent: false,
+    input: underPath(['establishmentId', 'roomTypeId'], SetRoomTypePriceBodySchema as unknown as JsonSchema),
+    output: IdResultSchema as unknown as JsonSchema,
+    command: input =>
+      SetRoomTypePriceCommandEvent.set({
+        establishmentId: String(input.establishmentId),
+        roomTypeId: String(input.roomTypeId),
+        nightlyPrice: num(input.nightlyPrice),
+      }),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
+    },
+  },
+  {
+    name: 'BlockUnits',
+    kind: 'command',
+    context: 'Hotels',
+    anonymous: false,
+    idempotent: false,
+    input: underPath(['establishmentId', 'roomTypeId'], BlockUnitsBodySchema as unknown as JsonSchema),
+    output: BlockUnitsResultSchema as unknown as JsonSchema,
+    command: input =>
+      BlockUnitsCommandEvent.set({
+        establishmentId: String(input.establishmentId),
+        roomTypeId: String(input.roomTypeId),
+        count: num(input.count),
+        from: String(input.from),
+        to: String(input.to),
+      }),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
     },
   },
 ];

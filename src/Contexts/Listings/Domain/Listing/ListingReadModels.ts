@@ -51,6 +51,20 @@ export interface ListingView {
   verifiedAt: string | null;
   /** The registration number the host gave the listing, as given; `null` until one is set. */
   registrationNumber: string | null;
+  /** The photos of the listing, in the host's order, the first the cover; none until the host adds one (feature listing-photos). */
+  photos: ListingPhotoView[];
+}
+
+/**
+ * A photo of a listing as a screen reads it (feature listing-photos): its id, the stable public address its bytes are served at, its
+ * type and size, and when it was added, ISO 8601. The bytes are never in a read model: the address serves them.
+ */
+export interface ListingPhotoView {
+  id: string;
+  url: string;
+  type: string;
+  size: number;
+  addedAt: string;
 }
 
 /** The title and the description a listing has in one language, as a screen reads them in that language. */

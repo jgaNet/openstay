@@ -74,5 +74,6 @@ function toTerms(listing: ListingView): ListingTerms {
     },
     verified: listing.verified,
     verifiedAt: listing.verifiedAt,
+    photos: listing.photos.map(({ id, url, type, size, addedAt }) => ({ id, url, type, size, addedAt })),
   };
 }

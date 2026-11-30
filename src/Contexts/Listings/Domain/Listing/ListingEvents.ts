@@ -113,3 +113,27 @@ export class ListingVerificationRefusedEvent extends DomainEvent<{
  * in the same transaction as the decision, and only the administrator's note or reason stays.
  */
 export class VerificationDocumentsDiscardedEvent extends DomainEvent<{ listingId: string; documentIds: string[] }> {}
+
+/**
+ * A host, or a manager of its organisation, added a photo to a listing (feature listing-photos): its bytes are in the object store
+ * under `key`, written in the same transaction as this fact, and it is the last of the listing's photos.
+ */
+export class ListingPhotoAddedEvent extends DomainEvent<{ listingId: string; photoId: string; key: string }> {}
+
+/** A host, or a manager of its organisation, put the photos of a listing in a new order: `photoIds` is the order, the first the cover. */
+export class ListingPhotosReorderedEvent extends DomainEvent<{ listingId: string; photoIds: string[] }> {}
+
+/**
+ * A host, or a manager of its organisation, removed a photo from a listing (feature listing-photos): the listing no longer shows it,
+ * and a reaction of Listings removes the object `key` from the store, after this fact is durable.
+ */
+export class ListingPhotoRemovedEvent extends DomainEvent<{ listingId: string; photoId: string; key: string }> {}
+
+/**
+ * A listing was kept out of the search on its own: it became a unit of a room type, searched in its place (ADR 109). Nothing else of
+ * the listing changed.
+ */
+export class ListingUnlistedEvent extends DomainEvent<{ listingId: string }> {}
+
+/** A listing is searched on its own again: it is a unit of no room type any more (ADR 109). */
+export class ListingRelistedEvent extends DomainEvent<{ listingId: string }> {}

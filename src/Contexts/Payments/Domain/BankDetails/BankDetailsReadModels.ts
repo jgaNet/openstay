@@ -12,10 +12,24 @@ export function toBankDetailsView(details: BankDetails): BankDetailsView {
   return { iban: details.iban, holder: details.holder, changedAt: details.ibanChangedAt };
 }
 
+/** Why the direct transfer is not offered to a host's travellers: none of the host's listings is verified (ADR 73). */
+export type DirectTransferReason = 'no-verified-listing';
+
+/**
+ * A host's bank details as the host reads them, with whether their travellers are offered the direct transfer: true when at least one
+ * of the host's listings is verified, and the reason when it is not (feature trusted-direct-transfer).
+ */
+export interface HostBankDetailsView extends BankDetailsView {
+  directTransferOffered: boolean;
+  directTransferReason: DirectTransferReason | null;
+}
+
 /** A booking's payment and the bank details of its host, as the payment instructions read them (ADR 72). */
 export interface PaymentInstructionsSource {
   bookingId: string;
   travellerId: string;
+  /** The booking's listing, as the payment keeps it; null for a payment that kept none. */
+  listingId: string | null;
   /** Whether the booking is confirmed and its payment is still to make: due, with nothing under way, paid or declared. */
   payable: boolean;
   /** The host's details as they are now, or null while the host has none. */

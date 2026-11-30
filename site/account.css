@@ -652,3 +652,119 @@
   border: 1px solid var(--line);
   border-radius: 12px;
 }
+/* Photos: the host's grid, the listing's gallery, the home's cover. */
+.photo-grid {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+}
+.photo-grid li {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.photo-grid li.cover {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+.photo-grid img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.photo-grid .badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+}
+.photo-actions {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: flex;
+  gap: 4px;
+}
+.photo-actions button {
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #17201f;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.photo-add {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 4px;
+}
+.gallery {
+  margin: 14px 0;
+  display: grid;
+  gap: 8px;
+}
+.gallery-main img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 14px;
+  display: block;
+}
+.gallery-thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+  gap: 8px;
+}
+.gallery-thumbs img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  display: block;
+}
+
+/* A room type's page: the establishment above the type's name, and the total of several rooms. */
+.kicker {
+  margin: 0 0 4px;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted, #5b6766);
+}
+.total-rooms {
+  margin: 10px 0 0;
+  text-align: right;
+}
+
+/* My establishments: a room type inside its establishment, its tools folded. */
+.room-type {
+  border-top: 1px solid var(--line, #e3e7e6);
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.room-type h4 {
+  margin: 0 0 4px;
+}
+.type-tools details,
+.head-actions details {
+  border: 1px solid var(--line, #e3e7e6);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin: 8px 0;
+}
+.type-tools summary,
+.head-actions summary {
+  cursor: pointer;
+}
+.unit-items code {
+  font-size: 0.75rem;
+  word-break: break-all;
+}

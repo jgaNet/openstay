@@ -73,6 +73,7 @@ import { AccountsAdministrators as SustainabilityAccountsAdministrators } from '
 import { ListingsActors } from '@Contexts/Payments/Infrastructure/ListingsActors';
 import { BookingStayNights } from '@Contexts/Payments/Infrastructure/BookingStayNights';
 import { ListingsCountries } from '@Contexts/Payments/Infrastructure/ListingsCountries';
+import { ListingsVerification } from '@Contexts/Payments/Infrastructure/ListingsVerification';
 import { PricingExchangeRates as PaymentsExchangeRates } from '@Contexts/Payments/Infrastructure/PricingExchangeRates';
 import { AccountsHosts as PaymentsAccountsHosts } from '@Contexts/Payments/Infrastructure/AccountsHosts';
 import { PostgresPaymentQueries } from '@Contexts/Payments/Infrastructure/PostgresPaymentQueries';
@@ -97,6 +98,13 @@ import { PostgresExchangeRateQueries } from '@Contexts/Pricing/Infrastructure/Po
 import { ratesRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes/rates.routes';
 import { PricingExchangeRates } from '@Contexts/Booking/Infrastructure/PricingExchangeRates';
 import { messagingWiring } from '@Contexts/Messaging/module.local';
+import { hotelsWiring } from '@Contexts/Hotels/module.local';
+import { AccountsEstablishmentActors } from '@Contexts/Hotels/Infrastructure/AccountsEstablishmentActors';
+import { ListingsUnitListings } from '@Contexts/Hotels/Infrastructure/ListingsUnitListings';
+import { BookingUnitNights } from '@Contexts/Hotels/Infrastructure/BookingUnitNights';
+import { hotelRoutes } from '@Contexts/Hotels/Presentation/API/REST/Routes/hotels.routes';
+import { CalendarNightsOfListings } from '@Contexts/Booking/Infrastructure/CalendarNightsOfListings';
+import { PostgresListingCalendars } from '@Contexts/Booking/Infrastructure/PostgresListingCalendars';
 import { ListingsHosts as MessagingListingsHosts } from '@Contexts/Messaging/Infrastructure/ListingsHosts';
 import { PaidBookings as MessagingPaidBookings } from '@Contexts/Messaging/Infrastructure/PaidBookings';
 import { BookingsOfTravellers as MessagingBookingsOfTravellers } from '@Contexts/Messaging/Infrastructure/BookingsOfTravellers';
@@ -144,6 +152,13 @@ import { AccountsCollaborators as BookingAccountsCollaborators } from '@Contexts
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
 import { AccountsTermsAcceptances as BookingAccountsTermsAcceptances } from '@Contexts/Booking/Infrastructure/AccountsTermsAcceptances';
 import { AccountsTermsAcceptances as ListingsAccountsTermsAcceptances } from '@Contexts/Listings/Infrastructure/AccountsTermsAcceptances';
+import { IListingPhotoFiles } from '@Contexts/Listings/Application/Ports/IListingPhotoFiles';
+import { IPhotoFetcher } from '@Contexts/Listings/Application/Ports/IPhotoFetcher';
+import { GoogleCloudStoragePhotoFiles } from '@Contexts/Listings/Infrastructure/GoogleCloudStoragePhotoFiles';
+import { HostResolver, HttpPhotoFetcher } from '@Contexts/Listings/Infrastructure/HttpPhotoFetcher';
+import { NoListingPhotoFiles } from '@Contexts/Listings/Infrastructure/NoListingPhotoFiles';
+import { PostgresListingPhotoFiles } from '@Contexts/Listings/Infrastructure/PostgresListingPhotoFiles';
+import { localPhotoRoutes } from '@Bootstrap/Fastify/localPhotoRoutes';
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
 
 import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
@@ -175,6 +190,12 @@ const NOTICE_DELIVERY_MS = 1_000;
  * the provider's transactions with the ledger for them alone (docs/adr/0041).
  * A code to verify an email stays valid for `EMAIL_CODE_TTL_SECONDS` (900 when not set), and Accounts makes the code from the
  * randomness the root gives: six digits, kept by the account until it is spent (request 76).
+ * The photos of the listings are kept in a bucket of Google Cloud Storage (feature listing-photos, ADR 108), named by
+ * `GCS_PHOTOS_BUCKET`, written with the service account `GCS_SERVICE_ACCOUNT_EMAIL` and its private key `GCS_SERVICE_ACCOUNT_KEY` (PEM,
+ * the newlines escaped as `\n`), and read at `GCS_PHOTOS_PUBLIC_URL` when set, at `https://storage.googleapis.com/<bucket>` otherwise.
+ * Without a bucket, `PHOTOS_LOCAL=true` keeps the bytes in the database and serves them from this server at `PUBLIC_URL` (the server's own
+ * address when not set), for a developer and the suites; with neither, adding a photo is refused by name, `PhotosNotConfigured`. A photo
+ * added from an address is fetched with the guards of ADR 108 (https, a public host, 5 seconds, 10 MB).
  * A new context is wired here as those are: its module after the others, its routes as full paths from the root, as
  * Booking's and Listings' are (docs/adr/0016-listings-mounts-its-routes-from-the-root.md).
  */
@@ -201,6 +222,15 @@ export async function createApplication({
   transferConfirmDays = Number(process.env.TRANSFER_CONFIRM_DAYS || 7),
   emailCodeTtlSeconds = Number(process.env.EMAIL_CODE_TTL_SECONDS || 900),
   emailVerificationCodes = new RandomEmailVerificationCodes(),
+  gcsPhotosBucket = process.env.GCS_PHOTOS_BUCKET || undefined,
+  gcsServiceAccountEmail = process.env.GCS_SERVICE_ACCOUNT_EMAIL || '',
+  gcsServiceAccountKey = process.env.GCS_SERVICE_ACCOUNT_KEY || '',
+  gcsPhotosPublicUrl = process.env.GCS_PHOTOS_PUBLIC_URL || undefined,
+  photosLocal = process.env.PHOTOS_LOCAL === 'true',
+  publicUrl = process.env.PUBLIC_URL || undefined,
+  listingPhotoFiles,
+  photoNetwork = {},
+  photoFetcher = new HttpPhotoFetcher(photoNetwork),
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -222,6 +252,19 @@ export async function createApplication({
   transferConfirmDays?: number;
   emailCodeTtlSeconds?: number;
   emailVerificationCodes?: IEmailVerificationCodes;
+  gcsPhotosBucket?: string;
+  gcsServiceAccountEmail?: string;
+  gcsServiceAccountKey?: string;
+  gcsPhotosPublicUrl?: string;
+  /** The local stand-in for the bucket: the bytes in the database, served by this server (`PHOTOS_LOCAL=true`). */
+  photosLocal?: boolean;
+  publicUrl?: string;
+  /** The object store itself, for a suite that gives its own; otherwise the bucket, the stand-in, or none, as the options say. */
+  listingPhotoFiles?: IListingPhotoFiles;
+  /** The network the guarded fetcher of a photo's address uses: the suites give a fake `fetch` and resolver, the machine's otherwise. */
+  photoNetwork?: { fetch?: typeof fetch; resolve?: HostResolver };
+  /** What an address holds, for a suite that gives its own: the guarded HTTP fetcher over `photoNetwork` otherwise. */
+  photoFetcher?: IPhotoFetcher;
 } = {}): Promise<FastifyApplication> {
   // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
@@ -269,6 +312,22 @@ export async function createApplication({
     new RegulationsAccountsAdministrators(accounts.accountQueries),
     clock,
   );
+  // The photos' bytes are the bucket's when one is named, the database's with the local stand-in, and nobody's otherwise: then an add
+  // is refused by name and the rest runs (feature listing-photos, ADR 108). The stand-in's address is the server's own once it listens.
+  const localPhotoFiles =
+    listingPhotoFiles === undefined && gcsPhotosBucket === undefined && photosLocal
+      ? new PostgresListingPhotoFiles(database, () => `${publicUrl ?? app.address}/${apiPrefix}`)
+      : undefined;
+  const photoFiles: IListingPhotoFiles =
+    listingPhotoFiles ??
+    (gcsPhotosBucket
+      ? new GoogleCloudStoragePhotoFiles({
+          bucket: gcsPhotosBucket,
+          serviceAccountEmail: gcsServiceAccountEmail,
+          serviceAccountKey: gcsServiceAccountKey,
+          publicBaseUrl: gcsPhotosPublicUrl,
+        })
+      : (localPhotoFiles ?? new NoListingPhotoFiles()));
   // Listings and Booking show each listing's rating from Reviews' published reviews, read from its read model (ADR 61).
   const listings = listingsWiring(
     database,
@@ -287,6 +346,8 @@ export async function createApplication({
     new BookingCommitments(new PostgresBookingQueries(database, clock), new PostgresQuoteQueries(database)),
     // Publishing a listing needs the caller to have accepted the terms in force, which Accounts keeps (request 98, ADR 96).
     new ListingsAccountsTermsAcceptances(accounts.accountQueries),
+    photoFiles,
+    photoFetcher,
   );
   // Pricing is declared after Listings: its copy of the prices reads the listings' tables (ADR 45). It asks Listings whose listing it
   // is, and Accounts who manages the organisation it is in, over their read models.
@@ -304,6 +365,16 @@ export async function createApplication({
     : new NoPaymentProvider();
   // Messaging asks Listings who hosts a listing and who acts for it, and Booking which bookings a traveller has of it, over their
   // read models (ADR 54).
+  // Hotels (ADR 109, the hotels storm) asks Accounts who owns, manages or views an organisation and whether its owner declared its
+  // trader information, Listings what a unit's listing is, and Booking what each night of a unit is, each through a port it owns,
+  // answered over their read models.
+  const hotels = hotelsWiring(
+    database,
+    new AccountsEstablishmentActors(accounts.organisationQueries, accounts.accountQueries),
+    new ListingsUnitListings(listings.listingQueries),
+    new BookingUnitNights(new CalendarNightsOfListings(new PostgresListingCalendars(database))),
+    clock,
+  );
   const messaging = messagingWiring(
     database,
     new MessagingListingsHosts(listings.listingQueries, accounts.organisationQueries),
@@ -360,6 +431,9 @@ export async function createApplication({
     // Listings' and the rates an administrator set from Pricing's, each through a port Payments owns.
     new BookingStayNights(new PostgresBookingQueries(database, clock)),
     new ListingsCountries(listings.listingQueries),
+    // The direct transfer is offered on a verified listing only (ADR 73): Payments asks whether the booking's listing is, and whether a host
+    // has one, through a port it owns, answered from Listings' read model (feature trusted-direct-transfer).
+    new ListingsVerification(listings.listingQueries),
     new PaymentsExchangeRates(new PostgresExchangeRateQueries(database)),
     // Reconciliation asks whether the caller is an administrator, which Accounts decides from ADMIN_EMAILS (ADR 41).
     new AccountsAdministrators(accounts.accountQueries),
@@ -463,6 +537,7 @@ export async function createApplication({
     .registerModule(payments.module)
     .registerModule(pricing)
     .registerModule(messaging)
+    .registerModule(hotels.module)
     .registerModule(moderation.module)
     .registerModule(backoffice.module)
     .registerModule(reviews)
@@ -486,6 +561,7 @@ export async function createApplication({
     .registerRoutes('/', regulationsRoutes, { regulationsModule: regulations.module })
     .registerRoutes('/', feePassThroughRoutes, { regulationsModule: regulations.module })
     .registerRoutes('/', reviewRoutes, { reviewsModule: reviews })
+    .registerRoutes('/', hotelRoutes, { hotelsModule: hotels.module })
     .registerRoutes('/', claimRoutes, { supportModule: support })
     .registerRoutes('/', ticketRoutes, { supportModule: support })
     .registerRoutes('/', donationRoutes, { sustainabilityModule: sustainability })
@@ -512,6 +588,8 @@ export async function createApplication({
     .registerRoutes('/', paymentCostsRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', hostsReportRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', webhookRoutes, { webhookSignatures: payments.webhookSignatures });
+  // The stand-in store's objects are served by this server, at the address the read model carries (feature listing-photos).
+  if (localPhotoFiles) app.registerRoutes('/', localPhotoRoutes, { photoFiles: localPhotoFiles });
 
   if (!Number.isInteger(jobsIntervalSeconds) || jobsIntervalSeconds < 1) {
     throw new Error('JOBS_INTERVAL_SECONDS is a whole number of seconds, 1 or more');

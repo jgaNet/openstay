@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify';
 
 import { Module } from '@Architecture/Application';
 
+import { ListingPhotoFile } from '@Contexts/Listings/Domain/Listing/ListingPhotoFile';
 import { VerificationDocumentFile } from '@Contexts/Listings/Domain/Listing/VerificationDocumentFile';
 import { FastifyListingController } from '@Contexts/Listings/Presentation/API/REST/Controllers/FastifyListingController';
 import {
@@ -35,6 +36,9 @@ import {
   RefuseListingVerificationResSchema,
   GetListingVerificationResSchema,
   ListVerificationRequestsResSchema,
+  AddListingPhotoQuerySchema,
+  AddListingPhotoFromUrlBodySchema,
+  ReorderListingPhotosBodySchema,
 } from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes.schema';
 
 export const listingRoutes = function (
@@ -189,6 +193,37 @@ export const listingRoutes = function (
       schema: { tags: ['listings'], querystring: SendVerificationDocumentQuerySchema, response: ActionResSchema },
     },
     controller.sendVerificationDocument.bind(controller),
+  );
+
+  // The photos of a listing (feature listing-photos, ADR 108): the bytes themselves, as a verification document is sent, under the
+  // same parser; the body limit is the domain's cap, so a larger body is a 413 before anything runs. A photo is added to the
+  // collection the URL names; from an address it is an action; the order is a part replaced wholesale; a removal is an action on
+  // the photo, named, as every removal of a thing with a lifecycle is (ADR 53).
+  fastify.post(
+    '/listings/:id/photos',
+    {
+      bodyLimit: ListingPhotoFile.MAX_BYTES,
+      schema: { tags: ['listings'], querystring: AddListingPhotoQuerySchema, response: ActionResSchema },
+    },
+    controller.addPhoto.bind(controller),
+  );
+
+  fastify.post(
+    '/listings/:id/photos/from-url',
+    { schema: { tags: ['listings'], body: AddListingPhotoFromUrlBodySchema, response: ActionResSchema } },
+    controller.addPhotoFromUrl.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/photos/order',
+    { schema: { tags: ['listings'], body: ReorderListingPhotosBodySchema, response: ActionResSchema } },
+    controller.reorderPhotos.bind(controller),
+  );
+
+  fastify.post(
+    '/listings/:id/photos/:photo/remove',
+    { schema: { tags: ['listings'], response: ActionResSchema } },
+    controller.removePhoto.bind(controller),
   );
 
   fastify.post(

@@ -17,15 +17,20 @@ export const SetBankDetailsResSchema = {
   },
 } as const;
 
-/** The details a host is paid on; `changedAt` is when the IBAN took its current value. */
+/**
+ * The details a host is paid on; `changedAt` is when the IBAN took its current value. `directTransferOffered` says whether the host's
+ * travellers are offered the direct transfer (at least one of the host's listings is verified), and `directTransferReason` why not.
+ */
 export const GetBankDetailsResSchema = {
   200: {
     type: 'object',
-    required: ['iban', 'holder', 'changedAt'],
+    required: ['iban', 'holder', 'changedAt', 'directTransferOffered', 'directTransferReason'],
     properties: {
       iban: { type: 'string' },
       holder: { type: 'string' },
       changedAt: { type: 'string' },
+      directTransferOffered: { type: 'boolean' },
+      directTransferReason: { type: ['string', 'null'], enum: ['no-verified-listing', null] },
     },
   },
 } as const;

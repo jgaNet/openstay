@@ -58,7 +58,8 @@ export interface IListingQueries {
    * The published listings of the place (a city, whatever its case, and an area, its edges inclusive; a listing with
    * no location is never in an area) that take that many guests and pass the filters, in the stated order: by currency, in the order of its code (ADR 86), then the lowest
    * nightly price first, then the listing first published, then by id. The same for everyone. The filters and the
-   * place remove listings and never reorder them.
+   * place remove listings and never reorder them. A listing kept out of the search on its own (a unit of a room type, ADR 109) is never
+   * found.
    */
   findPublished(
     place: ListingPlace,
