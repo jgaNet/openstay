@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vérifications en attente — administration OpenStay</title>
+    <meta name="description" content="La file des demandes de vérification d'annonces, pour les administrateurs d'OpenStay." />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="canonical" href="https://jganet.github.io/openstay/admin/verifications/" />
+    <link rel="alternate" hreflang="fr" href="https://jganet.github.io/openstay/admin/verifications/" />
+    <link rel="alternate" hreflang="en" href="https://jganet.github.io/openstay/en/admin/verifications/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <!-- The API this page talks to, e.g. https://api.openstay.example/v1; empty while OpenStay is in pre-launch. -->
+    <meta name="openstay-api" content="" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../../home.css" />
+    <link rel="stylesheet" href="../../account.css" />
+  </head>
+  <body data-page="admin-verifications">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Principal">
+          <a href="../../">Accueil</a>
+          <a href="../../account/" data-keep>Mon compte</a>
+          <a href="../../en/admin/verifications/" lang="en" hreflang="en">English</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button">Se déconnecter</button>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="account-col">
+        <h1>Vérifications en attente</h1>
+        <p class="lede">Chaque demande avec ses documents. Vérifiez l'annonce avec une note de ce que vous avez contrôlé, ou refusez avec une raison que l'hôte lira. Les documents sont supprimés à la décision.</p>
+        <p class="muted" id="count"></p>
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <div id="queue"></div>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "fr-FR", "prelaunch": "OpenStay est en pré-lancement : l'administration ouvrira avec les premiers hôtes.", "loading": "Chargement…", "working": "Un instant…", "network": "Impossible de joindre OpenStay. Vérifiez votre connexion et réessayez.", "badShape": "La demande est mal formée.", "stillPending": "Toujours en cours ; rechargez dans un instant.", "notAnAdmin": "Votre compte n'est pas administrateur.", "count": "{n} demande(s) en attente, la plus ancienne en premier.", "empty": "Aucune demande en attente.", "askedOn": "Demandée le {when}", "host": "hôte", "seePage": "voir la fiche", "kinds": {"identity": "Identité", "home": "Logement"}, "noDocs": "Aucun document.", "open": "Ouvrir", "openTab": "Ouvrir dans un onglet", "pdfFallback": "Votre navigateur n'affiche pas le PDF ici.", "docGone": "Ce document n'existe plus.", "verify": "Vérifier l'annonce", "note": "Ce que vous avez contrôlé", "notePlaceholder": "Identité au nom du compte ; taxe foncière à l'adresse de l'annonce.", "verifyBtn": "Vérifier", "verified": "« {title} » est vérifiée ; ses documents sont supprimés.", "refuse": "Refuser la demande", "reason": "Raison, lue par l'hôte", "reasonPlaceholder": "Le nom du bail ne correspond pas au compte.", "reasonHint": "Dites ce qui manque ou ne correspond pas, pour qu'un hôte honnête puisse corriger.", "refuseBtn": "Refuser", "refused": "Demande sur « {title} » refusée ; ses documents sont supprimés.", "errors": {"NotAnAdministrator": "Votre compte n'est pas administrateur.", "NotAllowed": "Votre compte n'est pas administrateur.", "VerificationRequestNotPending": "Aucune demande en cours sur cette annonce.", "ListingAlreadyVerified": "Cette annonce est déjà vérifiée.", "InvalidVerificationNote": "La note fait 1 à 500 caractères.", "InvalidVerificationRefusalReason": "La raison fait 1 à 500 caractères.", "unknown": "Refusé : {name}."}};
+    </script>
+    <script src="../../api.js"></script>
+    <script src="../../admin.js"></script>
+  </body>
+</html>

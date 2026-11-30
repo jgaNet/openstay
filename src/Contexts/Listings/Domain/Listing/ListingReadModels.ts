@@ -108,12 +108,16 @@ export interface ListingVerificationView {
   verifiedAt: string | null;
 }
 
-/** A verification request waiting for an administrator, as the queue reads it: the listing, its title and host, and when it was asked (feature 106). */
+/**
+ * A verification request waiting for an administrator, as the queue reads it: the listing, its title and host, when it was asked, and
+ * the documents sent — what they are, never their bytes, which the administrator reads one by one (feature 106).
+ */
 export interface VerificationRequestView {
   listingId: string;
   title: string;
   hostId: string;
   requestedAt: string;
+  documents: VerificationDocumentView[];
 }
 
 /** The bytes of a verification document as sent, with their type: what an administrator reads back (feature 106). */
