@@ -6,6 +6,7 @@ import { IEstablishmentActors } from '@Contexts/Hotels/Application/Ports/IEstabl
 import { Permission } from '@Contexts/Hotels/Domain/Actor';
 import { Establishment } from '@Contexts/Hotels/Domain/Establishment/Establishment';
 import { RoomType } from '@Contexts/Hotels/Domain/RoomType/RoomType';
+import { RoomTypeDescribedEvent } from '@Contexts/Hotels/Domain/RoomType/RoomTypeEvents';
 import { InMemoryEstablishments, InMemoryRoomTypes } from '@Contexts/Hotels/Infrastructure/InMemoryHotelRepositories';
 
 import { DescribeRoomTypeCommandEvent } from './DescribeRoomTypeCommandEvent';
@@ -30,6 +31,7 @@ async function hotel(permission: Permission | null, units = 0) {
     by: owner,
     details: { name: 'Hotel Azul', description: '', address: 'Rua 1', receptionHours: null },
     place: { city: 'Porto', country: 'PT', currency: 'EUR' },
+    countries: ['PT'],
     at: NOW,
   }).data as Establishment;
   establishment.publish(owner, NOW);
@@ -84,5 +86,38 @@ describe('DescribeRoomTypeCommandHandler (the hotels storm)', () => {
     expect(h.roomTypes.kept.get(h.roomTypeId)).toMatchObject({ name: 'Triple', capacity: 3, version: 2 });
     expect(typeOf((await describe('other-establishment')).error)).toBe('NotFound');
     expect(typeOf((await describe(h.establishmentId, 17)).error)).toBe('InvalidRoomTypeCapacity');
+  });
+
+  it('records the type described with its units as they are now, for Listings to describe each (the room-type-description storm)', async () => {
+    const h = await hotel('manager', 2);
+    const published: unknown[] = [];
+    const ctx = {
+      ...context('manager-1'),
+      afterCommit: (callback: () => void) => callback(),
+      eventBus: { publish: (event: unknown) => published.push(event) },
+    } as unknown as ExecutionContext;
+    const result = await new DescribeRoomTypeCommandHandler(h.roomTypes, h.actors, () => NOW).execute(
+      DescribeRoomTypeCommandEvent.set({
+        establishmentId: h.establishmentId,
+        roomTypeId: h.roomTypeId,
+        name: 'Twin',
+        description: 'Two beds',
+        capacity: 2,
+      }),
+      ctx,
+    );
+    expect(result.isSuccess()).toBe(true);
+    expect(published).toEqual([
+      RoomTypeDescribedEvent.set({
+        roomTypeId: h.roomTypeId,
+        establishmentId: h.establishmentId,
+        unitIds: h.unitIds,
+        name: 'Twin',
+        description: 'Two beds',
+        capacity: 2,
+        by: 'manager-1',
+        at: NOW.toISOString(),
+      }),
+    ]);
   });
 });

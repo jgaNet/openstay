@@ -110,3 +110,21 @@ export interface EstablishmentLocatedPayload {
 }
 
 export class EstablishmentLocatedIntegrationEvent extends IntegrationEvent<EstablishmentLocatedPayload> {}
+
+/**
+ * A room type was described again, as Hotels says it to Listings (the room-type-description storm): `roomTypeId` is the type's id, the
+ * thing announced, `establishmentId` its establishment's, `unitIds` the listings of its units when it was described, and `name`,
+ * `description` and `capacity` what it says of itself now. Listings describes each unit as its host would through DescribeListing and
+ * TranslateListing: the name is its title, the description its text in its default language, the capacity its own; everything else of
+ * the listing stays. Delivery is at least once: a unit whose words already are the type's records nothing.
+ */
+export interface RoomTypeDescribedPayload {
+  roomTypeId: string;
+  establishmentId: string;
+  unitIds: string[];
+  name: string;
+  description: string;
+  capacity: number;
+}
+
+export class RoomTypeDescribedIntegrationEvent extends IntegrationEvent<RoomTypeDescribedPayload> {}

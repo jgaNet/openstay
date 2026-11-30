@@ -48,13 +48,13 @@ export class InvalidEstablishmentCity extends Exception {
   }
 }
 
-/** An establishment's country is its ISO 3166-1 alpha-2 code, two capitals. */
+/** An establishment's country is its ISO 3166-1 alpha-2 code, two capitals, and one a listing may be in. */
 export class InvalidEstablishmentCountry extends Exception {
   constructor(country: unknown) {
     super({
       service: 'Hotels',
       type: 'InvalidEstablishmentCountry',
-      message: 'An establishment’s country is its ISO 3166-1 alpha-2 code, in capitals',
+      message: 'An establishment’s country is its ISO 3166-1 alpha-2 code, in capitals, and one a listing may be in',
       context: { country },
     });
   }

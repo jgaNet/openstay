@@ -8,8 +8,20 @@ export class RoomTypeAddedEvent extends DomainEvent<{
   at: string;
 }> {}
 
-/** What a room type says of itself changed: its name, description or capacity. Its units' listings keep theirs. */
-export class RoomTypeDescribedEvent extends DomainEvent<{ roomTypeId: string; by: string; at: string }> {}
+/**
+ * What a room type says of itself changed: its name, description or capacity, said with the listing ids of its units when it was
+ * described (`unitIds`), each of which is described the same way (the room-type-description storm).
+ */
+export class RoomTypeDescribedEvent extends DomainEvent<{
+  roomTypeId: string;
+  establishmentId: string;
+  unitIds: string[];
+  name: string;
+  description: string;
+  capacity: number;
+  by: string;
+  at: string;
+}> {}
 
 /** The nightly price of a room type was set: the price of a night of each of its units, the listings named. */
 export class RoomTypePriceSetEvent extends DomainEvent<{

@@ -114,7 +114,7 @@ describe('RoomType (the hotels storm)', () => {
     expect(typeOf(roomType.addUnits(as('owner'), UNITS_MAX - 2, null, AT).error)).toBe('TooManyUnits');
   });
 
-  it('is described and priced by the owner or a manager; the price names the units it prices', () => {
+  it('is described and priced by the owner or a manager; the description and the price name the units they reach', () => {
     const roomType = added(2);
     expect(typeOf(roomType.setPrice(as('viewer'), 10000, AT).error)).toBe('NotAnEstablishmentManager');
     expect(typeOf(roomType.describeType(as(null), DETAILS, AT).error)).toBe('NotAnEstablishmentManager');
@@ -122,7 +122,16 @@ describe('RoomType (the hotels storm)', () => {
     expect(roomType.setPrice(as('owner'), 10000, AT).isSuccess()).toBe(true);
     const id = roomType._id.value;
     expect(roomType.pullDomainEvents()).toEqual([
-      RoomTypeDescribedEvent.set({ roomTypeId: id, by: 'acc-1', at: AT.toISOString() }),
+      RoomTypeDescribedEvent.set({
+        roomTypeId: id,
+        establishmentId: 'est-1',
+        unitIds: roomType.unitIds,
+        name: 'Twin',
+        description: 'River view',
+        capacity: 2,
+        by: 'acc-1',
+        at: AT.toISOString(),
+      }),
       RoomTypePriceSetEvent.set({
         roomTypeId: id,
         unitIds: roomType.unitIds,

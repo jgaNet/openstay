@@ -1,6 +1,7 @@
 import { ExecutionContext } from '@Architecture/Application';
 import {
   EstablishmentLocatedIntegrationEvent,
+  RoomTypeDescribedIntegrationEvent,
   RoomTypePriceSetIntegrationEvent,
   UnitAttachedIntegrationEvent,
   UnitDetachedIntegrationEvent,
@@ -10,6 +11,7 @@ import {
 
 import { EstablishmentLocatedEvent } from '@Contexts/Hotels/Domain/Establishment/EstablishmentEvents';
 import {
+  RoomTypeDescribedEvent,
   RoomTypePriceSetEvent,
   UnitAttachedEvent,
   UnitDetachedEvent,
@@ -18,6 +20,7 @@ import {
 } from '@Contexts/Hotels/Domain/RoomType/RoomTypeEvents';
 
 import { EstablishmentLocatedHandler } from './EstablishmentLocatedHandler';
+import { RoomTypeDescribedHandler } from './RoomTypeDescribedHandler';
 import { RoomTypePriceSetHandler } from './RoomTypePriceSetHandler';
 import { UnitAttachedHandler } from './UnitAttachedHandler';
 import { UnitDetachedHandler } from './UnitDetachedHandler';
@@ -130,5 +133,31 @@ describe('the Hotels policies (the hotels storm)', () => {
         longitude: -8.61,
       }),
     ]);
+  });
+
+  it('say a room type described to Listings, with its words, its capacity and every unit it has (the room-type-description storm)', async () => {
+    const { ctx, published } = context();
+    const described = RoomTypeDescribedEvent.set({
+      roomTypeId: 'type-1',
+      establishmentId: 'est-1',
+      unitIds: ['u1', 'u2'],
+      name: 'Twin room',
+      description: 'Two beds, a river view',
+      capacity: 3,
+      by: 'manager-1',
+      at: AT,
+    });
+    expect((await new RoomTypeDescribedHandler().execute(described, ctx)).isSuccess()).toBe(true);
+    // The same fact delivered twice is said twice: Listings, which describes each unit, is where nothing changes the second time.
+    expect((await new RoomTypeDescribedHandler().execute(described, ctx)).isSuccess()).toBe(true);
+    const said = RoomTypeDescribedIntegrationEvent.set({
+      roomTypeId: 'type-1',
+      establishmentId: 'est-1',
+      unitIds: ['u1', 'u2'],
+      name: 'Twin room',
+      description: 'Two beds, a river view',
+      capacity: 3,
+    });
+    expect(published).toEqual([said, said]);
   });
 });

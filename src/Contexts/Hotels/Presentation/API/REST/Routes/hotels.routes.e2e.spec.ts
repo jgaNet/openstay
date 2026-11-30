@@ -526,6 +526,63 @@ describe('Hotels → Listings: the place of an establishment', () => {
   });
 });
 
+describe('Hotels → Listings: the words of a room type (the room-type-description storm)', () => {
+  it('describes every unit as its type, read by the ids AddUnits answered, keeping what the type does not decide', async () => {
+    const owner = await trader();
+    const where = city();
+    const h = await hotel(owner, where, { units: 2, capacity: 2, nightlyPrice: 9000 });
+    const typePath = `/establishments/${h.establishmentId}/room-types/${h.roomTypeId}`;
+    const unit = async (unitId: string) => (await read<Record<string, unknown>>(`/listings/${unitId}`)).body;
+
+    // The host of the first unit changes, on the listing's own route, what the type does not decide, and its title.
+    const own = {
+      title: 'My own title',
+      city: where,
+      capacity: 2,
+      nightlyPrice: 12000,
+      cleaningFee: 2500,
+      cancellationPolicy: 'strict',
+    };
+    expect((await command('PUT', `/listings/${h.unitIds[0]}`, own, owner.token)).status).toBe('SUCCESS');
+    expect(await unit(h.unitIds[0])).toMatchObject({ title: 'My own title' });
+    // The type's page reads the type's words, not the unit's.
+    expect((await read(typePath)).body).toMatchObject({ name: 'Double room, river view' });
+
+    const words = { name: 'Family room', description: 'Four guests, a river view', capacity: 4 };
+    const described = await command('PUT', typePath, words, owner.token);
+    expect(described).toMatchObject({ status: 'SUCCESS', result: { id: h.roomTypeId } });
+
+    expect(await unit(h.unitIds[0])).toMatchObject({
+      id: h.unitIds[0],
+      title: 'Family room',
+      description: 'Four guests, a river view',
+      capacity: 4,
+      city: where,
+      nightlyPrice: 12000,
+      cleaningFee: 2500,
+      cancellationPolicy: 'strict',
+    });
+    expect(await unit(h.unitIds[1])).toMatchObject({
+      id: h.unitIds[1],
+      title: 'Family room',
+      description: 'Four guests, a river view',
+      capacity: 4,
+      city: where,
+      nightlyPrice: 9000,
+      cleaningFee: 0,
+      cancellationPolicy: 'flexible',
+    });
+
+    // A unit made afterwards takes the type's words, as it did before.
+    const [later] = await addUnits(owner.token, h.establishmentId, h.roomTypeId, 1);
+    expect(await unit(later)).toMatchObject({
+      title: 'Family room',
+      description: 'Four guests, a river view',
+      capacity: 4,
+    });
+  });
+});
+
 describe('Listings → Hotels', () => {
   it('attaches the listing Listings answered by its id, and refuses one of another organisation or already a unit by name', async () => {
     const owner = await trader();
@@ -562,6 +619,29 @@ describe('Listings → Hotels', () => {
         )
       ).error,
     ).toBe('NotAUnitOfTheType');
+  });
+
+  it('opens an establishment only in a country Listings accepts for a listing, refusing any other by name', async () => {
+    const owner = await trader();
+    const where = city();
+    const opened = (country: string) =>
+      command('POST', '/establishments', { ...establishmentBody(owner.organisationId, where), country }, owner.token);
+    expect(await opened('ZZ')).toMatchObject({ status: 'ERROR', error: 'InvalidEstablishmentCountry' });
+    expect(await opened('BR')).toMatchObject({ status: 'ERROR', error: 'InvalidEstablishmentCountry' });
+    expect((await read<{ id: string }[]>('/establishments/mine', owner.token)).body).toEqual([]);
+
+    // A country Listings accepts: the establishment is opened, and the units of its types are drafted there.
+    const spain = await opened('ES');
+    expect(spain.status).toBe('SUCCESS');
+    const establishmentId = spain.result!.id as string;
+    const type = await command(
+      'POST',
+      `/establishments/${establishmentId}/room-types`,
+      { name: 'Single room', description: '', capacity: 1, nightlyPrice: 6000 },
+      owner.token,
+    );
+    const [unitId] = await addUnits(owner.token, establishmentId, type.result!.id as string, 1);
+    expect((await read(`/listings/${unitId}`)).body).toMatchObject({ id: unitId, country: 'ES' });
   });
 });
 

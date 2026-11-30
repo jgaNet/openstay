@@ -35,6 +35,7 @@ async function hotel(permission: Permission | null) {
     by: owner,
     details: { name: 'Hotel Azul', description: '', address: 'Rua 1', receptionHours: null },
     place: { city: 'Porto', country: 'PT', currency: 'EUR' },
+    countries: ['PT'],
     at: NOW,
   }).data as Establishment;
   await establishments.save(establishment);

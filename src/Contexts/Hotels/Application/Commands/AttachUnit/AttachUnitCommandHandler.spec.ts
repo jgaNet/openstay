@@ -33,6 +33,7 @@ async function hotel(permission: Permission | null, units = 0) {
     by: owner,
     details: { name: 'Hotel Azul', description: '', address: 'Rua 1', receptionHours: null },
     place: { city: 'Porto', country: 'PT', currency: 'EUR' },
+    countries: ['PT'],
     at: NOW,
   }).data as Establishment;
   establishment.publish(owner, NOW);
@@ -71,6 +72,7 @@ async function hotel(permission: Permission | null, units = 0) {
 const listings = (...found: UnitListing[]): IUnitListings => ({
   find: async id => found.find(each => each.id === id) ?? null,
   findMany: async ids => found.filter(each => ids.includes(each.id)),
+  countries: async () => ['PT'],
 });
 const listing = (id: string, organisationId: string | null = 'org-1', status = 'published'): UnitListing => ({
   id,

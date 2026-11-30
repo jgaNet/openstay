@@ -54,7 +54,8 @@ export const UNITS_MAX = 200;
  * listing kept out of the search on its own, known here by its listing's id only. The type is the consistency boundary of its units:
  * a listing is added, attached or detached here, and here only. Units are made in a batch, each born with an id generated here and
  * announced in UnitsAdded, so that Listings drafts it on that id (DOMAIN-IDENTITY); the type prices every unit (RoomTypePriceSet), and
- * blocks a few of them for some nights, choosing those free on every night (UnitsBlocked). Whether a night is free is never decided here:
+ * blocks a few of them for some nights, choosing those free on every night (UnitsBlocked), and describes every unit as it is described
+ * (RoomTypeDescribed). Whether a night is free is never decided here:
  * each unit's calendar decides, and the choice reads it. The organisation's owner and managers change a type; its viewers read it.
  */
 export class RoomType extends AggregateRoot {
@@ -150,12 +151,26 @@ export class RoomType extends AggregateRoot {
     return [...this.#unitIds];
   }
 
-  /** Its owner or a manager says again what the type says of itself. The units' listings keep what they say. */
+  /**
+   * Its owner or a manager says again what the type says of itself: its name, description and capacity, which every unit takes as its
+   * listing's title, text and capacity (RoomTypeDescribed names the units it has now, the room-type-description storm).
+   */
   describeType(by: EstablishmentActor, details: RoomTypeDetails, at: Date): IResult<string> {
     if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
 
     this.#details = details;
-    this.record(RoomTypeDescribedEvent.set({ roomTypeId: this._id.value, by: by.id.value, at: at.toISOString() }));
+    this.record(
+      RoomTypeDescribedEvent.set({
+        roomTypeId: this._id.value,
+        establishmentId: this.#establishmentId,
+        unitIds: [...this.#unitIds],
+        name: details.name,
+        description: details.description,
+        capacity: details.capacity,
+        by: by.id.value,
+        at: at.toISOString(),
+      }),
+    );
     return Result.ok(this._id.value);
   }
 

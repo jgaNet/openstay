@@ -2,6 +2,7 @@ import { ExecutionContext } from '@Architecture/Application';
 import { Role } from '@SharedKernel/Domain';
 
 import { IEstablishmentActors } from '@Contexts/Hotels/Application/Ports/IEstablishmentActors';
+import { IUnitListings } from '@Contexts/Hotels/Application/Ports/IUnitListings';
 import { Permission } from '@Contexts/Hotels/Domain/Actor';
 import { InMemoryEstablishments } from '@Contexts/Hotels/Infrastructure/InMemoryHotelRepositories';
 
@@ -24,7 +25,16 @@ function handler(permission: Permission | null, traderDeclared = true, exists = 
     permissionIn: async () => permission,
     organisationIdsOf: async () => [],
   };
-  return { instance: new OpenEstablishmentCommandHandler(establishments, actors, () => NOW), establishments };
+  // Listings says which countries a listing may be in; Hotels reads nothing else of it here.
+  const listings: IUnitListings = {
+    find: async () => null,
+    findMany: async () => [],
+    countries: async () => ['ES', 'FR', 'PT'],
+  };
+  return {
+    instance: new OpenEstablishmentCommandHandler(establishments, actors, listings, () => NOW),
+    establishments,
+  };
 }
 
 const open = (overrides: Record<string, unknown> = {}) =>
@@ -66,5 +76,20 @@ describe('OpenEstablishmentCommandHandler (the hotels storm)', () => {
     expect(typeOf((await handler('owner').instance.execute(open({ name: '' }), context('a'))).error)).toBe(
       'InvalidEstablishmentName',
     );
+  });
+
+  it('opens it only in a country Listings accepts for a listing, refusing a malformed code and one not in the list by name (the room-type-description storm)', async () => {
+    const { instance, establishments } = handler('owner');
+    expect(typeOf((await instance.execute(open({ country: 'ZZ' }), context('a'))).error)).toBe(
+      'InvalidEstablishmentCountry',
+    );
+    expect(typeOf((await instance.execute(open({ country: 'BR' }), context('a'))).error)).toBe(
+      'InvalidEstablishmentCountry',
+    );
+    expect(typeOf((await instance.execute(open({ country: 'pt' }), context('a'))).error)).toBe(
+      'InvalidEstablishmentCountry',
+    );
+    expect(establishments.kept.size).toBe(0);
+    expect((await instance.execute(open({ country: 'ES' }), context('a'))).isSuccess()).toBe(true);
   });
 });

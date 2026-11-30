@@ -28,6 +28,7 @@ async function stored(permission: Permission | null) {
     by: { id: new Id('owner-1'), permission: 'owner' },
     details: { name: 'Hotel Azul', description: '', address: 'Rua 1', receptionHours: null },
     place: { city: 'Porto', country: 'PT', currency: 'EUR' },
+    countries: ['PT'],
     at: NOW,
   }).data as Establishment;
   await establishments.save(opened);

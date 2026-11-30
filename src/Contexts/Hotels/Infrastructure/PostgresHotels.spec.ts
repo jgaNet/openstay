@@ -46,6 +46,7 @@ async function establishment(city = 'Porto', publish = true, organisationId = 'o
       receptionHours: { from: '07:00', to: '22:00' },
     },
     place: { city, country: 'PT', currency: 'EUR' },
+    countries: ['PT'],
     at: AT,
   }).data as Establishment;
   if (publish) opened.publish(owner, AT);

@@ -27,6 +27,7 @@ import { PublishEstablishmentCommandHandler } from '@Contexts/Hotels/Application
 import { SetRoomTypePriceCommandEvent } from '@Contexts/Hotels/Application/Commands/SetRoomTypePrice/SetRoomTypePriceCommandEvent';
 import { SetRoomTypePriceCommandHandler } from '@Contexts/Hotels/Application/Commands/SetRoomTypePrice/SetRoomTypePriceCommandHandler';
 import { EstablishmentLocatedHandler } from '@Contexts/Hotels/Application/Events/EstablishmentLocatedHandler';
+import { RoomTypeDescribedHandler } from '@Contexts/Hotels/Application/Events/RoomTypeDescribedHandler';
 import { RoomTypePriceSetHandler } from '@Contexts/Hotels/Application/Events/RoomTypePriceSetHandler';
 import { UnitAttachedHandler } from '@Contexts/Hotels/Application/Events/UnitAttachedHandler';
 import { UnitDetachedHandler } from '@Contexts/Hotels/Application/Events/UnitDetachedHandler';
@@ -43,6 +44,7 @@ import { GetRoomTypeOccupancyQueryHandler } from '@Contexts/Hotels/Application/Q
 import { SearchRoomTypesQueryHandler } from '@Contexts/Hotels/Application/Queries/SearchRoomTypes/SearchRoomTypesQueryHandler';
 import { EstablishmentLocatedEvent } from '@Contexts/Hotels/Domain/Establishment/EstablishmentEvents';
 import {
+  RoomTypeDescribedEvent,
   RoomTypePriceSetEvent,
   UnitAttachedEvent,
   UnitDetachedEvent,
@@ -58,9 +60,10 @@ import { PostgresRoomTypes } from '@Contexts/Hotels/Infrastructure/PostgresRoomT
 /**
  * The Hotels context (ADR 109, the hotels storm), wired to the database. `actors` answers, from Accounts, who owns, manages or views an
  * organisation and whether its owner declared its trader information (EstablishmentActors); `listings` answers, from Listings, a unit's
- * listing (UnitListings); `nights` answers, from Booking's calendars, what each night of a unit is (UnitNights); `clock` is OpenStay's
- * one now. The policies say the units added, attached and detached and an establishment placed on the map to Listings, a type's price
- * to Pricing and the units blocked to Booking, each as an integration event published through the outbox.
+ * listing and the countries a listing may be in (UnitListings); `nights` answers, from Booking's calendars, what each night of a unit
+ * is (UnitNights); `clock` is OpenStay's one now. The policies say the units added, attached and detached, a type described and an
+ * establishment placed on the map to Listings, a type's price to Pricing and the units blocked to Booking, each as an integration event
+ * published through the outbox.
  */
 export function hotelsWiring(
   database: PostgresDatabase,
@@ -80,7 +83,7 @@ export function hotelsWiring(
     commands: [
       {
         event: OpenEstablishmentCommandEvent,
-        handlers: [new OpenEstablishmentCommandHandler(establishments, actors, clock)],
+        handlers: [new OpenEstablishmentCommandHandler(establishments, actors, listings, clock)],
       },
       {
         event: DescribeEstablishmentCommandEvent,
@@ -125,6 +128,7 @@ export function hotelsWiring(
       { event: UnitsAddedEvent, handlers: [new UnitsAddedHandler()] },
       { event: UnitAttachedEvent, handlers: [new UnitAttachedHandler()] },
       { event: UnitDetachedEvent, handlers: [new UnitDetachedHandler()] },
+      { event: RoomTypeDescribedEvent, handlers: [new RoomTypeDescribedHandler()] },
       { event: RoomTypePriceSetEvent, handlers: [new RoomTypePriceSetHandler()] },
       { event: UnitsBlockedEvent, handlers: [new UnitsBlockedHandler()] },
     ],

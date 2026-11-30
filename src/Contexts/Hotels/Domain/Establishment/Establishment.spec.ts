@@ -25,6 +25,7 @@ const DETAILS: EstablishmentDetails = {
   receptionHours: { from: '07:00', to: '23:00' },
 };
 const PLACE = { city: 'Porto', country: 'PT', currency: 'EUR' };
+const COUNTRIES = ['FR', 'PT'];
 const typeOf = (error: unknown) => (error as { type?: string }).type;
 
 function opened(): Establishment {
@@ -33,6 +34,7 @@ function opened(): Establishment {
     by: as('owner'),
     details: DETAILS,
     place: PLACE,
+    countries: COUNTRIES,
     at: AT,
   });
   if (result.isFailure()) throw new Error('not opened');
@@ -47,6 +49,7 @@ describe('Establishment (the hotels storm)', () => {
       by: as('manager'),
       details: DETAILS,
       place: PLACE,
+      countries: COUNTRIES,
       at: AT,
     });
     expect(result.isSuccess()).toBe(true);
@@ -71,12 +74,27 @@ describe('Establishment (the hotels storm)', () => {
 
   it('is refused to a viewer or a stranger, and to an organisation whose owner declared no trader information', () => {
     const open = (by: EstablishmentActor, organisation = ORGANISATION) =>
-      Establishment.open({ organisation, by, details: DETAILS, place: PLACE, at: AT });
+      Establishment.open({ organisation, by, details: DETAILS, place: PLACE, countries: COUNTRIES, at: AT });
     expect(typeOf(open(as('viewer')).error)).toBe('NotAnEstablishmentManager');
     expect(typeOf(open(as(null)).error)).toBe('NotAnEstablishmentManager');
     expect(typeOf(open(as('owner'), { ...ORGANISATION, traderDeclared: false }).error)).toBe(
       'TraderInformationRequired',
     );
+  });
+
+  it('is opened only in a country a listing may be in, refused by name in any other (the room-type-description storm)', () => {
+    const open = (country: string) =>
+      Establishment.open({
+        organisation: ORGANISATION,
+        by: as('owner'),
+        details: DETAILS,
+        place: { ...PLACE, country },
+        countries: COUNTRIES,
+        at: AT,
+      });
+    expect(open('FR').isSuccess()).toBe(true);
+    expect(typeOf(open('ZZ').error)).toBe('InvalidEstablishmentCountry');
+    expect(typeOf(open('BR').error)).toBe('InvalidEstablishmentCountry');
   });
 
   it('is described and published by the owner or a manager; publishing again records nothing', () => {

@@ -10,7 +10,7 @@ import {
   EstablishmentOpenedEvent,
   EstablishmentPublishedEvent,
 } from './EstablishmentEvents';
-import { TraderInformationRequired } from './EstablishmentExceptions';
+import { InvalidEstablishmentCountry, TraderInformationRequired } from './EstablishmentExceptions';
 import { EstablishmentLocation, EstablishmentPoint } from './EstablishmentLocation';
 import { EstablishmentDetails, EstablishmentPlace } from './EstablishmentRules';
 
@@ -65,17 +65,23 @@ export class Establishment extends AggregateRoot {
 
   /**
    * Opens an establishment for the organisation, a draft: the actor is its owner or one of its managers, and its owner declared its
-   * trader information. The details and the place were checked by their rules.
+   * trader information. The details and the place were checked by their rules; the country is one of `countries`, those a listing may
+   * be in as Listings says it when the command runs, so that every unit of its room types can be drafted there (the
+   * room-type-description storm).
    */
   static open(input: {
     organisation: OrganisationStanding;
     by: EstablishmentActor;
     details: EstablishmentDetails;
     place: EstablishmentPlace;
+    countries: readonly string[];
     at: Date;
   }): IResult<Establishment> {
     if (!mayChange(input.by)) return Result.fail(new NotAnEstablishmentManager());
     if (!input.organisation.traderDeclared) return Result.fail(new TraderInformationRequired(input.organisation.id));
+    if (!input.countries.includes(input.place.country)) {
+      return Result.fail(new InvalidEstablishmentCountry(input.place.country));
+    }
 
     const at = input.at.toISOString();
     const establishment = new Establishment(

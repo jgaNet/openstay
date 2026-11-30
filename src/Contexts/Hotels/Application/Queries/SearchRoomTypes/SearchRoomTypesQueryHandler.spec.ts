@@ -47,6 +47,7 @@ function handler(types: RoomTypeView[], units: UnitListing[], states: Record<str
   const listings: IUnitListings = {
     find: async () => null,
     findMany: async ids => units.filter(each => ids.includes(each.id)),
+    countries: async () => ['PT'],
   };
   const nights: IUnitNights = {
     statesOf: async (unitIds, list, at) => {
