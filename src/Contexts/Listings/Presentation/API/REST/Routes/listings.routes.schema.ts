@@ -204,6 +204,25 @@ const LastMinuteSchema = {
   properties: { withinDays: { type: 'number' }, percent: { type: 'number' } },
 } as const;
 
+/**
+ * A photo of a listing as a screen reads it (feature listing-photos): its id, the stable public address its bytes are served at, its
+ * type (`image/jpeg`, `image/png` or `image/webp`), its size in bytes, and when it was added, ISO 8601.
+ */
+export const ListingPhotoSchema = {
+  type: 'object',
+  required: ['id', 'url', 'type', 'size', 'addedAt'],
+  properties: {
+    id: { type: 'string' },
+    url: { type: 'string' },
+    type: { type: 'string' },
+    size: { type: 'integer' },
+    addedAt: { type: 'string' },
+  },
+} as const;
+
+/** The photos of a listing, in the host's order, the first the cover; none until the host adds one. */
+export const ListingPhotosSchema = { type: 'array', items: ListingPhotoSchema } as const;
+
 const ListingProperties = {
   id: { type: 'string' },
   hostId: { type: 'string' },
@@ -236,6 +255,7 @@ const ListingProperties = {
   verified: { type: 'boolean' },
   verifiedAt: { type: ['string', 'null'] },
   registrationNumber: { type: ['string', 'null'] },
+  photos: ListingPhotosSchema,
 } as const;
 
 const ListingSchema = {
@@ -290,6 +310,37 @@ export const SendVerificationDocumentQuerySchema = {
   type: 'object',
   required: ['kind', 'name'],
   properties: { kind: { type: 'string' }, name: { type: 'string' } },
+} as const;
+
+/** The shape only: the name is text. Its length, and the file's type and size, are the listing's to refuse (API-BODY-SHAPE). */
+export const AddListingPhotoQuerySchema = {
+  type: 'object',
+  required: ['name'],
+  properties: { name: { type: 'string' } },
+} as const;
+
+/** The shape only: the address is text. Whether OpenStay may fetch it, and what it holds, are the fetcher's and the listing's to refuse. */
+export const AddListingPhotoFromUrlBodySchema = {
+  type: 'object',
+  required: ['url'],
+  properties: { url: { type: 'string' } },
+} as const;
+
+/** The shape only: a list of ids. Whether it is the listing's photos, each once, is the listing's to refuse (`InvalidPhotoOrder`). */
+export const ReorderListingPhotosBodySchema = {
+  type: 'object',
+  required: ['photoIds'],
+  properties: { photoIds: { type: 'array', items: { type: 'string' } } },
+} as const;
+
+/** What an add answers as the operation's result, and what a tool answers: the photo as it is kept (feature listing-photos). */
+export const AddListingPhotoResultSchema = ListingPhotoSchema;
+
+/** What a reorder and a removal answer as the operation's result, and what a tool answers: the photos left, in order. */
+export const ListingPhotosResultSchema = {
+  type: 'object',
+  required: ['photos'],
+  properties: { photos: ListingPhotosSchema },
 } as const;
 
 /** The shape only: a reason is text. Its length, 1 to 500 characters, is the listing's to refuse (API-BODY-SHAPE). */

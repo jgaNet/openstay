@@ -49,6 +49,17 @@ export interface ListingTerms {
   verified: boolean;
   /** When the listing was verified, ISO 8601; `null` while it is not verified. */
   verifiedAt: string | null;
+  /** The photos of the listing, in the host's order, the first the cover: a search shows them, and nothing else follows (feature listing-photos). */
+  photos: ListingPhotoTerms[];
+}
+
+/** A photo as a search shows it: where it is read, what it is, when it was added; never its bytes (feature listing-photos). */
+export interface ListingPhotoTerms {
+  id: string;
+  url: string;
+  type: string;
+  size: number;
+  addedAt: string;
 }
 
 /**

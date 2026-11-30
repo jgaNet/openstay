@@ -1,0 +1,19 @@
+operation: AddListingPhotoFromUrl
+context: Listings
+mcp:
+  name: add_listing_photo
+  description: >-
+    Adds a photo to one of the signed-in host's accommodations from the public https address of an image the assistant
+    was given — a JPEG, a PNG or a WebP of 10 MB at most, read from its bytes, never from its name. OpenStay fetches the
+    address itself, from a public host only, and refuses by name an address it may not fetch (PhotoUrlNotAllowed), one
+    it cannot reach (PhotoUnreachable), a file that is not a photo (UnsupportedPhotoType), one too large
+    (InvalidPhotoSize) and the twenty-first photo (TooManyPhotos). The photo goes last; it answers the photo as it is
+    kept, with its public address. The host, or a manager of its organisation, may; anyone else is refused.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

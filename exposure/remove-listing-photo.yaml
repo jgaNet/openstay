@@ -1,0 +1,17 @@
+operation: RemoveListingPhoto
+context: Listings
+mcp:
+  name: remove_listing_photo
+  description: >-
+    Removes one photo, by its id, from one of the signed-in host's accommodations: the accommodation no longer shows it,
+    and its file is removed from the store afterwards. A photo the accommodation does not have is refused by name
+    (PhotoNotFound). It answers the photos left, in order. The host, or a manager of its organisation, may; anyone else is
+    refused.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

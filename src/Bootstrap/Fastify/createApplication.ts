@@ -145,6 +145,13 @@ import { AccountsCollaborators as BookingAccountsCollaborators } from '@Contexts
 import { AccountsTravellers } from '@Contexts/Booking/Infrastructure/AccountsTravellers';
 import { AccountsTermsAcceptances as BookingAccountsTermsAcceptances } from '@Contexts/Booking/Infrastructure/AccountsTermsAcceptances';
 import { AccountsTermsAcceptances as ListingsAccountsTermsAcceptances } from '@Contexts/Listings/Infrastructure/AccountsTermsAcceptances';
+import { IListingPhotoFiles } from '@Contexts/Listings/Application/Ports/IListingPhotoFiles';
+import { IPhotoFetcher } from '@Contexts/Listings/Application/Ports/IPhotoFetcher';
+import { GoogleCloudStoragePhotoFiles } from '@Contexts/Listings/Infrastructure/GoogleCloudStoragePhotoFiles';
+import { HostResolver, HttpPhotoFetcher } from '@Contexts/Listings/Infrastructure/HttpPhotoFetcher';
+import { NoListingPhotoFiles } from '@Contexts/Listings/Infrastructure/NoListingPhotoFiles';
+import { PostgresListingPhotoFiles } from '@Contexts/Listings/Infrastructure/PostgresListingPhotoFiles';
+import { localPhotoRoutes } from '@Bootstrap/Fastify/localPhotoRoutes';
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
 
 import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
@@ -176,6 +183,12 @@ const NOTICE_DELIVERY_MS = 1_000;
  * the provider's transactions with the ledger for them alone (docs/adr/0041).
  * A code to verify an email stays valid for `EMAIL_CODE_TTL_SECONDS` (900 when not set), and Accounts makes the code from the
  * randomness the root gives: six digits, kept by the account until it is spent (request 76).
+ * The photos of the listings are kept in a bucket of Google Cloud Storage (feature listing-photos, ADR 108), named by
+ * `GCS_PHOTOS_BUCKET`, written with the service account `GCS_SERVICE_ACCOUNT_EMAIL` and its private key `GCS_SERVICE_ACCOUNT_KEY` (PEM,
+ * the newlines escaped as `\n`), and read at `GCS_PHOTOS_PUBLIC_URL` when set, at `https://storage.googleapis.com/<bucket>` otherwise.
+ * Without a bucket, `PHOTOS_LOCAL=true` keeps the bytes in the database and serves them from this server at `PUBLIC_URL` (the server's own
+ * address when not set), for a developer and the suites; with neither, adding a photo is refused by name, `PhotosNotConfigured`. A photo
+ * added from an address is fetched with the guards of ADR 108 (https, a public host, 5 seconds, 10 MB).
  * A new context is wired here as those are: its module after the others, its routes as full paths from the root, as
  * Booking's and Listings' are (docs/adr/0016-listings-mounts-its-routes-from-the-root.md).
  */
@@ -202,6 +215,15 @@ export async function createApplication({
   transferConfirmDays = Number(process.env.TRANSFER_CONFIRM_DAYS || 7),
   emailCodeTtlSeconds = Number(process.env.EMAIL_CODE_TTL_SECONDS || 900),
   emailVerificationCodes = new RandomEmailVerificationCodes(),
+  gcsPhotosBucket = process.env.GCS_PHOTOS_BUCKET || undefined,
+  gcsServiceAccountEmail = process.env.GCS_SERVICE_ACCOUNT_EMAIL || '',
+  gcsServiceAccountKey = process.env.GCS_SERVICE_ACCOUNT_KEY || '',
+  gcsPhotosPublicUrl = process.env.GCS_PHOTOS_PUBLIC_URL || undefined,
+  photosLocal = process.env.PHOTOS_LOCAL === 'true',
+  publicUrl = process.env.PUBLIC_URL || undefined,
+  listingPhotoFiles,
+  photoNetwork = {},
+  photoFetcher = new HttpPhotoFetcher(photoNetwork),
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -223,6 +245,19 @@ export async function createApplication({
   transferConfirmDays?: number;
   emailCodeTtlSeconds?: number;
   emailVerificationCodes?: IEmailVerificationCodes;
+  gcsPhotosBucket?: string;
+  gcsServiceAccountEmail?: string;
+  gcsServiceAccountKey?: string;
+  gcsPhotosPublicUrl?: string;
+  /** The local stand-in for the bucket: the bytes in the database, served by this server (`PHOTOS_LOCAL=true`). */
+  photosLocal?: boolean;
+  publicUrl?: string;
+  /** The object store itself, for a suite that gives its own; otherwise the bucket, the stand-in, or none, as the options say. */
+  listingPhotoFiles?: IListingPhotoFiles;
+  /** The network the guarded fetcher of a photo's address uses: the suites give a fake `fetch` and resolver, the machine's otherwise. */
+  photoNetwork?: { fetch?: typeof fetch; resolve?: HostResolver };
+  /** What an address holds, for a suite that gives its own: the guarded HTTP fetcher over `photoNetwork` otherwise. */
+  photoFetcher?: IPhotoFetcher;
 } = {}): Promise<FastifyApplication> {
   // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
@@ -270,6 +305,22 @@ export async function createApplication({
     new RegulationsAccountsAdministrators(accounts.accountQueries),
     clock,
   );
+  // The photos' bytes are the bucket's when one is named, the database's with the local stand-in, and nobody's otherwise: then an add
+  // is refused by name and the rest runs (feature listing-photos, ADR 108). The stand-in's address is the server's own once it listens.
+  const localPhotoFiles =
+    listingPhotoFiles === undefined && gcsPhotosBucket === undefined && photosLocal
+      ? new PostgresListingPhotoFiles(database, () => `${publicUrl ?? app.address}/${apiPrefix}`)
+      : undefined;
+  const photoFiles: IListingPhotoFiles =
+    listingPhotoFiles ??
+    (gcsPhotosBucket
+      ? new GoogleCloudStoragePhotoFiles({
+          bucket: gcsPhotosBucket,
+          serviceAccountEmail: gcsServiceAccountEmail,
+          serviceAccountKey: gcsServiceAccountKey,
+          publicBaseUrl: gcsPhotosPublicUrl,
+        })
+      : (localPhotoFiles ?? new NoListingPhotoFiles()));
   // Listings and Booking show each listing's rating from Reviews' published reviews, read from its read model (ADR 61).
   const listings = listingsWiring(
     database,
@@ -288,6 +339,8 @@ export async function createApplication({
     new BookingCommitments(new PostgresBookingQueries(database, clock), new PostgresQuoteQueries(database)),
     // Publishing a listing needs the caller to have accepted the terms in force, which Accounts keeps (request 98, ADR 96).
     new ListingsAccountsTermsAcceptances(accounts.accountQueries),
+    photoFiles,
+    photoFetcher,
   );
   // Pricing is declared after Listings: its copy of the prices reads the listings' tables (ADR 45). It asks Listings whose listing it
   // is, and Accounts who manages the organisation it is in, over their read models.
@@ -516,6 +569,8 @@ export async function createApplication({
     .registerRoutes('/', paymentCostsRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', hostsReportRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', webhookRoutes, { webhookSignatures: payments.webhookSignatures });
+  // The stand-in store's objects are served by this server, at the address the read model carries (feature listing-photos).
+  if (localPhotoFiles) app.registerRoutes('/', localPhotoRoutes, { photoFiles: localPhotoFiles });
 
   if (!Number.isInteger(jobsIntervalSeconds) || jobsIntervalSeconds < 1) {
     throw new Error('JOBS_INTERVAL_SECONDS is a whole number of seconds, 1 or more');

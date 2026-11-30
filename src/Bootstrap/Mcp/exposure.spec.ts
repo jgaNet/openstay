@@ -13,8 +13,9 @@ describe('the exposure fragments', () => {
     expect(exposures.length).toBeGreaterThan(0);
   });
 
-  it('are the catalogue of phase 1: public reads and the quote, nothing engaging', () => {
+  it('are the catalogue of phase 1 and the host’s photos: public reads, the quote and the photos at L2, nothing engaging', () => {
     expect(exposures.map(exposure => exposure.mcp.name).sort()).toEqual([
+      'add_listing_photo',
       'calculate_total_price',
       'check_availability',
       'create_booking_quote',
@@ -23,8 +24,18 @@ describe('the exposure fragments', () => {
       'get_exchange_rates',
       'get_host_rating',
       'get_platform_fees',
+      'remove_listing_photo',
+      'reorder_listing_photos',
       'search_accommodations',
     ]);
+    for (const name of ['add_listing_photo', 'reorder_listing_photos', 'remove_listing_photo']) {
+      expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
+        context: 'Listings',
+        mcp: { read_only: false, risk: 'L2', approval: 'none' },
+        security: { caller: 'signed-in', scopes: ['accommodation:write'] },
+        execution: { idempotent: false },
+      });
+    }
     expect(exposures.filter(exposure => exposure.mcp.risk === 'L3' || exposure.mcp.risk === 'L4')).toEqual([]);
   });
 

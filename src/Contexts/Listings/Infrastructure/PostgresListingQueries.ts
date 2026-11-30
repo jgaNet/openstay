@@ -4,6 +4,7 @@ import { AMENITIES, AmenityName } from '@SharedKernel/Domain/Amenities';
 
 import { IListingQueries, ListingFilters, ListingPlace } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
 import {
+  ListingPhotoView,
   ListingTranslationView,
   ListingVerificationView,
   ListingView,
@@ -60,6 +61,8 @@ type TranslationRow = { listing_id: string; language: string; title: string; des
 
 type DocumentRow = { id: string; kind: string; name: string; type: string; size: number; sent_at: string };
 
+type PhotoRow = { listing_id: string; id: string; url: string; type: string; size: number; added_at: string };
+
 /** The listings' read models, read from the table the aggregates are saved to. Created by PostgresListings. */
 export class PostgresListingQueries implements IListingQueries {
   constructor(private readonly database: PostgresDatabase) {}
@@ -71,17 +74,26 @@ export class PostgresListingQueries implements IListingQueries {
     return view;
   }
 
-  /** The listings as read models, each with its title and description in the language the reader is given; one query for the translations. */
+  /**
+   * The listings as read models, each with its title and description in the language the reader is given, and its photos in the host's
+   * order, the cover first (feature listing-photos); one query for the translations and one for the photos.
+   */
   private async toViews(rows: Row[], acceptLanguage: string | null): Promise<ListingView[]> {
     if (rows.length === 0) return [];
+    const ids = JSON.stringify(rows.map(row => row.id));
     const translations = await this.database.all<TranslationRow>(
       'SELECT listing_id, language, title, description FROM listing_translations WHERE listing_id IN (SELECT value FROM json_array_elements_text(?::json))',
-      JSON.stringify(rows.map(row => row.id)),
+      ids,
+    );
+    const photos = await this.database.all<PhotoRow>(
+      'SELECT listing_id, id, url, type, size, added_at FROM listing_photos WHERE listing_id IN (SELECT value FROM json_array_elements_text(?::json)) ORDER BY seq',
+      ids,
     );
     return rows.map(row =>
       toView(
         row,
         translations.filter(each => each.listing_id === row.id),
+        photos.filter(each => each.listing_id === row.id),
         acceptLanguage,
       ),
     );
@@ -224,7 +236,12 @@ export class PostgresListingQueries implements IListingQueries {
   }
 }
 
-function toView(row: Row, translations: TranslationRow[], acceptLanguage: string | null): ListingView {
+function toView(
+  row: Row,
+  translations: TranslationRow[],
+  photos: PhotoRow[],
+  acceptLanguage: string | null,
+): ListingView {
   const language = chooseLanguage(
     acceptLanguage,
     [row.default_language, ...translations.map(each => each.language)],
@@ -273,7 +290,12 @@ function toView(row: Row, translations: TranslationRow[], acceptLanguage: string
     verified: row.verified_at !== null,
     verifiedAt: row.verified_at,
     registrationNumber: row.registration_number,
+    photos: photos.map(toPhotoView),
   };
+}
+
+function toPhotoView({ id, url, type, size, added_at }: PhotoRow): ListingPhotoView {
+  return { id, url, type, size, addedAt: added_at };
 }
 
 function toDocumentView({ id, kind, name, type, size, sent_at }: DocumentRow): VerificationDocumentView {

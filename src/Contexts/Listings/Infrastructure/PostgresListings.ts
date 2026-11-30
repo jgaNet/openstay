@@ -122,6 +122,17 @@ export const LISTINGS_SCHEMA = `
     sent_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS listing_verification_documents_by_listing ON listing_verification_documents (listing_id, seq);
+  CREATE TABLE IF NOT EXISTS listing_photos (
+    seq SERIAL PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
+    listing_id TEXT NOT NULL REFERENCES listings (id),
+    key TEXT NOT NULL,
+    url TEXT NOT NULL,
+    type TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    added_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS listing_photos_by_listing ON listing_photos (listing_id, seq);
 `;
 
 type Row = {
@@ -177,6 +188,16 @@ type DocumentRow = {
   sent_at: string;
 };
 
+type PhotoRow = {
+  listing_id: string;
+  id: string;
+  key: string;
+  url: string;
+  type: string;
+  size: number;
+  added_at: string;
+};
+
 /**
  * The listings in the database. The version is the optimistic-concurrency check (ADR 8): a listing read at
  * version n is stored at n + 1 only if its row is still at n, and otherwise the save is a conflict the
@@ -192,16 +213,34 @@ export class PostgresListings implements IListingRepository {
     if (!row) return null;
     const translations = await this.translationsOf([row.id]);
     const documents = await this.documentsOf([row.id]);
-    return Listing.fromSnapshot(toSnapshot(row, translations.get(row.id) ?? [], documents.get(row.id) ?? []));
+    const photos = await this.photosOf([row.id]);
+    return Listing.fromSnapshot(
+      toSnapshot(row, translations.get(row.id) ?? [], documents.get(row.id) ?? [], photos.get(row.id) ?? []),
+    );
   }
 
   async findByHost(hostId: string): Promise<Listing[]> {
     const rows = await this.database.all<Row>('SELECT * FROM listings WHERE host_id = ? ORDER BY seq', hostId);
     const translations = await this.translationsOf(rows.map(row => row.id));
     const documents = await this.documentsOf(rows.map(row => row.id));
+    const photos = await this.photosOf(rows.map(row => row.id));
     return rows.map(row =>
-      Listing.fromSnapshot(toSnapshot(row, translations.get(row.id) ?? [], documents.get(row.id) ?? [])),
+      Listing.fromSnapshot(
+        toSnapshot(row, translations.get(row.id) ?? [], documents.get(row.id) ?? [], photos.get(row.id) ?? []),
+      ),
     );
+  }
+
+  /** The photos of the listings given, by listing, in the host's order: one query for all of them (feature listing-photos). */
+  private async photosOf(ids: string[]): Promise<Map<string, PhotoRow[]>> {
+    const byListing = new Map<string, PhotoRow[]>();
+    if (ids.length === 0) return byListing;
+    const rows = await this.database.all<PhotoRow>(
+      'SELECT listing_id, id, key, url, type, size, added_at FROM listing_photos WHERE listing_id IN (SELECT value FROM json_array_elements_text(?::json)) ORDER BY seq',
+      JSON.stringify(ids),
+    );
+    for (const row of rows) byListing.set(row.listing_id, [...(byListing.get(row.listing_id) ?? []), row]);
+    return byListing;
   }
 
   /** The verification documents of the listings given, by listing, in the order sent: one query for all of them. */
@@ -270,6 +309,7 @@ export class PostgresListings implements IListingRepository {
       );
       await this.saveTranslations(s.id, s.translations);
       await this.saveVerificationDocuments(s.id, s.verificationDocuments);
+      await this.savePhotos(s.id, s.photos);
       return Result.ok();
     }
 
@@ -317,6 +357,7 @@ export class PostgresListings implements IListingRepository {
     }
     await this.saveTranslations(s.id, s.translations);
     await this.saveVerificationDocuments(s.id, s.verificationDocuments);
+    await this.savePhotos(s.id, s.photos);
     return Result.ok();
   }
 
@@ -343,6 +384,26 @@ export class PostgresListings implements IListingRepository {
     }
   }
 
+  /**
+   * The photos are replaced as a whole, as the translations are, in the order the aggregate holds them: the rows' sequence is the
+   * host's order, and a read in sequence gives the cover first (feature listing-photos). Their bytes are the object store's.
+   */
+  private async savePhotos(listingId: string, photos: ListingSnapshot['photos']): Promise<void> {
+    await this.database.run('DELETE FROM listing_photos WHERE listing_id = ?', listingId);
+    for (const photo of photos) {
+      await this.database.run(
+        'INSERT INTO listing_photos (id, listing_id, key, url, type, size, added_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        photo.id,
+        listingId,
+        photo.key,
+        photo.url,
+        photo.type,
+        photo.size,
+        photo.addedAt,
+      );
+    }
+  }
+
   /** The translations are replaced as a whole: the listing's are the ones the aggregate holds, and a save stores exactly those. */
   private async saveTranslations(listingId: string, translations: ListingSnapshot['translations']): Promise<void> {
     await this.database.run('DELETE FROM listing_translations WHERE listing_id = ?', listingId);
@@ -358,7 +419,12 @@ export class PostgresListings implements IListingRepository {
   }
 }
 
-function toSnapshot(row: Row, translations: TranslationRow[], documents: DocumentRow[]): ListingSnapshot {
+function toSnapshot(
+  row: Row,
+  translations: TranslationRow[],
+  documents: DocumentRow[],
+  photos: PhotoRow[],
+): ListingSnapshot {
   return {
     id: row.id,
     hostId: row.host_id,
@@ -407,6 +473,14 @@ function toSnapshot(row: Row, translations: TranslationRow[], documents: Documen
         ? null
         : { reason: row.verification_refusal_reason, at: row.verification_refused_at },
     registrationNumber: row.registration_number,
+    photos: photos.map(each => ({
+      id: each.id,
+      key: each.key,
+      url: each.url,
+      type: each.type,
+      size: each.size,
+      addedAt: each.added_at,
+    })),
     defaultLanguage: row.default_language,
     currency: row.currency,
     description: row.description,

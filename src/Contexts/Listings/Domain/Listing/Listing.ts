@@ -7,6 +7,9 @@ import {
   ListingAlreadyInOrganisation,
   ListingAlreadyVerified,
   ListingIsArchived,
+  InvalidPhotoOrder,
+  PhotoNotFound,
+  TooManyPhotos,
   ListingCurrencyIsCommitted,
   ListingIsSuspendedByModeration,
   ListingNotSuspendedByModeration,
@@ -25,6 +28,8 @@ import { VerificationNote } from './VerificationNote';
 import { VerificationDocument } from './VerificationDocument';
 import { VERIFICATION_DOCUMENT_KINDS, VerificationDocumentKind } from './VerificationDocumentKind';
 import { VerificationDocumentFile } from './VerificationDocumentFile';
+import { ListingPhoto, MAX_LISTING_PHOTOS } from './ListingPhoto';
+import { ListingPhotoFile } from './ListingPhotoFile';
 import { VerificationRefusalReason } from './VerificationRefusalReason';
 import { SuspendedBy } from './SuspendedBy';
 import { Amenities } from './Amenities';
@@ -49,6 +54,9 @@ import {
   ListingLocatedEvent,
   ListingMovedToOrganisationEvent,
   ListingPublishedEvent,
+  ListingPhotoAddedEvent,
+  ListingPhotosReorderedEvent,
+  ListingPhotoRemovedEvent,
   ArrivalDaysSetEvent,
   BookingWindowSetEvent,
   ListingReinstatedEvent,
@@ -123,6 +131,11 @@ export interface ListingSnapshot {
   verificationRefusal: { reason: string; at: string } | null;
   /** The registration number the host gave the listing, as given; `null` until one is set. */
   registrationNumber: string | null;
+  /**
+   * The photos of the listing, in the host's order, the first the cover; none until the host adds one (feature listing-photos). As
+   * stored: the type and the time are validated by `fromSnapshot`.
+   */
+  photos: { id: string; key: string; url: string; type: string; size: number; addedAt: string }[];
   /** The language the listing's own title and description are in; `en` until its host makes another the default. */
   defaultLanguage: string;
   /** The description of the listing in its default language, `''` until written: its title is `title`. */
@@ -159,6 +172,7 @@ export class Listing extends AggregateRoot {
   #verificationDocuments: VerificationDocument[];
   #verificationRequestedAt: Date | null;
   #verificationRefusal: { reason: string; at: Date } | null;
+  #photos: ListingPhoto[];
   #registrationNumber: RegistrationNumber | null;
   #country: Country;
   #defaultLanguage: Language;
@@ -194,9 +208,11 @@ export class Listing extends AggregateRoot {
       requestedAt: Date | null;
       refusal: { reason: string; at: Date } | null;
     },
+    photos: ListingPhoto[],
     version: number,
   ) {
     super(id, version);
+    this.#photos = photos;
     this.#verificationDocuments = verification.documents;
     this.#verificationRequestedAt = verification.requestedAt;
     this.#verificationRefusal = verification.refusal;
@@ -259,6 +275,7 @@ export class Listing extends AggregateRoot {
       [],
       currency,
       { documents: [], requestedAt: null, refusal: null },
+      [],
       0,
     );
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId: hostId.value }));
@@ -357,6 +374,18 @@ export class Listing extends AggregateRoot {
     if (snapshot.verificationRefusal !== null && Number.isNaN(new Date(snapshot.verificationRefusal.at).getTime())) {
       throw new Error(`Listing ${snapshot.id} holds a verification refusal decided at no time`);
     }
+    const photos = snapshot.photos.map(each => {
+      if (!ListingPhotoFile.isType(each.type))
+        throw new Error(`Listing ${snapshot.id} holds a photo of an unknown type`);
+      if (Number.isNaN(new Date(each.addedAt).getTime())) {
+        throw new Error(`Listing ${snapshot.id} holds a photo added at no time`);
+      }
+      const photo: ListingPhoto = { ...each, type: each.type };
+      return photo;
+    });
+    if (new Set(photos.map(each => each.id)).size !== photos.length) {
+      throw new Error(`Listing ${snapshot.id} holds a photo twice`);
+    }
 
     return new Listing(
       new Id(snapshot.id),
@@ -388,6 +417,7 @@ export class Listing extends AggregateRoot {
           ? { reason: snapshot.verificationRefusal.reason, at: new Date(snapshot.verificationRefusal.at) }
           : null,
       },
+      photos,
       snapshot.version,
     );
   }
@@ -470,6 +500,11 @@ export class Listing extends AggregateRoot {
   }
 
   /** The registration number the host gave the listing; `null` until one is set. */
+  /** The photos of the listing, in the host's order, the first the cover: copies, never the listing's own list. */
+  get photos(): ListingPhoto[] {
+    return this.#photos.map(each => ({ ...each }));
+  }
+
   get registrationNumber(): RegistrationNumber | null {
     return this.#registrationNumber;
   }
@@ -946,6 +981,77 @@ export class Listing extends AggregateRoot {
     return Result.ok();
   }
 
+  /**
+   * The host, or a manager of its organisation, adds a photo to the listing, at any time until the listing is archived (feature
+   * listing-photos): the file was checked (a JPEG, a PNG or a WebP read from its bytes, 1 byte to 10 MB, a name of 1 to 200
+   * characters) and its bytes are in the object store under `object.key`, served at `object.url`, which the listing keeps. Twenty
+   * photos at most (`TooManyPhotos`); the new one is the last. Records `ListingPhotoAdded`, and answers the photo as it is kept.
+   */
+  addPhoto(
+    by: ListingCaller,
+    file: ListingPhotoFile,
+    object: { key: string; url: string },
+    at: Date,
+  ): IResult<ListingPhoto> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    if (this.#photos.length >= MAX_LISTING_PHOTOS) return Result.fail(new TooManyPhotos(MAX_LISTING_PHOTOS));
+
+    const photo: ListingPhoto = {
+      id: Id.generate().value,
+      key: object.key,
+      url: object.url,
+      type: file.type,
+      size: file.size,
+      addedAt: at.toISOString(),
+    };
+    this.#photos = [...this.#photos, photo];
+    this.record(ListingPhotoAddedEvent.set({ listingId: this._id.value, photoId: photo.id, key: photo.key }));
+    return Result.ok({ ...photo });
+  }
+
+  /**
+   * The host, or a manager of its organisation, puts the photos in a new order, the first the cover, at any time until the listing is
+   * archived (feature listing-photos). The order names each photo of the listing once and no other (`InvalidPhotoOrder`). Records
+   * `ListingPhotosReordered`.
+   */
+  reorderPhotos(by: ListingCaller, photoIds: unknown): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    if (!Array.isArray(photoIds) || photoIds.some(each => typeof each !== 'string')) {
+      return Result.fail(new InvalidPhotoOrder(photoIds));
+    }
+    const ids = photoIds as string[];
+    const sameSet =
+      ids.length === this.#photos.length &&
+      new Set(ids).size === ids.length &&
+      ids.every(id => this.#photos.some(each => each.id === id));
+    if (!sameSet) return Result.fail(new InvalidPhotoOrder(photoIds));
+
+    this.#photos = ids.map(id => this.#photos.find(each => each.id === id)!);
+    this.record(ListingPhotosReorderedEvent.set({ listingId: this._id.value, photoIds: [...ids] }));
+    return Result.ok();
+  }
+
+  /**
+   * The host, or a manager of its organisation, removes a photo from the listing, at any time until the listing is archived (feature
+   * listing-photos). A photo the listing does not have is `PhotoNotFound`. Records `ListingPhotoRemoved` with the object's key, so that
+   * the reaction removes the object once the fact is durable.
+   */
+  removePhoto(by: ListingCaller, photoId: string): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    const photo = this.#photos.find(each => each.id === photoId);
+    if (!photo) return Result.fail(new PhotoNotFound(photoId));
+
+    this.#photos = this.#photos.filter(each => each !== photo);
+    this.record(ListingPhotoRemovedEvent.set({ listingId: this._id.value, photoId: photo.id, key: photo.key }));
+    return Result.ok();
+  }
+
   toSnapshot(): ListingSnapshot {
     const { title, city, capacity, nightlyPrice, cleaningFee, cancellationPolicy } = this.#description.value;
     return {
@@ -984,6 +1090,7 @@ export class Listing extends AggregateRoot {
         ? { reason: this.#verificationRefusal.reason, at: this.#verificationRefusal.at.toISOString() }
         : null,
       registrationNumber: this.#registrationNumber?.value.number ?? null,
+      photos: this.#photos.map(each => ({ ...each })),
       defaultLanguage: this.#defaultLanguage.tag,
       description: this.#text,
       translations: this.#translations.map(each => ({

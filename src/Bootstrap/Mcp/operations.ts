@@ -21,7 +21,16 @@ import {
   SearchQuerySchema,
 } from '@Contexts/Booking/Presentation/API/REST/Routes/search.routes.schema';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
-import { GetListingResSchema } from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes.schema';
+import { AddListingPhotoFromUrlCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandEvent';
+import { ReorderListingPhotosCommandEvent } from '@Contexts/Listings/Application/Commands/ReorderListingPhotos/ReorderListingPhotosCommandEvent';
+import { RemoveListingPhotoCommandEvent } from '@Contexts/Listings/Application/Commands/RemoveListingPhoto/RemoveListingPhotoCommandEvent';
+import {
+  AddListingPhotoFromUrlBodySchema,
+  AddListingPhotoResultSchema,
+  GetListingResSchema,
+  ListingPhotosResultSchema,
+  ReorderListingPhotosBodySchema,
+} from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes.schema';
 import { GetRatesQueryHandler } from '@Contexts/Pricing/Application/Queries/GetRates/GetRatesQueryHandler';
 import { GetRatesResSchema } from '@Contexts/Pricing/Presentation/API/REST/Routes/rates.routes.schema';
 import { GetHostRatingQueryHandler } from '@Contexts/Reviews/Application/Queries/GetHostRating/GetHostRatingQueryHandler';
@@ -72,6 +81,23 @@ const withLanguage = (schema: JsonSchema): JsonSchema => ({
   },
 });
 const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+/** The route's body schema with the listing's id in front, as a tool's input: the route names the listing in its path. */
+const underListing = (schema: JsonSchema): JsonSchema => ({
+  type: 'object',
+  required: ['listingId', ...((schema as { required?: string[] }).required ?? [])],
+  properties: { listingId: { type: 'string' }, ...(schema.properties as Record<string, unknown>) },
+});
+/**
+ * A command published and waited for, as a route answered at once does (ADR 36): its result as the handler answered it, which the
+ * route's result schema then projects; a refusal as the rule's failed Result; one not ended within the deadline as pending.
+ */
+async function outcomeOf(command: CommandEvent<unknown>, context: ExecutionContext): Promise<IResult<unknown>> {
+  const operation = await awaitOperation(context.eventBus.publish(command, context));
+  if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
+  if (operation.status !== OperationStatus.SUCCESS || !operation.result?.isSuccess())
+    return Result.fail(new PendingOperation(operation.id));
+  return Result.ok(operation.result.data);
+}
 
 export const operations: Operation[] = [
   {
@@ -252,6 +278,57 @@ export const operations: Operation[] = [
         return Result.fail(new PendingOperation(operation.id));
       const { id } = operation.result.data as { id: string };
       return application.getModule('Booking').getQuery(GetQuoteQueryHandler).handle({ quoteId: id }, context);
+    },
+  },
+  // The photos of a listing, for the host's assistant (feature listing-photos, ADR 108): each published and waited for, as the quote
+  // is, and the result answered as the operation's result, which the route's result schema projects.
+  {
+    name: 'AddListingPhotoFromUrl',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    input: underListing(AddListingPhotoFromUrlBodySchema as unknown as JsonSchema),
+    output: AddListingPhotoResultSchema as unknown as JsonSchema,
+    command: input =>
+      AddListingPhotoFromUrlCommandEvent.set({ listingId: String(input.listingId), url: String(input.url) }),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
+    },
+  },
+  {
+    name: 'ReorderListingPhotos',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    input: underListing(ReorderListingPhotosBodySchema as unknown as JsonSchema),
+    output: ListingPhotosResultSchema as unknown as JsonSchema,
+    command: input =>
+      ReorderListingPhotosCommandEvent.set({
+        listingId: String(input.listingId),
+        photoIds: input.photoIds as string[],
+      }),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
+    },
+  },
+  {
+    name: 'RemoveListingPhoto',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    input: {
+      type: 'object',
+      required: ['listingId', 'photoId'],
+      properties: { listingId: { type: 'string' }, photoId: { type: 'string' } },
+    },
+    output: ListingPhotosResultSchema as unknown as JsonSchema,
+    command: input =>
+      RemoveListingPhotoCommandEvent.set({ listingId: String(input.listingId), photoId: String(input.photoId) }),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
     },
   },
 ];

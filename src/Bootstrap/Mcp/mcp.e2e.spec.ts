@@ -139,6 +139,19 @@ describe('the MCP channel', () => {
     const quote = tools.find(tool => tool.name === 'create_booking_quote')!;
     expect(quote.annotations).toMatchObject({ readOnlyHint: false, idempotentHint: false });
     expect(quote.inputSchema.required).toEqual(['listingId', 'checkIn', 'checkOut', 'guests']);
+    // The host's photos (feature listing-photos): commands, not idempotent, with the route's shapes and the result the operation answers.
+    const addPhoto = tools.find(tool => tool.name === 'add_listing_photo')!;
+    expect(addPhoto.annotations).toMatchObject({ readOnlyHint: false, idempotentHint: false });
+    expect(addPhoto.inputSchema.required).toEqual(['listingId', 'url']);
+    expect(addPhoto.outputSchema).toMatchObject({ required: ['id', 'url', 'type', 'size', 'addedAt'] });
+    expect(tools.find(tool => tool.name === 'reorder_listing_photos')!.inputSchema.required).toEqual([
+      'listingId',
+      'photoIds',
+    ]);
+    expect(tools.find(tool => tool.name === 'remove_listing_photo')!.inputSchema.required).toEqual([
+      'listingId',
+      'photoId',
+    ]);
     await first.close();
     await second.close();
   });
@@ -238,6 +251,22 @@ describe('the MCP channel', () => {
     expect(refusal(result)).toMatchObject({ error: 'AuthenticationRequired', status: 401 });
     const quotes = await request('GET', '/quotes/mine', undefined, hostToken);
     expect(await quotes.json()).toEqual([]);
+    await close();
+  });
+
+  it('refuses the photos’ tools to an anonymous session at the transport (401), and nothing is published', async () => {
+    const { client, close } = await mcp();
+    for (const call of [
+      { name: 'add_listing_photo', arguments: { listingId, url: 'https://img.example/room.jpg' } },
+      { name: 'reorder_listing_photos', arguments: { listingId, photoIds: [] } },
+      { name: 'remove_listing_photo', arguments: { listingId, photoId: 'photo-1' } },
+    ]) {
+      const result = await client.callTool(call);
+      expect(result.isError).toBe(true);
+      expect(refusal(result)).toMatchObject({ error: 'AuthenticationRequired', status: 401 });
+    }
+    const listing = (await (await request('GET', `/listings/${listingId}`)).json()) as { photos: unknown[] };
+    expect(listing.photos).toEqual([]);
     await close();
   });
 

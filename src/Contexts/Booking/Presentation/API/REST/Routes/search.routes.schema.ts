@@ -48,6 +48,7 @@ const ListingSchema = {
     'status',
     'verified',
     'verifiedAt',
+    'photos',
   ],
   properties: {
     id: { type: 'string' },
@@ -66,6 +67,20 @@ const ListingSchema = {
     status: { type: 'string', enum: ['draft', 'published', 'suspended', 'archived'] },
     verified: { type: 'boolean' },
     verifiedAt: { type: ['string', 'null'] },
+    photos: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['id', 'url', 'type', 'size', 'addedAt'],
+        properties: {
+          id: { type: 'string' },
+          url: { type: 'string' },
+          type: { type: 'string' },
+          size: { type: 'integer' },
+          addedAt: { type: 'string' },
+        },
+      },
+    },
     indicative: {
       type: 'object',
       required: ['currency', 'nightlyPrice', 'rate'],

@@ -34,6 +34,10 @@ import { RefuseListingVerificationCommandEvent } from '@Contexts/Listings/Applic
 import { GetListingVerificationQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingVerification/GetListingVerificationQueryHandler';
 import { ListVerificationRequestsQueryHandler } from '@Contexts/Listings/Application/Queries/ListVerificationRequests/ListVerificationRequestsQueryHandler';
 import { GetVerificationDocumentQueryHandler } from '@Contexts/Listings/Application/Queries/GetVerificationDocument/GetVerificationDocumentQueryHandler';
+import { AddListingPhotoCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhoto/AddListingPhotoCommandEvent';
+import { AddListingPhotoFromUrlCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandEvent';
+import { ReorderListingPhotosCommandEvent } from '@Contexts/Listings/Application/Commands/ReorderListingPhotos/ReorderListingPhotosCommandEvent';
+import { RemoveListingPhotoCommandEvent } from '@Contexts/Listings/Application/Commands/RemoveListingPhoto/RemoveListingPhotoCommandEvent';
 
 type ListingBody = {
   title: string;
@@ -226,6 +230,45 @@ export class FastifyListingController {
         name: req.query.name,
         bytes: new Uint8Array(req.body ?? []),
       }),
+    );
+  }
+
+  /**
+   * Accepted at once: the photo's name, type and size, who adds it, the count and whether a store is configured are decided when the
+   * operation runs; its result is the photo as it is kept, with its public address (feature listing-photos).
+   */
+  async addPhoto(
+    req: FastifyRequest<{ Params: { id: string }; Querystring: { name: string }; Body: Buffer | undefined }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      AddListingPhotoCommandEvent.set({
+        listingId: req.params.id,
+        name: req.query.name,
+        bytes: new Uint8Array(req.body ?? []),
+      }),
+    );
+  }
+
+  /** Accepted at once: whether the address may be fetched, and what it holds, are decided when the operation runs; its result is the photo as it is kept. */
+  async addPhotoFromUrl(req: FastifyRequest<{ Params: { id: string }; Body: { url: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(AddListingPhotoFromUrlCommandEvent.set({ listingId: req.params.id, url: req.body.url }));
+  }
+
+  /** Accepted at once: whether the order is the listing's photos, each once, is decided when the operation runs; its result is the photos in their new order. */
+  async reorderPhotos(
+    req: FastifyRequest<{ Params: { id: string }; Body: { photoIds: string[] } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      ReorderListingPhotosCommandEvent.set({ listingId: req.params.id, photoIds: req.body.photoIds }),
+    );
+  }
+
+  /** Accepted at once: whether the listing has the photo is decided when the operation runs; its result is the photos left. */
+  async removePhoto(req: FastifyRequest<{ Params: { id: string; photo: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      RemoveListingPhotoCommandEvent.set({ listingId: req.params.id, photoId: req.params.photo }),
     );
   }
 

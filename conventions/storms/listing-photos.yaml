@@ -10,7 +10,7 @@ intent: >-
   address for each. The assistant adds a photo from an address it gives (or from bytes small enough to carry); the
   site sends the bytes itself when no assistant is at hand. A refusal is named: too many photos, a file that is not a
   JPEG, a PNG or a WebP, a file too large, an address OpenStay may not fetch.
-done: false
+done: true
 hotSpots:
 - question: Where are the photos kept?
   decision: >-
