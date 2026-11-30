@@ -73,6 +73,7 @@ import { IAdministrators } from '@Contexts/Payments/Application/Ports/IAdministr
 import { ReconcileQueryHandler } from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
 import { PostgresLedgerMovements } from '@Contexts/Payments/Infrastructure/PostgresLedgerMovements';
 import { IListingActors } from '@Contexts/Payments/Application/Ports/IListingActors';
+import { IListingVerification } from '@Contexts/Payments/Application/Ports/IListingVerification';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { IStatementLedger } from '@Contexts/Payments/Application/Ports/IStatementLedger';
 import { IWebhookSignatures } from '@Contexts/Payments/Application/Ports/IWebhookSignatures';
@@ -140,6 +141,8 @@ import {
  * whose payment is due reads them with the booking's reference; `clock` is OpenStay's time, which says whether the IBAN changed recently (ADR 72).
  * The traveller of a due booking sends a proof of a direct transfer, which the host side confirms (the payment is then declared) or
  * contests; `transferConfirmDays` (`TRANSFER_CONFIRM_DAYS`) is how long, on `clock`, before an unanswered proof reads unconfirmed (feature 73).
+ * The instructions and the proof are offered on a listing an administrator verified and on no other: `listingVerification` answers whether
+ * the booking's listing is, and whether a host has one, from Listings' read model (feature trusted-direct-transfer).
  */
 export function paymentsWiring(
   database: PostgresDatabase,
@@ -147,6 +150,7 @@ export function paymentsWiring(
   listingActors: IListingActors,
   stayNights: IStayNights,
   listingCountries: IListingCountries,
+  listingVerification: IListingVerification,
   exchangeRates: IExchangeRates,
   administrators: IAdministrators,
   provider: IPaymentProvider,
@@ -232,7 +236,7 @@ export function paymentsWiring(
       },
       {
         event: SendTransferProofCommandEvent,
-        handlers: [new SendTransferProofCommandHandler(payments, proofFiles, clock)],
+        handlers: [new SendTransferProofCommandHandler(payments, proofFiles, listingVerification, clock)],
       },
       {
         event: ConfirmTransferCommandEvent,
@@ -330,8 +334,8 @@ export function paymentsWiring(
     queries: [
       new GetPayoutAccountQueryHandler(accountQueries, hosts),
       new GetPayoutScheduleQueryHandler(accountQueries, hosts),
-      new GetBankDetailsQueryHandler(bankDetailsQueries, hosts),
-      new GetPaymentInstructionsQueryHandler(bankDetailsQueries, clock),
+      new GetBankDetailsQueryHandler(bankDetailsQueries, hosts, listingVerification),
+      new GetPaymentInstructionsQueryHandler(bankDetailsQueries, listingVerification, clock),
       new GetMyPayoutsQueryHandler(payoutQueries, hosts),
       new GetMyStatementQueryHandler(new PostgresStatementQueries(database), hosts),
       new GetMyEarningsQueryHandler(new PostgresEarningsQueries(database), hosts),

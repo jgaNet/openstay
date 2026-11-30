@@ -215,3 +215,17 @@ export class PaymentTransferAwaitingHost extends Exception {
     });
   }
 }
+
+/**
+ * The direct transfer is offered on a listing an administrator verified and on no other: the booking's listing is not, so the payment
+ * goes through the provider alone. The refusal says no more, so that a new host is not named a suspect (feature trusted-direct-transfer).
+ */
+export class DirectTransferNotOffered extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'DirectTransferNotOffered',
+      message: 'The direct transfer is not offered on this listing: the payment goes through the provider',
+    });
+  }
+}

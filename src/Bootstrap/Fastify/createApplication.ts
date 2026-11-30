@@ -73,6 +73,7 @@ import { AccountsAdministrators as SustainabilityAccountsAdministrators } from '
 import { ListingsActors } from '@Contexts/Payments/Infrastructure/ListingsActors';
 import { BookingStayNights } from '@Contexts/Payments/Infrastructure/BookingStayNights';
 import { ListingsCountries } from '@Contexts/Payments/Infrastructure/ListingsCountries';
+import { ListingsVerification } from '@Contexts/Payments/Infrastructure/ListingsVerification';
 import { PricingExchangeRates as PaymentsExchangeRates } from '@Contexts/Payments/Infrastructure/PricingExchangeRates';
 import { AccountsHosts as PaymentsAccountsHosts } from '@Contexts/Payments/Infrastructure/AccountsHosts';
 import { PostgresPaymentQueries } from '@Contexts/Payments/Infrastructure/PostgresPaymentQueries';
@@ -360,6 +361,9 @@ export async function createApplication({
     // Listings' and the rates an administrator set from Pricing's, each through a port Payments owns.
     new BookingStayNights(new PostgresBookingQueries(database, clock)),
     new ListingsCountries(listings.listingQueries),
+    // The direct transfer is offered on a verified listing only (ADR 73): Payments asks whether the booking's listing is, and whether a host
+    // has one, through a port it owns, answered from Listings' read model (feature trusted-direct-transfer).
+    new ListingsVerification(listings.listingQueries),
     new PaymentsExchangeRates(new PostgresExchangeRateQueries(database)),
     // Reconciliation asks whether the caller is an administrator, which Accounts decides from ADMIN_EMAILS (ADR 41).
     new AccountsAdministrators(accounts.accountQueries),

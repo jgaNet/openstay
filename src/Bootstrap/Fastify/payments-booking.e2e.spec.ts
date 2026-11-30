@@ -6,13 +6,14 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  * makes the proof, answers its id, and Booking shows it on the booking's payment. The thing is found by the id the proof request answered.
  */
 const YEAR_SECONDS = 365 * 24 * 60 * 60;
+const ADMIN = 'payments-booking-admin@example.com';
 const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'), Buffer.alloc(64)]);
 
 let app: FastifyApplication;
 let api: string;
 
 beforeAll(async () => {
-  app = await createApplication({ clockOffsetDays: 0, paymentTtlSeconds: YEAR_SECONDS });
+  app = await createApplication({ clockOffsetDays: 0, paymentTtlSeconds: YEAR_SECONDS, adminEmails: ADMIN });
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -92,6 +93,11 @@ describe('Payments → Booking', () => {
       host.token,
     );
     await commandAccepted('POST', `/listings/${listingId}/publish`, undefined, host.token);
+    // A proof is taken on a listing an administrator verified and on no other (ADR 107).
+    const admin = await account(ADMIN, ['traveller']);
+    expect(
+      (await request('POST', `/admin/listings/${listingId}/verify`, { note: 'Checked' }, admin.token)).status,
+    ).toBe(200);
     const quoteId = await commandAccepted(
       'POST',
       '/quotes',

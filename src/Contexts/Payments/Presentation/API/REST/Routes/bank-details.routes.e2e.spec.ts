@@ -3,15 +3,26 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
  * A host sets the bank details they are paid on directly, and the traveller of a booking whose payment is due reads them with the
- * booking's reference, a recent change flagged (ADR 72).
+ * booking's reference, a recent change flagged (ADR 72). The instructions are offered on a listing an administrator verified and on no
+ * other (ADR 107): refused by name until then, refused again when a change of address undoes the verification (ADR 73); the host reads
+ * on their bank details whether the direct transfer is offered to their travellers.
  */
 const GB = 'GB82WEST12345698765432';
 const DE = 'DE89370400440532013000';
+const ADMIN = 'bank-details-admin@example.com';
+const FARM = {
+  title: 'A farm',
+  city: 'Lisbon',
+  capacity: 2,
+  nightlyPrice: 9000,
+  cleaningFee: 1000,
+  cancellationPolicy: 'flexible',
+};
 
 let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
-  app = await createApplication({ jobsIntervalSeconds: 1 });
+  app = await createApplication({ jobsIntervalSeconds: 1, adminEmails: ADMIN });
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -60,6 +71,7 @@ describe('Direct payment instructions (ADR 72)', () => {
     const host = await account('host-bank-details-e2e@example.com', ['host']);
     const traveller = await account('traveller-bank-details-e2e@example.com', ['traveller']);
     const stranger = await account('stranger-bank-details-e2e@example.com', ['traveller']);
+    const admin = await account(ADMIN, ['traveller']);
 
     // Nothing to read while the host has none; a non-host has none to set.
     expect((await request('GET', '/hosts/me/bank-details', undefined, host)).status).toBe(404);
@@ -75,21 +87,7 @@ describe('Direct payment instructions (ADR 72)', () => {
       error: 'InvalidHolder',
     });
 
-    const listingId = (
-      await command(
-        'POST',
-        '/listings',
-        {
-          title: 'A farm',
-          city: 'Lisbon',
-          capacity: 2,
-          nightlyPrice: 9000,
-          cleaningFee: 1000,
-          cancellationPolicy: 'flexible',
-        },
-        host,
-      )
-    ).result!.id as string;
+    const listingId = (await command('POST', '/listings', FARM, host)).result!.id as string;
     await command('POST', `/listings/${listingId}/publish`, undefined, host);
     const quoteId = (
       await command(
@@ -119,7 +117,29 @@ describe('Direct payment instructions (ADR 72)', () => {
       string,
       string
     >;
-    expect(mine).toMatchObject({ iban: GB, holder: 'Ana Host' });
+    // Nobody has checked the listing yet: the host reads that the direct transfer is not offered, and why.
+    expect(mine).toMatchObject({
+      iban: GB,
+      holder: 'Ana Host',
+      directTransferOffered: false,
+      directTransferReason: 'no-verified-listing',
+    });
+
+    // The instructions exist, and are refused by name on a listing no administrator verified; the 404 cases come first.
+    const notOffered = await request('GET', path, undefined, traveller);
+    expect(notOffered.status).toBe(403);
+    expect(await notOffered.json()).toMatchObject({ error: 'DirectTransferNotOffered' });
+    expect((await request('GET', path, undefined, host)).status).toBe(404);
+    expect((await request('GET', path, undefined, stranger)).status).toBe(404);
+    expect((await request('GET', path)).status).toBe(401);
+
+    expect(
+      (await request('POST', `/admin/listings/${listingId}/verify`, { note: 'Checked the deeds' }, admin)).status,
+    ).toBe(200);
+    expect(await (await request('GET', '/hosts/me/bank-details', undefined, host)).json()).toMatchObject({
+      directTransferOffered: true,
+      directTransferReason: null,
+    });
 
     const read = await request('GET', path, undefined, traveller);
     expect(read.status).toBe(200);
@@ -144,6 +164,20 @@ describe('Direct payment instructions (ADR 72)', () => {
       reference: bookingId,
       changedRecently: true,
     });
+
+    // A change of city undoes the verification (ADR 73), and closes the direct transfer again until an administrator checks it.
+    expect((await command('PUT', `/listings/${listingId}`, { ...FARM, city: 'Porto' }, host)).status).toBe('SUCCESS');
+    const closed = await request('GET', path, undefined, traveller);
+    expect(closed.status).toBe(403);
+    expect(await closed.json()).toMatchObject({ error: 'DirectTransferNotOffered' });
+    expect(await (await request('GET', '/hosts/me/bank-details', undefined, host)).json()).toMatchObject({
+      directTransferOffered: false,
+      directTransferReason: 'no-verified-listing',
+    });
+    expect(
+      (await request('POST', `/admin/listings/${listingId}/verify`, { note: 'Checked again' }, admin)).status,
+    ).toBe(200);
+    expect((await request('GET', path, undefined, traveller)).status).toBe(200);
 
     // Once the host declares it paid, the instructions no longer exist.
     expect((await command('POST', `/bookings/${bookingId}/declare-paid`, undefined, host)).status).toBe('SUCCESS');

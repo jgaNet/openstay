@@ -5,12 +5,15 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  * A proof of a direct transfer holds the lapse while the host side checks it (feature 73). Payments keeps the proof and announces it;
  * Booking holds the booking's lapse on TransferProofSent and resumes it on TransferContested, under the booking's original deadline,
  * and shows the proof on the booking's payment by the id Payments answered. The application runs with a payment time of four seconds
- * and a sweep every second, so a booking whose deadline passed lapses at once unless a proof holds it.
+ * and a sweep every second, so a booking whose deadline passed lapses at once unless a proof holds it. A proof is taken on a listing an
+ * administrator verified and on no other (ADR 107): the listings here are verified before they are booked.
  */
+const ADMIN = 'booking-transfer-proof-admin@example.com';
+
 let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
-  app = await createApplication({ paymentTtlSeconds: 4, jobsIntervalSeconds: 1 });
+  app = await createApplication({ paymentTtlSeconds: 4, jobsIntervalSeconds: 1, adminEmails: ADMIN });
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -71,6 +74,8 @@ async function instantListing(token: string): Promise<string> {
     )
   ).result!.id as string;
   await command('POST', `/listings/${id}/publish`, undefined, token);
+  const admin = await account(ADMIN, ['traveller']);
+  expect((await request('POST', `/admin/listings/${id}/verify`, { note: 'Checked' }, admin)).status).toBe(200);
   return id;
 }
 

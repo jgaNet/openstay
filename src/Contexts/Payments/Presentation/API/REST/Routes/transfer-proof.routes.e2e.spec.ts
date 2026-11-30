@@ -8,9 +8,11 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  * A traveller sends a proof of a direct transfer, which the host side confirms or contests (feature 73): the proof is answered and
  * downloaded byte for byte by the parties, a second one and a file of another type are refused, paying through the provider is
  * refused while it waits, confirming declares the payment, never verified, and contesting makes it due again. The application runs
- * against a fake of the provider, which takes every payment it is asked for.
+ * against a fake of the provider, which takes every payment it is asked for. A proof is taken on a listing an administrator verified and
+ * on no other (ADR 107): the bookings here are made on verified listings unless a test says otherwise.
  */
 const PROVIDER_KEY = 'sk_test_transfer_proof';
+const ADMIN = 'transfer-proof-admin@example.com';
 
 let provider: Server;
 let providerUrl: string;
@@ -46,7 +48,11 @@ afterAll(async () => {
 let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
-  app = await createApplication({ paymentProviderUrl: providerUrl, paymentProviderKey: PROVIDER_KEY });
+  app = await createApplication({
+    paymentProviderUrl: providerUrl,
+    paymentProviderKey: PROVIDER_KEY,
+    adminEmails: ADMIN,
+  });
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -106,7 +112,8 @@ const readBooking = async (bookingId: string, token: string): Promise<Booking> =
 const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 0x0a, 0x25, 0xe2, 0xe3]);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
 
-async function dueBooking(tag: string) {
+/** A due booking on a published listing, verified by an administrator unless `verified` is false (ADR 107). */
+async function dueBooking(tag: string, verified = true) {
   const host = await account(`host-${tag}@example.com`, ['host']);
   const traveller = await account(`traveller-${tag}@example.com`, ['traveller']);
   const stranger = await account(`stranger-${tag}@example.com`, ['traveller']);
@@ -126,6 +133,10 @@ async function dueBooking(tag: string) {
     )
   ).result!.id as string;
   await command('POST', `/listings/${listingId}/publish`, undefined, host);
+  if (verified) {
+    const admin = await account(ADMIN, ['traveller']);
+    expect((await request('POST', `/admin/listings/${listingId}/verify`, { note: 'Checked' }, admin)).status).toBe(200);
+  }
   const quoteId = (
     await command('POST', '/quotes', { listingId, checkIn: '2027-09-02', checkOut: '2027-09-04', guests: 2 }, traveller)
   ).result!.id as string;
@@ -230,6 +241,29 @@ describe('Listings → Payments', () => {
       'ERROR',
     );
     expect((await command('POST', `/bookings/${bookingId}/transfer/confirm`, undefined, host)).status).toBe('SUCCESS');
+  });
+
+  it('Listings → Payments: a proof is refused by name on the listing Listings has not verified, by its id, and taken once an administrator verified it (ADR 107)', async () => {
+    const { traveller, bookingId, listingId } = await dueBooking('transfer-link-unverified', false);
+    const admin = await account(ADMIN, ['traveller']);
+    const listing = (await (await request('GET', `/listings/${listingId}`, undefined, traveller)).json()) as {
+      id: string;
+      verified: boolean;
+    };
+    expect(listing).toMatchObject({ id: listingId, verified: false });
+
+    const refused = await sendProof(bookingId, 'proof.pdf', PDF, traveller);
+    expect(refused.status).toBe(422);
+    expect(await refused.json()).toMatchObject({ error: 'DirectTransferNotOffered' });
+    // Nothing was kept: no proof to download, and the booking's payment is still due with no transfer.
+    expect((await download(bookingId, traveller)).status).toBe(404);
+    expect((await readBooking(bookingId, traveller)).payment).toMatchObject({ status: 'due' });
+
+    expect((await request('POST', `/admin/listings/${listingId}/verify`, { note: 'Checked' }, admin)).status).toBe(200);
+    const sent = await sendProof(bookingId, 'proof.pdf', PDF, traveller);
+    expect(sent.status).toBe(201);
+    expect(((await sent.json()) as { id: string }).id).toEqual(expect.any(String));
+    expect((await download(bookingId, traveller)).status).toBe(200);
   });
 });
 
