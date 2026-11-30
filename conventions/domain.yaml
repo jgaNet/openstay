@@ -1032,3 +1032,25 @@ relationships:
       Whether a unit's nights are free is Booking's fact, kept by the unit's calendar. Hotels asks, for a type's units and a stay's
       dates, through a port it owns (UnitNights), answered from Booking's calendar read model, to name the unit it allots; the
       quote then holds it as Booking holds any listing (ADR 23, ADR 109).
+  - upstream: Hotels
+    downstream: Pricing
+    patterns:
+      - published-language
+      - anti-corruption-layer
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A unit is priced by its type, never on its own: when a room type's price is set, Hotels says so in its own words
+      (RoomTypePriceSet, with the units' listing ids and the nightly price), and Pricing sets each unit listing's prices through an
+      anti-corruption handler, as a host would through SetNightlyPrices; Pricing keeps the rule of what a price is (ADR 45, ADR 109).
+  - upstream: Hotels
+    downstream: Booking
+    patterns:
+      - published-language
+      - anti-corruption-layer
+    mechanism: integration-event
+    planned: true
+    why: >-
+      Blocking a few units of a type for some nights is, in Booking's words, blocking the nights of a few listings: Hotels names
+      the units it chose and says so (UnitsBlocked, with their listing ids and the nights), and Booking blocks each calendar through
+      an anti-corruption handler, as a host would; the calendar stays the one rule of what a night is (ADR 5, ADR 109).

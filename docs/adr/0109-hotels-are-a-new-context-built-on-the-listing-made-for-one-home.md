@@ -37,10 +37,12 @@ never a change of the model made for one home.
 - **Who may is an organisation with trader information declared.** An establishment belongs to an organisation (ADR 26) that declared
   its trader information (ADR 80); its owners and managers create and change it and its types, its viewers read, through a port Hotels
   owns over Accounts' read model, as Messaging and Pricing do.
-- **Four relationships, declared before the storm, planned until the code carries them:** Accounts → Hotels and Listings → Hotels and
+- **Six relationships, declared before the storm, planned until the code carries them:** Accounts → Hotels and Listings → Hotels and
   Booking → Hotels, each an owned port of Hotels answered over the other's read model (`EstablishmentActors`, `UnitListings`,
   `UnitNights`); Hotels → Listings, an integration event (`UnitAttached`, `UnitDetached`) read by Listings through an anti-corruption
-  handler.
+  handler. Two more, added by the storm's session the same day: Hotels → Pricing and Hotels → Booking, integration events
+  (`RoomTypePriceSet`, `UnitsBlocked`) read through anti-corruption handlers, so that a type's price reaches each unit's prices and a
+  block of a few units reaches their calendars, each in the words and under the rule of the context that keeps them.
 - **The composition root registers an empty module** until the storm gives Hotels its first commands and queries, so that the context
   exists in the tree the conventions check holds to the map.
 
