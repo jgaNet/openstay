@@ -1,0 +1,14 @@
+operation: SetBookingWindow
+context: Listings
+mcp:
+  name: set_booking_window
+  description: >-
+    Sets the window a listing of the host's takes a stay in: the fewest days of notice (minNoticeDays) and how many days ahead a stay may start (maxAdvanceDays). Answers the listing afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

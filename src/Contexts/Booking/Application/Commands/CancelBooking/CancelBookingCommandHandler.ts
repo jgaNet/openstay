@@ -1,4 +1,4 @@
-import { CommandHandler, ExecutionContext } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation, OperationStatus } from '@Architecture/Application';
 import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { Clock } from '@SharedKernel/Application/Clock';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
@@ -8,6 +8,8 @@ import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms
 import { callerOf } from '@Contexts/Booking/Application/ListingCallers';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
+import { IApprovals } from '@Contexts/Booking/Application/Ports/IApprovals';
+import { digestOfCancellation, refundableNow } from '@Contexts/Booking/Domain/Booking/CancellationDigest';
 
 import { CancelBookingCommandEvent } from './CancelBookingCommandEvent';
 
@@ -15,6 +17,11 @@ import { CancelBookingCommandEvent } from './CancelBookingCommandEvent';
  * Cancels a confirmed booking for the traveller who made it, or for the host of its listing or a manager of the organisation
  * it is in. The booking decides what is refundable; its nights are freed in the same transaction, and only when a night was taken.
  * It is cancelled at OpenStay's time, `clock` (request 57).
+ *
+ * A cancellation asked for with an approval (ADR 100) uses it before its transaction, as a booking does: the approval must be the
+ * caller's, granted, still valid, never used, for this operation and for the booking's digest as it is now — the booking, its
+ * status, its dates, its total, its policy and what cancelling it now refunds for this caller. A cancellation the command then
+ * refuses gives the approval back.
  */
 export class CancelBookingCommandHandler extends CommandHandler<CancelBookingCommandEvent> {
   constructor(
@@ -23,8 +30,70 @@ export class CancelBookingCommandHandler extends CommandHandler<CancelBookingCom
     private readonly listings: IListingTerms,
     private readonly collaborators: ICollaborators,
     private readonly clock: Clock,
+    private readonly approvals: IApprovals,
   ) {
     super();
+  }
+
+  override async handle(
+    operation: IOperation<CancelBookingCommandEvent>,
+  ): Promise<IOperation<CancelBookingCommandEvent>> {
+    const approval = await this.approvalToUse(operation.event, operation.context);
+    if (!approval) return super.handle(operation);
+
+    const used = await this.approvals.use(
+      approval.id,
+      approval.accountId,
+      'CancelBooking',
+      approval.digest,
+      this.clock(),
+    );
+    if (used.isFailure()) return operation.failed(used.error);
+
+    const cancelled = await super.handle(operation);
+    if (cancelled.status === OperationStatus.ERROR) await this.approvals.giveBack(approval.id, approval.accountId);
+    return cancelled;
+  }
+
+  /**
+   * The approval the command carries, with the digest of the booking as it is now for this caller; none when the command carries
+   * none or the caller is not signed in. A booking that is not there is left to `execute()`: the approval is then used for a digest
+   * nothing matches, and given back.
+   */
+  private async approvalToUse(
+    { payload }: CancelBookingCommandEvent,
+    context: ExecutionContext,
+  ): Promise<{ id: string; accountId: string; digest: string } | null> {
+    const accountId = context.auth.subjectId;
+    if (payload.approvalId === undefined || !accountId) return null;
+
+    const booking = await this.bookings.findById(payload.bookingId);
+    if (!booking) return { id: payload.approvalId, accountId, digest: '' };
+    const listing = await this.listings.findById(booking.listingId);
+    const caller = await callerOf(listing?.organisationId ?? null, new Id(accountId), this.collaborators);
+    const snapshot = booking.toSnapshot();
+    const by = snapshot.travellerId === accountId ? 'traveller' : 'host';
+    const at = this.clock();
+    return {
+      id: payload.approvalId,
+      accountId,
+      digest: digestOfCancellation({
+        bookingId: snapshot.id,
+        status: snapshot.status,
+        checkIn: snapshot.checkIn,
+        checkOut: snapshot.checkOut,
+        lines: snapshot.lines,
+        currency: snapshot.currency,
+        cancellationPolicy: snapshot.cancellationPolicy,
+        refundable: refundableNow({
+          by: caller.managesOrganisation || snapshot.hostId === accountId ? 'host' : by,
+          cancellationPolicy: snapshot.cancellationPolicy,
+          checkIn: snapshot.checkIn,
+          lines: snapshot.lines,
+          at,
+        }),
+      }),
+    };
   }
 
   async execute({ payload }: CancelBookingCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {

@@ -1,6 +1,7 @@
 import {
   BookingRefundsView,
   ClaimRefundView,
+  RefundableView,
   PaymentView,
   TransferProofFileView,
 } from '@Contexts/Payments/Domain/Payment/PaymentReadModels';
@@ -11,6 +12,8 @@ export interface IPaymentQueries {
   findByBooking(bookingId: string): Promise<PaymentView | null>;
   /** The refunds of the booking's payment, oldest first, with who may read them; null while the booking owes no payment. */
   findRefundsByBooking(bookingId: string): Promise<BookingRefundsView | null>;
+  /** What a refund of the booking's payment may still take, as the payment decides it now; null while the booking owes no payment (ADR 100). */
+  findRefundableByBooking(bookingId: string): Promise<RefundableView | null>;
   /** The refund a claim decided for the traveller owes or has been paid; null while the claim has none (request 72). */
   findClaimRefund(claimId: string): Promise<ClaimRefundView | null>;
   /** The proof of transfer of the booking, its bytes and who may download it; null while it has none (feature 73). */

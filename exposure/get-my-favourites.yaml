@@ -1,0 +1,14 @@
+operation: GetMyFavourites
+context: Listings
+mcp:
+  name: get_my_favourites
+  description: >-
+    The listings the signed-in traveller marked as favourites, each with its title, city, nightly price, currency and status.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:read]
+execution:
+  idempotent: true

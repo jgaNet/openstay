@@ -1,0 +1,14 @@
+operation: GetListingTranslations
+context: Listings
+mcp:
+  name: get_listing_translations
+  description: >-
+    The title and the description of a listing in every language it has, for anyone who may see the listing.
+  read_only: true
+  risk: L0
+  approval: none
+security:
+  caller: anyone
+  scopes: []
+execution:
+  idempotent: true

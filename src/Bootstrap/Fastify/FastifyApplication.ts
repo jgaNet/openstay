@@ -12,11 +12,12 @@ import Fastify, {
 import fastifyCors from '@fastify/cors';
 
 import { Role } from '@SharedKernel/Domain';
-import { CommandEvent, Exception } from '@Architecture/Domain';
+import { CommandEvent, Exception, IResult } from '@Architecture/Domain';
 import {
   Application,
   CommandHandler,
   ExecutionContext,
+  ExecutionContextOptions,
   Logger,
   OperationStatus,
   awaitOperation,
@@ -25,11 +26,36 @@ import type { AwaitCommandOptions } from '@Bootstrap/Fastify/fastify';
 import { formatOf } from '@Architecture/Presentation/Format';
 import { InMemoryUnitOfWork } from '@Architecture/Infrastructure/UnitOfWork/InMemoryUnitOfWork';
 import { UnitOfWork } from '@Architecture/Application';
+import {
+  ProtectedResource,
+  PROTECTED_RESOURCE_PATH,
+  serveProtectedResource,
+  wwwAuthenticate,
+} from '@Bootstrap/Fastify/protectedResource';
 
 const ANONYMOUS = { subjectId: '', role: Role.GUEST };
 
 /** What a caller nobody signed in is answered, at once, for a command its handler does not open to anyone. */
 const AUTHENTICATION_REQUIRED = { message: 'Authentication required' };
+
+/** Runs a command for the authentication, before anyone is signed in; its result, or undefined when it did not end in time. */
+export type RunCommand = (command: CommandEvent<unknown>) => Promise<IResult<unknown> | undefined>;
+
+/** A caller the authentication refuses outright, by name, before any route runs (ADR 104: a client the account revoked). */
+export interface AuthenticationRefusal {
+  status: number;
+  error: string;
+  message: string;
+}
+
+/**
+ * The API does not serve an agent (ADR 104, ADR 105): a token of the authorization server is for the MCP channel, until the
+ * public API is served to agents too, under the same scopes (phase 5). The person's own tokens are untouched.
+ */
+const DELEGATED_TOKEN_NOT_ACCEPTED = {
+  error: 'DelegatedTokenNotAccepted',
+  message: 'A token of the authorization server is for the MCP channel; the API is not served to agents yet',
+};
 
 /**
  * The status a refusal answered at once takes, by the rule's kind (request 1: `401`, `403`, `404`,
@@ -39,6 +65,12 @@ const REFUSAL_STATUS: Record<string, number> = {
   NotFound: 404,
   NotAllowed: 403,
   ConcurrencyConflict: 409,
+  // A token's subject nobody answers to is a caller who is not signed in; an account that has not verified its email is a
+  // signed-in one the rule refuses (ADR 103, API-CALLER-AT-TRANSPORT).
+  UnknownSubject: 401,
+  AccountEmailNotVerified: 403,
+  // A client the account revoked proves nothing from then on (ADR 104).
+  AccessRevoked: 401,
 };
 
 export interface FastifyApplicationOptions {
@@ -50,10 +82,19 @@ export interface FastifyApplicationOptions {
   /** The origins a front end may call the API from (CORS); none: same-origin clients only. */
   webOrigins?: string[];
   /**
-   * Says who is calling, by setting `request.auth`; the context that owns accounts provides it.
-   * Without one, every caller is anonymous.
+   * Says who is calling, by setting `request.auth` (and `request.agent` for a client acting for the caller); the context
+   * that owns accounts provides it. A caller it refuses outright, by name, is answered at once and no route runs.
+   * Without one, every caller is anonymous. `run` lets it run a command before anyone is signed in,
+   * as a route would (linking a token's subject to an account the first time it is seen, ADR 103):
+   * the command is published on the bus in a context of its own and its outcome waited for.
    */
-  authenticate?(request: FastifyRequest): Promise<void>;
+  authenticate?(request: FastifyRequest, run: RunCommand): Promise<AuthenticationRefusal | void>;
+  /**
+   * What this server is as an OAuth 2.1 resource server (ADR 103): with it, the protected resource
+   * metadata is served at its well-known paths and every 401 names it in `WWW-Authenticate`, so
+   * that a client with no token learns where to get one. Without it, nothing is published.
+   */
+  protectedResource?: ProtectedResource;
   /**
    * Makes the unit of work of each request's context: a request-scoped thing, so one per call.
    * Without one, the in-memory unit of work (the tests' and the reference's default).
@@ -80,6 +121,7 @@ export class FastifyApplication extends Application {
     port = 0,
     webOrigins = [],
     authenticate,
+    protectedResource,
     unitOfWork = () => new InMemoryUnitOfWork(),
   }: FastifyApplicationOptions) {
     super();
@@ -92,10 +134,30 @@ export class FastifyApplication extends Application {
     this.fastify = Fastify({ logger: false, ajv: { customOptions: { coerceTypes: false } } });
 
     // Anonymous until the authentication says otherwise; without one, anonymous throughout.
-    this.fastify.addHook('onRequest', async request => {
+    // A refusal of the authentication's own (a revoked client) is answered at once, under its name; so is an agent's token
+    // on a route of the API, which is not served to agents yet (ADR 104, ADR 105).
+    // Sent serialised already: the route's own response schema, which knows nothing of these refusals, would drop the name.
+    this.fastify.addHook('onRequest', async (request, reply) => {
       request.auth = ANONYMOUS;
-      await authenticate?.(request);
+      const refused = await authenticate?.(request, command => this.runForAuthentication(request, command));
+      const refusal = refused
+        ? { status: refused.status, body: { error: refused.error, message: refused.message } }
+        : request.agent && request.url.startsWith(`/${apiPrefix}/`)
+          ? { status: 403, body: DELEGATED_TOKEN_NOT_ACCEPTED }
+          : undefined;
+      if (refusal) return reply.code(refusal.status).type('application/json').send(JSON.stringify(refusal.body));
     });
+
+    // A resource server says where its tokens come from (ADR 103): the document at its well-known
+    // paths, and its URL on every 401, whoever answered it.
+    if (protectedResource) {
+      serveProtectedResource(this.fastify, protectedResource);
+      this.fastify.addHook('onSend', async (request, reply) => {
+        if (reply.statusCode !== 401 || reply.hasHeader('www-authenticate')) return;
+        const host = request.headers.host ?? 'localhost';
+        reply.header('www-authenticate', wwwAuthenticate(`${request.protocol}://${host}${PROTECTED_RESOURCE_PATH}`));
+      });
+    }
 
     // One execution context per request: its trace, its caller, and its own unit of work.
     // A unit of work is a request-scoped thing; sharing one instance across requests would
@@ -151,8 +213,11 @@ export class FastifyApplication extends Application {
           'hx-current-url',
           'hx-boosted',
           'hx-push-url',
+          // The MCP endpoint's (ADR 105): a browser-based client sends and reads them.
+          'mcp-session-id',
+          'mcp-protocol-version',
         ],
-        exposedHeaders: ['x-trace-id'],
+        exposedHeaders: ['x-trace-id', 'mcp-session-id', 'mcp-protocol-version'],
       });
     }
     // Only programming errors and schema violations get here: expected failures are Results.
@@ -238,6 +303,23 @@ export class FastifyApplication extends Application {
   /** Listens. Port 0 asks the OS for a free one (tests); `address` then says which. */
 
   /**
+   * A command the authentication runs before anyone is signed in (ADR 103): published in an
+   * anonymous context under the request's trace, its outcome waited for as `awaitCommand` waits.
+   * Only a command its handler marks `anonymous` may be run this way, as from a route.
+   */
+  private async runForAuthentication(
+    request: FastifyRequest,
+    command: CommandEvent<unknown>,
+  ): Promise<IResult<unknown> | undefined> {
+    const handler = this.commandHandlerOf(command);
+    if (handler === undefined || !CommandHandler.isAnonymous(handler)) return undefined;
+    const traceId = (request.headers['x-trace-id'] as string) || uuidv4();
+    const context = this.executionContext(traceId);
+    const operation = await awaitOperation(context.eventBus.publish(command, context));
+    return operation.result ?? undefined;
+  }
+
+  /**
    * A context of its own, as each request gets one: its trace, its caller, the bus, the logger,
    * and a unit of work of its own. Whatever runs work outside a request runs it in one too, the
    * composition root's relay at start first (ADR 24): a reaction it delivers then runs in a
@@ -245,7 +327,7 @@ export class FastifyApplication extends Application {
    * after a request (ADR 30). With no unit of work, the reaction would run with no transaction
    * and publish straight to the bus under a fresh id, which no subscriber can recognise again.
    */
-  executionContext(traceId: string, auth: { subjectId?: string; role?: string } = {}): ExecutionContext {
+  executionContext(traceId: string, auth: ExecutionContextOptions['auth'] = {}): ExecutionContext {
     return new ExecutionContext({
       traceId,
       auth,

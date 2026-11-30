@@ -17,7 +17,9 @@ import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedH
 import { ICityNightCaps } from '@Contexts/Booking/Application/Ports/ICityNightCaps';
 import { HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 import { ITermsAcceptances } from '@Contexts/Booking/Application/Ports/ITermsAcceptances';
+import { IApprovals } from '@Contexts/Booking/Application/Ports/IApprovals';
 import { termsOfBooking } from '@Contexts/Booking/Domain/Booking/BookingTerms';
+import { digestOfQuote } from '@Contexts/Booking/Domain/Quote/QuoteDigest';
 
 import { BookStayCommandEvent } from './BookStayCommandEvent';
 
@@ -33,6 +35,10 @@ import { BookStayCommandEvent } from './BookStayCommandEvent';
  * A booking made from a quote with a promotion code takes one use of the code first, in a transaction of Pricing's own, begun
  * before this one: this transaction holds the write turn, so the use cannot join it (ADR 47). A booking this command then refuses
  * gives the use back, in a transaction of its own, so that a refused booking uses nothing.
+ *
+ * A booking asked for with an approval (ADR 100) uses it the same way, before its transaction: the approval must be the caller's,
+ * granted, still valid, never used, for this operation and for the quote's digest as it is now — a price or a condition that
+ * changed since is a mismatch. A booking the command then refuses gives the approval back.
  */
 export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent> {
   constructor(
@@ -48,6 +54,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private readonly nightCaps: ICityNightCaps,
     private readonly clock: Clock,
     private readonly termsAcceptances: ITermsAcceptances,
+    private readonly approvals: IApprovals,
   ) {
     super();
   }
@@ -58,6 +65,21 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
    * then decides as it always did.
    */
   override async handle(operation: IOperation<BookStayCommandEvent>): Promise<IOperation<BookStayCommandEvent>> {
+    const { event, context } = operation;
+    const approval = await this.approvalToUse(event, context);
+    if (approval) {
+      const used = await this.approvals.use(approval.id, approval.accountId, 'BookStay', approval.digest, this.clock());
+      if (used.isFailure()) return operation.failed(used.error);
+    }
+
+    const booked = await this.handleWithCode(operation);
+    if (approval && booked.status === OperationStatus.ERROR) {
+      await this.approvals.giveBack(approval.id, approval.accountId);
+    }
+    return booked;
+  }
+
+  private async handleWithCode(operation: IOperation<BookStayCommandEvent>): Promise<IOperation<BookStayCommandEvent>> {
     const { event, context } = operation;
     const code = await this.promotionCodeToTake(event, context);
     if (!code) return super.handle(operation);
@@ -70,6 +92,40 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
       await this.stayPrices.giveBackCodeUse(code.listingId, code.code);
     }
     return booked;
+  }
+
+  /**
+   * The approval the command carries, with the digest of its quote as it is now; none when the command carries none, when the caller
+   * is not signed in, or when the key was already booked (the answer is that booking). A quote that is not there is left to
+   * `execute()`, which refuses it as not found: the approval is then used for a digest nothing matches, and given back.
+   */
+  private async approvalToUse(
+    { payload }: BookStayCommandEvent,
+    context: ExecutionContext,
+  ): Promise<{ id: string; accountId: string; digest: string } | null> {
+    const accountId = context.auth.subjectId;
+    if (payload.approvalId === undefined || !accountId) return null;
+
+    if (payload.idempotencyKey !== undefined) {
+      const key = IdempotencyKey.from(payload.idempotencyKey);
+      if (key.isSuccess() && (await this.bookings.findByTravellerAndKey(accountId, key.data.value))) return null;
+    }
+
+    const quote = await this.quotes.findById(payload.quoteId);
+    const digest = quote
+      ? digestOfQuote({
+          listingId: quote.listingId,
+          checkIn: quote.stay.checkIn,
+          checkOut: quote.stay.checkOut,
+          guests: quote.stay.guests,
+          children: quote.stay.children,
+          lines: quote.lines,
+          currency: quote.currency.code,
+          cancellationPolicy: quote.cancellationPolicy,
+          code: quote.code,
+        })
+      : '';
+    return { id: payload.approvalId, accountId, digest };
   }
 
   private async promotionCodeToTake(

@@ -1,0 +1,14 @@
+operation: ContestTransfer
+context: Payments
+mcp:
+  name: contest_transfer
+  description: >-
+    Contests the proof of transfer a traveller sent for a booking of the host's, with a reason: the payment stays due. Answers the payment.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:write]
+execution:
+  idempotent: false

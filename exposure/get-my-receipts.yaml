@@ -1,0 +1,14 @@
+operation: GetMyReceipts
+context: Payments
+mcp:
+  name: get_my_receipts
+  description: >-
+    The receipts of the signed-in traveller: each payment and refund with its number, booking, amount, currency, card fee and date.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:read]
+execution:
+  idempotent: true

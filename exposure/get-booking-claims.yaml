@@ -1,0 +1,14 @@
+operation: GetBookingClaims
+context: Support
+mcp:
+  name: get_booking_claims
+  description: >-
+    The claims opened on a booking, oldest first, for whoever reads the booking.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

@@ -1000,6 +1000,11 @@ export class Payment extends AggregateRoot {
     return Math.max(0, this.#remaining() - this.#cardFee);
   }
 
+  /** What a refund of the traveller's may still take, in cents, as `refundByHost` decides it: read to prepare a refund (ADR 100). */
+  get refundable(): number {
+    return this.#refundable();
+  }
+
   /**
    * The refund a provider answer is about: the one with the provider's id; else, among the refunds in one of `statuses`, the one
    * for that amount, or else the first of them, so that an answer about another amount is refused rather than taken for nothing.

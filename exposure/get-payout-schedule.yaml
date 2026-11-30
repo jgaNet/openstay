@@ -1,0 +1,14 @@
+operation: GetPayoutSchedule
+context: Payments
+mcp:
+  name: get_payout_schedule
+  description: >-
+    How the host is paid out: daily, or weekly on a weekday.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:read]
+execution:
+  idempotent: true

@@ -457,12 +457,17 @@ const CityTouristTaxSchema = {
 export const GetListingResSchema = {
   200: {
     type: 'object',
-    required: [...Object.keys(ListingProperties), 'rating', 'trader', 'cityTouristTax'],
+    required: [...Object.keys(ListingProperties), 'rating', 'trader', 'cityTouristTax', 'digest'],
     properties: {
       ...ListingProperties,
       rating: RatingSchema,
       trader: TraderSchema,
       cityTouristTax: CityTouristTaxSchema,
+      digest: {
+        type: 'string',
+        description:
+          'What binds an approval of the listing’s publication to its terms as they are now (ADR 100): a SHA-256',
+      },
     },
   },
   403: RefusedSchema,

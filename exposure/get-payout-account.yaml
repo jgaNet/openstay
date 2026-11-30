@@ -1,0 +1,14 @@
+operation: GetPayoutAccount
+context: Payments
+mcp:
+  name: get_payout_account
+  description: >-
+    The host's payout account at the provider: whether it exists, is enabled, and the page to complete it when the provider asks.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:read]
+execution:
+  idempotent: true

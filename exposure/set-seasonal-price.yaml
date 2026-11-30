@@ -1,0 +1,14 @@
+operation: SetSeasonalPrice
+context: Pricing
+mcp:
+  name: set_seasonal_price
+  description: >-
+    Prices a season at a listing of the host's: from (included) and to (excluded), YYYY-MM-DD, and nightlyPrice in cents for each night of it. Answers the listing; read the nights with get_nightly_prices.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

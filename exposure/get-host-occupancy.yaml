@@ -1,0 +1,14 @@
+operation: GetHostOccupancy
+context: Booking
+mcp:
+  name: get_host_occupancy
+  description: >-
+    The occupancy of every listing the host has over a range of nights (from included, to excluded, YYYY-MM-DD): the nights booked, blocked and free.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

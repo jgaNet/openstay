@@ -1,0 +1,14 @@
+operation: SetNightlyPrices
+context: Pricing
+mcp:
+  name: set_nightly_prices
+  description: >-
+    Sets the price of given nights at a listing of the host's: prices is a list of { date (YYYY-MM-DD), nightlyPrice in cents }. A night with none keeps the listing's price or its season's. Answers the listing; read the nights with get_nightly_prices.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

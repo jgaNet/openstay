@@ -1,0 +1,490 @@
+import { CommandEvent, IResult, Result } from '@Architecture/Domain';
+import { Application, awaitOperation, ExecutionContext, OperationStatus } from '@Architecture/Application';
+
+import { AddListingPhotoFromUrlCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandEvent';
+import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
+import { DeclareAmenitiesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareAmenities/DeclareAmenitiesCommandEvent';
+import { DeclareHouseRulesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareHouseRules/DeclareHouseRulesCommandEvent';
+import { DeclareTouristTaxCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareTouristTax/DeclareTouristTaxCommandEvent';
+import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
+import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandEvent';
+import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
+import { MoveListingToOrganisationCommandEvent } from '@Contexts/Listings/Application/Commands/MoveListingToOrganisation/MoveListingToOrganisationCommandEvent';
+import { SetArrivalDaysCommandEvent } from '@Contexts/Listings/Application/Commands/SetArrivalDays/SetArrivalDaysCommandEvent';
+import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
+import { SetBookingWindowCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandEvent';
+import { SetListingCountryCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingCountry/SetListingCountryCommandEvent';
+import { SetListingCurrencyCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingCurrency/SetListingCurrencyCommandEvent';
+import { SetListingDefaultLanguageCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingDefaultLanguage/SetListingDefaultLanguageCommandEvent';
+import { SetRegistrationNumberCommandEvent } from '@Contexts/Listings/Application/Commands/SetRegistrationNumber/SetRegistrationNumberCommandEvent';
+import { SetStayLimitsCommandEvent } from '@Contexts/Listings/Application/Commands/SetStayLimits/SetStayLimitsCommandEvent';
+import { SuspendListingCommandEvent } from '@Contexts/Listings/Application/Commands/SuspendListing/SuspendListingCommandEvent';
+import { RemoveListingPhotoCommandEvent } from '@Contexts/Listings/Application/Commands/RemoveListingPhoto/RemoveListingPhotoCommandEvent';
+import { ReorderListingPhotosCommandEvent } from '@Contexts/Listings/Application/Commands/ReorderListingPhotos/ReorderListingPhotosCommandEvent';
+import { TranslateListingCommandEvent } from '@Contexts/Listings/Application/Commands/TranslateListing/TranslateListingCommandEvent';
+import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
+import { GetListingTranslationsQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingTranslations/GetListingTranslationsQueryHandler';
+import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
+import {
+  AddListingPhotoFromUrlBodySchema,
+  AddListingPhotoResultSchema,
+  DeclareAmenitiesBodySchema,
+  DeclareHouseRulesBodySchema,
+  DeclareTouristTaxBodySchema,
+  DescribeListingBodySchema,
+  DraftListingBodySchema,
+  GetListingResSchema,
+  GetListingTranslationsResSchema,
+  GetMyListingsResSchema,
+  ListingPhotosResultSchema,
+  LocateListingBodySchema,
+  MoveListingToOrganisationBodySchema,
+  ReorderListingPhotosBodySchema,
+  SetArrivalDaysBodySchema,
+  SetBookingModeBodySchema,
+  SetBookingWindowBodySchema,
+  SetListingCountryBodySchema,
+  SetListingCurrencyBodySchema,
+  SetListingDefaultLanguageBodySchema,
+  SetRegistrationNumberBodySchema,
+  SetStayLimitsBodySchema,
+  TranslateListingBodySchema,
+} from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes.schema';
+import { ClearSeasonalPricesCommandEvent } from '@Contexts/Pricing/Application/Commands/ClearSeasonalPrices/ClearSeasonalPricesCommandEvent';
+import { CreatePromotionCodeCommandEvent } from '@Contexts/Pricing/Application/Commands/CreatePromotionCode/CreatePromotionCodeCommandEvent';
+import { SetDiscountsCommandEvent } from '@Contexts/Pricing/Application/Commands/SetDiscounts/SetDiscountsCommandEvent';
+import { SetExtraGuestFeeCommandEvent } from '@Contexts/Pricing/Application/Commands/SetExtraGuestFee/SetExtraGuestFeeCommandEvent';
+import { SetLastMinuteDiscountCommandEvent } from '@Contexts/Pricing/Application/Commands/SetLastMinuteDiscount/SetLastMinuteDiscountCommandEvent';
+import { SetNightlyPricesCommandEvent } from '@Contexts/Pricing/Application/Commands/SetNightlyPrices/SetNightlyPricesCommandEvent';
+import { SetSeasonalPriceCommandEvent } from '@Contexts/Pricing/Application/Commands/SetSeasonalPrice/SetSeasonalPriceCommandEvent';
+import { SetSeasonalPriceInListingsCommandEvent } from '@Contexts/Pricing/Application/Commands/SetSeasonalPriceInListings/SetSeasonalPriceInListingsCommandEvent';
+import { GetNightlyPricesQueryHandler } from '@Contexts/Pricing/Application/Queries/GetNightlyPrices/GetNightlyPricesQueryHandler';
+import { GetPromotionCodesQueryHandler } from '@Contexts/Pricing/Application/Queries/GetPromotionCodes/GetPromotionCodesQueryHandler';
+import {
+  ClearSeasonalPricesBodySchema,
+  CreatePromotionCodeBodySchema,
+  GetNightlyPricesQuerySchema,
+  GetNightlyPricesResSchema,
+  GetPromotionCodesResSchema,
+  SetDiscountsBodySchema,
+  SetExtraGuestFeeBodySchema,
+  SetLastMinuteDiscountBodySchema,
+  SetNightlyPricesBodySchema,
+  SetSeasonalPriceBodySchema,
+  SetSeasonalPricesBodySchema,
+} from '@Contexts/Pricing/Presentation/API/REST/Routes/pricing.routes.schema';
+
+import {
+  answer,
+  APPROVED_ACTION_INPUT,
+  Operation,
+  outcomeOf,
+  PendingOperation,
+  str,
+  underPath,
+  withId,
+  withLanguage,
+  type Answers,
+  type JsonSchema,
+} from './table';
+
+/**
+ * The host's journey over a listing (ADR 99, ADR 101): the commands of Listings and Pricing a host sends about one of their
+ * listings, each answering the listing as the host reads it afterwards, as the REST route's body with the listing's id beside it;
+ * and the reads a host makes. The levels, the scopes and the approvals are the fragments' (`exposure/`); the two engaging ones
+ * (publishing, archiving) are elsewhere and here, on an approval.
+ */
+type Input = Record<string, unknown>;
+type Build = (input: Input) => CommandEvent<unknown>;
+
+/** Publishes the command and waits for it; on success answers what `after` reads, as the caller. */
+async function publishThen(
+  build: Build,
+  input: Input,
+  context: ExecutionContext,
+  after: (result: unknown) => Promise<IResult<unknown>>,
+): Promise<IResult<unknown>> {
+  const operation = await awaitOperation(context.eventBus.publish(build(input), context));
+  if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
+  if (operation.status !== OperationStatus.SUCCESS) return Result.fail(new PendingOperation(operation.id));
+  return after(operation.result?.data);
+}
+
+const readListing = (application: Application, context: ExecutionContext, listingId: string, language: unknown) =>
+  application
+    .getModule('Listings')
+    .getQuery(GetListingQueryHandler)
+    .handle({ listingId, acceptLanguage: str(language) ?? null }, context);
+
+/** A command on one listing, its id in the input, answering the listing as the host reads it afterwards. */
+function onListing(
+  name: string,
+  context: 'Listings' | 'Pricing',
+  body: JsonSchema,
+  build: Build,
+  options: { approvable?: boolean } = {},
+): Operation {
+  return {
+    name,
+    kind: 'command',
+    context,
+    anonymous: false,
+    idempotent: false,
+    ...(options.approvable ? { approvable: true } : {}),
+    input: withLanguage(withId('listingId', body)),
+    output: answer(GetListingResSchema as unknown as Answers),
+    command: build,
+    async run(input, executionContext, application) {
+      return publishThen(build, input, executionContext, () =>
+        readListing(application, executionContext, String(input.listingId), input.language),
+      );
+    },
+  };
+}
+
+/** The body as sent, with the listing's id, as the controller spreads it into the command. */
+const bodyWith =
+  (Event: { set(payload: never): CommandEvent<unknown> }) =>
+  (input: Input): CommandEvent<unknown> => {
+    const rest = { ...input };
+    delete rest.language;
+    return Event.set(rest as never);
+  };
+
+export const listingOperations: Operation[] = [
+  {
+    name: 'DraftListing',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    input: withLanguage(DraftListingBodySchema as unknown as JsonSchema),
+    output: answer(GetListingResSchema as unknown as Answers),
+    command: bodyWith(DraftListingCommandEvent),
+    async run(input, context, application) {
+      return publishThen(bodyWith(DraftListingCommandEvent), input, context, result =>
+        readListing(application, context, (result as { id: string }).id, input.language),
+      );
+    },
+  },
+  onListing(
+    'DescribeListing',
+    'Listings',
+    DescribeListingBodySchema as unknown as JsonSchema,
+    bodyWith(DescribeListingCommandEvent),
+  ),
+  onListing(
+    'LocateListing',
+    'Listings',
+    LocateListingBodySchema as unknown as JsonSchema,
+    bodyWith(LocateListingCommandEvent),
+  ),
+  onListing(
+    'SetListingCountry',
+    'Listings',
+    SetListingCountryBodySchema as unknown as JsonSchema,
+    bodyWith(SetListingCountryCommandEvent),
+  ),
+  onListing(
+    'SetListingCurrency',
+    'Listings',
+    SetListingCurrencyBodySchema as unknown as JsonSchema,
+    bodyWith(SetListingCurrencyCommandEvent),
+  ),
+  onListing(
+    'SetListingDefaultLanguage',
+    'Listings',
+    SetListingDefaultLanguageBodySchema as unknown as JsonSchema,
+    bodyWith(SetListingDefaultLanguageCommandEvent),
+  ),
+  {
+    // The translation's language is the route's second parameter; the answer is read in it.
+    name: 'TranslateListing',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    input: withId('listingId', TranslateListingBodySchema as unknown as JsonSchema, {
+      translationLanguage: { type: 'string', description: 'The language of the translation, a BCP 47 tag' },
+    }),
+    output: answer(GetListingResSchema as unknown as Answers),
+    command: input =>
+      TranslateListingCommandEvent.set({
+        listingId: String(input.listingId),
+        language: String(input.translationLanguage),
+        title: String(input.title),
+        description: String(input.description),
+      }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        readListing(application, context, String(input.listingId), input.translationLanguage),
+      );
+    },
+  },
+  onListing(
+    'SetStayLimits',
+    'Listings',
+    SetStayLimitsBodySchema as unknown as JsonSchema,
+    bodyWith(SetStayLimitsCommandEvent),
+  ),
+  onListing(
+    'SetRegistrationNumber',
+    'Listings',
+    SetRegistrationNumberBodySchema as unknown as JsonSchema,
+    bodyWith(SetRegistrationNumberCommandEvent),
+  ),
+  onListing(
+    'SetBookingWindow',
+    'Listings',
+    SetBookingWindowBodySchema as unknown as JsonSchema,
+    bodyWith(SetBookingWindowCommandEvent),
+  ),
+  onListing(
+    'SetArrivalDays',
+    'Listings',
+    SetArrivalDaysBodySchema as unknown as JsonSchema,
+    bodyWith(SetArrivalDaysCommandEvent),
+  ),
+  onListing(
+    'DeclareAmenities',
+    'Listings',
+    DeclareAmenitiesBodySchema as unknown as JsonSchema,
+    bodyWith(DeclareAmenitiesCommandEvent),
+  ),
+  onListing(
+    'DeclareHouseRules',
+    'Listings',
+    DeclareHouseRulesBodySchema as unknown as JsonSchema,
+    bodyWith(DeclareHouseRulesCommandEvent),
+  ),
+  onListing(
+    'SetBookingMode',
+    'Listings',
+    SetBookingModeBodySchema as unknown as JsonSchema,
+    bodyWith(SetBookingModeCommandEvent),
+  ),
+  onListing(
+    'DeclareTouristTax',
+    'Listings',
+    DeclareTouristTaxBodySchema as unknown as JsonSchema,
+    bodyWith(DeclareTouristTaxCommandEvent),
+  ),
+  onListing(
+    'MoveListingToOrganisation',
+    'Listings',
+    MoveListingToOrganisationBodySchema as unknown as JsonSchema,
+    bodyWith(MoveListingToOrganisationCommandEvent),
+  ),
+  onListing('SuspendListing', 'Listings', { type: 'object', properties: {} }, input =>
+    SuspendListingCommandEvent.set({ listingId: String(input.listingId) }),
+  ),
+  {
+    name: 'ArchiveListing',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    approvable: true,
+    input: withLanguage(APPROVED_ACTION_INPUT('listingId', 'The listing to archive', 'archiving')),
+    output: answer(GetListingResSchema as unknown as Answers),
+    command: input =>
+      ArchiveListingCommandEvent.set({ listingId: String(input.listingId), approvalId: str(input.approvalId) }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        readListing(application, context, String(input.listingId), input.language),
+      );
+    },
+  },
+  {
+    name: 'GetMyListings',
+    kind: 'query',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: true,
+    input: { type: 'object', properties: {} },
+    output: answer(GetMyListingsResSchema as unknown as Answers),
+    async run(_input, context, application) {
+      const result = await application
+        .getModule('Listings')
+        .getQuery(GetMyListingsQueryHandler)
+        .handle(undefined, context);
+      return result.isFailure() ? result : Result.ok({ items: result.data });
+    },
+  },
+  {
+    name: 'GetListingTranslations',
+    kind: 'query',
+    context: 'Listings',
+    anonymous: true,
+    idempotent: true,
+    input: { type: 'object', required: ['listingId'], properties: { listingId: { type: 'string' } } },
+    output: answer(GetListingTranslationsResSchema as unknown as Answers),
+    async run(input, context, application) {
+      const result = await application
+        .getModule('Listings')
+        .getQuery(GetListingTranslationsQueryHandler)
+        .handle({ listingId: String(input.listingId) }, context);
+      return result.isFailure() ? result : Result.ok({ items: result.data });
+    },
+  },
+  // Pricing: each command answers the listing, whose discounts and extra guest fee Pricing states (ADR 45); the nightly prices
+  // of a range are read with get_nightly_prices.
+  onListing(
+    'SetNightlyPrices',
+    'Pricing',
+    SetNightlyPricesBodySchema as unknown as JsonSchema,
+    bodyWith(SetNightlyPricesCommandEvent),
+  ),
+  onListing(
+    'SetSeasonalPrice',
+    'Pricing',
+    SetSeasonalPriceBodySchema as unknown as JsonSchema,
+    bodyWith(SetSeasonalPriceCommandEvent),
+  ),
+  onListing(
+    'ClearSeasonalPrices',
+    'Pricing',
+    ClearSeasonalPricesBodySchema as unknown as JsonSchema,
+    bodyWith(ClearSeasonalPricesCommandEvent),
+  ),
+  onListing(
+    'SetDiscounts',
+    'Pricing',
+    SetDiscountsBodySchema as unknown as JsonSchema,
+    bodyWith(SetDiscountsCommandEvent),
+  ),
+  onListing(
+    'SetExtraGuestFee',
+    'Pricing',
+    SetExtraGuestFeeBodySchema as unknown as JsonSchema,
+    bodyWith(SetExtraGuestFeeCommandEvent),
+  ),
+  onListing(
+    'SetLastMinuteDiscount',
+    'Pricing',
+    SetLastMinuteDiscountBodySchema as unknown as JsonSchema,
+    bodyWith(SetLastMinuteDiscountCommandEvent),
+  ),
+  {
+    // Several listings at once: nothing to read back as one thing, so the tool answers that it was done.
+    name: 'SetSeasonalPriceInListings',
+    kind: 'command',
+    context: 'Pricing',
+    anonymous: false,
+    idempotent: false,
+    input: SetSeasonalPricesBodySchema as unknown as JsonSchema,
+    output: {
+      type: 'object',
+      required: ['done', 'listingIds'],
+      properties: { done: { type: 'boolean' }, listingIds: { type: 'array', items: { type: 'string' } } },
+    },
+    command: bodyWith(SetSeasonalPriceInListingsCommandEvent),
+    async run(input, context) {
+      return publishThen(bodyWith(SetSeasonalPriceInListingsCommandEvent), input, context, async () =>
+        Result.ok({ done: true, listingIds: input.listingIds }),
+      );
+    },
+  },
+  {
+    name: 'CreatePromotionCode',
+    kind: 'command',
+    context: 'Pricing',
+    anonymous: false,
+    idempotent: false,
+    input: withId('listingId', CreatePromotionCodeBodySchema as unknown as JsonSchema),
+    output: answer(GetPromotionCodesResSchema as unknown as Answers),
+    command: bodyWith(CreatePromotionCodeCommandEvent),
+    async run(input, context, application) {
+      return publishThen(bodyWith(CreatePromotionCodeCommandEvent), input, context, async () => {
+        const codes = await application
+          .getModule('Pricing')
+          .getQuery(GetPromotionCodesQueryHandler)
+          .handle({ listingId: String(input.listingId) }, context);
+        return codes.isFailure() ? codes : Result.ok({ items: codes.data });
+      });
+    },
+  },
+  {
+    name: 'GetPromotionCodes',
+    kind: 'query',
+    context: 'Pricing',
+    anonymous: false,
+    idempotent: true,
+    input: { type: 'object', required: ['listingId'], properties: { listingId: { type: 'string' } } },
+    output: answer(GetPromotionCodesResSchema as unknown as Answers),
+    async run(input, context, application) {
+      const result = await application
+        .getModule('Pricing')
+        .getQuery(GetPromotionCodesQueryHandler)
+        .handle({ listingId: String(input.listingId) }, context);
+      return result.isFailure() ? result : Result.ok({ items: result.data });
+    },
+  },
+  {
+    name: 'GetNightlyPrices',
+    kind: 'query',
+    context: 'Pricing',
+    anonymous: true,
+    idempotent: true,
+    input: withId('listingId', GetNightlyPricesQuerySchema as unknown as JsonSchema),
+    output: answer(GetNightlyPricesResSchema as unknown as Answers),
+    async run(input, context, application) {
+      const result = await application
+        .getModule('Pricing')
+        .getQuery(GetNightlyPricesQueryHandler)
+        .handle({ listingId: String(input.listingId), from: String(input.from), to: String(input.to) }, context);
+      return result.isFailure() ? result : Result.ok({ items: result.data });
+    },
+  },
+  // The photos of a listing, for the host's assistant (feature listing-photos, ADR 108): each published and waited for, as the quote
+  // is, and the result answered as the operation's result, which the route's result schema projects.
+  {
+    name: 'AddListingPhotoFromUrl',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    input: underPath(['listingId'], AddListingPhotoFromUrlBodySchema as unknown as JsonSchema),
+    output: AddListingPhotoResultSchema as unknown as JsonSchema,
+    command: input =>
+      AddListingPhotoFromUrlCommandEvent.set({ listingId: String(input.listingId), url: String(input.url) }),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
+    },
+  },
+  {
+    name: 'ReorderListingPhotos',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    input: underPath(['listingId'], ReorderListingPhotosBodySchema as unknown as JsonSchema),
+    output: ListingPhotosResultSchema as unknown as JsonSchema,
+    command: input =>
+      ReorderListingPhotosCommandEvent.set({
+        listingId: String(input.listingId),
+        photoIds: input.photoIds as string[],
+      }),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
+    },
+  },
+  {
+    name: 'RemoveListingPhoto',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    input: {
+      type: 'object',
+      required: ['listingId', 'photoId'],
+      properties: { listingId: { type: 'string' }, photoId: { type: 'string' } },
+    },
+    output: ListingPhotosResultSchema as unknown as JsonSchema,
+    command: input =>
+      RemoveListingPhotoCommandEvent.set({ listingId: String(input.listingId), photoId: String(input.photoId) }),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
+    },
+  },
+];

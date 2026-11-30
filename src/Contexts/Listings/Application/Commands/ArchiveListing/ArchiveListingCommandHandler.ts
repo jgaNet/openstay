@@ -1,20 +1,45 @@
-import { CommandHandler, ExecutionContext } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation, OperationStatus } from '@Architecture/Application';
+import { Clock } from '@SharedKernel/Application/Clock';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
 import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
 import { callerOf } from '@Contexts/Listings/Application/ListingCallers';
+import { IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
+import { digestOfListing } from '@Contexts/Listings/Domain/Listing/ListingDigest';
 
 import { ArchiveListingCommandEvent } from './ArchiveListingCommandEvent';
 
-/** Archives a listing from any state: it changes no more after that. */
+/**
+ * Archives a listing from any state: it changes no more after that. An archiving asked for with an approval (ADR 100) uses it
+ * before its transaction, for this operation and the listing's terms as they are now, and gives it back when refused.
+ */
 export class ArchiveListingCommandHandler extends CommandHandler<ArchiveListingCommandEvent> {
   constructor(
     private readonly listings: IListingRepository,
     private readonly collaborators: ICollaborators,
+    private readonly approvals: IApprovals,
+    private readonly clock: Clock,
   ) {
     super();
+  }
+
+  override async handle(
+    operation: IOperation<ArchiveListingCommandEvent>,
+  ): Promise<IOperation<ArchiveListingCommandEvent>> {
+    const { payload } = operation.event;
+    const accountId = operation.context.auth.subjectId;
+    if (payload.approvalId === undefined || !accountId) return super.handle(operation);
+
+    const listing = await this.listings.findById(payload.listingId);
+    const digest = listing ? digestOfListing(listing.toSnapshot()) : '';
+    const used = await this.approvals.use(payload.approvalId, accountId, 'ArchiveListing', digest, this.clock());
+    if (used.isFailure()) return operation.failed(used.error);
+
+    const archived = await super.handle(operation);
+    if (archived.status === OperationStatus.ERROR) await this.approvals.giveBack(payload.approvalId, accountId);
+    return archived;
   }
 
   async execute({ payload }: ArchiveListingCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {

@@ -1,0 +1,14 @@
+operation: DeclareHouseRules
+context: Listings
+mcp:
+  name: declare_house_rules
+  description: >-
+    Declares the house rules of a listing of the host's: whether pets, smoking and events are allowed, and the times guests arrive from (checkInFrom) and leave before (checkOutBefore), as HH:MM. Answers the listing afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

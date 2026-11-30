@@ -1,0 +1,14 @@
+operation: SetBookingMode
+context: Listings
+mcp:
+  name: set_booking_mode
+  description: >-
+    Sets how a listing of the host's is booked: instant (a booking is confirmed at once) or request (the host accepts or declines each request). Answers the listing afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

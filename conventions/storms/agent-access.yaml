@@ -1,0 +1,74 @@
+# Phase 2 of the MCP-first brief, second slice (ADR 104), as the session of 29 November decided it: an agent acts under a
+# delegation the person grants at the authorization server, reads on OpenStay and revokes there; the scopes hold at the transport.
+schemaVersion: 1
+
+feature: agent-access
+intent: >-
+  A person who lets an assistant act for them sees it on OpenStay: which client, since when, with which scopes, when it last
+  acted; and stops it at once, whatever the provider still thinks. Every call an assistant makes is held to the scopes its
+  exposure names and attributed to the client in the audit; a call of a revoked pair is refused before anything is published.
+
+done: true
+
+hotSpots:
+  - question: Is a delegation a fact of the domain, or a reading of the token?
+    decision: >-
+      A fact of Accounts, AgentAccess (ADR 104): the token says what the provider granted, the delegation what OpenStay still
+      allows, and both must agree for a call to run. It is made the first time a (account, client) pair calls, through a
+      command the transport runs as the caller, which also notes each later call (when, the widest scopes seen) and refuses a
+      pair the person revoked (AccessRevoked). The person may register one by hand too: the command has a route, as every
+      command does.
+  - question: Where do the scopes hold?
+    decision: >-
+      At the transport, never in a handler: the exposure fragment names the scopes a tool needs (ADR 101), and a tool call whose
+      session lacks one is refused by name (InsufficientScope, 403, naming the scope wanted) before anything is published. The
+      handler then runs as for any signed-in caller: the aggregate decides what the person may do, and a scope never widens it.
+      The check holds a fragment to the levels: a personal read (L1) names only :read scopes, a write (L2 and above) names a
+      :write one, and every scope is one OpenStay publishes.
+  - question: A token of the authorization server on a REST route?
+    decision: >-
+      Refused, by name (DelegatedTokenNotAccepted, 403): the API is served to agents in phase 5, under the same scopes (ADR
+      105); until then an agent's token is for the MCP channel only. The authentication still says who the token names and
+      links the subject on first sight, since who a subject is does not depend on the channel; the API then declines to serve
+      the caller. The person's own tokens are untouched.
+  - question: Revoking at OpenStay, revoking at the provider?
+    decision: >-
+      OpenStay's fact decides, on every call (ADR 104): a revoked pair is refused (AccessRevoked, 401) however valid the token
+      still is. The provider is asked to delete the person's grant to the client as well, best effort, by a policy on
+      AgentAccessRevoked through a port named for what it does; a provider that fails or is not configured changes nothing of
+      the refusal. A revocation is final for the pair: granting it again is a question for a later session.
+  - question: Who takes the revocation up in the audit?
+    decision: >-
+      Later, with the approvals of ADR 100, which need an audit entry of a person's decision too: Backoffice's entry names an
+      administrator today. This slice records AgentAccessRevoked as a domain event of Accounts, with who revoked and when, and
+      the transport's log of every call names the client beside the caller (ADR 99).
+  - question: What is the client's name?
+    decision: >-
+      What the channel knows of it: the client id the token carries (azp), always; a name when the session gives one (the MCP
+      client's own, at initialisation), null otherwise. The metadata document of ADR 103 is not fetched.
+
+contexts:
+  - id: Accounts
+    commands:
+      - name: UseAgentAccess
+        actor: a signed-in account
+        route: POST /accounts/me/agents
+        aggregate: AgentAccess
+        events: [AgentAccessGranted, AgentScopesWidened]
+      - name: RevokeAgentAccess
+        actor: a signed-in account
+        route: POST /accounts/me/agents/{param}/revoke
+        aggregate: AgentAccess
+        events: [AgentAccessRevoked]
+    queries:
+      - name: GetMyAgents
+        actor: a signed-in account
+        route: GET /accounts/me/agents
+    events: [AgentAccessGranted, AgentScopesWidened, AgentAccessRevoked]
+    policies:
+      - on: AgentAccessRevoked
+        kind: domain-event
+        publishes: []
+        events: []
+
+links: []

@@ -4,7 +4,14 @@ import { NightlyPriceSchema } from './quotes.routes.schema';
 export const BookStayBodySchema = {
   type: 'object',
   required: ['quoteId'],
-  properties: { quoteId: { type: 'string' } },
+  properties: {
+    quoteId: { type: 'string' },
+    approvalId: {
+      type: 'string',
+      description:
+        'The person’s approval of this quote (ADR 100), which a channel that requires one sends; whether it holds is the domain’s',
+    },
+  },
 } as const;
 
 const RefusedSchema = {
@@ -35,6 +42,21 @@ export const CancelBookingResSchema = {
 
 /** The new dates of a confirmed booking: a check-in and a check-out that are text, whether the stay is given is the domain's. */
 export const ChangeBookingDatesBodySchema = {
+  type: 'object',
+  required: ['checkIn', 'checkOut'],
+  properties: {
+    checkIn: { type: 'string' },
+    checkOut: { type: 'string' },
+    approvalId: {
+      type: 'string',
+      description:
+        'The person’s approval of this change (ADR 100), which a channel that requires one sends; whether it holds is the domain’s',
+    },
+  },
+} as const;
+
+/** The new dates, as the body of the change carries them: the shape only; whether the stay can be given is the domain's. */
+export const DateChangePreviewQuerySchema = {
   type: 'object',
   required: ['checkIn', 'checkOut'],
   properties: { checkIn: { type: 'string' }, checkOut: { type: 'string' } },
@@ -306,9 +328,89 @@ export const GetBookingConditionsResSchema = {
   404: { ...RefusedSchema, description: 'No booking the caller may read has that id' },
 } as const;
 
+/** The intention of a change of dates (ADR 100): the stay the booking would become, what it costs now, and the digest an approval binds to. */
+export const DateChangePreviewResSchema = {
+  200: {
+    type: 'object',
+    required: [
+      'bookingId',
+      'checkIn',
+      'checkOut',
+      'nights',
+      'lines',
+      'nightlyPrices',
+      'total',
+      'currency',
+      'currentCheckIn',
+      'currentCheckOut',
+      'currentTotal',
+      'difference',
+      'digest',
+    ],
+    properties: {
+      bookingId: { type: 'string' },
+      checkIn: { type: 'string', description: 'The new check-in, YYYY-MM-DD' },
+      checkOut: { type: 'string', description: 'The new check-out, YYYY-MM-DD' },
+      nights: { type: 'number' },
+      lines: { type: 'array', items: LineSchema },
+      nightlyPrices: {
+        type: 'array',
+        items: NightlyPriceSchema,
+        description: 'The price of each night of the new stay, in date order, before any discount',
+      },
+      total: { type: 'number', description: 'What the booking would cost, in cents' },
+      currency: { type: 'string' },
+      currentCheckIn: { type: 'string' },
+      currentCheckOut: { type: 'string' },
+      currentTotal: { type: 'number', description: 'What the booking costs now, in cents' },
+      difference: {
+        type: 'number',
+        description: 'total minus currentTotal: what more, or less when negative, would be owed',
+      },
+      digest: {
+        type: 'string',
+        description:
+          'What binds an approval of this change: a SHA-256 of the booking as it is, the new dates and the new total',
+      },
+    },
+  },
+  400: {
+    type: 'object',
+    required: ['error', 'message'],
+    properties: { error: { type: 'string' }, message: { type: 'string' } },
+  },
+  401: RefusedSchema,
+  404: RefusedSchema,
+} as const;
+
 export const GetBookingResSchema = {
-  // A booking as its traveller or host reads it: the version of the terms it was made under, or null (request 98).
-  200: { ...BookingSchema, properties: { ...BookingSchema.properties, termsVersion: { type: ['string', 'null'] } } },
+  // A booking as its traveller or host reads it: the version of the terms it was made under, or null (request 98); what
+  // cancelling it now would refund for the reader, and the digest an approval of that cancellation binds (ADR 100).
+  200: {
+    ...BookingSchema,
+    required: [...BookingSchema.required, 'cancellationNow', 'digest'],
+    properties: {
+      ...BookingSchema.properties,
+      termsVersion: { type: ['string', 'null'] },
+      cancellationNow: {
+        type: 'object',
+        required: ['by', 'refundable'],
+        properties: {
+          by: {
+            type: 'string',
+            enum: ['traveller', 'host'],
+            description: 'The reader, as the party that would cancel',
+          },
+          refundable: { type: 'number', description: 'What cancelling now would refund the traveller, in cents' },
+        },
+      },
+      digest: {
+        type: 'string',
+        description:
+          'What binds an approval of this cancellation by the reader (ADR 100): a SHA-256 of the booking and cancellationNow',
+      },
+    },
+  },
   401: RefusedSchema,
   403: RefusedSchema,
   404: { ...RefusedSchema, description: 'No booking the caller may read has that id' },

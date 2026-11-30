@@ -17,6 +17,55 @@ export const SetBankDetailsResSchema = {
   },
 } as const;
 
+/** A host proposes the IBAN and the holder, to be set once the person approved the proposal (ADR 100). The shape only. */
+export const ProposeBankDetailsBodySchema = SetBankDetailsBodySchema;
+
+export const ProposeBankDetailsResSchema = {
+  202: {
+    description: 'Accepted: the proposal id is the operation result at GET /v1/operations/{operationId}',
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+  },
+} as const;
+
+/** Applying a proposal is accepted at once; the details are the operation result. The body, optional, carries the approval (ADR 100). */
+export const ApplyBankDetailsProposalResSchema = {
+  202: {
+    description: 'Accepted: the details are the operation result at GET /v1/operations/{operationId}',
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+  },
+} as const;
+
+/** A proposal as the host reads it: the IBAN and the holder in clear, the current details beside, where it stands, and the digest an approval binds to. */
+export const GetBankDetailsProposalResSchema = {
+  200: {
+    type: 'object',
+    required: ['id', 'iban', 'holder', 'current', 'proposedAt', 'expiresAt', 'status', 'digest'],
+    properties: {
+      id: { type: 'string' },
+      iban: { type: 'string' },
+      holder: { type: 'string' },
+      current: {
+        type: ['object', 'null'],
+        required: ['iban', 'holder', 'changedAt'],
+        properties: { iban: { type: 'string' }, holder: { type: 'string' }, changedAt: { type: 'string' } },
+        description: 'The details the host is paid on now, or null while they have none',
+      },
+      proposedAt: { type: 'string' },
+      expiresAt: { type: 'string' },
+      status: { type: 'string', enum: ['proposed', 'applied', 'expired'] },
+      digest: {
+        type: 'string',
+        description:
+          'What binds an approval of this proposal: a SHA-256 of the proposal, the host, the IBAN and the holder',
+      },
+    },
+  },
+} as const;
+
 /**
  * The details a host is paid on; `changedAt` is when the IBAN took its current value. `directTransferOffered` says whether the host's
  * travellers are offered the direct transfer (at least one of the host's listings is verified), and `directTransferReason` why not.

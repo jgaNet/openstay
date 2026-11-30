@@ -1,0 +1,14 @@
+operation: GetBookingReviews
+context: Reviews
+mcp:
+  name: get_booking_reviews
+  description: >-
+    The reviews of a booking, for its parties: the traveller's of the stay and the host's of the guest, each once published.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

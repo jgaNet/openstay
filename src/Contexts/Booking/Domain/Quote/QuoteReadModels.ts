@@ -56,6 +56,8 @@ export interface QuoteView {
   code: string | null;
   /** The currency every amount of the quote is in, ISO 4217 (ADR 86). */
   currency: string;
+  /** What binds an approval to this quote (ADR 100): the digest of its binding content, which the booking's handler recomputes. */
+  digest: string;
 }
 
 /** The total of a quote: the sum of its lines, in cents. */

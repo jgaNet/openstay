@@ -1,0 +1,14 @@
+operation: ArchiveListing
+context: Listings
+mcp:
+  name: archive_listing
+  description: >-
+    Archives a listing of the host's, for good: it changes no more and is never published again, on the person's approval. Read the listing first (its digest binds the approval to its terms), ask the person's approval with request_approval (operation "ArchiveListing", intentionId the listing's id, its digest, an expiresAt), and call with the approvalId once they granted on OpenStay's page. Answers the listing, archived.
+  read_only: false
+  risk: L3
+  approval: required
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

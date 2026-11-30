@@ -1,0 +1,19 @@
+operation: ApplyBankDetailsProposal
+context: Payments
+mcp:
+  name: set_bank_details
+  description: >-
+    Sets the bank details the host is paid on directly, from a proposal they made with propose_bank_details, on the person's
+    approval: the proposalId, and the approvalId from request_approval once the person read the proposal in clear on
+    OpenStay's page and granted. The details are set from what the proposal stored, never from what is sent here; where the money
+    goes changes for good. Answers the details now kept. Refused by name when the approval is not granted yet, spent or bound to
+    another proposal (ApprovalMismatch), and when the proposal is another's, expired (BankDetailsProposalExpired) or already
+    applied (BankDetailsProposalAlreadyApplied).
+  read_only: false
+  risk: L4
+  approval: required
+security:
+  caller: signed-in
+  scopes: [payment:write]
+execution:
+  idempotent: false

@@ -1,0 +1,14 @@
+operation: GetMyPayouts
+context: Payments
+mcp:
+  name: get_my_payouts
+  description: >-
+    The host's payouts, the most recent first, each with its amount, its bookings and where it stands.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:read]
+execution:
+  idempotent: true

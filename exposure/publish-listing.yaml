@@ -1,0 +1,19 @@
+operation: PublishListing
+context: Listings
+mcp:
+  name: publish_listing
+  description: >-
+    Publishes a draft or suspended listing of the host's, making it bookable, on the person's approval. Read the listing
+    first (its digest binds the approval to its terms as they are: prices, policy, limits, mode, tax), ask the person's approval
+    with request_approval (operation "PublishListing", intentionId the listing's id, its digest, an expiresAt), and call with the
+    approvalId once they granted on OpenStay's page. Answers the listing, published. Refused by name when the approval is not
+    granted yet, spent, or for other terms (ApprovalMismatch: a term changed since, so read and ask again), when the listing is
+    already published or archived, when the terms in force were not accepted, or when the city requires a registration number.
+  read_only: false
+  risk: L3
+  approval: required
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

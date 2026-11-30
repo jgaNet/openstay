@@ -1,4 +1,4 @@
-import { CommandHandler, ExecutionContext } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation, OperationStatus } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
@@ -10,10 +10,16 @@ import { CityRegistrationRule } from '@Contexts/Listings/Domain/Listing/CityRegi
 import { Clock } from '@SharedKernel/Application/Clock';
 import { ITermsAcceptances } from '@Contexts/Listings/Application/Ports/ITermsAcceptances';
 import { acceptedTerms } from '@Contexts/Listings/Domain/Listing/AcceptedTerms';
+import { IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
+import { digestOfListing } from '@Contexts/Listings/Domain/Listing/ListingDigest';
 
 import { PublishListingCommandEvent } from './PublishListingCommandEvent';
 
-/** Makes a draft or a suspended listing bookable, when its host asks. */
+/**
+ * Makes a draft or a suspended listing bookable, when its host asks. A publication asked for with an approval (ADR 100) uses it
+ * before its transaction: the approval must be the caller's, granted, still valid, never used, for this operation and for the
+ * listing's terms as they are now; a term changed since is a mismatch. A publication the command then refuses gives it back.
+ */
 export class PublishListingCommandHandler extends CommandHandler<PublishListingCommandEvent> {
   constructor(
     private readonly listings: IListingRepository,
@@ -21,8 +27,26 @@ export class PublishListingCommandHandler extends CommandHandler<PublishListingC
     private readonly cityRegistrations: ICityRegistrations,
     private readonly clock: Clock,
     private readonly termsAcceptances: ITermsAcceptances,
+    private readonly approvals: IApprovals,
   ) {
     super();
+  }
+
+  override async handle(
+    operation: IOperation<PublishListingCommandEvent>,
+  ): Promise<IOperation<PublishListingCommandEvent>> {
+    const { payload } = operation.event;
+    const accountId = operation.context.auth.subjectId;
+    if (payload.approvalId === undefined || !accountId) return super.handle(operation);
+
+    const listing = await this.listings.findById(payload.listingId);
+    const digest = listing ? digestOfListing(listing.toSnapshot()) : '';
+    const used = await this.approvals.use(payload.approvalId, accountId, 'PublishListing', digest, this.clock());
+    if (used.isFailure()) return operation.failed(used.error);
+
+    const published = await super.handle(operation);
+    if (published.status === OperationStatus.ERROR) await this.approvals.giveBack(payload.approvalId, accountId);
+    return published;
   }
 
   async execute({ payload }: PublishListingCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {

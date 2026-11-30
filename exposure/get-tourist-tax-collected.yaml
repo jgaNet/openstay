@@ -1,0 +1,14 @@
+operation: GetTouristTaxCollected
+context: Payments
+mcp:
+  name: get_tourist_tax_collected
+  description: >-
+    The tourist tax the host's bookings collected in a month (month, YYYY-MM), city by city.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:read]
+execution:
+  idempotent: true

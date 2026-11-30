@@ -1,0 +1,14 @@
+operation: GetImportedCalendars
+context: Booking
+mcp:
+  name: get_imported_calendars
+  description: >-
+    The outside calendars a listing of the host's follows, in the order given, each with when it was last fetched and last fetched with success.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:read]
+execution:
+  idempotent: true

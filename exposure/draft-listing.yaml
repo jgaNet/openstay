@@ -1,0 +1,14 @@
+operation: DraftListing
+context: Listings
+mcp:
+  name: draft_listing
+  description: >-
+    Drafts a new listing for the signed-in host: title, city, capacity, nightlyPrice and cleaningFee in cents, cancellationPolicy (flexible, moderate or strict), optionally the country (ISO 3166-1 alpha-2, FR when not given) and the currency (ISO 4217, EUR when not given). A draft is not bookable: describe it, set its terms and prices, then publish_listing on the person's approval. Answers the listing as the host reads it.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false
