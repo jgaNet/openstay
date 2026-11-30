@@ -1,4 +1,4 @@
-import { canBeSeenBy } from './ListingVisibility';
+import { canBeSeenBy, readsItsPointExactly } from './ListingVisibility';
 import { ListingStatus } from './ListingStatus';
 
 describe('canBeSeenBy', () => {
@@ -13,5 +13,14 @@ describe('canBeSeenBy', () => {
       expect(canBeSeenBy({ status, hostId: 'host' }, 'someone', false)).toBe(false);
       expect(canBeSeenBy({ status, hostId: 'host' }, undefined, false)).toBe(false);
     }
+  });
+});
+
+describe('readsItsPointExactly (ADR 110)', () => {
+  it('gives the exact point to its host and to the members of its organisation, and to nobody else', () => {
+    expect(readsItsPointExactly({ hostId: 'host' }, 'host', false)).toBe(true);
+    expect(readsItsPointExactly({ hostId: 'host' }, 'member', true)).toBe(true);
+    expect(readsItsPointExactly({ hostId: 'host' }, 'someone', false)).toBe(false);
+    expect(readsItsPointExactly({ hostId: 'host' }, undefined, false)).toBe(false);
   });
 });

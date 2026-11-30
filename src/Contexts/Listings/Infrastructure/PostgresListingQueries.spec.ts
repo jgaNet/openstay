@@ -9,6 +9,7 @@ import { Listing } from '@Contexts/Listings/Domain/Listing/Listing';
 import { ListingDescription } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { HouseRules } from '@Contexts/Listings/Domain/Listing/HouseRules';
 import { Location } from '@Contexts/Listings/Domain/Listing/Location';
+import { publicLocation } from '@Contexts/Listings/Domain/Listing/LocationAsRead';
 import { ListingArea, ListingFilters } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
 import { PostgresListingQueries } from './PostgresListingQueries';
 import { PostgresListings } from './PostgresListings';
@@ -285,13 +286,47 @@ describe('PostgresListingQueries.findPublished by an area', () => {
     expect(found.map(each => each.id)).toEqual([lisbon]);
   });
 
-  it("answers the listing's place as its read model, and null for a listing not yet placed", async () => {
+  it("answers the listing's place as anyone reads it, exactly to its host, and null for a listing not yet placed", async () => {
     const host = Id.generate();
-    const placed = await save(host, { location: { latitude: 38.75, longitude: -9.15 } });
+    const point = { latitude: 38.75, longitude: -9.15 };
+    const placed = await save(host, { location: point });
     const unplaced = await save(host, {});
 
-    expect((await queries.findView(placed))?.location).toEqual({ latitude: 38.75, longitude: -9.15 });
+    const moved = publicLocation(placed, point, false);
+    expect(moved.withinMetres).toBe(100);
+    expect((await queries.findView(placed))?.location).toEqual(moved);
+    expect((await queries.findView(placed, null, 'anyone'))?.location).toEqual(moved);
+    expect((await queries.findView(placed, null, 'host'))?.location).toEqual({ ...point, withinMetres: 0 });
+    expect(
+      (await queries.findByHostOrOrganisations(host.value, [])).find(each => each.id === placed)?.location,
+    ).toEqual({ ...point, withinMetres: 0 });
     expect((await queries.findView(unplaced))?.location).toBeNull();
+  });
+
+  it('answers a search the moved point, and matches its area against the point its host set (ADR 110)', async () => {
+    const host = Id.generate();
+    const point = { latitude: 38.75, longitude: -9.15 };
+    const placed = await save(host, { location: point });
+    const tight = { south: 38.75, west: -9.15, north: 38.75, east: -9.15 };
+
+    const found = await queries.findPublished({ city: null, area: tight }, 1, NO_FILTERS);
+    expect(found.map(each => each.id)).toEqual([placed]);
+    expect(found[0].location).toEqual(publicLocation(placed, point, false));
+  });
+
+  it('answers a unit of a room type exactly to anyone, and a unit detached from its type moved again (ADR 110)', async () => {
+    const host = Id.generate();
+    const point = { latitude: 41.15, longitude: -8.61 };
+    const unitId = await save(host, { location: point });
+    const unit = (await listings.findById(unitId)) as Listing;
+    unit.unlist();
+    await listings.save(unit);
+    expect((await queries.findView(unitId))?.location).toEqual({ ...point, withinMetres: 0 });
+
+    const detached = (await listings.findById(unitId)) as Listing;
+    detached.relist();
+    await listings.save(detached);
+    expect((await queries.findView(unitId))?.location).toEqual(publicLocation(unitId, point, false));
   });
 });
 

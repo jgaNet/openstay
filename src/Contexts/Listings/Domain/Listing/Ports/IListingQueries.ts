@@ -38,20 +38,31 @@ export interface ListingPlace {
   area: ListingArea | null;
 }
 
-/** The listings as read models, for the screens and for other contexts that ask. Never an aggregate. */
+/**
+ * Who a listing's point is answered to (ADR 110): `anyone` reads a home's point moved by at most a hundred metres and a unit's exactly;
+ * its `host` (or a member of its organisation) reads it exactly.
+ */
+export type LocationReader = 'anyone' | 'host';
+
+/**
+ * The listings as read models, for the screens and for other contexts that ask. Never an aggregate. Each answers a listing's point as
+ * anyone reads it (ADR 110), unless it says otherwise; an area is always matched against the point its host set.
+ */
 export interface IListingQueries {
   /**
    * The listing with this id, in whatever state it is, or null when there is none. Its title and description are in the
-   * language the reader's `Accept-Language` matches best, the default when none does (or none is given).
+   * language the reader's `Accept-Language` matches best, the default when none does (or none is given). Its point is answered to
+   * `reader`, `anyone` when none is given.
    */
-  findView(id: string, acceptLanguage?: string | null): Promise<ListingView | null>;
+  findView(id: string, acceptLanguage?: string | null, reader?: LocationReader): Promise<ListingView | null>;
   /** Every language the listing has text in, the default included, in alphabetical order of tags; none when there is no listing. */
   findTranslations(listingId: string): Promise<ListingTranslationView[]>;
   /** The host's listings in every state, the most recently created first. */
   findByHost(hostId: string): Promise<ListingView[]>;
   /**
    * The host's listings and the listings of the organisations given, each once, in every state, the most recently created
-   * first: what an account reads of its own, and of the organisations it is a member of.
+   * first: what an account reads of its own, and of the organisations it is a member of; their points exactly, as their host reads them
+   * (ADR 110).
    */
   findByHostOrOrganisations(hostId: string, organisationIds: string[]): Promise<ListingView[]>;
   /**

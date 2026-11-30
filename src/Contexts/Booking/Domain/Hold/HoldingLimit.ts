@@ -7,13 +7,13 @@ import { Hold } from './Hold';
 import { TooManyHolds } from './HoldExceptions';
 import { IHoldRepository } from '@Contexts/Booking/Domain/Hold/Ports/IHoldRepository';
 
-/** A traveller holds at most this many stays at a time. */
+/** A traveller holds at most this many stays at a time: a hold on its own is one, a group of holds is one (the group-holds storm). */
 export const MAX_RUNNING_HOLDS = 3;
 
 /**
- * The limit on a traveller's holds, a rule about the collection: a new hold is placed only while the traveller has fewer
- * than three still running. It is checked, then written: two holds placed at the same instant may both pass, a window
- * accepted when the feature was decided (ADR 23).
+ * The limit on a traveller's holds, a rule about the collection: a new hold, or a new group of holds, is placed only while the
+ * traveller holds fewer than three stays still running, a group counted as one stay. It is checked, then written: two holds placed
+ * at the same instant may both pass, a window accepted when the feature was decided (ADR 23).
  */
 export class HoldingLimit {
   constructor(private readonly holds: IHoldRepository) {}
@@ -29,8 +29,15 @@ export class HoldingLimit {
     const hold = Hold.place(args);
     if (hold.isFailure()) return hold;
 
-    const running = await this.holds.countRunningByTraveller(args.traveller.value, args.at);
-    if (running >= MAX_RUNNING_HOLDS) return Result.fail(new TooManyHolds(MAX_RUNNING_HOLDS));
+    const admitted = await this.admitsAnotherStay(args.traveller, args.at);
+    if (admitted.isFailure()) return admitted;
     return hold;
+  }
+
+  /** Whether the traveller may hold one more stay at `at`: refused with TooManyHolds once three stays still run. */
+  async admitsAnotherStay(traveller: Id, at: Date): Promise<IResult<undefined>> {
+    const running = await this.holds.countRunningStaysByTraveller(traveller.value, at);
+    if (running >= MAX_RUNNING_HOLDS) return Result.fail(new TooManyHolds(MAX_RUNNING_HOLDS));
+    return Result.ok();
   }
 }

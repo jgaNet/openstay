@@ -37,6 +37,8 @@ import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application
 import { ExpireBookingRequestsCommandHandler } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandHandler';
 import { HoldNightsCommandEvent } from '@Contexts/Booking/Application/Commands/HoldNights/HoldNightsCommandEvent';
 import { HoldNightsCommandHandler } from '@Contexts/Booking/Application/Commands/HoldNights/HoldNightsCommandHandler';
+import { HoldNightsTogetherCommandEvent } from '@Contexts/Booking/Application/Commands/HoldNightsTogether/HoldNightsTogetherCommandEvent';
+import { HoldNightsTogetherCommandHandler } from '@Contexts/Booking/Application/Commands/HoldNightsTogether/HoldNightsTogetherCommandHandler';
 import { ReleaseHoldCommandEvent } from '@Contexts/Booking/Application/Commands/ReleaseHold/ReleaseHoldCommandEvent';
 import { ReleaseHoldCommandHandler } from '@Contexts/Booking/Application/Commands/ReleaseHold/ReleaseHoldCommandHandler';
 import { GetMyHoldsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyHolds/GetMyHoldsQueryHandler';
@@ -280,6 +282,20 @@ export function bookingWiring(
         event: HoldNightsCommandEvent,
         handlers: [
           new HoldNightsCommandHandler(listingTerms, travellers, calendars, holds, holdTtlSeconds, suspended, clock),
+        ],
+      },
+      {
+        event: HoldNightsTogetherCommandEvent,
+        handlers: [
+          new HoldNightsTogetherCommandHandler(
+            listingTerms,
+            travellers,
+            calendars,
+            holds,
+            holdTtlSeconds,
+            suspended,
+            clock,
+          ),
         ],
       },
       {

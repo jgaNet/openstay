@@ -143,10 +143,14 @@ export const HouseRulesSchema = {
 } as const;
 
 /** Where the listing is on the map, in degrees: `null` until its host places it. */
+/**
+ * A listing's point as its reader is answered it (ADR 110): a home moved from the point its host set by at most `withinMetres` (100),
+ * a unit of a room type, and any point read by its host, exactly (`withinMetres` 0).
+ */
 const LocationSchema = {
   type: ['object', 'null'],
-  required: ['latitude', 'longitude'],
-  properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
+  required: ['latitude', 'longitude', 'withinMetres'],
+  properties: { latitude: { type: 'number' }, longitude: { type: 'number' }, withinMetres: { type: 'integer' } },
 } as const;
 
 /** The shape only: both are whole numbers of days, which is the domain's to refuse when out of its range. */

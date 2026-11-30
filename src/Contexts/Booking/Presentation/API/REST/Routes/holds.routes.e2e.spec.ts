@@ -220,3 +220,135 @@ describe('A hold past its time', () => {
     expect((await quote(other, id)).status).toBe('SUCCESS');
   });
 });
+
+describe('Holds together: POST /holds/together (the group-holds storm)', () => {
+  let app: FastifyApplication;
+  beforeAll(async () => {
+    app = await createApplication();
+    await app.start(0);
+  });
+  afterAll(() => app.stop());
+  const { request, command, account, listing, hold, quote, book, mine, calendar } = client(() => app);
+
+  type Together = { groupId: string; holdIds: string[] };
+  const together = (
+    token: string,
+    stays: { listingId: string; guests: number }[],
+    checkIn = '2027-03-02',
+    checkOut = '2027-03-05',
+  ) => command('POST', '/holds/together', { checkIn, checkOut, stays }, token);
+  const rooms = async (host: string, count: number) => {
+    const ids: string[] = [];
+    for (let index = 0; index < count; index++) ids.push(await listing(host));
+    return ids;
+  };
+  const free = async (id: string) => (await calendar(id, '2027-03-02', '2027-03-05')).every(n => n.available);
+
+  it('holds ten rooms in one decision, as one group with one end, each hold answered in the order of the stays', async () => {
+    const host = await account('host-together-1@example.com', ['host']);
+    const holder = await account('traveller-together-1@example.com', ['traveller']);
+    const ids = await rooms(host, 10);
+
+    const held = await together(
+      holder,
+      ids.map(listingId => ({ listingId, guests: 2 })),
+    );
+    expect(held.status).toBe('SUCCESS');
+    const { groupId, holdIds } = held.result as unknown as Together;
+    expect(typeof groupId).toBe('string');
+    expect(holdIds).toHaveLength(10);
+
+    const { body } = await mine(holder);
+    expect(body).toHaveLength(10);
+    const byId = new Map(body.map(each => [each.id as string, each]));
+    expect(holdIds.map(id => byId.get(id)?.listingId)).toEqual(ids);
+    expect(new Set(body.map(each => each.groupId))).toEqual(new Set([groupId]));
+    expect(new Set(body.map(each => each.expiresAt)).size).toBe(1);
+    for (const id of ids) expect(await free(id)).toBe(false);
+  });
+
+  it('holds all or none: the first refusal by its name refuses the group, and nothing is held', async () => {
+    const host = await account('host-together-2@example.com', ['host']);
+    const holder = await account('traveller-together-2@example.com', ['traveller']);
+    const [first, second, third] = await rooms(host, 3);
+
+    const refused = await together(holder, [
+      { listingId: first, guests: 2 },
+      { listingId: second, guests: 3 },
+      { listingId: third, guests: 2 },
+    ]);
+    expect(refused).toMatchObject({ status: 'ERROR', error: 'TooManyGuests' });
+    expect((await mine(holder)).body).toEqual([]);
+    for (const id of [first, second, third]) expect(await free(id)).toBe(true);
+
+    const repeated = await together(holder, [
+      { listingId: first, guests: 2 },
+      { listingId: first, guests: 2 },
+    ]);
+    expect(repeated.error).toBe('HoldGroupRepeatsListing');
+    expect((await together(holder, [])).error).toBe('HoldGroupSizeOutOfRange');
+
+    expect(
+      (await request('POST', '/holds/together', { checkIn: '2027-03-02', checkOut: '2027-03-05' }, holder)).status,
+    ).toBe(400);
+    expect(
+      (
+        await request('POST', '/holds/together', {
+          checkIn: '2027-03-02',
+          checkOut: '2027-03-05',
+          stays: [{ listingId: first, guests: 2 }],
+        })
+      ).status,
+    ).toBe(401);
+  });
+
+  it('counts the group as one stay: a group and two holds are three, and the fourth stay is refused', async () => {
+    const host = await account('host-together-3@example.com', ['host']);
+    const holder = await account('traveller-together-3@example.com', ['traveller']);
+    const [first, second, third] = await rooms(host, 3);
+
+    expect(
+      (
+        await together(holder, [
+          { listingId: first, guests: 2 },
+          { listingId: second, guests: 2 },
+        ])
+      ).status,
+    ).toBe('SUCCESS');
+    expect((await hold(holder, third, '2027-04-01', '2027-04-02')).status).toBe('SUCCESS');
+    expect((await hold(holder, third, '2027-04-03', '2027-04-04')).status).toBe('SUCCESS');
+    expect((await mine(holder)).body).toHaveLength(4);
+
+    expect((await hold(holder, third, '2027-04-05', '2027-04-06')).error).toBe('TooManyHolds');
+    expect((await together(holder, [{ listingId: third, guests: 2 }], '2027-05-02', '2027-05-05')).error).toBe(
+      'TooManyHolds',
+    );
+    expect((await mine(holder)).body.filter(each => each.groupId === null)).toHaveLength(2);
+  });
+
+  it('releases every hold of the group when one is released, and keeps the one a booking used', async () => {
+    const host = await account('host-together-4@example.com', ['host']);
+    const holder = await account('traveller-together-4@example.com', ['traveller']);
+    const [booked, second, third] = await rooms(host, 3);
+    const { holdIds } = (
+      await together(holder, [
+        { listingId: booked, guests: 2 },
+        { listingId: second, guests: 2 },
+        { listingId: third, guests: 2 },
+      ])
+    ).result as unknown as Together;
+
+    // The first room is booked: its booking uses its own hold, and the others still run.
+    const own = await quote(holder, booked);
+    expect((await book(holder, own.result!.id)).status).toBe('SUCCESS');
+    expect((await mine(holder)).body.map(each => each.id)).toEqual(expect.arrayContaining([holdIds[1], holdIds[2]]));
+    expect((await mine(holder)).body).toHaveLength(2);
+
+    expect((await command('POST', `/holds/${holdIds[1]}/release`, undefined, holder)).status).toBe('SUCCESS');
+    expect((await mine(holder)).body).toEqual([]);
+    expect(await free(second)).toBe(true);
+    expect(await free(third)).toBe(true);
+    expect(await free(booked)).toBe(false);
+    expect((await command('POST', `/holds/${holdIds[2]}/release`, undefined, holder)).error).toBe('HoldNotRunning');
+  });
+});

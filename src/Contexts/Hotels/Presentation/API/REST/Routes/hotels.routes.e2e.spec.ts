@@ -166,7 +166,7 @@ const occupancy = (token: string, h: { establishmentId: string; roomTypeId: stri
 /** Places the establishment on the map through its route, as `token`: the operation it settled as. */
 const locate = (token: string, establishmentId: string, latitude: unknown, longitude: unknown) =>
   command('PUT', `/establishments/${establishmentId}/location`, { latitude, longitude }, token);
-/** Where a unit listing is on the map, as Listings answers it. */
+/** Where a unit listing is on the map, as Listings answers it to anyone: exactly, within 0 metres (ADR 110). */
 const placeOf = async (listingId: string) =>
   (await read<{ location: unknown }>(`/listings/${listingId}`)).body.location;
 /** A box of the map no other case places anything in: a random centre, a tenth of a degree around it. */
@@ -503,11 +503,11 @@ describe('Hotels → Listings: the place of an establishment', () => {
 
     const porto = { latitude: 41.1496, longitude: -8.611 };
     expect((await locate(owner.token, h.establishmentId, porto.latitude, porto.longitude)).status).toBe('SUCCESS');
-    for (const unitId of h.unitIds) expect(await placeOf(unitId)).toEqual(porto);
+    for (const unitId of h.unitIds) expect(await placeOf(unitId)).toEqual({ ...porto, withinMetres: 0 });
 
     // A unit added and a listing attached after the hotel was placed are placed with it.
     const [later] = await addUnits(owner.token, h.establishmentId, h.roomTypeId, 1);
-    expect(await placeOf(later)).toEqual(porto);
+    expect(await placeOf(later)).toEqual({ ...porto, withinMetres: 0 });
     const flat = await listing(owner.token, where, owner.organisationId);
     expect(await placeOf(flat)).toBeNull();
     const attached = await command(
@@ -517,12 +517,14 @@ describe('Hotels → Listings: the place of an establishment', () => {
       owner.token,
     );
     expect(attached).toMatchObject({ status: 'SUCCESS', result: { unitId: flat } });
-    expect(await placeOf(flat)).toEqual(porto);
+    expect(await placeOf(flat)).toEqual({ ...porto, withinMetres: 0 });
 
     // Moved: every unit of it moves, the later ones too.
     const moved = { latitude: 41.16, longitude: -8.63 };
     expect((await locate(owner.token, h.establishmentId, moved.latitude, moved.longitude)).status).toBe('SUCCESS');
-    for (const unitId of [...h.unitIds, later, flat]) expect(await placeOf(unitId)).toEqual(moved);
+    for (const unitId of [...h.unitIds, later, flat]) {
+      expect(await placeOf(unitId)).toEqual({ ...moved, withinMetres: 0 });
+    }
   });
 });
 

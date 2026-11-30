@@ -1,4 +1,5 @@
 import { CountryCode } from '@Contexts/Listings/Domain/Listing/Country';
+import { LocationView } from '@Contexts/Listings/Domain/Listing/LocationAsRead';
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { SuspendedBy } from '@Contexts/Listings/Domain/Listing/SuspendedBy';
@@ -37,8 +38,12 @@ export interface ListingView {
   /** The amenities the listing offers, in the order of the fixed list of amenities; none until declared. */
   amenities: string[];
   houseRules: HouseRulesView;
-  /** Where the listing is on the map, in degrees; `null` until its host places it. */
-  location: { latitude: number; longitude: number } | null;
+  /**
+   * Where the listing is on the map, in degrees, as its reader is answered it (ADR 110): a home moved from the point its host set by
+   * at most `withinMetres` (100), a unit of a room type exactly (`withinMetres` 0); exactly to its host's own reads. `null` until its
+   * host places it.
+   */
+  location: LocationView | null;
   /** The fewest days of notice a stay needs and how many days ahead it may start; 0 and 365 until its host sets them. */
   bookingWindow: { minNoticeDays: number; maxAdvanceDays: number };
   /** The weekdays a stay may start on and may end on, each in the order of the week; every day until its host sets them. */

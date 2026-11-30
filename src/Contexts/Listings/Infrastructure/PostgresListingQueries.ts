@@ -2,7 +2,12 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 
 import { AMENITIES, AmenityName } from '@SharedKernel/Domain/Amenities';
 
-import { IListingQueries, ListingFilters, ListingPlace } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
+import {
+  IListingQueries,
+  ListingFilters,
+  ListingPlace,
+  LocationReader,
+} from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
 import {
   ListingPhotoView,
   ListingTranslationView,
@@ -14,6 +19,7 @@ import {
 } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 import { CountryCode } from '@Contexts/Listings/Domain/Listing/Country';
 import { chooseLanguage } from '@Contexts/Listings/Domain/Listing/Language';
+import { exactLocation, LocationView, publicLocation } from '@Contexts/Listings/Domain/Listing/LocationAsRead';
 import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { SuspendedBy } from '@Contexts/Listings/Domain/Listing/SuspendedBy';
@@ -55,6 +61,7 @@ type Row = {
   verification_requested_at: string | null;
   verification_refusal_reason: string | null;
   verification_refused_at: string | null;
+  unlisted: number;
 };
 
 type TranslationRow = { listing_id: string; language: string; title: string; description: string };
@@ -67,18 +74,27 @@ type PhotoRow = { listing_id: string; id: string; url: string; type: string; siz
 export class PostgresListingQueries implements IListingQueries {
   constructor(private readonly database: PostgresDatabase) {}
 
-  async findView(id: string, acceptLanguage: string | null = null): Promise<ListingView | null> {
+  async findView(
+    id: string,
+    acceptLanguage: string | null = null,
+    reader: LocationReader = 'anyone',
+  ): Promise<ListingView | null> {
     const row = await this.database.get<Row>('SELECT * FROM listings WHERE id = ?', id);
     if (!row) return null;
-    const [view] = await this.toViews([row], acceptLanguage);
+    const [view] = await this.toViews([row], acceptLanguage, reader);
     return view;
   }
 
   /**
    * The listings as read models, each with its title and description in the language the reader is given, and its photos in the host's
-   * order, the cover first (feature listing-photos); one query for the translations and one for the photos.
+   * order, the cover first (feature listing-photos); one query for the translations and one for the photos. Each point is answered to
+   * the reader given, `anyone` unless the read is the host's own (ADR 110).
    */
-  private async toViews(rows: Row[], acceptLanguage: string | null): Promise<ListingView[]> {
+  private async toViews(
+    rows: Row[],
+    acceptLanguage: string | null,
+    reader: LocationReader = 'anyone',
+  ): Promise<ListingView[]> {
     if (rows.length === 0) return [];
     const ids = JSON.stringify(rows.map(row => row.id));
     const translations = await this.database.all<TranslationRow>(
@@ -95,6 +111,7 @@ export class PostgresListingQueries implements IListingQueries {
         translations.filter(each => each.listing_id === row.id),
         photos.filter(each => each.listing_id === row.id),
         acceptLanguage,
+        reader,
       ),
     );
   }
@@ -199,7 +216,7 @@ export class PostgresListingQueries implements IListingQueries {
       hostId,
       JSON.stringify(organisationIds),
     );
-    return this.toViews(rows, null);
+    return this.toViews(rows, null, 'host');
   }
 
   async findPublished(
@@ -215,6 +232,7 @@ export class PostgresListingQueries implements IListingQueries {
     // A currency asked keeps only the listings priced in it; a highest price is in the search's currency, the euro when
     // none is asked, and keeps only the listings priced in that currency: two currencies are never compared (ADR 86).
     // A listing kept out of the search on its own, a unit of a room type, is never found here: its type is searched (ADR 109).
+    // The area is matched against the point the host set, and each point is answered as anyone reads it (ADR 110).
     const params: (number | string)[] = [guests];
     const currency = filters.currency ?? (filters.maxNightlyPrice === null ? null : 'EUR');
     const currencyClause = currency === null ? '' : 'AND currency = ?';
@@ -242,6 +260,7 @@ function toView(
   translations: TranslationRow[],
   photos: PhotoRow[],
   acceptLanguage: string | null,
+  reader: LocationReader,
 ): ListingView {
   const language = chooseLanguage(
     acceptLanguage,
@@ -280,8 +299,7 @@ function toView(
       checkInFrom: row.check_in_from,
       checkOutBefore: row.check_out_before,
     },
-    location:
-      row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
+    location: locationOf(row, reader),
     bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
     arrivalDays: {
       checkInDays: JSON.parse(row.check_in_days_json) as string[],
@@ -293,6 +311,13 @@ function toView(
     registrationNumber: row.registration_number,
     photos: photos.map(toPhotoView),
   };
+}
+
+/** The point as `reader` is answered it (ADR 110): exactly to its host and of a unit of a room type, moved for anyone else. */
+function locationOf(row: Row, reader: LocationReader): LocationView | null {
+  if (row.latitude === null || row.longitude === null) return null;
+  const point = { latitude: row.latitude, longitude: row.longitude };
+  return reader === 'host' ? exactLocation(point) : publicLocation(row.id, point, row.unlisted === 1);
 }
 
 function toPhotoView({ id, url, type, size, added_at }: PhotoRow): ListingPhotoView {

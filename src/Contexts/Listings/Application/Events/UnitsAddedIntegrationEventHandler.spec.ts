@@ -205,8 +205,8 @@ describe('the reactions that place a unit at its establishment’s point (Hotels
     const first = context();
     expect((await locate.execute(located(['unit-1', 'unit-2', 'unit-3', 'gone']), first.ctx)).isSuccess()).toBe(true);
     expect(names(first.published)).toEqual(['ListingLocatedEvent', 'ListingLocatedEvent']);
-    expect((await queries.findView('unit-1'))?.location).toEqual(PORTO);
-    expect((await queries.findView('unit-2'))?.location).toEqual(PORTO);
+    expect((await queries.findView('unit-1'))?.location).toEqual({ ...PORTO, withinMetres: 0 });
+    expect((await queries.findView('unit-2'))?.location).toEqual({ ...PORTO, withinMetres: 0 });
     expect((await queries.findView('unit-3'))?.location).toBeNull();
 
     const twice = context();
@@ -216,14 +216,18 @@ describe('the reactions that place a unit at its establishment’s point (Hotels
     const moved = context();
     await locate.execute(located(['unit-1'], { latitude: 41.15, longitude: -8.62 }), moved.ctx);
     expect(names(moved.published)).toEqual(['ListingLocatedEvent']);
-    expect((await queries.findView('unit-1'))?.location).toEqual({ latitude: 41.15, longitude: -8.62 });
+    expect((await queries.findView('unit-1'))?.location).toEqual({
+      latitude: 41.15,
+      longitude: -8.62,
+      withinMetres: 0,
+    });
   });
 
   it('places the units UnitsAdded drafts when it carries the point, and none when it carries none, once', async () => {
     const first = context();
     await handler().execute(added({ unitIds: ['unit-1'], location: PORTO }), first.ctx);
     expect(names(first.published)).toContain('ListingLocatedEvent');
-    expect((await queries.findView('unit-1'))?.location).toEqual(PORTO);
+    expect((await queries.findView('unit-1'))?.location).toEqual({ ...PORTO, withinMetres: 0 });
 
     const twice = context();
     expect((await handler().execute(added({ unitIds: ['unit-1'], location: PORTO }), twice.ctx)).isSuccess()).toBe(
@@ -252,7 +256,7 @@ describe('the reactions that place a unit at its establishment’s point (Hotels
     const first = context();
     await attach.execute(attached('flat-1'), first.ctx);
     expect(names(first.published).sort()).toEqual(['ListingLocatedEvent', 'ListingUnlistedEvent']);
-    expect((await queries.findView('flat-1'))?.location).toEqual(PORTO);
+    expect((await queries.findView('flat-1'))?.location).toEqual({ ...PORTO, withinMetres: 0 });
     const twice = context();
     await attach.execute(attached('flat-1'), twice.ctx);
     expect(twice.published).toEqual([]);
