@@ -1,0 +1,100 @@
+# The photos of a listing, as the session of 30 November 2026 decided it: a host adds them first through their
+# assistant (an MCP tool, from an address the assistant gives, or small bytes it can carry) and, when that is not
+# possible, through the site; they are kept in a bucket of Google Cloud Storage in Europe and read by anyone under a
+# stable public address; twenty at most, ten megabytes each, JPEG, PNG or WebP read from their bytes.
+schemaVersion: 1
+feature: listing-photos
+intent: >-
+  A host adds photos to a listing, orders them (the first is the cover) and removes them; the photos are kept in an
+  object store outside OpenStay and every reader — the site, the search, the assistants — gets a stable public
+  address for each. The assistant adds a photo from an address it gives (or from bytes small enough to carry); the
+  site sends the bytes itself when no assistant is at hand. A refusal is named: too many photos, a file that is not a
+  JPEG, a PNG or a WebP, a file too large, an address OpenStay may not fetch.
+done: false
+hotSpots:
+- question: Where are the photos kept?
+  decision: >-
+    In a bucket of Google Cloud Storage in Europe (europe-west9 or europe-west1), paid by the gigabyte — cents a
+    month at launch — rather than in the free tier, which is offered in the United States only; the data of French
+    homes stays in the European Union. The bucket is an outside system behind a port of Listings named for what it
+    does (keep and remove a photo's bytes, and say its public address); nothing in the domain knows Google.
+- question: How does the adapter talk to the bucket?
+  decision: >-
+    Over the bucket's JSON API with plain HTTPS and a service-account token signed with jose, a library the binding
+    already allows adapters, so that no library is added and the architecture is unchanged; the bucket's name and the
+    service account come from the composition root's configuration, never from the tree. Should that prove brittle,
+    adding the official client is an architecture decision of its own.
+- question: Which way do the photos come in?
+  decision: >-
+    The assistant first, the site as the fallback. Through an assistant, AddListingPhotoFromUrl takes the public https
+    address of an image the assistant gives; OpenStay fetches it with guards — https only, a public host (never a
+    private or local address), a short deadline, ten megabytes at most, the type read from the first bytes — through a
+    port named for what it decides (what an address holds), and refuses by name an address it may not fetch
+    (PhotoUrlNotAllowed) or cannot reach (PhotoUnreachable). AddListingPhoto takes the bytes themselves: the site's
+    way, and the assistant's for an image small enough to carry. Both end in the same behaviour of the listing.
+- question: What is a photo, and how many?
+  decision: >-
+    A JPEG, a PNG or a WebP read from its first bytes (a HEIC is refused by name, UnsupportedPhotoType; converting it
+    would need an image library, decided later), 1 byte to 10 megabytes (InvalidPhotoSize), twenty per listing at most
+    (TooManyPhotos). The order is the host's; the first photo is the cover. No resizing yet: the address serves the
+    bytes as sent.
+- question: How is a photo read?
+  decision: >-
+    Under a stable public address the bucket serves (an unguessable id in its name, no public listing of the bucket),
+    carried by the listing's read model (`photos`, in order, the cover first) and so by the search results, the
+    listing's page, the cards and the assistants' tools, unchanged. Removing a photo removes the object.
+- question: When is the object removed from the bucket?
+  decision: >-
+    After the fact is durable: the listing records ListingPhotoRemoved and a reaction of Listings removes the object
+    (at-least-once, as every reaction); an object already gone is no failure. A photo the host replaces or a listing
+    archived keeps nothing special: only an explicit removal removes; what becomes of the photos of an archived
+    listing or a closed account is a later storm.
+- question: And when no bucket is configured?
+  decision: >-
+    Adding a photo is refused by name (PhotosNotConfigured), as a payment is refused when no provider is configured:
+    a server that lacks an outside system refuses, it never answers 5xx. Reading, ordering and removing need no bucket
+    beyond the removal's reaction, which waits.
+- question: Who may, and from where?
+  decision: >-
+    The listing's host or a manager of its organisation, which Listings knows itself, as for every change of a
+    listing. The three commands are exposed to assistants (add from an address, order, remove) at L2 with the scope
+    accommodation:write, for a signed-in host: usable from the remote transport once phase 2 (ADR 103 to 105) serves
+    it; the local STDIO transport, anonymous, refuses them as it refuses every command of a signed-in account.
+contexts:
+- id: Listings
+  commands:
+  - name: AddListingPhoto
+    actor: a signed-in account
+    route: POST /listings/{id}/photos
+    aggregate: Listing
+    events:
+    - ListingPhotoAdded
+  - name: AddListingPhotoFromUrl
+    actor: a signed-in account
+    route: POST /listings/{id}/photos/from-url
+    aggregate: Listing
+    events:
+    - ListingPhotoAdded
+  - name: ReorderListingPhotos
+    actor: a signed-in account
+    route: PUT /listings/{id}/photos/order
+    aggregate: Listing
+    events:
+    - ListingPhotosReordered
+  - name: RemoveListingPhoto
+    actor: a signed-in account
+    route: POST /listings/{id}/photos/{photo}/remove
+    aggregate: Listing
+    events:
+    - ListingPhotoRemoved
+  queries: []
+  events:
+  - ListingPhotoAdded
+  - ListingPhotosReordered
+  - ListingPhotoRemoved
+  policies:
+  - 'on': ListingPhotoRemoved
+    kind: domain-event
+    publishes: []
+    events: []
+links: []
