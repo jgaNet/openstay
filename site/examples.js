@@ -220,6 +220,80 @@ window.OPENSTAY_EXAMPLES = (() => {
       },
     ],
   };
+  // An example hotel (ADR 109): an establishment, its room types, and their rooms, each an ordinary listing kept out of the
+  // homes' search, answered like any listing for its price and its nights.
+  const HOTELS = [
+    {
+      id: 'ex-hotel-1',
+      name: 'Hôtel des Quais',
+      city: 'Nantes',
+      address: '12 quai de la Fosse, 44000 Nantes',
+      r: 4.7,
+      n: 128,
+      tax: 1.65,
+      d: 'Un hôtel de 1880 sur les quais de la Loire, rénové pierre par pierre. Petit-déjeuner du marché, vélos prêtés, réception de 7 h à 23 h. Le tram est devant la porte.',
+      de: 'An hotel from 1880 on the banks of the Loire, restored stone by stone. Breakfast from the market, bikes lent, reception from 7 am to 11 pm. The tram stops at the door.',
+      trader: { legalName: 'Hôtel des Quais SARL', registrationNumber: '812 345 678 RCS Nantes' },
+      types: [
+        {
+          id: 'double',
+          t: 'Chambre double, vue sur la Loire',
+          te: 'Double room, Loire view',
+          cap: 2,
+          p: 89,
+          units: 6,
+          free: 4,
+          am: ['wifi', 'elevator', 'workspace'],
+          d: 'Un grand lit, une salle de douche, deux fenêtres sur le fleuve. Calme : double vitrage côté quai.',
+          de: 'A double bed, a shower room, two windows on the river. Quiet: double glazing on the quay side.',
+        },
+        {
+          id: 'family',
+          t: 'Chambre familiale',
+          te: 'Family room',
+          cap: 4,
+          p: 139,
+          units: 3,
+          free: 2,
+          am: ['wifi', 'elevator', 'crib'],
+          d: 'Un grand lit et deux lits simples dans une alcôve, une baignoire, un lit bébé sur demande.',
+          de: 'A double bed and two single beds in an alcove, a bathtub, a cot on request.',
+        },
+      ],
+    },
+  ];
+  // Each room of a type is a listing of its own, as the API makes it; the first `free` are free on every night.
+  const UNITS = HOTELS.flatMap(h =>
+    h.types.flatMap(rt =>
+      Array.from({ length: rt.units }, (_, i) => ({
+        id: `${h.id}-${rt.id}-${i + 1}`,
+        t: `${rt.t} — ${h.name}`,
+        te: `${rt.te} — ${h.name}`,
+        c: h.city,
+        city: h.city,
+        s: 'city',
+        r: h.r,
+        n: h.n,
+        p: rt.p,
+        clean: 0,
+        tax: h.tax,
+        cap: rt.cap,
+        tags: [],
+        min: 1,
+        max: 30,
+        mode: 'instant',
+        policy: 'flexible',
+        am: rt.am,
+        rules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
+        d: rt.d,
+        de: rt.de,
+        trader: h.trader,
+        organisationId: 'org-' + h.id,
+        taken: i >= rt.free,
+      })),
+    ),
+  );
+  const anyListing = id => L.find(y => y.id === id) || UNITS.find(y => y.id === id);
   const lang = () => ((document.documentElement.lang || 'fr').startsWith('en') ? 'en' : 'fr');
   const full = x => ({
     id: x.id,
@@ -243,12 +317,12 @@ window.OPENSTAY_EXAMPLES = (() => {
     bookingMode: x.mode,
     amenities: x.am,
     houseRules: x.rules,
-    organisationId: null,
+    organisationId: x.organisationId || null,
     verified: x.r >= 4.8,
     verifiedAt: x.r >= 4.8 ? '2026-06-01T00:00:00.000Z' : null,
     registrationNumber: null,
     rating: { cleanliness: x.r, accuracy: x.r, communication: x.r, overall: x.r, count: x.n },
-    trader: null,
+    trader: x.trader || null,
     cityTouristTax: { childrenUnder: 18 },
   });
   const nightsOf = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
@@ -321,19 +395,20 @@ window.OPENSTAY_EXAMPLES = (() => {
       };
     }
     if ((m = p.match(/^\/listings\/([^/]+)$/))) {
-      const x = L.find(y => y.id === m[1]);
+      const x = anyListing(m[1]);
       return x ? { status: 200, data: full(x) } : { status: 404, data: { message: 'no' } };
     }
     if ((m = p.match(/^\/listings\/([^/]+)\/price$/))) {
-      const x = L.find(y => y.id === m[1]);
+      const x = anyListing(m[1]);
       return x ? price(x, q) : { status: 404, data: { message: 'no' } };
     }
     if ((m = p.match(/^\/listings\/([^/]+)\/calendar$/))) {
+      const unit = UNITS.find(y => y.id === m[1]);
       const out = [];
       const d = new Date(q.get('from'));
       const to = new Date(q.get('to'));
       while (d < to) {
-        out.push({ date: d.toISOString().slice(0, 10), available: true, source: null });
+        out.push({ date: d.toISOString().slice(0, 10), available: !(unit && unit.taken), source: null });
         d.setDate(d.getDate() + 1);
       }
       return { status: 200, data: out };
@@ -357,9 +432,94 @@ window.OPENSTAY_EXAMPLES = (() => {
       const x = L.find(y => 'host-' + y.id === m[1]);
       return x ? { status: 200, data: { overall: x.r, count: x.n } } : { status: 404, data: { message: 'no' } };
     }
+    const typeView = (h, rt) => ({
+      id: rt.id,
+      establishmentId: h.id,
+      establishmentName: h.name,
+      city: h.city,
+      country: 'FR',
+      name: lang() === 'en' ? rt.te : rt.t,
+      description: lang() === 'en' ? rt.de : rt.d,
+      capacity: rt.cap,
+      nightlyPrice: rt.p * 100,
+      currency: 'EUR',
+    });
+    if (p === '/room-types') {
+      const city = (q.get('city') || '').toLowerCase();
+      const guests = Number(q.get('guests') || 1);
+      return {
+        status: 200,
+        data: HOTELS.filter(h => h.city.toLowerCase() === city).flatMap(h =>
+          h.types
+            .filter(rt => rt.cap >= guests)
+            .map(rt => ({ ...typeView(h, rt), freeUnits: rt.free, coverPhotoUrl: null })),
+        ),
+      };
+    }
+    if ((m = p.match(/^\/establishments\/([^/]+)$/))) {
+      const h = HOTELS.find(y => y.id === m[1]);
+      if (!h) return { status: 404, data: { error: 'NotFound' } };
+      return {
+        status: 200,
+        data: {
+          id: h.id,
+          organisationId: 'org-' + h.id,
+          name: h.name,
+          description: lang() === 'en' ? h.de : h.d,
+          address: h.address,
+          receptionHours: { from: '07:00', to: '23:00' },
+          city: h.city,
+          country: 'FR',
+          currency: 'EUR',
+          status: 'published',
+          roomTypes: h.types.map(rt => {
+            const v = typeView(h, rt);
+            return {
+              id: v.id,
+              name: v.name,
+              description: v.description,
+              capacity: v.capacity,
+              nightlyPrice: v.nightlyPrice,
+              currency: 'EUR',
+              units: rt.units,
+            };
+          }),
+        },
+      };
+    }
+    if ((m = p.match(/^\/establishments\/([^/]+)\/room-types\/([^/]+)$/))) {
+      const h = HOTELS.find(y => y.id === m[1]);
+      const rt = h && h.types.find(y => y.id === m[2]);
+      if (!rt) return { status: 404, data: { error: 'NotFound' } };
+      return {
+        status: 200,
+        data: { ...typeView(h, rt), unitIds: Array.from({ length: rt.units }, (_, i) => `${h.id}-${rt.id}-${i + 1}`) },
+      };
+    }
     return { status: 404, data: { message: 'no' } };
   }
   // The home page's list, in its own words.
   const list = () => L.map(x => ({ ...x, t: lang() === 'en' ? x.te : x.t }));
-  return { list, answer };
+  // The home page's room types, in the shape of its cards: a room type is a card that leads to its page.
+  const rooms = () =>
+    HOTELS.flatMap(h =>
+      h.types.map(rt => ({
+        id: h.id + '/' + rt.id,
+        room: true,
+        t: lang() === 'en' ? rt.te : rt.t,
+        hotel: h.name,
+        c: h.city,
+        city: h.city,
+        s: 'city',
+        r: h.r,
+        n: h.n,
+        p: rt.p,
+        clean: 0,
+        tax: h.tax,
+        cap: rt.cap,
+        free: rt.free,
+        tags: ['hotel'],
+      })),
+    );
+  return { list, rooms, answer };
 })();
