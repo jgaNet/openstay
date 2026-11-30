@@ -11,7 +11,8 @@ Statut (novembre 2026) : open source, en développement actif ; le serveur MCP e
 - Frais de paiement : affichés ; répercutés sans marge seulement là où la réglementation et les contrats le permettent (les frais de carte des consommateurs ne sont pas ajoutés dans l'Union européenne).
 - Prix complet avant engagement : nuits, frais de ménage, taxe de séjour, frais de paiement là où ils sont répercutés, part de la plateforme (zéro). Un devis fige ces conditions trente minutes ; la réservation est faite à partir du devis.
 - Disponibilités : une nuit prise, ou bloquée par un calendrier extérieur, est refusée par le nom de la règle ; aucune double réservation.
-- Hôtels : un établissement tenu par un professionnel déclaré propose des types de chambre ; une chambre d'un type se réserve comme un logement, à la même commission nulle. Un séjour peut prendre plusieurs chambres d'un type, retenues ensemble ou pas du tout (trois au plus à la fois). Types de chambre et logements sont cherchés côte à côte.
+- Hôtels : un établissement tenu par un professionnel déclaré propose des types de chambre ; une chambre d'un type se réserve comme un logement, à la même commission nulle. Un séjour peut prendre plusieurs chambres d'un type, retenues ensemble ou pas du tout (dix au plus, comptées comme un seul séjour). Types de chambre et logements sont cherchés côte à côte.
+- Positions : le point d'un logement est donné à 100 mètres près (`withinMetres` : 100) à tous sauf à son hôte ; une chambre d'hôtel est donnée exactement (`withinMetres` : 0). Une zone se cherche par ses bords sud, ouest, nord et est.
 - Paiements : un paiement, un remboursement, un virement à l'hôte ont lieu une fois chacun, quoi que fassent les webhooks du prestataire.
 - Transparence : chaque mois, ce que la plateforme a coûté et reçu (réservations, frais du prestataire, dons, coûts de fonctionnement, coût par réservation).
 - Classement de la recherche : par défaut ou par note.

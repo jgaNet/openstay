@@ -90,9 +90,9 @@
       ${l.location ? `<h3>${T.where}</h3><div class="place-map" id="place-map"></div>` : ''}
       <section id="reviews"></section>
       <section class="auth-card trust" id="trust"></section>`;
-    // The home's area, not its point: the exact address is the host's until a stay is booked.
+    // The home's point as the API answers it: to within a hundred metres for anyone but its host (ADR 110).
     if (l.location && window.OpenStayMap)
-      window.OpenStayMap.place(document.getElementById('place-map'), { id: l.id, ...l.location, exact: false });
+      window.OpenStayMap.place(document.getElementById('place-map'), { ...l.location });
     trust();
     reviews();
     if (F.checkIn.value && F.checkOut.value) price();

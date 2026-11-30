@@ -377,10 +377,10 @@
   const eur0 = n => '€' + Math.round(n).toLocaleString('en-GB');
   // Example listings, marked as such on every card.
   const listings = [...window.OPENSTAY_EXAMPLES.list(), ...window.OPENSTAY_EXAMPLES.rooms()];
-  // A room type takes as many rooms as the party needs, three at most; its total is theirs.
+  // A room type takes as many rooms as the party needs, ten at most; its total is theirs.
   const roomsOf = (l, guests) => (l.room ? Math.ceil(guests / l.cap) : 1);
   const totalOf = (l, nights, guests) => roomsOf(l, guests) * (nights * l.p + l.clean) + nights * guests * l.tax;
-  const fits = (l, guests) => (l.room ? roomsOf(l, guests) <= Math.min(3, l.free) : l.cap >= guests);
+  const fits = (l, guests) => (l.room ? roomsOf(l, guests) <= Math.min(10, l.free) : l.cap >= guests);
   const cards = document.getElementById('cards');
   const sceneWord = { sea: 'by the sea', mount: 'in the mountains', city: 'in town', field: 'in the countryside' };
   const stay = { checkIn: '', checkOut: '' };
@@ -498,7 +498,7 @@
     setStay(q.checkIn, q.checkOut, q.nights);
     setTimeout(() => {
       render(list, q.nights, q.guests);
-      const demoItems = shown => [...cards.children].map((a, i) => ({ id: shown[i].id, latitude: shown[i].lat, longitude: shown[i].lng, exact: !!shown[i].room, label: shown[i].t, href: a.getAttribute('href'), price: eur0(shown[i].p), amount: shown[i].p }));
+      const demoItems = shown => [...cards.children].map((a, i) => ({ id: shown[i].id, latitude: shown[i].lat, longitude: shown[i].lng, label: shown[i].t, href: a.getAttribute('href'), price: eur0(shown[i].p), amount: shown[i].p }));
       showMap(demoItems(list), area => {
         const inside = listings.filter(l => fits(l, q.guests) && (!q.budget || l.p <= q.budget) && l.lat >= +area.south && l.lat <= +area.north && l.lng >= +area.west && l.lng <= +area.east);
         render(inside, q.nights, q.guests);
@@ -545,10 +545,10 @@
       S.call('/room-types?' + new URLSearchParams({ ...place, from: checkIn, to: checkOut, guests: '1' })),
     ]);
     // The room types of the establishments of the city, free on every night, beside the homes: one list.
-    // A party larger than a room takes several rooms of the type, three at most (a traveller holds three stays at once).
+    // A party larger than a room takes several rooms of the type, held together, ten at most.
     const roomsFor = t => Math.ceil(q.guests / t.capacity);
     const types = (rt.status === 200 && Array.isArray(rt.data) ? rt.data : []).filter(
-      t => roomsFor(t) <= Math.min(3, t.freeUnits),
+      t => roomsFor(t) <= Math.min(10, t.freeUnits),
     );
     const where = area ? SEARCH_T.inArea : `${SEARCH_T.whereW} ${q.city}`;
     const span = `${nightsLabel(q.nights)} ${checkIn} → ${checkOut}`;
@@ -582,7 +582,7 @@
         <div class="sub">${S.esc(l.city)}</div>
         <div class="price tabular"><b>${eur0(l.nightlyPrice / 100)}</b> <span class="muted">${SEARCH_T.aNight}</span>${total ? `<span class="total">${eur(total.total / 100)} ${SEARCH_T.forW} ${nightsLabel(total.nights)}, ${SEARCH_T.allIn}</span>` : ''}</div>`;
       a.dataset.price = l.nightlyPrice;
-      if (l.location) mapItems.push({ id: l.id, ...l.location, exact: false, label: S.esc(l.title), href: a.getAttribute('href'), price: eur0(l.nightlyPrice / 100), amount: l.nightlyPrice });
+      if (l.location) mapItems.push({ id: l.id, ...l.location, label: S.esc(l.title), href: a.getAttribute('href'), price: eur0(l.nightlyPrice / 100), amount: l.nightlyPrice });
       cards.appendChild(a);
     });
     types.forEach(t => {
@@ -596,7 +596,7 @@
         <div class="sub">${S.esc(t.establishmentName)} · ${S.esc(t.city)}</div>
         <div class="price tabular"><b>${eur0(t.nightlyPrice / 100)}</b> <span class="muted">${SEARCH_T.roomW}</span><span class="total">${free}</span></div>`;
       a.dataset.price = t.nightlyPrice;
-      if (t.location) mapItems.push({ id: t.id, ...t.location, exact: true, label: `${S.esc(t.name)} · ${S.esc(t.establishmentName)}`, href: a.getAttribute('href'), price: eur0(t.nightlyPrice / 100), amount: t.nightlyPrice });
+      if (t.location) mapItems.push({ id: t.id, ...t.location, label: `${S.esc(t.name)} · ${S.esc(t.establishmentName)}`, href: a.getAttribute('href'), price: eur0(t.nightlyPrice / 100), amount: t.nightlyPrice });
       cards.appendChild(a);
     });
     showMap(mapItems, next => search(q, next));

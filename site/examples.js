@@ -341,7 +341,8 @@ window.OPENSTAY_EXAMPLES = (() => {
     verified: x.r >= 4.8,
     verifiedAt: x.r >= 4.8 ? '2026-06-01T00:00:00.000Z' : null,
     registrationNumber: null,
-    location: x.lat ? { latitude: x.lat, longitude: x.lng } : null,
+    // A hotel's room exactly, a home to within a hundred metres (ADR 110); the examples' points are already approximate.
+    location: x.lat ? { latitude: x.lat, longitude: x.lng, withinMetres: x.organisationId ? 0 : 100 } : null,
     rating: { cleanliness: x.r, accuracy: x.r, communication: x.r, overall: x.r, count: x.n },
     trader: x.trader || null,
     cityTouristTax: { childrenUnder: 18 },

@@ -11,7 +11,8 @@ Status (November 2026): open source, in active development; the MCP server is se
 - Payment fees: shown; passed on with no margin only where regulation and the provider's contracts allow it (consumer card fees are not added in the European Union).
 - Full price before committing: nights, cleaning fee, tourist tax, payment fee where it is passed on, platform share (zero). A quote holds these terms for thirty minutes; the booking is made from the quote.
 - Availability: a night taken, or blocked by an outside calendar, is refused by the rule's name; no double booking.
-- Hotels: an establishment run by a declared professional offers room types; a room of a type is booked like any home, at the same zero commission. One stay can take several rooms of a type, held together or not at all (three at most at a time). Room types and homes are searched side by side.
+- Hotels: an establishment run by a declared professional offers room types; a room of a type is booked like any home, at the same zero commission. One stay can take several rooms of a type, held together or not at all (ten at most, counted as one stay). Room types and homes are searched side by side.
+- Locations: a home's point is answered to within 100 metres (`withinMetres`: 100) to anyone but its host; a hotel's room is answered exactly (`withinMetres`: 0). Search an area with south, west, north and east.
 - Payments: a payment, a refund and a payout to the host each happen once, whatever the provider's webhooks do.
 - Transparency: every month, what the platform cost and received (bookings, provider fees, donations, running costs, cost per booking).
 - Search ranking: default or by rating.

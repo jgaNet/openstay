@@ -1,7 +1,7 @@
 // The maps of the site, on Leaflet and OpenStreetMap's tiles, loaded only when a page shows one. Three uses: a place
-// (a hotel's exact point, or a home's area of about five hundred metres, the exact point being the host's until a stay is
-// booked), the results of a search (each with its link, and "search this area"), and a picker for a host (a click, a
-// dragged marker, or an address found with OpenStreetMap's Nominatim). Its texts follow the page's language.
+// (a hotel's exact point, or a home's to within the hundred metres the API answers it, ADR 110), the results of a
+// search (each with its link, and "search this area"), and a picker for a host (a click, a dragged marker, or an
+// address found with OpenStreetMap's Nominatim). Its texts follow the page's language.
 window.OpenStayMap = (() => {
   const LEAFLET = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/';
   let loading = null;
@@ -23,7 +23,7 @@ window.OpenStayMap = (() => {
   }
   const TEXTS = {
     fr: {
-      approximate: "Zone approximative : l'adresse exacte est donnée une fois le séjour réservé.",
+      approximate: "Position à {m} m près : l'hôte vous donne l'adresse exacte une fois le séjour réservé.",
       searchHere: 'Chercher dans cette zone',
       find: 'Trouver',
       address: 'Une adresse',
@@ -33,7 +33,7 @@ window.OpenStayMap = (() => {
       from: 'dès {price}',
     },
     en: {
-      approximate: 'Approximate area: the exact address is given once the stay is booked.',
+      approximate: 'Placed to within {m} m: the host gives you the exact address once the stay is booked.',
       searchHere: 'Search this area',
       find: 'Find',
       address: 'An address',
@@ -55,38 +55,31 @@ window.OpenStayMap = (() => {
   const fail = el => {
     el.innerHTML = `<p class="muted small map-fail">${T().unavailable}</p>`;
   };
-  // A home's area: a circle whose centre is moved from the exact point, the same way every time for the same listing,
-  // so that the point cannot be read back from the circle.
-  function blur(id, lat, lng) {
-    let h = 0;
-    for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-    const angle = ((h % 360) * Math.PI) / 180;
-    const metres = 150 + (h % 200);
-    return [
-      lat + (metres * Math.cos(angle)) / 111320,
-      lng + (metres * Math.sin(angle)) / (111320 * Math.cos((lat * Math.PI) / 180)),
-    ];
-  }
-  async function place(el, { id, latitude, longitude, exact, label }) {
+  // A place as the API answers it (ADR 110): a home's point is already moved by up to `withinMetres` from the host's,
+  // so the page draws a circle of that radius around it; a hotel's, `withinMetres` 0, is its exact point.
+  async function place(el, { latitude, longitude, withinMetres, label }) {
     try {
       const L = await load();
-      if (exact) {
+      if (!withinMetres) {
         const map = base(L, el, [latitude, longitude], 16);
         const marker = L.marker([latitude, longitude]).addTo(map);
         if (label) marker.bindPopup(label);
       } else {
-        const center = blur(id, latitude, longitude);
-        const map = base(L, el, center, 14);
-        L.circle(center, { radius: 500, color: '#0f766e', fillColor: '#0f766e', fillOpacity: 0.15, weight: 1 }).addTo(
-          map,
-        );
-        el.insertAdjacentHTML('afterend', `<p class="muted small">${T().approximate}</p>`);
+        const map = base(L, el, [latitude, longitude], 16);
+        L.circle([latitude, longitude], {
+          radius: withinMetres,
+          color: '#0f766e',
+          fillColor: '#0f766e',
+          fillOpacity: 0.15,
+          weight: 1,
+        }).addTo(map);
+        el.insertAdjacentHTML('afterend', `<p class="muted small">${T().approximate.replace('{m}', withinMetres)}</p>`);
       }
     } catch {
       fail(el);
     }
   }
-  // Results: items { id, latitude, longitude, exact, label, href, price, amount }; onArea({ south, west, north, east }).
+  // Results: items { id, latitude, longitude, label, href, price, amount }, at the points the API answers; onArea({ south, west, north, east }).
   async function results(el, items, onArea) {
     try {
       const L = await load();
@@ -102,7 +95,7 @@ window.OpenStayMap = (() => {
       // Items at the same point (the room types of one hotel) are one pin, at the lowest price, listing each.
       const groups = new Map();
       for (const i of placed) {
-        const at = i.exact ? [i.latitude, i.longitude] : blur(i.id, i.latitude, i.longitude);
+        const at = [i.latitude, i.longitude];
         const key = at.map(n => n.toFixed(5)).join(',');
         if (!groups.has(key)) groups.set(key, { at, items: [] });
         groups.get(key).items.push(i);

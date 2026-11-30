@@ -16,8 +16,8 @@
   const form = document.getElementById('stay');
   const F = form.elements;
   const plural = (n, word) => `${n} ${n > 1 ? word : word.replace(/s$/, '')}`;
-  // A traveller holds at most three stays at once (Booking's TooManyHolds): a stay of several rooms is at most three.
-  const MAX_ROOMS = 3;
+  // The rooms of a stay are held together, ten at most, and count as one of the traveller's stays (group holds).
+  const MAX_ROOMS = 10;
   let establishment = null;
   let type = null;
   let stay = null; // { allotmentId, holds: [{ unitId, holdId }], quotes: [quote] }
@@ -110,9 +110,8 @@
       </section>`;
     if (place && window.OpenStayMap)
       window.OpenStayMap.place(document.getElementById('place-map'), {
-        id: establishment.id,
         ...place,
-        exact: true,
+        withinMetres: 0,
         label: esc(establishment.name),
       });
     if (F.checkIn.value && F.checkOut.value) price();
@@ -182,10 +181,10 @@
   });
 
   // ---- the rooms, signed in: allotted, held and quoted together, or none -----------------------------------------
+  // Releasing one hold of a group releases every room of it.
   async function release(holds, auth) {
-    await Promise.all(
-      holds.map(h => S.call('/holds/' + encodeURIComponent(h.holdId) + '/release', { method: 'POST', auth })),
-    );
+    if (holds.length)
+      await S.call('/holds/' + encodeURIComponent(holds[0].holdId) + '/release', { method: 'POST', auth });
   }
   async function holdRooms() {
     hide();
@@ -203,16 +202,17 @@
     });
     if (!allotted) return;
     const unitIds = allotted.result.unitIds;
-    const holds = [];
-    for (const unitId of unitIds) {
-      const held = await command('/holds', { body: { listingId: unitId, ...stayBody }, auth });
-      if (!held) {
-        // One room cannot be held: none is, and the rooms already held are free again at once.
-        await release(holds, auth);
-        return;
-      }
-      holds.push({ unitId, holdId: held.result.id });
-    }
+    // Every room held in one decision, all or none, as one of the traveller's stays.
+    const held = await command('/holds/together', {
+      body: {
+        checkIn: stayBody.checkIn,
+        checkOut: stayBody.checkOut,
+        stays: unitIds.map(listingId => ({ listingId, guests: stayBody.guests })),
+      },
+      auth,
+    });
+    if (!held) return;
+    const holds = unitIds.map((unitId, i) => ({ unitId, holdId: held.result.holdIds[i] }));
     const quotes = [];
     for (const h of holds) {
       const made = await command('/quotes', { body: { listingId: h.unitId, ...stayBody }, auth });
