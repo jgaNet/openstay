@@ -52,6 +52,8 @@
     const unit = first && first.status === 200 ? first.data : null;
     const photos = (unit && unit.photos) || [];
     document.title = `${type.name} — ${establishment.name} — OpenStay`;
+    // A hotel's address is public: its exact point, the establishment's, or its first room's when the API has only that.
+    const place = type.location || establishment.location || (unit && unit.location) || null;
     const others = (establishment.roomTypes || []).filter(x => x.id !== type.id);
     const facts = [
       plural(type.capacity, T.guests),
@@ -84,6 +86,7 @@
       <p class="desc">${esc(type.description).replace(/\n/g, '<br>')}</p>
       <ul class="facts-list">${facts.map(f => `<li>${f}</li>`).join('')}</ul>
       <h3>${T.establishment}</h3>
+      ${place ? `<p class="muted">${esc(establishment.address || '')}</p><div class="place-map" id="place-map"></div>` : ''}
       <p class="desc">${esc(establishment.description).replace(/\n/g, '<br>')}</p>
       ${
         others.length
@@ -105,6 +108,13 @@
         </ul>
         <p class="alert notice trust-rule">${T.trust.never}</p>
       </section>`;
+    if (place && window.OpenStayMap)
+      window.OpenStayMap.place(document.getElementById('place-map'), {
+        id: establishment.id,
+        ...place,
+        exact: true,
+        label: esc(establishment.name),
+      });
     if (F.checkIn.value && F.checkOut.value) price();
   }
 

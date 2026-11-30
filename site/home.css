@@ -893,3 +893,51 @@ footer a {
   object-fit: cover;
   display: block;
 }
+
+/* Maps (map.js): a place on a listing's or a room's page, the results of a search, a host's picker. */
+.place-map,
+.results-map,
+.map-box {
+  width: 100%;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--line, #e3e7e6);
+  z-index: 0;
+}
+.place-map {
+  height: 260px;
+  margin: 8px 0;
+}
+.results-map {
+  height: 360px;
+  margin: 0 0 20px;
+}
+.map-box {
+  height: 300px;
+  margin: 8px 0;
+}
+.map-find input {
+  flex: 1;
+  min-width: 0;
+}
+.price-pin span {
+  display: inline-block;
+  transform: translate(-50%, -50%);
+  background: #fff;
+  color: #17201f;
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding: 4px 9px;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  white-space: nowrap;
+}
+.map-search {
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+@media (max-width: 640px) {
+  .results-map {
+    height: 280px;
+  }
+}

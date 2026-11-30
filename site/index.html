@@ -229,6 +229,7 @@
         <a class="link" href="#prix">Pourquoi c'est possible →</a>
       </div>
       <div class="answer" id="answer" role="status" aria-live="polite"><div class="av">OS</div><div id="answer-body"></div></div>
+      <div class="results-map" id="results-map" hidden></div>
       <div class="cards" id="cards"></div>
     </div>
   </section>
@@ -369,6 +370,7 @@
 
 <script src="examples.js"></script>
 <script src="api.js"></script>
+<script src="map.js"></script>
 <script>
   const eur = n => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
   const eur0 = n => Math.round(n).toLocaleString('fr-FR') + ' €';
@@ -418,6 +420,7 @@
     const cat = b.dataset.cat;
     render(listings.filter(l => cat === 'all' || l.s === cat || l.tags.includes(cat)), 3, 2);
     document.getElementById('answer').classList.remove('on');
+    resultsMap.hidden = true;
   }));
 
   // The demo assistant: reads the place, the dates, the guests and the budget from the sentence, and answers
@@ -460,6 +463,13 @@
   }
   // What the answer counts: room types when it found only hotels' rooms, homes otherwise.
   const what = list => list.every(l => l.room) ? (list.length > 1 ? 'types de chambre' : 'type de chambre') : (list.length > 1 ? 'logements' : 'logement');
+  // The results on a map, above the cards; "search this area" searches the rectangle the map shows.
+  const resultsMap = document.getElementById('results-map');
+  function showMap(items, onArea) {
+    if (!window.OpenStayMap || !items.some(i => Number.isFinite(i.latitude))) return void (resultsMap.hidden = true);
+    resultsMap.hidden = false;
+    window.OpenStayMap.results(resultsMap, items, onArea);
+  }
   function answer(text) {
     const q = understand(text);
     if (window.OpenStay && window.OpenStay.api) return search(q);
@@ -479,6 +489,13 @@
     setStay(q.checkIn, q.checkOut, q.nights);
     setTimeout(() => {
       render(list, q.nights, q.guests);
+      const demoItems = shown => [...cards.children].map((a, i) => ({ id: shown[i].id, latitude: shown[i].lat, longitude: shown[i].lng, exact: !!shown[i].room, label: shown[i].t, href: a.getAttribute('href'), price: eur0(shown[i].p), amount: shown[i].p }));
+      showMap(demoItems(list), area => {
+        const inside = listings.filter(l => fits(l, q.guests) && (!q.budget || l.p <= q.budget) && l.lat >= +area.south && l.lat <= +area.north && l.lng >= +area.west && l.lng <= +area.east);
+        render(inside, q.nights, q.guests);
+        document.getElementById('results-title').textContent = `${inside.length} ${what(inside)} dans cette zone, ${span}`;
+        showMap(demoItems(inside), null);
+      });
       document.getElementById('results-title').textContent = list.length ? `${list.length} ${what(list)} ${where}${sep}${span}` : 'Rien ne correspond, pour l\'instant';
       document.getElementById('results-sub').textContent = `Pour ${q.guests} voyageur${q.guests > 1 ? 's' : ''}${q.budget ? ', à moins de ' + eur0(q.budget) + ' la nuit' : ''}${q.pets ? ', animaux acceptés' : ''}. Total ménage et taxe de séjour compris.`;
       if (!list.length) {
@@ -492,7 +509,7 @@
   }
 
   // With an API, the request is a real search (GET /listings), and each card leads to the listing's page with the stay.
-  const SEARCH_T = {"needCity": "Dites-moi dans quelle ville, et je cherche.", "none": "Rien ne correspond, pour l'instant", "noneBody": "Je n'ai rien {where} dans ces conditions. Essayez d'autres dates ou un autre budget.", "found": "{n} logement{s} {where}, {span}", "foundBody": "{n} logement{s} {verb} {where}, {span}, pour {guests} voyageur{gs}{budget}.", "best": "Le mieux noté : <b>{title}</b> ({city}), {rating}. <b>Total : {total}</b> pour {nights}, ménage et taxe de séjour compris, commission 0 €. Ouvrez-le pour figer ce prix par un devis.", "free1": "est libre", "freeN": "sont libres", "sub": "Pour {guests} voyageur{gs}{budget}. Total ménage et taxe de séjour compris, lu à l'instant.", "failed": "La recherche a été refusée : {why}.", "nightsW": "nuit", "aNight": "la nuit", "forW": "pour", "allIn": "tout compris", "under": ", à moins de {b} la nuit", "whereW": "à", "locale": "fr-FR", "hotelW": "Hôtel", "roomsFree1": "1 chambre libre", "roomsFreeN": "{n} chambres libres", "roomW": "la chambre"};
+  const SEARCH_T = {"needCity": "Dites-moi dans quelle ville, et je cherche.", "none": "Rien ne correspond, pour l'instant", "noneBody": "Je n'ai rien {where} dans ces conditions. Essayez d'autres dates ou un autre budget.", "found": "{n} logement{s} {where}, {span}", "foundBody": "{n} logement{s} {verb} {where}, {span}, pour {guests} voyageur{gs}{budget}.", "best": "Le mieux noté : <b>{title}</b> ({city}), {rating}. <b>Total : {total}</b> pour {nights}, ménage et taxe de séjour compris, commission 0 €. Ouvrez-le pour figer ce prix par un devis.", "free1": "est libre", "freeN": "sont libres", "sub": "Pour {guests} voyageur{gs}{budget}. Total ménage et taxe de séjour compris, lu à l'instant.", "failed": "La recherche a été refusée : {why}.", "nightsW": "nuit", "aNight": "la nuit", "forW": "pour", "allIn": "tout compris", "under": ", à moins de {b} la nuit", "whereW": "à", "locale": "fr-FR", "hotelW": "Hôtel", "roomsFree1": "1 chambre libre", "roomsFreeN": "{n} chambres libres", "roomW": "la chambre", "inArea": "dans cette zone"};
   const fill = (str, v) => str.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
   const toDate = d => d.toISOString().slice(0, 10);
   const nightsLabel = n => `${n} ${SEARCH_T.nightsW}${n > 1 ? 's' : ''}`;
@@ -502,20 +519,21 @@
     const end = new Date(start); end.setDate(end.getDate() + q.nights);
     return [toDate(start), toDate(end)];
   }
-  async function search(q) {
+  async function search(q, area) {
     const S = window.OpenStay;
     const box = document.getElementById('answer'); const body = document.getElementById('answer-body');
     box.classList.add('on');
     (document.getElementById('logements') || document.getElementById('homes')).scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (!q.city) { body.innerHTML = `<p>${SEARCH_T.needCity}</p>`; return; }
+    if (!q.city && !area) { body.innerHTML = `<p>${SEARCH_T.needCity}</p>`; return; }
     body.innerHTML = '<span class="thinking"><i></i><i></i><i></i></span>';
     const [checkIn, checkOut] = datesOf(q);
-    const params = new URLSearchParams({ city: q.city, checkIn, checkOut, guests: String(q.guests) });
+    const place = area || { city: q.city };
+    const params = new URLSearchParams({ ...place, checkIn, checkOut, guests: String(q.guests) });
     if (q.budget) params.set('maxPrice', String(q.budget * 100));
     if (q.pets) params.set('pets', 'true');
     const [r, rt] = await Promise.all([
       S.call('/listings?' + params),
-      S.call('/room-types?' + new URLSearchParams({ city: q.city, from: checkIn, to: checkOut, guests: '1' })),
+      S.call('/room-types?' + new URLSearchParams({ ...place, from: checkIn, to: checkOut, guests: '1' })),
     ]);
     // The room types of the establishments of the city, free on every night, beside the homes: one list.
     // A party larger than a room takes several rooms of the type, three at most (a traveller holds three stays at once).
@@ -523,17 +541,19 @@
     const types = (rt.status === 200 && Array.isArray(rt.data) ? rt.data : []).filter(
       t => roomsFor(t) <= Math.min(3, t.freeUnits),
     );
-    const where = `${SEARCH_T.whereW} ${q.city}`;
+    const where = area ? SEARCH_T.inArea : `${SEARCH_T.whereW} ${q.city}`;
     const span = `${nightsLabel(q.nights)} ${checkIn} → ${checkOut}`;
     if (r.status !== 200) { body.innerHTML = `<p>${fill(SEARCH_T.failed, { why: (r.data && (r.data.error || r.data.message)) || r.status })}</p>`; return; }
     const list = r.data;
     const budget = q.budget ? fill(SEARCH_T.under, { b: eur0(q.budget) }) : '';
     document.getElementById('results-sub').textContent = fill(SEARCH_T.sub, { guests: q.guests, gs: q.guests > 1 ? 's' : '', budget });
     cards.innerHTML = '';
+    const mapItems = [];
     const count = list.length + types.length;
     if (!count) {
       document.getElementById('results-title').textContent = SEARCH_T.none;
       body.innerHTML = `<p>${fill(SEARCH_T.noneBody, { where })}</p>`;
+      resultsMap.hidden = !area;
       return;
     }
     document.getElementById('results-title').textContent = fill(SEARCH_T.found, { n: count, s: count > 1 ? 's' : '', where, span });
@@ -553,6 +573,7 @@
         <div class="sub">${S.esc(l.city)}</div>
         <div class="price tabular"><b>${eur0(l.nightlyPrice / 100)}</b> <span class="muted">${SEARCH_T.aNight}</span>${total ? `<span class="total">${eur(total.total / 100)} ${SEARCH_T.forW} ${nightsLabel(total.nights)}, ${SEARCH_T.allIn}</span>` : ''}</div>`;
       a.dataset.price = l.nightlyPrice;
+      if (l.location) mapItems.push({ id: l.id, ...l.location, exact: false, label: S.esc(l.title), href: a.getAttribute('href'), price: eur0(l.nightlyPrice / 100), amount: l.nightlyPrice });
       cards.appendChild(a);
     });
     types.forEach(t => {
@@ -566,8 +587,10 @@
         <div class="sub">${S.esc(t.establishmentName)} · ${S.esc(t.city)}</div>
         <div class="price tabular"><b>${eur0(t.nightlyPrice / 100)}</b> <span class="muted">${SEARCH_T.roomW}</span><span class="total">${free}</span></div>`;
       a.dataset.price = t.nightlyPrice;
+      if (t.location) mapItems.push({ id: t.id, ...t.location, exact: true, label: `${S.esc(t.name)} · ${S.esc(t.establishmentName)}`, href: a.getAttribute('href'), price: eur0(t.nightlyPrice / 100), amount: t.nightlyPrice });
       cards.appendChild(a);
     });
+    showMap(mapItems, next => search(q, next));
     // Homes and rooms in one list, by the price of a night.
     [...cards.children].sort((x, y) => x.dataset.price - y.dataset.price).forEach(c => cards.appendChild(c));
     const best = list.slice().sort((a, b) => ((b.rating && b.rating.overall) || 0) - ((a.rating && a.rating.overall) || 0))[0];

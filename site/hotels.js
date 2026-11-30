@@ -182,6 +182,35 @@
       );
       actions.appendChild(b);
     }
+    // Where the hotel is: placed once, and every room of it is placed there.
+    const placing = document.createElement('details');
+    placing.innerHTML = `<summary>${T.place.title} <span class="muted small">${e.location ? T.place.placed : T.place.notPlaced}</span></summary><div class="picker"></div><div class="actions"><button class="pill-btn" type="button" disabled>${T.save}</button></div><p class="muted small">${T.place.note}</p>`;
+    const placeSave = placing.querySelector('button');
+    let point = null;
+    placing.addEventListener('toggle', () => {
+      if (!placing.open || placing.dataset.ready) return;
+      placing.dataset.ready = '1';
+      window.OpenStayMap.picker(
+        placing.querySelector('.picker'),
+        { ...(e.location || {}), query: e.location ? '' : `${e.address}, ${e.city}` },
+        p => {
+          point = p;
+          placeSave.disabled = false;
+        },
+      );
+    });
+    placeSave.addEventListener('click', () =>
+      busy(placeSave, async () => {
+        hide();
+        if (!point) return;
+        const made = await command(base + '/location', { method: 'PUT', body: point, auth });
+        if (made) {
+          show('ok', T.place.saved);
+          load();
+        }
+      }),
+    );
+    actions.appendChild(placing);
     const describe = document.createElement('details');
     describe.innerHTML = `<summary>${T.describe}</summary>`;
     describe.appendChild(

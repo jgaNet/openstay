@@ -87,8 +87,12 @@
       ${l.amenities && l.amenities.length ? `<h3>${T.amenities}</h3><ul class="chips-list">${l.amenities.map(a => `<li>${esc(T.amenity[a] || a)}</li>`).join('')}</ul>` : ''}
       ${rules.length ? `<h3>${T.houseRules}</h3><ul class="facts-list">${rules.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
       ${l.touristTax ? `<p class="muted small">${T.touristTax.replace('{amount}', money(l.touristTax, l.currency))}</p>` : ''}
+      ${l.location ? `<h3>${T.where}</h3><div class="place-map" id="place-map"></div>` : ''}
       <section id="reviews"></section>
       <section class="auth-card trust" id="trust"></section>`;
+    // The home's area, not its point: the exact address is the host's until a stay is booked.
+    if (l.location && window.OpenStayMap)
+      window.OpenStayMap.place(document.getElementById('place-map'), { id: l.id, ...l.location, exact: false });
     trust();
     reviews();
     if (F.checkIn.value && F.checkOut.value) price();

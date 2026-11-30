@@ -31,15 +31,72 @@
     if (r.status !== 200) return void (list.innerHTML = `<p class="alert error">${T.network}</p>`);
     if (!r.data.length) return void (list.innerHTML = `<div class="empty"><p>${T.none}</p></div>`);
     list.innerHTML = '';
+    const units = await unitsOfMyHotels();
     for (const l of r.data) {
+      const unit = units.get(l.id);
       const card = document.createElement('section');
       card.className = 'auth-card listing-card';
       card.id = 'l-' + l.id;
-      card.innerHTML = `<div class="one-head"><div><h2>${esc(l.title)}</h2><p class="muted">${esc(l.city)} · <a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p></div><div>${pill(l.status)}</div></div><div class="photos"></div><div class="verification"><p class="muted">${T.loading}</p></div>`;
+      card.innerHTML = `<div class="one-head"><div><h2>${esc(l.title)}</h2><p class="muted">${esc(l.city)} · <a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p></div><div>${pill(l.status)}</div></div><div class="photos"></div><div class="place-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div>`;
       list.appendChild(card);
       photos(l, card.querySelector('.photos'));
+      // A room of a hotel is placed by its establishment, never on its own (ADR 109).
+      if (unit)
+        card.querySelector('.place-tool').innerHTML =
+          `<p class="muted small">${T.place.unit.replace('{type}', esc(unit.type)).replace('{hotel}', esc(unit.hotel))} <a href="../hotels/${S.keep}">${T.place.toHotels}</a></p>`;
+      else place(l, card.querySelector('.place-tool'));
       verification(l, card.querySelector('.verification'));
     }
+  }
+  // The rooms of the caller's hotels, each an ordinary listing: listing id → its hotel and its room type.
+  async function unitsOfMyHotels() {
+    const units = new Map();
+    const mine = await S.call('/establishments/mine', { auth });
+    if (mine.status !== 200 || !Array.isArray(mine.data)) return units;
+    await Promise.all(
+      mine.data.flatMap(e =>
+        e.roomTypes.map(async t => {
+          const r = await S.call(`/establishments/${encodeURIComponent(e.id)}/room-types/${encodeURIComponent(t.id)}`, {
+            auth,
+          });
+          if (r.status === 200) for (const id of r.data.unitIds) units.set(id, { hotel: e.name, type: t.name });
+        }),
+      ),
+    );
+    return units;
+  }
+  // ---- where the home is: placed by its host on the map; travellers see an area until they book -------------------
+  function place(l, box) {
+    const P = T.place;
+    const located = l.location;
+    box.innerHTML = `<details><summary>${P.title} <span class="muted small">${located ? P.placed : P.notPlaced}</span></summary><div class="picker"></div><div class="actions"><button class="pill-btn" type="button" disabled>${P.save}</button></div><p class="muted small">${P.note}</p></details>`;
+    const details = box.querySelector('details');
+    const save = box.querySelector('button');
+    let point = null;
+    details.addEventListener('toggle', () => {
+      if (!details.open || details.dataset.ready) return;
+      details.dataset.ready = '1';
+      window.OpenStayMap.picker(
+        box.querySelector('.picker'),
+        { ...(located || {}), query: located ? '' : l.city },
+        p => {
+          point = p;
+          save.disabled = false;
+        },
+      );
+    });
+    save.addEventListener('click', () =>
+      busy(save, async () => {
+        hide();
+        if (!point) return;
+        const made = await command('/listings/' + encodeURIComponent(l.id) + '/location', {
+          method: 'PUT',
+          body: point,
+          auth,
+        });
+        if (made) show('ok', P.saved);
+      }),
+    );
   }
   const pill = (s, cls) => `<span class="pill ${cls || s}">${esc(T.status[s] || s)}</span>`;
 

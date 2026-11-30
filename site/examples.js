@@ -5,6 +5,8 @@ window.OPENSTAY_EXAMPLES = (() => {
   const L = [
     {
       id: 'ex-1',
+      lat: 48.0938,
+      lng: -4.3297,
       t: 'Maison de pêcheur, vue sur le port',
       te: "Fisherman's house, harbour view",
       c: 'Douarnenez, Finistère',
@@ -28,6 +30,8 @@ window.OPENSTAY_EXAMPLES = (() => {
     },
     {
       id: 'ex-2',
+      lat: 47.2147,
+      lng: -1.5527,
       t: 'Appartement lumineux, quartier Bouffay',
       te: 'Bright flat, Bouffay quarter',
       c: 'Nantes',
@@ -51,6 +55,8 @@ window.OPENSTAY_EXAMPLES = (() => {
     },
     {
       id: 'ex-3',
+      lat: 46.0822,
+      lng: 6.7263,
       t: 'Chalet au bout de la piste',
       te: 'Chalet at the end of the slope',
       c: 'Samoëns, Haute-Savoie',
@@ -74,6 +80,8 @@ window.OPENSTAY_EXAMPLES = (() => {
     },
     {
       id: 'ex-4',
+      lat: 44.0124,
+      lng: 4.4197,
       t: 'Chambre chez Anne et Marc',
       te: "Room at Anne and Marc's",
       c: 'Uzès, Gard',
@@ -97,6 +105,8 @@ window.OPENSTAY_EXAMPLES = (() => {
     },
     {
       id: 'ex-5',
+      lat: 45.764,
+      lng: 4.8357,
       t: 'Studio sous les toits',
       te: 'Studio under the roof',
       c: 'Lyon, Croix-Rousse',
@@ -120,6 +130,8 @@ window.OPENSTAY_EXAMPLES = (() => {
     },
     {
       id: 'ex-6',
+      lat: 45.0031,
+      lng: -1.2005,
       t: 'Cabane dans les pins',
       te: 'Cabin in the pines',
       c: 'Lacanau, Gironde',
@@ -143,6 +155,8 @@ window.OPENSTAY_EXAMPLES = (() => {
     },
     {
       id: 'ex-7',
+      lat: 47.0247,
+      lng: 4.8399,
       t: 'Ferme rénovée, 8 couchages',
       te: 'Renovated farmhouse, sleeps 8',
       c: "Beaune, Côte-d'Or",
@@ -166,6 +180,8 @@ window.OPENSTAY_EXAMPLES = (() => {
     },
     {
       id: 'ex-8',
+      lat: 42.8893,
+      lng: -0.1149,
       t: "Refuge d'altitude, 2 personnes",
       te: 'Mountain refuge for 2',
       c: 'Cauterets, Pyrénées',
@@ -225,6 +241,8 @@ window.OPENSTAY_EXAMPLES = (() => {
   const HOTELS = [
     {
       id: 'ex-hotel-1',
+      lat: 47.2108,
+      lng: -1.5664,
       name: 'Hôtel des Quais',
       city: 'Nantes',
       address: '12 quai de la Fosse, 44000 Nantes',
@@ -289,6 +307,8 @@ window.OPENSTAY_EXAMPLES = (() => {
         de: rt.de,
         trader: h.trader,
         organisationId: 'org-' + h.id,
+        lat: h.lat,
+        lng: h.lng,
         taken: i >= rt.free,
       })),
     ),
@@ -321,6 +341,7 @@ window.OPENSTAY_EXAMPLES = (() => {
     verified: x.r >= 4.8,
     verifiedAt: x.r >= 4.8 ? '2026-06-01T00:00:00.000Z' : null,
     registrationNumber: null,
+    location: x.lat ? { latitude: x.lat, longitude: x.lng } : null,
     rating: { cleanliness: x.r, accuracy: x.r, communication: x.r, overall: x.r, count: x.n },
     trader: x.trader || null,
     cityTouristTax: { childrenUnder: 18 },
@@ -370,6 +391,12 @@ window.OPENSTAY_EXAMPLES = (() => {
       },
     };
   };
+  // An area of the map, as the search reads it: south, west, north, east; null when the query names none.
+  const areaOf = q =>
+    ['south', 'west', 'north', 'east'].every(k => q.get(k) !== null)
+      ? { s: +q.get('south'), w: +q.get('west'), n: +q.get('north'), e: +q.get('east') }
+      : null;
+  const inArea = (a, lat, lng) => !a || (lat >= a.s && lat <= a.n && lng >= a.w && lng <= a.e);
   // What the pages read, answered from the examples; everything else is pre-launch.
   function answer(path, method) {
     const url = new URL(path, 'https://example.invalid');
@@ -379,7 +406,8 @@ window.OPENSTAY_EXAMPLES = (() => {
     if (method !== 'GET') return { status: 503, data: { error: 'PreLaunch' } };
     if (p === '/listings') {
       const city = (q.get('city') || '').toLowerCase();
-      if (!city) return { status: 400, data: { error: 'SearchNeedsCityOrArea' } };
+      const area = areaOf(q);
+      if (!city && !area) return { status: 400, data: { error: 'SearchNeedsCityOrArea' } };
       const guests = Number(q.get('guests') || 1);
       const max = q.get('maxPrice') ? Number(q.get('maxPrice')) : Infinity;
       const pets = q.get('pets') === 'true';
@@ -387,7 +415,8 @@ window.OPENSTAY_EXAMPLES = (() => {
         status: 200,
         data: L.filter(
           x =>
-            (x.city.toLowerCase() === city || x.c.toLowerCase().includes(city)) &&
+            (!city || x.city.toLowerCase() === city || x.c.toLowerCase().includes(city)) &&
+            inArea(area, x.lat, x.lng) &&
             x.cap >= guests &&
             x.p * 100 <= max &&
             (!pets || x.tags.includes('pets')),
@@ -443,13 +472,16 @@ window.OPENSTAY_EXAMPLES = (() => {
       capacity: rt.cap,
       nightlyPrice: rt.p * 100,
       currency: 'EUR',
+      location: { latitude: h.lat, longitude: h.lng },
     });
     if (p === '/room-types') {
       const city = (q.get('city') || '').toLowerCase();
+      const area = areaOf(q);
+      if (!city && !area) return { status: 400, data: { error: 'InvalidRoomTypeSearch' } };
       const guests = Number(q.get('guests') || 1);
       return {
         status: 200,
-        data: HOTELS.filter(h => h.city.toLowerCase() === city).flatMap(h =>
+        data: HOTELS.filter(h => (!city || h.city.toLowerCase() === city) && inArea(area, h.lat, h.lng)).flatMap(h =>
           h.types
             .filter(rt => rt.cap >= guests)
             .map(rt => ({ ...typeView(h, rt), freeUnits: rt.free, coverPhotoUrl: null })),
@@ -472,6 +504,7 @@ window.OPENSTAY_EXAMPLES = (() => {
           country: 'FR',
           currency: 'EUR',
           status: 'published',
+          location: { latitude: h.lat, longitude: h.lng },
           roomTypes: h.types.map(rt => {
             const v = typeView(h, rt);
             return {
@@ -518,6 +551,8 @@ window.OPENSTAY_EXAMPLES = (() => {
         tax: h.tax,
         cap: rt.cap,
         free: rt.free,
+        lat: h.lat,
+        lng: h.lng,
         tags: ['hotel'],
       })),
     );
