@@ -208,6 +208,9 @@
     const slot = document.getElementById('transfer');
     if (!slot) return;
     const r = await S.call('/bookings/' + encodeURIComponent(id) + '/payment-instructions', { auth });
+    // Not offered on this listing (ADR 107): said in one line, without why; the payment goes through the provider.
+    if (r.status === 403 && r.data && r.data.error === 'DirectTransferNotOffered')
+      return void (slot.innerHTML = `<p class="muted small transfer-note">${T.transferNotOffered}</p>`);
     if (r.status !== 200 || !r.data) return;
     const i = r.data;
     slot.innerHTML = `<details class="transfer"><summary>${T.transferTitle}</summary>
