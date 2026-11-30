@@ -111,7 +111,7 @@ const document = (listingId: string, documentId: string, token?: string) =>
     headers: token ? { authorization: `Bearer ${token}` } : {},
   });
 
-type QueueItem = { listingId: string; title: string; hostId: string; requestedAt: string };
+type QueueItem = { listingId: string; title: string; hostId: string; requestedAt: string; documents: DocumentRead[] };
 async function queue(token?: string): Promise<{ status: number; body: QueueItem[] }> {
   const response = await request('GET', '/admin/verification-requests', undefined, token);
   return { status: response.status, body: (await response.json()) as QueueItem[] };
@@ -329,8 +329,20 @@ describe('GET /admin/verification-requests and GET /admin/listings/{id}/verifica
     expect(read.status).toBe(200);
     const ours = read.body.filter(item => [first.listingId, second.listingId].includes(item.listingId));
     expect(ours).toEqual([
-      { listingId: first.listingId, title: 'The first asked', hostId: host.id, requestedAt: expect.any(String) },
-      { listingId: second.listingId, title: 'The second asked', hostId: other.id, requestedAt: expect.any(String) },
+      {
+        listingId: first.listingId,
+        title: 'The first asked',
+        hostId: host.id,
+        requestedAt: expect.any(String),
+        documents: first.documents,
+      },
+      {
+        listingId: second.listingId,
+        title: 'The second asked',
+        hostId: other.id,
+        requestedAt: expect.any(String),
+        documents: second.documents,
+      },
     ]);
     expect((await queue()).status).toBe(401);
     expect((await queue(host.token)).status).toBe(403);

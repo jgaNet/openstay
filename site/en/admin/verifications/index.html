@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pending verifications — OpenStay administration</title>
+    <meta name="description" content="The queue of listing verification requests, for OpenStay's administrators." />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="canonical" href="https://jganet.github.io/openstay/en/admin/verifications/" />
+    <link rel="alternate" hreflang="fr" href="https://jganet.github.io/openstay/admin/verifications/" />
+    <link rel="alternate" hreflang="en" href="https://jganet.github.io/openstay/en/admin/verifications/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml" />
+    <!-- The API this page talks to, e.g. https://api.openstay.example/v1; empty while OpenStay is in pre-launch. -->
+    <meta name="openstay-api" content="" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../../../home.css" />
+    <link rel="stylesheet" href="../../../account.css" />
+  </head>
+  <body data-page="admin-verifications">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="../../">Home</a>
+          <a href="../../account/" data-keep>My account</a>
+          <a href="../../../admin/verifications/" lang="fr" hreflang="fr">Français</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button">Sign out</button>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="account-col">
+        <h1>Pending verifications</h1>
+        <p class="lede">Each request with its documents. Verify the listing with a note of what you checked, or refuse with a reason the host will read. The documents are deleted at the decision.</p>
+        <p class="muted" id="count"></p>
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <div id="queue"></div>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "en-GB", "prelaunch": "OpenStay is in pre-launch: administration opens with the first hosts.", "loading": "Loading…", "working": "One moment…", "network": "OpenStay cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; reload in a moment.", "notAnAdmin": "Your account is not an administrator.", "count": "{n} request(s) pending, the oldest first.", "empty": "No request pending.", "askedOn": "Asked on {when}", "host": "host", "seePage": "see the page", "kinds": {"identity": "Identity", "home": "Home"}, "noDocs": "No document.", "open": "Open", "openTab": "Open in a tab", "pdfFallback": "Your browser does not show the PDF here.", "docGone": "This document no longer exists.", "verify": "Verify the listing", "note": "What you checked", "notePlaceholder": "Identity in the account's name; property tax at the listing's address.", "verifyBtn": "Verify", "verified": "\"{title}\" is verified; its documents are deleted.", "refuse": "Refuse the request", "reason": "Reason, read by the host", "reasonPlaceholder": "The lease's name does not match the account.", "reasonHint": "Say what is missing or does not match, so that an honest host can fix it.", "refuseBtn": "Refuse", "refused": "Request on \"{title}\" refused; its documents are deleted.", "errors": {"NotAnAdministrator": "Your account is not an administrator.", "NotAllowed": "Your account is not an administrator.", "VerificationRequestNotPending": "No request pending on this listing.", "ListingAlreadyVerified": "This listing is already verified.", "InvalidVerificationNote": "The note is 1 to 500 characters.", "InvalidVerificationRefusalReason": "The reason is 1 to 500 characters.", "unknown": "Refused: {name}."}};
+    </script>
+    <script src="../../../api.js"></script>
+    <script src="../../../admin.js"></script>
+  </body>
+</html>

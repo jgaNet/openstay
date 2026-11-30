@@ -348,12 +348,13 @@ export const ListVerificationRequestsResSchema = {
     type: 'array',
     items: {
       type: 'object',
-      required: ['listingId', 'title', 'hostId', 'requestedAt'],
+      required: ['listingId', 'title', 'hostId', 'requestedAt', 'documents'],
       properties: {
         listingId: { type: 'string' },
         title: { type: 'string' },
         hostId: { type: 'string' },
         requestedAt: { type: 'string' },
+        documents: { type: 'array', items: VerificationDocumentSchema },
       },
     },
   },

@@ -151,11 +151,18 @@ export class PostgresListingQueries implements IListingQueries {
         WHERE verification_requested_at IS NOT NULL
         ORDER BY verification_requested_at COLLATE "C" ASC, id COLLATE "C" ASC`,
     );
+    if (rows.length === 0) return [];
+    const documents = await this.database.all<DocumentRow & { listing_id: string }>(
+      `SELECT listing_id, id, kind, name, type, size, sent_at FROM listing_verification_documents
+        WHERE listing_id IN (SELECT value FROM json_array_elements_text(?::json)) ORDER BY seq`,
+      JSON.stringify(rows.map(row => row.id)),
+    );
     return rows.map(row => ({
       listingId: row.id,
       title: row.title,
       hostId: row.host_id,
       requestedAt: row.verification_requested_at,
+      documents: documents.filter(document => document.listing_id === row.id).map(toDocumentView),
     }));
   }
 
