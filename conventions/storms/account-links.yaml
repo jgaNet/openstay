@@ -1,0 +1,62 @@
+# Phase 2 of the MCP-first brief, first slice (ADR 103, addendum: Auth0), as the session of 28 November decided it: OpenStay
+# is an OAuth 2.1 resource server; a token the provider issued names a person OpenStay must recognise as one of its accounts.
+schemaVersion: 1
+
+feature: account-links
+intent: >-
+  A person who signs in at the authorization server, through an assistant, is recognised as their OpenStay account: the
+  token's subject is linked to the account once, on an email both sides have verified, and from then on a token with that
+  subject calls as that account. The person reads the links made for them and removes one; the resource publishes where its
+  tokens come from, so that a client with none knows where to go.
+
+done: true
+
+hotSpots:
+  - question: Is linking a subject to an account a fact of the domain, or a read?
+    decision: >-
+      A fact (ADR 103): it is made once, kept, listed to the person like a session, and removable. The transport asks for it
+      the first time it sees a subject it does not know, before it says who is calling, and a client may ask for it
+      itself with the token as its proof (a command anyone may send, API-CALLER-AT-TRANSPORT); nothing is linked twice.
+  - question: Whose verified email is enough — the provider's, or OpenStay's too?
+    decision: >-
+      Both. The provider vouching for the email proves the person owns it; OpenStay's own verification proves the account
+      with that email is theirs too, so a sign-up with someone else's email, never verified, cannot be taken over by the
+      email's owner, nor the owner's token land on a stranger's account. A subject whose email the provider does not vouch
+      for, or that no account carries, is refused (UnknownSubject); one whose account has not verified its email on
+      OpenStay is refused by name (AccountEmailNotVerified), and the person is told to verify it there first.
+  - question: A closed or suspended account's token?
+    decision: >-
+      Refused, as its own tokens are (ADR 52, request 66): a closed account has no email to match and is never linked; a
+      suspended account's link stands but the transport leaves the caller anonymous while the suspension lasts, and the
+      route refuses with 401 as for any token the account no longer stands behind.
+  - question: Where does the token's email travel?
+    decision: >-
+      In the token, as the claims the provider's Action adds (ADR 103, addendum); the port's adapter maps them and the
+      handler passes them to the aggregate as plain values. Nothing calls the provider for a profile.
+  - question: Who publishes the protected resource metadata?
+    decision: >-
+      The transport, beside the API and outside its prefix: it is the resource's own document, not a context's read model
+      (ADR 103, ADR 105). It carries the authorization server, the resource, the scopes of ADR 104 and the bearer method; a
+      401 the transport answers names it in WWW-Authenticate.
+
+contexts:
+  - id: Accounts
+    commands:
+      - name: LinkSubject
+        actor: anyone
+        route: POST /accounts/links
+        aggregate: AccountLink
+        events: [SubjectLinked]
+      - name: UnlinkSubject
+        actor: a signed-in account
+        route: DELETE /accounts/me/links/{param}
+        aggregate: AccountLink
+        events: [SubjectUnlinked]
+    queries:
+      - name: GetMyLinks
+        actor: a signed-in account
+        route: GET /accounts/me/links
+    events: [SubjectLinked, SubjectUnlinked]
+    policies: []
+
+links: []

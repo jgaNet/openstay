@@ -25,3 +25,27 @@ export class InvalidHolder extends Exception {
     });
   }
 }
+
+/** A proposal of bank details is applied within thirty minutes of being made; after that it is proposed again (ADR 100). */
+export class BankDetailsProposalExpired extends Exception {
+  constructor(proposalId: string) {
+    super({
+      service: 'Payments',
+      type: 'BankDetailsProposalExpired',
+      message: 'The proposal of bank details has expired; propose them again',
+      context: { proposalId },
+    });
+  }
+}
+
+/** A proposal of bank details is applied once (ADR 100). */
+export class BankDetailsProposalAlreadyApplied extends Exception {
+  constructor(proposalId: string) {
+    super({
+      service: 'Payments',
+      type: 'BankDetailsProposalAlreadyApplied',
+      message: 'The proposal of bank details was already applied',
+      context: { proposalId },
+    });
+  }
+}

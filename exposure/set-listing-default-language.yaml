@@ -1,0 +1,14 @@
+operation: SetListingDefaultLanguage
+context: Listings
+mcp:
+  name: set_listing_default_language
+  description: >-
+    Sets the language the listing's own title and description are written in (a BCP 47 tag such as en, fr). Answers the listing afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

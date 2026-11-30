@@ -189,8 +189,15 @@ export class FastifyListingController {
     return reply.acceptCommand(DeclareTouristTaxCommandEvent.set({ listingId: req.params.id, ...req.body }));
   }
 
-  async publish(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    return reply.acceptCommand(PublishListingCommandEvent.set({ listingId: req.params.id }));
+  /**
+   * The body is optional: a channel that requires an approval sends `{ approvalId }` (ADR 100); the web sends none. Its shape is
+   * checked here, since a body schema would refuse the absence of one: anything but an object with a string is a 400.
+   */
+  async publish(req: FastifyRequest<{ Params: { id: string }; Body?: unknown }>, reply: FastifyReply) {
+    const approvalId = optionalApprovalId(req.body);
+    if (approvalId === INVALID)
+      return reply.code(400).send({ message: 'The body, when sent, is { approvalId: string }' });
+    return reply.acceptCommand(PublishListingCommandEvent.set({ listingId: req.params.id, approvalId }));
   }
 
   async suspend(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
@@ -207,8 +214,12 @@ export class FastifyListingController {
     return reply.awaitCommand(VerifyListingCommandEvent.set({ listingId: req.params.id, note: req.body.note }));
   }
 
-  async archive(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    return reply.acceptCommand(ArchiveListingCommandEvent.set({ listingId: req.params.id }));
+  /** The body is optional, as the publication's: `{ approvalId }` from a channel that requires one (ADR 100); the web sends none. */
+  async archive(req: FastifyRequest<{ Params: { id: string }; Body?: unknown }>, reply: FastifyReply) {
+    const approvalId = optionalApprovalId(req.body);
+    if (approvalId === INVALID)
+      return reply.code(400).send({ message: 'The body, when sent, is { approvalId: string }' });
+    return reply.acceptCommand(ArchiveListingCommandEvent.set({ listingId: req.params.id, approvalId }));
   }
 
   /**
@@ -366,4 +377,14 @@ export class FastifyListingController {
   async unfavourite(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(UnfavouriteListingCommandEvent.set({ listingId: req.params.id }));
   }
+}
+
+/** The shape of an optional `{ approvalId }` body (ADR 100): the id, undefined when no body or none was sent, INVALID otherwise. */
+const INVALID = Symbol('invalid body');
+function optionalApprovalId(body: unknown): string | undefined | typeof INVALID {
+  if (body === undefined || body === null || body === '') return undefined;
+  if (typeof body !== 'object') return INVALID;
+  const approvalId = (body as { approvalId?: unknown }).approvalId;
+  if (approvalId === undefined) return undefined;
+  return typeof approvalId === 'string' ? approvalId : INVALID;
 }

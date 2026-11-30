@@ -18,7 +18,9 @@
     "format:check": "prettier \"./**\" --ignore-unknown --check",
     "check:conventions": "clean-ddd check",
     "conventions:write": "clean-ddd check --write",
-    "architecture": "clean-ddd"
+    "architecture": "clean-ddd",
+    "plugin:catalogue": "tsx --tsconfig ./tsconfig.json src/Bootstrap/Mcp/catalogue.ts",
+    "plugin:zip": "cd plugins && rm -f openstay.zip && zip -qr openstay.zip openstay -x '*.DS_Store' && echo plugins/openstay.zip"
   },
   "dependencies": {
     "@fastify/cors": "^11",

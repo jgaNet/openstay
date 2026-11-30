@@ -1,0 +1,14 @@
+operation: GetNightlyPrices
+context: Pricing
+mcp:
+  name: get_nightly_prices
+  description: >-
+    The price of each night of a range (from included, to excluded, YYYY-MM-DD) at a listing, in date order, as a season or the host priced it, before any discount; for anyone who may see the listing.
+  read_only: true
+  risk: L0
+  approval: none
+security:
+  caller: anyone
+  scopes: []
+execution:
+  idempotent: true

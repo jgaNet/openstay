@@ -1,0 +1,14 @@
+operation: ReportReview
+context: Reviews
+mcp:
+  name: report_review
+  description: >-
+    Reports a review of one of the host's listings to moderation, with a reason (1 to 500 characters). Answers that it was done.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

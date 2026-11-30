@@ -1,0 +1,14 @@
+operation: GetClaim
+context: Support
+mcp:
+  name: get_claim
+  description: >-
+    One claim: what the traveller asks, the host side's answer, and the decision and refund once an administrator decided.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

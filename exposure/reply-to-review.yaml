@@ -1,0 +1,14 @@
+operation: ReplyToReview
+context: Reviews
+mcp:
+  name: reply_to_review
+  description: >-
+    Replies, as the host, to a traveller's published review of one of their listings: text of 20 to 2,000 characters, once. Answers that it was done.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

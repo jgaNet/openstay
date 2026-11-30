@@ -1,0 +1,14 @@
+operation: MoveListingToOrganisation
+context: Listings
+mcp:
+  name: move_listing_to_organisation
+  description: >-
+    Moves a listing of the host's into an organisation they own (organisationId), whose managers then act on it. Answers the listing afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

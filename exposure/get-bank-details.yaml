@@ -1,0 +1,14 @@
+operation: GetBankDetails
+context: Payments
+mcp:
+  name: get_bank_details
+  description: >-
+    The bank details the host declared for direct transfers, as OpenStay shows them to travellers: the IBAN, the holder and when the IBAN took its value. Setting them runs on the person's approval of a stored proposal (propose_bank_details, then set_bank_details).
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:read]
+execution:
+  idempotent: true

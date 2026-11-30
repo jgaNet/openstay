@@ -1,0 +1,14 @@
+operation: GetGuestReviews
+context: Reviews
+mcp:
+  name: get_guest_reviews
+  description: >-
+    The published reviews hosts wrote of a traveller (travellerId), for a host who has a booking with them.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

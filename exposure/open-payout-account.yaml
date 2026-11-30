@@ -1,0 +1,14 @@
+operation: OpenPayoutAccount
+context: Payments
+mcp:
+  name: open_payout_account
+  description: >-
+    Opens the host's payout account at the provider, where their earnings are paid out; once, for a host. Answers the account as the host reads it (its state, and the page to complete it when the provider asks).
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:write]
+execution:
+  idempotent: false

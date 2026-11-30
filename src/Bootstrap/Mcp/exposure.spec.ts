@@ -13,28 +13,146 @@ describe('the exposure fragments', () => {
     expect(exposures.length).toBeGreaterThan(0);
   });
 
-  it('are the catalogue of phase 1, the host’s photos and the hotels: public reads, the commands at L2, nothing engaging', () => {
+  it('describe each tool in the person’s words: no decision number, no risk level, no scope (ADR 113)', () => {
+    for (const exposure of exposures) {
+      expect(exposure.mcp.description).not.toMatch(/ADR \d|\bL[0-4]\b|\w+:(read|write)\b/);
+    }
+  });
+
+  it('mark one profile, the read of the signed-in account, under profile:read', () => {
+    expect(exposures.filter(exposure => exposure.mcp.profile).map(exposure => exposure.mcp.name)).toEqual([
+      'get_my_account',
+    ]);
+  });
+
+  it('are the catalogue: the public reads, the traveller’s journey, the host’s journey over a listing, and the approvals the engaging ones run on', () => {
     expect(exposures.map(exposure => exposure.mcp.name).sort()).toEqual([
+      'accept_booking_request',
       'add_listing_photo',
       'add_room_type',
       'add_units',
       'allot_rooms',
+      'answer_claim',
+      'archive_listing',
+      'block_nights',
+      'block_nights_in_listings',
       'block_units',
       'calculate_total_price',
+      'cancel_booking',
+      'change_booking_dates',
       'check_availability',
+      'clear_seasonal_prices',
+      'confirm_booking',
+      'confirm_transfer',
+      'contest_transfer',
       'create_booking_quote',
+      'create_promotion_code',
+      'declare_amenities',
+      'declare_house_rules',
+      'declare_paid_directly',
+      'declare_tourist_tax',
+      'decline_booking_request',
+      'describe_listing',
+      'draft_listing',
+      'favourite_listing',
       'get_accommodation_details',
       'get_accommodation_reviews',
+      'get_bank_details',
+      'get_bank_details_proposal',
+      'get_booking',
+      'get_booking_claims',
+      'get_booking_conditions',
+      'get_booking_history',
+      'get_booking_payment',
+      'get_booking_reviews',
+      'get_calendar_conflicts',
+      'get_calendar_link',
+      'get_claim',
+      'get_conversation',
       'get_exchange_rates',
+      'get_guest_reviews',
+      'get_host_bookings',
+      'get_host_occupancy',
       'get_host_rating',
+      'get_imported_calendars',
+      'get_listing_bookings',
+      'get_listing_translations',
+      'get_my_account',
+      'get_my_bookings',
+      'get_my_conversations',
+      'get_my_earnings',
+      'get_my_favourites',
+      'get_my_holds',
+      'get_my_listings',
+      'get_my_organisations',
+      'get_my_payouts',
+      'get_my_quotes',
+      'get_my_receipts',
+      'get_my_statement',
+      'get_nightly_prices',
+      'get_nights_booked',
+      'get_notice_preferences',
+      'get_organisation',
+      'get_payment_instructions',
+      'get_payout_account',
+      'get_payout_schedule',
       'get_platform_fees',
+      'get_promotion_codes',
+      'get_quote',
+      'get_review_rules',
       'get_room_type',
+      'get_tourist_tax_collected',
+      'get_trader_information',
+      'get_unread_messages',
+      'hold_nights',
+      'link_outside_calendars',
+      'locate_listing',
+      'mark_conversation_read',
+      'move_listing_to_organisation',
+      'open_claim',
       'open_establishment',
+      'open_payout_account',
+      'pay_booking',
+      'preview_date_change',
+      'preview_refund',
+      'propose_bank_details',
+      'publish_listing',
+      'refund_booking',
+      'release_hold',
       'remove_listing_photo',
       'reorder_listing_photos',
+      'reply_to_review',
+      'report_message',
+      'report_review',
+      'request_approval',
+      'review_guest',
+      'review_stay',
+      'rotate_calendar_link',
       'search_accommodations',
       'search_room_types',
+      'send_message',
+      'set_arrival_days',
+      'set_bank_details',
+      'set_booking_mode',
+      'set_booking_window',
+      'set_discounts',
+      'set_extra_guest_fee',
+      'set_last_minute_discount',
+      'set_listing_country',
+      'set_listing_currency',
+      'set_listing_default_language',
+      'set_nightly_prices',
+      'set_payout_schedule',
+      'set_registration_number',
       'set_room_type_price',
+      'set_seasonal_price',
+      'set_seasonal_price_in_listings',
+      'set_stay_limits',
+      'start_conversation',
+      'suspend_listing',
+      'translate_listing',
+      'unblock_nights',
+      'unfavourite_listing',
     ]);
     for (const name of ['add_listing_photo', 'reorder_listing_photos', 'remove_listing_photo']) {
       expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
@@ -65,7 +183,25 @@ describe('the exposure fragments', () => {
       mcp: { read_only: false, risk: 'L2' },
       security: { caller: 'signed-in', scopes: ['booking:write'] },
     });
-    expect(exposures.filter(exposure => exposure.mcp.risk === 'L3' || exposure.mcp.risk === 'L4')).toEqual([]);
+    // Every engaging operation runs on an approval (ADR 100); nothing else is above L2.
+    expect(
+      exposures
+        .filter(exposure => exposure.mcp.risk === 'L3' || exposure.mcp.risk === 'L4')
+        .map(exposure => [exposure.mcp.name, exposure.mcp.approval])
+        .sort(),
+    ).toEqual([
+      ['accept_booking_request', 'required'],
+      ['archive_listing', 'required'],
+      ['cancel_booking', 'required'],
+      ['change_booking_dates', 'required'],
+      ['confirm_booking', 'required'],
+      ['confirm_transfer', 'required'],
+      ['declare_paid_directly', 'required'],
+      ['pay_booking', 'required'],
+      ['publish_listing', 'required'],
+      ['refund_booking', 'required'],
+      ['set_bank_details', 'required'],
+    ]);
   });
 
   const fragment = (overrides: Record<string, unknown> = {}) =>
@@ -90,11 +226,74 @@ describe('the exposure fragments', () => {
     ).toThrow(/mcp\.risk/);
   });
 
+  it('hold the scopes to the levels and to the published list (ADR 104)', () => {
+    const parsed = (overrides: Record<string, unknown>) => parseExposure(fragment(overrides), 'x.yaml');
+    const quote = (risk: string, scopes: string[]) =>
+      parsed({
+        operation: 'QuoteStay',
+        context: 'Booking',
+        mcp: { name: 'create_booking_quote', description: 'd', read_only: false, risk, approval: 'none' },
+        security: { caller: 'signed-in', scopes },
+        execution: { idempotent: false },
+      });
+    expect(validateExposures([quote('L2', ['booking:write'])], operations)).toEqual([]);
+    expect(validateExposures([quote('L2', ['booking:read'])], operations)).toEqual([
+      expect.stringMatching(/needs a :write scope/),
+    ]);
+    const approved = parsed({
+      operation: 'QuoteStay',
+      context: 'Booking',
+      mcp: { name: 'create_booking_quote', description: 'd', read_only: false, risk: 'L3', approval: 'required' },
+      security: { caller: 'signed-in', scopes: ['booking:write'] },
+      execution: { idempotent: false },
+    });
+    expect(validateExposures([approved], operations)).toEqual([expect.stringMatching(/takes no approval/)]);
+    expect(validateExposures([quote('L2', ['everything'])], operations)).toEqual([
+      expect.stringMatching(/not a scope OpenStay publishes/),
+      expect.stringMatching(/needs a :write scope/),
+    ]);
+    const read = parsed({
+      mcp: { name: 'get_exchange_rates', description: 'd', read_only: true, risk: 'L1', approval: 'none' },
+      security: { caller: 'signed-in', scopes: ['booking:write'] },
+    });
+    expect(validateExposures([read], operations)).toEqual([expect.stringMatching(/L1\) needs a :read scope/)]);
+  });
+
+  it('hold the profile to one personal read of the account under profile:read (ADR 113)', () => {
+    const parsed = (overrides: Record<string, unknown>) => parseExposure(fragment(overrides), 'x.yaml');
+    const me = (name: string, risk: string, scopes: string[]) =>
+      parsed({
+        operation: 'GetMyAccount',
+        context: 'Accounts',
+        mcp: { name, description: 'd', read_only: true, risk, approval: 'none', profile: true },
+        security: { caller: 'signed-in', scopes },
+        execution: { idempotent: true },
+      });
+    expect(validateExposures([me('get_my_account', 'L1', ['profile:read'])], operations)).toEqual([]);
+    expect(validateExposures([me('get_my_account', 'L1', ['booking:read'])], operations)).toEqual([
+      expect.stringMatching(/the profile is a personal read \(L1\) under profile:read/),
+    ]);
+    expect(
+      validateExposures(
+        [me('get_my_account', 'L1', ['profile:read']), me('me_again', 'L1', ['profile:read'])],
+        operations,
+      ),
+    ).toEqual([expect.stringMatching(/the profile is one tool, not 2/)]);
+    expect(() =>
+      parseExposure(
+        fragment({
+          mcp: { name: 'ok_name', description: 'd', read_only: true, risk: 'L0', approval: 'none', profile: 'yes' },
+        }),
+        'x.yaml',
+      ),
+    ).toThrow(/mcp\.profile/);
+  });
+
   it('refuse a fragment that contradicts the table', () => {
     const parsed = (overrides: Record<string, unknown>) => parseExposure(fragment(overrides), 'x.yaml');
-    expect(validateExposures([parsed({ operation: 'BookStay', context: 'Booking' })], operations)).toEqual([
-      expect.stringMatching(/no operation of that name/),
-    ]);
+    expect(validateExposures([parsed({ operation: 'ExpireBookingRequests', context: 'Booking' })], operations)).toEqual(
+      [expect.stringMatching(/no operation of that name/)],
+    );
     expect(
       validateExposures(
         [
@@ -128,6 +327,7 @@ describe('the exposure fragments', () => {
     );
     expect(validateExposures([parsed({ security: { caller: 'anyone', scopes: ['x'] } })], operations)).toEqual([
       expect.stringMatching(/requires no scope/),
+      expect.stringMatching(/not a scope OpenStay publishes/),
     ]);
     expect(
       validateExposures([parsed({}), parsed({ operation: 'GetListing', context: 'Listings' })], operations),

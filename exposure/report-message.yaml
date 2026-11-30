@@ -1,0 +1,14 @@
+operation: ReportMessage
+context: Messaging
+mcp:
+  name: report_message
+  description: >-
+    Reports a message of a conversation the caller takes part in to moderation, with a reason. Answers that it was done.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [message:write]
+execution:
+  idempotent: false

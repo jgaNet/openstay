@@ -60,6 +60,10 @@ export interface BookingView {
   contact?: { email: string };
   /** Read by one booking (GET): what the booking's payment is, or null for a booking Payments owes nothing for (ADR 32). */
   payment?: PaymentStatusView | null;
+  /** Read by one booking (GET): what cancelling it now would refund the traveller, for the reader as the party cancelling (ADR 100). */
+  cancellationNow?: { by: 'traveller' | 'host'; refundable: number };
+  /** Read by one booking (GET): what binds an approval of its cancellation by this reader (ADR 100). */
+  digest?: string;
 }
 
 /** One change of a booking's state as its history shows it: where it became, who made it (null for nobody), and when. */
@@ -142,4 +146,30 @@ export interface TransferStatusView {
   status: 'proof-sent' | 'confirmed-by-host' | 'contested' | 'unconfirmed';
   proof: { id: string; name: string; type: string; size: number };
   at: string;
+}
+
+/**
+ * The intention of a change of dates, prepared before the person's approval is asked (ADR 100): the stay the booking would become,
+ * priced as the command would price it today, beside what it costs now, and the digest that binds an approval to it.
+ */
+export interface DateChangePreviewView {
+  bookingId: string;
+  /** The new check-in and check-out, YYYY-MM-DD. */
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  /** The lines of the new stay, and the price of each of its nights before any discount, as a quote for it would show them. */
+  lines: QuoteLine[];
+  nightlyPrices: QuoteNight[];
+  /** What the booking would cost, in cents, in its currency. */
+  total: number;
+  currency: string;
+  /** The booking as it is: its dates and what it costs now. */
+  currentCheckIn: string;
+  currentCheckOut: string;
+  currentTotal: number;
+  /** What more (or less, negative) the booking would owe: total minus currentTotal. */
+  difference: number;
+  /** What binds an approval of this change: a SHA-256 of the booking as it is, the new dates and the new total. */
+  digest: string;
 }

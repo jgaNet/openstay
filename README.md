@@ -32,9 +32,79 @@ conventions/          the architecture as data; the import rules are generated f
 ## The MCP channel
 
 The application is also served to AI assistants over the Model Context Protocol, from the same modules as HTTP
-(ADR 99): `DATABASE_URL=… yarn start:mcp` runs the server over STDIO, anonymous, read-only plus the quote (phase 1).
-A tool exists where a fragment under [`exposure/`](exposure/README.md) declares it (ADR 101); the transport is
-[`src/Bootstrap/Mcp`](src/Bootstrap/Mcp/README.md).
+(ADR 99): `DATABASE_URL=… yarn start:mcp` runs the server over STDIO, anonymous, read-only plus the quote (phase 1), and
+the API server serves the same catalogue over Streamable HTTP at `POST /mcp`, stateless, beside the API (ADR 105), for a
+remote client that holds a token of the authorization server; `GET /mcp` answers 405, and a browser page calls it from
+`WEB_ORIGINS` only. A tool exists where a fragment under [`exposure/`](exposure/README.md) declares it (ADR 101); the
+transport is [`src/Bootstrap/Mcp`](src/Bootstrap/Mcp/README.md). The catalogue is what a directory of plugins (OpenAI's,
+shared by ChatGPT and Codex) reviews and lists (ADR 113): each tool says as `_meta`, from its fragment, who may call it
+and under which scopes, the read of the account is the profile, a refusal for want of a caller or a scope carries the
+challenge the client signs in or steps up on, and the host is proved at `/.well-known/openai-apps-challenge` by the
+token `OPENAI_APPS_CHALLENGE` holds. The package the directory installs is [`plugins/openstay`](plugins/openstay/README.md)
+(ADR 114): the manifest and its listing, five skills that sequence the tools (the search on the full price, the booking
+and the payment on approval, the host's bookings, the host's money), the MCP configuration that asks at the link for the
+reads and `profile:write`, the review cases; `plugin.spec.ts` holds it to the catalogue.
+
+OpenStay is an OAuth 2.1 resource server, and the authorization server is Auth0 (ADR 103): with `AUTH0_DOMAIN` (the
+tenant's domain) and `MCP_RESOURCE` (the resource's URI, the audience its tokens carry), a token the tenant signed for
+that resource calls as the OpenStay account its subject is linked to, linked the first time it is seen on an email both
+sides verified; a client may ask for the link itself (`POST /v1/accounts/links`, the token as its proof), and the account
+reads and removes its links (`GET`, `DELETE /v1/accounts/me/links`). The protected resource metadata is served at
+`/.well-known/oauth-protected-resource`, and every 401 names it. The tenant is made by
+[`deployments/auth0`](deployments/auth0/README.md); without the two variables, no such token proves anything.
+
+An agent acts under a delegation the person reads and revokes (ADR 104): the first call of a (account, client) pair makes
+it, every call is held at the transport to the scopes the tool's fragment names (`InsufficientScope`, naming the scope
+wanted) and noted on it, and the account reads its agents and revokes one (`GET /v1/accounts/me/agents`,
+`POST /v1/accounts/me/agents/{id}/revoke`): every call of the pair is then refused by name (`AccessRevoked`), however valid
+the token, and the tenant is asked to forget the grant through the Management API application `AUTH0_MGMT_CLIENT_ID` /
+`AUTH0_MGMT_CLIENT_SECRET` name, best effort. The API itself is not served to agents yet (phase 5): a token of the
+authorization server on a `/v1` route is refused by name (`DelegatedTokenNotAccepted`).
+
+An engaging operation an agent asks for runs on the person's approval (ADR 100): a quote answers its `digest`; the agent asks
+for an approval bound to it (`POST /v1/accounts/me/approvals`, the tool `request_approval`, under `profile:write`: asking is an
+act on the account, ADR 110) and is answered the page of
+OpenStay's where the person grants it (`APPROVAL_PAGE_URL`, with `{id}`; the first web origin's `/approvals/{id}` when not
+set); the person reads their approvals (`GET /v1/accounts/me/approvals`, each naming the `client` that asked, ADR 111) and grants one under their own session
+(`POST /v1/accounts/me/approvals/{id}/grant`, exposed to no agent); the booking then runs with `approvalId`
+(`confirm_booking`), which the handler uses once, for that quote's digest as it is now: a price or a condition that changed
+since is a mismatch, and a booking refused after the use gives the approval back. From the web, under the person's own
+session, no approval is asked. Cancelling a booking (`cancel_booking`) and publishing a listing (`publish_listing`) run the
+same way: the booking answers what cancelling it now would refund for the reader (`cancellationNow`) and its `digest`, the
+listing its `digest` over its terms; the route takes the approval in an optional body. Refunding part of a paid booking
+(`refund_booking`, L4) runs on a prepared intention: `GET /v1/bookings/{id}/refunds/preview?amount=` (`preview_refund`) says
+what is refundable now, what would remain and the `digest` the approval binds; a refund decided in between voids it.
+
+A host's assistant does over MCP what the host does over the API for a listing (ADR 101, one fragment per decision): drafting
+and describing it, its location, country, currency, languages and translations, its stay limits, registration number,
+booking window, arrival days, amenities, house rules, booking mode and tourist tax, moving it to an organisation,
+suspending it, and its prices (nightly, seasonal, discounts, extra guests, last minute, promotion codes), each answering the
+listing afterwards; archiving, like publishing, runs on the person's approval. Around the bookings: the calendar (nights
+blocked and freed, the calendar file's address, the outside calendars followed and their conflicts, the nights booked in a
+year), the bookings a host reads (one booking, its history and conditions, a listing's, the host's over a range, the
+occupancy) and decides on (a request declined, or accepted on the person's approval), and the conversations with travellers
+(read, started, answered, marked read, a message reported). Around the money: the payment of a booking read with its
+digest (`GET /v1/bookings/{id}/payment`), declared paid directly or its transfer confirmed on the person's approval, a
+transfer contested, the payout account opened, the payout schedule set, and the reads of payouts, earnings, statement,
+tourist tax and bank details. The reviews a host answers, reports and writes, the claims a host answers, and the reads of the
+account, the trader information, the organisations and the notice preferences. Setting the bank details runs on the person's
+approval of a stored intention, since a digest of an IBAN would show them nothing: the agent proposes the details
+(`POST /v1/hosts/me/bank-details/proposals`, `propose_bank_details`), the person reads the proposal in clear beside their current
+details on OpenStay's page (`GET /v1/hosts/me/bank-details/proposals/{id}`) and grants, and the agent applies it
+(`POST …/proposals/{id}/apply`, `set_bank_details`, L4); the details are set from what was stored, never from what is sent then.
+The account's own operations (terms, trader information, organisations, email, two-factor, closing) stay on the web: no scope of
+ADR 104 lends them.
+
+A traveller's assistant follows the traveller's journey the same way: it holds nights while they decide and releases them,
+reads their holds, quotes (one by its id, shown in another currency on request), bookings, favourites (marked and removed)
+and receipts, reads how a booking is paid directly to its host, writes the review of a stay and opens a claim on one, each
+answering what the traveller reads afterwards; the rules a review follows are anyone's. Moving a confirmed booking to other
+dates runs on the person's approval, bound to a prepared intention as refunding is: `GET
+/v1/bookings/{id}/change-dates/preview?checkIn=&checkOut=` (`preview_date_change`) says what the booking would become, priced as
+the change prices it today, what it costs now, and the `digest` the approval binds; a booking, a term or a price changed in
+between voids it. Paying runs the same way (ADR 112): `pay_booking` (L4) starts the payment on the person's approval, bound to the
+payment as `GET /v1/bookings/{id}/payment` answers it, and hands the person the provider's page, where they pay themselves; a
+transfer to the host stays the person's, at their bank (`get_payment_instructions`).
 
 ## The product page
 

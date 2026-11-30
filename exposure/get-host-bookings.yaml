@@ -1,0 +1,14 @@
+operation: GetHostBookings
+context: Booking
+mcp:
+  name: get_host_bookings
+  description: >-
+    The requested and confirmed bookings of every listing the host has whose stay shares a night with a range (from included, to excluded, YYYY-MM-DD).
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

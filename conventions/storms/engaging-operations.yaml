@@ -1,0 +1,77 @@
+# Phase 3 of the MCP-first brief, second slice (ADR 100), as the session of 29 November decided it: the other engaging
+# operations an agent may ask for run on the person's approval too, each bound to the intention it already has.
+schemaVersion: 1
+
+feature: engaging-operations
+intent: >-
+  Cancelling a booking and publishing a listing are never done on an agent's word alone: each runs on an approval the person
+  granted on OpenStay's page, bound by a digest to the thing as it is — the booking and what cancelling it now would refund, the
+  listing and its terms — so that a consequence that changed since voids the approval. From the web, under the person's own
+  session, nothing changes.
+
+done: true
+
+hotSpots:
+  - question: Which engaging operations, in this slice?
+    decision: >-
+      Cancelling a booking (CancelBooking) and publishing a listing (PublishListing): each has an intention already, the thing
+      itself, which answers its digest. Refunding part of a payment (RefundBooking) has none — an amount and a reason — and
+      needs a prepared intention of its own (a preview answered with a digest and an expiry); it is a slice to come.
+  - question: What is the intention of a cancellation, and its digest?
+    decision: >-
+      The booking as the caller reads it, with what cancelling it now would refund to the traveller for that caller — the
+      traveller's share by the policy and the notice, the whole for the host — which the booking answers as cancellationNow.
+      The digest binds the booking, its status, its dates, its total and currency, its policy and that refund; a day that passes
+      and changes the refund voids the approval, as a price that changed voids a booking's (ADR 100). Who cancels is part of
+      the figure, so an approval the traveller requested cannot be used by the host.
+  - question: What is the intention of a publication, and its digest?
+    decision: >-
+      The listing and its terms as published: the listing, its status, its city and country, its capacity, its prices and
+      currency, its cancellation policy, its stay limits, its booking mode and its tourist tax. A term the host changes between
+      the approval and the publication is a mismatch; the title and the description, which the reader's language varies, are not
+      in it.
+  - question: An idempotency key for these commands, as ADR 100 says?
+    decision: >-
+      No. Cancelling and publishing are transitions of state whose second ask is refused by name (BookingNotConfirmed,
+      ListingCannotBePublished), which an agent reads as done and confirms by reading the thing; a key would keep nothing a
+      second ask cannot learn. The fragments say idempotent: false. A departure from ADR 100's wording, decided here.
+  - question: How does the approval reach these commands?
+    decision: >-
+      As BookStay's does: the command takes an optional approvalId, the handler uses it before its transaction through the
+      Approvals port its context owns — Booking's, and now one of Listings' own over the same port of Accounts — for the
+      operation's name and the digest as it is now, and gives it back when the operation is then refused. The MCP channel requires
+      it (approval: required, L3); the web asks for none. The routes take the approval in an optional body.
+
+contexts:
+  - id: Booking
+    commands:
+      - name: CancelBooking
+        actor: a signed-in account
+        route: POST /bookings/{param}/cancel
+        aggregate: Booking
+        events: [BookingCancelled, NightsReleased]
+    queries:
+      - name: GetBooking
+        actor: a signed-in account
+        route: GET /bookings/{param}
+    events: [BookingCancelled, NightsReleased]
+    policies: []
+  - id: Listings
+    commands:
+      - name: PublishListing
+        actor: a signed-in account
+        route: POST /listings/{param}/publish
+        aggregate: Listing
+        events: [ListingDrafted, ListingPublished]
+    queries:
+      - name: GetListing
+        actor: anyone
+        route: GET /listings/{param}
+    events: [ListingDrafted, ListingPublished]
+    policies: []
+
+links:
+  - mechanism: owned-port
+    upstream: Accounts
+    downstream: Listings
+    contracts: [Approvals]

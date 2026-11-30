@@ -5,7 +5,7 @@ import { Module } from '@Architecture/Application';
 import { FastifyReviewsController } from '@Contexts/Reviews/Presentation/API/REST/Controllers/FastifyReviewsController';
 
 /** The request body's shape only: whether a rating is in range or a comment long enough is the review's to refuse (API-BODY-SHAPE). */
-const ReviewBodySchema = {
+export const ReviewBodySchema = {
   type: 'object',
   required: ['cleanliness', 'accuracy', 'communication', 'comment'],
   properties: {
@@ -17,7 +17,7 @@ const ReviewBodySchema = {
 };
 
 /** The reply's shape only: whether its text is 20 to 2,000 characters is the review's to refuse (API-BODY-SHAPE). */
-const ReplyBodySchema = {
+export const ReplyBodySchema = {
   type: 'object',
   required: ['text'],
   properties: {
@@ -25,7 +25,7 @@ const ReplyBodySchema = {
   },
 };
 
-const GuestReviewBodySchema = {
+export const GuestReviewBodySchema = {
   type: 'object',
   required: ['rating', 'comment'],
   properties: {
@@ -35,7 +35,7 @@ const GuestReviewBodySchema = {
 };
 
 /** The report's shape only: whether its reason is 1 to 500 characters is the report's to refuse (API-BODY-SHAPE). */
-const ReportBodySchema = {
+export const ReportBodySchema = {
   type: 'object',
   required: ['reason'],
   properties: {

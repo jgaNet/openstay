@@ -1,7 +1,8 @@
 /**
  * ExecutionContext travels with one request through every handler it reaches: who is
  * calling (`auth`: a subject id and a role, as strings — which roles exist is the shared kernel's
- * business, not the mechanics'), how to correlate the logs (`traceId`), and the services a use case may
+ * business, not the mechanics' — and, when a client acts for the subject under a delegation, that
+ * client's id and name), how to correlate the logs (`traceId`), and the services a use case may
  * need without owning them (`logger`, `eventBus`, `unitOfWork`). That is the whole list, on
  * purpose: each member exists per request. Anything a handler needs that does not (a mailer,
  * a clock, a model client) is a constructor dependency, so that the handler's needs stay in
@@ -92,6 +93,10 @@ export interface ExecutionContextOptions {
 
     // The authenticated user role
     role?: string;
+
+    // The client acting for the subject under a delegation (an agent), when there is one: its id, and its name when it gave one
+    clientId?: string;
+    clientName?: string;
   };
 
   /**
@@ -118,6 +123,8 @@ export class ExecutionContext {
   readonly #auth: {
     subjectId?: string | undefined;
     role?: string | undefined;
+    clientId?: string | undefined;
+    clientName?: string | undefined;
   };
   readonly #eventBus: EventBus;
   readonly #unitOfWork?: UnitOfWork;
@@ -131,6 +138,8 @@ export class ExecutionContext {
     this.#auth = {
       subjectId: options.auth?.subjectId,
       role: options.auth?.role,
+      clientId: options.auth?.clientId,
+      clientName: options.auth?.clientName,
     };
     this.#eventBus = options.eventBus;
     this.#unitOfWork = options.unitOfWork;
@@ -282,8 +291,11 @@ export class ExecutionContext {
     return this.#traceId;
   }
 
-  /** Who is calling: the subject's id and role, both absent for an anonymous request. */
-  get auth(): { subjectId?: string; role?: string } {
+  /**
+   * Who is calling: the subject's id and role, both absent for an anonymous request; and the client acting for the subject
+   * under a delegation, when there is one (its id, and its name when it gave one), absent when the person calls themselves.
+   */
+  get auth(): { subjectId?: string; role?: string; clientId?: string; clientName?: string } {
     return this.#auth;
   }
 

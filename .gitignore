@@ -6,3 +6,4 @@ coverage
 # local state
 *.sqlite
 *.sqlite-*
+plugins/openstay.zip

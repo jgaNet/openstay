@@ -1,0 +1,476 @@
+import { CommandEvent, IResult, Result } from '@Architecture/Domain';
+import { Application, awaitOperation, ExecutionContext, OperationStatus } from '@Architecture/Application';
+
+import { AcceptBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandEvent';
+import { BlockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNights/BlockNightsCommandEvent';
+import { BlockNightsInListingsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNightsInListings/BlockNightsInListingsCommandEvent';
+import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandEvent';
+import { LinkOutsideCalendarsCommandEvent } from '@Contexts/Booking/Application/Commands/LinkOutsideCalendars/LinkOutsideCalendarsCommandEvent';
+import { RotateCalendarLinkCommandEvent } from '@Contexts/Booking/Application/Commands/RotateCalendarLink/RotateCalendarLinkCommandEvent';
+import { UnblockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandEvent';
+import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
+import { GetBookingConditionsQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingConditions/GetBookingConditionsQueryHandler';
+import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
+import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
+import { GetCalendarConflictsQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendarConflicts/GetCalendarConflictsQueryHandler';
+import { GetCalendarLinkQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendarLink/GetCalendarLinkQueryHandler';
+import { GetHostBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostBookings/GetHostBookingsQueryHandler';
+import { GetHostOccupancyQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostOccupancy/GetHostOccupancyQueryHandler';
+import { GetImportedCalendarsQueryHandler } from '@Contexts/Booking/Application/Queries/GetImportedCalendars/GetImportedCalendarsQueryHandler';
+import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
+import { GetNightsBookedQueryHandler } from '@Contexts/Booking/Application/Queries/GetNightsBooked/GetNightsBookedQueryHandler';
+import {
+  GetBookingConditionsResSchema,
+  GetBookingHistoryResSchema,
+  GetBookingResSchema,
+  ListBookingsResSchema,
+} from '@Contexts/Booking/Presentation/API/REST/Routes/bookings.routes.schema';
+import {
+  GetCalendarResSchema,
+  GetNightsBookedResSchema,
+  NightRangeBodySchema,
+  NightsBookedQuerySchema,
+} from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes.schema';
+import {
+  GetCalendarLinkResSchema,
+  RotateCalendarLinkResSchema,
+} from '@Contexts/Booking/Presentation/API/REST/Routes/calendar-link.routes.schema';
+import { GetCalendarConflictsResSchema } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar-conflicts.routes.schema';
+import {
+  BlockNightsInListingsBodySchema,
+  GetHostOccupancyResSchema,
+  HostRangeQuerySchema,
+  ListHostBookingsResSchema,
+} from '@Contexts/Booking/Presentation/API/REST/Routes/hosts.routes.schema';
+import {
+  GetImportedCalendarsResSchema,
+  LinkOutsideCalendarsBodySchema,
+} from '@Contexts/Booking/Presentation/API/REST/Routes/imported-calendars.routes.schema';
+import { MarkConversationReadCommandEvent } from '@Contexts/Messaging/Application/Commands/MarkConversationRead/MarkConversationReadCommandEvent';
+import { ReportMessageCommandEvent } from '@Contexts/Messaging/Application/Commands/ReportMessage/ReportMessageCommandEvent';
+import { SendMessageCommandEvent } from '@Contexts/Messaging/Application/Commands/SendMessage/SendMessageCommandEvent';
+import { StartConversationCommandEvent } from '@Contexts/Messaging/Application/Commands/StartConversation/StartConversationCommandEvent';
+import { GetConversationQueryHandler } from '@Contexts/Messaging/Application/Queries/GetConversation/GetConversationQueryHandler';
+import { GetMyConversationsQueryHandler } from '@Contexts/Messaging/Application/Queries/GetMyConversations/GetMyConversationsQueryHandler';
+import { GetUnreadMessagesQueryHandler } from '@Contexts/Messaging/Application/Queries/GetUnreadMessages/GetUnreadMessagesQueryHandler';
+import {
+  GetConversationResSchema,
+  GetMyConversationsResSchema,
+  ReportMessageBodySchema,
+  SendMessageBodySchema,
+  StartConversationBodySchema,
+  UnreadMessagesResSchema,
+} from '@Contexts/Messaging/Presentation/API/REST/Routes/conversation.routes.schema';
+
+import {
+  answer,
+  APPROVED_ACTION_INPUT,
+  Operation,
+  PendingOperation,
+  str,
+  withId,
+  type Answers,
+  type JsonSchema,
+} from './table';
+
+/**
+ * The host's journey around their bookings (ADR 99, ADR 101): the calendar of a listing (blocked nights, the calendar's address, the
+ * outside calendars it follows and their conflicts, the nights booked in a year), the bookings a host reads and decides on (a
+ * request declined, or accepted on the person's approval), and the conversations with travellers. Each command answers the thing
+ * as the caller reads it afterwards; the levels, the scopes and the approvals are the fragments' (`exposure/`).
+ */
+type Input = Record<string, unknown>;
+type Build = (input: Input) => CommandEvent<unknown>;
+
+async function publishThen(
+  build: Build,
+  input: Input,
+  context: ExecutionContext,
+  after: (result: unknown) => Promise<IResult<unknown>>,
+): Promise<IResult<unknown>> {
+  const operation = await awaitOperation(context.eventBus.publish(build(input), context));
+  if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
+  if (operation.status !== OperationStatus.SUCCESS) return Result.fail(new PendingOperation(operation.id));
+  return after(operation.result?.data);
+}
+
+const items = <T>(result: IResult<T[]>): IResult<unknown> =>
+  result.isFailure() ? result : Result.ok({ items: result.data });
+
+const readCalendar = (
+  application: Application,
+  context: ExecutionContext,
+  listingId: string,
+  from: unknown,
+  to: unknown,
+) =>
+  application
+    .getModule('Booking')
+    .getQuery(GetCalendarQueryHandler)
+    .handle({ listingId, from: String(from), to: String(to) }, context)
+    .then(items);
+
+const readBooking = (application: Application, context: ExecutionContext, bookingId: string) =>
+  application.getModule('Booking').getQuery(GetBookingQueryHandler).handle({ bookingId }, context);
+
+const readConversation = (application: Application, context: ExecutionContext, id: string) =>
+  application.getModule('Messaging').getQuery(GetConversationQueryHandler).handle({ id }, context);
+
+const query = (
+  name: string,
+  context: 'Booking' | 'Messaging',
+  input: JsonSchema,
+  output: Answers,
+  run: Operation['run'],
+  anonymous = false,
+): Operation => ({ name, kind: 'query', context, anonymous, idempotent: true, input, output: answer(output), run });
+
+export const hostOperations: Operation[] = [
+  // The calendar of a listing.
+  {
+    name: 'BlockNights',
+    kind: 'command',
+    context: 'Booking',
+    anonymous: false,
+    idempotent: false,
+    input: withId('listingId', NightRangeBodySchema as unknown as JsonSchema),
+    output: answer(GetCalendarResSchema as unknown as Answers),
+    command: input =>
+      BlockNightsCommandEvent.set({
+        listingId: String(input.listingId),
+        from: String(input.from),
+        to: String(input.to),
+      }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        readCalendar(application, context, String(input.listingId), input.from, input.to),
+      );
+    },
+  },
+  {
+    name: 'UnblockNights',
+    kind: 'command',
+    context: 'Booking',
+    anonymous: false,
+    idempotent: false,
+    input: withId('listingId', NightRangeBodySchema as unknown as JsonSchema),
+    output: answer(GetCalendarResSchema as unknown as Answers),
+    command: input =>
+      UnblockNightsCommandEvent.set({
+        listingId: String(input.listingId),
+        from: String(input.from),
+        to: String(input.to),
+      }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        readCalendar(application, context, String(input.listingId), input.from, input.to),
+      );
+    },
+  },
+  {
+    name: 'BlockNightsInListings',
+    kind: 'command',
+    context: 'Booking',
+    anonymous: false,
+    idempotent: false,
+    input: BlockNightsInListingsBodySchema as unknown as JsonSchema,
+    output: {
+      type: 'object',
+      required: ['done', 'listingIds'],
+      properties: { done: { type: 'boolean' }, listingIds: { type: 'array', items: { type: 'string' } } },
+    },
+    command: input =>
+      BlockNightsInListingsCommandEvent.set({
+        listingIds: input.listingIds as string[],
+        from: String(input.from),
+        to: String(input.to),
+      }),
+    async run(input, context) {
+      return publishThen(this.command!, input, context, async () =>
+        Result.ok({ done: true, listingIds: input.listingIds }),
+      );
+    },
+  },
+  {
+    name: 'LinkOutsideCalendars',
+    kind: 'command',
+    context: 'Booking',
+    anonymous: false,
+    idempotent: false,
+    input: withId('listingId', LinkOutsideCalendarsBodySchema as unknown as JsonSchema),
+    output: answer(GetImportedCalendarsResSchema as unknown as Answers),
+    command: input => LinkOutsideCalendarsCommandEvent.set({ listingId: String(input.listingId), urls: input.urls }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        application
+          .getModule('Booking')
+          .getQuery(GetImportedCalendarsQueryHandler)
+          .handle({ listingId: String(input.listingId) }, context)
+          .then(items),
+      );
+    },
+  },
+  {
+    // Answered at once, as the route is: the new address of the calendar file, as a path from the server root.
+    name: 'RotateCalendarLink',
+    kind: 'command',
+    context: 'Booking',
+    anonymous: false,
+    idempotent: false,
+    input: { type: 'object', required: ['listingId'], properties: { listingId: { type: 'string' } } },
+    output: answer(RotateCalendarLinkResSchema as unknown as Answers),
+    command: input => RotateCalendarLinkCommandEvent.set({ listingId: String(input.listingId) }),
+    async run(input, context) {
+      return publishThen(this.command!, input, context, async result =>
+        Result.ok({ url: `/v1/calendars/${(result as { secret: string }).secret}.ics` }),
+      );
+    },
+  },
+  query(
+    'GetCalendarLink',
+    'Booking',
+    { type: 'object', required: ['listingId'], properties: { listingId: { type: 'string' } } },
+    GetCalendarLinkResSchema as unknown as Answers,
+    async (input, context, application) => {
+      const result = await application
+        .getModule('Booking')
+        .getQuery(GetCalendarLinkQueryHandler)
+        .handle({ listingId: String(input.listingId) }, context);
+      return result.isFailure() ? result : Result.ok({ url: `/v1/calendars/${result.data.secret}.ics` });
+    },
+  ),
+  query(
+    'GetImportedCalendars',
+    'Booking',
+    { type: 'object', required: ['listingId'], properties: { listingId: { type: 'string' } } },
+    GetImportedCalendarsResSchema as unknown as Answers,
+    (input, context, application) =>
+      application
+        .getModule('Booking')
+        .getQuery(GetImportedCalendarsQueryHandler)
+        .handle({ listingId: String(input.listingId) }, context)
+        .then(items),
+  ),
+  query(
+    'GetCalendarConflicts',
+    'Booking',
+    { type: 'object', required: ['listingId'], properties: { listingId: { type: 'string' } } },
+    GetCalendarConflictsResSchema as unknown as Answers,
+    (input, context, application) =>
+      application
+        .getModule('Booking')
+        .getQuery(GetCalendarConflictsQueryHandler)
+        .handle({ listingId: String(input.listingId) }, context)
+        .then(items),
+  ),
+  query(
+    'GetNightsBooked',
+    'Booking',
+    withId('listingId', NightsBookedQuerySchema as unknown as JsonSchema),
+    GetNightsBookedResSchema as unknown as Answers,
+    (input, context, application) =>
+      application
+        .getModule('Booking')
+        .getQuery(GetNightsBookedQueryHandler)
+        .handle({ listingId: String(input.listingId), year: String(input.year) }, context),
+  ),
+  // The bookings a host reads and decides on.
+  query(
+    'GetBooking',
+    'Booking',
+    { type: 'object', required: ['bookingId'], properties: { bookingId: { type: 'string' } } },
+    GetBookingResSchema as unknown as Answers,
+    (input, context, application) => readBooking(application, context, String(input.bookingId)),
+  ),
+  query(
+    'GetBookingHistory',
+    'Booking',
+    { type: 'object', required: ['bookingId'], properties: { bookingId: { type: 'string' } } },
+    GetBookingHistoryResSchema as unknown as Answers,
+    (input, context, application) =>
+      application
+        .getModule('Booking')
+        .getQuery(GetBookingHistoryQueryHandler)
+        .handle({ bookingId: String(input.bookingId) }, context)
+        .then(items),
+  ),
+  query(
+    'GetBookingConditions',
+    'Booking',
+    { type: 'object', required: ['bookingId'], properties: { bookingId: { type: 'string' } } },
+    GetBookingConditionsResSchema as unknown as Answers,
+    (input, context, application) =>
+      application
+        .getModule('Booking')
+        .getQuery(GetBookingConditionsQueryHandler)
+        .handle({ bookingId: String(input.bookingId) }, context)
+        .then(items),
+  ),
+  query(
+    'GetListingBookings',
+    'Booking',
+    { type: 'object', required: ['listingId'], properties: { listingId: { type: 'string' } } },
+    ListBookingsResSchema as unknown as Answers,
+    (input, context, application) =>
+      application
+        .getModule('Booking')
+        .getQuery(GetListingBookingsQueryHandler)
+        .handle({ listingId: String(input.listingId) }, context)
+        .then(items),
+  ),
+  query(
+    'GetHostBookings',
+    'Booking',
+    HostRangeQuerySchema as unknown as JsonSchema,
+    ListHostBookingsResSchema as unknown as Answers,
+    (input, context, application) =>
+      application
+        .getModule('Booking')
+        .getQuery(GetHostBookingsQueryHandler)
+        .handle({ from: String(input.from), to: String(input.to) }, context)
+        .then(items),
+  ),
+  query(
+    'GetHostOccupancy',
+    'Booking',
+    HostRangeQuerySchema as unknown as JsonSchema,
+    GetHostOccupancyResSchema as unknown as Answers,
+    (input, context, application) =>
+      application
+        .getModule('Booking')
+        .getQuery(GetHostOccupancyQueryHandler)
+        .handle({ from: String(input.from), to: String(input.to) }, context)
+        .then(items),
+  ),
+  {
+    name: 'DeclineBookingRequest',
+    kind: 'command',
+    context: 'Booking',
+    anonymous: false,
+    idempotent: false,
+    input: { type: 'object', required: ['bookingId'], properties: { bookingId: { type: 'string' } } },
+    output: answer(GetBookingResSchema as unknown as Answers),
+    command: input => DeclineBookingRequestCommandEvent.set({ bookingId: String(input.bookingId) }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        readBooking(application, context, String(input.bookingId)),
+      );
+    },
+  },
+  {
+    name: 'AcceptBookingRequest',
+    kind: 'command',
+    context: 'Booking',
+    anonymous: false,
+    idempotent: false,
+    approvable: true,
+    input: APPROVED_ACTION_INPUT('bookingId', 'The request to accept', 'acceptance'),
+    output: answer(GetBookingResSchema as unknown as Answers),
+    command: input =>
+      AcceptBookingRequestCommandEvent.set({ bookingId: String(input.bookingId), approvalId: str(input.approvalId) }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        readBooking(application, context, String(input.bookingId)),
+      );
+    },
+  },
+  // The conversations with travellers.
+  {
+    name: 'StartConversation',
+    kind: 'command',
+    context: 'Messaging',
+    anonymous: false,
+    idempotent: false,
+    input: StartConversationBodySchema as unknown as JsonSchema,
+    output: answer(GetConversationResSchema as unknown as Answers),
+    command: input =>
+      StartConversationCommandEvent.set({
+        listingId: String(input.listingId),
+        text: String(input.text),
+        bookingId: str(input.bookingId) ?? null,
+      }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, result =>
+        readConversation(application, context, (result as { id: string }).id),
+      );
+    },
+  },
+  {
+    name: 'SendMessage',
+    kind: 'command',
+    context: 'Messaging',
+    anonymous: false,
+    idempotent: false,
+    input: withId('conversationId', SendMessageBodySchema as unknown as JsonSchema),
+    output: answer(GetConversationResSchema as unknown as Answers),
+    command: input =>
+      SendMessageCommandEvent.set({
+        conversationId: String(input.conversationId),
+        text: String(input.text),
+        attachmentIds: (input.attachmentIds as string[] | undefined) ?? [],
+      }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        readConversation(application, context, String(input.conversationId)),
+      );
+    },
+  },
+  {
+    name: 'MarkConversationRead',
+    kind: 'command',
+    context: 'Messaging',
+    anonymous: false,
+    idempotent: false,
+    input: { type: 'object', required: ['conversationId'], properties: { conversationId: { type: 'string' } } },
+    output: answer(GetConversationResSchema as unknown as Answers),
+    command: input => MarkConversationReadCommandEvent.set({ conversationId: String(input.conversationId) }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        readConversation(application, context, String(input.conversationId)),
+      );
+    },
+  },
+  {
+    name: 'ReportMessage',
+    kind: 'command',
+    context: 'Messaging',
+    anonymous: false,
+    idempotent: false,
+    input: withId('messageId', ReportMessageBodySchema as unknown as JsonSchema),
+    output: {
+      type: 'object',
+      required: ['done', 'messageId'],
+      properties: { done: { type: 'boolean' }, messageId: { type: 'string' } },
+    },
+    command: input =>
+      ReportMessageCommandEvent.set({ messageId: String(input.messageId), reason: String(input.reason) }),
+    async run(input, context) {
+      return publishThen(this.command!, input, context, async () =>
+        Result.ok({ done: true, messageId: input.messageId }),
+      );
+    },
+  },
+  query(
+    'GetMyConversations',
+    'Messaging',
+    { type: 'object', properties: {} },
+    GetMyConversationsResSchema as unknown as Answers,
+    (_input, context, application) =>
+      application.getModule('Messaging').getQuery(GetMyConversationsQueryHandler).handle({}, context).then(items),
+  ),
+  query(
+    'GetConversation',
+    'Messaging',
+    { type: 'object', required: ['conversationId'], properties: { conversationId: { type: 'string' } } },
+    GetConversationResSchema as unknown as Answers,
+    (input, context, application) => readConversation(application, context, String(input.conversationId)),
+  ),
+  query(
+    'GetUnreadMessages',
+    'Messaging',
+    { type: 'object', properties: {} },
+    UnreadMessagesResSchema as unknown as Answers,
+    (_input, context, application) =>
+      application.getModule('Messaging').getQuery(GetUnreadMessagesQueryHandler).handle({}, context),
+  ),
+];

@@ -1,0 +1,14 @@
+operation: GetTraderInformation
+context: Accounts
+mcp:
+  name: get_trader_information
+  description: >-
+    The trader information the host declared (legal name, registration number, address), or none while private. Declaring it stays on OpenStay's web.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [profile:read]
+execution:
+  idempotent: true

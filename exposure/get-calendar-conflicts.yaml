@@ -1,0 +1,14 @@
+operation: GetCalendarConflicts
+context: Booking
+mcp:
+  name: get_calendar_conflicts
+  description: >-
+    The conflicts of a listing of the host's as they are now: imported events that share nights with a confirmed booking.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:read]
+execution:
+  idempotent: true

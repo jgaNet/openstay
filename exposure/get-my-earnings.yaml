@@ -1,0 +1,14 @@
+operation: GetMyEarnings
+context: Payments
+mcp:
+  name: get_my_earnings
+  description: >-
+    The host's earnings of a year (year, four digits), month by month, optionally shown in a currency (currency, ISO 4217).
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:read]
+execution:
+  idempotent: true

@@ -1,0 +1,14 @@
+operation: LinkOutsideCalendars
+context: Booking
+mcp:
+  name: link_outside_calendars
+  description: >-
+    Sets the outside calendars (iCalendar addresses, http or https, up to ten) a listing of the host's follows: their events block its nights at each sync, and a conflict with a confirmed booking is reported. Sending the whole list replaces it. Answers the calendars followed.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

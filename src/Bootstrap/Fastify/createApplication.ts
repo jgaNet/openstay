@@ -19,6 +19,24 @@ import { RegulationsCityTouristTaxes as RegulationsListingsCityTouristTaxes } fr
 import { AccountsAdministrators as RegulationsAccountsAdministrators } from '@Contexts/Regulations/Infrastructure/AccountsAdministrators';
 import { regulationsRoutes } from '@Contexts/Regulations/Presentation/API/REST/Routes/regulations.routes';
 import { accountsWiring } from '@Contexts/Accounts/module.local';
+import { accountLinkRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/account-links.routes';
+import { agentAccessRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/agent-accesses.routes';
+import { approvalRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/approvals.routes';
+import { PostgresApprovalUses } from '@Contexts/Accounts/Infrastructure/PostgresApprovalUses';
+import { AccountsApprovals as BookingAccountsApprovals } from '@Contexts/Booking/Infrastructure/AccountsApprovals';
+import { AccountsApprovals as ListingsAccountsApprovals } from '@Contexts/Listings/Infrastructure/AccountsApprovals';
+import { AccountsApprovals as PaymentsAccountsApprovals } from '@Contexts/Payments/Infrastructure/AccountsApprovals';
+import { IProviderGrants } from '@Contexts/Accounts/Application/Ports/IProviderGrants';
+import { Auth0ProviderGrants } from '@Contexts/Accounts/Infrastructure/Auth0ProviderGrants';
+import { NoProviderGrants } from '@Contexts/Accounts/Infrastructure/NoProviderGrants';
+import { IDelegatedTokens } from '@Contexts/Accounts/Application/Ports/IDelegatedTokens';
+import { JwksDelegatedTokens } from '@Contexts/Accounts/Infrastructure/JwksDelegatedTokens';
+import { NoDelegatedTokens } from '@Contexts/Accounts/Infrastructure/NoDelegatedTokens';
+import { ProtectedResource } from '@Bootstrap/Fastify/protectedResource';
+import { loadExposures } from '@Bootstrap/Mcp/exposure';
+import { serveMcpOverHttp } from '@Bootstrap/Mcp/http';
+import { serveOpenAiAppsChallenge } from '@Bootstrap/Fastify/openaiAppsChallenge';
+import { operations as mcpOperations } from '@Bootstrap/Mcp/operations';
 import { listingsWiring } from '@Contexts/Listings/module.local';
 import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/PostgresListingQueries';
 import { AccountsAdministrators as ListingsAccountsAdministrators } from '@Contexts/Listings/Infrastructure/AccountsAdministrators';
@@ -196,6 +214,16 @@ const NOTICE_DELIVERY_MS = 1_000;
  * Without a bucket, `PHOTOS_LOCAL=true` keeps the bytes in the database and serves them from this server at `PUBLIC_URL` (the server's own
  * address when not set), for a developer and the suites; with neither, adding a photo is refused by name, `PhotosNotConfigured`. A photo
  * added from an address is fetched with the guards of ADR 108 (https, a public host, 5 seconds, 10 MB).
+ * OpenStay is an OAuth 2.1 resource server when `AUTH0_DOMAIN` (the tenant's domain) and `MCP_RESOURCE` (the resource's URI,
+ * the audience its tokens carry) are set (ADR 103): the tokens the tenant signs for that resource are verified by its keys,
+ * the email they carry is read under `OPENSTAY_CLAIMS_NAMESPACE` (`https://openstay.app/` when not set), and the protected
+ * resource metadata is served at its well-known paths. Without them, no such token proves anything, and nothing is published.
+ * When a person revokes an agent, the tenant is asked to forget the grant too, through the Management API application
+ * `AUTH0_MGMT_CLIENT_ID` / `AUTH0_MGMT_CLIENT_SECRET` name (ADR 104, best effort); without them, OpenStay's own fact alone refuses it.
+ * The MCP server is served over Streamable HTTP at `/mcp`, stateless, beside the API, from the fragments under `exposure/`
+ * (ADR 105); the STDIO entry builds the same server over the same application.
+ * An engaging operation an agent asks for runs on an approval the person grants on the front end's page (ADR 100): its address is
+ * `APPROVAL_PAGE_URL`, with `{id}` for the approval's id (`<first web origin>/approvals/{id}` when not set), answered to the asker.
  * A new context is wired here as those are: its module after the others, its routes as full paths from the root, as
  * Booking's and Listings' are (docs/adr/0016-listings-mounts-its-routes-from-the-root.md).
  */
@@ -231,6 +259,15 @@ export async function createApplication({
   listingPhotoFiles,
   photoNetwork = {},
   photoFetcher = new HttpPhotoFetcher(photoNetwork),
+  authorizationServerDomain = process.env.AUTH0_DOMAIN || undefined,
+  mcpResource = process.env.MCP_RESOURCE || undefined,
+  claimsNamespace = process.env.OPENSTAY_CLAIMS_NAMESPACE || undefined,
+  delegatedTokens,
+  managementClientId = process.env.AUTH0_MGMT_CLIENT_ID || undefined,
+  managementClientSecret = process.env.AUTH0_MGMT_CLIENT_SECRET || undefined,
+  providerGrants,
+  approvalPageUrl = process.env.APPROVAL_PAGE_URL || undefined,
+  openaiAppsChallenge = process.env.OPENAI_APPS_CHALLENGE || undefined,
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -265,6 +302,21 @@ export async function createApplication({
   photoNetwork?: { fetch?: typeof fetch; resolve?: HostResolver };
   /** What an address holds, for a suite that gives its own: the guarded HTTP fetcher over `photoNetwork` otherwise. */
   photoFetcher?: IPhotoFetcher;
+  /** The authorization server's domain (`<tenant>.eu.auth0.com`), with `mcpResource` (ADR 103); none: no delegated token is accepted. */
+  authorizationServerDomain?: string;
+  mcpResource?: string;
+  /** The token a plugin directory verifies the MCP host with (`OPENAI_APPS_CHALLENGE`, ADR 113); none: the path answers 404. */
+  openaiAppsChallenge?: string;
+  claimsNamespace?: string;
+  /** The verifier of the authorization server's tokens; a test gives one that knows its tokens, instead of the one over the tenant's keys. */
+  delegatedTokens?: IDelegatedTokens;
+  /** The Management API application that deletes a person's grant to a client they revoked (ADR 104); none: nothing is asked. */
+  managementClientId?: string;
+  managementClientSecret?: string;
+  /** The provider's grants; a test gives one that records what it is asked, instead of the one over the tenant's Management API. */
+  providerGrants?: IProviderGrants;
+  /** Where the person grants an approval (ADR 100): the front end's page, `{id}` standing for the approval's id. */
+  approvalPageUrl?: string;
 } = {}): Promise<FastifyApplication> {
   // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
@@ -281,6 +333,25 @@ export async function createApplication({
   if (!Number.isInteger(emailCodeTtlSeconds) || emailCodeTtlSeconds < 1) {
     throw new Error('EMAIL_CODE_TTL_SECONDS is a whole number of seconds, 1 or more');
   }
+  // The authorization server's tokens are verified by the keys it publishes, for OpenStay's resource and no other (ADR 103).
+  const issuer = authorizationServerDomain
+    ? `https://${authorizationServerDomain.replace(/^https?:\/\//, '').replace(/\/$/, '')}/`
+    : undefined;
+  const protectedResource: ProtectedResource | undefined =
+    issuer && mcpResource ? { resource: mcpResource, authorizationServers: [issuer] } : undefined;
+  const tokensOfProvider =
+    delegatedTokens ??
+    (issuer && mcpResource
+      ? JwksDelegatedTokens.remote(issuer, mcpResource, claimsNamespace)
+      : new NoDelegatedTokens());
+  // The page where the person grants an approval is the front end's: its address is configuration, never a route of this server.
+  const approvalPage = (id: string): string =>
+    (approvalPageUrl ?? `${webOrigins[0] ?? `http://localhost:${port}`}/approvals/{id}`).replace('{id}', id);
+  const grantsOfProvider =
+    providerGrants ??
+    (authorizationServerDomain && managementClientId && managementClientSecret
+      ? new Auth0ProviderGrants(authorizationServerDomain, managementClientId, managementClientSecret)
+      : new NoProviderGrants());
   // Accounts asks Listings which listings an organisation holds, over Listings' read model; Listings asks Accounts whether
   // the caller owns an organisation, over Accounts' read model. Each read model is stateless over the one database (ADR 26).
   const accounts = accountsWiring(
@@ -302,6 +373,11 @@ export async function createApplication({
     emailVerificationCodes,
     // Two-factor codes follow the machine's own clock, never CLOCK_OFFSET_DAYS: a code is the one the authenticator app shows (request 77).
     () => new Date(),
+    undefined,
+    undefined,
+    tokensOfProvider,
+    grantsOfProvider,
+    approvalPage,
   );
   // Listings shows the discounts and the extra guest fee of a listing from Pricing's read model, which is stateless over the one database (ADR 45).
   const collaborators = new AccountsCollaborators(accounts.organisationQueries);
@@ -348,6 +424,8 @@ export async function createApplication({
     new ListingsAccountsTermsAcceptances(accounts.accountQueries),
     photoFiles,
     photoFetcher,
+    // Publishing a listing an agent asks for runs on the person's approval, used once in a transaction of Accounts' own (ADR 100).
+    new ListingsAccountsApprovals(new PostgresApprovalUses(database)),
   );
   // Pricing is declared after Listings: its copy of the prices reads the listings' tables (ADR 45). It asks Listings whose listing it
   // is, and Accounts who manages the organisation it is in, over their read models.
@@ -419,6 +497,8 @@ export async function createApplication({
     new CityNightCapsOfRegulations(regulations.queries),
     // Booking needs the traveller to have accepted the terms in force, and keeps the version a booking is made under (request 98, ADR 96).
     new BookingAccountsTermsAcceptances(accounts.accountQueries),
+    // A booking an agent asks for runs on the person's approval, used once in a transaction of Accounts' own (ADR 100, after ADR 47).
+    new BookingAccountsApprovals(new PostgresApprovalUses(database)),
   );
   // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
   // it is wired all the same: what needs the provider is refused, and the rest runs as before.
@@ -441,6 +521,8 @@ export async function createApplication({
     paymentWebhookSecret,
     clock,
     transferConfirmDays,
+    // A refund an agent asks for runs on the person's approval, used once in a transaction of Accounts' own (ADR 100).
+    new PaymentsAccountsApprovals(new PostgresApprovalUses(database)),
   );
   // Sustainability asks Booking whether a booking named with a donation is the donor's, and Payments whether a provider is configured and
   // the provider's page of a donation: each through its own port (feature 80, ADR 82).
@@ -527,6 +609,7 @@ export async function createApplication({
     port,
     webOrigins,
     authenticate: accounts.authenticate,
+    protectedResource,
     unitOfWork: () => new PostgresUnitOfWork(database),
   })
     .setEventBus(tracker.eventBus)
@@ -547,6 +630,9 @@ export async function createApplication({
     .registerModule(regulations.module)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
     .registerRoutes('/', accountRoutes, { accountsModule: accounts.module, tokens: accounts.tokens })
+    .registerRoutes('/', accountLinkRoutes, { accountsModule: accounts.module })
+    .registerRoutes('/', agentAccessRoutes, { accountsModule: accounts.module })
+    .registerRoutes('/', approvalRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', organisationRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', traderRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', listingRoutes, { listingsModule: listings.module })
@@ -590,6 +676,18 @@ export async function createApplication({
     .registerRoutes('/', webhookRoutes, { webhookSignatures: payments.webhookSignatures });
   // The stand-in store's objects are served by this server, at the address the read model carries (feature listing-photos).
   if (localPhotoFiles) app.registerRoutes('/', localPhotoRoutes, { photoFiles: localPhotoFiles });
+
+  // The MCP server over Streamable HTTP, at /mcp, beside the API (ADR 105): the same catalogue as the STDIO entry's.
+  serveMcpOverHttp(app.fastify, {
+    application: app,
+    exposures: loadExposures(process.cwd()),
+    operations: mcpOperations,
+    logger,
+    info: { name: 'openstay', version: process.env.npm_package_version ?? '0.1.0' },
+    webOrigins,
+    protectedResource,
+  });
+  serveOpenAiAppsChallenge(app.fastify, openaiAppsChallenge);
 
   if (!Number.isInteger(jobsIntervalSeconds) || jobsIntervalSeconds < 1) {
     throw new Error('JOBS_INTERVAL_SECONDS is a whole number of seconds, 1 or more');

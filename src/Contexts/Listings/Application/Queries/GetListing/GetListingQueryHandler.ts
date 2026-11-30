@@ -12,6 +12,7 @@ import { HostTrader, IHosts } from '@Contexts/Listings/Application/Ports/IHosts'
 import { withPricing } from '@Contexts/Listings/Application/ListingPricingView';
 import { CityTouristTaxRead, ICityTouristTaxes } from '@Contexts/Listings/Application/Ports/ICityTouristTaxes';
 import { Clock, dayOf } from '@SharedKernel/Application/Clock';
+import { digestOfListing } from '@Contexts/Listings/Domain/Listing/ListingDigest';
 
 /**
  * A listing as anyone may read it when it is published, and as its host and the members of its organisation may read it in
@@ -21,7 +22,8 @@ import { Clock, dayOf } from '@SharedKernel/Application/Clock';
  * when it has none (ADR 61). The trader information it shows is its host's, asked through the port `IHosts` as it is now: `null` while
  * the host is private (request 78, ADR 80). Its title and description are in the language the reader's `Accept-Language` matches
  * best, the default when none does (request 85). The tourist tax rule its city has is Regulations', asked through the port `ICityTouristTaxes`, and
- * shown as `cityTouristTax`, `null` while the city has none (feature 91, ADR 90).
+ * shown as `cityTouristTax`, `null` while the city has none (feature 91, ADR 90). Its `digest` binds an approval of its publication
+ * to its terms as they are now (ADR 100).
  */
 export class GetListingQueryHandler extends QueryHandler<
   IListingQueries,
@@ -31,6 +33,7 @@ export class GetListingQueryHandler extends QueryHandler<
       rating: ListingRatingView | null;
       trader: HostTrader | null;
       cityTouristTax: CityTouristTaxRead | null;
+      digest: string;
     }
   >
 > {
@@ -55,6 +58,7 @@ export class GetListingQueryHandler extends QueryHandler<
         rating: ListingRatingView | null;
         trader: HostTrader | null;
         cityTouristTax: CityTouristTaxRead | null;
+        digest: string;
       }
     >
   > {
@@ -80,6 +84,7 @@ export class GetListingQueryHandler extends QueryHandler<
       rating,
       trader,
       cityTouristTax,
+      digest: digestOfListing(listing),
     });
   }
 }

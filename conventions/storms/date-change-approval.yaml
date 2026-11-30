@@ -1,0 +1,61 @@
+# The traveller's journey over MCP, second slice (ADR 100), as the session of 29 November decided it: moving a confirmed
+# booking to other dates, asked by an agent, runs on the person's approval, bound to a prepared intention — the change as a
+# preview answers it.
+schemaVersion: 1
+
+feature: date-change-approval
+intent: >-
+  Moving a confirmed booking to other dates is never done on an agent's word alone. A change of dates has no intention of
+  its own — two dates — so Booking prepares one: a preview that says what the booking would become, priced as the command
+  would price it today, and answers the digest that binds an approval to it; the traveller, signed in on OpenStay's page,
+  approves; the agent then changes the dates with the approval, which the handler uses once for that booking, those dates
+  and that price. A term, a price or the booking that changed in between voids it.
+
+done: true
+
+hotSpots:
+  - question: What is the intention of a change of dates, when the change is two dates?
+    decision: >-
+      A preview Booking prepares on request (GetDateChangePreview): for a booking and the new check-in and check-out, the
+      stay the booking would become — its nights, each at its price, its lines and total in the booking's currency — beside
+      what the booking costs now and the difference, and the digest that binds an approval to it: the booking, its status,
+      its dates and total as they are, the new dates and the new total, the currency. The new stay is priced exactly as the
+      command prices it: the same rehearsal (the booking's own nights freed, the listing's terms of today, Pricing's lines
+      and card fee, the calendar, the city's cap, the payment's state), run without saving.
+  - question: Who previews, and what does the preview refuse?
+    decision: >-
+      The traveller who made the booking, and nobody else, as the change itself decides it. It refuses what the change
+      would refuse, by the same names: a booking that is not confirmed (BookingDatesNotChangeable), a payment under way or
+      paid (BookingPaymentStarted), a stay the listing does not take, nights another booking or the host holds, a city's cap
+      passed (NightCapReached); a preview is what the command would say, before anything is asked of the person.
+  - question: Which level?
+    decision: >-
+      L3, as a cancellation: the booking changes for good, and the traveller may owe more. No money moves — a booking whose
+      payment started keeps its dates, so the one that changes is unpaid and owes its new total.
+  - question: How does the approval reach the command?
+    decision: >-
+      As the other engaging operations': ChangeBookingDates takes an optional approvalId, uses it before its transaction
+      through Booking's Approvals port over Accounts', for 'ChangeBookingDates' and the digest as it is now, and gives it back
+      when the change is then refused. The MCP channel requires it; the web asks for none. No idempotency key, as decided
+      for the other transitions.
+
+contexts:
+  - id: Booking
+    commands:
+      - name: ChangeBookingDates
+        actor: a signed-in account
+        route: POST /bookings/{param}/change-dates
+        aggregate: Booking
+        events: [BookingDatesChanged, NightsReleased, NightsTaken, StayQuoted]
+    queries:
+      - name: GetDateChangePreview
+        actor: a signed-in account
+        route: GET /bookings/{param}/change-dates/preview
+    events: [BookingDatesChanged, NightsReleased, NightsTaken, StayQuoted]
+    policies: []
+
+links:
+  - mechanism: owned-port
+    upstream: Accounts
+    downstream: Booking
+    contracts: [Approvals]

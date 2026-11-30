@@ -1,0 +1,21 @@
+operation: PayBooking
+context: Payments
+mcp:
+  name: pay_booking
+  description: >-
+    Starts the payment of the signed-in traveller's booking at OpenStay's provider, on the person's approval:
+    bookingId, and the approvalId from request_approval once the person granted on OpenStay's page. Read the payment first
+    (get_booking_payment: its digest binds the approval to the payment as it stands), then request_approval with operation
+    "PayBooking", intentionId the booking's id, the digest and an expiresAt. Answers the provider's payment id and the page to pay
+    on (payUrl): hand it to the person, who pays there themselves; nothing is charged here, and the webhook says when the booking
+    is paid. A payment under way answers the same page. Refused by name when the approval is not granted yet, spent or bound to
+    another state (ApprovalMismatch: read the payment and ask again), when the booking owes nothing or is paid or declared, and
+    when the provider is not configured.
+  read_only: false
+  risk: L4
+  approval: required
+security:
+  caller: signed-in
+  scopes: [payment:write]
+execution:
+  idempotent: false

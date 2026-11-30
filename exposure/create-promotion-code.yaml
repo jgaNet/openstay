@@ -1,0 +1,14 @@
+operation: CreatePromotionCode
+context: Pricing
+mcp:
+  name: create_promotion_code
+  description: >-
+    Creates a promotion code at a listing of the host's: code (letters and digits, kept in capitals), percent off the nights, and how many uses it has. A traveller gives it when quoting. Answers the listing's codes with the uses each has left.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

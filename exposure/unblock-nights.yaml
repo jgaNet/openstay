@@ -1,0 +1,14 @@
+operation: UnblockNights
+context: Booking
+mcp:
+  name: unblock_nights
+  description: >-
+    Frees the nights of a range (from included, to excluded, YYYY-MM-DD) the host blocked at a listing of theirs. Answers the calendar of the range.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

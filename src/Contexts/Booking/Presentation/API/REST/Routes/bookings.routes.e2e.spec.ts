@@ -121,9 +121,12 @@ describe('A booking', () => {
     });
     expect(seen.body).toHaveProperty('travellerId');
     expect(seen.body).toHaveProperty('hostId');
+    // The host reads the same booking, with the traveller's contact; what cancelling now would refund is theirs as the party cancelling (ADR 100).
     expect((await read(`/bookings/${bookingId}`, host)).body).toEqual({
       ...(seen.body as object),
       contact: { email: 'traveller-book-1@example.com' },
+      cancellationNow: { by: 'host', refundable: 32000 },
+      digest: expect.any(String),
     });
     expect((await read(`/bookings/${bookingId}`, someoneElse)).status).toBe(404);
     expect((await read(`/bookings/${bookingId}`)).status).toBe(401);

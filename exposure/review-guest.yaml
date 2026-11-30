@@ -1,0 +1,14 @@
+operation: ReviewGuest
+context: Reviews
+mcp:
+  name: review_guest
+  description: >-
+    The host reviews the traveller of a stay that ended: rating 1 to 5 and a comment, once, within the review window. Answers the booking's reviews.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false
