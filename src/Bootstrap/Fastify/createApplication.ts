@@ -98,6 +98,7 @@ import { PostgresExchangeRateQueries } from '@Contexts/Pricing/Infrastructure/Po
 import { ratesRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes/rates.routes';
 import { PricingExchangeRates } from '@Contexts/Booking/Infrastructure/PricingExchangeRates';
 import { messagingWiring } from '@Contexts/Messaging/module.local';
+import { hotelsWiring } from '@Contexts/Hotels/module.local';
 import { ListingsHosts as MessagingListingsHosts } from '@Contexts/Messaging/Infrastructure/ListingsHosts';
 import { PaidBookings as MessagingPaidBookings } from '@Contexts/Messaging/Infrastructure/PaidBookings';
 import { BookingsOfTravellers as MessagingBookingsOfTravellers } from '@Contexts/Messaging/Infrastructure/BookingsOfTravellers';
@@ -358,6 +359,8 @@ export async function createApplication({
     : new NoPaymentProvider();
   // Messaging asks Listings who hosts a listing and who acts for it, and Booking which bookings a traveller has of it, over their
   // read models (ADR 54).
+  // Hotels, declared before its first feature (ADR 109): its module is empty until the storm gives it its commands.
+  const hotels = hotelsWiring();
   const messaging = messagingWiring(
     database,
     new MessagingListingsHosts(listings.listingQueries, accounts.organisationQueries),
@@ -520,6 +523,7 @@ export async function createApplication({
     .registerModule(payments.module)
     .registerModule(pricing)
     .registerModule(messaging)
+    .registerModule(hotels.module)
     .registerModule(moderation.module)
     .registerModule(backoffice.module)
     .registerModule(reviews)
