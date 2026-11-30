@@ -26,4 +26,6 @@ export interface EstablishmentSnapshot {
   status: EstablishmentStatus;
   openedAt: string;
   publishedAt: string | null;
+  /** Where it is on the map, in degrees; null until it is placed. */
+  location: { latitude: number; longitude: number } | null;
 }

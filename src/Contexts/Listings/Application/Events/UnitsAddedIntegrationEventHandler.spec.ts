@@ -2,6 +2,7 @@ import { ExecutionContext } from '@Architecture/Application';
 import { openEphemeralDatabase } from '@Architecture/Infrastructure/Postgres/ephemeral';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 import {
+  EstablishmentLocatedIntegrationEvent,
   UnitAttachedIntegrationEvent,
   UnitDetachedIntegrationEvent,
   UnitsAddedIntegrationEvent,
@@ -10,10 +11,13 @@ import {
 
 import { CityRegistrationRead } from '@Contexts/Listings/Application/Ports/ICityRegistrations';
 import { TermsStanding } from '@Contexts/Listings/Domain/Listing/AcceptedTerms';
+import { Id } from '@Architecture/Domain';
+
 import { Listing } from '@Contexts/Listings/Domain/Listing/Listing';
 import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/PostgresListingQueries';
 import { PostgresListings } from '@Contexts/Listings/Infrastructure/PostgresListings';
 
+import { EstablishmentLocatedIntegrationEventHandler } from './EstablishmentLocatedIntegrationEventHandler';
 import { UnitAttachedIntegrationEventHandler } from './UnitAttachedIntegrationEventHandler';
 import { UnitDetachedIntegrationEventHandler } from './UnitDetachedIntegrationEventHandler';
 import { UnitsAddedIntegrationEventHandler } from './UnitsAddedIntegrationEventHandler';
@@ -177,5 +181,86 @@ describe('UnitAttachedIntegrationEventHandler and UnitDetachedIntegrationEventHa
         )
       ).isSuccess(),
     ).toBe(true);
+  });
+});
+
+/**
+ * Listings' reactions to an establishment placed on the map (the establishment-location storm): each unit is placed at its point as its
+ * host would place it (ListingLocated), on EstablishmentLocated, and on UnitsAdded and UnitAttached when they carry the point; each
+ * holds when the same fact is delivered twice, and skips a listing that is not there or is archived.
+ */
+describe('the reactions that place a unit at its establishment’s point (Hotels → Listings)', () => {
+  const PORTO = { latitude: 41.14, longitude: -8.61 };
+  const names = (published: { name: string }[]) => published.map(each => each.name);
+  const located = (unitIds: string[], point = PORTO) =>
+    EstablishmentLocatedIntegrationEvent.set({ establishmentId: 'est-1', unitIds, ...point });
+
+  it('places every unit EstablishmentLocated names, once however often it is told, skipping one gone or archived', async () => {
+    await handler().execute(added({ unitIds: ['unit-1', 'unit-2', 'unit-3'] }), context().ctx);
+    const archived = (await listings.findById('unit-3')) as Listing;
+    archived.archive({ id: new Id('owner-1'), managesOrganisation: false });
+    await listings.save(archived);
+    const locate = new EstablishmentLocatedIntegrationEventHandler(listings);
+
+    const first = context();
+    expect((await locate.execute(located(['unit-1', 'unit-2', 'unit-3', 'gone']), first.ctx)).isSuccess()).toBe(true);
+    expect(names(first.published)).toEqual(['ListingLocatedEvent', 'ListingLocatedEvent']);
+    expect((await queries.findView('unit-1'))?.location).toEqual(PORTO);
+    expect((await queries.findView('unit-2'))?.location).toEqual(PORTO);
+    expect((await queries.findView('unit-3'))?.location).toBeNull();
+
+    const twice = context();
+    expect((await locate.execute(located(['unit-1', 'unit-2', 'unit-3', 'gone']), twice.ctx)).isSuccess()).toBe(true);
+    expect(twice.published).toEqual([]);
+
+    const moved = context();
+    await locate.execute(located(['unit-1'], { latitude: 41.15, longitude: -8.62 }), moved.ctx);
+    expect(names(moved.published)).toEqual(['ListingLocatedEvent']);
+    expect((await queries.findView('unit-1'))?.location).toEqual({ latitude: 41.15, longitude: -8.62 });
+  });
+
+  it('places the units UnitsAdded drafts when it carries the point, and none when it carries none, once', async () => {
+    const first = context();
+    await handler().execute(added({ unitIds: ['unit-1'], location: PORTO }), first.ctx);
+    expect(names(first.published)).toContain('ListingLocatedEvent');
+    expect((await queries.findView('unit-1'))?.location).toEqual(PORTO);
+
+    const twice = context();
+    expect((await handler().execute(added({ unitIds: ['unit-1'], location: PORTO }), twice.ctx)).isSuccess()).toBe(
+      true,
+    );
+    expect(twice.published).toEqual([]);
+
+    const unplaced = context();
+    await handler().execute(added({ unitIds: ['unit-2'], location: null }), unplaced.ctx);
+    expect(names(unplaced.published)).not.toContain('ListingLocatedEvent');
+    expect((await queries.findView('unit-2'))?.location).toBeNull();
+  });
+
+  it('places a listing UnitAttached carries the point for, unlisting it, once; an archived one is unlisted and not placed', async () => {
+    await handler().execute(added({ unitIds: ['flat-1', 'flat-2'] }), context().ctx);
+    for (const id of ['flat-1', 'flat-2']) {
+      const unit = (await listings.findById(id)) as Listing;
+      unit.relist();
+      if (id === 'flat-2') unit.archive({ id: new Id('owner-1'), managesOrganisation: false });
+      await listings.save(unit);
+    }
+    const attach = new UnitAttachedIntegrationEventHandler(listings);
+    const attached = (listingId: string) =>
+      UnitAttachedIntegrationEvent.set({ roomTypeId: 'type-1', listingId, location: PORTO, at: NOW.toISOString() });
+
+    const first = context();
+    await attach.execute(attached('flat-1'), first.ctx);
+    expect(names(first.published).sort()).toEqual(['ListingLocatedEvent', 'ListingUnlistedEvent']);
+    expect((await queries.findView('flat-1'))?.location).toEqual(PORTO);
+    const twice = context();
+    await attach.execute(attached('flat-1'), twice.ctx);
+    expect(twice.published).toEqual([]);
+
+    const archived = context();
+    expect((await attach.execute(attached('flat-2'), archived.ctx)).isSuccess()).toBe(true);
+    expect(names(archived.published)).toEqual(['ListingUnlistedEvent']);
+    expect((await queries.findView('flat-2'))?.location).toBeNull();
+    expect((await attach.execute(attached('gone'), context().ctx)).isSuccess()).toBe(true);
   });
 });

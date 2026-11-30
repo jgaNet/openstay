@@ -23,6 +23,8 @@ export type EstablishmentRow = {
   status: EstablishmentStatus;
   opened_at: string;
   published_at: string | null;
+  latitude: number | null;
+  longitude: number | null;
   version: number;
 };
 
@@ -46,6 +48,8 @@ export function establishmentSnapshotOf(row: EstablishmentRow): EstablishmentSna
     status: row.status,
     openedAt: row.opened_at,
     publishedAt: row.published_at,
+    location:
+      row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
   };
 }
 
@@ -63,12 +67,13 @@ export class PostgresEstablishments implements IEstablishmentRepository {
   async save(establishment: Establishment): Promise<IResult<undefined>> {
     const s = establishment.toSnapshot();
     const hours = [s.receptionHours?.from ?? null, s.receptionHours?.to ?? null];
+    const point = [s.location?.latitude ?? null, s.location?.longitude ?? null];
     const changes =
       s.version === 0
         ? await this.database.run(
             `INSERT INTO establishments (id, organisation_id, host_id, name, description, address, reception_from, reception_to,
-               city, country, currency, status, opened_at, published_at, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+               city, country, currency, status, opened_at, published_at, latitude, longitude, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
             s.id,
             s.organisationId,
             s.hostId,
@@ -82,16 +87,18 @@ export class PostgresEstablishments implements IEstablishmentRepository {
             s.status,
             s.openedAt,
             s.publishedAt,
+            ...point,
           )
         : await this.database.run(
             `UPDATE establishments SET name = ?, description = ?, address = ?, reception_from = ?, reception_to = ?, status = ?,
-               published_at = ?, version = ? WHERE id = ? AND version = ?`,
+               published_at = ?, latitude = ?, longitude = ?, version = ? WHERE id = ? AND version = ?`,
             s.name,
             s.description,
             s.address,
             ...hours,
             s.status,
             s.publishedAt,
+            ...point,
             s.version + 1,
             s.id,
             s.version,

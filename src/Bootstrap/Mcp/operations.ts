@@ -45,6 +45,7 @@ import { AddRoomTypeCommandEvent } from '@Contexts/Hotels/Application/Commands/A
 import { AddUnitsCommandEvent } from '@Contexts/Hotels/Application/Commands/AddUnits/AddUnitsCommandEvent';
 import { AllotRoomsCommandEvent } from '@Contexts/Hotels/Application/Commands/AllotRooms/AllotRoomsCommandEvent';
 import { BlockUnitsCommandEvent } from '@Contexts/Hotels/Application/Commands/BlockUnits/BlockUnitsCommandEvent';
+import { LocateEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/LocateEstablishment/LocateEstablishmentCommandEvent';
 import { OpenEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/OpenEstablishment/OpenEstablishmentCommandEvent';
 import { SetRoomTypePriceCommandEvent } from '@Contexts/Hotels/Application/Commands/SetRoomTypePrice/SetRoomTypePriceCommandEvent';
 import { GetRoomTypeQueryHandler } from '@Contexts/Hotels/Application/Queries/GetRoomType/GetRoomTypeQueryHandler';
@@ -59,6 +60,7 @@ import {
   BlockUnitsResultSchema,
   GetRoomTypeResSchema,
   IdResultSchema,
+  LocateEstablishmentBodySchema,
   OpenEstablishmentBodySchema,
   SearchRoomTypesQuerySchema,
   SearchRoomTypesResSchema,
@@ -365,8 +367,9 @@ export const operations: Operation[] = [
       return outcomeOf(this.command!(input), context);
     },
   },
-  // Hotels (the hotels storm): the traveller searches room types, reads one with the units it quotes, and is allotted free units;
-  // the host opens an establishment, adds a type, its units in a batch, prices and blocks them by the type. Each command is
+  // Hotels (the hotels storm): the traveller searches room types, by a city or an area of the map, reads one with the units it quotes,
+  // and is allotted free units; the host opens an establishment, places it on the map, adds a type, its units in a batch, prices and
+  // blocks them by the type. Each command is
   // published and waited for, and answers the operation's result, which the result schema projects.
   {
     name: 'SearchRoomTypes',
@@ -434,6 +437,24 @@ export const operations: Operation[] = [
     input: OpenEstablishmentBodySchema as unknown as JsonSchema,
     output: IdResultSchema as unknown as JsonSchema,
     command: input => OpenEstablishmentCommandEvent.set(input as unknown as OpenEstablishmentCommandEvent['payload']),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
+    },
+  },
+  {
+    name: 'LocateEstablishment',
+    kind: 'command',
+    context: 'Hotels',
+    anonymous: false,
+    idempotent: false,
+    input: underPath(['establishmentId'], LocateEstablishmentBodySchema as unknown as JsonSchema),
+    output: IdResultSchema as unknown as JsonSchema,
+    command: input =>
+      LocateEstablishmentCommandEvent.set({
+        establishmentId: String(input.establishmentId),
+        latitude: num(input.latitude),
+        longitude: num(input.longitude),
+      }),
     async run(input, context) {
       return outcomeOf(this.command!(input), context);
     },

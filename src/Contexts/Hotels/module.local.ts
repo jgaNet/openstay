@@ -18,12 +18,15 @@ import { DescribeRoomTypeCommandEvent } from '@Contexts/Hotels/Application/Comma
 import { DescribeRoomTypeCommandHandler } from '@Contexts/Hotels/Application/Commands/DescribeRoomType/DescribeRoomTypeCommandHandler';
 import { DetachUnitCommandEvent } from '@Contexts/Hotels/Application/Commands/DetachUnit/DetachUnitCommandEvent';
 import { DetachUnitCommandHandler } from '@Contexts/Hotels/Application/Commands/DetachUnit/DetachUnitCommandHandler';
+import { LocateEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/LocateEstablishment/LocateEstablishmentCommandEvent';
+import { LocateEstablishmentCommandHandler } from '@Contexts/Hotels/Application/Commands/LocateEstablishment/LocateEstablishmentCommandHandler';
 import { OpenEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/OpenEstablishment/OpenEstablishmentCommandEvent';
 import { OpenEstablishmentCommandHandler } from '@Contexts/Hotels/Application/Commands/OpenEstablishment/OpenEstablishmentCommandHandler';
 import { PublishEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/PublishEstablishment/PublishEstablishmentCommandEvent';
 import { PublishEstablishmentCommandHandler } from '@Contexts/Hotels/Application/Commands/PublishEstablishment/PublishEstablishmentCommandHandler';
 import { SetRoomTypePriceCommandEvent } from '@Contexts/Hotels/Application/Commands/SetRoomTypePrice/SetRoomTypePriceCommandEvent';
 import { SetRoomTypePriceCommandHandler } from '@Contexts/Hotels/Application/Commands/SetRoomTypePrice/SetRoomTypePriceCommandHandler';
+import { EstablishmentLocatedHandler } from '@Contexts/Hotels/Application/Events/EstablishmentLocatedHandler';
 import { RoomTypePriceSetHandler } from '@Contexts/Hotels/Application/Events/RoomTypePriceSetHandler';
 import { UnitAttachedHandler } from '@Contexts/Hotels/Application/Events/UnitAttachedHandler';
 import { UnitDetachedHandler } from '@Contexts/Hotels/Application/Events/UnitDetachedHandler';
@@ -38,6 +41,7 @@ import { GetMyEstablishmentsQueryHandler } from '@Contexts/Hotels/Application/Qu
 import { GetRoomTypeQueryHandler } from '@Contexts/Hotels/Application/Queries/GetRoomType/GetRoomTypeQueryHandler';
 import { GetRoomTypeOccupancyQueryHandler } from '@Contexts/Hotels/Application/Queries/GetRoomTypeOccupancy/GetRoomTypeOccupancyQueryHandler';
 import { SearchRoomTypesQueryHandler } from '@Contexts/Hotels/Application/Queries/SearchRoomTypes/SearchRoomTypesQueryHandler';
+import { EstablishmentLocatedEvent } from '@Contexts/Hotels/Domain/Establishment/EstablishmentEvents';
 import {
   RoomTypePriceSetEvent,
   UnitAttachedEvent,
@@ -55,8 +59,8 @@ import { PostgresRoomTypes } from '@Contexts/Hotels/Infrastructure/PostgresRoomT
  * The Hotels context (ADR 109, the hotels storm), wired to the database. `actors` answers, from Accounts, who owns, manages or views an
  * organisation and whether its owner declared its trader information (EstablishmentActors); `listings` answers, from Listings, a unit's
  * listing (UnitListings); `nights` answers, from Booking's calendars, what each night of a unit is (UnitNights); `clock` is OpenStay's
- * one now. The policies say the units added, attached and detached to Listings, a type's price to Pricing and the units blocked to
- * Booking, each as an integration event published through the outbox.
+ * one now. The policies say the units added, attached and detached and an establishment placed on the map to Listings, a type's price
+ * to Pricing and the units blocked to Booking, each as an integration event published through the outbox.
  */
 export function hotelsWiring(
   database: PostgresDatabase,
@@ -83,6 +87,10 @@ export function hotelsWiring(
         handlers: [new DescribeEstablishmentCommandHandler(establishments, actors, clock)],
       },
       {
+        event: LocateEstablishmentCommandEvent,
+        handlers: [new LocateEstablishmentCommandHandler(establishments, roomTypes, actors, clock)],
+      },
+      {
         event: PublishEstablishmentCommandEvent,
         handlers: [new PublishEstablishmentCommandHandler(establishments, actors, clock)],
       },
@@ -92,8 +100,11 @@ export function hotelsWiring(
       },
       { event: DescribeRoomTypeCommandEvent, handlers: [new DescribeRoomTypeCommandHandler(roomTypes, actors, clock)] },
       { event: SetRoomTypePriceCommandEvent, handlers: [new SetRoomTypePriceCommandHandler(roomTypes, actors, clock)] },
-      { event: AddUnitsCommandEvent, handlers: [new AddUnitsCommandHandler(roomTypes, actors, clock)] },
-      { event: AttachUnitCommandEvent, handlers: [new AttachUnitCommandHandler(roomTypes, listings, actors, clock)] },
+      { event: AddUnitsCommandEvent, handlers: [new AddUnitsCommandHandler(roomTypes, establishments, actors, clock)] },
+      {
+        event: AttachUnitCommandEvent,
+        handlers: [new AttachUnitCommandHandler(roomTypes, establishments, listings, actors, clock)],
+      },
       { event: DetachUnitCommandEvent, handlers: [new DetachUnitCommandHandler(roomTypes, actors, clock)] },
       { event: BlockUnitsCommandEvent, handlers: [new BlockUnitsCommandHandler(roomTypes, nights, actors, clock)] },
       {
@@ -110,6 +121,7 @@ export function hotelsWiring(
       new GetAllotmentQueryHandler(allotmentQueries),
     ],
     domainEvents: [
+      { event: EstablishmentLocatedEvent, handlers: [new EstablishmentLocatedHandler()] },
       { event: UnitsAddedEvent, handlers: [new UnitsAddedHandler()] },
       { event: UnitAttachedEvent, handlers: [new UnitAttachedHandler()] },
       { event: UnitDetachedEvent, handlers: [new UnitDetachedHandler()] },

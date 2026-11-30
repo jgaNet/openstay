@@ -51,6 +51,11 @@ export interface ListingTerms {
   verifiedAt: string | null;
   /** The photos of the listing, in the host's order, the first the cover: a search shows them, and nothing else follows (feature listing-photos). */
   photos: ListingPhotoTerms[];
+  /**
+   * Where the listing is on the map, in degrees, as its host placed it, or null until it is placed: a search shows it so that a map can
+   * show it, and nothing else follows (the establishment-location storm).
+   */
+  location: { latitude: number; longitude: number } | null;
 }
 
 /** A photo as a search shows it: where it is read, what it is, when it was added; never its bytes (feature listing-photos). */

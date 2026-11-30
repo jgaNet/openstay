@@ -29,6 +29,7 @@ describe('the exposure fragments', () => {
       'get_host_rating',
       'get_platform_fees',
       'get_room_type',
+      'locate_establishment',
       'open_establishment',
       'remove_listing_photo',
       'reorder_listing_photos',
@@ -52,7 +53,14 @@ describe('the exposure fragments', () => {
         security: { caller: 'anyone', scopes: [] },
       });
     }
-    for (const name of ['open_establishment', 'add_room_type', 'add_units', 'set_room_type_price', 'block_units']) {
+    for (const name of [
+      'open_establishment',
+      'locate_establishment',
+      'add_room_type',
+      'add_units',
+      'set_room_type_price',
+      'block_units',
+    ]) {
       expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
         context: 'Hotels',
         mcp: { read_only: false, risk: 'L2', approval: 'none' },

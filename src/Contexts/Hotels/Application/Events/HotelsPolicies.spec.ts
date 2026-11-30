@@ -1,5 +1,6 @@
 import { ExecutionContext } from '@Architecture/Application';
 import {
+  EstablishmentLocatedIntegrationEvent,
   RoomTypePriceSetIntegrationEvent,
   UnitAttachedIntegrationEvent,
   UnitDetachedIntegrationEvent,
@@ -7,6 +8,7 @@ import {
   UnitsBlockedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/HotelsIntegrationEvents';
 
+import { EstablishmentLocatedEvent } from '@Contexts/Hotels/Domain/Establishment/EstablishmentEvents';
 import {
   RoomTypePriceSetEvent,
   UnitAttachedEvent,
@@ -15,6 +17,7 @@ import {
   UnitsBlockedEvent,
 } from '@Contexts/Hotels/Domain/RoomType/RoomTypeEvents';
 
+import { EstablishmentLocatedHandler } from './EstablishmentLocatedHandler';
 import { RoomTypePriceSetHandler } from './RoomTypePriceSetHandler';
 import { UnitAttachedHandler } from './UnitAttachedHandler';
 import { UnitDetachedHandler } from './UnitDetachedHandler';
@@ -49,6 +52,7 @@ describe('the Hotels policies (the hotels storm)', () => {
       currency: 'EUR',
       city: 'Porto',
       country: 'PT',
+      location: { latitude: 41.14, longitude: -8.61 },
       at: AT,
     };
     const { ctx, published } = context();
@@ -59,7 +63,7 @@ describe('the Hotels policies (the hotels storm)', () => {
   it('say a unit attached or detached to Listings, a type’s price to Pricing and the units blocked to Booking', async () => {
     const { ctx, published } = context();
     await new UnitAttachedHandler().execute(
-      UnitAttachedEvent.set({ roomTypeId: 'type-1', listingId: 'flat-1', by: 'owner-1', at: AT }),
+      UnitAttachedEvent.set({ roomTypeId: 'type-1', listingId: 'flat-1', location: null, by: 'owner-1', at: AT }),
       ctx,
     );
     await new UnitDetachedHandler().execute(
@@ -88,7 +92,7 @@ describe('the Hotels policies (the hotels storm)', () => {
       ctx,
     );
     expect(published).toEqual([
-      UnitAttachedIntegrationEvent.set({ roomTypeId: 'type-1', listingId: 'flat-1', at: AT }),
+      UnitAttachedIntegrationEvent.set({ roomTypeId: 'type-1', listingId: 'flat-1', location: null, at: AT }),
       UnitDetachedIntegrationEvent.set({ roomTypeId: 'type-1', listingId: 'flat-1', at: AT }),
       RoomTypePriceSetIntegrationEvent.set({
         roomTypeId: 'type-1',
@@ -103,6 +107,27 @@ describe('the Hotels policies (the hotels storm)', () => {
         from: '2027-03-01',
         to: '2027-03-02',
         at: AT,
+      }),
+    ]);
+  });
+
+  it('say an establishment placed on the map to Listings, with its point and every unit of it (the establishment-location storm)', async () => {
+    const { ctx, published } = context();
+    const located = EstablishmentLocatedEvent.set({
+      establishmentId: 'est-1',
+      unitIds: ['u1', 'u2', 'u3'],
+      latitude: 41.14,
+      longitude: -8.61,
+      by: 'owner-1',
+      at: AT,
+    });
+    expect((await new EstablishmentLocatedHandler().execute(located, ctx)).isSuccess()).toBe(true);
+    expect(published).toEqual([
+      EstablishmentLocatedIntegrationEvent.set({
+        establishmentId: 'est-1',
+        unitIds: ['u1', 'u2', 'u3'],
+        latitude: 41.14,
+        longitude: -8.61,
       }),
     ]);
   });

@@ -297,6 +297,25 @@ describe('PUT /v1/listings/{id}/location, and a search by an area', () => {
       message: expect.stringContaining('south'),
     });
   });
+  it('answers each listing a search finds with its place on the map, null for one not placed, so that a map can show it', async () => {
+    const host = await accountWith('host.area.location@example.com', ['host']);
+    const where = `Mapton ${Date.now()}`;
+    const placed = (
+      (await command('POST', '/listings', { ...flat, city: where, title: 'Placed' }, host)).result as { id: string }
+    ).id;
+    const unplaced = (
+      (await command('POST', '/listings', { ...flat, city: where, title: 'Not placed' }, host)).result as { id: string }
+    ).id;
+    await command('PUT', `/listings/${placed}/location`, { latitude: 38.71, longitude: -9.13 }, host);
+    for (const id of [placed, unplaced]) await command('POST', `/listings/${id}/publish`, undefined, host);
+
+    const found = await request('GET', `/listings?city=${encodeURIComponent(where)}`);
+    expect(found.status).toBe(200);
+    const locations = Object.fromEntries(
+      ((await found.json()) as { id: string; location: unknown }[]).map(each => [each.id, each.location]),
+    );
+    expect(locations).toEqual({ [placed]: { latitude: 38.71, longitude: -9.13 }, [unplaced]: null });
+  });
 });
 
 describe('Seasonal prices: POST /v1/listings/{id}/seasonal-prices, its clear, and GET /v1/listings/{id}/prices', () => {

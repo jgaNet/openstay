@@ -40,6 +40,12 @@ export interface CandidateListing {
   archived: boolean;
 }
 
+/** Where the units of a room type are placed: their establishment's point on the map, in degrees. */
+export interface UnitsLocation {
+  latitude: number;
+  longitude: number;
+}
+
 /** A room type has this many units at most. */
 export const UNITS_MAX = 200;
 
@@ -175,9 +181,10 @@ export class RoomType extends AggregateRoot {
 
   /**
    * Its owner or a manager adds `count` units in one batch, each a listing born with an id generated here, after the units the type
-   * has; a type has UNITS_MAX units at most. Answers the new units' ids, in their order.
+   * has; a type has UNITS_MAX units at most. Each is placed at `location`, the establishment's point when the command read it (null
+   * while it has none). Answers the new units' ids, in their order.
    */
-  addUnits(by: EstablishmentActor, count: number, at: Date): IResult<string[]> {
+  addUnits(by: EstablishmentActor, count: number, location: UnitsLocation | null, at: Date): IResult<string[]> {
     if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
     if (this.#unitIds.length + count > UNITS_MAX) return Result.fail(new TooManyUnits(this.#unitIds.length + count));
 
@@ -198,6 +205,7 @@ export class RoomType extends AggregateRoot {
         currency: this.#currency,
         city: this.#city,
         country: this.#country,
+        location: location ? { latitude: location.latitude, longitude: location.longitude } : null,
         at: at.toISOString(),
       }),
     );
@@ -206,9 +214,16 @@ export class RoomType extends AggregateRoot {
 
   /**
    * Its owner or a manager attaches a listing the organisation already has, as the type's last unit. The listing is in the
-   * establishment's organisation, not archived, and a unit of no type yet (`alreadyAUnit` says whether it is one of any type).
+   * establishment's organisation, not archived, and a unit of no type yet (`alreadyAUnit` says whether it is one of any type). It is
+   * placed at `location`, the establishment's point when the command read it (null while it has none).
    */
-  attachUnit(by: EstablishmentActor, listing: CandidateListing, alreadyAUnit: boolean, at: Date): IResult<string> {
+  attachUnit(
+    by: EstablishmentActor,
+    listing: CandidateListing,
+    alreadyAUnit: boolean,
+    location: UnitsLocation | null,
+    at: Date,
+  ): IResult<string> {
     if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
     if (listing.organisationId !== this.#organisationId) return Result.fail(new ListingNotInOrganisation(listing.id));
     if (listing.archived) return Result.fail(new ListingArchived(listing.id));
@@ -220,6 +235,7 @@ export class RoomType extends AggregateRoot {
       UnitAttachedEvent.set({
         roomTypeId: this._id.value,
         listingId: listing.id,
+        location: location ? { latitude: location.latitude, longitude: location.longitude } : null,
         by: by.id.value,
         at: at.toISOString(),
       }),

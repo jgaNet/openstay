@@ -100,10 +100,12 @@ import { RemoveListingPhotoCommandHandler } from '@Contexts/Listings/Application
 import { ListingPhotoRemovedHandler } from '@Contexts/Listings/Application/Events/ListingPhotoRemovedHandler';
 import { IListingPhotoFiles } from '@Contexts/Listings/Application/Ports/IListingPhotoFiles';
 import { IPhotoFetcher } from '@Contexts/Listings/Application/Ports/IPhotoFetcher';
+import { EstablishmentLocatedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/EstablishmentLocatedIntegrationEventHandler';
 import { UnitsAddedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/UnitsAddedIntegrationEventHandler';
 import { UnitAttachedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/UnitAttachedIntegrationEventHandler';
 import { UnitDetachedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/UnitDetachedIntegrationEventHandler';
 import {
+  EstablishmentLocatedIntegrationEvent,
   UnitAttachedIntegrationEvent,
   UnitDetachedIntegrationEvent,
   UnitsAddedIntegrationEvent,
@@ -255,6 +257,10 @@ export function listingsWiring(
       },
       { event: UnitAttachedIntegrationEvent, handlers: [new UnitAttachedIntegrationEventHandler(listings)] },
       { event: UnitDetachedIntegrationEvent, handlers: [new UnitDetachedIntegrationEventHandler(listings)] },
+      {
+        event: EstablishmentLocatedIntegrationEvent,
+        handlers: [new EstablishmentLocatedIntegrationEventHandler(listings)],
+      },
     ],
     domainEvents: [
       { event: ListingReinstatedEvent, handlers: [new ListingReinstatedHandler()] },

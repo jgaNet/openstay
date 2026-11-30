@@ -1,12 +1,20 @@
 import { IntegrationEvent } from '@Architecture/Domain/EventTypes';
 
+/** A point of the map, in degrees: a latitude from -90 to 90 and a longitude from -180 to 180. */
+export interface HotelPoint {
+  latitude: number;
+  longitude: number;
+}
+
 /**
  * Units were added to a room type in a batch, as Hotels says it to Listings (ADR 109, the hotels storm). Each unit is an ordinary listing
  * born here: `unitIds` are the ids Hotels generated, one per unit, the ids the host was answered, and Listings drafts each listing on its
  * id, never on one of its own (DOMAIN-IDENTITY). `title`, `description`, `capacity` and `nightlyPrice` (in the minor unit of `currency`)
  * are the type's when the units were added; `city`, `country` (ISO 3166-1 alpha-2) and `currency` (ISO 4217) are the establishment's;
  * `hostId` is the owner of the establishment's organisation `organisationId`, the account every unit listing is hosted by, and `addedBy`
- * the account that asked. `at` is when they were added, in ISO 8601. Delivery is at least once: a unit already drafted is drafted once.
+ * the account that asked. `at` is when they were added, in ISO 8601. `location` is the establishment's point on the map, in degrees,
+ * when it has one (the establishment-location storm), and each unit is placed there; it is null or absent while the establishment has
+ * none, and from a publisher that predates it. Delivery is at least once: a unit already drafted is drafted once.
  */
 export interface UnitsAddedPayload {
   roomTypeId: string;
@@ -22,6 +30,7 @@ export interface UnitsAddedPayload {
   currency: string;
   city: string;
   country: string;
+  location?: HotelPoint | null;
   at: string;
 }
 
@@ -29,12 +38,15 @@ export class UnitsAddedIntegrationEvent extends IntegrationEvent<UnitsAddedPaylo
 
 /**
  * A listing the organisation already had was attached to a room type as one of its units (ADR 109): `listingId` is the listing's own id,
- * the thing announced, and Listings keeps it out of its search from then on. `at` is when, in ISO 8601. Delivery is at least once: a
- * listing already out of the search stays out and nothing is recorded again.
+ * the thing announced, and Listings keeps it out of its search from then on. `at` is when, in ISO 8601. `location` is the
+ * establishment's point on the map, in degrees, when it has one (the establishment-location storm), and the listing is placed there; it
+ * is null or absent while the establishment has none. Delivery is at least once: a listing already out of the search stays out, one
+ * already at the point stays there, and nothing is recorded again.
  */
 export interface UnitAttachedPayload {
   roomTypeId: string;
   listingId: string;
+  location?: HotelPoint | null;
   at: string;
 }
 
@@ -83,3 +95,18 @@ export interface UnitsBlockedPayload {
 }
 
 export class UnitsBlockedIntegrationEvent extends IntegrationEvent<UnitsBlockedPayload> {}
+
+/**
+ * An establishment was placed on the map, or moved, as Hotels says it to Listings (the establishment-location storm): `establishmentId`
+ * is the establishment's id, the thing announced, `latitude` and `longitude` its point in degrees, exact (a hotel's address is public),
+ * and `unitIds` the listings of every unit of every room type of it when it was placed. Listings places each as its host would through
+ * LocateListing. Delivery is at least once: a listing already at the point stays there and nothing is recorded again.
+ */
+export interface EstablishmentLocatedPayload {
+  establishmentId: string;
+  unitIds: string[];
+  latitude: number;
+  longitude: number;
+}
+
+export class EstablishmentLocatedIntegrationEvent extends IntegrationEvent<EstablishmentLocatedPayload> {}

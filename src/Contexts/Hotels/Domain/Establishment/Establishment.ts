@@ -6,10 +6,12 @@ import { NotAnEstablishmentManager } from '@Contexts/Hotels/Domain/HotelsExcepti
 import { ESTABLISHMENT_STATUSES, EstablishmentSnapshot, EstablishmentStatus, ReceptionHours } from './DTOs';
 import {
   EstablishmentDescribedEvent,
+  EstablishmentLocatedEvent,
   EstablishmentOpenedEvent,
   EstablishmentPublishedEvent,
 } from './EstablishmentEvents';
 import { TraderInformationRequired } from './EstablishmentExceptions';
+import { EstablishmentLocation, EstablishmentPoint } from './EstablishmentLocation';
 import { EstablishmentDetails, EstablishmentPlace } from './EstablishmentRules';
 
 /**
@@ -25,8 +27,9 @@ export interface OrganisationStanding {
 /**
  * An establishment — a hotel, a guest house — of an organisation (ADR 109): what it says of itself, where it is and what it is priced
  * in, and whether it is published. Only an organisation whose owner declared its trader information opens one (ADR 80); its owner and
- * managers open it, describe it and publish it, its viewers read it. Its city, country and currency are said once, when it is opened:
- * every unit of its room types is a listing there, in that currency. Its id is born here.
+ * managers open it, describe it, place it on the map and publish it, its viewers read it. Its city, country and currency are said once,
+ * when it is opened: every unit of its room types is a listing there, in that currency. It has no place on the map until it is placed,
+ * and every unit of it is placed where it is (the establishment-location storm). Its id is born here.
  */
 export class Establishment extends AggregateRoot {
   readonly #organisationId: string;
@@ -36,8 +39,14 @@ export class Establishment extends AggregateRoot {
   #details: EstablishmentDetails;
   #status: EstablishmentStatus;
   #publishedAt: string | null;
+  #location: EstablishmentLocation | null;
 
-  private constructor(id: Id, version: number, s: Omit<EstablishmentSnapshot, 'id' | 'version'>) {
+  private constructor(
+    id: Id,
+    version: number,
+    s: Omit<EstablishmentSnapshot, 'id' | 'version' | 'location'>,
+    location: EstablishmentLocation | null,
+  ) {
     super(id, version);
     this.#organisationId = s.organisationId;
     this.#hostId = s.hostId;
@@ -51,6 +60,7 @@ export class Establishment extends AggregateRoot {
     };
     this.#status = s.status;
     this.#publishedAt = s.publishedAt;
+    this.#location = location;
   }
 
   /**
@@ -68,15 +78,20 @@ export class Establishment extends AggregateRoot {
     if (!input.organisation.traderDeclared) return Result.fail(new TraderInformationRequired(input.organisation.id));
 
     const at = input.at.toISOString();
-    const establishment = new Establishment(Id.generate(), 0, {
-      organisationId: input.organisation.id,
-      hostId: input.organisation.ownerId,
-      ...input.details,
-      ...input.place,
-      status: 'draft',
-      openedAt: at,
-      publishedAt: null,
-    });
+    const establishment = new Establishment(
+      Id.generate(),
+      0,
+      {
+        organisationId: input.organisation.id,
+        hostId: input.organisation.ownerId,
+        ...input.details,
+        ...input.place,
+        status: 'draft',
+        openedAt: at,
+        publishedAt: null,
+      },
+      null,
+    );
     establishment.record(
       EstablishmentOpenedEvent.set({
         establishmentId: establishment._id.value,
@@ -90,11 +105,17 @@ export class Establishment extends AggregateRoot {
 
   /** Rebuilds an establishment from storage. It records nothing; corrupted data is a programming error. */
   static fromSnapshot(snapshot: EstablishmentSnapshot): Establishment {
-    const { id, version, ...rest } = snapshot;
+    const { id, version, location, ...rest } = snapshot;
     if (!ESTABLISHMENT_STATUSES.includes(rest.status) || !rest.organisationId || !rest.hostId) {
       throw new Error(`Corrupted establishment ${id}`);
     }
-    return new Establishment(new Id(id), version, rest);
+    let placed: EstablishmentLocation | null = null;
+    if (location) {
+      const checked = EstablishmentLocation.create(location);
+      if (checked.isFailure()) throw new Error(`Corrupted establishment ${id}: ${checked.error.message}`);
+      placed = checked.data;
+    }
+    return new Establishment(new Id(id), version, rest, placed);
   }
 
   get organisationId(): string {
@@ -121,6 +142,11 @@ export class Establishment extends AggregateRoot {
     return this.#details.receptionHours;
   }
 
+  /** Where the establishment is on the map, or null until it is placed. */
+  get location(): EstablishmentPoint | null {
+    return this.#location ? { ...this.#location.value } : null;
+  }
+
   /** Its owner or a manager says again what the establishment says of itself, replacing what it said; its place stays. */
   describe(by: EstablishmentActor, details: EstablishmentDetails, at: Date): IResult<string> {
     if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
@@ -128,6 +154,28 @@ export class Establishment extends AggregateRoot {
     this.#details = details;
     this.record(
       EstablishmentDescribedEvent.set({ establishmentId: this._id.value, by: by.id.value, at: at.toISOString() }),
+    );
+    return Result.ok(this._id.value);
+  }
+
+  /**
+   * Its owner or a manager places the establishment on the map, or moves it, at any time: every unit of its room types (`unitIds`, as
+   * the command read them) is placed at the same point. Placing it again at the point it has changes nothing and records nothing.
+   */
+  locate(by: EstablishmentActor, location: EstablishmentLocation, unitIds: string[], at: Date): IResult<string> {
+    if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
+    if (this.#location?.equals(location)) return Result.ok(this._id.value);
+
+    this.#location = location;
+    this.record(
+      EstablishmentLocatedEvent.set({
+        establishmentId: this._id.value,
+        unitIds: [...unitIds],
+        latitude: location.value.latitude,
+        longitude: location.value.longitude,
+        by: by.id.value,
+        at: at.toISOString(),
+      }),
     );
     return Result.ok(this._id.value);
   }
@@ -156,6 +204,7 @@ export class Establishment extends AggregateRoot {
       status: this.#status,
       openedAt: this.#openedAt,
       publishedAt: this.#publishedAt,
+      location: this.location,
     };
   }
 }

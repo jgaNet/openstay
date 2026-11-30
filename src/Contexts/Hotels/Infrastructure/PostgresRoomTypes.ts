@@ -81,6 +81,15 @@ export class PostgresRoomTypes implements IRoomTypeRepository {
     return unit ? this.findById(unit.room_type_id) : null;
   }
 
+  async unitIdsOfEstablishment(establishmentId: string): Promise<string[]> {
+    const rows = await this.database.all<{ listing_id: string }>(
+      `SELECT u.listing_id FROM room_type_units u JOIN room_types t ON t.id = u.room_type_id
+        WHERE t.establishment_id = ? ORDER BY t.seq, u.position`,
+      establishmentId,
+    );
+    return rows.map(row => row.listing_id);
+  }
+
   async save(roomType: RoomType): Promise<IResult<undefined>> {
     const s = roomType.toSnapshot();
     const changes =

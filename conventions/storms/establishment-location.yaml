@@ -1,0 +1,82 @@
+# The place of an establishment on the map, as the session of 30 November 2026 decided it: the host places the
+# establishment once, and every room of it is placed there, as a listing is; a room added or attached later is placed
+# there too. The maps of the site read the listings' places and the establishments', and search an area.
+schemaVersion: 1
+feature: establishment-location
+intent: >-
+  The owner or a manager places an establishment on the map, once, by its latitude and longitude; every unit of every room
+  type of it is placed at the same point, as a host places a listing; a unit added in a batch or attached afterwards is
+  placed there when it is made one. A traveller reads the establishment's place with it and with each of its room types,
+  and searches the room types of an area of the map, as the homes are searched.
+done: true
+hotSpots:
+- question: Who places the rooms of a hotel?
+  decision: >-
+    The establishment, once. LocateEstablishment records EstablishmentLocated; Hotels says it to Listings with the ids of
+    every unit, and Listings places each unit as LocateListing would (ListingLocated). A room is never placed on its own while
+    it is a unit: the hotel's address is its address.
+- question: A unit made after the hotel was placed?
+  decision: >-
+    It is placed when it is made: UnitsAdded and UnitAttached carry the establishment's place when it has one, and Listings
+    places the unit with the same reaction that drafts or unlists it. The hotels storm's reactions are amended to say so.
+- question: Exact or approximate?
+  decision: >-
+    Exact for a hotel: its address is public, and the map shows its point. A home's place stays what its host set, and the
+    site shows it as an area of about five hundred metres until a stay is booked; hiding the exact point in the API itself is a
+    later decision about the model made for one home.
+- question: How is an area searched?
+  decision: >-
+    As the homes are: SearchRoomTypes takes an area's four edges (south, west, north, east) beside or instead of a city, and
+    an establishment with no place is never in an area. The search of homes answers each listing's place, so that a map can
+    show it.
+contexts:
+- id: Hotels
+  commands:
+  - name: LocateEstablishment
+    actor: a signed-in account
+    route: PUT /establishments/{id}/location
+    aggregate: Establishment
+    events:
+    - EstablishmentLocated
+  queries: []
+  events:
+  - EstablishmentLocated
+  policies:
+  - 'on': EstablishmentLocated
+    kind: domain-event
+    publishes:
+    - EstablishmentLocated
+    events: []
+- id: Listings
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': EstablishmentLocated
+    kind: integration-event
+    publishes: []
+    events:
+    - ListingLocated
+  - 'on': UnitsAdded
+    kind: integration-event
+    publishes: []
+    events:
+    - ListingDrafted
+    - ListingPublished
+    - ListingUnlisted
+    - ListingLocated
+  - 'on': UnitAttached
+    kind: integration-event
+    publishes: []
+    events:
+    - ListingUnlisted
+    - ListingLocated
+links:
+- mechanism: integration-event
+  upstream: Hotels
+  downstream: Listings
+  contracts:
+  - UnitsAdded
+  - UnitAttached
+  - UnitDetached
+  - EstablishmentLocated

@@ -2,7 +2,8 @@
  * The Hotels tables (ADR 109). An establishment is one row; a room type is one row, its units the rows of `room_type_units`, one per
  * listing at its place in the type, replaced when the type is saved: the primary key on the listing holds that a listing is a unit of
  * one type at most, whatever the code checks first. An allotment is one row, its units one JSON array in their order. Each row carries
- * the version it was saved at (CONC-OPTIMISTIC).
+ * the version it was saved at (CONC-OPTIMISTIC). An establishment's place on the map is its two columns, both null until it is placed
+ * (the establishment-location storm), added to a database made before it.
  */
 export const HOTELS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS establishments (
@@ -21,8 +22,12 @@ export const HOTELS_SCHEMA = `
     status TEXT NOT NULL,
     opened_at TEXT NOT NULL,
     published_at TEXT,
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
     version INTEGER NOT NULL
   );
+  ALTER TABLE establishments ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
+  ALTER TABLE establishments ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
   CREATE INDEX IF NOT EXISTS establishments_by_organisation ON establishments (organisation_id, seq);
   CREATE TABLE IF NOT EXISTS room_types (
     seq SERIAL PRIMARY KEY,

@@ -4,6 +4,7 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 
 import { Allotment } from '@Contexts/Hotels/Domain/Allotment/Allotment';
 import { Establishment } from '@Contexts/Hotels/Domain/Establishment/Establishment';
+import { EstablishmentLocation } from '@Contexts/Hotels/Domain/Establishment/EstablishmentLocation';
 import { Nights } from '@Contexts/Hotels/Domain/Nights';
 import { RoomType } from '@Contexts/Hotels/Domain/RoomType/RoomType';
 
@@ -60,7 +61,7 @@ async function roomType(of: Establishment, { capacity = 2, nightlyPrice = 9000, 
     nightlyPrice,
     at: AT,
   }).data as RoomType;
-  if (units) added.addUnits(owner, units, AT);
+  if (units) added.addUnits(owner, units, null, AT);
   expect((await roomTypes.save(added)).isSuccess()).toBe(true);
   return added;
 }
@@ -94,7 +95,7 @@ describe('the Hotels PostgreSQL adapters', () => {
     const stale = (await roomTypes.findById(saved._id.value)) as RoomType;
     read.detachUnit(owner, saved.unitIds[0], AT);
     expect((await roomTypes.save(read)).isSuccess()).toBe(true);
-    stale.addUnits(owner, 1, AT);
+    stale.addUnits(owner, 1, null, AT);
     expect((await roomTypes.save(stale)).error?.type).toBe('ConcurrencyConflict');
     expect((await roomTypes.findById(saved._id.value))?.unitIds).toEqual(saved.unitIds.slice(1));
   });
@@ -103,7 +104,7 @@ describe('the Hotels PostgreSQL adapters', () => {
     const hotel = await establishment();
     const first = await roomType(hotel, { units: 1 });
     const second = await roomType(hotel);
-    second.attachUnit(owner, { id: first.unitIds[0], organisationId: 'org-1', archived: false }, false, AT);
+    second.attachUnit(owner, { id: first.unitIds[0], organisationId: 'org-1', archived: false }, false, null, AT);
     await expect(roomTypes.save(second)).rejects.toThrow();
   });
 
@@ -117,7 +118,7 @@ describe('the Hotels PostgreSQL adapters', () => {
     await roomType(draft, { nightlyPrice: 5000 });
     await roomType(lisbon, { nightlyPrice: 5000 });
 
-    const found = await queries.findPublishedRoomTypes('PORTO', 2);
+    const found = await queries.findPublishedRoomTypes({ city: 'PORTO', area: null }, 2);
     expect(found.map(each => each.id)).toEqual([cheap._id.value, dear._id.value]);
     expect(found[0]).toEqual({
       id: cheap._id.value,
@@ -127,6 +128,7 @@ describe('the Hotels PostgreSQL adapters', () => {
       establishmentStatus: 'published',
       city: 'Porto',
       country: 'PT',
+      location: null,
       name: 'Type 8000',
       description: '',
       capacity: 2,
@@ -135,6 +137,41 @@ describe('the Hotels PostgreSQL adapters', () => {
       unitIds: cheap.unitIds,
     });
     expect(await queries.findRoomType(lisbon._id.value, cheap._id.value)).toBeNull();
+  });
+
+  it('keep an establishment’s place, answer it with the establishment and its types, and search an area, edges inclusive', async () => {
+    const place = (latitude: number, longitude: number) =>
+      EstablishmentLocation.create({ latitude, longitude }).data as EstablishmentLocation;
+    const inside = await establishment('Porto');
+    const onEdge = await establishment('Gaia');
+    const outside = await establishment('Braga');
+    const unplaced = await establishment('Porto');
+    const types = new Map<Establishment, RoomType>();
+    for (const each of [inside, onEdge, outside, unplaced]) types.set(each, await roomType(each, { units: 1 }));
+    for (const [each, latitude, longitude] of [
+      [inside, 41.15, -8.61],
+      [onEdge, 41.1, -8.7],
+      [outside, 41.55, -8.42],
+    ] as const) {
+      const read = (await establishments.findById(each._id.value)) as Establishment;
+      read.locate(owner, place(latitude, longitude), await roomTypes.unitIdsOfEstablishment(each._id.value), AT);
+      expect((await establishments.save(read)).isSuccess()).toBe(true);
+    }
+
+    expect((await establishments.findById(inside._id.value))?.location).toEqual({ latitude: 41.15, longitude: -8.61 });
+    expect((await queries.findView(inside._id.value))?.location).toEqual({ latitude: 41.15, longitude: -8.61 });
+    expect((await queries.findView(unplaced._id.value))?.location).toBeNull();
+    expect((await queries.findRoomTypeById(types.get(onEdge)!._id.value))?.location).toEqual({
+      latitude: 41.1,
+      longitude: -8.7,
+    });
+    expect(await roomTypes.unitIdsOfEstablishment(inside._id.value)).toEqual(types.get(inside)!.unitIds);
+
+    const area = { south: 41.1, west: -8.7, north: 41.2, east: -8.5 };
+    const ids = async (city: string | null) =>
+      (await queries.findPublishedRoomTypes({ city, area }, 1)).map(each => each.establishmentId).sort();
+    expect(await ids(null)).toEqual([inside._id.value, onEdge._id.value].sort());
+    expect(await ids('porto')).toEqual([inside._id.value]);
   });
 
   it('answer an establishment with its types and their units counted, and the establishments of organisations, newest first', async () => {

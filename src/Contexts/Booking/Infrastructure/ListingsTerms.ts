@@ -75,5 +75,6 @@ function toTerms(listing: ListingView): ListingTerms {
     verified: listing.verified,
     verifiedAt: listing.verifiedAt,
     photos: listing.photos.map(({ id, url, type, size, addedAt }) => ({ id, url, type, size, addedAt })),
+    location: listing.location ? { latitude: listing.location.latitude, longitude: listing.location.longitude } : null,
   };
 }

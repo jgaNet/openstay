@@ -187,6 +187,7 @@ contexts:
   - ListingUnlisted
   - ListingRelisted
   policies:
+  # Amended by establishment-location.yaml: a unit made after its hotel was placed is placed there (ListingLocated).
   - 'on': UnitsAdded
     kind: integration-event
     publishes: []
@@ -194,11 +195,13 @@ contexts:
     - ListingDrafted
     - ListingPublished
     - ListingUnlisted
+    - ListingLocated
   - 'on': UnitAttached
     kind: integration-event
     publishes: []
     events:
     - ListingUnlisted
+    - ListingLocated
   - 'on': UnitDetached
     kind: integration-event
     publishes: []
@@ -247,6 +250,7 @@ links:
   - UnitsAdded
   - UnitAttached
   - UnitDetached
+  - EstablishmentLocated
 - mechanism: integration-event
   upstream: Hotels
   downstream: Pricing

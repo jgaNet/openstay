@@ -22,7 +22,7 @@ export class RoomTypePriceSetEvent extends DomainEvent<{
 
 /**
  * Units were added to a room type in a batch: one listing per unit, born with the id named here, with the type's text, capacity and
- * price and the establishment's place, currency, organisation and owner.
+ * price and the establishment's place, currency, organisation and owner, and its point on the map when it has one (`location`).
  */
 export class UnitsAddedEvent extends DomainEvent<{
   roomTypeId: string;
@@ -38,11 +38,21 @@ export class UnitsAddedEvent extends DomainEvent<{
   currency: string;
   city: string;
   country: string;
+  location: { latitude: number; longitude: number } | null;
   at: string;
 }> {}
 
-/** A listing the organisation had was attached to the room type as one of its units. */
-export class UnitAttachedEvent extends DomainEvent<{ roomTypeId: string; listingId: string; by: string; at: string }> {}
+/**
+ * A listing the organisation had was attached to the room type as one of its units, to be placed at the establishment's point on the
+ * map when it has one (`location`).
+ */
+export class UnitAttachedEvent extends DomainEvent<{
+  roomTypeId: string;
+  listingId: string;
+  location: { latitude: number; longitude: number } | null;
+  by: string;
+  at: string;
+}> {}
 
 /** A unit was detached from its room type: its listing is a listing on its own again. */
 export class UnitDetachedEvent extends DomainEvent<{ roomTypeId: string; listingId: string; by: string; at: string }> {}

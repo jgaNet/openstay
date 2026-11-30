@@ -83,3 +83,15 @@ export class TraderInformationRequired extends Exception {
     });
   }
 }
+
+/** An establishment's place on the map is a latitude from −90 to 90 and a longitude from −180 to 180, in degrees, both finite. */
+export class InvalidEstablishmentLocation extends Exception {
+  constructor(location: unknown) {
+    super({
+      service: 'Hotels',
+      type: 'InvalidEstablishmentLocation',
+      message: 'An establishment’s place is a latitude from -90 to 90 and a longitude from -180 to 180, in degrees',
+      context: { location },
+    });
+  }
+}

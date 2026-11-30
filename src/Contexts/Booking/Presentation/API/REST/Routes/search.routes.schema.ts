@@ -49,6 +49,7 @@ const ListingSchema = {
     'verified',
     'verifiedAt',
     'photos',
+    'location',
   ],
   properties: {
     id: { type: 'string' },
@@ -80,6 +81,12 @@ const ListingSchema = {
           addedAt: { type: 'string' },
         },
       },
+    },
+    location: {
+      type: ['object', 'null'],
+      required: ['latitude', 'longitude'],
+      properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
+      description: 'Where the listing is on the map, in degrees, as its host placed it; null until it is placed',
     },
     indicative: {
       type: 'object',

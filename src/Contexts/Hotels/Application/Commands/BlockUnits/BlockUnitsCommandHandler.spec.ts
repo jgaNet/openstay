@@ -51,7 +51,7 @@ async function hotel(permission: Permission | null, units = 0) {
     nightlyPrice: 9000,
     at: NOW,
   }).data as RoomType;
-  if (units) roomType.addUnits(owner, units, NOW);
+  if (units) roomType.addUnits(owner, units, null, NOW);
   await roomTypes.save(roomType);
   const actors: IEstablishmentActors = {
     organisation: async () => null,
