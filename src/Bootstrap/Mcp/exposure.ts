@@ -14,8 +14,8 @@ import { isDelegationScope } from '@Contexts/Accounts/Domain/AgentAccess/Scopes'
  * `validateExposures()` holds the declared to the derived: every fragment names an operation the transport's table
  * knows; a tool name is used once; `read_only` is true of a query and false of a command; a command is at least L2;
  * L3 and L4 need an approval, and an approval is required of a command that takes one; the caller and the scopes agree; every scope is one OpenStay publishes, a personal read (L1)
- * names only `:read` scopes and a write (L2 and above) names a `:write` one (ADR 104). The transport refuses to start on a problem, and
- * `exposure.spec.ts` holds the fragments of this repository.
+ * names only `:read` scopes and a write (L2 and above) names a `:write` one (ADR 104); the profile is one personal read of the
+ * account (ADR 109). The transport refuses to start on a problem, and `exposure.spec.ts` holds the fragments of this repository.
  */
 
 export type RiskLevel = 'L0' | 'L1' | 'L2' | 'L3' | 'L4';
@@ -30,6 +30,8 @@ export interface Exposure {
     read_only: boolean;
     risk: RiskLevel;
     approval: 'none' | 'required';
+    /** True of the one read of the signed-in account (ADR 109): a client that links several accounts tells them apart by it. */
+    profile: boolean;
   };
   security: { caller: Caller; scopes: string[] };
   execution: { idempotent: boolean };
@@ -74,6 +76,8 @@ export function parseExposure(text: string, source: string): Exposure {
   if (!RISKS.includes(mcp.risk as RiskLevel)) throw new Error(`${source}: "mcp.risk" is one of ${RISKS.join(', ')}`);
   if (mcp.approval !== 'none' && mcp.approval !== 'required')
     throw new Error(`${source}: "mcp.approval" is none or required`);
+  if (mcp.profile !== undefined && typeof mcp.profile !== 'boolean')
+    throw new Error(`${source}: "mcp.profile" is true or false`);
   if (!isObject(security) || (security.caller !== 'anyone' && security.caller !== 'signed-in'))
     throw new Error(`${source}: "security.caller" is anyone or signed-in`);
   if (!Array.isArray(security.scopes) || security.scopes.some(scope => typeof scope !== 'string'))
@@ -89,6 +93,7 @@ export function parseExposure(text: string, source: string): Exposure {
       read_only: mcp.read_only,
       risk: mcp.risk as RiskLevel,
       approval: mcp.approval,
+      profile: mcp.profile === true,
     },
     security: { caller: security.caller, scopes: [...(security.scopes as string[])] },
     execution: { idempotent: execution.idempotent },
@@ -109,6 +114,8 @@ export function validateExposures(exposures: Exposure[], operations: ExposedOper
   const problems: string[] = [];
   const known = new Map(operations.map(operation => [operation.name, operation]));
   const names = new Map<string, string>();
+  const profiles = exposures.filter(exposure => exposure.mcp.profile).map(exposure => exposure.mcp.name);
+  if (profiles.length > 1) problems.push(`the profile is one tool, not ${profiles.length} (${profiles.join(', ')})`);
   for (const exposure of exposures) {
     const where = `exposure of ${exposure.operation} (${exposure.mcp.name})`;
     const operation = known.get(exposure.operation);
@@ -147,6 +154,8 @@ export function validateExposures(exposures: Exposure[], operations: ExposedOper
       if (!isDelegationScope(scope)) problems.push(`${where}: ${scope} is not a scope OpenStay publishes (ADR 104)`);
     if (exposure.mcp.risk === 'L1' && exposure.security.scopes.some(scope => !scope.endsWith(':read')))
       problems.push(`${where}: a personal read (L1) needs a :read scope and no other`);
+    if (exposure.mcp.profile && (exposure.mcp.risk !== 'L1' || !exposure.security.scopes.includes('profile:read')))
+      problems.push(`${where}: the profile is a personal read (L1) under profile:read`);
     if (
       exposure.security.caller === 'signed-in' &&
       exposure.mcp.risk !== 'L1' &&

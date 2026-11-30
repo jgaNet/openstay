@@ -3,7 +3,7 @@ context: Booking
 mcp:
   name: change_booking_dates
   description: >-
-    Moves a confirmed booking to other dates, for the traveller who made it, on the person's approval (ADR 100): bookingId, the
+    Moves a confirmed booking to other dates, for the traveller who made it, on the person's approval: bookingId, the
     checkIn and checkOut as previewed with preview_date_change, and the approvalId from request_approval once the person granted
     on OpenStay's page. The booking keeps its policy, house rules and guests, and owes the new total; a booking whose payment
     started keeps its dates. Answers the booking as the traveller reads it. Refused by name when the approval is not granted yet,

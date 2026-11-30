@@ -3,7 +3,7 @@ context: Payments
 mcp:
   name: pay_booking
   description: >-
-    Starts the payment of the signed-in traveller's booking at OpenStay's provider, on the person's approval (ADR 100, ADR 108):
+    Starts the payment of the signed-in traveller's booking at OpenStay's provider, on the person's approval:
     bookingId, and the approvalId from request_approval once the person granted on OpenStay's page. Read the payment first
     (get_booking_payment: its digest binds the approval to the payment as it stands), then request_approval with operation
     "PayBooking", intentionId the booking's id, the digest and an expiresAt. Answers the provider's payment id and the page to pay

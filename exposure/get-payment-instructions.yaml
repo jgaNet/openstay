@@ -3,7 +3,7 @@ context: Payments
 mcp:
   name: get_payment_instructions
   description: >-
-    How the signed-in traveller pays a booking directly to its host, by the booking's id: the host's IBAN and holder, the reference to write on the transfer, and whether the bank details changed recently (a reason to check with the host before paying). A booking that is not theirs, or whose host takes no direct transfer, is refused by name. A transfer is the person's to make, at their bank; paying through OpenStay's provider is pay_booking, on the person's approval (ADR 108).
+    How the signed-in traveller pays a booking directly to its host, by the booking's id: the host's IBAN and holder, the reference to write on the transfer, and whether the bank details changed recently (a reason to check with the host before paying). A booking that is not theirs, or whose host takes no direct transfer, is refused by name. A transfer is the person's to make, at their bank; paying through OpenStay's provider is pay_booking, on the person's approval.
   read_only: true
   risk: L1
   approval: none

@@ -3,7 +3,7 @@ context: Payments
 mcp:
   name: preview_refund
   description: >-
-    Prepares a host's refund of part of a paid booking before asking the person's approval (ADR 100): for a booking and an
+    Prepares a host's refund of part of a paid booking before asking the person's approval: for a booking and an
     amount in cents, what is still refundable of the payment now, what would remain after, the currency, and the digest that
     binds an approval to the amount and to that state. Only the host of the listing, or a manager of its organisation, previews.
     Refused by name as the refund would be: a payment not paid (PaymentNotPaid), an amount that is not a whole number of cents

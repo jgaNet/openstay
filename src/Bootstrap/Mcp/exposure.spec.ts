@@ -13,6 +13,18 @@ describe('the exposure fragments', () => {
     expect(exposures.length).toBeGreaterThan(0);
   });
 
+  it('describe each tool in the person’s words: no decision number, no risk level, no scope (ADR 109)', () => {
+    for (const exposure of exposures) {
+      expect(exposure.mcp.description).not.toMatch(/ADR \d|\bL[0-4]\b|\w+:(read|write)\b/);
+    }
+  });
+
+  it('mark one profile, the read of the signed-in account, under profile:read', () => {
+    expect(exposures.filter(exposure => exposure.mcp.profile).map(exposure => exposure.mcp.name)).toEqual([
+      'get_my_account',
+    ]);
+  });
+
   it('are the catalogue: the public reads, the traveller’s journey, the host’s journey over a listing, and the approvals the engaging ones run on', () => {
     expect(exposures.map(exposure => exposure.mcp.name).sort()).toEqual([
       'accept_booking_request',
@@ -205,6 +217,36 @@ describe('the exposure fragments', () => {
       security: { caller: 'signed-in', scopes: ['booking:write'] },
     });
     expect(validateExposures([read], operations)).toEqual([expect.stringMatching(/L1\) needs a :read scope/)]);
+  });
+
+  it('hold the profile to one personal read of the account under profile:read (ADR 109)', () => {
+    const parsed = (overrides: Record<string, unknown>) => parseExposure(fragment(overrides), 'x.yaml');
+    const me = (name: string, risk: string, scopes: string[]) =>
+      parsed({
+        operation: 'GetMyAccount',
+        context: 'Accounts',
+        mcp: { name, description: 'd', read_only: true, risk, approval: 'none', profile: true },
+        security: { caller: 'signed-in', scopes },
+        execution: { idempotent: true },
+      });
+    expect(validateExposures([me('get_my_account', 'L1', ['profile:read'])], operations)).toEqual([]);
+    expect(validateExposures([me('get_my_account', 'L1', ['booking:read'])], operations)).toEqual([
+      expect.stringMatching(/the profile is a personal read \(L1\) under profile:read/),
+    ]);
+    expect(
+      validateExposures(
+        [me('get_my_account', 'L1', ['profile:read']), me('me_again', 'L1', ['profile:read'])],
+        operations,
+      ),
+    ).toEqual([expect.stringMatching(/the profile is one tool, not 2/)]);
+    expect(() =>
+      parseExposure(
+        fragment({
+          mcp: { name: 'ok_name', description: 'd', read_only: true, risk: 'L0', approval: 'none', profile: 'yes' },
+        }),
+        'x.yaml',
+      ),
+    ).toThrow(/mcp\.profile/);
   });
 
   it('refuse a fragment that contradicts the table', () => {

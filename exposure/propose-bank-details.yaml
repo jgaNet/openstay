@@ -4,7 +4,7 @@ mcp:
   name: propose_bank_details
   description: >-
     Proposes the bank details the host will be paid on directly — the IBAN and the holder — as the stored intention the person
-    approves (ADR 100): nothing is set yet. Refused by name as setting them would be: an IBAN that is not one (InvalidIban), a
+    approves: nothing is set yet. Refused by name as setting them would be: an IBAN that is not one (InvalidIban), a
     holder out of bounds (InvalidHolder), a caller who is not a host (NotAHost). Answers the proposal: the IBAN and the holder as
     they would be kept, the details the host has now, its expiry (thirty minutes) and the digest. Then request_approval with
     operation "ApplyBankDetailsProposal", intentionId the proposal's id, the digest and an expiresAt; the person reads the

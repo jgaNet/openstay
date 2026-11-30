@@ -3,7 +3,7 @@ context: Payments
 mcp:
   name: get_booking_payment
   description: >-
-    The payment of a booking as its parties read it: what it owes, where it stands (due, pending, requires_action, paid, declared), its fee, what was refunded, its dispute, its proof of transfer, and the digest that binds an approval of declaring it paid or confirming its transfer to the payment as it stands now (ADR 100). A booking that owes no payment yet is refused by name.
+    The payment of a booking as its parties read it: what it owes, where it stands (due, pending, requires_action, paid, declared), its fee, what was refunded, its dispute, its proof of transfer, and the digest that binds an approval of declaring it paid or confirming its transfer to the payment as it stands now. A booking that owes no payment yet is refused by name.
   read_only: true
   risk: L1
   approval: none

@@ -3,7 +3,7 @@ context: Listings
 mcp:
   name: publish_listing
   description: >-
-    Publishes a draft or suspended listing of the host's, making it bookable, on the person's approval (ADR 100). Read the listing
+    Publishes a draft or suspended listing of the host's, making it bookable, on the person's approval. Read the listing
     first (its digest binds the approval to its terms as they are: prices, policy, limits, mode, tax), ask the person's approval
     with request_approval (operation "PublishListing", intentionId the listing's id, its digest, an expiresAt), and call with the
     approvalId once they granted on OpenStay's page. Answers the listing, published. Refused by name when the approval is not
