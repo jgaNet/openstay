@@ -2,7 +2,7 @@
 
 > OpenStay est une plateforme open source de location de logements entre voyageurs et hôtes (particuliers et professionnels) qui ne prend aucune commission. Chaque euro est nommé avant la réservation, aucune nuit n'est réservée deux fois, et ce qui a été accepté est conservé tel qu'il a été accepté. Les assistants IA y accèdent par un serveur Model Context Protocol (MCP) construit sur les mêmes règles que le site.
 
-Statut (novembre 2026) : open source, en développement actif ; le serveur MCP est servi en local (STDIO) ; le transport distant avec OAuth 2.1 est décidé (ADR 103 à 105) et n'est pas encore publié. Version anglaise de ce fichier : [llms.txt](https://jganet.github.io/openstay/llms.txt).
+Statut (novembre 2026) : open source, en développement actif ; le serveur MCP est servi en local (STDIO) ; le transport distant avec OAuth 2.1 est décidé (ADR 103 à 105) et n'est pas encore publié. Version anglaise de ce fichier : [llms.txt](https://openstay.exostic.com/llms.txt).
 
 ## Faits
 
@@ -50,8 +50,8 @@ DATABASE_URL=postgresql://… yarn start:mcp
 
 ## Liens
 
-- [Site, en français](https://jganet.github.io/openstay/) et [en anglais](https://jganet.github.io/openstay/en/) : présentation du produit.
-- [Développeurs et assistants IA, en français](https://jganet.github.io/openstay/developers/) et [en anglais](https://jganet.github.io/openstay/en/developers/) : le serveur MCP, Claude Desktop, l'architecture.
+- [Site, en français](https://openstay.exostic.com/) et [en anglais](https://openstay.exostic.com/en/) : présentation du produit.
+- [Développeurs et assistants IA, en français](https://openstay.exostic.com/developers/) et [en anglais](https://openstay.exostic.com/en/developers/) : le serveur MCP, Claude Desktop, l'architecture.
 - [Code source](https://github.com/jgaNet/openstay) : TypeScript, sur l'architecture clean-ddd.
 - [Le transport MCP](https://github.com/jgaNet/openstay/tree/main/src/Bootstrap/Mcp) : comment un appel devient une opération.
 - [Les fragments d'exposition](https://github.com/jgaNet/openstay/tree/main/exposure) : un fichier par outil.
