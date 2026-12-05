@@ -12,7 +12,7 @@ function metresBetween(a: { latitude: number; longitude: number }, b: { latitude
 
 const ids = Array.from({ length: 2000 }, (_, index) => `listing-${index}-${(index * 7919).toString(36)}`);
 
-describe('A listing point as it is read (ADR 110)', () => {
+describe('A listing point as it is read (ADR 115)', () => {
   it('answers a home moved from the point its host set, by at most a hundred metres, over many ids and places', () => {
     const places = [
       { latitude: 38.72, longitude: -9.14 },

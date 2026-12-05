@@ -2,6 +2,7 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { Clock } from '@SharedKernel/Application/Clock';
 
 import {
+  RefundableView,
   BookingRefundsView,
   ClaimRefundView,
   DisputeOutcome,
@@ -17,6 +18,7 @@ import {
 import { IPaymentQueries } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentQueries';
 
 import { PAYOUT_PAUSE_SCHEMA } from './PayoutPauseSchema';
+import { PostgresPayments } from './PostgresPayments';
 
 type PaymentViewRow = {
   id: string;
@@ -56,12 +58,15 @@ type RefundViewRow = {
  * sent reads `unconfirmed`, with nobody acting (feature 73).
  */
 export class PostgresPaymentQueries implements IPaymentQueries {
+  private readonly payments: PostgresPayments;
+
   constructor(
     private readonly database: PostgresDatabase,
     private readonly clock: Clock,
     private readonly confirmDays: number,
   ) {
     database.declare('payouts', PAYOUT_PAUSE_SCHEMA);
+    this.payments = new PostgresPayments(database);
   }
 
   async countFailedBetween(from: string, to: string): Promise<number> {
@@ -96,6 +101,20 @@ export class PostgresPaymentQueries implements IPaymentQueries {
       paused ? 1 : 0,
     );
     return row ? Number(row.n) : 0;
+  }
+
+  /** Read through the aggregate, since what is refundable is its rule (the card fee kept, every refund counted) and is said once. */
+  async findRefundableByBooking(bookingId: string): Promise<RefundableView | null> {
+    const payment = await this.payments.findByBooking(bookingId);
+    if (!payment) return null;
+    return {
+      bookingId: payment.bookingId,
+      travellerId: payment.travellerId,
+      listingId: payment.listingId,
+      status: payment.status,
+      currency: payment.currency,
+      refundable: payment.refundable,
+    };
   }
 
   async findByBooking(bookingId: string): Promise<PaymentView | null> {

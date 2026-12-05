@@ -11,7 +11,7 @@ import { withPricing } from '@Contexts/Listings/Application/ListingPricingView';
 /**
  * The signed-in account's own listings, in every state, and the listings of the organisations it is a member of, as a
  * manager or a viewer (ADR 27). Nobody else's are ever read here. Each carries the pricing terms Pricing answers (ADR 45), and its
- * point exactly, as its host reads it, `withinMetres` 0 (ADR 110).
+ * point exactly, as its host reads it, `withinMetres` 0 (ADR 115).
  */
 export class GetMyListingsQueryHandler extends QueryHandler<IListingQueries, void, IResult<ListingDetailView[]>> {
   constructor(

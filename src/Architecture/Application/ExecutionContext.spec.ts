@@ -47,6 +47,23 @@ function contextWith(unitOfWork?: UnitOfWork): ExecutionContext {
 }
 
 describe('ExecutionContext.afterCommit', () => {
+  it('carries the client acting for the caller, when there is one, and hands it to a reaction', () => {
+    const person = new ExecutionContext({ traceId: 'trace', eventBus, auth: { subjectId: 'alice', role: 'USER' } });
+    expect(person.auth).toEqual({ subjectId: 'alice', role: 'USER', clientId: undefined, clientName: undefined });
+
+    const agent = new ExecutionContext({
+      traceId: 'trace',
+      eventBus,
+      auth: { subjectId: 'alice', role: 'USER', clientId: 'assistant-1', clientName: 'Claude' },
+    });
+    expect(agent.auth).toMatchObject({ subjectId: 'alice', clientId: 'assistant-1', clientName: 'Claude' });
+    expect(agent.forReaction().auth).toMatchObject({
+      subjectId: 'alice',
+      clientId: 'assistant-1',
+      clientName: 'Claude',
+    });
+  });
+
   it('runs the callback only once the transaction is committed', async () => {
     const unitOfWork = new FakeUnitOfWork();
     const context = contextWith(unitOfWork);

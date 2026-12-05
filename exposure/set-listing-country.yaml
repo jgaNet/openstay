@@ -1,0 +1,14 @@
+operation: SetListingCountry
+context: Listings
+mcp:
+  name: set_listing_country
+  description: >-
+    Sets the country a listing of the host's is in (ISO 3166-1 alpha-2, in capitals: one of the countries OpenStay lists). Answers the listing afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

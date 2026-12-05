@@ -90,7 +90,7 @@
       ${l.location ? `<h3>${T.where}</h3><div class="place-map" id="place-map"></div>` : ''}
       <section id="reviews"></section>
       <section class="auth-card trust" id="trust"></section>`;
-    // The home's point as the API answers it: to within a hundred metres for anyone but its host (ADR 110).
+    // The home's point as the API answers it: to within a hundred metres for anyone but its host (ADR 115).
     if (l.location && window.OpenStayMap)
       window.OpenStayMap.place(document.getElementById('place-map'), { ...l.location });
     trust();

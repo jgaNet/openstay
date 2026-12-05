@@ -1,0 +1,14 @@
+operation: GetNightsBooked
+context: Booking
+mcp:
+  name: get_nights_booked
+  description: >-
+    The nights a listing's confirmed bookings take in a calendar year (year, four digits), and the cap its city sets on them when it sets one.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:read]
+execution:
+  idempotent: true

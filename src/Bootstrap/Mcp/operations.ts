@@ -1,11 +1,32 @@
-import { CommandEvent, IResult, Result } from '@Architecture/Domain';
-import { Application, awaitOperation, ExecutionContext, OperationStatus } from '@Architecture/Application';
+import { Result } from '@Architecture/Domain';
+import { awaitOperation, OperationStatus } from '@Architecture/Application';
 
 import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
 import { GetStayPriceQueryHandler } from '@Contexts/Booking/Application/Queries/GetStayPrice/GetStayPriceQueryHandler';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
 import { QuoteStayCommandEvent } from '@Contexts/Booking/Application/Commands/QuoteStay/QuoteStayCommandEvent';
+import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
+import { CancelBookingCommandEvent } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandEvent';
+import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
+import { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Commands/RefundBooking/RefundBookingCommandEvent';
+import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
+import { GetRefundPreviewQueryHandler } from '@Contexts/Payments/Application/Queries/GetRefundPreview/GetRefundPreviewQueryHandler';
+import {
+  BookingRefundsResSchema,
+  RefundBookingBodySchema,
+  RefundPreviewResSchema,
+} from '@Contexts/Payments/Presentation/API/REST/Routes/payments.routes.schema';
+import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
+import {
+  BookStayBodySchema,
+  GetBookingResSchema,
+} from '@Contexts/Booking/Presentation/API/REST/Routes/bookings.routes.schema';
+import { RequestApprovalCommandEvent } from '@Contexts/Accounts/Application/Commands/RequestApproval/RequestApprovalCommandEvent';
+import {
+  RequestApprovalBodySchema,
+  RequestApprovalResSchema,
+} from '@Contexts/Accounts/Presentation/API/REST/Routes/approvals.routes.schema';
 import {
   CalendarQuerySchema,
   GetCalendarResSchema,
@@ -21,16 +42,7 @@ import {
   SearchQuerySchema,
 } from '@Contexts/Booking/Presentation/API/REST/Routes/search.routes.schema';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
-import { AddListingPhotoFromUrlCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandEvent';
-import { ReorderListingPhotosCommandEvent } from '@Contexts/Listings/Application/Commands/ReorderListingPhotos/ReorderListingPhotosCommandEvent';
-import { RemoveListingPhotoCommandEvent } from '@Contexts/Listings/Application/Commands/RemoveListingPhoto/RemoveListingPhotoCommandEvent';
-import {
-  AddListingPhotoFromUrlBodySchema,
-  AddListingPhotoResultSchema,
-  GetListingResSchema,
-  ListingPhotosResultSchema,
-  ReorderListingPhotosBodySchema,
-} from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes.schema';
+import { GetListingResSchema } from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes.schema';
 import { GetRatesQueryHandler } from '@Contexts/Pricing/Application/Queries/GetRates/GetRatesQueryHandler';
 import { GetRatesResSchema } from '@Contexts/Pricing/Presentation/API/REST/Routes/rates.routes.schema';
 import { GetHostRatingQueryHandler } from '@Contexts/Reviews/Application/Queries/GetHostRating/GetHostRatingQueryHandler';
@@ -41,33 +53,22 @@ import {
   GetTransparencyResSchema,
 } from '@Contexts/Sustainability/Presentation/API/REST/Routes/transparency.routes.schema';
 
-import { AddRoomTypeCommandEvent } from '@Contexts/Hotels/Application/Commands/AddRoomType/AddRoomTypeCommandEvent';
-import { AddUnitsCommandEvent } from '@Contexts/Hotels/Application/Commands/AddUnits/AddUnitsCommandEvent';
-import { AllotRoomsCommandEvent } from '@Contexts/Hotels/Application/Commands/AllotRooms/AllotRoomsCommandEvent';
-import { BlockUnitsCommandEvent } from '@Contexts/Hotels/Application/Commands/BlockUnits/BlockUnitsCommandEvent';
-import { LocateEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/LocateEstablishment/LocateEstablishmentCommandEvent';
-import { OpenEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/OpenEstablishment/OpenEstablishmentCommandEvent';
-import { SetRoomTypePriceCommandEvent } from '@Contexts/Hotels/Application/Commands/SetRoomTypePrice/SetRoomTypePriceCommandEvent';
-import { GetRoomTypeQueryHandler } from '@Contexts/Hotels/Application/Queries/GetRoomType/GetRoomTypeQueryHandler';
-import { SearchRoomTypesQueryHandler } from '@Contexts/Hotels/Application/Queries/SearchRoomTypes/SearchRoomTypesQueryHandler';
 import {
-  AddRoomTypeBodySchema,
-  AddUnitsBodySchema,
-  AddUnitsResultSchema,
-  AllotRoomsBodySchema,
-  AllotRoomsResultSchema,
-  BlockUnitsBodySchema,
-  BlockUnitsResultSchema,
-  GetRoomTypeResSchema,
-  IdResultSchema,
-  LocateEstablishmentBodySchema,
-  OpenEstablishmentBodySchema,
-  SearchRoomTypesQuerySchema,
-  SearchRoomTypesResSchema,
-  SetRoomTypePriceBodySchema,
-} from '@Contexts/Hotels/Presentation/API/REST/Routes/hotels.routes.schema';
-
-import { ExposedOperation } from './exposure';
+  answer,
+  APPROVED_ACTION_INPUT,
+  listed,
+  Operation,
+  PendingOperation,
+  str,
+  withLanguage,
+  type Answers,
+  type JsonSchema,
+} from './table';
+import { listingOperations } from './listingOperations';
+import { hostOperations } from './hostOperations';
+import { moneyOperations } from './moneyOperations';
+import { travellerOperations } from './travellerOperations';
+import { hotelOperations } from './hotelOperations';
 
 /**
  * The transport's table (ADR 99): the operations an MCP tool may stand for, each with the module that answers it,
@@ -81,61 +82,10 @@ import { ExposedOperation } from './exposure';
  * reader's language is a field, since a tool has no `Accept-Language` header. A result that is a list is answered
  * under `items`, because a tool's structured answer is an object.
  */
-export type JsonSchema = Record<string, unknown>;
+export { PendingOperation } from './table';
+export type { Operation, JsonSchema } from './table';
 
-export interface Operation extends ExposedOperation {
-  input: JsonSchema;
-  /** The answer's schema, an object; absent where the route has none (the tool then answers unschematised JSON). */
-  output?: JsonSchema;
-  run(input: Record<string, unknown>, context: ExecutionContext, application: Application): Promise<IResult<unknown>>;
-  /** The command the operation publishes, for the transport to ask who may reach it; queries have none. */
-  command?(input: Record<string, unknown>): CommandEvent<unknown>;
-}
-
-type Answers = { 200?: JsonSchema } | JsonSchema;
-/** The route's 200 answer, as a tool's output schema: an object as it is, a list under `items`. */
-const answer = (schemas: Answers): JsonSchema => {
-  const ok = ((schemas as { 200?: JsonSchema })[200] ?? schemas) as JsonSchema;
-  return ok.type === 'array' ? { type: 'object', required: ['items'], properties: { items: ok } } : ok;
-};
-const listed = (data: unknown): unknown => (Array.isArray(data) ? { items: data } : data);
-const withLanguage = (schema: JsonSchema): JsonSchema => ({
-  ...schema,
-  properties: {
-    ...(schema.properties as Record<string, unknown>),
-    language: { type: 'string', description: 'The language the texts are wanted in (an Accept-Language value)' },
-  },
-});
-const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
-/** The route's body schema with the listing's id in front, as a tool's input: the route names the listing in its path. */
-const underListing = (schema: JsonSchema): JsonSchema => ({
-  type: 'object',
-  required: ['listingId', ...((schema as { required?: string[] }).required ?? [])],
-  properties: { listingId: { type: 'string' }, ...(schema.properties as Record<string, unknown>) },
-});
-/** The route's body schema with the ids its path names in front, as a tool's input: a route names them in its path. */
-const underPath = (ids: string[], schema: JsonSchema): JsonSchema => ({
-  type: 'object',
-  required: [...ids, ...((schema as { required?: string[] }).required ?? [])],
-  properties: {
-    ...Object.fromEntries(ids.map(id => [id, { type: 'string' }])),
-    ...(schema.properties as Record<string, unknown>),
-  },
-});
-const num = (value: unknown): number => value as number;
-/**
- * A command published and waited for, as a route answered at once does (ADR 36): its result as the handler answered it, which the
- * route's result schema then projects; a refusal as the rule's failed Result; one not ended within the deadline as pending.
- */
-async function outcomeOf(command: CommandEvent<unknown>, context: ExecutionContext): Promise<IResult<unknown>> {
-  const operation = await awaitOperation(context.eventBus.publish(command, context));
-  if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
-  if (operation.status !== OperationStatus.SUCCESS || !operation.result?.isSuccess())
-    return Result.fail(new PendingOperation(operation.id));
-  return Result.ok(operation.result.data);
-}
-
-export const operations: Operation[] = [
+const coreOperations: Operation[] = [
   {
     name: 'SearchListings',
     kind: 'query',
@@ -316,226 +266,170 @@ export const operations: Operation[] = [
       return application.getModule('Booking').getQuery(GetQuoteQueryHandler).handle({ quoteId: id }, context);
     },
   },
-  // The photos of a listing, for the host's assistant (feature listing-photos, ADR 108): each published and waited for, as the quote
-  // is, and the result answered as the operation's result, which the route's result schema projects.
   {
-    name: 'AddListingPhotoFromUrl',
+    name: 'RequestApproval',
     kind: 'command',
-    context: 'Listings',
+    context: 'Accounts',
     anonymous: false,
     idempotent: false,
-    input: underListing(AddListingPhotoFromUrlBodySchema as unknown as JsonSchema),
-    output: AddListingPhotoResultSchema as unknown as JsonSchema,
-    command: input =>
-      AddListingPhotoFromUrlCommandEvent.set({ listingId: String(input.listingId), url: String(input.url) }),
+    input: RequestApprovalBodySchema as unknown as JsonSchema,
+    output: answer(RequestApprovalResSchema[201] as unknown as JsonSchema),
+    command: input => RequestApprovalCommandEvent.set(input as unknown as RequestApprovalPayload),
+    // Answered at once, as the route is: the approval's id, the page of OpenStay's to hand the person, and the expiry.
     async run(input, context) {
-      return outcomeOf(this.command!(input), context);
+      const operation = await awaitOperation(context.eventBus.publish(this.command!(input), context));
+      if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
+      if (operation.status !== OperationStatus.SUCCESS || !operation.result?.isSuccess())
+        return Result.fail(new PendingOperation(operation.id));
+      return operation.result;
     },
   },
   {
-    name: 'ReorderListingPhotos',
+    name: 'BookStay',
     kind: 'command',
-    context: 'Listings',
+    context: 'Booking',
     anonymous: false,
-    idempotent: false,
-    input: underListing(ReorderListingPhotosBodySchema as unknown as JsonSchema),
-    output: ListingPhotosResultSchema as unknown as JsonSchema,
+    idempotent: true,
+    approvable: true,
+    // The route's body, and what its controller reads from the headers: the idempotency key. The approval is the body's (ADR 100).
+    input: {
+      ...(BookStayBodySchema as unknown as JsonSchema),
+      properties: {
+        ...(BookStayBodySchema as unknown as { properties: Record<string, unknown> }).properties,
+        idempotencyKey: {
+          type: 'string',
+          description: 'A key of the client’s own: the same key books once, and answers the same booking again',
+        },
+      },
+    },
+    output: answer(GetBookingResSchema as unknown as Answers),
     command: input =>
-      ReorderListingPhotosCommandEvent.set({
-        listingId: String(input.listingId),
-        photoIds: input.photoIds as string[],
+      BookStayCommandEvent.set({
+        quoteId: String(input.quoteId),
+        approvalId: str(input.approvalId),
+        idempotencyKey: str(input.idempotencyKey),
       }),
-    async run(input, context) {
-      return outcomeOf(this.command!(input), context);
+    // Published and waited for; the booking is then read as the traveller reads it, so the tool answers the booking itself.
+    async run(input, context, application) {
+      const operation = await awaitOperation(context.eventBus.publish(this.command!(input), context));
+      if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
+      if (operation.status !== OperationStatus.SUCCESS || !operation.result?.isSuccess())
+        return Result.fail(new PendingOperation(operation.id));
+      const { id } = operation.result.data as { id: string };
+      return application.getModule('Booking').getQuery(GetBookingQueryHandler).handle({ bookingId: id }, context);
     },
   },
   {
-    name: 'RemoveListingPhoto',
+    name: 'CancelBooking',
+    kind: 'command',
+    context: 'Booking',
+    anonymous: false,
+    idempotent: false,
+    approvable: true,
+    input: APPROVED_ACTION_INPUT('bookingId', 'The booking to cancel', 'cancellation'),
+    output: answer(GetBookingResSchema as unknown as Answers),
+    command: input =>
+      CancelBookingCommandEvent.set({ bookingId: String(input.bookingId), approvalId: str(input.approvalId) }),
+    // Published and waited for; the booking is then read as the caller reads it, cancelled, with what is owed back.
+    async run(input, context, application) {
+      const operation = await awaitOperation(context.eventBus.publish(this.command!(input), context));
+      if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
+      if (operation.status !== OperationStatus.SUCCESS) return Result.fail(new PendingOperation(operation.id));
+      return application
+        .getModule('Booking')
+        .getQuery(GetBookingQueryHandler)
+        .handle({ bookingId: String(input.bookingId) }, context);
+    },
+  },
+  {
+    name: 'PublishListing',
     kind: 'command',
     context: 'Listings',
     anonymous: false,
     idempotent: false,
-    input: {
-      type: 'object',
-      required: ['listingId', 'photoId'],
-      properties: { listingId: { type: 'string' }, photoId: { type: 'string' } },
-    },
-    output: ListingPhotosResultSchema as unknown as JsonSchema,
+    approvable: true,
+    input: withLanguage(APPROVED_ACTION_INPUT('listingId', 'The listing to publish', 'publication')),
+    output: answer(GetListingResSchema as unknown as Answers),
     command: input =>
-      RemoveListingPhotoCommandEvent.set({ listingId: String(input.listingId), photoId: String(input.photoId) }),
-    async run(input, context) {
-      return outcomeOf(this.command!(input), context);
-    },
-  },
-  // Hotels (the hotels storm): the traveller searches room types, by a city or an area of the map, reads one with the units it quotes,
-  // and is allotted free units; the host opens an establishment, places it on the map, adds a type, its units in a batch, prices and
-  // blocks them by the type. Each command is
-  // published and waited for, and answers the operation's result, which the result schema projects.
-  {
-    name: 'SearchRoomTypes',
-    kind: 'query',
-    context: 'Hotels',
-    anonymous: true,
-    idempotent: true,
-    input: SearchRoomTypesQuerySchema as unknown as JsonSchema,
-    output: answer(SearchRoomTypesResSchema as unknown as Answers),
-    // The guests are read as a number here, as the route's controller reads its query string.
+      PublishListingCommandEvent.set({ listingId: String(input.listingId), approvalId: str(input.approvalId) }),
+    // Published and waited for; the listing is then read as anyone reads it, published.
     async run(input, context, application) {
-      const { guests, ...rest } = input;
-      const result = await application
-        .getModule('Hotels')
-        .getQuery(SearchRoomTypesQueryHandler)
-        .handle({ ...rest, guests: guests === undefined ? undefined : Number(guests) }, context);
-      return result.isFailure() ? result : Result.ok(listed(result.data));
+      const operation = await awaitOperation(context.eventBus.publish(this.command!(input), context));
+      if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
+      if (operation.status !== OperationStatus.SUCCESS) return Result.fail(new PendingOperation(operation.id));
+      return application
+        .getModule('Listings')
+        .getQuery(GetListingQueryHandler)
+        .handle({ listingId: String(input.listingId), acceptLanguage: str(input.language) ?? null }, context);
     },
   },
   {
-    name: 'GetRoomType',
+    name: 'GetRefundPreview',
     kind: 'query',
-    context: 'Hotels',
-    anonymous: true,
+    context: 'Payments',
+    anonymous: false,
     idempotent: true,
+    // The route's query string: the amount is text there, and the domain reads it.
     input: {
       type: 'object',
-      required: ['establishmentId', 'roomTypeId'],
-      properties: { establishmentId: { type: 'string' }, roomTypeId: { type: 'string' } },
+      required: ['bookingId', 'amount'],
+      properties: {
+        bookingId: { type: 'string' },
+        amount: { type: ['number', 'string'], description: 'The refund asked, in cents' },
+      },
     },
-    output: answer(GetRoomTypeResSchema as unknown as Answers),
+    output: answer(RefundPreviewResSchema as unknown as Answers),
     async run(input, context, application) {
       return application
-        .getModule('Hotels')
-        .getQuery(GetRoomTypeQueryHandler)
-        .handle({ establishmentId: String(input.establishmentId), roomTypeId: String(input.roomTypeId) }, context);
+        .getModule('Payments')
+        .getQuery(GetRefundPreviewQueryHandler)
+        .handle({ bookingId: String(input.bookingId), amount: String(input.amount) }, context);
     },
   },
   {
-    name: 'AllotRooms',
+    name: 'RefundBooking',
     kind: 'command',
-    context: 'Hotels',
+    context: 'Payments',
     anonymous: false,
     idempotent: false,
-    input: underPath(['roomTypeId'], AllotRoomsBodySchema as unknown as JsonSchema),
-    output: AllotRoomsResultSchema as unknown as JsonSchema,
+    approvable: true,
+    // The route's body, and the booking its path names.
+    input: {
+      ...(RefundBookingBodySchema as unknown as JsonSchema),
+      required: ['bookingId', 'amount', 'reason'],
+      properties: {
+        bookingId: { type: 'string' },
+        ...(RefundBookingBodySchema as unknown as { properties: Record<string, unknown> }).properties,
+      },
+    },
+    output: answer((BookingRefundsResSchema as unknown as { 200: { items: JsonSchema } })[200].items),
     command: input =>
-      AllotRoomsCommandEvent.set({
-        roomTypeId: String(input.roomTypeId),
-        rooms: num(input.rooms),
-        from: String(input.from),
-        to: String(input.to),
-        guests: num(input.guests),
+      RefundBookingCommandEvent.set({
+        bookingId: String(input.bookingId),
+        amount: input.amount as number,
+        reason: String(input.reason),
+        approvalId: str(input.approvalId),
       }),
-    async run(input, context) {
-      return outcomeOf(this.command!(input), context);
-    },
-  },
-  {
-    name: 'OpenEstablishment',
-    kind: 'command',
-    context: 'Hotels',
-    anonymous: false,
-    idempotent: false,
-    input: OpenEstablishmentBodySchema as unknown as JsonSchema,
-    output: IdResultSchema as unknown as JsonSchema,
-    command: input => OpenEstablishmentCommandEvent.set(input as unknown as OpenEstablishmentCommandEvent['payload']),
-    async run(input, context) {
-      return outcomeOf(this.command!(input), context);
-    },
-  },
-  {
-    name: 'LocateEstablishment',
-    kind: 'command',
-    context: 'Hotels',
-    anonymous: false,
-    idempotent: false,
-    input: underPath(['establishmentId'], LocateEstablishmentBodySchema as unknown as JsonSchema),
-    output: IdResultSchema as unknown as JsonSchema,
-    command: input =>
-      LocateEstablishmentCommandEvent.set({
-        establishmentId: String(input.establishmentId),
-        latitude: num(input.latitude),
-        longitude: num(input.longitude),
-      }),
-    async run(input, context) {
-      return outcomeOf(this.command!(input), context);
-    },
-  },
-  {
-    name: 'AddRoomType',
-    kind: 'command',
-    context: 'Hotels',
-    anonymous: false,
-    idempotent: false,
-    input: underPath(['establishmentId'], AddRoomTypeBodySchema as unknown as JsonSchema),
-    output: IdResultSchema as unknown as JsonSchema,
-    command: input =>
-      AddRoomTypeCommandEvent.set({
-        establishmentId: String(input.establishmentId),
-        name: String(input.name),
-        description: String(input.description),
-        capacity: num(input.capacity),
-        nightlyPrice: num(input.nightlyPrice),
-      }),
-    async run(input, context) {
-      return outcomeOf(this.command!(input), context);
-    },
-  },
-  {
-    name: 'AddUnits',
-    kind: 'command',
-    context: 'Hotels',
-    anonymous: false,
-    idempotent: false,
-    input: underPath(['establishmentId', 'roomTypeId'], AddUnitsBodySchema as unknown as JsonSchema),
-    output: AddUnitsResultSchema as unknown as JsonSchema,
-    command: input =>
-      AddUnitsCommandEvent.set({
-        establishmentId: String(input.establishmentId),
-        roomTypeId: String(input.roomTypeId),
-        count: num(input.count),
-      }),
-    async run(input, context) {
-      return outcomeOf(this.command!(input), context);
-    },
-  },
-  {
-    name: 'SetRoomTypePrice',
-    kind: 'command',
-    context: 'Hotels',
-    anonymous: false,
-    idempotent: false,
-    input: underPath(['establishmentId', 'roomTypeId'], SetRoomTypePriceBodySchema as unknown as JsonSchema),
-    output: IdResultSchema as unknown as JsonSchema,
-    command: input =>
-      SetRoomTypePriceCommandEvent.set({
-        establishmentId: String(input.establishmentId),
-        roomTypeId: String(input.roomTypeId),
-        nightlyPrice: num(input.nightlyPrice),
-      }),
-    async run(input, context) {
-      return outcomeOf(this.command!(input), context);
-    },
-  },
-  {
-    name: 'BlockUnits',
-    kind: 'command',
-    context: 'Hotels',
-    anonymous: false,
-    idempotent: false,
-    input: underPath(['establishmentId', 'roomTypeId'], BlockUnitsBodySchema as unknown as JsonSchema),
-    output: BlockUnitsResultSchema as unknown as JsonSchema,
-    command: input =>
-      BlockUnitsCommandEvent.set({
-        establishmentId: String(input.establishmentId),
-        roomTypeId: String(input.roomTypeId),
-        count: num(input.count),
-        from: String(input.from),
-        to: String(input.to),
-      }),
-    async run(input, context) {
-      return outcomeOf(this.command!(input), context);
+    // Published and waited for; the refund is then read among the booking's, as the parties read them, and answered.
+    async run(input, context, application) {
+      const operation = await awaitOperation(context.eventBus.publish(this.command!(input), context));
+      if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
+      if (operation.status !== OperationStatus.SUCCESS || !operation.result?.isSuccess())
+        return Result.fail(new PendingOperation(operation.id));
+      const { id } = operation.result.data as { id: string };
+      const refunds = await application
+        .getModule('Payments')
+        .getQuery(GetBookingRefundsQueryHandler)
+        .handle({ bookingId: String(input.bookingId) }, context);
+      if (refunds.isFailure()) return refunds;
+      const refund = (refunds.data as { id: string }[]).find(each => each.id === id);
+      return refund ? Result.ok(refund) : Result.fail(new PendingOperation(operation.id));
     },
   },
 ];
+
+/** An approval's command payload, as the route's body schema describes it. */
+type RequestApprovalPayload = { operation: string; intentionId: string; digest: string; expiresAt: string };
 
 /** The quote's command payload, as the route's body schema describes it (checked by the tool's input schema before it is built). */
 type QuoteStayPayload = {
@@ -547,10 +441,12 @@ type QuoteStayPayload = {
   code?: string;
 };
 
-/** An operation still pending past the deadline: the tool answers its id, to be followed with `get_operation` later. */
-export class PendingOperation extends Error {
-  readonly type = 'OperationPending';
-  constructor(readonly operationId: string) {
-    super(`The operation ${operationId} has not ended yet; read it later by its id`);
-  }
-}
+/** The whole table: the operations of phases 1 to 3, the host's journey (listings and prices; calendar, bookings, messages; money, reviews, account) and the traveller's. */
+export const operations: Operation[] = [
+  ...coreOperations,
+  ...listingOperations,
+  ...hostOperations,
+  ...moneyOperations,
+  ...travellerOperations,
+  ...hotelOperations,
+];

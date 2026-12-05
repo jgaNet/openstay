@@ -303,7 +303,7 @@ describe('PostgresListingQueries.findPublished by an area', () => {
     expect((await queries.findView(unplaced))?.location).toBeNull();
   });
 
-  it('answers a search the moved point, and matches its area against the point its host set (ADR 110)', async () => {
+  it('answers a search the moved point, and matches its area against the point its host set (ADR 115)', async () => {
     const host = Id.generate();
     const point = { latitude: 38.75, longitude: -9.15 };
     const placed = await save(host, { location: point });
@@ -314,7 +314,7 @@ describe('PostgresListingQueries.findPublished by an area', () => {
     expect(found[0].location).toEqual(publicLocation(placed, point, false));
   });
 
-  it('answers a unit of a room type exactly to anyone, and a unit detached from its type moved again (ADR 110)', async () => {
+  it('answers a unit of a room type exactly to anyone, and a unit detached from its type moved again (ADR 115)', async () => {
     const host = Id.generate();
     const point = { latitude: 41.15, longitude: -8.61 };
     const unitId = await save(host, { location: point });

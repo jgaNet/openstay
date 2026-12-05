@@ -1,0 +1,14 @@
+operation: GetCalendarLink
+context: Booking
+mcp:
+  name: get_calendar_link
+  description: >-
+    The secret address of a listing's calendar file (iCalendar), for its host to give other platforms; a path from the server root.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:read]
+execution:
+  idempotent: true

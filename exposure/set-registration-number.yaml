@@ -1,0 +1,14 @@
+operation: SetRegistrationNumber
+context: Listings
+mcp:
+  name: set_registration_number
+  description: >-
+    Sets the registration number of a listing of the host's, which the listing's city may require before it is published (its pattern is the city's rule). Answers the listing afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

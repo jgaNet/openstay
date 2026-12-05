@@ -1,0 +1,93 @@
+import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+
+import { Logger } from '@Architecture/Application';
+import { PROTECTED_RESOURCE_PATH, ProtectedResource, wwwAuthenticate } from '@Bootstrap/Fastify/protectedResource';
+
+import { Exposure } from './exposure';
+import { Operation } from './operations';
+import { McpSession, OpenStayMcpServer, OpenStayMcpServerOptions } from './OpenStayMcpServer';
+
+/** The one endpoint the remote transport is served at, outside the API's prefix: it is not a REST resource (ADR 105). */
+export const MCP_PATH = '/mcp';
+
+export interface McpOverHttpOptions {
+  application: OpenStayMcpServerOptions['application'];
+  exposures: Exposure[];
+  operations: Operation[];
+  logger: Logger;
+  info: { name: string; version: string };
+  /** The origins a browser-based client may call from (`WEB_ORIGINS`); a request from another origin is refused (DNS rebinding). */
+  webOrigins: string[];
+  /** What this server is as a resource server (ADR 103), when it is one: its metadata URL is named on every refusal of a token. */
+  protectedResource?: ProtectedResource;
+}
+
+/**
+ * The MCP server over Streamable HTTP, stateless (ADR 105): `POST /mcp` takes one JSON-RPC message, builds a transport and the
+ * server over the application for the caller the request's token names, serves it and lets both go; nothing is kept
+ * between two requests, so any instance serves any request and a client that disconnected asks again. `GET` and `DELETE`
+ * answer 405: the server opens no stream of its own and keeps no session to end.
+ *
+ * Before the SDK sees a request: the `Origin` header is held to the allowed origins; a token that does not verify (bad
+ * signature, wrong issuer or audience, expired, a subject nobody answers to) is a 401 at the HTTP layer with
+ * `WWW-Authenticate: Bearer resource_metadata="…", error="invalid_token"`, never served as anonymous; a client the account
+ * revoked was refused already, by name, by the authentication hook (ADR 104). An anonymous request is served the public
+ * tools, and refused the others with the structured `AuthenticationRequired` that names the metadata URL. The scopes and the
+ * delegation hold inside the server, as over any transport (ADR 104). The catalogue is the same one STDIO serves.
+ */
+export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpOptions): void {
+  const { application, exposures, operations, logger, info, webOrigins, protectedResource } = options;
+  // The fragments are held to the table once, at start: a catalogue that contradicts the code is never served (ADR 101).
+  new OpenStayMcpServer({ application, exposures, operations, logger, info });
+
+  const metadataUrl = (request: FastifyRequest): string | undefined =>
+    protectedResource
+      ? `${request.protocol}://${request.headers.host ?? 'localhost'}${PROTECTED_RESOURCE_PATH}`
+      : undefined;
+
+  fastify.post(MCP_PATH, async (request, reply) => {
+    const origin = request.headers.origin;
+    if (origin !== undefined && !webOrigins.includes(origin)) {
+      return reply.code(403).send({ error: 'OriginNotAllowed', message: 'This origin may not call the MCP endpoint' });
+    }
+    if (request.headers.authorization && !request.auth.subjectId) {
+      const metadata = metadataUrl(request);
+      const challenge = metadata ? wwwAuthenticate(metadata) : 'Bearer';
+      return reply
+        .code(401)
+        .header('www-authenticate', `${challenge}, error="invalid_token"`)
+        .send({ error: 'InvalidToken', message: 'The token proves nothing: it is not one this resource accepts' });
+    }
+
+    const session: McpSession = {
+      auth: request.auth.subjectId ? { subjectId: request.auth.subjectId, role: request.auth.role } : undefined,
+      agent: request.agent ? { clientId: request.agent.clientId, scopes: request.agent.scopes } : undefined,
+      traceId: typeof request.headers['x-trace-id'] === 'string' ? request.headers['x-trace-id'] : undefined,
+    };
+    const server = new OpenStayMcpServer({
+      application,
+      exposures,
+      operations,
+      logger,
+      info,
+      session,
+      resourceMetadataUrl: metadataUrl(request),
+    });
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+    await server.connect(transport);
+    reply.hijack();
+    reply.raw.on('close', () => {
+      void server.close().catch(error => logger.error('The MCP server did not close cleanly', error));
+    });
+    await transport.handleRequest(request.raw, reply.raw, request.body);
+  });
+
+  const notAllowed = async (_: FastifyRequest, reply: FastifyReply) =>
+    reply.code(405).header('allow', 'POST').send({
+      error: 'MethodNotAllowed',
+      message: 'The MCP endpoint takes POST only: it keeps no session and opens no stream',
+    });
+  fastify.get(MCP_PATH, notAllowed);
+  fastify.delete(MCP_PATH, notAllowed);
+}

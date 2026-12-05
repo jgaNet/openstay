@@ -13,7 +13,7 @@
  *   1. tenant settings: the resource parameter compatibility profile, the issuer in authorization responses, Client
  *      ID Metadata Documents (and their dynamic registration, where the tenant is entitled), Dynamic Client
  *      Registration in strict mode as the fallback;
- *   2. the API (resource server) that is the MCP resource: RS256, the RFC 9068 dialect, the nine scopes, no RBAC;
+ *   2. the API (resource server) that is the MCP resource: RS256, the RFC 9068 dialect, the scopes of SCOPES, no RBAC;
  *   3. the default grant that lets a third-party client (CIMD or DCR) ask the person for those scopes;
  *   4. the post-login Action that adds the email claims, deployed and bound to the trigger;
  *   5. with --promote-connections: the named connections made domain-level, as third-party clients need;
@@ -56,6 +56,7 @@ export const SCOPES = [
   ['message:read', 'Read your conversations'],
   ['message:write', 'Send messages for you'],
   ['profile:read', 'Read your profile'],
+  ['profile:write', 'Ask you to approve an operation on OpenStay'],
 ];
 
 const ACTION_NAME = 'openstay-mcp-email-claims';
@@ -224,7 +225,7 @@ say('3. the default grant for third-party clients');
     : undefined;
   if (defaultGrant) {
     must(await call('PATCH', `/client-grants/${defaultGrant.id}`, { scope }), 'updating the default grant');
-    say('  updated: every third-party client may ask for the nine scopes');
+    say(`  updated: every third-party client may ask for the ${SCOPES.length} scopes`);
   } else {
     let created = await call('POST', '/client-grants', {
       audience: resource,
@@ -236,7 +237,7 @@ say('3. the default grant for third-party clients');
       created = await call('POST', '/client-grants', { audience: resource, default_for: 'third_party_clients', scope });
     }
     must(created, 'creating the default grant');
-    say('  created: every third-party client may ask the person for the nine scopes');
+    say(`  created: every third-party client may ask the person for the ${SCOPES.length} scopes`);
   }
 }
 
@@ -364,6 +365,11 @@ say(
     2,
   ),
 );
+say('\nWhat a directory’s client (ChatGPT, Codex) reads of the tenant (ADR 113):');
+say(`  OpenID discovery ${issuer}.well-known/openid-configuration (S256, the iss parameter, CIMD, DCR)`);
+say(`  user info ${issuer}userinfo: email and email_verified, for a token asked with openid and email`);
+say('  the client’s metadata document https://chatgpt.com/oauth/client.json, fetched by the tenant (CIMD);');
+say('  while the tenant is not entitled to dynamic CIMD registration, register that URL by hand (README)');
 say('\nOpenStay’s environment:');
 say(`  AUTH0_DOMAIN=${domain}`);
 say(`  MCP_RESOURCE=${resource}`);

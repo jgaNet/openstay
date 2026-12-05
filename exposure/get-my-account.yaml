@@ -1,0 +1,15 @@
+operation: GetMyAccount
+context: Accounts
+mcp:
+  name: get_my_account
+  description: >-
+    The signed-in account: its email, its roles (traveller, host), its language, whether its email is verified and two-factor is on.
+  read_only: true
+  risk: L1
+  approval: none
+  profile: true
+security:
+  caller: signed-in
+  scopes: [profile:read]
+execution:
+  idempotent: true

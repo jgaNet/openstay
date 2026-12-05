@@ -80,6 +80,36 @@ import { TermsPublishedEvent } from '@Contexts/Accounts/Domain/Terms/TermsVersio
 import { GetCurrentTermsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetCurrentTerms/GetCurrentTermsQueryHandler';
 import { GetTermsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetTerms/GetTermsQueryHandler';
 import { PostgresTerms, PostgresTermsQueries } from '@Contexts/Accounts/Infrastructure/PostgresTerms';
+import { LinkSubjectCommandEvent } from '@Contexts/Accounts/Application/Commands/LinkSubject/LinkSubjectCommandEvent';
+import { LinkSubjectCommandHandler } from '@Contexts/Accounts/Application/Commands/LinkSubject/LinkSubjectCommandHandler';
+import { UnlinkSubjectCommandEvent } from '@Contexts/Accounts/Application/Commands/UnlinkSubject/UnlinkSubjectCommandEvent';
+import { UnlinkSubjectCommandHandler } from '@Contexts/Accounts/Application/Commands/UnlinkSubject/UnlinkSubjectCommandHandler';
+import { GetMyLinksQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyLinks/GetMyLinksQueryHandler';
+import { IDelegatedTokens } from '@Contexts/Accounts/Application/Ports/IDelegatedTokens';
+import { NoDelegatedTokens } from '@Contexts/Accounts/Infrastructure/NoDelegatedTokens';
+import { PostgresAccountLinks } from '@Contexts/Accounts/Infrastructure/PostgresAccountLinks';
+import { PostgresAccountLinkQueries } from '@Contexts/Accounts/Infrastructure/PostgresAccountLinkQueries';
+import { UseAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/UseAgentAccess/UseAgentAccessCommandEvent';
+import { UseAgentAccessCommandHandler } from '@Contexts/Accounts/Application/Commands/UseAgentAccess/UseAgentAccessCommandHandler';
+import { RevokeAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/RevokeAgentAccess/RevokeAgentAccessCommandEvent';
+import { RevokeAgentAccessCommandHandler } from '@Contexts/Accounts/Application/Commands/RevokeAgentAccess/RevokeAgentAccessCommandHandler';
+import { GetMyAgentsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyAgents/GetMyAgentsQueryHandler';
+import { AgentAccessRevokedHandler } from '@Contexts/Accounts/Application/Events/AgentAccessRevokedHandler';
+import { AgentAccessRevokedEvent } from '@Contexts/Accounts/Domain/AgentAccess/AgentAccessEvents';
+import { IProviderGrants } from '@Contexts/Accounts/Application/Ports/IProviderGrants';
+import { NoProviderGrants } from '@Contexts/Accounts/Infrastructure/NoProviderGrants';
+import { PostgresAgentAccesses } from '@Contexts/Accounts/Infrastructure/PostgresAgentAccesses';
+import { PostgresAgentAccessQueries } from '@Contexts/Accounts/Infrastructure/PostgresAgentAccessQueries';
+import { RequestApprovalCommandEvent } from '@Contexts/Accounts/Application/Commands/RequestApproval/RequestApprovalCommandEvent';
+import {
+  ApprovalPage,
+  RequestApprovalCommandHandler,
+} from '@Contexts/Accounts/Application/Commands/RequestApproval/RequestApprovalCommandHandler';
+import { GrantApprovalCommandEvent } from '@Contexts/Accounts/Application/Commands/GrantApproval/GrantApprovalCommandEvent';
+import { GrantApprovalCommandHandler } from '@Contexts/Accounts/Application/Commands/GrantApproval/GrantApprovalCommandHandler';
+import { GetMyApprovalsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyApprovals/GetMyApprovalsQueryHandler';
+import { PostgresApprovals } from '@Contexts/Accounts/Infrastructure/PostgresApprovals';
+import { PostgresApprovalQueries } from '@Contexts/Accounts/Infrastructure/PostgresApprovalQueries';
 
 /**
  * The Accounts context, wired to the database the application keeps its state in. The signing key
@@ -94,6 +124,13 @@ import { PostgresTerms, PostgresTermsQueries } from '@Contexts/Accounts/Infrastr
  * `machineClock` is the machine's own time, which the two-factor codes follow and OpenStay's clock does not (request 77, ADR 79).
  * `twoFactorSecrets` proposes the secrets and recovery codes, and `twoFactorCodes` the codes of a step; both are the real ones unless
  * a test gives its own (ADR 79).
+ * `delegatedTokens` verifies the tokens the authorization server issues for OpenStay's resource (ADR 103): the composition root
+ * gives the adapter over the provider's keys when AUTH0_DOMAIN and MCP_RESOURCE are set, and none otherwise, so that no such token
+ * proves anything and linking refuses every subject; a test gives one that knows its tokens.
+ * `providerGrants` asks the authorization server to forget a person's grant to a client they revoked (ADR 104, best effort): the
+ * composition root gives the adapter over Auth0's Management API when its application's credentials are set, and none otherwise.
+ * `approvalPage` is where the person grants an approval (ADR 100): the front end's page for it, given the approval's id, which the
+ * composition root knows from APPROVAL_PAGE_URL; the answer to a request carries it.
  */
 export function accountsWiring(
   database: PostgresDatabase,
@@ -109,6 +146,9 @@ export function accountsWiring(
   machineClock: () => Date,
   twoFactorSecrets: ITwoFactorSecrets = new RandomTwoFactorSecrets(),
   twoFactorCodes: ITwoFactorCodes = new Rfc6238TwoFactorCodes(),
+  delegatedTokens: IDelegatedTokens = new NoDelegatedTokens(),
+  providerGrants: IProviderGrants = new NoProviderGrants(),
+  approvalPage: ApprovalPage = id => `/approvals/${id}`,
 ) {
   const accounts = new PostgresAccounts(database);
   const accountQueries = new PostgresAccountQueries(database, new Administrators(administratorEmails));
@@ -118,6 +158,12 @@ export function accountsWiring(
   const terms = new PostgresTerms(database);
   const termsQueries = new PostgresTermsQueries(database);
   const tokens = new HmacTokens(() => database.setting('accounts.token-key', () => randomBytes(32).toString('hex')));
+  const links = new PostgresAccountLinks(database);
+  const linkQueries = new PostgresAccountLinkQueries(database);
+  const agentAccesses = new PostgresAgentAccesses(database);
+  const agentAccessQueries = new PostgresAgentAccessQueries(database);
+  const approvals = new PostgresApprovals(database);
+  const approvalQueries = new PostgresApprovalQueries(database);
 
   const module = new Module({
     name: 'Accounts',
@@ -174,6 +220,18 @@ export function accountsWiring(
         handlers: [new PublishTermsCommandHandler(terms, accountQueries, clock)],
       },
       { event: AcceptTermsCommandEvent, handlers: [new AcceptTermsCommandHandler(accounts, terms)] },
+      {
+        event: LinkSubjectCommandEvent,
+        handlers: [new LinkSubjectCommandHandler(delegatedTokens, links, accounts, clock)],
+      },
+      { event: UnlinkSubjectCommandEvent, handlers: [new UnlinkSubjectCommandHandler(links, clock)] },
+      { event: UseAgentAccessCommandEvent, handlers: [new UseAgentAccessCommandHandler(agentAccesses, clock)] },
+      { event: RevokeAgentAccessCommandEvent, handlers: [new RevokeAgentAccessCommandHandler(agentAccesses, clock)] },
+      {
+        event: RequestApprovalCommandEvent,
+        handlers: [new RequestApprovalCommandHandler(approvals, clock, approvalPage)],
+      },
+      { event: GrantApprovalCommandEvent, handlers: [new GrantApprovalCommandHandler(approvals, clock)] },
     ],
     domainEvents: [
       { event: AccountClosedEvent, handlers: [new AccountClosedHandler()] },
@@ -187,6 +245,7 @@ export function accountsWiring(
         event: AccountReinstatedEvent,
         handlers: [new AccountReinstatedHandler(), new AccountReinstatementDecidedHandler()],
       },
+      { event: AgentAccessRevokedEvent, handlers: [new AgentAccessRevokedHandler(linkQueries, providerGrants)] },
     ],
     queries: [
       new GetAccountQueryHandler(accountQueries),
@@ -197,12 +256,19 @@ export function accountsWiring(
       new GetTraderInformationQueryHandler(accountQueries),
       new GetCurrentTermsQueryHandler(termsQueries),
       new GetTermsQueryHandler(termsQueries),
+      new GetMyLinksQueryHandler(linkQueries),
+      new GetMyAgentsQueryHandler(agentAccessQueries),
+      new GetMyApprovalsQueryHandler(approvalQueries, clock),
     ],
   });
 
   return {
     module,
-    authenticate: bearerAuthenticator(tokens, accountQueries),
+    authenticate: bearerAuthenticator(tokens, accountQueries, {
+      tokens: delegatedTokens,
+      links: linkQueries,
+      agents: agentAccessQueries,
+    }),
     accountQueries,
     organisationQueries,
     tokens,

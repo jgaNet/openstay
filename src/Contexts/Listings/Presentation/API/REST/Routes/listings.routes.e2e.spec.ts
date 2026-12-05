@@ -331,7 +331,7 @@ function metresBetween(a: { latitude: number; longitude: number }, b: { latitude
   return 2 * 6_371_008.8 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-describe('A home is placed to within a hundred metres, its host reads it exactly (ADR 110)', () => {
+describe('A home is placed to within a hundred metres, its host reads it exactly (ADR 115)', () => {
   type Place = { latitude: number; longitude: number; withinMetres: number };
   const set = { latitude: 38.7139, longitude: -9.1394 };
 

@@ -1,5 +1,5 @@
 // The maps of the site, on Leaflet and OpenStreetMap's tiles, loaded only when a page shows one. Three uses: a place
-// (a hotel's exact point, or a home's to within the hundred metres the API answers it, ADR 110), the results of a
+// (a hotel's exact point, or a home's to within the hundred metres the API answers it, ADR 115), the results of a
 // search (each with its link, and "search this area"), and a picker for a host (a click, a dragged marker, or an
 // address found with OpenStreetMap's Nominatim). Its texts follow the page's language.
 window.OpenStayMap = (() => {
@@ -55,7 +55,7 @@ window.OpenStayMap = (() => {
   const fail = el => {
     el.innerHTML = `<p class="muted small map-fail">${T().unavailable}</p>`;
   };
-  // A place as the API answers it (ADR 110): a home's point is already moved by up to `withinMetres` from the host's,
+  // A place as the API answers it (ADR 115): a home's point is already moved by up to `withinMetres` from the host's,
   // so the page draws a circle of that radius around it; a hotel's, `withinMetres` 0, is its exact point.
   async function place(el, { latitude, longitude, withinMetres, label }) {
     try {

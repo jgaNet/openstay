@@ -6,7 +6,7 @@ import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListin
 /**
  * Answers Booking's ListingTerms port from Listings' read model (ADR 4). The order and the filters are Listings' query's (ADR 15),
  * and this adapter keeps them: it maps the filters across, maps each listing as it comes, and sorts nothing. Each point is the one
- * Listings answers anyone (ADR 110); this adapter moves nothing itself.
+ * Listings answers anyone (ADR 115); this adapter moves nothing itself.
  */
 export class ListingsTerms implements IListingTerms {
   constructor(private readonly listings: IListingQueries) {}

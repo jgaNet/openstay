@@ -1,7 +1,7 @@
 import { LocationDetails } from './Location';
 
 /**
- * A listing's point as a reader is answered it (ADR 110): in degrees, and how far, in metres, the point its host set may lie from it.
+ * A listing's point as a reader is answered it (ADR 115): in degrees, and how far, in metres, the point its host set may lie from it.
  * `withinMetres` is 0 when the point answered is the point set.
  */
 export interface LocationView {
@@ -10,7 +10,7 @@ export interface LocationView {
   withinMetres: number;
 }
 
-/** A home is answered within this many metres of the point its host set (ADR 110). */
+/** A home is answered within this many metres of the point its host set (ADR 115). */
 export const HOME_WITHIN_METRES = 100;
 
 /** The nearest and the farthest a home's answered point is moved, in metres: inside HOME_WITHIN_METRES, with room for the rounding. */
@@ -24,14 +24,14 @@ const METRES_PER_DEGREE = (6_371_008.8 * Math.PI) / 180;
 const DECIMALS = 1e6;
 
 /**
- * The point as its host reads it, and anyone a unit of a room type: exactly where it was set, `withinMetres` 0 (ADR 110).
+ * The point as its host reads it, and anyone a unit of a room type: exactly where it was set, `withinMetres` 0 (ADR 115).
  */
 export function exactLocation(point: LocationDetails): LocationView {
   return { latitude: point.latitude, longitude: point.longitude, withinMetres: 0 };
 }
 
 /**
- * The point of a listing as anyone but its host reads it (ADR 110). A unit of a room type is answered exactly: its point is its
+ * The point of a listing as anyone but its host reads it (ADR 115). A unit of a room type is answered exactly: its point is its
  * establishment's, whose address is public. A home is answered moved from the point its host set by at most HOME_WITHIN_METRES,
  * by `movedPoint`, the same for the same listing every time.
  */

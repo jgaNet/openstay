@@ -39,14 +39,14 @@ export interface ListingPlace {
 }
 
 /**
- * Who a listing's point is answered to (ADR 110): `anyone` reads a home's point moved by at most a hundred metres and a unit's exactly;
+ * Who a listing's point is answered to (ADR 115): `anyone` reads a home's point moved by at most a hundred metres and a unit's exactly;
  * its `host` (or a member of its organisation) reads it exactly.
  */
 export type LocationReader = 'anyone' | 'host';
 
 /**
  * The listings as read models, for the screens and for other contexts that ask. Never an aggregate. Each answers a listing's point as
- * anyone reads it (ADR 110), unless it says otherwise; an area is always matched against the point its host set.
+ * anyone reads it (ADR 115), unless it says otherwise; an area is always matched against the point its host set.
  */
 export interface IListingQueries {
   /**
@@ -62,7 +62,7 @@ export interface IListingQueries {
   /**
    * The host's listings and the listings of the organisations given, each once, in every state, the most recently created
    * first: what an account reads of its own, and of the organisations it is a member of; their points exactly, as their host reads them
-   * (ADR 110).
+   * (ADR 115).
    */
   findByHostOrOrganisations(hostId: string, organisationIds: string[]): Promise<ListingView[]>;
   /**

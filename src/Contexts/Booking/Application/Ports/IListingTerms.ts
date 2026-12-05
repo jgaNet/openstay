@@ -53,7 +53,7 @@ export interface ListingTerms {
   photos: ListingPhotoTerms[];
   /**
    * Where the listing is on the map, in degrees, as anyone reads it, or null until it is placed: a search shows it so that a map can
-   * show it, and nothing else follows (the establishment-location storm). It is Listings' public point (ADR 110), read as Listings
+   * show it, and nothing else follows (the establishment-location storm). It is Listings' public point (ADR 115), read as Listings
    * answers it: a home moved from the point its host set by at most `withinMetres`, a unit of a room type exactly (`withinMetres` 0).
    */
   location: { latitude: number; longitude: number; withinMetres: number } | null;

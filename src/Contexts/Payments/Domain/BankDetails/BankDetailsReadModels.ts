@@ -51,3 +51,30 @@ export const RECENT_CHANGE_MS = 168 * 3_600_000;
 export function isRecentChange(changedAt: string, now: Date): boolean {
   return now.getTime() - Date.parse(changedAt) < RECENT_CHANGE_MS;
 }
+
+/** A proposal as stored, read for the host who made it: the handler of the read derives its status and its digest. */
+export interface BankDetailsProposalRecord {
+  id: string;
+  hostId: string;
+  iban: string;
+  holder: string;
+  proposedAt: string;
+  expiresAt: string;
+  appliedAt: string | null;
+}
+
+/**
+ * A proposal of bank details as the host, or the approval page, reads it (ADR 100): the IBAN and the holder in clear, beside the
+ * details the host has now, where it stands, and the digest that binds an approval to it.
+ */
+export interface BankDetailsProposalView {
+  id: string;
+  iban: string;
+  holder: string;
+  /** The details the host is paid on now, or null while they have none. */
+  current: BankDetailsView | null;
+  proposedAt: string;
+  expiresAt: string;
+  status: 'proposed' | 'applied' | 'expired';
+  digest: string;
+}

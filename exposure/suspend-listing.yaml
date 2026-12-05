@@ -1,0 +1,14 @@
+operation: SuspendListing
+context: Listings
+mcp:
+  name: suspend_listing
+  description: >-
+    Takes a published listing of the host's off the market until they publish it again: no quote, no booking meanwhile; existing bookings stand. Reversible with publish_listing. Answers the listing afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

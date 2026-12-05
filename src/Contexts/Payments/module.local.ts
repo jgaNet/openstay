@@ -1,10 +1,17 @@
 import { Module } from '@Architecture/Application';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
+import { ApplyBankDetailsProposalCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyBankDetailsProposal/ApplyBankDetailsProposalCommandEvent';
+import { ApplyBankDetailsProposalCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyBankDetailsProposal/ApplyBankDetailsProposalCommandHandler';
+import { ProposeBankDetailsCommandEvent } from '@Contexts/Payments/Application/Commands/ProposeBankDetails/ProposeBankDetailsCommandEvent';
+import { ProposeBankDetailsCommandHandler } from '@Contexts/Payments/Application/Commands/ProposeBankDetails/ProposeBankDetailsCommandHandler';
 import { SetBankDetailsCommandEvent } from '@Contexts/Payments/Application/Commands/SetBankDetails/SetBankDetailsCommandEvent';
 import { SetBankDetailsCommandHandler } from '@Contexts/Payments/Application/Commands/SetBankDetails/SetBankDetailsCommandHandler';
+import { GetBankDetailsProposalQueryHandler } from '@Contexts/Payments/Application/Queries/GetBankDetailsProposal/GetBankDetailsProposalQueryHandler';
 import { GetBankDetailsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBankDetails/GetBankDetailsQueryHandler';
 import { GetPaymentInstructionsQueryHandler } from '@Contexts/Payments/Application/Queries/GetPaymentInstructions/GetPaymentInstructionsQueryHandler';
+import { PostgresBankDetailsProposalQueries } from '@Contexts/Payments/Infrastructure/PostgresBankDetailsProposalQueries';
+import { PostgresBankDetailsProposals } from '@Contexts/Payments/Infrastructure/PostgresBankDetailsProposals';
 import { PostgresBankDetails } from '@Contexts/Payments/Infrastructure/PostgresBankDetails';
 import { PostgresBankDetailsQueries } from '@Contexts/Payments/Infrastructure/PostgresBankDetailsQueries';
 import { PausePayoutsCommandEvent } from '@Contexts/Payments/Application/Commands/PausePayouts/PausePayoutsCommandEvent';
@@ -59,6 +66,9 @@ import { BookingDatesChangedIntegrationEventHandler } from '@Contexts/Payments/A
 import { PaymentDeclaredHandler } from '@Contexts/Payments/Application/Events/PaymentDeclaredHandler';
 import { PaymentSucceededHandler } from '@Contexts/Payments/Application/Events/PaymentSucceededHandler';
 import { GetBookingRefundsQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingRefunds/GetBookingRefundsQueryHandler';
+import { GetRefundPreviewQueryHandler } from '@Contexts/Payments/Application/Queries/GetRefundPreview/GetRefundPreviewQueryHandler';
+import { GetBookingPaymentQueryHandler } from '@Contexts/Payments/Application/Queries/GetBookingPayment/GetBookingPaymentQueryHandler';
+import { IApprovals } from '@Contexts/Payments/Application/Ports/IApprovals';
 import { GetMyPayoutsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyPayouts/GetMyPayoutsQueryHandler';
 import { GetMyStatementQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyStatement/GetMyStatementQueryHandler';
 import { GetMyEarningsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyEarnings/GetMyEarningsQueryHandler';
@@ -157,6 +167,7 @@ export function paymentsWiring(
   webhookSecret: string | undefined,
   clock: Clock,
   transferConfirmDays: number,
+  approvals: IApprovals,
 ): { module: Module; webhookSignatures: IWebhookSignatures; providerFeeQueries: IProviderFeeQueries } {
   const accounts = new PostgresPayoutAccounts(database);
   const accountQueries = new PostgresPayoutAccountQueries(database);
@@ -182,6 +193,8 @@ export function paymentsWiring(
 
   const bankDetails = new PostgresBankDetails(database);
   const bankDetailsQueries = new PostgresBankDetailsQueries(database);
+  const bankDetailsProposals = new PostgresBankDetailsProposals(database);
+  const bankDetailsProposalQueries = new PostgresBankDetailsProposalQueries(database);
 
   const module = new Module({
     name: 'Payments',
@@ -197,6 +210,16 @@ export function paymentsWiring(
       {
         event: SetBankDetailsCommandEvent,
         handlers: [new SetBankDetailsCommandHandler(bankDetails, hosts, clock)],
+      },
+      {
+        event: ProposeBankDetailsCommandEvent,
+        handlers: [new ProposeBankDetailsCommandHandler(bankDetailsProposals, hosts, clock)],
+      },
+      {
+        event: ApplyBankDetailsProposalCommandEvent,
+        handlers: [
+          new ApplyBankDetailsProposalCommandHandler(bankDetailsProposals, bankDetails, hosts, approvals, clock),
+        ],
       },
       {
         event: ApplyProviderEventEventCommandEvent,
@@ -228,11 +251,11 @@ export function paymentsWiring(
       },
       {
         event: PayBookingCommandEvent,
-        handlers: [new PayBookingCommandHandler(payments, provider)],
+        handlers: [new PayBookingCommandHandler(payments, provider, approvals, clock)],
       },
       {
         event: DeclarePaidDirectlyCommandEvent,
-        handlers: [new DeclarePaidDirectlyCommandHandler(payments, listingActors, clock, directPayments)],
+        handlers: [new DeclarePaidDirectlyCommandHandler(payments, listingActors, clock, directPayments, approvals)],
       },
       {
         event: SendTransferProofCommandEvent,
@@ -240,7 +263,7 @@ export function paymentsWiring(
       },
       {
         event: ConfirmTransferCommandEvent,
-        handlers: [new ConfirmTransferCommandHandler(payments, listingActors, clock, directPayments)],
+        handlers: [new ConfirmTransferCommandHandler(payments, listingActors, clock, directPayments, approvals)],
       },
       {
         event: ContestTransferCommandEvent,
@@ -252,7 +275,7 @@ export function paymentsWiring(
       },
       {
         event: RefundBookingCommandEvent,
-        handlers: [new RefundBookingCommandHandler(payments, listingActors)],
+        handlers: [new RefundBookingCommandHandler(payments, listingActors, approvals, clock)],
       },
       {
         event: RequestOwedPayoutsCommandEvent,
@@ -335,12 +358,15 @@ export function paymentsWiring(
       new GetPayoutAccountQueryHandler(accountQueries, hosts),
       new GetPayoutScheduleQueryHandler(accountQueries, hosts),
       new GetBankDetailsQueryHandler(bankDetailsQueries, hosts, listingVerification),
+      new GetBankDetailsProposalQueryHandler(bankDetailsProposalQueries, bankDetailsQueries, hosts, clock),
       new GetPaymentInstructionsQueryHandler(bankDetailsQueries, listingVerification, clock),
       new GetMyPayoutsQueryHandler(payoutQueries, hosts),
       new GetMyStatementQueryHandler(new PostgresStatementQueries(database), hosts),
       new GetMyEarningsQueryHandler(new PostgresEarningsQueries(database), hosts),
       new GetTouristTaxCollectedQueryHandler(new PostgresTouristTaxQueries(database), hosts),
       new GetBookingRefundsQueryHandler(paymentQueries, listingActors),
+      new GetRefundPreviewQueryHandler(paymentQueries, listingActors),
+      new GetBookingPaymentQueryHandler(paymentQueries, listingActors),
       new GetTransferProofQueryHandler(paymentQueries, listingActors),
       new ReconcileQueryHandler(new PostgresLedgerMovements(database), administrators, provider),
       new GetPaymentCostsQueryHandler(new PostgresPaymentCostsQueries(database), administrators),

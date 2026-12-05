@@ -144,7 +144,7 @@ export const HouseRulesSchema = {
 
 /** Where the listing is on the map, in degrees: `null` until its host places it. */
 /**
- * A listing's point as its reader is answered it (ADR 110): a home moved from the point its host set by at most `withinMetres` (100),
+ * A listing's point as its reader is answered it (ADR 115): a home moved from the point its host set by at most `withinMetres` (100),
  * a unit of a room type, and any point read by its host, exactly (`withinMetres` 0).
  */
 const LocationSchema = {
@@ -461,12 +461,17 @@ const CityTouristTaxSchema = {
 export const GetListingResSchema = {
   200: {
     type: 'object',
-    required: [...Object.keys(ListingProperties), 'rating', 'trader', 'cityTouristTax'],
+    required: [...Object.keys(ListingProperties), 'rating', 'trader', 'cityTouristTax', 'digest'],
     properties: {
       ...ListingProperties,
       rating: RatingSchema,
       trader: TraderSchema,
       cityTouristTax: CityTouristTaxSchema,
+      digest: {
+        type: 'string',
+        description:
+          'What binds an approval of the listing’s publication to its terms as they are now (ADR 100): a SHA-256',
+      },
     },
   },
   403: RefusedSchema,

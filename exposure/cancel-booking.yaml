@@ -1,0 +1,20 @@
+operation: CancelBooking
+context: Booking
+mcp:
+  name: cancel_booking
+  description: >-
+    Cancels a confirmed booking, for the traveller who made it or the host of its listing, on the person's approval.
+    Read the booking first (its cancellationNow says what cancelling now would refund the traveller for the caller, and its
+    digest binds the approval), ask the person's approval with request_approval (operation "CancelBooking", intentionId the
+    booking's id, its digest, an expiresAt soon — the refund depends on the day), and call with the approvalId once they granted
+    on OpenStay's page. Answers the booking, cancelled, with what is owed back. Refused by name when the approval is not granted
+    yet, spent, or for another state (ApprovalMismatch: a day passed and the refund changed, so read and ask again), and when the
+    booking is not confirmed. A second cancellation is refused by name: read the booking.
+  read_only: false
+  risk: L3
+  approval: required
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

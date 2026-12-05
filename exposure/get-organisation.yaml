@@ -1,0 +1,14 @@
+operation: GetOrganisation
+context: Accounts
+mcp:
+  name: get_organisation
+  description: >-
+    One organisation the signed-in account belongs to: its owner, its members and their permission, its listings.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [profile:read]
+execution:
+  idempotent: true

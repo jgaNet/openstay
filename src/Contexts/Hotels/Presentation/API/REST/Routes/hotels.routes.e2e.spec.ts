@@ -166,7 +166,7 @@ const occupancy = (token: string, h: { establishmentId: string; roomTypeId: stri
 /** Places the establishment on the map through its route, as `token`: the operation it settled as. */
 const locate = (token: string, establishmentId: string, latitude: unknown, longitude: unknown) =>
   command('PUT', `/establishments/${establishmentId}/location`, { latitude, longitude }, token);
-/** Where a unit listing is on the map, as Listings answers it to anyone: exactly, within 0 metres (ADR 110). */
+/** Where a unit listing is on the map, as Listings answers it to anyone: exactly, within 0 metres (ADR 115). */
 const placeOf = async (listingId: string) =>
   (await read<{ location: unknown }>(`/listings/${listingId}`)).body.location;
 /** A box of the map no other case places anything in: a random centre, a tenth of a degree around it. */

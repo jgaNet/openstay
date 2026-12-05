@@ -1,0 +1,78 @@
+# Phase 3 of the MCP-first brief, first slice (ADR 100), as the session of 29 November decided it: an engaging operation an
+# agent asks for runs on an approval the person granted on OpenStay's own page, bound to the intention by a digest.
+schemaVersion: 1
+
+feature: approvals
+intent: >-
+  A booking is never made on an agent's word alone. The agent prepares the intention (the quote), asks OpenStay for an approval
+  bound to it, and hands the person a page of OpenStay's; the person, signed in to OpenStay, reads the intention as OpenStay
+  renders it and approves; the agent then confirms the booking with the approval, which the handler verifies once: granted by
+  that person, for that operation, on that very intention, still valid, never used before. A price or a condition that changed
+  since voids the approval by construction.
+
+done: true
+
+hotSpots:
+  - question: How does an agent ask for an approval, when Accounts knows nothing of a quote?
+    decision: >-
+      Through one command of Accounts, RequestApproval, the same for every engaging operation to come: the operation's name, the
+      intention's id, its digest and its expiry. The quote answers its digest and its validity, so the agent copies them; a
+      digest that is not the intention's abuses nobody, since the use recomputes it from the intention and refuses the
+      difference (ApprovalMismatch). The tool is request_approval; the approval is answered at once with its id and the URL
+      of OpenStay's page, which the agent hands the person.
+  - question: What binds the approval to the intention?
+    decision: >-
+      The digest Booking computes from the quote's binding content — the listing, the dates, the guests and the children, the
+      total and its currency, the cancellation policy, the promotion code — and answers with the quote; the terms version is
+      not in it, since the handler decides the terms itself when it books. A quote never changes, so a digest that differs is
+      another quote, or a lie.
+  - question: Who grants, and through which channel?
+    decision: >-
+      The person, under their own session, on OpenStay's page: GrantApproval is a command of Accounts a signed-in account sends
+      from the web, exposed to no agent, and the API declines an agent's token (ADR 104), so no tool and no delegated call can
+      grant. The page renders the intention from Booking by its id and shows the digest Booking computes beside the one
+      requested; a difference is an approval that will be refused.
+  - question: How is an approval used, and what if the booking then fails?
+    decision: >-
+      Through a port Booking owns (Approvals), answered by Accounts in a transaction of its own, begun before the booking's,
+      as a promotion code's use is taken (ADR 47): the approval is read at its version and marked used, and a conflict is
+      decided again. A booking that is then refused gives the approval back, so that a refused booking uses nothing and the
+      person does not approve twice for one refusal. The handler uses an approval when the command carries one; the channel
+      that requires one (MCP, by the fragment's approval: required) refuses a call without it before anything is published
+      (ApprovalRequired). From the web, under the person's own session, none is required.
+  - question: Which client asked for the approval?
+    decision: >-
+      Not recorded yet: a handler knows its caller, not the client acting for them (ADR 104 keeps that at the transport). The
+      transport's log carries the client beside the trace of the request; the approval records who it is for and when. When
+      the execution context carries the client, the approval records it, and this hot spot is reopened.
+  - question: Where is OpenStay's page?
+    decision: >-
+      The front end's, as every page is: the composition root knows its address (APPROVAL_PAGE_URL, with {id}; the first web
+      origin's /approvals/{id} when not set), and the answer to a request carries it. OpenStay serves the API the page reads
+      (the person's approvals, the quote) and nothing of the page itself.
+
+contexts:
+  - id: Accounts
+    commands:
+      - name: RequestApproval
+        actor: a signed-in account
+        route: POST /accounts/me/approvals
+        aggregate: Approval
+        events: [ApprovalRequested]
+      - name: GrantApproval
+        actor: a signed-in account
+        route: POST /accounts/me/approvals/{param}/grant
+        aggregate: Approval
+        events: [ApprovalGranted]
+    queries:
+      - name: GetMyApprovals
+        actor: a signed-in account
+        route: GET /accounts/me/approvals
+    events: [ApprovalRequested, ApprovalGranted, ApprovalUsed]
+    policies: []
+
+links:
+  - mechanism: owned-port
+    upstream: Accounts
+    downstream: Booking
+    contracts: [Approvals]

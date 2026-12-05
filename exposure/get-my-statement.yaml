@@ -1,0 +1,14 @@
+operation: GetMyStatement
+context: Payments
+mcp:
+  name: get_my_statement
+  description: >-
+    The host's statement over a range (from included, to excluded, YYYY-MM-DD): what was paid, refunded and paid out, line by line, optionally shown in a currency.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:read]
+execution:
+  idempotent: true

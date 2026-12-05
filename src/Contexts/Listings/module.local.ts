@@ -22,6 +22,7 @@ import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Command
 import { DraftListingCommandHandler } from '@Contexts/Listings/Application/Commands/DraftListing/DraftListingCommandHandler';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
 import { ITermsAcceptances } from '@Contexts/Listings/Application/Ports/ITermsAcceptances';
+import { IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
 import { PublishListingCommandHandler } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandHandler';
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
 import { SetBookingModeCommandHandler } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandHandler';
@@ -118,7 +119,7 @@ import {
  * an account is a host: the composition root gives the adapter over Accounts' read model (ADR 3). `collaborators`
  * answers whether an account owns an organisation, for a move into it (ADR 26). `pricing` answers the discounts and the
  * extra guest fee a listing shows, from Pricing (ADR 45). `ratings` answers a listing's rating, from Reviews' published reviews as of
- * `clock`'s day (ADR 61). `administrators` answers whether an account is an administrator, who alone reinstates a listing, verifies it or refuses its verification request (ADR 3); the verification documents' bytes are kept apart in `PostgresVerificationDocumentFiles`, written and deleted in the handlers' transactions (feature 106). `commitments` answers whether a listing has a booking or a quote still valid, from Booking, before its currency changes (ADR 86). `photoFiles` is the object store the photos' bytes are kept in — the bucket, the local stand-in, or the one that refuses `PhotosNotConfigured` — and `photoFetcher` answers what an address holds for the assistant's way in; both come from the composition root (feature listing-photos, ADR 108). Hotels' units (ADR 109) are drafted, published and kept out of the search on its word, through the same `cityRegistrations` and `termsAcceptances` a host's publication asks. It returns the module and the read model, which the composition root gives to Booking's search (ADR 4).
+ * `clock`'s day (ADR 61). `administrators` answers whether an account is an administrator, who alone reinstates a listing, verifies it or refuses its verification request (ADR 3); the verification documents' bytes are kept apart in `PostgresVerificationDocumentFiles`, written and deleted in the handlers' transactions (feature 106). `commitments` answers whether a listing has a booking or a quote still valid, from Booking, before its currency changes (ADR 86). `photoFiles` is the object store the photos' bytes are kept in — the bucket, the local stand-in, or the one that refuses `PhotosNotConfigured` — and `photoFetcher` answers what an address holds for the assistant's way in; both come from the composition root (feature listing-photos, ADR 108). Hotels' units (ADR 109) are drafted, published and kept out of the search on its word, through the same `cityRegistrations` and `termsAcceptances` a host's publication asks. `approvals` uses and gives back the person's approval a publication or an archival runs on, when an agent asks for one (ADR 100). It returns the module and the read model, which the composition root gives to Booking's search (ADR 4).
  */
 export function listingsWiring(
   database: PostgresDatabase,
@@ -134,6 +135,7 @@ export function listingsWiring(
   termsAcceptances: ITermsAcceptances,
   photoFiles: IListingPhotoFiles,
   photoFetcher: IPhotoFetcher,
+  approvals: IApprovals,
 ): { module: Module; listingQueries: IListingQueries } {
   const listings = new PostgresListings(database);
   const listingQueries = new PostgresListingQueries(database);
@@ -149,7 +151,14 @@ export function listingsWiring(
       {
         event: PublishListingCommandEvent,
         handlers: [
-          new PublishListingCommandHandler(listings, collaborators, cityRegistrations, clock, termsAcceptances),
+          new PublishListingCommandHandler(
+            listings,
+            collaborators,
+            cityRegistrations,
+            clock,
+            termsAcceptances,
+            approvals,
+          ),
         ],
       },
       { event: SuspendListingCommandEvent, handlers: [new SuspendListingCommandHandler(listings, collaborators)] },
@@ -187,7 +196,10 @@ export function listingsWiring(
         event: SetListingCurrencyCommandEvent,
         handlers: [new SetListingCurrencyCommandHandler(listings, collaborators, commitments, clock)],
       },
-      { event: ArchiveListingCommandEvent, handlers: [new ArchiveListingCommandHandler(listings, collaborators)] },
+      {
+        event: ArchiveListingCommandEvent,
+        handlers: [new ArchiveListingCommandHandler(listings, collaborators, approvals, clock)],
+      },
       {
         event: MoveListingToOrganisationCommandEvent,
         handlers: [new MoveListingToOrganisationCommandHandler(listings, collaborators)],

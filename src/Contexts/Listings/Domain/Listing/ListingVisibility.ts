@@ -17,7 +17,7 @@ export function canBeSeenBy(
 }
 
 /**
- * Who reads a listing's point exactly (ADR 110): its host, and the members of the organisation it is in, who read what its host reads
+ * Who reads a listing's point exactly (ADR 115): its host, and the members of the organisation it is in, who read what its host reads
  * (ADR 27). Anyone else reads the point anyone reads: a home's moved by at most a hundred metres.
  */
 export function readsItsPointExactly(

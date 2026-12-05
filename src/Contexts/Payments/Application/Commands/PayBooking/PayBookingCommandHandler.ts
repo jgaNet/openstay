@@ -1,7 +1,9 @@
-import { CommandHandler, ExecutionContext } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation, OperationStatus } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { Clock } from '@SharedKernel/Application/Clock';
 
+import { IApprovals } from '@Contexts/Payments/Application/Ports/IApprovals';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import {
   PaymentAlreadyPaid,
@@ -12,6 +14,7 @@ import {
 } from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
 import { PaymentOffer } from '@Contexts/Payments/Domain/Payment/PaymentReadModels';
 import { Payment } from '@Contexts/Payments/Domain/Payment/Payment';
+import { digestOfPayment } from '@Contexts/Payments/Domain/Payment/PaymentDigest';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 
 import { PayBookingCommandEvent } from './PayBookingCommandEvent';
@@ -22,13 +25,44 @@ import { PayBookingCommandEvent } from './PayBookingCommandEvent';
  * payment under way is the same payment: asking again asks the provider for nothing. The
  * provider is asked under the payment's attempt key, so a retry after a crash finds its first payment and never a second one
  * (ADR 32). A booking that owes nothing, or is paid, is refused.
+ *
+ * A payment asked for with an approval (ADR 100, ADR 112) uses it before its transaction: the approval must be the caller's,
+ * granted, still valid, never used, for this operation and for the payment's digest as it stands — the booking, its status, its
+ * amount and currency, what was refunded, its transfer's state. A payment the command then refuses gives the approval back. The
+ * person then pays at the provider's page the command answers: nothing is charged here.
  */
 export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEvent> {
   constructor(
     private readonly payments: IPaymentRepository,
     private readonly provider: IPaymentProvider,
+    private readonly approvals: IApprovals,
+    private readonly clock: Clock,
   ) {
     super();
+  }
+
+  override async handle(operation: IOperation<PayBookingCommandEvent>): Promise<IOperation<PayBookingCommandEvent>> {
+    const { payload } = operation.event;
+    const accountId = operation.context.auth.subjectId;
+    if (payload.approvalId === undefined || !accountId) return super.handle(operation);
+
+    const payment = await this.payments.findByBooking(payload.bookingId);
+    const digest = payment
+      ? digestOfPayment({
+          bookingId: payload.bookingId,
+          status: payment.status,
+          amount: payment.amount,
+          currency: payment.currency,
+          refunded: payment.refunded,
+          transferStatus: payment.transfer?.status ?? null,
+        })
+      : '';
+    const used = await this.approvals.use(payload.approvalId, accountId, 'PayBooking', digest, this.clock());
+    if (used.isFailure()) return operation.failed(used.error);
+
+    const started = await super.handle(operation);
+    if (started.status === OperationStatus.ERROR) await this.approvals.giveBack(payload.approvalId, accountId);
+    return started;
   }
 
   async execute({ payload }: PayBookingCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {

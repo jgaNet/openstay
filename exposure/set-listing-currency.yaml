@@ -1,0 +1,14 @@
+operation: SetListingCurrency
+context: Listings
+mcp:
+  name: set_listing_currency
+  description: >-
+    Sets the currency every amount of a listing of the host's is in (ISO 4217: CHF, EUR, GBP or JPY). Refused by name while the listing has a booking or a quote still valid. Answers the listing afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

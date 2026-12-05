@@ -1,4 +1,4 @@
-# 110. A home is placed to within a hundred metres, a hotel exactly: the public read of a listing's point is moved from it, the same way every time, and says by how much
+# 115. A home is placed to within a hundred metres, a hotel exactly: the public read of a listing's point is moved from it, the same way every time, and says by how much
 
 ## Context
 

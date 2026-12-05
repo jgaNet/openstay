@@ -109,6 +109,8 @@ describe('A cancellation', () => {
     expect((await read(`/bookings/${bookingId}`, host)).body).toEqual({
       ...seen.body,
       contact: { email: 'traveller-cancel-1@example.com' },
+      cancellationNow: { by: 'host', refundable: 32000 },
+      digest: expect.any(String),
     });
 
     // The nights are free again: another traveller books them.

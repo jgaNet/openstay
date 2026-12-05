@@ -39,7 +39,7 @@ export interface ListingView {
   amenities: string[];
   houseRules: HouseRulesView;
   /**
-   * Where the listing is on the map, in degrees, as its reader is answered it (ADR 110): a home moved from the point its host set by
+   * Where the listing is on the map, in degrees, as its reader is answered it (ADR 115): a home moved from the point its host set by
    * at most `withinMetres` (100), a unit of a room type exactly (`withinMetres` 0); exactly to its host's own reads. `null` until its
    * host places it.
    */

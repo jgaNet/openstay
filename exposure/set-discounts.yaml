@@ -1,0 +1,14 @@
+operation: SetDiscounts
+context: Pricing
+mcp:
+  name: set_discounts
+  description: >-
+    Sets the discounts of a listing of the host's on the nights of a long stay: weeklyPercent from 7 nights and monthlyPercent from 28, whole percentages from 0 to 50 (the larger applies, never both). Answers the listing, which shows them.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

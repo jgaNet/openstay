@@ -16,7 +16,7 @@ describe('canBeSeenBy', () => {
   });
 });
 
-describe('readsItsPointExactly (ADR 110)', () => {
+describe('readsItsPointExactly (ADR 115)', () => {
   it('gives the exact point to its host and to the members of its organisation, and to nobody else', () => {
     expect(readsItsPointExactly({ hostId: 'host' }, 'host', false)).toBe(true);
     expect(readsItsPointExactly({ hostId: 'host' }, 'member', true)).toBe(true);

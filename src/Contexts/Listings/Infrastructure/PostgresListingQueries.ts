@@ -88,7 +88,7 @@ export class PostgresListingQueries implements IListingQueries {
   /**
    * The listings as read models, each with its title and description in the language the reader is given, and its photos in the host's
    * order, the cover first (feature listing-photos); one query for the translations and one for the photos. Each point is answered to
-   * the reader given, `anyone` unless the read is the host's own (ADR 110).
+   * the reader given, `anyone` unless the read is the host's own (ADR 115).
    */
   private async toViews(
     rows: Row[],
@@ -232,7 +232,7 @@ export class PostgresListingQueries implements IListingQueries {
     // A currency asked keeps only the listings priced in it; a highest price is in the search's currency, the euro when
     // none is asked, and keeps only the listings priced in that currency: two currencies are never compared (ADR 86).
     // A listing kept out of the search on its own, a unit of a room type, is never found here: its type is searched (ADR 109).
-    // The area is matched against the point the host set, and each point is answered as anyone reads it (ADR 110).
+    // The area is matched against the point the host set, and each point is answered as anyone reads it (ADR 115).
     const params: (number | string)[] = [guests];
     const currency = filters.currency ?? (filters.maxNightlyPrice === null ? null : 'EUR');
     const currencyClause = currency === null ? '' : 'AND currency = ?';
@@ -313,7 +313,7 @@ function toView(
   };
 }
 
-/** The point as `reader` is answered it (ADR 110): exactly to its host and of a unit of a room type, moved for anyone else. */
+/** The point as `reader` is answered it (ADR 115): exactly to its host and of a unit of a room type, moved for anyone else. */
 function locationOf(row: Row, reader: LocationReader): LocationView | null {
   if (row.latitude === null || row.longitude === null) return null;
   const point = { latitude: row.latitude, longitude: row.longitude };

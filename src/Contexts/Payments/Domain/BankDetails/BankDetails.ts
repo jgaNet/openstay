@@ -115,7 +115,7 @@ export class BankDetails extends AggregateRoot {
   }
 }
 
-function parseHolder(raw: unknown): IResult<string> {
+export function parseHolder(raw: unknown): IResult<string> {
   if (typeof raw !== 'string' || raw.trim() === '' || raw.length > MAX_HOLDER) {
     return Result.fail(new InvalidHolder(raw));
   }

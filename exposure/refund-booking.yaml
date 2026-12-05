@@ -1,0 +1,19 @@
+operation: RefundBooking
+context: Payments
+mcp:
+  name: refund_booking
+  description: >-
+    Refunds part of a paid booking to the traveller, for the host of the listing or a manager of its organisation, on the
+    person's approval: bookingId, the amount in cents and the reason as previewed with preview_refund, and the
+    approvalId from request_approval once the person granted on OpenStay's page. Money leaves for good: the refund is owed and
+    asked of the provider. Answers the refund as the parties read it. Refused by name when the approval is not granted yet,
+    spent, or for another amount or state (ApprovalMismatch: a refund was decided in between, so preview and ask again), and
+    when the refunds would be more than was paid.
+  read_only: false
+  risk: L4
+  approval: required
+security:
+  caller: signed-in
+  scopes: [payment:write]
+execution:
+  idempotent: false

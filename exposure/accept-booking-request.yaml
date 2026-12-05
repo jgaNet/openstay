@@ -1,0 +1,14 @@
+operation: AcceptBookingRequest
+context: Booking
+mcp:
+  name: accept_booking_request
+  description: >-
+    Accepts a traveller's request to book at a listing of the host's, on the person's approval: the booking is confirmed and its nights kept for good, and the traveller then pays. Read the booking first (its digest binds the approval, as the host reads it), ask the person's approval with request_approval (operation "AcceptBookingRequest", intentionId the booking's id, its digest, an expiresAt), and call with the approvalId once they granted on OpenStay's page. Answers the booking, confirmed. A request expired, decided already, or whose nights are no longer held is refused by name.
+  read_only: false
+  risk: L3
+  approval: required
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

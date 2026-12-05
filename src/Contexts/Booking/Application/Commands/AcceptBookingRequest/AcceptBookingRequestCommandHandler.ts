@@ -1,4 +1,4 @@
-import { CommandHandler, ExecutionContext } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation, OperationStatus } from '@Architecture/Application';
 import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { Clock } from '@SharedKernel/Application/Clock';
@@ -10,6 +10,8 @@ import { callerOf } from '@Contexts/Booking/Application/ListingCallers';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { NightsNotHeld } from '@Contexts/Booking/Domain/Calendar/CalendarExceptions';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
+import { IApprovals } from '@Contexts/Booking/Application/Ports/IApprovals';
+import { digestOfCancellation, refundableNow } from '@Contexts/Booking/Domain/Booking/CancellationDigest';
 
 import { AcceptBookingRequestCommandEvent } from './AcceptBookingRequestCommandEvent';
 
@@ -17,6 +19,10 @@ import { AcceptBookingRequestCommandEvent } from './AcceptBookingRequestCommandE
  * Accepts a request for the host of its listing, or for a manager of the organisation it is in: the booking is confirmed
  * and its nights are kept for good. The booking and the calendar are saved in one transaction, and a request whose time
  * has passed is refused, its nights free.
+ *
+ * An acceptance asked for with an approval (ADR 100) uses it before its transaction, for this operation and the booking's digest as
+ * the host reads it now — the request, its dates, its total, its policy, and what cancelling it would refund for the host — and
+ * gives it back when the acceptance is then refused.
  */
 export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBookingRequestCommandEvent> {
   constructor(
@@ -27,8 +33,45 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
     private readonly paymentTtlSeconds: number,
     private readonly nightCaps: ICityNightCaps,
     private readonly clock: Clock,
+    private readonly approvals: IApprovals,
   ) {
     super();
+  }
+
+  override async handle(
+    operation: IOperation<AcceptBookingRequestCommandEvent>,
+  ): Promise<IOperation<AcceptBookingRequestCommandEvent>> {
+    const { payload } = operation.event;
+    const accountId = operation.context.auth.subjectId;
+    if (payload.approvalId === undefined || !accountId) return super.handle(operation);
+
+    const booking = await this.bookings.findById(payload.bookingId);
+    let digest = '';
+    if (booking) {
+      const snapshot = booking.toSnapshot();
+      digest = digestOfCancellation({
+        bookingId: snapshot.id,
+        status: snapshot.status,
+        checkIn: snapshot.checkIn,
+        checkOut: snapshot.checkOut,
+        lines: snapshot.lines,
+        currency: snapshot.currency,
+        cancellationPolicy: snapshot.cancellationPolicy,
+        refundable: refundableNow({
+          by: 'host',
+          cancellationPolicy: snapshot.cancellationPolicy,
+          checkIn: snapshot.checkIn,
+          lines: snapshot.lines,
+          at: this.clock(),
+        }),
+      });
+    }
+    const used = await this.approvals.use(payload.approvalId, accountId, 'AcceptBookingRequest', digest, this.clock());
+    if (used.isFailure()) return operation.failed(used.error);
+
+    const accepted = await super.handle(operation);
+    if (accepted.status === OperationStatus.ERROR) await this.approvals.giveBack(payload.approvalId, accountId);
+    return accepted;
   }
 
   async execute({ payload }: AcceptBookingRequestCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {

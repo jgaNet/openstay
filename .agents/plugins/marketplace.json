@@ -1,0 +1,12 @@
+{
+  "name": "openstay-local",
+  "interface": { "displayName": "OpenStay (local)" },
+  "plugins": [
+    {
+      "name": "openstay",
+      "source": { "source": "local", "path": "./plugins/openstay" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Travel"
+    }
+  ]
+}

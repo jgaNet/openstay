@@ -1,0 +1,14 @@
+operation: GetReviewRules
+context: Reviews
+mcp:
+  name: get_review_rules
+  description: >-
+    The rules a review follows, for anyone: the length a comment and a host's reply are held to (minLength, maxLength) and what they may not carry (forbidden: contact details, links).
+  read_only: true
+  risk: L0
+  approval: none
+security:
+  caller: anyone
+  scopes: []
+execution:
+  idempotent: true

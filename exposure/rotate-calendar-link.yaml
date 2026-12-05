@@ -1,0 +1,14 @@
+operation: RotateCalendarLink
+context: Booking
+mcp:
+  name: rotate_calendar_link
+  description: >-
+    Replaces the secret address of a listing's calendar file (iCalendar), which other platforms import: the old address reads nothing from then on. Answers the new address, as a path from the server root.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

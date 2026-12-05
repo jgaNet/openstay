@@ -1,0 +1,14 @@
+operation: GetBookingHistory
+context: Booking
+mcp:
+  name: get_booking_history
+  description: >-
+    The history of a booking, oldest first: each change of state, who made it, and when.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true
