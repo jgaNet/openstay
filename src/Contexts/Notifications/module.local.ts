@@ -24,16 +24,16 @@ import { CalendarConflictNoticeOwing } from '@Contexts/Notifications/Domain/Cale
 import { EmailVerificationNoticeOwing } from '@Contexts/Notifications/Domain/EmailVerificationNotice/EmailVerificationNoticeOwing';
 import { MessageNoticeOwing } from '@Contexts/Notifications/Domain/MessageNotice/MessageNoticeOwing';
 import { NoticeOwing } from '@Contexts/Notifications/Domain/Notice/NoticeOwing';
-import { HttpNoticeService } from '@Contexts/Notifications/Infrastructure/HttpNoticeService';
+import { INoticeService } from '@Contexts/Notifications/Application/Ports/INoticeService';
 import { PostgresNoticePreferenceQueries } from '@Contexts/Notifications/Infrastructure/PostgresNoticePreferenceQueries';
 import { PostgresNoticePreferences } from '@Contexts/Notifications/Infrastructure/PostgresNoticePreferences';
 import { PostgresNoticeWindows } from '@Contexts/Notifications/Infrastructure/PostgresNoticeWindows';
 import { PostgresNotices } from '@Contexts/Notifications/Infrastructure/PostgresNotices';
 
 /**
- * The Notifications context, wired to the database. Its notice preferences (request 75) are kept and read whether or not there is an
- * outside notification service: `module` holds their command and query, and is always registered. The notices are wired to the
- * outside service at `notifyUrl` only: without one nothing is owed, nothing is stored and nothing is sent, so `reactions` and
+ * The Notifications context, wired to the database. Its notice preferences (request 75) are kept and read whether or not there is a
+ * notification service: `module` holds their command and query, and is always registered. The notices are wired to `noticeService`
+ * only (email over SMTP, or the outside service at `NOTIFY_URL`, as the composition root chooses): without one nothing is owed, nothing is stored and nothing is sent, so `reactions` and
  * `delivery` exist only with one. Every new booking and every new request owes its host one notice, from the facts Booking publishes;
  * every new message owes the other side of its conversation one notice per `messageNoticeWindowSeconds`, from the fact Messaging
  * publishes; a stay the platform cancelled owes its traveller one notice, from the fact Booking publishes. A kind an account has turned
@@ -51,7 +51,7 @@ import { PostgresNotices } from '@Contexts/Notifications/Infrastructure/Postgres
 export function notificationsWiring(
   database: PostgresDatabase,
   languages: IRecipientLanguages,
-  notifyUrl: string | undefined,
+  noticeService: INoticeService | undefined,
   messageNoticeWindowSeconds = 900,
 ) {
   const preferences = new PostgresNoticePreferences(database);
@@ -104,6 +104,6 @@ export function notificationsWiring(
     ],
   });
 
-  if (!notifyUrl) return { module, reactions: undefined, delivery: undefined };
-  return { module, reactions, delivery: new NoticeDelivery(notices, new HttpNoticeService(notifyUrl)) };
+  if (!noticeService) return { module, reactions: undefined, delivery: undefined };
+  return { module, reactions, delivery: new NoticeDelivery(notices, noticeService) };
 }
