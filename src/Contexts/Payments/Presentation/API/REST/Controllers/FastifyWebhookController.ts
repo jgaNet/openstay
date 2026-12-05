@@ -7,30 +7,48 @@ import {
   ApplyProviderEventEventCommandEvent,
   ProviderEvent,
 } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
-import { IWebhookSignatures } from '@Contexts/Payments/Application/Ports/IWebhookSignatures';
+import { IProviderWebhooks } from '@Contexts/Payments/Application/Ports/IProviderWebhooks';
 
 /**
- * The provider's webhooks over HTTP (docs/adr/0031). A body whose signature does not match is refused with 400 and changes
- * nothing; a valid one is applied, and answered 200 once it is applied or ignored. A failure to apply it is a 500, so the
+ * The provider's webhooks over HTTP (docs/adr/0031). The webhooks port reads the body into OpenStay's events, whatever the
+ * provider (docs/brief.md §4.7, ADR 31). A body whose signature does not match is refused with 400 and changes nothing; the events of a valid one
+ * are applied in order, and answered 200 once they are applied or ignored. A failure to read or apply one is a 500, so the
  * provider sends it again.
  */
 export class FastifyWebhookController {
-  #signatures: IWebhookSignatures;
+  #webhooks: IProviderWebhooks;
+  #clock: () => Date;
 
-  constructor({ signatures }: { signatures: IWebhookSignatures }) {
-    this.#signatures = signatures;
+  constructor({ webhooks, clock }: { webhooks: IProviderWebhooks; clock: () => Date }) {
+    this.#webhooks = webhooks;
+    this.#clock = clock;
   }
 
   async receive(req: FastifyRequest<{ Body: string }>, reply: FastifyReply) {
     const rawBody = typeof req.body === 'string' ? req.body : '';
-    const signature = req.headers['provider-signature'];
-    if (!this.#signatures.verify(rawBody, typeof signature === 'string' ? signature : undefined, new Date())) {
+    // The signature's age is held to the machine's own time, as the provider stamps it: not OpenStay's clock, which an offset moves.
+    const reading = await this.#webhooks.read(rawBody, req.headers, this.#clock());
+    if (reading.outcome === 'refused') {
       return reply.code(400).send({ message: 'The signature does not match, is missing or is too old' });
     }
+    if (reading.outcome === 'unreadable') {
+      return reply.code(400).send({ message: 'The body is not an event of the provider' });
+    }
+    if (reading.outcome === 'unavailable') {
+      return reply.code(500).send({ message: 'The event could not be read; the provider will send it again' });
+    }
 
-    const event = parseProviderEvent(rawBody);
-    if (!event) return reply.code(400).send({ message: 'The body is not an event of the provider' });
+    for (const event of reading.events) {
+      const applied = await this.#apply(event, req);
+      if (!applied) {
+        return reply.code(500).send({ message: 'The event could not be applied; the provider will send it again' });
+      }
+    }
+    return reply.code(200).send({ received: true });
+  }
 
+  /** Applies one event as the commands take it; false when one of them failed, so that the provider sends it again. */
+  async #apply(event: ProviderEvent, req: FastifyRequest): Promise<boolean> {
     // A payment's, a refund's or a dispute's webhook is applied to the payment first, which records it; the account command then finds it applied.
     if (
       event.type === 'payment.requires_action' ||
@@ -46,7 +64,7 @@ export class FastifyWebhookController {
         req.executionContext,
       );
       if ((await payment.settled) === false) {
-        return reply.code(500).send({ message: 'The event could not be applied; the provider will send it again' });
+        return false;
       }
 
       // A donation's payment is found by the provider's payment id, and a booking's is not: each webhook is applied to both (feature 80).
@@ -55,7 +73,7 @@ export class FastifyWebhookController {
         req.executionContext,
       );
       if ((await donation.settled) === false) {
-        return reply.code(500).send({ message: 'The event could not be applied; the provider will send it again' });
+        return false;
       }
     }
 
@@ -66,7 +84,7 @@ export class FastifyWebhookController {
         req.executionContext,
       );
       if ((await payout.settled) === false) {
-        return reply.code(500).send({ message: 'The event could not be applied; the provider will send it again' });
+        return false;
       }
     }
 
@@ -74,26 +92,6 @@ export class FastifyWebhookController {
       ApplyProviderEventEventCommandEvent.set(event),
       req.executionContext,
     );
-    const applied = await operation.settled;
-    if (applied === false) {
-      return reply.code(500).send({ message: 'The event could not be applied; the provider will send it again' });
-    }
-    return reply.code(200).send({ received: true });
+    return (await operation.settled) !== false;
   }
-}
-
-/** The body as the provider words an event: an id, a type and the object it is about. Anything else is not an event. */
-function parseProviderEvent(rawBody: string): ProviderEvent | null {
-  let body: unknown;
-  try {
-    body = JSON.parse(rawBody);
-  } catch {
-    return null;
-  }
-  if (typeof body !== 'object' || body === null) return null;
-
-  const { id, type, created, data } = body as Record<string, unknown>;
-  if (typeof id !== 'string' || id === '' || typeof type !== 'string') return null;
-  if (typeof data !== 'object' || data === null) return null;
-  return { id, type, created: Number(created), data: data as Record<string, unknown> };
 }

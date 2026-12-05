@@ -86,14 +86,13 @@ import { IListingActors } from '@Contexts/Payments/Application/Ports/IListingAct
 import { IListingVerification } from '@Contexts/Payments/Application/Ports/IListingVerification';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { IStatementLedger } from '@Contexts/Payments/Application/Ports/IStatementLedger';
-import { IWebhookSignatures } from '@Contexts/Payments/Application/Ports/IWebhookSignatures';
+import { IProviderWebhooks } from '@Contexts/Payments/Application/Ports/IProviderWebhooks';
 import {
   PaymentDeclaredEvent,
   PaymentSucceededEvent,
   TransferContestedEvent,
   TransferProofSentEvent,
 } from '@Contexts/Payments/Domain/Payment/PaymentEvents';
-import { HmacWebhookSignatures } from '@Contexts/Payments/Infrastructure/HmacWebhookSignatures';
 import { PostgresProviderEvents } from '@Contexts/Payments/Infrastructure/PostgresProviderEvents';
 import { PostgresPayoutAccountQueries } from '@Contexts/Payments/Infrastructure/PostgresPayoutAccountQueries';
 import { PostgresStatementLedger } from '@Contexts/Payments/Infrastructure/PostgresStatementLedger';
@@ -141,13 +140,13 @@ import {
 /**
  * The Payments context, wired to the database and to the payment provider (docs/adr/0031). `hosts` answers whether an account
  * is a host: the composition root gives the adapter over Accounts' read model. `provider` is the one provider OpenStay works
- * with, or a refusal when the server has none. `webhookSecret` is what the provider's signatures are checked with; without one,
- * no webhook is accepted. A booking's payment is due from the moment it is confirmed or its request accepted, follows the booking's
+ * with, or a refusal when the server has none. `webhooks` reads that provider's webhooks into OpenStay's events (docs/brief.md §4.7, ADR 31); one
+ * whose signature does not hold is never accepted. A booking's payment is due from the moment it is confirmed or its request accepted, follows the booking's
  * total while it is due, and is paid when the provider says so (ADR 32). A booking that lapses is marked, and a payment that then
  * succeeds for it is refunded in full: a sweep asks the provider for each owed refund until it accepts (ADR 34). A host is paid per booking,
  * or weekly on a weekday (ADR 49): the schedule is kept on the payout account, and the sweep pays by it. `administrators` answers
  * whether the caller is an administrator, who alone reconciles the provider's transactions with the ledger (ADR 41). It returns the module,
- * and the webhook check the routes of the webhook use. A host sets the bank details they are paid on directly, and the traveller of a booking
+ * and the webhooks the routes of the webhook read. A host sets the bank details they are paid on directly, and the traveller of a booking
  * whose payment is due reads them with the booking's reference; `clock` is OpenStay's time, which says whether the IBAN changed recently (ADR 72).
  * The traveller of a due booking sends a proof of a direct transfer, which the host side confirms (the payment is then declared) or
  * contests; `transferConfirmDays` (`TRANSFER_CONFIRM_DAYS`) is how long, on `clock`, before an unanswered proof reads unconfirmed (feature 73).
@@ -164,11 +163,11 @@ export function paymentsWiring(
   exchangeRates: IExchangeRates,
   administrators: IAdministrators,
   provider: IPaymentProvider,
-  webhookSecret: string | undefined,
+  webhooks: IProviderWebhooks,
   clock: Clock,
   transferConfirmDays: number,
   approvals: IApprovals,
-): { module: Module; webhookSignatures: IWebhookSignatures; providerFeeQueries: IProviderFeeQueries } {
+): { module: Module; webhooks: IProviderWebhooks; providerFeeQueries: IProviderFeeQueries } {
   const accounts = new PostgresPayoutAccounts(database);
   const accountQueries = new PostgresPayoutAccountQueries(database);
   const payments = new PostgresPayments(database);
@@ -382,5 +381,5 @@ export function paymentsWiring(
     ],
   });
 
-  return { module, webhookSignatures: new HmacWebhookSignatures(webhookSecret), providerFeeQueries: providerFees };
+  return { module, webhooks, providerFeeQueries: providerFees };
 }

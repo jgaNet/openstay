@@ -1,0 +1,262 @@
+import { encode, StripeApi } from './StripeApi';
+import { accountStatus, movementsOf, StripePaymentProvider } from './StripePaymentProvider';
+import { fakeStripe } from './StripeTesting';
+
+const options = {
+  checkoutReturnUrl: 'https://openstay.test/bookings/{reference}',
+  onboardingReturnUrl: 'https://openstay.test/',
+  feePercent: 1.5,
+  feeFixed: 25,
+};
+
+function providerWith(answers: Parameters<typeof fakeStripe>[0]) {
+  const stripe = fakeStripe(answers);
+  return {
+    provider: new StripePaymentProvider(new StripeApi('sk_test_unit', stripe.fetcher), options),
+    sent: stripe.sent,
+  };
+}
+
+describe('encode, Stripe form encoding', () => {
+  it('nests objects and arrays as Stripe reads them, and leaves undefined out', () => {
+    const form = encode({ a: 1, b: { c: 'x y' }, d: [{ e: 2 }], f: ['g', 'h'], i: undefined });
+    expect(decodeURIComponent(form)).toBe('a=1&b[c]=x y&d[0][e]=2&f[0]=g&f[1]=h');
+  });
+});
+
+describe('StripePaymentProvider', () => {
+  it('opens an Express account able to receive transfers, and answers its onboarding link, pending', async () => {
+    const { provider, sent } = providerWith({
+      'POST /v1/accounts': { id: 'acct_1', charges_enabled: false, payouts_enabled: false },
+      'POST /v1/account_links': { url: 'https://connect.stripe.com/setup/e/acct_1' },
+    });
+
+    const opened = await provider.openAccount({ reference: 'acc_9', idempotencyKey: 'key-1' });
+
+    expect(opened.isSuccess()).toBe(true);
+    expect(opened.data).toEqual({
+      id: 'acct_1',
+      status: 'pending',
+      onboardingUrl: 'https://connect.stripe.com/setup/e/acct_1',
+    });
+    expect(sent[0].params.get('type')).toBe('express');
+    expect(sent[0].params.get('capabilities[transfers][requested]')).toBe('true');
+    expect(sent[0].params.get('metadata[reference]')).toBe('acc_9');
+    expect(sent[0].idempotencyKey).toBe('key-1');
+    expect(sent[1].params.get('account')).toBe('acct_1');
+  });
+
+  it('asks a payment as a Checkout Session for the booking, which waits for the traveller on its page', async () => {
+    const { provider, sent } = providerWith({
+      'POST /v1/checkout/sessions': {
+        id: 'cs_1',
+        amount_total: 12000,
+        currency: 'eur',
+        status: 'open',
+        url: 'https://checkout.stripe.com/c/pay/cs_1',
+        metadata: { reference: 'bk_1' },
+      },
+    });
+
+    const created = await provider.createPayment({
+      amount: 12000,
+      currency: 'EUR',
+      reference: 'bk_1',
+      idempotencyKey: 'key-2',
+    });
+
+    expect(created.data).toEqual({
+      id: 'cs_1',
+      amount: 12000,
+      currency: 'EUR',
+      reference: 'bk_1',
+      status: 'requires_payment',
+      payUrl: 'https://checkout.stripe.com/c/pay/cs_1',
+    });
+    const params = sent[0].params;
+    expect(params.get('mode')).toBe('payment');
+    expect(params.get('line_items[0][price_data][unit_amount]')).toBe('12000');
+    expect(params.get('line_items[0][price_data][currency]')).toBe('eur');
+    expect(params.get('payment_intent_data[metadata][reference]')).toBe('bk_1');
+    expect(params.get('payment_intent_data[transfer_group]')).toBe('bk_1');
+    expect(params.get('success_url')).toBe('https://openstay.test/bookings/bk_1');
+    expect(sent[0].idempotencyKey).toBe('key-2');
+  });
+
+  it("refunds the session's PaymentIntent and names the session, pending even when Stripe made it at once", async () => {
+    const { provider, sent } = providerWith({
+      'GET /v1/checkout/sessions/cs_1': { id: 'cs_1', payment_intent: 'pi_1' },
+      'POST /v1/refunds': {
+        id: 're_1',
+        amount: 4000,
+        currency: 'eur',
+        status: 'succeeded',
+        metadata: { reference: 'bk_1', payment: 'cs_1' },
+      },
+    });
+
+    const refunded = await provider.refund({
+      payment: 'cs_1',
+      amount: 4000,
+      currency: 'EUR',
+      reference: 'bk_1',
+      idempotencyKey: 'key-3',
+    });
+
+    expect(refunded.data).toEqual({
+      id: 're_1',
+      payment: 'cs_1',
+      amount: 4000,
+      currency: 'EUR',
+      reference: 'bk_1',
+      status: 'pending',
+    });
+    expect(sent[1].params.get('payment_intent')).toBe('pi_1');
+    expect(sent[1].params.get('metadata[payment]')).toBe('cs_1');
+  });
+
+  it('refuses to refund a session that was never paid, as the provider failing', async () => {
+    const { provider } = providerWith({ 'GET /v1/checkout/sessions/cs_2': { id: 'cs_2', payment_intent: null } });
+
+    const refunded = await provider.refund({
+      payment: 'cs_2',
+      amount: 1,
+      currency: 'EUR',
+      reference: 'bk_2',
+      idempotencyKey: 'k',
+    });
+
+    expect(refunded.isFailure()).toBe(true);
+    expect(refunded.error?.type).toBe('PaymentProviderUnavailable');
+  });
+
+  it("pays a host by a transfer to their connected account, from the booking's charge when there is one", async () => {
+    const { provider, sent } = providerWith({
+      'GET /v1/payment_intents/search': { data: [{ id: 'pi_1', latest_charge: 'ch_1' }] },
+      'POST /v1/transfers': {
+        id: 'tr_1',
+        destination: 'acct_1',
+        amount: 9000,
+        currency: 'eur',
+        metadata: { reference: 'bk_1' },
+      },
+    });
+
+    const paid = await provider.payout({
+      account: 'acct_1',
+      amount: 9000,
+      currency: 'EUR',
+      reference: 'bk_1',
+      idempotencyKey: 'key-4',
+    });
+
+    expect(paid.data).toEqual({
+      id: 'tr_1',
+      account: 'acct_1',
+      amount: 9000,
+      currency: 'EUR',
+      reference: 'bk_1',
+      status: 'pending',
+    });
+    const transfer = sent.find(request => request.path === '/v1/transfers')!;
+    expect(transfer.params.get('source_transaction')).toBe('ch_1');
+    expect(transfer.params.get('transfer_group')).toBe('bk_1');
+    expect(transfer.idempotencyKey).toBe('key-4');
+  });
+
+  it('gives the configured fee schedule: a share of the amount and a fixed part', async () => {
+    const { provider, sent } = providerWith({});
+    expect((await provider.fee({ amount: 10000, currency: 'EUR' })).data).toBe(175);
+    expect(sent).toHaveLength(0);
+  });
+
+  it('is a failed Result when Stripe refuses, never a throw', async () => {
+    const { provider } = providerWith({});
+    const created = await provider.createPayment({ amount: 1, currency: 'EUR', reference: 'bk', idempotencyKey: 'k' });
+    expect(created.isFailure()).toBe(true);
+    expect(created.error?.type).toBe('PaymentProviderUnavailable');
+  });
+
+  it("reads a day's balance transactions page by page, a dispute's booking from its charge", async () => {
+    const { provider, sent } = providerWith({
+      'GET /v1/balance_transactions': (request: { params: URLSearchParams }) =>
+        request.params.get('starting_after')
+          ? {
+              has_more: false,
+              data: [
+                {
+                  id: 'txn_3',
+                  type: 'adjustment',
+                  amount: -12000,
+                  currency: 'eur',
+                  created: 1,
+                  source: { id: 'du_1', object: 'dispute', charge: 'ch_1' },
+                },
+              ],
+            }
+          : {
+              has_more: true,
+              data: [
+                {
+                  id: 'txn_1',
+                  type: 'charge',
+                  amount: 12000,
+                  fee: 205,
+                  currency: 'eur',
+                  created: 1,
+                  source: { id: 'ch_1', transfer_group: 'bk_1' },
+                },
+              ],
+            },
+      'GET /v1/charges/ch_1': { id: 'ch_1', transfer_group: 'bk_1' },
+    });
+
+    const day = await provider.transactions({ date: '2026-12-05' });
+
+    expect(day.data?.map(({ type, amount, reference }) => ({ type, amount, reference }))).toEqual([
+      { type: 'charge', amount: 12000, reference: 'bk_1' },
+      { type: 'fee', amount: -205, reference: 'bk_1' },
+      { type: 'dispute', amount: -12000, reference: 'bk_1' },
+    ]);
+    expect(sent[0].params.get('created[gte]')).toBe(String(Date.parse('2026-12-05T00:00:00Z') / 1000));
+    expect(sent[0].params.get('expand[0]')).toBe('data.source');
+  });
+});
+
+describe('movementsOf', () => {
+  it('reads a refund and a transfer by the booking they carry, and leaves out what OpenStay did not make', () => {
+    const refund = movementsOf({
+      id: 'txn_r',
+      type: 'refund',
+      amount: -4000,
+      currency: 'eur',
+      created: 1,
+      source: { id: 're_1', metadata: { reference: 'bk_1' } },
+    });
+    const transfer = movementsOf({
+      id: 'txn_t',
+      type: 'transfer',
+      amount: -9000,
+      currency: 'eur',
+      created: 1,
+      source: { id: 'tr_1', transfer_group: 'bk_1' },
+    });
+    const stranger = movementsOf({ id: 'txn_x', type: 'charge', amount: 100, created: 1, source: { id: 'ch_x' } });
+    const stripeFee = movementsOf({ id: 'txn_s', type: 'stripe_fee', amount: -100, created: 1, source: null });
+
+    expect(refund).toEqual([
+      expect.objectContaining({ type: 'refund', amount: -4000, reference: 'bk_1', currency: 'EUR' }),
+    ]);
+    expect(transfer).toEqual([expect.objectContaining({ type: 'payout', amount: -9000, reference: 'bk_1' })]);
+    expect(stranger).toEqual([]);
+    expect(stripeFee).toEqual([]);
+  });
+});
+
+describe('accountStatus', () => {
+  it('is enabled once charges and payouts are, disabled when Stripe rejected it, pending otherwise', () => {
+    expect(accountStatus({ charges_enabled: true, payouts_enabled: true })).toBe('enabled');
+    expect(accountStatus({ requirements: { disabled_reason: 'rejected.fraud' } })).toBe('disabled');
+    expect(accountStatus({ charges_enabled: true, payouts_enabled: false })).toBe('pending');
+  });
+});
