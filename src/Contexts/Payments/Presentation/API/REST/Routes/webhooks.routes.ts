@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 
 import { FastifyWebhookController } from '@Contexts/Payments/Presentation/API/REST/Controllers/FastifyWebhookController';
-import { IWebhookSignatures } from '@Contexts/Payments/Application/Ports/IWebhookSignatures';
+import { IProviderWebhooks } from '@Contexts/Payments/Application/Ports/IProviderWebhooks';
 import { WebhookResSchema } from '@Contexts/Payments/Presentation/API/REST/Routes/webhooks.routes.schema';
 
 /**
@@ -11,14 +11,14 @@ import { WebhookResSchema } from '@Contexts/Payments/Presentation/API/REST/Route
  */
 export const webhookRoutes = function (
   fastify: FastifyInstance,
-  { webhookSignatures }: { webhookSignatures: IWebhookSignatures },
+  { webhooks, clock }: { webhooks: IProviderWebhooks; clock: () => Date },
   done: () => void,
 ) {
   fastify.addContentTypeParser('application/json', { parseAs: 'string' }, (_request, body, next) => {
     next(null, body);
   });
 
-  const controller = new FastifyWebhookController({ signatures: webhookSignatures });
+  const controller = new FastifyWebhookController({ webhooks, clock });
 
   fastify.post(
     '/payments/webhook',
