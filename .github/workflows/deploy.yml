@@ -1,22 +1,16 @@
 name: deploy
 
-# main, deployed to the OVH Managed Kubernetes cluster once ci.yml has passed on it: the image is built from the commit
-# ci checked, pushed to GHCR under its sha, and the production overlay (deployments/k8s/production) applied with that
-# tag. A change ci does not run on (the product page alone) deploys nothing: it changes nothing the server serves.
-# Run by hand (workflow_dispatch) to redeploy the head of main.
+# main, deployed to the OVH Managed Kubernetes cluster: the image is built from the commit, pushed to GHCR under its
+# sha, and the production overlay (deployments/k8s/production) applied with that tag. ci.yml calls it as its job
+# "deploy", once "checks" has passed on a push to main, so a deploy is a step of the pipeline and nothing else starts
+# one; run it by hand (workflow_dispatch) to redeploy the head of main.
 #
-# Needs, in the GitHub environment "production": the secret OVH_KUBECONFIG, the kubeconfig the OVH control panel gives
-# for the cluster. The cluster's own secrets are created once by hand: see deployments/k8s/README.md.
+# Needs, in the GitHub environment "production": the secret OVH_KUBECONFIG, the kubeconfig of the service account
+# github-deployer (deployments/k8s/access). The cluster's own secrets are created once by hand: see
+# deployments/k8s/README.md.
 on:
-  workflow_run:
-    workflows: [ci]
-    types: [completed]
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
-
-concurrency:
-  group: deploy-production
-  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -27,14 +21,13 @@ env:
 
 jobs:
   image:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
     steps:
       - name: Commit to deploy
         id: sha
-        run: echo "sha=${{ github.event.workflow_run.head_sha || github.sha }}" >> "$GITHUB_OUTPUT"
+        run: echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
 
       - name: Checkout
         uses: actions/checkout@v4
@@ -67,6 +60,10 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production
+    # One deploy at a time; a later one waits for the running one, never cancels it mid-rollout.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
     steps:
       - name: Checkout
         uses: actions/checkout@v4

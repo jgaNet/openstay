@@ -5,6 +5,9 @@ name: ci
 # TEST_DATABASE_URL). The conventions check runs first: testing code the architecture refuses is time on the wrong
 # question.
 
+# On a push to main, once the checks pass, the job "deploy" ships the commit to production (deploy.yml); a pull request
+# is checked and deploys nothing.
+
 # A change to the product page alone (site/, and the workflow that publishes it) runs none of this: the page is static
 # files the code does not read. ci-site-only.yml answers for the same job then, so that a required check is still met.
 on:
@@ -64,3 +67,12 @@ jobs:
 
       - name: End-to-end tests
         run: yarn test:e2e
+
+  deploy:
+    needs: checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit
