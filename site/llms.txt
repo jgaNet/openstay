@@ -2,7 +2,7 @@
 
 > OpenStay is an open source home rental platform where private and professional hosts let rooms and homes to travellers, and the platform takes no commission. Every euro is named before the booking, no night is ever booked twice, and what was accepted is kept as it was accepted. AI assistants reach it through a Model Context Protocol (MCP) server built on the same rules as the website.
 
-Status (November 2026): open source, in active development; the MCP server is served locally (STDIO); the remote transport with OAuth 2.1 is decided (ADR 103 to 105) and not yet published. A French version of this file: [llms-fr.txt](https://jganet.github.io/openstay/llms-fr.txt).
+Status (November 2026): open source, in active development; the MCP server is served locally (STDIO); the remote transport with OAuth 2.1 is decided (ADR 103 to 105) and not yet published. A French version of this file: [llms-fr.txt](https://openstay.exostic.com/llms-fr.txt).
 
 ## Facts
 
@@ -50,8 +50,8 @@ DATABASE_URL=postgresql://… yarn start:mcp
 
 ## Links
 
-- [Website, English](https://jganet.github.io/openstay/en/) and [French](https://jganet.github.io/openstay/): the product.
-- [Developers and AI assistants, English](https://jganet.github.io/openstay/en/developers/) and [French](https://jganet.github.io/openstay/developers/): the MCP server, Claude Desktop, the architecture.
+- [Website, English](https://openstay.exostic.com/en/) and [French](https://openstay.exostic.com/): the product.
+- [Developers and AI assistants, English](https://openstay.exostic.com/en/developers/) and [French](https://openstay.exostic.com/developers/): the MCP server, Claude Desktop, the architecture.
 - [Source code](https://github.com/jgaNet/openstay): TypeScript, on the clean-ddd architecture.
 - [The MCP transport](https://github.com/jgaNet/openstay/tree/main/src/Bootstrap/Mcp): how a call becomes an operation.
 - [The exposure fragments](https://github.com/jgaNet/openstay/tree/main/exposure): one file per tool.

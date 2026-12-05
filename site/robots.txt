@@ -53,4 +53,4 @@ Allow: /
 User-agent: MistralAI-User
 Allow: /
 
-Sitemap: https://jganet.github.io/openstay/sitemap.xml
+Sitemap: https://openstay.exostic.com/sitemap.xml
