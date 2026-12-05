@@ -1,0 +1,14 @@
+node_modules
+.git
+.github
+.claude
+.agents
+coverage
+dist
+docs
+site
+plugins
+deployments
+**/*.spec.ts
+.env
+.env.*

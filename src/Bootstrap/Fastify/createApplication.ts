@@ -231,6 +231,7 @@ export async function createApplication({
   logger = new ConsoleLogger({ debug: false }),
   apiPrefix = process.env.API_PREFIX || 'v1',
   port = Number(process.env.PORT || 10000),
+  host = process.env.HOST || '127.0.0.1',
   webOrigins = String(process.env.WEB_ORIGINS || '')
     .split(',')
     .filter(Boolean),
@@ -272,6 +273,7 @@ export async function createApplication({
   logger?: Logger;
   apiPrefix?: string;
   port?: number;
+  host?: string;
   webOrigins?: string[];
   databaseUrl?: string;
   quoteTtlSeconds?: number;
@@ -607,6 +609,7 @@ export async function createApplication({
     logger,
     apiPrefix,
     port,
+    host,
     webOrigins,
     authenticate: accounts.authenticate,
     protectedResource,

@@ -1,0 +1,58 @@
+# Deploying main to Kubernetes (OVH)
+
+`main` deploys itself: when `ci` passes on a push to `main`, [`deploy.yml`](../../.github/workflows/deploy.yml) builds
+the [`Dockerfile`](../../Dockerfile), pushes `ghcr.io/jganet/openstay:<sha>` and applies [`production/`](production)
+with that tag. What runs:
+
+| Object                     | What it is                                                                            |
+| -------------------------- | ------------------------------------------------------------------------------------- |
+| `Deployment/openstay-api`  | The API server, MCP over HTTP at `/mcp` included; one replica (the sweeps run inside) |
+| `StatefulSet/postgres`     | PostgreSQL 16, 10 GiB volume, reached at `postgres:5432`                              |
+| `Ingress/openstay-api`     | One host for the API and `/mcp`, TLS by cert-manager                                  |
+| `ConfigMap/openstay-config`| [`production/config.env`](production/config.env): everything that is not a secret      |
+
+## Once, before the first deploy
+
+1. **The cluster** is the OVH Managed Kubernetes cluster in Gravelines (`https://k7xwvd.c1.gra7.k8s.ovh.net`, context
+   `kubernetes-admin@exocluster`), which also serves `exostic.com`. Its kubeconfig is the one GitHub needs (step 5).
+2. **ingress-nginx and cert-manager** are already on the cluster (namespace `ingress-nginx`, load balancer
+   `162.19.108.123`; ClusterIssuer `letsencrypt-production`, which the ingress uses). Point your DNS `A` record at
+   `162.19.108.123`.
+
+3. **Your host.** The API is served at `api.openstay.exostic.com` and the front end is assumed at `https://openstay.exostic.com`: change them in [`production/ingress.yaml`](production/ingress.yaml)
+   and [`production/config.env`](production/config.env).
+4. **The secrets**, never committed:
+
+   ```bash
+   kubectl create namespace openstay
+   kubectl -n openstay create secret generic openstay-postgres \
+     --from-literal=POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+   # Auth0, payment provider, GCS, admins… — any variable createApplication.ts reads, one KEY=value per line
+   kubectl -n openstay create secret generic openstay-secrets --from-env-file=production.secrets.env
+   # Pull access to the GHCR image (a token with read:packages), unless you make the package public
+   kubectl -n openstay create secret docker-registry ghcr-pull \
+     --docker-server=ghcr.io --docker-username=<github user> --docker-password=<token>
+   ```
+
+5. **GitHub's access.** The workflow deploys as the service account `openstay/github-deployer`, whose Role allows
+   configmaps, services, deployments, statefulsets and ingresses in `openstay` and nothing else (no secrets, no other
+   namespace, so not the namespace itself: it is created by hand, step 4):
+
+   ```bash
+   kubectl apply -f deployments/k8s/access/github-deployer.yaml
+   ```
+
+   Its kubeconfig (the cluster's server and CA, the account's token) is the secret `OVH_KUBECONFIG` of the GitHub
+   environment `production`. Add required reviewers there if a deploy should wait for an approval.
+
+Then push to `main`, or run the `deploy` workflow by hand.
+
+## Day to day
+
+```bash
+kubectl -n openstay logs deploy/openstay-api -f
+kubectl -n openstay rollout undo deploy/openstay-api      # back to the previous image
+kubectl -n openstay exec -it postgres-0 -- psql -U openstay openstay
+```
+
+Postgres runs in the cluster with no backup: schedule `pg_dump` (a CronJob to OVH Object Storage) before real data lives there.

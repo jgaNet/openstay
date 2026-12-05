@@ -79,6 +79,8 @@ export interface FastifyApplicationOptions {
   apiPrefix: string;
   /** The port `start()` listens on when it is given none; 0 asks the OS for a free one. */
   port?: number;
+  /** The interface `start()` binds: `127.0.0.1` unless given; a container serving others binds `0.0.0.0`. */
+  host?: string;
   /** The origins a front end may call the API from (CORS); none: same-origin clients only. */
   webOrigins?: string[];
   /**
@@ -113,12 +115,14 @@ export class FastifyApplication extends Application {
   readonly logger: Logger;
   readonly apiPrefix: string;
   readonly port: number;
+  readonly host: string;
   readonly #unitOfWork: () => UnitOfWork;
 
   constructor({
     logger,
     apiPrefix,
     port = 0,
+    host = '127.0.0.1',
     webOrigins = [],
     authenticate,
     protectedResource,
@@ -128,6 +132,7 @@ export class FastifyApplication extends Application {
     this.logger = logger;
     this.apiPrefix = apiPrefix;
     this.port = port;
+    this.host = host;
     this.#unitOfWork = unitOfWork;
     // Bodies are checked for their shape only: a number sent for a string is a 400, not a string
     // (the value rules are the domain's, and answer with its own exception).
@@ -337,7 +342,7 @@ export class FastifyApplication extends Application {
     });
   }
   async start(port: number = this.port): Promise<void> {
-    await this.fastify.listen({ port, host: '127.0.0.1' });
+    await this.fastify.listen({ port, host: this.host });
     await this.fastify.ready();
     this.logger.info(`Listening on ${this.address}`);
   }

@@ -1,0 +1,26 @@
+# The API and /mcp under one host, through ingress-nginx, with a certificate cert-manager asks Let's Encrypt for.
+# Both are installed on the cluster already (ClusterIssuer letsencrypt-production). Replace the host with yours (and in config.env).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: openstay-api
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-production
+    nginx.ingress.kubernetes.io/proxy-body-size: 12m
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - api.openstay.exostic.com
+      secretName: openstay-api-tls
+  rules:
+    - host: api.openstay.exostic.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: openstay-api
+                port:
+                  name: http

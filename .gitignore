@@ -7,3 +7,8 @@ coverage
 *.sqlite
 *.sqlite-*
 plugins/openstay.zip
+
+# environment and secrets, never committed
+.env
+.env.*
+*.secrets.env

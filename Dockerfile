@@ -1,0 +1,21 @@
+# The API server, MCP over HTTP at /mcp included, as deployments/k8s runs it. The sources run as they are, through tsx
+# (the path aliases of tsconfig.json resolve at load), so there is no build step: the image is the install and the files
+# the server reads — src, and the exposure fragments the MCP catalogue is loaded from (process.cwd()/exposure).
+FROM node:24-slim
+
+WORKDIR /app
+
+COPY package.json yarn.lock ./
+COPY vendor ./vendor
+RUN yarn install --frozen-lockfile --non-interactive && yarn cache clean
+
+COPY tsconfig.json ./
+COPY exposure ./exposure
+COPY src ./src
+
+ENV HOST=0.0.0.0 \
+    PORT=10000
+EXPOSE 10000
+
+USER node
+CMD ["node", "--import", "tsx", "src/Bootstrap/Fastify/application.ts"]

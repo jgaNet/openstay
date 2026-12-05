@@ -1,0 +1,20 @@
+# What main deploys to (.github/workflows/deploy.yml): the base in the namespace openstay, its settings, the ingress,
+# applied by the service account github-deployer, which may touch nothing outside that namespace (it exists already),
+# and the image the workflow just built — the workflow sets newTag to the commit's sha before applying.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: openstay
+
+resources:
+  - ../base
+  - ingress.yaml
+
+images:
+  - name: ghcr.io/jganet/openstay
+    newTag: latest
+
+configMapGenerator:
+  - name: openstay-config
+    envs:
+      - config.env
