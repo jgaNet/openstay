@@ -4,6 +4,7 @@ import { Module } from '@Architecture/Application';
 import { IResult } from '@Architecture/Domain';
 
 import { DescribeEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/DescribeEstablishment/DescribeEstablishmentCommandEvent';
+import { LocateEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/LocateEstablishment/LocateEstablishmentCommandEvent';
 import { OpenEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/OpenEstablishment/OpenEstablishmentCommandEvent';
 import { PublishEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/PublishEstablishment/PublishEstablishmentCommandEvent';
 import { GetEstablishmentQueryHandler } from '@Contexts/Hotels/Application/Queries/GetEstablishment/GetEstablishmentQueryHandler';
@@ -47,6 +48,17 @@ export class FastifyEstablishmentsController {
     reply: FastifyReply,
   ) {
     return reply.acceptCommand(DescribeEstablishmentCommandEvent.set({ establishmentId: req.params.id, ...req.body }));
+  }
+
+  /** Places an establishment on the map, and every unit of it with it: the operation's result is `{ id }`. */
+  async locateEstablishment(
+    req: FastifyRequest<{ Params: { id: string }; Body: { latitude: number; longitude: number } }>,
+    reply: FastifyReply,
+  ) {
+    const { latitude, longitude } = req.body;
+    return reply.acceptCommand(
+      LocateEstablishmentCommandEvent.set({ establishmentId: req.params.id, latitude, longitude }),
+    );
   }
 
   /** Publishes an establishment: the operation's result is `{ id }`. */

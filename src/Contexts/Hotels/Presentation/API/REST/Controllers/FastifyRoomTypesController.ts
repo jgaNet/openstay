@@ -116,7 +116,18 @@ export class FastifyRoomTypesController {
 
   /** The room types a traveller searches: anyone reads it. The guests are read as a number here, the rest by the domain. */
   async searchRoomTypes(
-    req: FastifyRequest<{ Querystring: { city?: string; from?: string; to?: string; guests?: string } }>,
+    req: FastifyRequest<{
+      Querystring: {
+        city?: string;
+        south?: string;
+        west?: string;
+        north?: string;
+        east?: string;
+        from?: string;
+        to?: string;
+        guests?: string;
+      };
+    }>,
     reply: FastifyReply,
   ) {
     const { guests, ...rest } = req.query;

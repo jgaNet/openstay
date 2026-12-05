@@ -5,6 +5,7 @@ import { Role } from '@SharedKernel/Domain';
 import { IEstablishmentActors } from '@Contexts/Hotels/Application/Ports/IEstablishmentActors';
 import { Permission } from '@Contexts/Hotels/Domain/Actor';
 import { Establishment } from '@Contexts/Hotels/Domain/Establishment/Establishment';
+import { EstablishmentLocation } from '@Contexts/Hotels/Domain/Establishment/EstablishmentLocation';
 import { RoomType } from '@Contexts/Hotels/Domain/RoomType/RoomType';
 import { InMemoryEstablishments, InMemoryRoomTypes } from '@Contexts/Hotels/Infrastructure/InMemoryHotelRepositories';
 
@@ -32,6 +33,7 @@ async function hotel(permission: Permission | null, units = 0) {
     by: owner,
     details: { name: 'Hotel Azul', description: '', address: 'Rua 1', receptionHours: null },
     place: { city: 'Porto', country: 'PT', currency: 'EUR' },
+    countries: ['PT'],
     at: NOW,
   }).data as Establishment;
   establishment.publish(owner, NOW);
@@ -50,7 +52,7 @@ async function hotel(permission: Permission | null, units = 0) {
     nightlyPrice: 9000,
     at: NOW,
   }).data as RoomType;
-  if (units) roomType.addUnits(owner, units, NOW);
+  if (units) roomType.addUnits(owner, units, null, NOW);
   await roomTypes.save(roomType);
   const actors: IEstablishmentActors = {
     organisation: async () => null,
@@ -70,6 +72,7 @@ async function hotel(permission: Permission | null, units = 0) {
 const listings = (...found: UnitListing[]): IUnitListings => ({
   find: async id => found.find(each => each.id === id) ?? null,
   findMany: async ids => found.filter(each => ids.includes(each.id)),
+  countries: async () => ['PT'],
 });
 const listing = (id: string, organisationId: string | null = 'org-1', status = 'published'): UnitListing => ({
   id,
@@ -81,7 +84,13 @@ const listing = (id: string, organisationId: string | null = 'org-1', status = '
 describe('AttachUnitCommandHandler (the hotels storm)', () => {
   it('attaches a listing of the organisation as the type’s last unit', async () => {
     const h = await hotel('manager', 1);
-    const instance = new AttachUnitCommandHandler(h.roomTypes, listings(listing('flat-1')), h.actors, () => NOW);
+    const instance = new AttachUnitCommandHandler(
+      h.roomTypes,
+      h.establishments,
+      listings(listing('flat-1')),
+      h.actors,
+      () => NOW,
+    );
     const attach = AttachUnitCommandEvent.set({
       establishmentId: h.establishmentId,
       roomTypeId: h.roomTypeId,
@@ -91,10 +100,39 @@ describe('AttachUnitCommandHandler (the hotels storm)', () => {
     expect(h.roomTypes.kept.get(h.roomTypeId)?.unitIds).toEqual([...h.unitIds, 'flat-1']);
   });
 
+  it('announces the unit at the establishment’s point when it is placed (the establishment-location storm)', async () => {
+    const h = await hotel('owner');
+    const establishment = (await h.establishments.findById(h.establishmentId))!;
+    const point = EstablishmentLocation.create({ latitude: 41.14, longitude: -8.61 }).data as EstablishmentLocation;
+    establishment.locate(owner, point, [], NOW);
+    await h.establishments.save(establishment);
+    const published: { name: string; payload: Record<string, unknown> }[] = [];
+    const recording = {
+      auth: { subjectId: 'owner-1', role: Role.USER },
+      afterCommit: (callback: () => void) => callback(),
+      eventBus: { publish: (event: { name: string; payload: Record<string, unknown> }) => published.push(event) },
+    } as unknown as ExecutionContext;
+    const instance = new AttachUnitCommandHandler(
+      h.roomTypes,
+      h.establishments,
+      listings(listing('flat-1')),
+      h.actors,
+      () => NOW,
+    );
+    await instance.execute(
+      AttachUnitCommandEvent.set({ establishmentId: h.establishmentId, roomTypeId: h.roomTypeId, listingId: 'flat-1' }),
+      recording,
+    );
+    expect(published.map(each => [each.name, each.payload.location])).toEqual([
+      ['UnitAttachedEvent', { latitude: 41.14, longitude: -8.61 }],
+    ]);
+  });
+
   it('refuses a listing that is not there, of another organisation, archived, or already a unit of another type', async () => {
     const h = await hotel('owner', 1);
     const instance = new AttachUnitCommandHandler(
       h.roomTypes,
+      h.establishments,
       listings(listing('theirs', 'org-2'), listing('old', 'org-1', 'archived'), listing(h.unitIds[0])),
       h.actors,
       () => NOW,

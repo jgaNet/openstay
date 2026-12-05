@@ -21,6 +21,7 @@ const establishment = (status: 'draft' | 'published'): EstablishmentView => ({
   city: 'Porto',
   country: 'PT',
   currency: 'EUR',
+  location: null,
   status,
   roomTypes: [],
 });
@@ -32,6 +33,7 @@ const roomType = (status: 'draft' | 'published'): RoomTypeView => ({
   establishmentStatus: status,
   city: 'Porto',
   country: 'PT',
+  location: { latitude: 41.14, longitude: -8.61 },
   name: 'Double',
   description: '',
   capacity: 2,

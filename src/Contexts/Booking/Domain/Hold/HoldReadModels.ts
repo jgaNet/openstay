@@ -9,4 +9,6 @@ export interface HoldView {
   guests: number;
   /** When the hold ends by itself, an ISO instant. */
   expiresAt: string;
+  /** The group the hold was placed in with others, as one stay; `null` for a hold on its own (the group-holds storm). */
+  groupId: string | null;
 }

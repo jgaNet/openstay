@@ -3,8 +3,7 @@ import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 
 import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
 import { ListingDetailView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
-import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
-import { canBeSeenBy } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
+import { canBeSeenBy, readsItsPointExactly } from '@Contexts/Listings/Domain/Listing/ListingVisibility';
 import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
 import { IListingPricing } from '@Contexts/Listings/Application/Ports/IListingPricing';
 import { IListingRatings, ListingRatingView } from '@Contexts/Listings/Application/Ports/IListingRatings';
@@ -23,7 +22,8 @@ import { digestOfListing } from '@Contexts/Listings/Domain/Listing/ListingDigest
  * the host is private (request 78, ADR 80). Its title and description are in the language the reader's `Accept-Language` matches
  * best, the default when none does (request 85). The tourist tax rule its city has is Regulations', asked through the port `ICityTouristTaxes`, and
  * shown as `cityTouristTax`, `null` while the city has none (feature 91, ADR 90). Its `digest` binds an approval of its publication
- * to its terms as they are now (ADR 100).
+ * to its terms as they are now (ADR 100). Its point is the one anyone reads, a home's moved by at most a hundred metres, except to its
+ * host and to the members of its organisation, who read it exactly (ADR 115).
  */
 export class GetListingQueryHandler extends QueryHandler<
   IListingQueries,
@@ -62,19 +62,21 @@ export class GetListingQueryHandler extends QueryHandler<
       }
     >
   > {
-    const listing = await this.queries.findView(listingId, acceptLanguage);
-    if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
+    const read = await this.queries.findView(listingId, acceptLanguage);
+    if (!read) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
 
     const callerId = context.auth.subjectId;
     const memberOfItsOrganisation =
-      listing.status !== ListingStatus.PUBLISHED &&
       callerId !== undefined &&
-      listing.organisationId !== null &&
-      (await this.collaborators.permissionIn(callerId, listing.organisationId)) !== null;
+      read.organisationId !== null &&
+      (await this.collaborators.permissionIn(callerId, read.organisationId)) !== null;
 
-    if (!canBeSeenBy(listing, callerId, memberOfItsOrganisation)) {
+    if (!canBeSeenBy(read, callerId, memberOfItsOrganisation)) {
       return Result.fail(new NotFoundException('Listings', 'Listing not found'));
     }
+    const listing = readsItsPointExactly(read, callerId, memberOfItsOrganisation)
+      ? ((await this.queries.findView(listingId, acceptLanguage, 'host')) ?? read)
+      : read;
     const today = dayOf(this.clock());
     const rating = (await this.ratings.findRatings([listing.id], today)).get(listing.id) ?? null;
     const trader = await this.hosts.traderOf(listing.hostId);

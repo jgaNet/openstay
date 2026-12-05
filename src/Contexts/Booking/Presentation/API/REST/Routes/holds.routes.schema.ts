@@ -14,6 +14,27 @@ export const HoldBodySchema = {
   },
 } as const;
 
+/**
+ * The shape only: the dates, and each stay's listing and guests. How many stays (one to ten), whether a listing is named twice, and
+ * whether each can be held are the domain's to refuse, as the operation's error (the group-holds storm).
+ */
+export const HoldTogetherBodySchema = {
+  type: 'object',
+  required: ['checkIn', 'checkOut', 'stays'],
+  properties: {
+    checkIn: { type: 'string' },
+    checkOut: { type: 'string' },
+    stays: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['listingId', 'guests'],
+        properties: { listingId: { type: 'string' }, guests: { type: 'number' } },
+      },
+    },
+  },
+} as const;
+
 const RefusedSchema = {
   type: 'object',
   properties: { message: { type: 'string' } },
@@ -30,6 +51,14 @@ export const HoldNightsResSchema = {
   401: RefusedSchema,
 } as const;
 
+export const HoldNightsTogetherResSchema = {
+  202: {
+    ...AcceptedSchema,
+    description: "Accepted: the operation's result is { groupId, holdIds }, the holds' ids in the order of the stays",
+  },
+  401: RefusedSchema,
+} as const;
+
 export const ReleaseHoldResSchema = {
   202: { ...AcceptedSchema, description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}' },
   401: RefusedSchema,
@@ -40,7 +69,7 @@ export const MyHoldsResSchema = {
     type: 'array',
     items: {
       type: 'object',
-      required: ['id', 'listingId', 'checkIn', 'checkOut', 'guests', 'expiresAt'],
+      required: ['id', 'listingId', 'checkIn', 'checkOut', 'guests', 'expiresAt', 'groupId'],
       properties: {
         id: { type: 'string' },
         listingId: { type: 'string' },
@@ -48,6 +77,10 @@ export const MyHoldsResSchema = {
         checkOut: { type: 'string' },
         guests: { type: 'number' },
         expiresAt: { type: 'string' },
+        groupId: {
+          type: ['string', 'null'],
+          description: 'The group the hold was placed in; null for a hold on its own',
+        },
       },
     },
   },

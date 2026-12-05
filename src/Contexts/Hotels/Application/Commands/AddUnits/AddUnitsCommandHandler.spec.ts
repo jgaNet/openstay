@@ -5,6 +5,7 @@ import { Role } from '@SharedKernel/Domain';
 import { IEstablishmentActors } from '@Contexts/Hotels/Application/Ports/IEstablishmentActors';
 import { Permission } from '@Contexts/Hotels/Domain/Actor';
 import { Establishment } from '@Contexts/Hotels/Domain/Establishment/Establishment';
+import { EstablishmentLocation } from '@Contexts/Hotels/Domain/Establishment/EstablishmentLocation';
 import { RoomType } from '@Contexts/Hotels/Domain/RoomType/RoomType';
 import { InMemoryEstablishments, InMemoryRoomTypes } from '@Contexts/Hotels/Infrastructure/InMemoryHotelRepositories';
 
@@ -30,6 +31,7 @@ async function hotel(permission: Permission | null, units = 0) {
     by: owner,
     details: { name: 'Hotel Azul', description: '', address: 'Rua 1', receptionHours: null },
     place: { city: 'Porto', country: 'PT', currency: 'EUR' },
+    countries: ['PT'],
     at: NOW,
   }).data as Establishment;
   establishment.publish(owner, NOW);
@@ -48,7 +50,7 @@ async function hotel(permission: Permission | null, units = 0) {
     nightlyPrice: 9000,
     at: NOW,
   }).data as RoomType;
-  if (units) roomType.addUnits(owner, units, NOW);
+  if (units) roomType.addUnits(owner, units, null, NOW);
   await roomTypes.save(roomType);
   const actors: IEstablishmentActors = {
     organisation: async () => null,
@@ -68,7 +70,7 @@ async function hotel(permission: Permission | null, units = 0) {
 describe('AddUnitsCommandHandler (the hotels storm)', () => {
   it('adds the units after the ones the type has, and answers their new ids', async () => {
     const h = await hotel('owner', 1);
-    const instance = new AddUnitsCommandHandler(h.roomTypes, h.actors, () => NOW);
+    const instance = new AddUnitsCommandHandler(h.roomTypes, h.establishments, h.actors, () => NOW);
     const result = await instance.execute(
       AddUnitsCommandEvent.set({ establishmentId: h.establishmentId, roomTypeId: h.roomTypeId, count: 2 }),
       context('owner-1'),
@@ -78,6 +80,29 @@ describe('AddUnitsCommandHandler (the hotels storm)', () => {
     expect(h.roomTypes.kept.get(h.roomTypeId)?.unitIds).toEqual([...h.unitIds, ...unitIds]);
   });
 
+  it('announces the units at the establishment’s point once it is placed, and at none before (the establishment-location storm)', async () => {
+    const h = await hotel('owner');
+    const published: { name: string; payload: Record<string, unknown> }[] = [];
+    const recording = {
+      auth: { subjectId: 'owner-1', role: Role.USER },
+      afterCommit: (callback: () => void) => callback(),
+      eventBus: { publish: (event: { name: string; payload: Record<string, unknown> }) => published.push(event) },
+    } as unknown as ExecutionContext;
+    const instance = new AddUnitsCommandHandler(h.roomTypes, h.establishments, h.actors, () => NOW);
+    const add = () =>
+      instance.execute(
+        AddUnitsCommandEvent.set({ establishmentId: h.establishmentId, roomTypeId: h.roomTypeId, count: 1 }),
+        recording,
+      );
+    await add();
+    const establishment = (await h.establishments.findById(h.establishmentId))!;
+    const point = EstablishmentLocation.create({ latitude: 41.14, longitude: -8.61 }).data as EstablishmentLocation;
+    establishment.locate(owner, point, [], NOW);
+    await h.establishments.save(establishment);
+    await add();
+    expect(published.map(each => each.payload.location)).toEqual([null, { latitude: 41.14, longitude: -8.61 }]);
+  });
+
   it('refuses a count out of 1 to 50, a viewer and a caller nobody signed in', async () => {
     const owners = await hotel('owner');
     const add = (instance: AddUnitsCommandHandler, count: number, id?: string) =>
@@ -85,11 +110,11 @@ describe('AddUnitsCommandHandler (the hotels storm)', () => {
         AddUnitsCommandEvent.set({ establishmentId: owners.establishmentId, roomTypeId: owners.roomTypeId, count }),
         context(id),
       );
-    const asOwner = new AddUnitsCommandHandler(owners.roomTypes, owners.actors, () => NOW);
+    const asOwner = new AddUnitsCommandHandler(owners.roomTypes, owners.establishments, owners.actors, () => NOW);
     expect(typeOf((await add(asOwner, 0, 'o')).error)).toBe('InvalidUnitCount');
     expect(typeOf((await add(asOwner, 2)).error)).toBe('NotAllowed');
     const viewers = await hotel('viewer');
-    const asViewer = new AddUnitsCommandHandler(viewers.roomTypes, viewers.actors, () => NOW);
+    const asViewer = new AddUnitsCommandHandler(viewers.roomTypes, viewers.establishments, viewers.actors, () => NOW);
     expect(
       typeOf(
         (

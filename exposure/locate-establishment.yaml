@@ -1,0 +1,18 @@
+operation: LocateEstablishment
+context: Hotels
+mcp:
+  name: locate_establishment
+  description: >-
+    Places one of the organisation's hotels or guest houses on the map, or moves it: its latitude (-90 to 90) and
+    longitude (-180 to 180), in decimal degrees, exact, since a hotel's address is public. Every room of every room type
+    of it is placed at the same point, and a room added later is placed there too. The owner or a manager of the
+    organisation may; it answers the establishment's id. Refused by name: InvalidEstablishmentLocation,
+    NotAnEstablishmentManager.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

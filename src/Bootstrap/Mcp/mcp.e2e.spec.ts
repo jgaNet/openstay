@@ -105,6 +105,20 @@ describe('the MCP channel', () => {
   let hostId: string;
   let listingId: string;
   const city = `Mcpville-${Date.now()}`;
+  /** The point the host sets: an assistant reads it moved, as the site does (ADR 115). */
+  const PLACED = { latitude: 38.7071, longitude: -9.1355 };
+  const movedFromPlaced = (location: unknown) => {
+    const { latitude, longitude, withinMetres } = location as {
+      latitude: number;
+      longitude: number;
+      withinMetres: number;
+    };
+    expect(withinMetres).toBe(100);
+    expect({ latitude, longitude }).not.toEqual(PLACED);
+    const metresNorth = (latitude - PLACED.latitude) * 111_195;
+    const metresEast = (longitude - PLACED.longitude) * 111_195 * Math.cos((PLACED.latitude * Math.PI) / 180);
+    expect(Math.hypot(metresNorth, metresEast)).toBeLessThanOrEqual(100);
+  };
 
   beforeAll(async () => {
     ({ token: hostToken, id: hostId } = await account(`mcp-host-${Date.now()}@example.com`, ['host']));
@@ -122,6 +136,7 @@ describe('the MCP channel', () => {
       hostToken,
     );
     listingId = drafted.result!.id;
+    await command('PUT', `/listings/${listingId}/location`, PLACED, hostToken);
     await command('POST', `/listings/${listingId}/publish`, undefined, hostToken);
   });
 
@@ -200,6 +215,7 @@ describe('the MCP channel', () => {
     expect(rest.status).toBe(200);
     expect(structured(result)).toEqual({ order: rest.headers.get('x-order'), listings: await rest.json() });
     expect((structured(result).listings as { id: string }[]).map(listing => listing.id)).toEqual([listingId]);
+    movedFromPlaced((structured(result).listings as { location: unknown }[])[0].location);
     await close();
   });
 
@@ -208,6 +224,7 @@ describe('the MCP channel', () => {
     const details = await client.callTool({ name: 'get_accommodation_details', arguments: { listingId } });
     expect(structured(details)).toEqual(await (await request('GET', `/listings/${listingId}`)).json());
     expect(structured(details)).toMatchObject({ id: listingId, city, nightlyPrice: 12000, cleaningFee: 1500 });
+    movedFromPlaced(structured(details).location);
 
     const nights = await client.callTool({
       name: 'check_availability',

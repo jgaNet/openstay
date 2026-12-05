@@ -16,8 +16,8 @@
   const form = document.getElementById('stay');
   const F = form.elements;
   const plural = (n, word) => `${n} ${n > 1 ? word : word.replace(/s$/, '')}`;
-  // A traveller holds at most three stays at once (Booking's TooManyHolds): a stay of several rooms is at most three.
-  const MAX_ROOMS = 3;
+  // The rooms of a stay are held together, ten at most, and count as one of the traveller's stays (group holds).
+  const MAX_ROOMS = 10;
   let establishment = null;
   let type = null;
   let stay = null; // { allotmentId, holds: [{ unitId, holdId }], quotes: [quote] }
@@ -52,11 +52,13 @@
     const unit = first && first.status === 200 ? first.data : null;
     const photos = (unit && unit.photos) || [];
     document.title = `${type.name} — ${establishment.name} — OpenStay`;
+    // A hotel's address is public: its exact point, the establishment's, or its first room's when the API has only that.
+    const place = type.location || establishment.location || (unit && unit.location) || null;
     const others = (establishment.roomTypes || []).filter(x => x.id !== type.id);
     const facts = [
       plural(type.capacity, T.guests),
       `${money(type.nightlyPrice, type.currency || establishment.currency)} ${T.perNight}`,
-      plural(units.length, T.units),
+      `<span id="units-fact">${plural(units.length, T.units)}</span>`,
       unit && unit.cancellationPolicy ? T.policy[unit.cancellationPolicy] || unit.cancellationPolicy : '',
     ].filter(Boolean);
     box.innerHTML = `
@@ -84,6 +86,7 @@
       <p class="desc">${esc(type.description).replace(/\n/g, '<br>')}</p>
       <ul class="facts-list">${facts.map(f => `<li>${f}</li>`).join('')}</ul>
       <h3>${T.establishment}</h3>
+      ${place ? `<p class="muted">${esc(establishment.address || '')}</p><div class="place-map" id="place-map"></div>` : ''}
       <p class="desc">${esc(establishment.description).replace(/\n/g, '<br>')}</p>
       ${
         others.length
@@ -105,6 +108,12 @@
         </ul>
         <p class="alert notice trust-rule">${T.trust.never}</p>
       </section>`;
+    if (place && window.OpenStayMap)
+      window.OpenStayMap.place(document.getElementById('place-map'), {
+        ...place,
+        withinMetres: 0,
+        label: esc(establishment.name),
+      });
     if (F.checkIn.value && F.checkOut.value) price();
   }
 
@@ -141,6 +150,9 @@
       (u, i) =>
         calendars[i].status === 200 && Array.isArray(calendars[i].data) && calendars[i].data.every(n => n.available),
     );
+    // How many of the type's rooms are free on every night asked for, out of all of them.
+    const fact = document.getElementById('units-fact');
+    if (fact) fact.textContent = T.freeOf.replace('{free}', free.length).replace('{total}', units.length);
     if (free.length < rooms())
       return (priceBox.innerHTML = `<p class="alert error">${free.length ? T.onlyFree.replace('{n}', free.length) : reason('NotEnoughFreeUnits')}</p>`);
     const r = await S.call('/listings/' + encodeURIComponent(free[0]) + '/price?' + q);
@@ -169,10 +181,10 @@
   });
 
   // ---- the rooms, signed in: allotted, held and quoted together, or none -----------------------------------------
+  // Releasing one hold of a group releases every room of it.
   async function release(holds, auth) {
-    await Promise.all(
-      holds.map(h => S.call('/holds/' + encodeURIComponent(h.holdId) + '/release', { method: 'POST', auth })),
-    );
+    if (holds.length)
+      await S.call('/holds/' + encodeURIComponent(holds[0].holdId) + '/release', { method: 'POST', auth });
   }
   async function holdRooms() {
     hide();
@@ -190,16 +202,17 @@
     });
     if (!allotted) return;
     const unitIds = allotted.result.unitIds;
-    const holds = [];
-    for (const unitId of unitIds) {
-      const held = await command('/holds', { body: { listingId: unitId, ...stayBody }, auth });
-      if (!held) {
-        // One room cannot be held: none is, and the rooms already held are free again at once.
-        await release(holds, auth);
-        return;
-      }
-      holds.push({ unitId, holdId: held.result.id });
-    }
+    // Every room held in one decision, all or none, as one of the traveller's stays.
+    const held = await command('/holds/together', {
+      body: {
+        checkIn: stayBody.checkIn,
+        checkOut: stayBody.checkOut,
+        stays: unitIds.map(listingId => ({ listingId, guests: stayBody.guests })),
+      },
+      auth,
+    });
+    if (!held) return;
+    const holds = unitIds.map((unitId, i) => ({ unitId, holdId: held.result.holdIds[i] }));
     const quotes = [];
     for (const h of holds) {
       const made = await command('/quotes', { body: { listingId: h.unitId, ...stayBody }, auth });

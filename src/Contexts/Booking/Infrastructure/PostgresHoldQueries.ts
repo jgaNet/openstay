@@ -15,8 +15,9 @@ export class PostgresHoldQueries implements IHoldQueries {
       check_out: string;
       guests: number;
       expires_at: string;
+      group_id: string | null;
     }>(
-      `SELECT id, listing_id, check_in, check_out, guests, expires_at FROM holds
+      `SELECT id, listing_id, check_in, check_out, guests, expires_at, group_id FROM holds
         WHERE traveller_id = ? AND status = 'held' AND expires_at > ?
         ORDER BY expires_at COLLATE "C", id COLLATE "C"`,
       travellerId,
@@ -29,6 +30,7 @@ export class PostgresHoldQueries implements IHoldQueries {
       checkOut: row.check_out,
       guests: row.guests,
       expiresAt: row.expires_at,
+      groupId: row.group_id,
     }));
   }
 }

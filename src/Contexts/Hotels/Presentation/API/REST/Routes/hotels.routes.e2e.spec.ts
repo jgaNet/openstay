@@ -163,6 +163,22 @@ const occupancy = (token: string, h: { establishmentId: string; roomTypeId: stri
     token,
   );
 
+/** Places the establishment on the map through its route, as `token`: the operation it settled as. */
+const locate = (token: string, establishmentId: string, latitude: unknown, longitude: unknown) =>
+  command('PUT', `/establishments/${establishmentId}/location`, { latitude, longitude }, token);
+/** Where a unit listing is on the map, as Listings answers it to anyone: exactly, within 0 metres (ADR 115). */
+const placeOf = async (listingId: string) =>
+  (await read<{ location: unknown }>(`/listings/${listingId}`)).body.location;
+/** A box of the map no other case places anything in: a random centre, a tenth of a degree around it. */
+const somewhere = () => {
+  const latitude = Math.round((Math.random() * 120 - 60) * 1000) / 1000;
+  const longitude = Math.round((Math.random() * 340 - 170) * 1000) / 1000;
+  return {
+    point: { latitude, longitude },
+    area: { south: latitude - 0.1, west: longitude - 0.1, north: latitude + 0.1, east: longitude + 0.1 },
+  };
+};
+
 describe('Hotels: establishments and room types', () => {
   it('opens, describes and publishes an establishment, and answers it with its room types and their units', async () => {
     const owner = await trader();
@@ -208,6 +224,7 @@ describe('Hotels: establishments and room types', () => {
       city: where,
       country: 'PT',
       currency: 'EUR',
+      location: null,
       status: 'published',
       roomTypes: [
         {
@@ -276,6 +293,7 @@ describe('Hotels: establishments and room types', () => {
       establishmentName: 'Hotel Azul',
       city: h.city,
       country: 'PT',
+      location: null,
       name: 'Twin room',
       description: 'Two beds',
       capacity: 2,
@@ -284,6 +302,97 @@ describe('Hotels: establishments and room types', () => {
       unitIds: h.unitIds,
     });
     expect((await read(`/establishments/${h.establishmentId}/room-types/no-such-type`)).status).toBe(404);
+  });
+});
+
+describe('Hotels: the place of an establishment (the establishment-location storm)', () => {
+  it('places an establishment on the map for its owner or a manager, and answers its point with it and each of its room types', async () => {
+    const owner = await trader();
+    const manager = await member(owner.token, owner.organisationId, 'manager');
+    const viewer = await member(owner.token, owner.organisationId, 'viewer');
+    const h = await hotel(owner, city(), { units: 1 });
+    const path = `/establishments/${h.establishmentId}/location`;
+
+    const accepted = await request('PUT', path, { latitude: 41.1496, longitude: -8.611 }, manager);
+    expect(accepted.status).toBe(202);
+    const placed = await settled(((await accepted.json()) as { operationId: string }).operationId, manager);
+    expect(placed).toMatchObject({ status: 'SUCCESS', result: { id: h.establishmentId } });
+
+    const point = { latitude: 41.1496, longitude: -8.611 };
+    expect((await read(`/establishments/${h.establishmentId}`)).body).toMatchObject({ location: point });
+    const mine = await read<{ id: string; location: unknown }[]>('/establishments/mine', viewer);
+    expect(mine.body.find(each => each.id === h.establishmentId)?.location).toEqual(point);
+    expect((await read(`/establishments/${h.establishmentId}/room-types/${h.roomTypeId}`)).body).toMatchObject({
+      location: point,
+    });
+    expect((await searchTypes(h.city, day(70), day(72))).body).toEqual([
+      expect.objectContaining({ id: h.roomTypeId, location: point }),
+    ]);
+
+    // Placed again at the same point: nothing changes; elsewhere: the new point.
+    expect((await locate(owner.token, h.establishmentId, 41.1496, -8.611)).status).toBe('SUCCESS');
+    expect((await locate(owner.token, h.establishmentId, 41.15, -8.62)).status).toBe('SUCCESS');
+    expect((await read(`/establishments/${h.establishmentId}`)).body).toMatchObject({
+      location: { latitude: 41.15, longitude: -8.62 },
+    });
+  });
+
+  it('refuses a point out of range by name, a viewer, a body that is not two numbers with 400, and a caller not signed in', async () => {
+    const owner = await trader();
+    const viewer = await member(owner.token, owner.organisationId, 'viewer');
+    const h = await hotel(owner, city(), { units: 0 });
+    const path = `/establishments/${h.establishmentId}/location`;
+
+    expect(await locate(owner.token, h.establishmentId, 90.5, 0)).toMatchObject({
+      status: 'ERROR',
+      error: 'InvalidEstablishmentLocation',
+    });
+    expect((await locate(owner.token, h.establishmentId, 0, -181)).error).toBe('InvalidEstablishmentLocation');
+    expect((await locate(viewer, h.establishmentId, 41, -8)).error).toBe('NotAnEstablishmentManager');
+    expect((await locate(owner.token, 'no-such-establishment', 41, -8)).error).toBe('NotFound');
+    expect((await request('PUT', path, { latitude: '41', longitude: -8 }, owner.token)).status).toBe(400);
+    expect((await request('PUT', path, { latitude: 41 }, owner.token)).status).toBe(400);
+    expect((await request('PUT', path, { latitude: 41, longitude: -8 })).status).toBe(401);
+    expect((await read(`/establishments/${h.establishmentId}`)).body).toMatchObject({ location: null });
+  });
+
+  it('searches the room types of an area, beside or instead of a city, never an establishment with no place', async () => {
+    const owner = await trader();
+    const { point, area } = somewhere();
+    const [from, to] = [day(80), day(82)];
+    const inside = await hotel(owner, city(), { units: 1 });
+    const elsewhere = await hotel(owner, city(), { units: 1 });
+    const unplaced = await hotel(owner, inside.city, { units: 1 });
+    await locate(owner.token, inside.establishmentId, point.latitude, point.longitude);
+    await locate(owner.token, elsewhere.establishmentId, point.latitude + 1, point.longitude);
+
+    const edges = `south=${area.south}&west=${area.west}&north=${area.north}&east=${area.east}`;
+    const byArea = await read<SearchedType[]>(`/room-types?${edges}&from=${from}&to=${to}`);
+    expect(byArea.status).toBe(200);
+    expect(byArea.body.map(each => each.id)).toEqual([inside.roomTypeId]);
+    expect(byArea.body[0]).toMatchObject({ establishmentId: inside.establishmentId, location: point });
+
+    const both = await read<SearchedType[]>(
+      `/room-types?city=${encodeURIComponent(inside.city)}&${edges}&from=${from}&to=${to}`,
+    );
+    expect(both.body.map(each => each.id)).toEqual([inside.roomTypeId]);
+    expect((await searchTypes(inside.city, from, to)).body.map(each => each.id).sort()).toEqual(
+      [inside.roomTypeId, unplaced.roomTypeId].sort(),
+    );
+    const otherCity = await read<SearchedType[]>(
+      `/room-types?city=${encodeURIComponent(elsewhere.city)}&${edges}&from=${from}&to=${to}`,
+    );
+    expect(otherCity.body).toEqual([]);
+
+    const refusal = async (query: string) =>
+      (await read<{ error: string }>(`/room-types?${query}&from=${from}&to=${to}`)).body.error;
+    expect(await refusal('south=1&north=2')).toBe('AreaEdgesPartial');
+    expect(await refusal('south=-91&west=0&north=1&east=1')).toBe('InvalidCoordinate');
+    expect(await refusal('south=0&west=0&north=1&east=east')).toBe('InvalidCoordinate');
+    expect(await refusal('south=2&west=0&north=1&east=1')).toBe('SouthAboveNorth');
+    expect(await refusal('south=0&west=2&north=1&east=1')).toBe('WestEastOfEast');
+    expect(await refusal('guests=1')).toBe('InvalidRoomTypeSearch');
+    expect((await read(`/room-types?south=1&north=2&from=${from}&to=${to}`)).status).toBe(400);
   });
 });
 
@@ -385,6 +494,97 @@ describe('Hotels → Listings', () => {
   });
 });
 
+describe('Hotels → Listings: the place of an establishment', () => {
+  it('places every unit of a hotel placed after its units, by the ids AddUnits answered, and the units added or attached after it', async () => {
+    const owner = await trader();
+    const where = city();
+    const h = await hotel(owner, where, { units: 2 });
+    for (const unitId of h.unitIds) expect(await placeOf(unitId)).toBeNull();
+
+    const porto = { latitude: 41.1496, longitude: -8.611 };
+    expect((await locate(owner.token, h.establishmentId, porto.latitude, porto.longitude)).status).toBe('SUCCESS');
+    for (const unitId of h.unitIds) expect(await placeOf(unitId)).toEqual({ ...porto, withinMetres: 0 });
+
+    // A unit added and a listing attached after the hotel was placed are placed with it.
+    const [later] = await addUnits(owner.token, h.establishmentId, h.roomTypeId, 1);
+    expect(await placeOf(later)).toEqual({ ...porto, withinMetres: 0 });
+    const flat = await listing(owner.token, where, owner.organisationId);
+    expect(await placeOf(flat)).toBeNull();
+    const attached = await command(
+      'POST',
+      `/establishments/${h.establishmentId}/room-types/${h.roomTypeId}/units/attach`,
+      { listingId: flat },
+      owner.token,
+    );
+    expect(attached).toMatchObject({ status: 'SUCCESS', result: { unitId: flat } });
+    expect(await placeOf(flat)).toEqual({ ...porto, withinMetres: 0 });
+
+    // Moved: every unit of it moves, the later ones too.
+    const moved = { latitude: 41.16, longitude: -8.63 };
+    expect((await locate(owner.token, h.establishmentId, moved.latitude, moved.longitude)).status).toBe('SUCCESS');
+    for (const unitId of [...h.unitIds, later, flat]) {
+      expect(await placeOf(unitId)).toEqual({ ...moved, withinMetres: 0 });
+    }
+  });
+});
+
+describe('Hotels → Listings: the words of a room type (the room-type-description storm)', () => {
+  it('describes every unit as its type, read by the ids AddUnits answered, keeping what the type does not decide', async () => {
+    const owner = await trader();
+    const where = city();
+    const h = await hotel(owner, where, { units: 2, capacity: 2, nightlyPrice: 9000 });
+    const typePath = `/establishments/${h.establishmentId}/room-types/${h.roomTypeId}`;
+    const unit = async (unitId: string) => (await read<Record<string, unknown>>(`/listings/${unitId}`)).body;
+
+    // The host of the first unit changes, on the listing's own route, what the type does not decide, and its title.
+    const own = {
+      title: 'My own title',
+      city: where,
+      capacity: 2,
+      nightlyPrice: 12000,
+      cleaningFee: 2500,
+      cancellationPolicy: 'strict',
+    };
+    expect((await command('PUT', `/listings/${h.unitIds[0]}`, own, owner.token)).status).toBe('SUCCESS');
+    expect(await unit(h.unitIds[0])).toMatchObject({ title: 'My own title' });
+    // The type's page reads the type's words, not the unit's.
+    expect((await read(typePath)).body).toMatchObject({ name: 'Double room, river view' });
+
+    const words = { name: 'Family room', description: 'Four guests, a river view', capacity: 4 };
+    const described = await command('PUT', typePath, words, owner.token);
+    expect(described).toMatchObject({ status: 'SUCCESS', result: { id: h.roomTypeId } });
+
+    expect(await unit(h.unitIds[0])).toMatchObject({
+      id: h.unitIds[0],
+      title: 'Family room',
+      description: 'Four guests, a river view',
+      capacity: 4,
+      city: where,
+      nightlyPrice: 12000,
+      cleaningFee: 2500,
+      cancellationPolicy: 'strict',
+    });
+    expect(await unit(h.unitIds[1])).toMatchObject({
+      id: h.unitIds[1],
+      title: 'Family room',
+      description: 'Four guests, a river view',
+      capacity: 4,
+      city: where,
+      nightlyPrice: 9000,
+      cleaningFee: 0,
+      cancellationPolicy: 'flexible',
+    });
+
+    // A unit made afterwards takes the type's words, as it did before.
+    const [later] = await addUnits(owner.token, h.establishmentId, h.roomTypeId, 1);
+    expect(await unit(later)).toMatchObject({
+      title: 'Family room',
+      description: 'Four guests, a river view',
+      capacity: 4,
+    });
+  });
+});
+
 describe('Listings → Hotels', () => {
   it('attaches the listing Listings answered by its id, and refuses one of another organisation or already a unit by name', async () => {
     const owner = await trader();
@@ -421,6 +621,29 @@ describe('Listings → Hotels', () => {
         )
       ).error,
     ).toBe('NotAUnitOfTheType');
+  });
+
+  it('opens an establishment only in a country Listings accepts for a listing, refusing any other by name', async () => {
+    const owner = await trader();
+    const where = city();
+    const opened = (country: string) =>
+      command('POST', '/establishments', { ...establishmentBody(owner.organisationId, where), country }, owner.token);
+    expect(await opened('ZZ')).toMatchObject({ status: 'ERROR', error: 'InvalidEstablishmentCountry' });
+    expect(await opened('BR')).toMatchObject({ status: 'ERROR', error: 'InvalidEstablishmentCountry' });
+    expect((await read<{ id: string }[]>('/establishments/mine', owner.token)).body).toEqual([]);
+
+    // A country Listings accepts: the establishment is opened, and the units of its types are drafted there.
+    const spain = await opened('ES');
+    expect(spain.status).toBe('SUCCESS');
+    const establishmentId = spain.result!.id as string;
+    const type = await command(
+      'POST',
+      `/establishments/${establishmentId}/room-types`,
+      { name: 'Single room', description: '', capacity: 1, nightlyPrice: 6000 },
+      owner.token,
+    );
+    const [unitId] = await addUnits(owner.token, establishmentId, type.result!.id as string, 1);
+    expect((await read(`/listings/${unitId}`)).body).toMatchObject({ id: unitId, country: 'ES' });
   });
 });
 
@@ -688,6 +911,7 @@ describe('Hotels: the search of room types and the allotments', () => {
         establishmentName: 'Hotel Azul',
         city: where,
         country: 'PT',
+        location: null,
         name: 'Double room, river view',
         description: 'Two guests, a river view',
         capacity: 2,

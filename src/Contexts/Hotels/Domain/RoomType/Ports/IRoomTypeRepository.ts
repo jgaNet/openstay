@@ -7,6 +7,11 @@ export interface IRoomTypeRepository {
   findById(id: string): Promise<RoomType | null>;
   /** The room type the listing is a unit of, or null when it is a unit of none: a listing is a unit of one type at most. */
   findByUnit(listingId: string): Promise<RoomType | null>;
+  /**
+   * The units of every room type of the establishment, the types in the order they were added and each type's units in theirs: what the
+   * establishment's place on the map reaches (the establishment-location storm).
+   */
+  unitIdsOfEstablishment(establishmentId: string): Promise<string[]>;
   /** Saves the room type at the version it was read at; one changed since is a ConcurrencyConflict. */
   save(roomType: RoomType): Promise<IResult<undefined>>;
 }

@@ -67,6 +67,7 @@ function listing(id: string, overrides: Partial<ListingTerms> = {}): ListingTerm
     verified: false,
     verifiedAt: null,
     photos: [],
+    location: null,
     ...overrides,
   };
 }

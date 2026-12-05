@@ -51,6 +51,12 @@ export interface ListingTerms {
   verifiedAt: string | null;
   /** The photos of the listing, in the host's order, the first the cover: a search shows them, and nothing else follows (feature listing-photos). */
   photos: ListingPhotoTerms[];
+  /**
+   * Where the listing is on the map, in degrees, as anyone reads it, or null until it is placed: a search shows it so that a map can
+   * show it, and nothing else follows (the establishment-location storm). It is Listings' public point (ADR 115), read as Listings
+   * answers it: a home moved from the point its host set by at most `withinMetres`, a unit of a room type exactly (`withinMetres` 0).
+   */
+  location: { latitude: number; longitude: number; withinMetres: number } | null;
 }
 
 /** A photo as a search shows it: where it is read, what it is, when it was added; never its bytes (feature listing-photos). */

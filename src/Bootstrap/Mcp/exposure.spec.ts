@@ -106,6 +106,7 @@ describe('the exposure fragments', () => {
       'get_unread_messages',
       'hold_nights',
       'link_outside_calendars',
+      'locate_establishment',
       'locate_listing',
       'mark_conversation_read',
       'move_listing_to_organisation',
@@ -170,7 +171,14 @@ describe('the exposure fragments', () => {
         security: { caller: 'anyone', scopes: [] },
       });
     }
-    for (const name of ['open_establishment', 'add_room_type', 'add_units', 'set_room_type_price', 'block_units']) {
+    for (const name of [
+      'open_establishment',
+      'locate_establishment',
+      'add_room_type',
+      'add_units',
+      'set_room_type_price',
+      'block_units',
+    ]) {
       expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
         context: 'Hotels',
         mcp: { read_only: false, risk: 'L2', approval: 'none' },

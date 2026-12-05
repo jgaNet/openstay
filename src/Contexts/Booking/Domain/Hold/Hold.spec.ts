@@ -7,7 +7,14 @@ import { NightNotBookable, TooManyGuests } from '@Contexts/Booking/Domain/Quote/
 import { QuoteStay } from '@Contexts/Booking/Domain/Quote/QuoteStay';
 
 import { Hold } from './Hold';
-import { HoldNotRunning, HoldNotTheTravellers, TooManyHolds } from './HoldExceptions';
+import {
+  HoldGroupRepeatsListing,
+  HoldGroupSizeOutOfRange,
+  HoldNotRunning,
+  HoldNotTheTravellers,
+  TooManyHolds,
+} from './HoldExceptions';
+import { HoldGroup } from './HoldGroup';
 import { HoldingLimit } from './HoldingLimit';
 import { IHoldRepository } from '@Contexts/Booking/Domain/Hold/Ports/IHoldRepository';
 
@@ -76,12 +83,47 @@ describe('A hold', () => {
 
 describe('The limit on holds', () => {
   const holdsRunning = (count: number) =>
-    ({ countRunningByTraveller: async () => count }) as unknown as IHoldRepository;
+    ({ countRunningStaysByTraveller: async () => count }) as unknown as IHoldRepository;
 
   it('places a third hold, and refuses a fourth', async () => {
     const args = { listing, traveller, stay, nightsFree: true, ttlSeconds: 900, at };
     expect((await new HoldingLimit(holdsRunning(2)).place(args)).isSuccess()).toBe(true);
     expect((await new HoldingLimit(holdsRunning(3)).place(args)).error).toBeInstanceOf(TooManyHolds);
+  });
+
+  it('admits another stay while fewer than three run, a group counted as one by the repository', async () => {
+    expect((await new HoldingLimit(holdsRunning(2)).admitsAnotherStay(traveller, at)).isSuccess()).toBe(true);
+    expect((await new HoldingLimit(holdsRunning(3)).admitsAnotherStay(traveller, at)).error).toBeInstanceOf(
+      TooManyHolds,
+    );
+  });
+});
+
+describe('A group of holds (the group-holds storm)', () => {
+  const group = (listingIds: string[]) => HoldGroup.create({ listingIds, ttlSeconds: 900, at });
+
+  it('names one listing to ten, each once, and has its own id and one end', () => {
+    const ten = group(Array.from({ length: 10 }, (_, index) => `listing-${index}`));
+    expect(ten.isSuccess()).toBe(true);
+    expect(ten.data!.expiresAt.toISOString()).toBe('2027-03-01T10:15:00.000Z');
+    expect(ten.data!.id).not.toBe(group(['listing-1']).data!.id);
+    expect(group([]).error).toBeInstanceOf(HoldGroupSizeOutOfRange);
+    expect(group(Array.from({ length: 11 }, (_, index) => `listing-${index}`)).error).toBeInstanceOf(
+      HoldGroupSizeOutOfRange,
+    );
+    expect(group(['listing-1', 'listing-2', 'listing-1']).error).toBeInstanceOf(HoldGroupRepeatsListing);
+  });
+
+  it('places each hold of it until its end, in it, refused as a hold on its own is, and recording NightsHeld', () => {
+    const made = group(['listing-1']).data as HoldGroup;
+    const args = { groupId: made.id, expiresAt: made.expiresAt, listing, traveller, stay, nightsFree: true, at };
+    const hold = Hold.placeInGroup(args).data as Hold;
+    expect(hold.groupId).toBe(made.id);
+    expect(hold.expiresAt).toEqual(made.expiresAt);
+    expect(hold.pullDomainEvents().map(e => e.constructor.name)).toEqual(['NightsHeldEvent']);
+    expect(Hold.fromSnapshot(hold.toSnapshot()).groupId).toBe(made.id);
+    expect(Hold.placeInGroup({ ...args, nightsFree: false }).error).toBeInstanceOf(NightNotBookable);
+    expect(place().data!.groupId).toBeNull();
   });
 });
 

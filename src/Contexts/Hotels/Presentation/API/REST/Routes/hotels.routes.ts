@@ -21,6 +21,7 @@ import {
   GetMyEstablishmentsResSchema,
   GetOccupancyResSchema,
   GetRoomTypeResSchema,
+  LocateEstablishmentBodySchema,
   OccupancyQuerySchema,
   OpenEstablishmentBodySchema,
   RoomTypeParamsSchema,
@@ -68,6 +69,19 @@ export const hotelRoutes = function (
       },
     },
     establishments.describeEstablishment.bind(establishments),
+  );
+
+  fastify.put(
+    '/establishments/:id/location',
+    {
+      schema: {
+        tags: ['hotels'],
+        params: EstablishmentParamsSchema,
+        body: LocateEstablishmentBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    establishments.locateEstablishment.bind(establishments),
   );
 
   fastify.post(

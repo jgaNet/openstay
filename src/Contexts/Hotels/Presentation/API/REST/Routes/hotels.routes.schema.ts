@@ -73,6 +73,13 @@ export const DescribeEstablishmentBodySchema = {
   },
 } as const;
 
+/** Places an establishment on the map: its latitude and longitude, in degrees (whether each is in range is the domain's to refuse). */
+export const LocateEstablishmentBodySchema = {
+  type: 'object',
+  required: ['latitude', 'longitude'],
+  properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
+} as const;
+
 /** Adds a room type: what it is, how many it takes, and the nightly price of each unit. */
 export const AddRoomTypeBodySchema = {
   type: 'object',
@@ -137,11 +144,18 @@ export const AcceptedResSchema = {
   202: { type: 'object', required: ['operationId'], properties: { operationId: { type: 'string' } } },
 } as const;
 
-/** The search's query string: a city, the nights (from, to) and the guests one unit takes, each text. */
+/**
+ * The search's query string: a city, an area of the map (its four edges, south, west, north and east, in degrees), or both; the nights
+ * (from, to) and the guests one unit takes, each text. Which searches make sense is the domain's to refuse, by name.
+ */
 export const SearchRoomTypesQuerySchema = {
   type: 'object',
   properties: {
     city: { type: 'string' },
+    south: { type: 'string' },
+    west: { type: 'string' },
+    north: { type: 'string' },
+    east: { type: 'string' },
     from: { type: 'string' },
     to: { type: 'string' },
     guests: { type: 'string' },
@@ -155,12 +169,20 @@ export const OccupancyQuerySchema = {
   properties: { from: { type: 'string' }, to: { type: 'string' } },
 } as const;
 
+/** A point of the map, in degrees, or null while the establishment is not placed. */
+const LocationSchema = {
+  type: ['object', 'null'],
+  required: ['latitude', 'longitude'],
+  properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
+} as const;
+
 const RoomTypeSearchProperties = {
   id: { type: 'string' },
   establishmentId: { type: 'string' },
   establishmentName: { type: 'string' },
   city: { type: 'string' },
   country: { type: 'string' },
+  location: LocationSchema,
   name: { type: 'string' },
   description: { type: 'string' },
   capacity: { type: 'integer' },
@@ -202,6 +224,7 @@ const EstablishmentProperties = {
   city: { type: 'string' },
   country: { type: 'string' },
   currency: { type: 'string' },
+  location: LocationSchema,
   status: { type: 'string', enum: ['draft', 'published'] },
   roomTypes: {
     type: 'array',
@@ -227,6 +250,7 @@ const RoomTypeProperties = {
   establishmentName: { type: 'string' },
   city: { type: 'string' },
   country: { type: 'string' },
+  location: LocationSchema,
   name: { type: 'string' },
   description: { type: 'string' },
   capacity: { type: 'integer' },

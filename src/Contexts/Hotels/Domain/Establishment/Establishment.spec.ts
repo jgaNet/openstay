@@ -5,9 +5,11 @@ import { EstablishmentActor } from '@Contexts/Hotels/Domain/Actor';
 import { Establishment, OrganisationStanding } from './Establishment';
 import {
   EstablishmentDescribedEvent,
+  EstablishmentLocatedEvent,
   EstablishmentOpenedEvent,
   EstablishmentPublishedEvent,
 } from './EstablishmentEvents';
+import { EstablishmentLocation } from './EstablishmentLocation';
 import { EstablishmentDetails, checkDetails, checkPlace } from './EstablishmentRules';
 
 const AT = new Date('2026-11-30T10:00:00.000Z');
@@ -23,6 +25,7 @@ const DETAILS: EstablishmentDetails = {
   receptionHours: { from: '07:00', to: '23:00' },
 };
 const PLACE = { city: 'Porto', country: 'PT', currency: 'EUR' };
+const COUNTRIES = ['FR', 'PT'];
 const typeOf = (error: unknown) => (error as { type?: string }).type;
 
 function opened(): Establishment {
@@ -31,6 +34,7 @@ function opened(): Establishment {
     by: as('owner'),
     details: DETAILS,
     place: PLACE,
+    countries: COUNTRIES,
     at: AT,
   });
   if (result.isFailure()) throw new Error('not opened');
@@ -45,6 +49,7 @@ describe('Establishment (the hotels storm)', () => {
       by: as('manager'),
       details: DETAILS,
       place: PLACE,
+      countries: COUNTRIES,
       at: AT,
     });
     expect(result.isSuccess()).toBe(true);
@@ -69,12 +74,27 @@ describe('Establishment (the hotels storm)', () => {
 
   it('is refused to a viewer or a stranger, and to an organisation whose owner declared no trader information', () => {
     const open = (by: EstablishmentActor, organisation = ORGANISATION) =>
-      Establishment.open({ organisation, by, details: DETAILS, place: PLACE, at: AT });
+      Establishment.open({ organisation, by, details: DETAILS, place: PLACE, countries: COUNTRIES, at: AT });
     expect(typeOf(open(as('viewer')).error)).toBe('NotAnEstablishmentManager');
     expect(typeOf(open(as(null)).error)).toBe('NotAnEstablishmentManager');
     expect(typeOf(open(as('owner'), { ...ORGANISATION, traderDeclared: false }).error)).toBe(
       'TraderInformationRequired',
     );
+  });
+
+  it('is opened only in a country a listing may be in, refused by name in any other (the room-type-description storm)', () => {
+    const open = (country: string) =>
+      Establishment.open({
+        organisation: ORGANISATION,
+        by: as('owner'),
+        details: DETAILS,
+        place: { ...PLACE, country },
+        countries: COUNTRIES,
+        at: AT,
+      });
+    expect(open('FR').isSuccess()).toBe(true);
+    expect(typeOf(open('ZZ').error)).toBe('InvalidEstablishmentCountry');
+    expect(typeOf(open('BR').error)).toBe('InvalidEstablishmentCountry');
   });
 
   it('is described and published by the owner or a manager; publishing again records nothing', () => {
@@ -129,5 +149,74 @@ describe('Establishment (the hotels storm)', () => {
     expect(place({ country: 'pt' })).toBe('InvalidEstablishmentCountry');
     expect(place({ currency: 'USD' })).toBe('InvalidCurrency');
     expect(checkPlace(PLACE).data).toEqual(PLACE);
+  });
+});
+
+describe('Establishment on the map (the establishment-location storm)', () => {
+  const point = (latitude: unknown, longitude: unknown) => EstablishmentLocation.create({ latitude, longitude });
+  const PORTO = point(41.14, -8.61).data as EstablishmentLocation;
+
+  it('has no place until the owner or a manager places it, naming the units of its room types; a viewer is refused', () => {
+    const establishment = opened();
+    expect(establishment.location).toBeNull();
+    expect(establishment.toSnapshot().location).toBeNull();
+    expect(typeOf(establishment.locate(as('viewer'), PORTO, ['u1'], AT).error)).toBe('NotAnEstablishmentManager');
+    expect(typeOf(establishment.locate(as(null), PORTO, ['u1'], AT).error)).toBe('NotAnEstablishmentManager');
+    expect(establishment.pullDomainEvents()).toEqual([]);
+
+    expect(establishment.locate(as('manager'), PORTO, ['u1', 'u2'], AT).data).toBe(establishment._id.value);
+    expect(establishment.location).toEqual({ latitude: 41.14, longitude: -8.61 });
+    expect(establishment.pullDomainEvents()).toEqual([
+      EstablishmentLocatedEvent.set({
+        establishmentId: establishment._id.value,
+        unitIds: ['u1', 'u2'],
+        latitude: 41.14,
+        longitude: -8.61,
+        by: 'account-1',
+        at: AT.toISOString(),
+      }),
+    ]);
+  });
+
+  it('records nothing when placed again at the same point, and the new point when it is moved', () => {
+    const establishment = opened();
+    establishment.locate(as('owner'), PORTO, ['u1'], AT);
+    establishment.pullDomainEvents();
+    expect(establishment.locate(as('owner'), point(41.14, -8.61).data!, ['u1'], AT).isSuccess()).toBe(true);
+    expect(establishment.pullDomainEvents()).toEqual([]);
+
+    establishment.locate(as('owner'), point(-33.86, 151.2).data!, ['u1'], AT);
+    expect(establishment.pullDomainEvents()).toEqual([
+      expect.objectContaining({ payload: expect.objectContaining({ latitude: -33.86, longitude: 151.2 }) }),
+    ]);
+    expect(establishment.toSnapshot().location).toEqual({ latitude: -33.86, longitude: 151.2 });
+  });
+
+  it('refuses a point out of range or not a finite number by one name, and takes the edges', () => {
+    for (const [latitude, longitude] of [
+      [90.01, 0],
+      [-91, 0],
+      [0, 180.5],
+      [0, -181],
+      [Number.NaN, 0],
+      [0, Number.POSITIVE_INFINITY],
+      ['41', -8],
+      [null, 0],
+    ]) {
+      expect(typeOf(point(latitude, longitude).error)).toBe('InvalidEstablishmentLocation');
+    }
+    expect(point(90, 180).isSuccess()).toBe(true);
+    expect(point(-90, -180).isSuccess()).toBe(true);
+  });
+
+  it('is rebuilt with its place, recording nothing, and throws on a corrupted place', () => {
+    const establishment = opened();
+    establishment.locate(as('owner'), PORTO, [], AT);
+    const again = Establishment.fromSnapshot(establishment.toSnapshot());
+    expect(again.location).toEqual({ latitude: 41.14, longitude: -8.61 });
+    expect(again.pullDomainEvents()).toEqual([]);
+    expect(() =>
+      Establishment.fromSnapshot({ ...establishment.toSnapshot(), location: { latitude: 120, longitude: 0 } }),
+    ).toThrow();
   });
 });

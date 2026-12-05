@@ -57,6 +57,12 @@ export class InMemoryRoomTypes extends InMemorySnapshots<RoomTypeSnapshot> imple
     return found ? this.findById(found.id) : null;
   }
 
+  async unitIdsOfEstablishment(establishmentId: string): Promise<string[]> {
+    return [...this.kept.values()]
+      .filter(each => each.establishmentId === establishmentId)
+      .flatMap(each => each.unitIds);
+  }
+
   async save(roomType: RoomType): Promise<IResult<undefined>> {
     return this.store(roomType.toSnapshot());
   }

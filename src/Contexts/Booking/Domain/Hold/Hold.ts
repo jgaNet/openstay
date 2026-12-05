@@ -18,6 +18,8 @@ export interface HoldSnapshot {
   /** An ISO instant. */
   expiresAt: string;
   status: HoldStatus;
+  /** The group the hold was placed in with the holds of other listings, as one stay; `null` for a hold placed on its own. */
+  groupId: string | null;
   version: number;
 }
 
@@ -28,12 +30,16 @@ const STATUSES: readonly HoldStatus[] = ['held', 'released', 'used'];
  * refused for everything a quote would refuse; it runs until `expiresAt`, and ends earlier when its traveller releases
  * it or books a stay that shares a night with it, which uses it up. Past its time it has ended with nobody acting: time
  * is a parameter, and no sweep is needed. The calendar takes its nights, and gives them back when it ends.
+ *
+ * A hold may be placed in a group (the group-holds storm): the holds of several listings, placed in one decision, which share one end
+ * and count as one stay; releasing any of them releases the others still running (`HoldGroup`).
  */
 export class Hold extends AggregateRoot {
   readonly #listingId: string;
   readonly #travellerId: Id;
   readonly #stay: QuoteStay;
   readonly #expiresAt: Date;
+  readonly #groupId: string | null;
   #status: HoldStatus;
 
   private constructor(
@@ -43,6 +49,7 @@ export class Hold extends AggregateRoot {
     stay: QuoteStay,
     expiresAt: Date,
     status: HoldStatus,
+    groupId: string | null,
     version: number,
   ) {
     super(id, version);
@@ -51,6 +58,7 @@ export class Hold extends AggregateRoot {
     this.#stay = stay;
     this.#expiresAt = expiresAt;
     this.#status = status;
+    this.#groupId = groupId;
   }
 
   /** Holds the stay's nights for `ttlSeconds`, refused as a quote of it would be. Records NightsHeld. */
@@ -79,6 +87,7 @@ export class Hold extends AggregateRoot {
       stay,
       new Date(at.getTime() + ttlSeconds * 1000),
       'held',
+      null,
       0,
     );
     hold.record(
@@ -89,7 +98,46 @@ export class Hold extends AggregateRoot {
         checkIn: stay.checkIn,
         checkOut: stay.checkOut,
         guests: stay.guests,
-        expiresAt: hold.#expiresAt.toISOString(),
+        expiresAt: hold.expiresAt.toISOString(),
+      }),
+    );
+    return Result.ok(hold);
+  }
+
+  /**
+   * Holds the stay's nights as one hold of a group, until the end the group gives every hold of it, refused as a quote of it would be
+   * and as `place` refuses it. Records NightsHeld. The group decides which listings it holds and when they end (`HoldGroup`).
+   */
+  static placeInGroup({
+    groupId,
+    expiresAt,
+    listing,
+    traveller,
+    stay,
+    nightsFree,
+    at,
+  }: {
+    groupId: string;
+    expiresAt: Date;
+    listing: QuotedListing;
+    traveller: Id;
+    stay: QuoteStay;
+    nightsFree: boolean;
+    at: Date;
+  }): IResult<Hold> {
+    const quotable = stayQuotable({ listing, traveller, stay, nightsFree, at });
+    if (quotable.isFailure()) return Result.fail(quotable.error);
+
+    const hold = new Hold(Id.generate(), listing.id, traveller, stay, expiresAt, 'held', groupId, 0);
+    hold.record(
+      NightsHeldEvent.set({
+        holdId: hold.id,
+        listingId: listing.id,
+        travellerId: traveller.value,
+        checkIn: stay.checkIn,
+        checkOut: stay.checkOut,
+        guests: stay.guests,
+        expiresAt: hold.expiresAt.toISOString(),
       }),
     );
     return Result.ok(hold);
@@ -102,6 +150,9 @@ export class Hold extends AggregateRoot {
     const expiresAt = new Date(snapshot.expiresAt);
     if (Number.isNaN(expiresAt.getTime())) throw new Error(`The stored hold ${snapshot.id} has no valid expiry`);
     if (!STATUSES.includes(snapshot.status)) throw new Error(`The stored hold ${snapshot.id} has no valid status`);
+    if (snapshot.groupId !== null && (typeof snapshot.groupId !== 'string' || snapshot.groupId === '')) {
+      throw new Error(`The stored hold ${snapshot.id} has no valid group`);
+    }
 
     return new Hold(
       new Id(snapshot.id),
@@ -110,6 +161,7 @@ export class Hold extends AggregateRoot {
       stay.data,
       expiresAt,
       snapshot.status,
+      snapshot.groupId,
       snapshot.version,
     );
   }
@@ -132,6 +184,11 @@ export class Hold extends AggregateRoot {
 
   get expiresAt(): Date {
     return this.#expiresAt;
+  }
+
+  /** The group the hold was placed in, or `null` for a hold placed on its own. */
+  get groupId(): string | null {
+    return this.#groupId;
   }
 
   /** Whether the hold still holds its nights at `at`: neither released, nor used, nor past its time. */
@@ -197,6 +254,7 @@ export class Hold extends AggregateRoot {
       guests: this.#stay.guests,
       expiresAt: this.#expiresAt.toISOString(),
       status: this.#status,
+      groupId: this.#groupId,
       version: this.version,
     };
   }

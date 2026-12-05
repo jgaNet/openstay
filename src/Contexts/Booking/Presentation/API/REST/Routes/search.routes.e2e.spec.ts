@@ -202,6 +202,7 @@ describe('GET /listings', () => {
         'hostId',
         'id',
         'language',
+        'location',
         'nightlyPrice',
         'photos',
         'rating',
@@ -213,6 +214,7 @@ describe('GET /listings', () => {
     );
     expect(found[0]).toMatchObject({
       city: 'Lisbon',
+      location: null,
       photos: [],
       status: 'published',
       nightlyPrice: 9000,

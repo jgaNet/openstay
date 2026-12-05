@@ -10,10 +10,20 @@ import { freeUnits } from '@Contexts/Hotels/Domain/Nights';
 import { roomTypeSearchOf } from '@Contexts/Hotels/Domain/RoomTypeSearch';
 
 /** What a traveller gave: the raw values of the search, checked by the domain. */
-export type SearchRoomTypesQuery = { city?: unknown; from?: unknown; to?: unknown; guests?: unknown };
+export type SearchRoomTypesQuery = {
+  city?: unknown;
+  south?: unknown;
+  west?: unknown;
+  north?: unknown;
+  east?: unknown;
+  from?: unknown;
+  to?: unknown;
+  guests?: unknown;
+};
 
 /**
- * The room types of the published establishments of a city that take the guests in one unit and have at least one unit free on every
+ * The room types of the published establishments of a place — a city, an area of the map, or both (the establishment-location storm) —
+ * that take the guests in one unit and have at least one unit free on every
  * night of the stay — a unit whose listing is published and whose calendar gives every night now, as Listings and Booking say it
  * (UnitListings, UnitNights). In the order the queries port states; each with the number of its free units and its cover. Anyone reads
  * it; the site mixes it with the homes of SearchListings.
@@ -36,10 +46,10 @@ export class SearchRoomTypesQueryHandler extends QueryHandler<
     const search = roomTypeSearchOf(query);
     if (search.isFailure()) return Result.fail(search.error);
 
-    const { city, nights, guests } = search.data;
+    const { city, area, nights, guests } = search.data;
     const at = this.clock();
     const found: RoomTypeSearchView[] = [];
-    for (const type of await this.queries.findPublishedRoomTypes(city, guests)) {
+    for (const type of await this.queries.findPublishedRoomTypes({ city, area }, guests)) {
       const listings = await this.listings.findMany(type.unitIds);
       const bookable = new Set(listings.filter(each => each.status === 'published').map(each => each.id));
       const states = await this.nights.statesOf([...bookable], nights.list(), at);
@@ -55,6 +65,7 @@ export class SearchRoomTypesQueryHandler extends QueryHandler<
         establishmentName: type.establishmentName,
         city: type.city,
         country: type.country,
+        location: type.location,
         name: type.name,
         description: type.description,
         capacity: type.capacity,

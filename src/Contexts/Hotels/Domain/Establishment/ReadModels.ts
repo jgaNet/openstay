@@ -1,5 +1,11 @@
 import { EstablishmentStatus, ReceptionHours } from './DTOs';
 
+/** A point of the map, in degrees, as a reader reads it. */
+export interface LocationView {
+  latitude: number;
+  longitude: number;
+}
+
 /** A room type as its establishment's page lists it: what it is, its price, and how many units it has. */
 export interface RoomTypeSummaryView {
   id: string;
@@ -22,6 +28,8 @@ export interface EstablishmentView {
   city: string;
   country: string;
   currency: string;
+  /** Where it is on the map; null until it is placed. */
+  location: LocationView | null;
   status: EstablishmentStatus;
   roomTypes: RoomTypeSummaryView[];
 }
@@ -35,6 +43,8 @@ export interface RoomTypeView {
   establishmentStatus: EstablishmentStatus;
   city: string;
   country: string;
+  /** Where its establishment is on the map, every unit with it; null until it is placed. */
+  location: LocationView | null;
   name: string;
   description: string;
   capacity: number;
@@ -53,6 +63,8 @@ export interface RoomTypeSearchView {
   establishmentName: string;
   city: string;
   country: string;
+  /** Where its establishment is on the map; null until it is placed, and then never in an area searched. */
+  location: LocationView | null;
   name: string;
   description: string;
   capacity: number;

@@ -1,4 +1,11 @@
 import { EstablishmentView, RoomTypeView } from '@Contexts/Hotels/Domain/Establishment/ReadModels';
+import { RoomTypeArea } from '@Contexts/Hotels/Domain/RoomTypeSearch';
+
+/** Where a search of room types looks: a city (whatever its case), an area of the map (its edges inclusive), or both. */
+export interface RoomTypePlace {
+  city: string | null;
+  area: RoomTypeArea | null;
+}
 
 /** What the readers of establishments and room types read. Never an aggregate. */
 export interface IEstablishmentQueries {
@@ -11,8 +18,10 @@ export interface IEstablishmentQueries {
   /** The room type by its own id, with its unit ids; null when there is none. */
   findRoomTypeById(roomTypeId: string): Promise<RoomTypeView | null>;
   /**
-   * The room types of the published establishments of a city (whatever its case) that take at least `guests` in one unit, in the stated
-   * order: by currency, in the order of its code, then the lowest nightly price first, then by id. The same for everyone.
+   * The room types of the published establishments of the place — of a city (whatever its case), placed in an area (its edges inclusive;
+   * an establishment with no place is in none), or both — that take at least `guests` in one unit, in the stated order: by currency, in
+   * the order of its code, then the lowest nightly price first, then by id. The place only removes types, never reorders them. The same
+   * for everyone.
    */
-  findPublishedRoomTypes(city: string, guests: number): Promise<RoomTypeView[]>;
+  findPublishedRoomTypes(place: RoomTypePlace, guests: number): Promise<RoomTypeView[]>;
 }

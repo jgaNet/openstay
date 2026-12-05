@@ -48,13 +48,13 @@ export class InvalidEstablishmentCity extends Exception {
   }
 }
 
-/** An establishment's country is its ISO 3166-1 alpha-2 code, two capitals. */
+/** An establishment's country is its ISO 3166-1 alpha-2 code, two capitals, and one a listing may be in. */
 export class InvalidEstablishmentCountry extends Exception {
   constructor(country: unknown) {
     super({
       service: 'Hotels',
       type: 'InvalidEstablishmentCountry',
-      message: 'An establishment’s country is its ISO 3166-1 alpha-2 code, in capitals',
+      message: 'An establishment’s country is its ISO 3166-1 alpha-2 code, in capitals, and one a listing may be in',
       context: { country },
     });
   }
@@ -80,6 +80,18 @@ export class TraderInformationRequired extends Exception {
       type: 'TraderInformationRequired',
       message: 'The organisation’s owner declares its trader information before it opens an establishment',
       context: { organisationId },
+    });
+  }
+}
+
+/** An establishment's place on the map is a latitude from −90 to 90 and a longitude from −180 to 180, in degrees, both finite. */
+export class InvalidEstablishmentLocation extends Exception {
+  constructor(location: unknown) {
+    super({
+      service: 'Hotels',
+      type: 'InvalidEstablishmentLocation',
+      message: 'An establishment’s place is a latitude from -90 to 90 and a longitude from -180 to 180, in degrees',
+      context: { location },
     });
   }
 }

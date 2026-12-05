@@ -1,13 +1,21 @@
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
-import { IEstablishmentQueries } from '@Contexts/Hotels/Domain/Establishment/Ports/IEstablishmentQueries';
+import {
+  IEstablishmentQueries,
+  RoomTypePlace,
+} from '@Contexts/Hotels/Domain/Establishment/Ports/IEstablishmentQueries';
 import { EstablishmentView, RoomTypeView } from '@Contexts/Hotels/Domain/Establishment/ReadModels';
 
 import { EstablishmentRow, establishmentSnapshotOf } from './PostgresEstablishments';
 import { RoomTypeRow, unitsOf } from './PostgresRoomTypes';
 import { HOTELS_SCHEMA } from './HotelsSchema';
 
-type RoomTypeWithEstablishmentRow = RoomTypeRow & { establishment_name: string; establishment_status: string };
+type RoomTypeWithEstablishmentRow = RoomTypeRow & {
+  establishment_name: string;
+  establishment_status: string;
+  latitude: number | null;
+  longitude: number | null;
+};
 
 /** What the readers of establishments and room types read, over the tables the aggregates are saved to. */
 export class PostgresEstablishmentQueries implements IEstablishmentQueries {
@@ -46,15 +54,20 @@ export class PostgresEstablishmentQueries implements IEstablishmentQueries {
     return view ?? null;
   }
 
-  async findPublishedRoomTypes(city: string, guests: number): Promise<RoomTypeView[]> {
-    // The city is matched in JavaScript, so that its case folds the same way beyond ASCII, as the listings' search does.
+  async findPublishedRoomTypes(place: RoomTypePlace, guests: number): Promise<RoomTypeView[]> {
+    // The area is a BETWEEN on the establishment's two columns, inclusive at both edges; an establishment with no place is NULL there
+    // and never in an area. The city is matched in JavaScript, so that its case folds the same way beyond ASCII, as the listings' search
+    // does.
+    const area = place.area;
     const rows = await this.database.all<RoomTypeWithEstablishmentRow>(
       `${ROOM_TYPES_WITH_ESTABLISHMENT} WHERE e.status = 'published' AND t.capacity >= ?
+        ${area ? 'AND e.latitude BETWEEN ? AND ? AND e.longitude BETWEEN ? AND ?' : ''}
         ORDER BY t.currency COLLATE "C" ASC, t.nightly_price ASC, t.id COLLATE "C" ASC`,
       guests,
+      ...(area ? [area.south, area.north, area.west, area.east] : []),
     );
-    const wanted = city.toLowerCase();
-    return this.roomTypeViews(rows.filter(row => row.city.toLowerCase() === wanted));
+    const wanted = place.city?.toLowerCase() ?? null;
+    return this.roomTypeViews(rows.filter(row => wanted === null || row.city.toLowerCase() === wanted));
   }
 
   /** The establishments as read models, each with its room types in the order they were added and their units counted. */
@@ -80,6 +93,7 @@ export class PostgresEstablishmentQueries implements IEstablishmentQueries {
         city: s.city,
         country: s.country,
         currency: s.currency,
+        location: s.location,
         status: s.status,
         roomTypes: types
           .filter(type => type.establishment_id === row.id)
@@ -109,6 +123,8 @@ export class PostgresEstablishmentQueries implements IEstablishmentQueries {
       establishmentStatus: row.establishment_status === 'published' ? 'published' : 'draft',
       city: row.city,
       country: row.country,
+      location:
+        row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
       name: row.name,
       description: row.description,
       capacity: row.capacity,
@@ -120,5 +136,5 @@ export class PostgresEstablishmentQueries implements IEstablishmentQueries {
 }
 
 const ROOM_TYPES_WITH_ESTABLISHMENT = `
-  SELECT t.*, e.name AS establishment_name, e.status AS establishment_status
+  SELECT t.*, e.name AS establishment_name, e.status AS establishment_status, e.latitude, e.longitude
     FROM room_types t JOIN establishments e ON e.id = t.establishment_id`;

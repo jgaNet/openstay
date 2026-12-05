@@ -30,3 +30,27 @@ export class HoldNotRunning extends Exception {
     });
   }
 }
+
+/** A group of holds names each listing once: the same listing twice is not two rooms (the group-holds storm). */
+export class HoldGroupRepeatsListing extends Exception {
+  constructor(listingId: string) {
+    super({
+      service: 'Booking',
+      type: 'HoldGroupRepeatsListing',
+      message: 'A group of holds names each listing once',
+      context: { listingId },
+    });
+  }
+}
+
+/** A group of holds holds one listing at least and ten at most, the most an allotment names (the group-holds storm). */
+export class HoldGroupSizeOutOfRange extends Exception {
+  constructor(count: number, max: number) {
+    super({
+      service: 'Booking',
+      type: 'HoldGroupSizeOutOfRange',
+      message: `A group of holds holds from 1 to ${max} listings`,
+      context: { count, max },
+    });
+  }
+}

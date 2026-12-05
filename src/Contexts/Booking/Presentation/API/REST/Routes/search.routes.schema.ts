@@ -49,6 +49,7 @@ const ListingSchema = {
     'verified',
     'verifiedAt',
     'photos',
+    'location',
   ],
   properties: {
     id: { type: 'string' },
@@ -80,6 +81,13 @@ const ListingSchema = {
           addedAt: { type: 'string' },
         },
       },
+    },
+    location: {
+      type: ['object', 'null'],
+      required: ['latitude', 'longitude', 'withinMetres'],
+      properties: { latitude: { type: 'number' }, longitude: { type: 'number' }, withinMetres: { type: 'integer' } },
+      description:
+        'Where the listing is on the map, in degrees, as anyone reads it (ADR 115): a home moved from the point its host set by at most withinMetres (100), a unit of a room type exactly (0); null until it is placed',
     },
     indicative: {
       type: 'object',

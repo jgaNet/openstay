@@ -49,14 +49,65 @@ export class NotEnoughFreeUnits extends Exception {
   }
 }
 
-/** A search of room types names a city, and a number of guests that is a whole number, 1 or more, when it names one. */
+/**
+ * A search of room types names a city that is not blank, an area of the map, or both, and a number of guests that is a whole number,
+ * 1 or more, when it names one.
+ */
 export class InvalidRoomTypeSearch extends Exception {
   constructor(field: string, value: unknown) {
     super({
       service: 'Hotels',
       type: 'InvalidRoomTypeSearch',
-      message: 'A search names a city, and guests as a whole number, 1 or more',
+      message: 'A search names a city, an area of the map, or both, and guests as a whole number, 1 or more',
       context: { field, value },
+    });
+  }
+}
+
+/** An area of a search of room types has all four edges or none: a box with some of them and not all is refused. */
+export class AreaEdgesPartial extends Exception {
+  constructor(edges: unknown) {
+    super({
+      service: 'Hotels',
+      type: 'AreaEdgesPartial',
+      message: 'An area has all four edges, south, west, north and east, or none',
+      context: { edges },
+    });
+  }
+}
+
+/** An edge of an area is a number of degrees: a latitude from -90 to 90, or a longitude from -180 to 180. */
+export class InvalidCoordinate extends Exception {
+  constructor(edge: 'south' | 'west' | 'north' | 'east', value: unknown) {
+    super({
+      service: 'Hotels',
+      type: 'InvalidCoordinate',
+      message: 'An edge of an area is a number of degrees: a latitude from -90 to 90, a longitude from -180 to 180',
+      context: { [edge]: value },
+    });
+  }
+}
+
+/** The south of an area is not above its north. */
+export class SouthAboveNorth extends Exception {
+  constructor(south: number, north: number) {
+    super({
+      service: 'Hotels',
+      type: 'SouthAboveNorth',
+      message: 'The south of an area is not above its north',
+      context: { south, north },
+    });
+  }
+}
+
+/** The west of an area is not east of its east: an area does not cross the antimeridian. */
+export class WestEastOfEast extends Exception {
+  constructor(west: number, east: number) {
+    super({
+      service: 'Hotels',
+      type: 'WestEastOfEast',
+      message: 'The west of an area is not east of its east',
+      context: { west, east },
     });
   }
 }

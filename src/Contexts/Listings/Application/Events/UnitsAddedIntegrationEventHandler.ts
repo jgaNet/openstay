@@ -12,6 +12,7 @@ import { Country } from '@Contexts/Listings/Domain/Listing/Country';
 import { Listing } from '@Contexts/Listings/Domain/Listing/Listing';
 import { CancellationPolicy, ListingDescription } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { ListingTranslation } from '@Contexts/Listings/Domain/Listing/ListingTranslation';
+import { Location } from '@Contexts/Listings/Domain/Listing/Location';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
 
 /**
@@ -21,8 +22,9 @@ import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/ILis
  * changes them on the listing's own routes), kept out of the search on its own (ListingUnlisted), and published as its host would
  * publish it: when the account that added the units accepted the terms in force (request 98) and the city's registration rule is met
  * (feature 79). A unit whose city requires a registration number is left a draft, out of the search: its host gives it a number and
- * publishes it through the listing's own routes, and Hotels offers no draft unit to a traveller. Everything is saved in the reaction's
- * transaction; a unit already drafted, the same fact delivered twice, is left as it is.
+ * publishes it through the listing's own routes, and Hotels offers no draft unit to a traveller. When the fact carries the establishment's
+ * point, each unit is placed there as its host would place it (the establishment-location storm, ListingLocated). Everything is saved in
+ * the reaction's transaction; a unit already drafted, the same fact delivered twice, is left as it is.
  */
 export class UnitsAddedIntegrationEventHandler extends EventHandler<UnitsAddedIntegrationEvent> {
   constructor(
@@ -49,6 +51,12 @@ export class UnitsAddedIntegrationEventHandler extends EventHandler<UnitsAddedIn
     if (country.isFailure()) return country;
     const currency = Currency.create(p.currency);
     if (currency.isFailure()) return currency;
+    let location: Location | null = null;
+    if (p.location) {
+      const made = Location.create(p.location);
+      if (made.isFailure()) return made;
+      location = made.data;
+    }
 
     const host = new Id(p.hostId);
     const asHost = { id: host, managesOrganisation: false };
@@ -79,6 +87,10 @@ export class UnitsAddedIntegrationEventHandler extends EventHandler<UnitsAddedIn
         if (written.isFailure()) return written;
       }
       listing.unlist();
+      if (location !== null) {
+        const placed = listing.locate(asHost, location);
+        if (placed.isFailure()) return placed;
+      }
       // Published as its host would publish it; a rule it does not meet leaves it a draft, never a failed reaction.
       if (rule.isSuccess() && terms.isSuccess()) listing.publish(asHost, rule.data, at);
 

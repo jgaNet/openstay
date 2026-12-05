@@ -1,0 +1,40 @@
+# Several rooms held as one stay, as the owner decided on 30 November 2026 ("lift the limit of three rooms"): a traveller
+# holds the nights of several listings in one decision, all or none, and the group counts as one of their three stays.
+schemaVersion: 1
+feature: group-holds
+intent: >-
+  A signed-in traveller holds the same nights in several listings at once (the rooms an allotment named, up to ten), in one
+  decision: every listing's nights are held, or none is and the refusal is the first listing's rule by name. The group is
+  one stay towards the three a traveller may hold at a time; its holds end together, released or lapsed; each room is then
+  quoted and booked as today, its booking using its own hold.
+done: true
+hotSpots:
+- question: How many rooms, and how do they count?
+  decision: >-
+    Up to ten listings in a group, the most an allotment names. A group counts as one running stay towards the limit of
+    three (MAX_RUNNING_HOLDS stays three), so a traveller may hold a group of ten rooms and two other stays.
+- question: All or none?
+  decision: >-
+    All or none, in one decision and one transaction: if one listing's nights are not free, or its rules refuse the stay,
+    nothing is held and the operation's error is that listing's refusal by name (NightNotBookable, TooManyGuests, ...). The
+    same listing twice in a group is refused, HoldGroupRepeatsListing.
+- question: Released or lapsed?
+  decision: >-
+    Together. The holds of a group share one end; releasing any hold of a group releases every hold of it (HoldReleased for
+    each). A hold a booking used is not released with the others: that room is booked.
+- question: What of the hold of one room, as today?
+  decision: >-
+    Unchanged: HoldNights holds one listing, a stay on its own, counted as one.
+contexts:
+- id: Booking
+  commands:
+  - name: HoldNightsTogether
+    actor: a signed-in account
+    route: POST /holds/together
+    aggregate: Hold
+    events:
+    - NightsHeld
+  queries: []
+  events: []
+  policies: []
+links: []

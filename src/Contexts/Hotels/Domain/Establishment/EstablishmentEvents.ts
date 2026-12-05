@@ -13,3 +13,16 @@ export class EstablishmentDescribedEvent extends DomainEvent<{ establishmentId: 
 
 /** An establishment was published: anyone reads it, and its room types are searched. Publishing it again records nothing. */
 export class EstablishmentPublishedEvent extends DomainEvent<{ establishmentId: string; by: string; at: string }> {}
+
+/**
+ * An establishment was placed on the map, or moved: its point, and the units of every room type of it when it was placed, each a
+ * listing placed at the same point. Placing it again at the same point records nothing.
+ */
+export class EstablishmentLocatedEvent extends DomainEvent<{
+  establishmentId: string;
+  unitIds: string[];
+  latitude: number;
+  longitude: number;
+  by: string;
+  at: string;
+}> {}

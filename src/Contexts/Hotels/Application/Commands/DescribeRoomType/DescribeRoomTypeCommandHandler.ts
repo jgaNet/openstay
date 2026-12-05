@@ -12,8 +12,8 @@ import { checkRoomType } from '@Contexts/Hotels/Domain/RoomType/RoomTypeRules';
 import { DescribeRoomTypeCommandEvent } from './DescribeRoomTypeCommandEvent';
 
 /**
- * Says again what a room type says of itself, as the owner or a manager of its organisation. The units' listings keep what they say:
- * each is changed, if at all, through the listing's own routes. Its answer is the type's id.
+ * Says again what a room type says of itself, as the owner or a manager of its organisation. Every unit of it is described the same way,
+ * by Listings, once RoomTypeDescribed is said (the room-type-description storm). Its answer is the type's id.
  */
 export class DescribeRoomTypeCommandHandler extends CommandHandler<DescribeRoomTypeCommandEvent> {
   constructor(

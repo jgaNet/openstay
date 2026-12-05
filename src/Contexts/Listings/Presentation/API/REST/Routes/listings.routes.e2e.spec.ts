@@ -251,7 +251,7 @@ describe('PUT /v1/listings/{id}/location, and a search by an area', () => {
     expect((await command('PUT', `/listings/${id}/location`, { latitude: 38.72, longitude: -9.14 }, host)).status).toBe(
       'SUCCESS',
     );
-    expect(await viewOf(id, host)).toMatchObject({ location: { latitude: 38.72, longitude: -9.14 } });
+    expect(await viewOf(id, host)).toMatchObject({ location: { latitude: 38.72, longitude: -9.14, withinMetres: 0 } });
   });
 
   it('refuses a latitude out of range as the operation error, a body that is not numbers with 400, and a stranger', async () => {
@@ -296,6 +296,118 @@ describe('PUT /v1/listings/{id}/location, and a search by an area', () => {
     expect((await refused.json()) as { message: string }).toMatchObject({
       message: expect.stringContaining('south'),
     });
+  });
+  it('answers each listing a search finds with its place on the map, null for one not placed, so that a map can show it', async () => {
+    const host = await accountWith('host.area.location@example.com', ['host']);
+    const where = `Mapton ${Date.now()}`;
+    const placed = (
+      (await command('POST', '/listings', { ...flat, city: where, title: 'Placed' }, host)).result as { id: string }
+    ).id;
+    const unplaced = (
+      (await command('POST', '/listings', { ...flat, city: where, title: 'Not placed' }, host)).result as { id: string }
+    ).id;
+    await command('PUT', `/listings/${placed}/location`, { latitude: 38.71, longitude: -9.13 }, host);
+    for (const id of [placed, unplaced]) await command('POST', `/listings/${id}/publish`, undefined, host);
+
+    const found = await request('GET', `/listings?city=${encodeURIComponent(where)}`);
+    expect(found.status).toBe(200);
+    const locations = Object.fromEntries(
+      ((await found.json()) as { id: string; location: unknown }[]).map(each => [each.id, each.location]),
+    );
+    expect(locations[unplaced]).toBeNull();
+    const answered = locations[placed] as { latitude: number; longitude: number; withinMetres: number };
+    expect(answered.withinMetres).toBe(100);
+    expect(metresBetween(answered, { latitude: 38.71, longitude: -9.13 })).toBeLessThanOrEqual(100);
+  });
+});
+
+/** The distance between two points on the Earth's mean radius, in metres (haversine). */
+function metresBetween(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): number {
+  const radians = (degrees: number) => (degrees * Math.PI) / 180;
+  const dLat = radians(b.latitude - a.latitude);
+  const dLng = radians(b.longitude - a.longitude);
+  const h =
+    Math.sin(dLat / 2) ** 2 + Math.cos(radians(a.latitude)) * Math.cos(radians(b.latitude)) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6_371_008.8 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+describe('A home is placed to within a hundred metres, its host reads it exactly (ADR 115)', () => {
+  type Place = { latitude: number; longitude: number; withinMetres: number };
+  const set = { latitude: 38.7139, longitude: -9.1394 };
+
+  async function placedHome(host: string, city: string): Promise<string> {
+    const id = ((await command('POST', '/listings', { ...flat, city }, host)).result as { id: string }).id;
+    await command('PUT', `/listings/${id}/location`, set, host);
+    await command('POST', `/listings/${id}/publish`, undefined, host);
+    return id;
+  }
+
+  it('answers anyone but the host a point moved by at most a hundred metres, the same one every time', async () => {
+    const host = await accountWith('host.within.1@example.com', ['host']);
+    const traveller = await accountWith('traveller.within.1@example.com', ['traveller']);
+    const id = await placedHome(host, `Withinton ${Date.now()}`);
+
+    const byTraveller = (await viewOf(id, traveller)).location as Place;
+    const anonymous = (await (await request('GET', `/listings/${id}`)).json()) as { location: Place };
+    expect(byTraveller.withinMetres).toBe(100);
+    expect(byTraveller).not.toEqual({ ...set, withinMetres: 100 });
+    expect(metresBetween(byTraveller, set)).toBeLessThanOrEqual(100);
+    expect(anonymous.location).toEqual(byTraveller);
+    expect((await viewOf(id, traveller)).location).toEqual(byTraveller);
+  });
+
+  it('answers the host the point exactly, on the listing and on GET /listings/mine', async () => {
+    const host = await accountWith('host.within.2@example.com', ['host']);
+    const id = await placedHome(host, `Exacton ${Date.now()}`);
+
+    expect((await viewOf(id, host)).location).toEqual({ ...set, withinMetres: 0 });
+    const mine = (await (await request('GET', '/listings/mine', undefined, host)).json()) as {
+      id: string;
+      location: Place;
+    }[];
+    expect(mine.find(each => each.id === id)?.location).toEqual({ ...set, withinMetres: 0 });
+  });
+
+  it('answers a manager of its organisation the point exactly, and a stranger moved', async () => {
+    const host = await accountWith('host.within.3@example.com', ['host']);
+    const manager = await accountWith('manager.within.3@example.com', ['traveller']);
+    const stranger = await accountWith('stranger.within.3@example.com', ['traveller']);
+    const organisationId = (await command('POST', '/organisations', { name: 'Within' }, host)).result!.id;
+    const id = await placedHome(host, `Managerton ${Date.now()}`);
+    await command('POST', `/listings/${id}/move-to-organisation`, { organisationId }, host);
+    const added = await command(
+      'POST',
+      `/organisations/${organisationId}/members`,
+      { email: 'manager.within.3@example.com', role: 'manager' },
+      host,
+    );
+    expect(added.status).toBe('SUCCESS');
+
+    expect((await viewOf(id, manager)).location).toEqual({ ...set, withinMetres: 0 });
+    expect(((await viewOf(id, stranger)).location as Place).withinMetres).toBe(100);
+  });
+
+  it('answers a search the same moved point as the listing, and finds it by an area around the point its host set', async () => {
+    const host = await accountWith('host.within.4@example.com', ['host']);
+    const where = `Searchton ${Date.now()}`;
+    const id = await placedHome(host, where);
+    const read = (await viewOf(id, await accountWith('traveller.within.4@example.com', ['traveller'])))
+      .location as Place;
+
+    const byCity = (await (await request('GET', `/listings?city=${encodeURIComponent(where)}`)).json()) as {
+      id: string;
+      location: Place;
+    }[];
+    expect(byCity.find(each => each.id === id)?.location).toEqual(read);
+
+    // A box whose edges are a millionth of a degree around the point set: only the point set is inside it.
+    const box = `south=${set.latitude - 1e-6}&west=${set.longitude - 1e-6}&north=${set.latitude + 1e-6}&east=${set.longitude + 1e-6}`;
+    const byArea = (await (await request('GET', `/listings?city=${encodeURIComponent(where)}&${box}`)).json()) as {
+      id: string;
+      location: Place;
+    }[];
+    expect(byArea.map(each => each.id)).toEqual([id]);
+    expect(byArea[0].location).toEqual(read);
   });
 });
 

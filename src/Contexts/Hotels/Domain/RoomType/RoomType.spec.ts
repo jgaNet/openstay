@@ -37,7 +37,7 @@ function added(units = 0): RoomType {
     nightlyPrice: 9000,
     at: AT,
   }).data as RoomType;
-  if (units > 0) roomType.addUnits(as('owner'), units, AT);
+  if (units > 0) roomType.addUnits(as('owner'), units, null, AT);
   roomType.pullDomainEvents();
   return roomType;
 }
@@ -79,7 +79,7 @@ describe('RoomType (the hotels storm)', () => {
 
   it('adds units in a batch, each with an id born here, announced with the type’s text and the establishment’s place', () => {
     const roomType = added();
-    const result = roomType.addUnits(as('manager'), 3, AT);
+    const result = roomType.addUnits(as('manager'), 3, null, AT);
     const unitIds = result.data as string[];
     expect(unitIds).toHaveLength(3);
     expect(new Set(unitIds).size).toBe(3);
@@ -99,14 +99,22 @@ describe('RoomType (the hotels storm)', () => {
         currency: 'EUR',
         city: 'Porto',
         country: 'PT',
+        location: null,
         at: AT.toISOString(),
       }),
     ]);
-    expect(typeOf(roomType.addUnits(as('viewer'), 1, AT).error)).toBe('NotAnEstablishmentManager');
-    expect(typeOf(roomType.addUnits(as('owner'), UNITS_MAX - 2, AT).error)).toBe('TooManyUnits');
+    // Units added once the establishment is placed are announced at its point (the establishment-location storm).
+    const placed = roomType.addUnits(as('owner'), 1, { latitude: 41.14, longitude: -8.61 }, AT);
+    expect(roomType.pullDomainEvents()).toEqual([
+      expect.objectContaining({
+        payload: expect.objectContaining({ unitIds: placed.data, location: { latitude: 41.14, longitude: -8.61 } }),
+      }),
+    ]);
+    expect(typeOf(roomType.addUnits(as('viewer'), 1, null, AT).error)).toBe('NotAnEstablishmentManager');
+    expect(typeOf(roomType.addUnits(as('owner'), UNITS_MAX - 2, null, AT).error)).toBe('TooManyUnits');
   });
 
-  it('is described and priced by the owner or a manager; the price names the units it prices', () => {
+  it('is described and priced by the owner or a manager; the description and the price name the units they reach', () => {
     const roomType = added(2);
     expect(typeOf(roomType.setPrice(as('viewer'), 10000, AT).error)).toBe('NotAnEstablishmentManager');
     expect(typeOf(roomType.describeType(as(null), DETAILS, AT).error)).toBe('NotAnEstablishmentManager');
@@ -114,7 +122,16 @@ describe('RoomType (the hotels storm)', () => {
     expect(roomType.setPrice(as('owner'), 10000, AT).isSuccess()).toBe(true);
     const id = roomType._id.value;
     expect(roomType.pullDomainEvents()).toEqual([
-      RoomTypeDescribedEvent.set({ roomTypeId: id, by: 'acc-1', at: AT.toISOString() }),
+      RoomTypeDescribedEvent.set({
+        roomTypeId: id,
+        establishmentId: 'est-1',
+        unitIds: roomType.unitIds,
+        name: 'Twin',
+        description: 'River view',
+        capacity: 2,
+        by: 'acc-1',
+        at: AT.toISOString(),
+      }),
       RoomTypePriceSetEvent.set({
         roomTypeId: id,
         unitIds: roomType.unitIds,
@@ -129,20 +146,28 @@ describe('RoomType (the hotels storm)', () => {
   it('attaches a listing of its organisation once, and detaches one of its units', () => {
     const roomType = added();
     const listing: CandidateListing = { id: 'listing-1', organisationId: 'org-1', archived: false };
-    const attach = (raw = listing, already = false) => roomType.attachUnit(as('owner'), raw, already, AT);
+    const attach = (raw = listing, already = false) => roomType.attachUnit(as('owner'), raw, already, null, AT);
     expect(typeOf(attach({ ...listing, organisationId: 'org-2' }).error)).toBe('ListingNotInOrganisation');
     expect(typeOf(attach({ ...listing, organisationId: null }).error)).toBe('ListingNotInOrganisation');
     expect(typeOf(attach({ ...listing, archived: true }).error)).toBe('ListingArchived');
     expect(typeOf(attach(listing, true).error)).toBe('ListingAlreadyAUnit');
-    expect(typeOf(roomType.attachUnit(as('viewer'), listing, false, AT).error)).toBe('NotAnEstablishmentManager');
-    expect(attach().data).toBe('listing-1');
+    expect(typeOf(roomType.attachUnit(as('viewer'), listing, false, null, AT).error)).toBe('NotAnEstablishmentManager');
+    expect(roomType.attachUnit(as('owner'), listing, false, { latitude: 41.14, longitude: -8.61 }, AT).data).toBe(
+      'listing-1',
+    );
     expect(typeOf(attach().error)).toBe('ListingAlreadyAUnit');
     expect(typeOf(roomType.detachUnit(as('owner'), 'listing-2', AT).error)).toBe('NotAUnitOfTheType');
     expect(roomType.detachUnit(as('manager'), 'listing-1', AT).data).toBe('listing-1');
     expect(roomType.unitIds).toEqual([]);
     const id = roomType._id.value;
     expect(roomType.pullDomainEvents()).toEqual([
-      UnitAttachedEvent.set({ roomTypeId: id, listingId: 'listing-1', by: 'acc-1', at: AT.toISOString() }),
+      UnitAttachedEvent.set({
+        roomTypeId: id,
+        listingId: 'listing-1',
+        location: { latitude: 41.14, longitude: -8.61 },
+        by: 'acc-1',
+        at: AT.toISOString(),
+      }),
       UnitDetachedEvent.set({ roomTypeId: id, listingId: 'listing-1', by: 'acc-1', at: AT.toISOString() }),
     ]);
   });
