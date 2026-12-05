@@ -26,7 +26,7 @@ try {
     exposures: loadExposures(process.cwd()),
     operations,
     logger,
-    info: { name: 'openstay', version: process.env.npm_package_version ?? '0.1.0' },
+    info: { name: 'openstay', title: 'OpenStay', version: process.env.npm_package_version ?? '0.1.0' },
   });
   await server.connect(new StdioServerTransport());
   logger.info('MCP server ready over STDIO', { tools: server.tools().length });

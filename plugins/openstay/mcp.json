@@ -3,7 +3,7 @@
   "mcpServers": {
     "openstay": {
       "type": "streamable-http",
-      "url": "https://api.openstay.example/mcp",
+      "url": "https://api.openstay.exostic.com/mcp",
       "extensions": {
         "com.openai": {
           "auth": {

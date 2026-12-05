@@ -70,7 +70,8 @@ export interface OpenStayMcpServerOptions {
   logger: Logger;
   session?: McpSession;
   /** What the server says it is; the catalogue's version is the application's. */
-  info?: { name: string; version: string };
+  /** What the server says it is when a client connects: its identifier, the name a person reads (`title`), its version. */
+  info?: { name: string; title?: string; version: string };
   /** Where the protected resource metadata is (ADR 103), named in the refusal of an anonymous session so a client learns where to get a token. */
   resourceMetadataUrl?: string;
 }
@@ -175,7 +176,7 @@ export class OpenStayMcpServer {
     );
     this.#byOperation = new Map(exposures.map(exposure => [exposure.operation, exposure.mcp.name]));
 
-    this.server = new Server(info ?? { name: 'openstay', version: '0.1.0' }, {
+    this.server = new Server(info ?? { name: 'openstay', title: 'OpenStay', version: '0.1.0' }, {
       capabilities: { tools: {}, resources: {}, prompts: {} },
       instructions: INSTRUCTIONS,
     });

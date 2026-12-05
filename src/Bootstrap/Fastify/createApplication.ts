@@ -725,7 +725,7 @@ export async function createApplication({
     exposures: loadExposures(process.cwd()),
     operations: mcpOperations,
     logger,
-    info: { name: 'openstay', version: process.env.npm_package_version ?? '0.1.0' },
+    info: { name: 'openstay', title: 'OpenStay', version: process.env.npm_package_version ?? '0.1.0' },
     webOrigins,
     protectedResource,
   });
