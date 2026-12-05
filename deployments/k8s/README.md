@@ -70,6 +70,24 @@ Set `STRIPE_SECRET_KEY` in `openstay-secrets` and OpenStay pays through Stripe C
    STRIPE_FEE_FIXED=25
    ```
 
+## Emails over SMTP
+
+With `SMTP_HOST` set, every notice (the code that verifies an email at sign-up, a booking, a message, a calendar conflict) is
+sent by email, in the account's language, with a link to the site's page
+(`src/Contexts/Notifications/Infrastructure/SmtpNoticeService.ts`). Into `openstay-secrets`, for OVH's mailbox:
+
+```env
+SMTP_HOST=ssl0.ovh.net
+SMTP_PORT=465
+SMTP_USER=openstay@exostic.com
+SMTP_PASSWORD=...
+MAIL_FROM=OpenStay <openstay@exostic.com>
+```
+
+For mail to reach the inbox, `exostic.com` needs DKIM on (OVH manager → Emails → DKIM) beside its SPF
+(`include:mx.ovh.com`). An OVH mailbox sends a few hundred emails an hour; past that, any transactional service's SMTP
+(Brevo, Postmark…) takes the same five variables.
+
 ## Day to day
 
 ```bash

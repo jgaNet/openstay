@@ -77,6 +77,9 @@ import { flagRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/fl
 import { reportRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/reports.routes';
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
 import { AccountsRecipientLanguages } from '@Contexts/Notifications/Infrastructure/AccountsRecipientLanguages';
+import { AccountsRecipientAddresses } from '@Contexts/Notifications/Infrastructure/AccountsRecipientAddresses';
+import { HttpNoticeService } from '@Contexts/Notifications/Infrastructure/HttpNoticeService';
+import { Mailer, smtpMailer, SmtpNoticeService } from '@Contexts/Notifications/Infrastructure/SmtpNoticeService';
 import { payoutPauseRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payout-pause.routes';
 import { paymentsWiring } from '@Contexts/Payments/module.local';
 import { PostgresDonationPaymentQueries } from '@Contexts/Payments/Infrastructure/PostgresDonationPaymentQueries';
@@ -252,6 +255,12 @@ export async function createApplication({
   paymentTtlSeconds = Number(process.env.PAYMENT_TTL_SECONDS || 3600),
   jobsIntervalSeconds = Number(process.env.JOBS_INTERVAL_SECONDS || 60),
   notifyUrl = process.env.NOTIFY_URL || undefined,
+  smtpHost = process.env.SMTP_HOST || undefined,
+  smtpPort = Number(process.env.SMTP_PORT || 465),
+  smtpUser = process.env.SMTP_USER || '',
+  smtpPassword = process.env.SMTP_PASSWORD || '',
+  mailFrom = process.env.MAIL_FROM || undefined,
+  mailer = undefined,
   messageNoticeWindowSeconds = Number(process.env.MESSAGE_NOTICE_WINDOW_SECONDS || 900),
   paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
   paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || '',
@@ -301,6 +310,13 @@ export async function createApplication({
   paymentTtlSeconds?: number;
   jobsIntervalSeconds?: number;
   notifyUrl?: string;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpUser?: string;
+  smtpPassword?: string;
+  mailFrom?: string;
+  /** What sends the notices' emails in place of SMTP_HOST's server: a spec's own, to read what was sent. */
+  mailer?: Mailer;
   messageNoticeWindowSeconds?: number;
   paymentProviderUrl?: string;
   paymentProviderKey?: string;
@@ -634,13 +650,30 @@ export async function createApplication({
   if (!Number.isInteger(messageNoticeWindowSeconds) || messageNoticeWindowSeconds < 1) {
     throw new Error('MESSAGE_NOTICE_WINDOW_SECONDS is a whole number of seconds, 1 or more');
   }
-  // Notifications keeps the account's notice preferences always (request 75); without an outside notification service its notices
-  // are not wired: nothing is owed, stored or sent.
+  // Notifications keeps the account's notice preferences always (request 75); its notices are sent by email over SMTP when
+  // SMTP_HOST is set, to the outside service at NOTIFY_URL otherwise, and without either they are not wired: nothing is owed,
+  // stored or sent. The email goes to the address Accounts knows as it is sent, written in the language the notice was owed in,
+  // with the site's pages at the first web origin.
   // Notifications asks each recipient's language (feature 86) over Accounts' read model: the notice keeps it, in the language it was owed in.
+  const noticeMailer =
+    mailer ??
+    (smtpHost ? smtpMailer({ host: smtpHost, port: smtpPort, user: smtpUser, password: smtpPassword }) : undefined);
+  if (noticeMailer && !mailFrom)
+    throw new Error('MAIL_FROM is required with SMTP_HOST: the address the notices are sent from');
+  const noticeService = noticeMailer
+    ? new SmtpNoticeService(
+        noticeMailer,
+        new AccountsRecipientAddresses(accounts.accountQueries),
+        mailFrom as string,
+        webOrigins[0] ?? publicUrl ?? `http://localhost:${port}`,
+      )
+    : notifyUrl
+      ? new HttpNoticeService(notifyUrl)
+      : undefined;
   const notifications = notificationsWiring(
     database,
     new AccountsRecipientLanguages(accounts.accountQueries),
-    notifyUrl,
+    noticeService,
     messageNoticeWindowSeconds,
   );
 
