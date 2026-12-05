@@ -47,6 +47,29 @@ with that tag. What runs:
 
 Then push to `main`, or run the `deploy` workflow by hand.
 
+## Payments with Stripe Connect
+
+Set `STRIPE_SECRET_KEY` in `openstay-secrets` and OpenStay pays through Stripe Connect instead of `PAYMENT_PROVIDER_URL`
+(`src/Contexts/Payments/Infrastructure/StripePaymentProvider.ts`). In the Stripe dashboard (test mode first):
+
+1. **Connect** → enable it, Express accounts: a host's payout account is one, onboarded on Stripe's pages.
+2. **Developers → Webhooks**: two endpoints, both at `https://api.openstay.exostic.com/payments/webhook`:
+   - *Your account*: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+     `checkout.session.async_payment_failed`, `checkout.session.expired`, `refund.created`, `refund.updated`,
+     `refund.failed`, `charge.dispute.created`, `charge.dispute.closed`, `transfer.created`;
+   - *Connected accounts*: `account.updated`.
+3. Into `openstay-secrets`:
+
+   ```env
+   STRIPE_SECRET_KEY=sk_test_...
+   STRIPE_WEBHOOK_SECRET=whsec_platform...,whsec_connect...
+   # optional
+   STRIPE_CHECKOUT_RETURN_URL=https://openstay.exostic.com/bookings/{reference}
+   STRIPE_ONBOARDING_RETURN_URL=https://openstay.exostic.com/
+   STRIPE_FEE_PERCENT=1.5
+   STRIPE_FEE_FIXED=25
+   ```
+
 ## Day to day
 
 ```bash

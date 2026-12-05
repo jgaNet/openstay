@@ -103,6 +103,11 @@ import { AccountsAdministrators } from '@Contexts/Payments/Infrastructure/Accoun
 import { PaymentsOfBookings } from '@Contexts/Booking/Infrastructure/PaymentsOfBookings';
 import { HttpPaymentProvider } from '@Contexts/Payments/Infrastructure/HttpPaymentProvider';
 import { NoPaymentProvider } from '@Contexts/Payments/Infrastructure/NoPaymentProvider';
+import { HmacWebhookSignatures } from '@Contexts/Payments/Infrastructure/HmacWebhookSignatures';
+import { SignedProviderWebhooks } from '@Contexts/Payments/Infrastructure/SignedProviderWebhooks';
+import { StripeApi } from '@Contexts/Payments/Infrastructure/StripeApi';
+import { StripePaymentProvider } from '@Contexts/Payments/Infrastructure/StripePaymentProvider';
+import { StripeWebhooks } from '@Contexts/Payments/Infrastructure/StripeWebhooks';
 import { bankDetailsRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/bank-details.routes';
 import { payoutRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payouts.routes';
 import { receiptRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/receipts.routes';
@@ -206,6 +211,11 @@ const NOTICE_DELIVERY_MS = 1_000;
  * (docs/adr/0034-an-unpaid-booking-lapses-and-a-late-payment-is-refunded.md). The work nobody asks for runs every `JOBS_INTERVAL_SECONDS` (60 when not set).
  * ADMIN_EMAILS names the administrators, a comma-separated list of emails; Accounts decides who they are, and Payments reconciles
  * the provider's transactions with the ledger for them alone (docs/adr/0041).
+ * The payment provider is Stripe Connect when `STRIPE_SECRET_KEY` is set (docs/brief.md §4.7, ADR 31): its webhooks are signed with
+ * `STRIPE_WEBHOOK_SECRET` (the platform endpoint's and the Connect endpoint's secrets, comma-separated), Checkout sends the
+ * traveller back to `STRIPE_CHECKOUT_RETURN_URL` (`<first web origin>/bookings/{reference}` when not set) and onboarding a host to
+ * `STRIPE_ONBOARDING_RETURN_URL` (`<first web origin>/`); a card's fee is `STRIPE_FEE_PERCENT` % (1.5) plus `STRIPE_FEE_FIXED` minor
+ * units (25). Otherwise it is the provider at `PAYMENT_PROVIDER_URL`, signed with `PAYMENT_WEBHOOK_SECRET`, or none.
  * A code to verify an email stays valid for `EMAIL_CODE_TTL_SECONDS` (900 when not set), and Accounts makes the code from the
  * randomness the root gives: six digits, kept by the account until it is spent (request 76).
  * The photos of the listings are kept in a bucket of Google Cloud Storage (feature listing-photos, ADR 108), named by
@@ -246,6 +256,15 @@ export async function createApplication({
   paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
   paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || '',
   paymentWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
+  stripeSecretKey = process.env.STRIPE_SECRET_KEY || undefined,
+  stripeWebhookSecrets = String(process.env.STRIPE_WEBHOOK_SECRET || '')
+    .split(',')
+    .map(secret => secret.trim())
+    .filter(Boolean),
+  stripeCheckoutReturnUrl = process.env.STRIPE_CHECKOUT_RETURN_URL || undefined,
+  stripeOnboardingReturnUrl = process.env.STRIPE_ONBOARDING_RETURN_URL || undefined,
+  stripeFeePercent = Number(process.env.STRIPE_FEE_PERCENT || 1.5),
+  stripeFeeFixed = Number(process.env.STRIPE_FEE_FIXED || 25),
   adminEmails = process.env.ADMIN_EMAILS || '',
   clockOffsetDays = Number(process.env.CLOCK_OFFSET_DAYS || 0),
   transferConfirmDays = Number(process.env.TRANSFER_CONFIRM_DAYS || 7),
@@ -286,6 +305,12 @@ export async function createApplication({
   paymentProviderUrl?: string;
   paymentProviderKey?: string;
   paymentWebhookSecret?: string;
+  stripeSecretKey?: string;
+  stripeWebhookSecrets?: string[];
+  stripeCheckoutReturnUrl?: string;
+  stripeOnboardingReturnUrl?: string;
+  stripeFeePercent?: number;
+  stripeFeeFixed?: number;
   adminEmails?: string;
   clockOffsetDays?: number;
   transferConfirmDays?: number;
@@ -440,9 +465,23 @@ export async function createApplication({
   );
   // The provider Payments pays through: one instance, shared with Sustainability's question whether a provider is configured (feature 80)
   // and with the quotes' card fee, which Pricing asks of the provider's fee schedule (feature 90, ADR 89).
-  const paymentProvider = paymentProviderUrl
-    ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey)
-    : new NoPaymentProvider();
+  // Stripe Connect when STRIPE_SECRET_KEY is set (docs/brief.md §4.7, ADR 31), the provider at PAYMENT_PROVIDER_URL otherwise, none without either.
+  // Each reads its own webhooks into OpenStay's events; the signature's age is held to the machine's time, as the provider stamps it.
+  const frontEnd = webOrigins[0] ?? publicUrl ?? `http://localhost:${port}`;
+  const stripe = stripeSecretKey ? new StripeApi(stripeSecretKey) : undefined;
+  const paymentProvider = stripe
+    ? new StripePaymentProvider(stripe, {
+        checkoutReturnUrl: stripeCheckoutReturnUrl ?? `${frontEnd}/bookings/{reference}`,
+        onboardingReturnUrl: stripeOnboardingReturnUrl ?? `${frontEnd}/`,
+        feePercent: stripeFeePercent,
+        feeFixed: stripeFeeFixed,
+      })
+    : paymentProviderUrl
+      ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey)
+      : new NoPaymentProvider();
+  const paymentWebhooks = stripe
+    ? new StripeWebhooks(stripeWebhookSecrets, stripe)
+    : new SignedProviderWebhooks(new HmacWebhookSignatures(paymentWebhookSecret));
   // Messaging asks Listings who hosts a listing and who acts for it, and Booking which bookings a traveller has of it, over their
   // read models (ADR 54).
   // Hotels (ADR 109, the hotels storm) asks Accounts who owns, manages or views an organisation and whether its owner declared its
@@ -520,7 +559,7 @@ export async function createApplication({
     // Reconciliation asks whether the caller is an administrator, which Accounts decides from ADMIN_EMAILS (ADR 41).
     new AccountsAdministrators(accounts.accountQueries),
     paymentProvider,
-    paymentWebhookSecret,
+    paymentWebhooks,
     clock,
     transferConfirmDays,
     // A refund an agent asks for runs on the person's approval, used once in a transaction of Accounts' own (ADR 100).
@@ -676,7 +715,7 @@ export async function createApplication({
     .registerRoutes('/', reconciliationRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', paymentCostsRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', hostsReportRoutes, { paymentsModule: payments.module })
-    .registerRoutes('/', webhookRoutes, { webhookSignatures: payments.webhookSignatures });
+    .registerRoutes('/', webhookRoutes, { webhooks: payments.webhooks, clock: () => new Date() });
   // The stand-in store's objects are served by this server, at the address the read model carries (feature listing-photos).
   if (localPhotoFiles) app.registerRoutes('/', localPhotoRoutes, { photoFiles: localPhotoFiles });
 
