@@ -16,7 +16,7 @@ export interface McpOverHttpOptions {
   exposures: Exposure[];
   operations: Operation[];
   logger: Logger;
-  info: { name: string; version: string };
+  info: { name: string; title?: string; version: string };
   /** The origins a browser-based client may call from (`WEB_ORIGINS`); a request from another origin is refused (DNS rebinding). */
   webOrigins: string[];
   /** What this server is as a resource server (ADR 103), when it is one: its metadata URL is named on every refusal of a token. */

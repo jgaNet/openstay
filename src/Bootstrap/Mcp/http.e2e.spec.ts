@@ -146,6 +146,12 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
     await command('POST', `/listings/${listingId}/publish`, undefined, host.token);
   });
 
+  it('says who it is when a client connects: openstay, which a person reads as OpenStay', async () => {
+    const { client, close } = await connect();
+    expect(client.getServerVersion()).toMatchObject({ name: 'openstay', title: 'OpenStay' });
+    await close();
+  });
+
   it('serves the catalogue STDIO serves, anonymous, and the public tools as REST answers them', async () => {
     const { client, close } = await connect();
     const tools = (await client.listTools()).tools;
