@@ -53,7 +53,7 @@ Set `STRIPE_SECRET_KEY` in `openstay-secrets` and OpenStay pays through Stripe C
 (`src/Contexts/Payments/Infrastructure/StripePaymentProvider.ts`). In the Stripe dashboard (test mode first):
 
 1. **Connect** → enable it, Express accounts: a host's payout account is one, onboarded on Stripe's pages.
-2. **Developers → Webhooks**: two endpoints, both at `https://api.openstay.exostic.com/payments/webhook`:
+2. **Developers → Webhooks**: two endpoints, both at `https://api.openstay.exostic.com/v1/payments/webhook` (every route is under `API_PREFIX`):
    - *Your account*: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
      `checkout.session.async_payment_failed`, `checkout.session.expired`, `refund.created`, `refund.updated`,
      `refund.failed`, `charge.dispute.created`, `charge.dispute.closed`, `transfer.created`;
