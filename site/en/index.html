@@ -15,6 +15,8 @@
     <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/" />
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
     <meta name="theme-color" content="#0f766e" />
+    <!-- OpenStay's page in ChatGPT's app directory, e.g. https://chatgpt.com/apps/...; empty until the app is published, and the link is hidden. -->
+    <meta name="openstay-chatgpt-app" content="" />
     <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
     <link rel="alternate" type="text/plain" href="../llms.txt" title="llms.txt" />
 
@@ -197,7 +199,16 @@
       <p class="lede">Say what you are looking for, the way you would tell a friend. OpenStay understands, and answers with the total price, not a nightly rate that swells at the end.</p>
       <form class="ask" id="ask" aria-label="Describe your stay">
         <textarea id="ask-input" rows="1" placeholder="A flat in Nantes from 12 to 15 March, 2 adults, under €100 a night" autocomplete="off" enterkeyhint="search"></textarea>
-        <button type="submit"><svg aria-hidden="true" style="width:18px;height:18px"><use href="#ic-search"/></svg>Ask</button>
+        <div class="ask-send">
+          <button type="submit" id="ask-go"><svg aria-hidden="true" style="width:18px;height:18px"><use href="#ic-search"/></svg><span id="ask-go-label">Ask</span></button>
+          <button type="button" id="ask-where" aria-haspopup="menu" aria-expanded="false" aria-controls="ask-menu" aria-label="Choose where to ask"><svg aria-hidden="true" viewBox="0 0 12 12" style="width:12px;height:12px"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <div class="ask-menu" id="ask-menu" role="menu" aria-label="Where to ask" hidden>
+            <button type="button" role="menuitemradio" aria-checked="true" data-dest="openstay" data-label="Ask">On OpenStay (Demo)</button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-dest="chatgpt" data-label="Ask ChatGPT">In ChatGPT <span aria-hidden="true">↗</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-dest="claude" data-label="Ask Claude">In Claude <span aria-hidden="true">↗</span></button>
+            <div class="ask-menu-help"><a id="add-chatgpt" href="#" target="_blank" rel="noopener" hidden>Add OpenStay to ChatGPT</a><a href="developers/">Connect OpenStay to your assistant</a></div>
+          </div>
+        </div>
       </form>
       <div class="chips" aria-label="Example requests">
         <button type="button" class="chip">A house by the sea in Brittany for 4, a week in July</button>
@@ -699,9 +710,61 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(grow);
   window.addEventListener('load', grow); window.addEventListener('pageshow', grow); window.addEventListener('resize', grow);
   [200, 800, 2000].forEach(ms => setTimeout(grow, ms));
+  // Where the request goes: OpenStay's own search, or the person's assistant with OpenStay in it. ChatGPT calls the OpenStay app
+  // by its name (@OpenStay), once it is published in its directory and connected; Claude uses the OpenStay connector its user
+  // added. The links prefill the request (?q=), observed and not documented by either: the person reads it and sends it there.
+  // The destination is remembered in this browser only.
+  const DEST = 'openstay.askDestination';
+  const menu = document.getElementById('ask-menu');
+  const where = document.getElementById('ask-where');
+  const goLabel = document.getElementById('ask-go-label');
+  let destination = 'openstay';
+  function choose(dest) {
+    const item = menu.querySelector(`[data-dest="${dest}"]`);
+    if (!item) return;
+    destination = dest;
+    menu.querySelectorAll('[role=menuitemradio]').forEach(x => x.setAttribute('aria-checked', x === item ? 'true' : 'false'));
+    goLabel.textContent = item.dataset.label + (dest === 'openstay' ? '' : ' ↗');
+    try { localStorage.setItem(DEST, dest); } catch { /* a private window keeps nothing */ }
+  }
+  try { choose(localStorage.getItem(DEST) || 'openstay'); } catch { choose('openstay'); }
+  const openMenu = open => {
+    menu.hidden = !open;
+    where.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) (menu.querySelector('[aria-checked="true"]') || menu.querySelector('button')).focus();
+  };
+  where.addEventListener('click', () => openMenu(menu.hidden));
+  menu.querySelectorAll('[role=menuitemradio]').forEach(item => item.addEventListener('click', () => {
+    choose(item.dataset.dest);
+    openMenu(false);
+    where.focus();
+  }));
+  menu.addEventListener('keydown', e => {
+    const items = [...menu.querySelectorAll('[role=menuitemradio]')];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') { openMenu(false); where.focus(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+  });
+  document.addEventListener('click', e => { if (!menu.hidden && !e.target.closest('.ask-send')) openMenu(false); });
+  const assistantUrl = text => destination === 'chatgpt'
+    ? 'https://chatgpt.com/?q=' + encodeURIComponent('@OpenStay ' + text)
+    : 'https://claude.ai/new?q=' + encodeURIComponent('With OpenStay: ' + text);
+  const chatgptApp = document.querySelector('meta[name="openstay-chatgpt-app"]');
+  if (chatgptApp && chatgptApp.content) {
+    const add = document.getElementById('add-chatgpt');
+    add.href = chatgptApp.content;
+    add.hidden = false;
+  }
   askInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('ask').requestSubmit(); } });
-  document.getElementById('ask').addEventListener('submit', e => { e.preventDefault(); const v = askInput.value.trim(); if (v) answer(v); });
-  document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => { askInput.value = c.textContent; grow(); answer(c.textContent); }));
+  document.getElementById('ask').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = askInput.value.trim();
+    if (destination !== 'openstay') return void window.open(assistantUrl(v || askInput.placeholder), '_blank', 'noopener');
+    if (v) answer(v);
+  });
+  // A suggested request goes where the person chose, as one they typed.
+  document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => { askInput.value = c.textContent; grow(); document.getElementById('ask').requestSubmit(); }));
   const cp = document.getElementById('c-price'), cn = document.getElementById('c-nights');
   function calc() {
     const g = +cp.value * +cn.value;
