@@ -1,6 +1,7 @@
 import { Module } from '@Architecture/Application';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 import {
+  BookingAcceptedIntegrationEvent,
   BookingCancelledIntegrationEvent,
   BookingConfirmedIntegrationEvent,
   BookingRequestedIntegrationEvent,
@@ -16,6 +17,7 @@ import { MessageSentIntegrationEvent } from '@SharedKernel/Application/Integrati
 
 import { SetNoticePreferencesCommandEvent } from '@Contexts/Notifications/Application/Commands/SetNoticePreferences/SetNoticePreferencesCommandEvent';
 import { SetNoticePreferencesCommandHandler } from '@Contexts/Notifications/Application/Commands/SetNoticePreferences/SetNoticePreferencesCommandHandler';
+import { BookingAcceptedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingAcceptedIntegrationEventHandler';
 import { BookingCancelledIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingCancelledIntegrationEventHandler';
 import { CalendarConflictFoundIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/CalendarConflictFoundIntegrationEventHandler';
 import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingConfirmedIntegrationEventHandler';
@@ -90,6 +92,10 @@ export function notificationsWiring(
       {
         event: BookingRequestedIntegrationEvent,
         handlers: [new BookingRequestedIntegrationEventHandler(owing)],
+      },
+      {
+        event: BookingAcceptedIntegrationEvent,
+        handlers: [new BookingAcceptedIntegrationEventHandler(owing)],
       },
       {
         event: BookingCancelledIntegrationEvent,

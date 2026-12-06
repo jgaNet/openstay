@@ -191,3 +191,37 @@ describe('A request nobody decides', () => {
     expect((await h.book(second, await h.quote(second, id))).status).toBe('SUCCESS');
   });
 });
+
+describe('An accepted request', () => {
+  let app: FastifyApplication;
+  let h: ReturnType<typeof harness>;
+  beforeAll(async () => {
+    app = await createApplication({ paymentTtlSeconds: 60, acceptedPaymentTtlSeconds: 86400 });
+    await app.start(0);
+    h = harness(app);
+  });
+  afterAll(() => app.stop());
+
+  it('owes its payment within the time an accepted request is given, an instant booking within its own (ADR 120)', async () => {
+    const host = await h.account('host-due-1@example.com', ['host']);
+    const traveller = await h.account('traveller-due-1@example.com', ['traveller']);
+    const id = await h.listing(host, 'request');
+
+    const bookingId = (await h.book(traveller, await h.quote(traveller, id))).result!.id;
+    expect((await h.command('POST', `/bookings/${bookingId}/accept`, undefined, host)).status).toBe('SUCCESS');
+    const accepted = (await h.read(`/bookings/${bookingId}`, traveller)).body as { payment: { dueBy: string } };
+    const history = (await h
+      .request('GET', `/bookings/${bookingId}/history`, undefined, traveller)
+      .then(r => r.json())) as { status: string; at: string }[];
+    const acceptedAt = Date.parse(history.at(-1)!.at);
+    expect(Date.parse(accepted.payment.dueBy) - acceptedAt).toBe(86400 * 1000);
+
+    const instant = await h.listing(host, 'instant');
+    const bookedId = (await h.book(traveller, await h.quote(traveller, instant))).result!.id;
+    const booked = (await h.read(`/bookings/${bookedId}`, traveller)).body as { payment: { dueBy: string } };
+    const bookedHistory = (await h
+      .request('GET', `/bookings/${bookedId}/history`, undefined, traveller)
+      .then(r => r.json())) as { status: string; at: string }[];
+    expect(Date.parse(booked.payment.dueBy) - Date.parse(bookedHistory.at(-1)!.at)).toBe(60 * 1000);
+  });
+});

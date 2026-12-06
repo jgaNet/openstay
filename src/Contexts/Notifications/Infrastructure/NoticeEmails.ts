@@ -121,6 +121,25 @@ export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
               signature,
           };
 
+    case 'booking-accepted':
+      return lang === 'fr'
+        ? {
+            subject: 'Votre demande de réservation est acceptée',
+            text:
+              `Bonjour,\n\nL'hôte a accepté votre demande de réservation. Payez votre séjour pour le confirmer : ` +
+              `sans paiement avant l'échéance indiquée sur votre réservation, elle expire et les nuits sont libérées.\n\n` +
+              `Payer le séjour : ${page(`bookings/#${encodeURIComponent(notice.bookingId)}`)}` +
+              signature,
+          }
+        : {
+            subject: 'Your booking request was accepted',
+            text:
+              `Hello,\n\nThe host accepted your booking request. Pay for your stay to confirm it: ` +
+              `if it is not paid by the time shown on your booking, it lapses and the nights are released.\n\n` +
+              `Pay for the stay: ${page(`bookings/#${encodeURIComponent(notice.bookingId)}`)}` +
+              signature,
+          };
+
     case 'booking-cancelled':
       return lang === 'fr'
         ? {
@@ -195,6 +214,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'stay-paid':
       return { accountId: notice.hostId };
     case 'arrival-instructions':
+    case 'booking-accepted':
     case 'booking-cancelled':
     case 'message':
       return { accountId: notice.accountId };

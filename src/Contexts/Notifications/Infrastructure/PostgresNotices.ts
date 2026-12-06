@@ -211,7 +211,7 @@ function columnsOf(body: NoticeBody) {
   if (body.kind === 'message') {
     return { ...none, accountId: body.accountId, conversationId: body.conversationId };
   }
-  if (body.kind === 'booking-cancelled') {
+  if (body.kind === 'booking-cancelled' || body.kind === 'booking-accepted') {
     return { ...none, bookingId: body.bookingId, accountId: body.accountId };
   }
   if (body.kind === 'email-verification') {
@@ -245,8 +245,8 @@ function toSnapshot(row: NoticeRow): NoticeSnapshot {
           }
         : row.kind === 'message'
           ? { kind: 'message', accountId: row.account_id!, conversationId: row.conversation_id!, lang }
-          : row.kind === 'booking-cancelled'
-            ? { kind: 'booking-cancelled', accountId: row.account_id!, bookingId: row.booking_id!, lang }
+          : row.kind === 'booking-cancelled' || row.kind === 'booking-accepted'
+            ? { kind: row.kind, accountId: row.account_id!, bookingId: row.booking_id!, lang }
             : row.kind === 'email-verification'
               ? { kind: 'email-verification', accountId: row.account_id!, email: row.email!, code: row.code!, lang }
               : row.kind === 'calendar-conflict'

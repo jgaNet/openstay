@@ -162,7 +162,8 @@ import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/Integ
  * A booking's conditions are kept as versions, one for each change of dates, and a traveller lists their quotes with whether each is still valid
  * (docs/adr/0028-a-booking-keeps-each-version-of-its-conditions-and-a-traveller-lists-their-quotes.md).
  * A confirmed booking owes its payment by `paymentTtlSeconds` (ADR 34), decided here at confirmation; a sweep lapses the bookings not paid
- * by then, with nobody acting, and frees their nights (docs/adr/0034-an-unpaid-booking-lapses-and-a-late-payment-is-refunded.md).
+ * by then, with nobody acting, and frees their nights (docs/adr/0034-an-unpaid-booking-lapses-and-a-late-payment-is-refunded.md). A request
+ * its host accepts owes it by `acceptedPaymentTtlSeconds` instead: its traveller is not on the page when it is confirmed (ADR 120).
  * A host's dashboard reads the bookings of all their listings and each listing's occupancy over a range of nights; who is
  * a host is asked of Accounts through `hosts`, and the listings come through `listingTerms` (docs/adr/0024-a-host-reads-the-bookings-and-occupancy-of-their-listings.md).
  * Booking keeps the hosts an administrator suspended, from Accounts' words (request 66): their listings leave search and cannot be quoted,
@@ -190,6 +191,7 @@ export function bookingWiring(
   requestTtlSeconds: number,
   holdTtlSeconds: number,
   paymentTtlSeconds: number,
+  acceptedPaymentTtlSeconds: number,
   ratings: IListingRatings,
   clock: Clock,
   exchangeRates: IExchangeRates,
@@ -211,6 +213,9 @@ export function bookingWiring(
 
   if (!Number.isInteger(paymentTtlSeconds) || paymentTtlSeconds < 1) {
     throw new Error('PAYMENT_TTL_SECONDS is a whole number of seconds, 1 or more');
+  }
+  if (!Number.isInteger(acceptedPaymentTtlSeconds) || acceptedPaymentTtlSeconds < 1) {
+    throw new Error('ACCEPTED_PAYMENT_TTL_SECONDS is a whole number of seconds, 1 or more');
   }
 
   const calendars = new PostgresListingCalendars(database);
@@ -293,7 +298,7 @@ export function bookingWiring(
             calendars,
             listingTerms,
             collaborators,
-            paymentTtlSeconds,
+            acceptedPaymentTtlSeconds,
             nightCaps,
             clock,
             approvals,

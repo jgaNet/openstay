@@ -215,7 +215,8 @@ const NOTICE_DELIVERY_MS = 1_000;
  * A booking at a listing in request mode waits for its host for `BOOKING_REQUEST_TTL_SECONDS` (86400 when not set), and a
  * sweep expires the requests nobody decided (docs/adr/0008-requests-hold-their-nights-until-decided.md).
  * A traveller's hold of nights runs for `HOLD_TTL_SECONDS` (900 when not set), and ends by itself with no sweep (ADR 23).
- * A confirmed booking owes its payment by `PAYMENT_TTL_SECONDS` (3600 when not set), and a sweep lapses the ones not paid by then
+ * A confirmed booking owes its payment by `PAYMENT_TTL_SECONDS` (3600 when not set), a request its host accepts by
+ * `ACCEPTED_PAYMENT_TTL_SECONDS` (86400 when not set, ADR 120), and a sweep lapses the ones not paid by then
  * (docs/adr/0034-an-unpaid-booking-lapses-and-a-late-payment-is-refunded.md). The work nobody asks for runs every `JOBS_INTERVAL_SECONDS` (60 when not set).
  * ADMIN_EMAILS names the administrators, a comma-separated list of emails; Accounts decides who they are, and Payments reconciles
  * the provider's transactions with the ledger for them alone (docs/adr/0041).
@@ -259,6 +260,7 @@ export async function createApplication({
   requestTtlSeconds = Number(process.env.BOOKING_REQUEST_TTL_SECONDS || 86400),
   holdTtlSeconds = Number(process.env.HOLD_TTL_SECONDS || 900),
   paymentTtlSeconds = Number(process.env.PAYMENT_TTL_SECONDS || 3600),
+  acceptedPaymentTtlSeconds = Number(process.env.ACCEPTED_PAYMENT_TTL_SECONDS || 86400),
   jobsIntervalSeconds = Number(process.env.JOBS_INTERVAL_SECONDS || 60),
   notifyUrl = process.env.NOTIFY_URL || undefined,
   smtpHost = process.env.SMTP_HOST || undefined,
@@ -315,6 +317,8 @@ export async function createApplication({
   requestTtlSeconds?: number;
   holdTtlSeconds?: number;
   paymentTtlSeconds?: number;
+  /** The time a traveller has to pay a request its host accepted (ACCEPTED_PAYMENT_TTL_SECONDS, ADR 120). */
+  acceptedPaymentTtlSeconds?: number;
   jobsIntervalSeconds?: number;
   notifyUrl?: string;
   smtpHost?: string;
@@ -557,6 +561,7 @@ export async function createApplication({
     requestTtlSeconds,
     holdTtlSeconds,
     paymentTtlSeconds,
+    acceptedPaymentTtlSeconds,
     // A search shows each listing's rating from Reviews' read model (ADR 61).
     new BookingRatings(new PostgresStayReviewQueries(database)),
     clock,

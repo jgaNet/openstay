@@ -20,6 +20,17 @@ export interface BookingCancelledNoticeBody {
   lang: string;
 }
 
+/**
+ * A request its host accepted, told to its traveller: the stay is theirs once they pay it, before it lapses (ADR 120). The account
+ * is the traveller's, the booking is the stay. Owed once per booking; it cannot be turned off, since the booking lapses unpaid.
+ */
+export interface BookingAcceptedNoticeBody {
+  kind: 'booking-accepted';
+  accountId: string;
+  bookingId: string;
+  lang: string;
+}
+
 /** A notice about a message, told to one of the two parties of a conversation (the other side of the message). */
 export interface MessageNoticeBody {
   kind: 'message';
@@ -93,6 +104,7 @@ export interface ArrivalInstructionsNoticeBody {
 export type NoticeBody =
   | BookingNoticeBody
   | BookingCancelledNoticeBody
+  | BookingAcceptedNoticeBody
   | MessageNoticeBody
   | EmailVerificationNoticeBody
   | CalendarConflictNoticeBody
