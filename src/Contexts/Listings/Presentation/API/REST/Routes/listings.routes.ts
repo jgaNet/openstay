@@ -18,6 +18,8 @@ import {
   SetBookingWindowBodySchema,
   SetArrivalDaysBodySchema,
   SetListingCountryBodySchema,
+  SetListingTimeZoneBodySchema,
+  SetArrivalInstructionsBodySchema,
   TranslateListingBodySchema,
   SetListingDefaultLanguageBodySchema,
   SetListingCurrencyBodySchema,
@@ -97,6 +99,18 @@ export const listingRoutes = function (
     '/listings/:id/country',
     { schema: { tags: ['listings'], body: SetListingCountryBodySchema, response: ActionResSchema } },
     controller.setCountry.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/time-zone',
+    { schema: { tags: ['listings'], body: SetListingTimeZoneBodySchema, response: ActionResSchema } },
+    controller.setTimeZone.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/arrival-instructions',
+    { schema: { tags: ['listings'], body: SetArrivalInstructionsBodySchema, response: ActionResSchema } },
+    controller.setArrivalInstructions.bind(controller),
   );
 
   fastify.put(

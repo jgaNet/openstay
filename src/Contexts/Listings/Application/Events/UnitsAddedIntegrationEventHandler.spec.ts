@@ -22,6 +22,9 @@ import { UnitAttachedIntegrationEventHandler } from './UnitAttachedIntegrationEv
 import { UnitDetachedIntegrationEventHandler } from './UnitDetachedIntegrationEventHandler';
 import { UnitsAddedIntegrationEventHandler } from './UnitsAddedIntegrationEventHandler';
 
+/** No zone is found where a unit is placed: the unit keeps its country's. */
+const NO_ZONE = { zoneAt: async (): Promise<string | null> => null };
+
 /**
  * Listings' anti-corruption handlers on Hotels' facts (ADR 109): a unit added is drafted on the id Hotels announced, moved into the
  * organisation, published as its host would publish it and kept out of the search; one attached is kept out of it, one detached is
@@ -77,6 +80,7 @@ const handler = (rule = NO_RULE, terms = ACCEPTED, asked: string[] = []) =>
     { registrationOf: async city => (asked.push(city), rule) },
     { of: async accountId => (asked.push(accountId), terms) },
     () => NOW,
+    NO_ZONE,
   );
 
 describe('UnitsAddedIntegrationEventHandler (Hotels → Listings)', () => {
@@ -146,7 +150,7 @@ describe('UnitAttachedIntegrationEventHandler and UnitDetachedIntegrationEventHa
       (await queries.findPublished({ city: 'Porto', area: null }, 1, FILTERS)).map(each => each.id);
     expect(await search()).toEqual(['flat-1']);
 
-    const attach = new UnitAttachedIntegrationEventHandler(listings);
+    const attach = new UnitAttachedIntegrationEventHandler(listings, NO_ZONE);
     const attached = UnitAttachedIntegrationEvent.set({
       roomTypeId: 'type-1',
       listingId: 'flat-1',
@@ -200,7 +204,7 @@ describe('the reactions that place a unit at its establishment’s point (Hotels
     const archived = (await listings.findById('unit-3')) as Listing;
     archived.archive({ id: new Id('owner-1'), managesOrganisation: false });
     await listings.save(archived);
-    const locate = new EstablishmentLocatedIntegrationEventHandler(listings);
+    const locate = new EstablishmentLocatedIntegrationEventHandler(listings, NO_ZONE);
 
     const first = context();
     expect((await locate.execute(located(['unit-1', 'unit-2', 'unit-3', 'gone']), first.ctx)).isSuccess()).toBe(true);
@@ -249,7 +253,7 @@ describe('the reactions that place a unit at its establishment’s point (Hotels
       if (id === 'flat-2') unit.archive({ id: new Id('owner-1'), managesOrganisation: false });
       await listings.save(unit);
     }
-    const attach = new UnitAttachedIntegrationEventHandler(listings);
+    const attach = new UnitAttachedIntegrationEventHandler(listings, NO_ZONE);
     const attached = (listingId: string) =>
       UnitAttachedIntegrationEvent.set({ roomTypeId: 'type-1', listingId, location: PORTO, at: NOW.toISOString() });
 

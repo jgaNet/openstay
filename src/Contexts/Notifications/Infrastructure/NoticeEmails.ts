@@ -14,7 +14,8 @@ const languageOf = (lang: string): Lang => (lang.toLowerCase().startsWith('fr') 
 /**
  * Each notice worded as an email, in the language it was owed in, with the page of the site where the person acts on it. The
  * site serves French at its root and English under `/en` (`site/`). The text says what happened and where to look; it never
- * carries more than the notice does, so nothing the site would hide (an address, an amount) leaves by email.
+ * carries more than the notice does, so nothing the site would hide (an address, an amount) leaves by email: the arrival
+ * instructions are told to the traveller the site shows them to, the day they become theirs (ADR 118).
  */
 export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
   const lang = languageOf(notice.lang);
@@ -26,6 +27,53 @@ export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
       : '\n\n—\nOpenStay\nThis email was sent by OpenStay.';
 
   switch (notice.kind) {
+    case 'stay-paid':
+      return lang === 'fr'
+        ? {
+            subject: 'Paiement reçu pour un séjour',
+            text:
+              `Bonjour,\n\nLe voyageur a payé par carte son séjour du ${notice.checkIn} au ${notice.checkOut}. ` +
+              `Le paiement est reçu par OpenStay ; il vous sera versé une fois l'arrivée confirmée par le voyageur, ` +
+              `ou 24 heures après l'heure d'arrivée s'il ne signale rien. Vous n'avez rien à faire.\n\n` +
+              `Voir la réservation : ${page('host/')}` +
+              signature,
+          }
+        : {
+            subject: 'Payment received for a stay',
+            text:
+              `Hello,\n\nThe traveller paid by card for their stay from ${notice.checkIn} to ${notice.checkOut}. ` +
+              `OpenStay has received the payment; it will be paid out to you once the traveller confirms their arrival, ` +
+              `or 24 hours after the arrival time if they report nothing. There is nothing for you to do.\n\n` +
+              `See the booking: ${page('host/')}` +
+              signature,
+          };
+
+    case 'arrival-instructions': {
+      const when = arrivalTime(notice.arrivesAt, notice.timeZone, lang);
+      const instructions = notice.instructions;
+      return lang === 'fr'
+        ? {
+            subject: "Vos instructions d'arrivée",
+            text:
+              `Bonjour,\n\nVotre séjour commence demain : vous pouvez arriver à partir du ${when}.\n\n` +
+              (instructions
+                ? `Les instructions de votre hôte :\n\n${instructions}\n\n`
+                : `Votre hôte n'a pas laissé d'instructions : écrivez-lui dans la conversation de la réservation.\n\n`) +
+              `Une fois arrivé, confirmez votre arrivée ; en cas de problème, ouvrez une réclamation : ${page('bookings/')}` +
+              signature,
+          }
+        : {
+            subject: 'Your arrival instructions',
+            text:
+              `Hello,\n\nYour stay begins tomorrow: you may arrive from ${when}.\n\n` +
+              (instructions
+                ? `Your host's instructions:\n\n${instructions}\n\n`
+                : `Your host left no instructions: write to them in the booking's conversation.\n\n`) +
+              `Once there, confirm your arrival; if something is wrong, open a claim: ${page('bookings/')}` +
+              signature,
+          };
+    }
+
     case 'email-verification':
       return lang === 'fr'
         ? {
@@ -122,6 +170,20 @@ export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
   }
 }
 
+/** When the traveller may arrive, told in the listing's time zone: the day and the hour, and the zone's name. */
+function arrivalTime(arrivesAt: string, timeZone: string, lang: Lang): string {
+  const at = new Date(arrivesAt);
+  const parts = new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+    timeZone,
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(at);
+  return `${parts} (${timeZone})`;
+}
+
 /** Who a notice is for: the account the email goes to (a verification's address is the notice's own, the one to verify). */
 export function recipientOf(notice: NoticeToSend): { accountId: string; address?: string } {
   switch (notice.kind) {
@@ -130,7 +192,9 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'booking-confirmed':
     case 'booking-requested':
     case 'calendar-conflict':
+    case 'stay-paid':
       return { accountId: notice.hostId };
+    case 'arrival-instructions':
     case 'booking-cancelled':
     case 'message':
       return { accountId: notice.accountId };

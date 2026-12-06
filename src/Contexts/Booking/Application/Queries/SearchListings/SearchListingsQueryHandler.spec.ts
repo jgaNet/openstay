@@ -83,6 +83,10 @@ class FakeListingTerms implements IListingTerms {
   async findById(id: string): Promise<ListingTerms | null> {
     return this.answer.find(listing => listing.id === id) ?? null;
   }
+  async arrivalOf(): Promise<null> {
+    return null;
+  }
+
   async findByHost(hostId: string): Promise<ListingTerms[]> {
     return this.answer.filter(listing => listing.hostId === hostId);
   }

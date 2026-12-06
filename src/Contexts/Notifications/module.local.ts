@@ -4,7 +4,12 @@ import {
   BookingCancelledIntegrationEvent,
   BookingConfirmedIntegrationEvent,
   BookingRequestedIntegrationEvent,
+  StayPaidIntegrationEvent,
+  ArrivalInstructionsDueIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+import { StayPaidIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/StayPaidIntegrationEventHandler';
+import { ArrivalInstructionsDueIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/ArrivalInstructionsDueIntegrationEventHandler';
+import { ArrivalNoticeOwing } from '@Contexts/Notifications/Domain/ArrivalNotice/ArrivalNoticeOwing';
 import { EmailVerificationRequestedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
 import { CalendarConflictFoundIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 import { MessageSentIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/MessagingIntegrationEvents';
@@ -62,6 +67,7 @@ export function notificationsWiring(
   const messageOwing = new MessageNoticeOwing(windows, notices, preferences, languages, messageNoticeWindowSeconds);
   const verificationOwing = new EmailVerificationNoticeOwing(notices, languages);
   const conflictOwing = new CalendarConflictNoticeOwing(notices, languages);
+  const arrivalOwing = new ArrivalNoticeOwing(notices, languages);
 
   const module = new Module({
     name: 'Notifications',
@@ -88,6 +94,14 @@ export function notificationsWiring(
       {
         event: BookingCancelledIntegrationEvent,
         handlers: [new BookingCancelledIntegrationEventHandler(owing)],
+      },
+      {
+        event: StayPaidIntegrationEvent,
+        handlers: [new StayPaidIntegrationEventHandler(arrivalOwing)],
+      },
+      {
+        event: ArrivalInstructionsDueIntegrationEvent,
+        handlers: [new ArrivalInstructionsDueIntegrationEventHandler(arrivalOwing)],
       },
       {
         event: MessageSentIntegrationEvent,

@@ -1,7 +1,13 @@
-import { ListingTerms, IListingTerms, SearchPlace } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import {
+  ListingArrival,
+  ListingTerms,
+  IListingTerms,
+  SearchPlace,
+} from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { SearchFilters } from '@Contexts/Booking/Domain/Search/Search';
 import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListingQueries';
+import { instantIn } from '@Contexts/Listings/Domain/Listing/TimeZone';
 
 /**
  * Answers Booking's ListingTerms port from Listings' read model (ADR 4). The order and the filters are Listings' query's (ADR 15),
@@ -40,6 +46,20 @@ export class ListingsTerms implements IListingTerms {
   async findById(listingId: string): Promise<ListingTerms | null> {
     const listing = await this.listings.findView(listingId);
     return listing ? toTerms(listing) : null;
+  }
+
+  /** Read as its host side reads it, the only read that carries the instructions; Booking decides who is given them. */
+  async arrivalOf(listingId: string, checkIn: string, checkInFrom: string): Promise<ListingArrival | null> {
+    const listing = await this.listings.findView(listingId, null, 'host');
+    if (!listing) return null;
+    const zone = listing.timeZone;
+    return {
+      timeZone: zone,
+      dayStarts: instantIn(zone, checkIn, '00:00'),
+      arrivesAt: instantIn(zone, checkIn, checkInFrom),
+      instructionsFrom: instantIn(zone, dayBefore(checkIn), '00:00'),
+      instructions: listing.arrivalInstructions,
+    };
   }
 }
 
@@ -84,4 +104,11 @@ function toTerms(listing: ListingView): ListingTerms {
         }
       : null,
   };
+}
+
+/** The day before `day`, YYYY-MM-DD. */
+function dayBefore(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
 }

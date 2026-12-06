@@ -1,5 +1,5 @@
 // My bookings: the list (GET /bookings/mine) and one booking with its payment (GET /bookings/{id}), chosen by the
-// hash (#<id>). Paying asks the provider for a page (POST /bookings/{id}/pay, the operation's result) and goes
+// hash (#<id>), and the arrival of a paid stay (GET /bookings/{id}/arrival-instructions, POST /bookings/{id}/confirm-arrival). Paying asks the provider for a page (POST /bookings/{id}/pay, the operation's result) and goes
 // there; a direct transfer reads the host's instructions and sends the proof as bytes. The page decides nothing:
 // every status and refusal is the API's, shown in the page's words.
 (() => {
@@ -128,9 +128,11 @@
       <section class="auth-card"><h3>${T.total}</h3><table class="ledger-table tabular"><tbody>${lines}<tr class="total"><td>${T.totalLine}</td><td>${money(b.total, b.currency)}</td></tr></tbody></table>
         <p class="muted small">${T.policy}: ${esc(b.cancellationPolicy)}</p></section>
       <section class="auth-card" id="pay-card"><h3>${T.paymentTitle}</h3>${payBlock}</section>
+      <section class="auth-card" id="arrival" hidden></section>
       <section class="auth-card" id="receipts" hidden><h3>${T.receipts}</h3><ul id="receipts-list"></ul></section>
       <section class="auth-card trust" id="trust"></section>`;
     protections(b);
+    if (b.status === 'confirmed' && p && (p.status === 'paid' || p.status === 'declared')) arrival(id);
     document.getElementById('refresh')?.addEventListener('click', () => one(id));
     document.getElementById('pay')?.addEventListener('click', e =>
       busy(e.currentTarget, async () => {
@@ -154,9 +156,11 @@
     const box = document.getElementById('trust');
     const today = new Date().toISOString().slice(0, 10);
     const p = b.payment;
-    const afterStay = b.status === 'confirmed' && b.checkOut < today;
+    // A claim is opened from the arrival day on, up to 14 days after the check-out (ADR 118).
+    const begun = b.status === 'confirmed' && b.checkIn <= today;
     const windowEnd = new Date(new Date(b.checkOut).getTime() + 14 * 86400000).toISOString().slice(0, 10);
-    const inWindow = afterStay && today <= windowEnd;
+    const inWindow = begun && today <= windowEnd;
+    const afterStay = begun && today > windowEnd;
     const items = [
       { ok: true, text: T.trust.held },
       {
@@ -201,6 +205,51 @@
         e.target.closest('details').open = false;
       });
     });
+  }
+
+  // The arrival of a paid stay (ADR 118): when the traveller may arrive, the host's instructions from the day before, and the
+  // confirmation that pays the host. Before the day before, the API refuses ArrivalInstructionsNotYet (403), told as such.
+  async function arrival(id) {
+    const box = document.getElementById('arrival');
+    const r = await S.call('/bookings/' + encodeURIComponent(id) + '/arrival-instructions', { auth });
+    if (r.status === 403) {
+      box.innerHTML = `<h3>${T.arrival.title}</h3><p class="muted">${T.arrival.notYet}</p>`;
+      box.hidden = false;
+      return;
+    }
+    if (r.status !== 200 || !r.data) return;
+    const a = r.data;
+    const local = new Intl.DateTimeFormat(T.locale, {
+      timeZone: a.timeZone,
+      day: 'numeric',
+      month: 'long',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(a.arrivesAt));
+    const settled = a.arrival
+      ? `<p class="alert ok">${T.arrival[a.arrival.how].replace('{when}', when(a.arrival.at))}</p>`
+      : '';
+    const confirm = a.confirmable
+      ? `<p class="muted small">${T.arrival.confirmHint}</p><div class="actions"><button class="pill-btn primary" id="confirm-arrival">${T.arrival.confirm}</button></div>`
+      : '';
+    box.innerHTML = `<h3>${T.arrival.title}</h3>
+      <p>${T.arrival.from.replace('{when}', esc(local)).replace('{zone}', esc(a.timeZone))}</p>
+      ${
+        a.instructions
+          ? `<h4>${T.arrival.instructions}</h4><p class="instructions" style="white-space: pre-line">${esc(a.instructions)}</p>`
+          : `<p class="muted">${T.arrival.none}</p>`
+      }
+      ${settled}${confirm}`;
+    box.hidden = false;
+    document.getElementById('confirm-arrival')?.addEventListener('click', e =>
+      busy(e.currentTarget, async () => {
+        hide();
+        const made = await command('/bookings/' + encodeURIComponent(id) + '/confirm-arrival', { body: {}, auth });
+        if (!made) return;
+        show('ok', T.arrival.done);
+        arrival(id);
+      }),
+    );
   }
 
   // The direct transfer: the host's instructions, and the proof as bytes.

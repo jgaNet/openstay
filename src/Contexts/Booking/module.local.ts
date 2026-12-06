@@ -63,7 +63,11 @@ import { ICityNightCaps } from '@Contexts/Booking/Application/Ports/ICityNightCa
 import { BookingConfirmedHandler } from '@Contexts/Booking/Application/Events/BookingConfirmedHandler';
 import { BookingRequestedHandler } from '@Contexts/Booking/Application/Events/BookingRequestedHandler';
 import {
+  ArrivalConfirmedEvent,
+  ArrivalInstructionsDueEvent,
+  ArrivalPresumedEvent,
   BookingCancelledEvent,
+  BookingMarkedPaidEvent,
   BookingConfirmedEvent,
   BookingDatesChangedEvent,
   BookingLapsedEvent,
@@ -102,6 +106,17 @@ import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStat
 import { GetDateChangePreviewQueryHandler } from '@Contexts/Booking/Application/Queries/GetDateChangePreview/GetDateChangePreviewQueryHandler';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
 import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
+import { GetArrivalInstructionsQueryHandler } from '@Contexts/Booking/Application/Queries/GetArrivalInstructions/GetArrivalInstructionsQueryHandler';
+import { ConfirmArrivalCommandEvent } from '@Contexts/Booking/Application/Commands/ConfirmArrival/ConfirmArrivalCommandEvent';
+import { ConfirmArrivalCommandHandler } from '@Contexts/Booking/Application/Commands/ConfirmArrival/ConfirmArrivalCommandHandler';
+import { SendArrivalInstructionsCommandEvent } from '@Contexts/Booking/Application/Commands/SendArrivalInstructions/SendArrivalInstructionsCommandEvent';
+import { SendArrivalInstructionsCommandHandler } from '@Contexts/Booking/Application/Commands/SendArrivalInstructions/SendArrivalInstructionsCommandHandler';
+import { PresumeArrivalsCommandEvent } from '@Contexts/Booking/Application/Commands/PresumeArrivals/PresumeArrivalsCommandEvent';
+import { PresumeArrivalsCommandHandler } from '@Contexts/Booking/Application/Commands/PresumeArrivals/PresumeArrivalsCommandHandler';
+import { StayPaidHandler } from '@Contexts/Booking/Application/Events/StayPaidHandler';
+import { ArrivalInstructionsDueHandler } from '@Contexts/Booking/Application/Events/ArrivalInstructionsDueHandler';
+import { ArrivalConfirmedHandler } from '@Contexts/Booking/Application/Events/ArrivalConfirmedHandler';
+import { ArrivalPresumedHandler } from '@Contexts/Booking/Application/Events/ArrivalPresumedHandler';
 import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingBookings/GetListingBookingsQueryHandler';
 import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
 import { GetHostBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostBookings/GetHostBookingsQueryHandler';
@@ -326,6 +341,18 @@ export function bookingWiring(
         event: LapseUnpaidBookingsCommandEvent,
         handlers: [new LapseUnpaidBookingsCommandHandler(bookings, calendars, clock)],
       },
+      {
+        event: ConfirmArrivalCommandEvent,
+        handlers: [new ConfirmArrivalCommandHandler(bookings, listingTerms, clock)],
+      },
+      {
+        event: SendArrivalInstructionsCommandEvent,
+        handlers: [new SendArrivalInstructionsCommandHandler(bookings, listingTerms, clock)],
+      },
+      {
+        event: PresumeArrivalsCommandEvent,
+        handlers: [new PresumeArrivalsCommandHandler(bookings, listingTerms, clock)],
+      },
     ],
     domainEvents: [
       {
@@ -355,6 +382,22 @@ export function bookingWiring(
       {
         event: CalendarConflictFoundEvent,
         handlers: [new CalendarConflictFoundHandler()],
+      },
+      {
+        event: BookingMarkedPaidEvent,
+        handlers: [new StayPaidHandler()],
+      },
+      {
+        event: ArrivalInstructionsDueEvent,
+        handlers: [new ArrivalInstructionsDueHandler()],
+      },
+      {
+        event: ArrivalConfirmedEvent,
+        handlers: [new ArrivalConfirmedHandler()],
+      },
+      {
+        event: ArrivalPresumedEvent,
+        handlers: [new ArrivalPresumedHandler()],
       },
     ],
     integrationEvents: [
@@ -407,6 +450,7 @@ export function bookingWiring(
       new GetBookingQueryHandler(bookingQueries, contacts, listingTerms, collaborators, payments, clock),
       new GetDateChangePreviewQueryHandler(bookings, dateChange, clock),
       new GetBookingHistoryQueryHandler(bookingQueries, listingTerms, collaborators),
+      new GetArrivalInstructionsQueryHandler(bookingQueries, listingTerms, collaborators, clock),
       new GetBookingConditionsQueryHandler(bookingQueries, listingTerms, collaborators),
       new GetMyBookingsQueryHandler(bookingQueries),
       new GetListingBookingsQueryHandler(bookingQueries, listingTerms, collaborators),

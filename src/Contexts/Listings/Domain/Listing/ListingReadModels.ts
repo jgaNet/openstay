@@ -45,6 +45,20 @@ export interface ListingView {
   /** Whether the host declared the house rules, the defaults kept included; `false` while they are the defaults no one confirmed. */
   houseRulesDeclared: boolean;
   /**
+   * The time zone its times are read in (the arrival hour): the one its host side set, else the one found where it was placed, else its
+   * country's main zone.
+   */
+  timeZone: string;
+  /** Whether its host side set the time zone, rather than leaving the one its place or its country gives. */
+  timeZoneSet: boolean;
+  /** Where its time zone comes from: its host side, the place it was put at, or its country. */
+  timeZoneFrom: 'host' | 'location' | 'country';
+  /**
+   * What a traveller needs to get in, to its host side's own reads only; `null` to anyone else, and until written. A traveller reads
+   * them through the booking, from the day before the arrival (feature arrival-held-payout).
+   */
+  arrivalInstructions: string | null;
+  /**
    * Where the listing is on the map, in degrees, as its reader is answered it (ADR 115): a home moved from the point its host set by
    * at most `withinMetres` (100), a unit of a room type exactly (`withinMetres` 0); exactly to its host's own reads. `null` until its
    * host places it.

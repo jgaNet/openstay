@@ -1,0 +1,199 @@
+# OpenStay: the host's money waits for the traveller's arrival, as the session of 2026-12-06 decided it.
+schemaVersion: 1
+feature: arrival-held-payout
+intent: >-
+  A stay paid by card on the platform is paid out to its host once the traveller has arrived: the host is told the payment is
+  received, the traveller gets the arrival instructions the day before, and confirms the arrival or claims; with neither, the
+  arrival is presumed 24 hours after the arrival time and the host is paid; a claim holds the payout until an administrator decides.
+done: true
+hotSpots:
+- question: When is the host paid? (the payouts storm decided "after the check-in")
+  decision: >-
+    Changed: once the arrival is confirmed by the traveller, or presumed 24 hours after the arrival time with no action, and
+    no claim of the booking is undecided. The payout sweep reads it from the payment, as it reads a dispute. An ADR amends
+    ADR 37.
+- question: Which payments?
+  decision: >-
+    Paid by card through the provider only. A payment declared paid directly has no payout and is untouched; its traveller
+    still gets the arrival instructions.
+- question: What is the arrival time?
+  decision: The check-in day at the listing's "arrival from" hour (its house rules); the presumption falls 24 hours after it.
+- question: In which time zone is the arrival hour read?
+  decision: >-
+    The listing's own: a time zone of the tz database (Europe/Paris), set by its host side. Until it is set, the zone found
+    where the listing is placed on the map (read from the zones' boundaries, no outside system); until it is placed, the main
+    zone of the listing's country. No placing overrides a zone its host side set; every listing made before this feature reads
+    its country's until it is placed again.
+- question: A QR code to confirm the arrival?
+  decision: No. The traveller confirms on the site or through an assistant (MCP).
+- question: The arrival instructions — where, and who sees them?
+  decision: >-
+    Written by the host side on the listing, private: never in a public read nor in the preview. Optional: publishing does not
+    need them, the checklist recommends them. The traveller of a paid booking reads them from the day before the arrival;
+    the host side reads them at any time.
+- question: Sent how?
+  decision: >-
+    By email the day before the arrival, the instructions in the body, and readable in the booking on the site and over MCP.
+    Without instructions, the email invites the traveller to write to the host in the conversation.
+- question: The email to the host when the payment is received?
+  decision: Informative only, for a card payment, saying the payout follows the arrival; the host accepts nothing.
+- question: How does the traveller claim at the arrival?
+  decision: >-
+    With Support's existing claim, opened from the check-in day on (its window was after the check-out only). An administrator
+    decides it as today, with a refund when decided so; the payout is held while it is undecided.
+- question: A confirmation after a claim, or after the presumption?
+  decision: >-
+    Refused: an arrival is settled once. A claim after the presumption is still possible in its window; the payout is then
+    paid already, and a refund decided is the platform's, as today.
+- question: Who sends the instructions and presumes the arrivals?
+  decision: >-
+    Two sweeps of Booking, on OpenStay's one clock: the day before the check-in, a paid booking's instructions fall due
+    (ArrivalInstructionsDue); 24 hours after the arrival time, an arrival neither confirmed nor presumed is presumed
+    (ArrivalPresumed). Each fact once per booking.
+- question: The bookings that arrived before this feature?
+  decision: The presumption sweep reads only the arrivals of the last 7 days, so that a past stay is not presumed again.
+contexts:
+- id: Listings
+  commands:
+  - name: SetArrivalInstructions
+    actor: a signed-in account
+    route: PUT /listings/{id}/arrival-instructions
+    aggregate: Listing
+    events:
+    - ArrivalInstructionsSet
+  - name: SetListingTimeZone
+    actor: a signed-in account
+    route: PUT /listings/{id}/time-zone
+    aggregate: Listing
+    events:
+    - ListingTimeZoneSet
+  queries: []
+  events:
+  - ArrivalInstructionsSet
+  - ListingTimeZoneSet
+  policies: []
+- id: Booking
+  commands:
+  - name: ConfirmArrival
+    actor: a signed-in account
+    route: POST /bookings/{id}/confirm-arrival
+    aggregate: Booking
+    events:
+    - ArrivalConfirmed
+  queries:
+  - name: GetArrivalInstructions
+    actor: a signed-in account
+    route: GET /bookings/{id}/arrival-instructions
+  events:
+  - ArrivalConfirmed
+  - ArrivalInstructionsDue
+  - ArrivalPresumed
+  policies:
+  - 'on': BookingMarkedPaid
+    kind: domain-event
+    publishes:
+    - StayPaid
+    events: []
+  - 'on': ArrivalInstructionsDue
+    kind: domain-event
+    publishes:
+    - ArrivalInstructionsDue
+    events: []
+  - 'on': ArrivalConfirmed
+    kind: domain-event
+    publishes:
+    - ArrivalConfirmed
+    events: []
+  - 'on': ArrivalPresumed
+    kind: domain-event
+    publishes:
+    - ArrivalConfirmed
+    events: []
+- id: Support
+  commands: []
+  queries: []
+  events:
+  - ClaimDecided
+  - ClaimOpened
+  policies:
+  - 'on': ClaimOpened
+    kind: domain-event
+    publishes:
+    - ClaimOpened
+    events: []
+  - 'on': ClaimDecided
+    kind: domain-event
+    publishes:
+    - AdministratorDecided
+    events: []
+  - 'on': ClaimDecided
+    kind: domain-event
+    publishes:
+    - ClaimRefundDecided
+    events: []
+  - 'on': ClaimDecided
+    kind: domain-event
+    publishes:
+    - ClaimDecided
+    events: []
+- id: Payments
+  commands: []
+  queries: []
+  events:
+  - PaymentHeld
+  - PaymentHoldLifted
+  - PaymentReleased
+  policies:
+  - 'on': ArrivalConfirmed
+    kind: integration-event
+    publishes: []
+    events:
+    - PaymentReleased
+  - 'on': ClaimOpened
+    kind: integration-event
+    publishes: []
+    events:
+    - PaymentHeld
+  - 'on': ClaimDecided
+    kind: integration-event
+    publishes: []
+    events:
+    - PaymentHoldLifted
+- id: Notifications
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': StayPaid
+    kind: integration-event
+    publishes: []
+    events:
+    - NoticeOwed
+  - 'on': ArrivalInstructionsDue
+    kind: integration-event
+    publishes: []
+    events:
+    - NoticeOwed
+links:
+- mechanism: owned-port
+  upstream: Listings
+  downstream: Booking
+  contracts:
+  - ListingTerms
+- mechanism: integration-event
+  upstream: Booking
+  downstream: Payments
+  contracts:
+  - ArrivalConfirmed
+- mechanism: integration-event
+  upstream: Booking
+  downstream: Notifications
+  contracts:
+  - StayPaid
+  - ArrivalInstructionsDue
+- mechanism: integration-event
+  upstream: Support
+  downstream: Payments
+  contracts:
+  - ClaimOpened
+  - ClaimDecided

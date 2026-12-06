@@ -6,7 +6,11 @@
 export interface StayAsked {
   bookingId: string;
   travellerId: string;
+  /** The check-in day: a claim is opened from it on (feature arrival-held-payout). */
+  checkIn: string;
   checkOut: string;
+  /** Whether the stay has begun on the day asked: confirmed, checked in, and not unpaid past its deadline. */
+  begun: boolean;
   tookPlace: boolean;
   mayRead: boolean;
   hostSide: boolean;

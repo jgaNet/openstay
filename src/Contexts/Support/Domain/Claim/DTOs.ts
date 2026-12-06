@@ -47,8 +47,10 @@ export interface OpenClaimInput {
   openedById: string;
   amount: number;
   description: string;
+  checkIn: string;
   checkOut: string;
-  tookPlace: boolean;
+  /** Whether the stay has begun: confirmed, checked in, and not unpaid past its deadline. */
+  begun: boolean;
   alreadyUndecided: boolean;
   today: string;
   at: Date;

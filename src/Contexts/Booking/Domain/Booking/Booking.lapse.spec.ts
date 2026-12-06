@@ -106,7 +106,7 @@ describe('A booking owes its payment by a deadline, and lapses past it (ADR 34)'
 
   it('does not lapse once it is paid, and its payment time is not the one that lapses it', () => {
     const booking = confirmed();
-    booking.markPaid(new Date(at.getTime() + 1000));
+    booking.markPaid(new Date(at.getTime() + 1000), 'card');
 
     expect(booking.lapse(later).error).toBeInstanceOf(BookingIsPaid);
     expect(booking.toSnapshot().status).toBe('confirmed');
@@ -183,7 +183,7 @@ describe('A proof of transfer holds the lapse while the host side checks it (fea
 
   it('holds nothing for a booking already paid or no longer confirmed', () => {
     const paid = confirmed();
-    paid.markPaid(sent);
+    paid.markPaid(sent, 'card');
     paid.pullDomainEvents();
     paid.holdLapse('proof-1', sent);
     expect(paid.lapseHeld).toBe(false);

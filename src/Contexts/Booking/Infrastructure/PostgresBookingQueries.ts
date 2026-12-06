@@ -3,6 +3,7 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 
 import { statusAt } from '@Contexts/Booking/Domain/Booking/Booking';
 import {
+  BookingArrivalView,
   BookingConditionsView,
   BookingHistoryEntry,
   BookingHistoryStatus,
@@ -30,6 +31,22 @@ export class PostgresBookingQueries implements IBookingQueries {
   async findView(id: string): Promise<BookingView | null> {
     const row = await this.database.get<BookingRow>('SELECT * FROM bookings WHERE id = ?', id);
     return row ? toView(row, this.clock()) : null;
+  }
+
+  async findArrival(id: string): Promise<BookingArrivalView | null> {
+    const row = await this.database.get<BookingRow>('SELECT * FROM bookings WHERE id = ?', id);
+    if (!row) return null;
+    return {
+      bookingId: row.id,
+      listingId: row.listing_id,
+      travellerId: row.traveller_id,
+      hostId: row.host_id,
+      status: statusAt(row.status, row.expires_at, this.clock()),
+      checkIn: row.check_in,
+      checkInFrom: (JSON.parse(row.house_rules_json) as HouseRules).checkInFrom,
+      paid: row.paid_at !== null,
+      arrival: row.arrival_how && row.arrival_at ? { how: row.arrival_how, at: row.arrival_at } : null,
+    };
   }
 
   async countMadeBetween(from: string, to: string): Promise<number> {

@@ -129,3 +129,20 @@ export class TransferContestedEvent extends DomainEvent<{
   reason: string;
   contestedAt: string;
 }> {}
+
+/**
+ * Booking says the stay's arrival is settled, confirmed by its traveller or presumed: the host's payout of a card payment is released
+ * from then on, unless a claim holds it (ADR 118). Recorded once per payment.
+ */
+export class PaymentReleasedEvent extends DomainEvent<{
+  paymentId: string;
+  bookingId: string;
+  presumed: boolean;
+  at: string;
+}> {}
+
+/** Support says a claim was opened on the booking: the host's payout is held until the claim is decided (ADR 118). */
+export class PaymentHeldEvent extends DomainEvent<{ paymentId: string; bookingId: string; claimId: string }> {}
+
+/** Support says the claim that held the payout was decided: the hold is lifted (ADR 118). */
+export class PaymentHoldLiftedEvent extends DomainEvent<{ paymentId: string; bookingId: string; claimId: string }> {}

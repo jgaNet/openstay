@@ -1,0 +1,18 @@
+operation: ConfirmArrival
+context: Booking
+mcp:
+  name: confirm_arrival
+  description: >-
+    Confirms the traveller has arrived at a paid stay, from its check-in day on: the arrival is settled, and the host is paid. Call it
+    only when the traveller says they are in; if something is wrong, open a claim with open_claim instead, which holds the host's
+    payout until an administrator decides. Without either, the arrival is presumed 24 hours after the arrival time. Answers the
+    arrival. Refused NotTheArrivingTraveller for anyone but the traveller, ArrivalNotYet before the check-in day,
+    ArrivalNotConfirmable for a stay not confirmed or not paid, ArrivalAlreadySettled once confirmed or presumed.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

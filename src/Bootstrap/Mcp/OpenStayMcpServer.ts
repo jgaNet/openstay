@@ -139,7 +139,11 @@ export const INSTRUCTIONS =
   'For an administrator (moderation:read, moderation:write): a verification document is never read, opened or ' +
   'summarised here; send the administrator to documentsPage and decide only on what they say they read there; each ' +
   'decision (verify_listing, refuse_listing_verification, reinstate_listing, dismiss_report, uphold_report) runs on ' +
-  'their approval, asked with the digest the read answers, after showing them the decision and its note.';
+  'their approval, asked with the digest the read answers, after showing them the decision and its note. ' +
+  "At a paid stay's arrival, a traveller who says they are in confirms it with confirm_arrival, which pays the host; " +
+  'one who reports a problem opens a claim with open_claim instead, which holds the payout; never confirm an arrival ' +
+  "the traveller did not confirm. get_arrival_instructions gives the host's instructions to get in, private to that " +
+  'traveller.';
 
 export class OpenStayMcpServer {
   readonly server: Server;

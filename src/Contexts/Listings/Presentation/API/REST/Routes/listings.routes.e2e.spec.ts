@@ -254,6 +254,31 @@ describe('PUT /v1/listings/{id}/location, and a search by an area', () => {
     expect(await viewOf(id, host)).toMatchObject({ location: { latitude: 38.72, longitude: -9.14, withinMetres: 0 } });
   });
 
+  it('reads the listing’s times in the zone found where it is placed, until its host sets one, which no placing overrides', async () => {
+    const host = await accountWith('host.location.zone@example.com', ['host']);
+    const id = ((await command('POST', '/listings', flat, host)).result as { id: string }).id;
+    expect(await viewOf(id, host)).toMatchObject({
+      timeZone: 'Europe/Paris',
+      timeZoneFrom: 'country',
+      timeZoneSet: false,
+    });
+
+    await command('PUT', `/listings/${id}/location`, { latitude: -21.05, longitude: 55.22 }, host);
+    expect(await viewOf(id, host)).toMatchObject({
+      timeZone: 'Indian/Reunion',
+      timeZoneFrom: 'location',
+      timeZoneSet: false,
+    });
+
+    await command('PUT', `/listings/${id}/time-zone`, { timeZone: 'Indian/Mauritius' }, host);
+    await command('PUT', `/listings/${id}/location`, { latitude: 16.24, longitude: -61.53 }, host);
+    expect(await viewOf(id, host)).toMatchObject({
+      timeZone: 'Indian/Mauritius',
+      timeZoneFrom: 'host',
+      timeZoneSet: true,
+    });
+  });
+
   it('refuses a latitude out of range as the operation error, a body that is not numbers with 400, and a stranger', async () => {
     const host = await accountWith('host.location.refuse@example.com', ['host']);
     const stranger = await accountWith('stranger.location@example.com', ['host']);

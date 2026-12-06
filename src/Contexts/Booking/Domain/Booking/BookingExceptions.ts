@@ -209,3 +209,62 @@ export class BookingNotLapsable extends Exception {
     });
   }
 }
+
+/** The arrival is confirmed by the traveller who made the booking, and by nobody else. */
+export class NotTheArrivingTraveller extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'NotTheArrivingTraveller',
+      message: 'Only the traveller who made a booking confirms its arrival',
+    });
+  }
+}
+
+/** An arrival is confirmed for a confirmed booking that is paid: this one is not confirmed, or not paid yet. */
+export class ArrivalNotConfirmable extends Exception {
+  constructor(status: string, paid: boolean) {
+    super({
+      service: 'Booking',
+      type: 'ArrivalNotConfirmable',
+      message: 'Only the arrival of a confirmed booking that is paid is confirmed',
+      context: { status, paid },
+    });
+  }
+}
+
+/** An arrival is confirmed from its check-in day on, never before. */
+export class ArrivalNotYet extends Exception {
+  constructor(checkIn: string) {
+    super({
+      service: 'Booking',
+      type: 'ArrivalNotYet',
+      message: 'An arrival is confirmed from its check-in day on',
+      context: { checkIn },
+    });
+  }
+}
+
+/** An arrival is settled once: confirmed by its traveller, or presumed 24 hours after the arrival time. */
+export class ArrivalAlreadySettled extends Exception {
+  constructor(how: string) {
+    super({
+      service: 'Booking',
+      type: 'ArrivalAlreadySettled',
+      message: 'An arrival is settled once, confirmed or presumed',
+      context: { how },
+    });
+  }
+}
+
+/** The arrival instructions are read by the traveller of a paid booking from the day before the arrival on. */
+export class ArrivalInstructionsNotYet extends Exception {
+  constructor(from: string) {
+    super({
+      service: 'Booking',
+      type: 'ArrivalInstructionsNotYet',
+      message: 'The arrival instructions are read by the traveller of a paid booking from the day before the arrival',
+      context: { from },
+    });
+  }
+}

@@ -1,4 +1,5 @@
-// My listings, for a host: each listing with where its verification stands (GET /listings/{id}/verification), the two
+// My listings, for a host: each listing's photos, its place, its arrival (the instructions, PUT /listings/{id}/arrival-instructions, and
+// the time zone, PUT /listings/{id}/time-zone), and where its verification stands (GET /listings/{id}/verification), the two
 // documents to send (POST /listings/{id}/verification-documents, the file as bytes), the request
 // (POST /listings/{id}/verification-request), the refusal's reason, the verification's date. The page decides
 // nothing: every state and refusal is the API's, in the page's words. The documents are read by an administrator
@@ -40,7 +41,7 @@
       const card = document.createElement('section');
       card.className = 'auth-card listing-card';
       card.id = 'l-' + l.id;
-      card.innerHTML = `<div class="one-head"><div><h2>${esc(l.title)}</h2><p class="muted">${esc(l.city)} · <a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p></div><div>${pill(l.status)}</div></div><div class="photos"></div><div class="place-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div>`;
+      card.innerHTML = `<div class="one-head"><div><h2>${esc(l.title)}</h2><p class="muted">${esc(l.city)} · <a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p></div><div>${pill(l.status)}</div></div><div class="photos"></div><div class="place-tool"></div><div class="arrival-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div>`;
       list.appendChild(card);
       photos(l, card.querySelector('.photos'));
       // A room of a hotel is placed by its establishment, never on its own (ADR 109).
@@ -48,6 +49,7 @@
         card.querySelector('.place-tool').innerHTML =
           `<p class="muted small">${T.place.unit.replace('{type}', esc(unit.type)).replace('{hotel}', esc(unit.hotel))} <a href="../hotels/${S.keep}">${T.place.toHotels}</a></p>`;
       else place(l, card.querySelector('.place-tool'));
+      arrival(l, card.querySelector('.arrival-tool'));
       verification(l, card.querySelector('.verification'));
     }
     toNamedListing();
@@ -110,6 +112,57 @@
         if (made) show('ok', P.saved);
       }),
     );
+  }
+  // ---- the arrival: the instructions the traveller of a paid stay reads the day before, and the listing's time zone -----------
+  // The instructions are private (ADR 118): the traveller reads them from the day before the arrival, nobody else. The arrival hour
+  // is the house rules' "arrival from", read in the listing's time zone: its country's main zone until the host sets another.
+  function arrival(l, box) {
+    const A = T.arrival;
+    const set = l.arrivalInstructions ? A.set : A.notSet;
+    box.innerHTML = `<details><summary>${A.title} <span class="muted small">${set}</span></summary>
+      <form class="report-form" data-form="instructions">
+        <div class="field"><label for="ai-${esc(l.id)}">${A.instructions}</label><textarea id="ai-${esc(l.id)}" name="instructions" rows="5" maxlength="2000">${esc(l.arrivalInstructions || '')}</textarea></div>
+        <p class="muted small">${A.hint}</p>
+        <button class="pill-btn" type="submit">${A.save}</button>
+      </form>
+      <form class="report-form" data-form="zone">
+        <div class="field"><label for="tz-${esc(l.id)}">${A.zone}</label><input id="tz-${esc(l.id)}" name="timeZone" list="tz-list" value="${esc(l.timeZone || '')}" required /></div>
+        <p class="muted small">${l.timeZoneFrom === 'host' ? A.zoneSet : l.timeZoneFrom === 'location' ? A.zoneFound : A.zoneDefault}</p>
+        <button class="pill-btn" type="submit">${A.saveZone}</button>
+      </form></details>`;
+    if (!document.getElementById('tz-list')) {
+      const zones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
+      const list = document.createElement('datalist');
+      list.id = 'tz-list';
+      list.innerHTML = zones.map(z => `<option value="${esc(z)}"></option>`).join('');
+      document.body.appendChild(list);
+    }
+    const instructionsForm = box.querySelector('form[data-form="instructions"]');
+    instructionsForm.addEventListener('submit', e => {
+      e.preventDefault();
+      busy(instructionsForm.querySelector('button'), async () => {
+        hide();
+        const made = await command('/listings/' + encodeURIComponent(l.id) + '/arrival-instructions', {
+          method: 'PUT',
+          body: { instructions: instructionsForm.elements.instructions.value },
+          auth,
+        });
+        if (made) show('ok', A.saved);
+      });
+    });
+    const zoneForm = box.querySelector('form[data-form="zone"]');
+    zoneForm.addEventListener('submit', e => {
+      e.preventDefault();
+      busy(zoneForm.querySelector('button'), async () => {
+        hide();
+        const made = await command('/listings/' + encodeURIComponent(l.id) + '/time-zone', {
+          method: 'PUT',
+          body: { timeZone: zoneForm.elements.timeZone.value.trim() },
+          auth,
+        });
+        if (made) show('ok', A.zoneSaved);
+      });
+    });
   }
   const pill = (s, cls) => `<span class="pill ${cls || s}">${esc(T.status[s] || s)}</span>`;
 

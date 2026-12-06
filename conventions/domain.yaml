@@ -477,7 +477,9 @@ relationships:
       outside system out of the core's transactions. Carried by the integration events BookingConfirmed and
       BookingRequested (SharedKernel), read by Notifications through an anti-corruption handler (ADR 12). A stay the platform
       cancelled for a suspended host is said as BookingCancelled, which carries the traveller and who cancelled; Notifications owes
-      its traveller one notice for it (feature 66, ADR 69).
+      its traveller one notice for it (feature 66, ADR 69). A stay paid is said as StayPaid, with how it was paid: the host of a card
+      payment is told it is received and that the payout follows the arrival; and the day before a paid stay's check-in, Booking says
+      ArrivalInstructionsDue with the listing's private instructions, which Notifications sends to the traveller (ADR 118).
   - upstream: Accounts
     downstream: Notifications
     patterns: [published-language, anti-corruption-layer]
@@ -600,7 +602,8 @@ relationships:
       the payment through the provider, which keeps an unreliable outside system out of the core's transactions (ADR 32,
       J4 session, U1). A booking not paid by its deadline lapses, and Booking says so (BookingLapsed); Payments refunds in
       full a payment that succeeds for it later (ADR 34). A cancelled booking says what its cancellation owes back (BookingCancelled), and Payments refunds it, never more than
-      was paid (ADR 35).
+      was paid (ADR 35). A stay's arrival settled, confirmed by its traveller or presumed 24 hours after the arrival time, is said as
+      ArrivalConfirmed; Payments releases the host's payout of a card payment from then on (ADR 118).
   - upstream: Payments
     downstream: Booking
     patterns: [published-language, anti-corruption-layer]
@@ -859,7 +862,8 @@ relationships:
       A claim decided for the traveller with an amount is refunded through the provider, as a host's refund is (ADR 75). Support says it as
       ClaimRefundDecided (SharedKernel), in its own words, with the claim's id as the id it announces, the booking, the amount decided, the
       administrator, the note and the time; Payments refunds what is still refundable of what was paid, once, and nothing when the booking
-      was not paid through the provider. Payments reads it through an anti-corruption handler.
+      was not paid through the provider. Payments reads it through an anti-corruption handler. A claim opened, from the check-in day on,
+      holds the host's payout until it is decided: Support says ClaimOpened and ClaimDecided, and Payments holds and lifts the hold (ADR 118).
   - upstream: Payments
     downstream: Support
     patterns: [customer-supplier, anti-corruption-layer]

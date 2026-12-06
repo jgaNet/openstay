@@ -1,0 +1,18 @@
+operation: SetArrivalInstructions
+context: Listings
+mcp:
+  name: set_arrival_instructions
+  description: >-
+    Writes what a traveller needs to get in to a listing of the host's — keys, key box, door code, whom to call — as the host
+    gives it, 1 to 2,000 characters. Private: never shown on the listing's page; the traveller of a paid booking gets them by
+    email the day before the arrival and reads them in the booking from then on. Write only what the host said; invent no code.
+    Answers the listing afterwards, with the instructions to the host. Refused InvalidArrivalInstructions for an empty or too long
+    text.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

@@ -58,6 +58,7 @@ const all = new Map([...rooms, single].map(listing => [listing.id, listing]));
 const listings = {
   findById: async (id: string) => all.get(id) ?? null,
   findPublished: async () => [],
+  arrivalOf: async () => null,
   findByHost: async () => [],
 } as IListingTerms;
 const travellers: ITravellers = { isTraveller: async () => true };

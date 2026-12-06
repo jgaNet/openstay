@@ -18,6 +18,8 @@ import { GetMyTicketsQueryHandler } from '@Contexts/Support/Application/Queries/
 import { GetTicketQueryHandler } from '@Contexts/Support/Application/Queries/GetTicket/GetTicketQueryHandler';
 import { GetTicketsQueryHandler } from '@Contexts/Support/Application/Queries/GetTickets/GetTicketsQueryHandler';
 import { ClaimDecidedHandler } from '@Contexts/Support/Application/Events/ClaimDecidedHandler';
+import { ClaimOpenedHandler } from '@Contexts/Support/Application/Events/ClaimOpenedHandler';
+import { ClaimSettledHandler } from '@Contexts/Support/Application/Events/ClaimSettledHandler';
 import { ClaimRefundDecidedHandler } from '@Contexts/Support/Application/Events/ClaimRefundDecidedHandler';
 import { IAdministrators } from '@Contexts/Support/Application/Ports/IAdministrators';
 import { IClaimRefunds } from '@Contexts/Support/Application/Ports/IClaimRefunds';
@@ -25,7 +27,7 @@ import { IStays } from '@Contexts/Support/Application/Ports/IStays';
 import { GetBookingClaimsQueryHandler } from '@Contexts/Support/Application/Queries/GetBookingClaims/GetBookingClaimsQueryHandler';
 import { GetClaimQueryHandler } from '@Contexts/Support/Application/Queries/GetClaim/GetClaimQueryHandler';
 import { GetClaimsToDecideQueryHandler } from '@Contexts/Support/Application/Queries/GetClaimsToDecide/GetClaimsToDecideQueryHandler';
-import { ClaimDecidedEvent } from '@Contexts/Support/Domain/Claim/ClaimEvents';
+import { ClaimDecidedEvent, ClaimOpenedEvent } from '@Contexts/Support/Domain/Claim/ClaimEvents';
 import { PostgresClaimQueries } from '@Contexts/Support/Infrastructure/PostgresClaimQueries';
 import { PostgresClaims } from '@Contexts/Support/Infrastructure/PostgresClaims';
 import { PostgresTicketQueries } from '@Contexts/Support/Infrastructure/PostgresTicketQueries';
@@ -73,7 +75,11 @@ export function supportWiring(
       new GetTicketsQueryHandler(ticketQueries, administrators),
     ],
     domainEvents: [
-      { event: ClaimDecidedEvent, handlers: [new ClaimDecidedHandler(), new ClaimRefundDecidedHandler()] },
+      {
+        event: ClaimDecidedEvent,
+        handlers: [new ClaimDecidedHandler(), new ClaimRefundDecidedHandler(), new ClaimSettledHandler()],
+      },
+      { event: ClaimOpenedEvent, handlers: [new ClaimOpenedHandler()] },
     ],
   });
 }

@@ -105,3 +105,53 @@ export interface CalendarConflictFoundPayload {
 }
 
 export class CalendarConflictFoundIntegrationEvent extends IntegrationEvent<CalendarConflictFoundPayload> {}
+
+/**
+ * A booking's stay was paid, as Booking heard it from Payments: `method` is `card` when the traveller paid through the provider and
+ * `direct` when the host declared it paid (ADR 40). Notifications tells the host of a card payment that it is received, and that the
+ * payout follows the arrival (feature arrival-held-payout). Amounts in the minor unit of `currency`.
+ */
+export interface StayPaidPayload {
+  bookingId: string;
+  listingId: string;
+  travellerId: string;
+  hostId: string;
+  checkIn: string;
+  checkOut: string;
+  total: number;
+  currency: string;
+  method: 'card' | 'direct';
+}
+
+/**
+ * A paid stay's arrival instructions fell due, the day before its check-in: Notifications sends them to the traveller by email, or,
+ * when the host side wrote none (`instructions` null), invites them to write to the host. `arrivesAt` is when the traveller may arrive,
+ * an ISO instant, read in the listing's time zone `timeZone`.
+ */
+export interface ArrivalInstructionsDuePayload {
+  bookingId: string;
+  listingId: string;
+  travellerId: string;
+  hostId: string;
+  checkIn: string;
+  arrivesAt: string;
+  /** The listing's time zone, from the tz database, in which `arrivesAt` is told. */
+  timeZone: string;
+  instructions: string | null;
+}
+
+/**
+ * A stay's arrival is settled: confirmed by its traveller, or presumed (`presumed` true) when nobody confirmed nor claimed it 24 hours
+ * after the arrival time. Payments releases a card payment's payout from then on, unless a claim holds it (ADR 118).
+ */
+export interface ArrivalConfirmedPayload {
+  bookingId: string;
+  presumed: boolean;
+  at: string;
+}
+
+export class StayPaidIntegrationEvent extends IntegrationEvent<StayPaidPayload> {}
+
+export class ArrivalInstructionsDueIntegrationEvent extends IntegrationEvent<ArrivalInstructionsDuePayload> {}
+
+export class ArrivalConfirmedIntegrationEvent extends IntegrationEvent<ArrivalConfirmedPayload> {}

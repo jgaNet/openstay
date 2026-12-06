@@ -167,6 +167,15 @@ async function waitFor<T>(read: () => Promise<T>, done: (value: T) => boolean): 
   return value;
 }
 
+/** The traveller confirms the arrival once Booking has heard the stay is paid: the host's payout is released (ADR 118). */
+async function confirmArrival(bookingId: string, traveller: string): Promise<void> {
+  const confirmed = await waitFor(
+    () => command('POST', `/bookings/${bookingId}/confirm-arrival`, undefined, traveller),
+    settled => settled.status === 'SUCCESS',
+  );
+  expect(confirmed.status).toBe('SUCCESS');
+}
+
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const epoch = (iso: string) => Date.parse(iso) / 1000;
 const readBooking = async (bookingId: string, token: string) =>
@@ -237,6 +246,7 @@ describe('A host reads the statement of the money of their bookings (ADR 39)', (
         data: { id: a.payment, amount: a.total, fee: FEE_A, reference: a.bookingId },
       }),
     ).toBe(200);
+    await confirmArrival(a.bookingId, traveller);
 
     // The account is enabled, and the host is paid: the payout is pending, and a pending payout is not on the statement.
     enabledAccounts.add(providerAccount);

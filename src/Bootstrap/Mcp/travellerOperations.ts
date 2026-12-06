@@ -5,6 +5,9 @@ import { ChangeBookingDatesCommandEvent } from '@Contexts/Booking/Application/Co
 import { HoldNightsCommandEvent } from '@Contexts/Booking/Application/Commands/HoldNights/HoldNightsCommandEvent';
 import { ReleaseHoldCommandEvent } from '@Contexts/Booking/Application/Commands/ReleaseHold/ReleaseHoldCommandEvent';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
+import { ConfirmArrivalCommandEvent } from '@Contexts/Booking/Application/Commands/ConfirmArrival/ConfirmArrivalCommandEvent';
+import { GetArrivalInstructionsQueryHandler } from '@Contexts/Booking/Application/Queries/GetArrivalInstructions/GetArrivalInstructionsQueryHandler';
+import { GetArrivalInstructionsResSchema } from '@Contexts/Booking/Presentation/API/REST/Routes/bookings.routes.schema';
 import { GetDateChangePreviewQueryHandler } from '@Contexts/Booking/Application/Queries/GetDateChangePreview/GetDateChangePreviewQueryHandler';
 import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
 import { GetMyHoldsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyHolds/GetMyHoldsQueryHandler';
@@ -55,7 +58,7 @@ import {
 /**
  * The traveller's journey (ADR 99, ADR 101), beside the quote and the booking of the earlier phases: the nights they hold and
  * release, their quotes, holds and bookings, their favourites, what they owe and were given (the instructions of a direct
- * transfer, their receipts), the review they write of a stay, the claim they open. Paying starts on the person's approval, bound
+ * transfer, their receipts), the review they write of a stay, the arrival they confirm and its instructions, the claim they open. Paying starts on the person's approval, bound
  * to the payment as it stands, and the person pays at the provider's page the tool answers (ADR 112); changing a booking's dates
  * runs on the person's approval, bound to the intention `preview_date_change` prepares (ADR 100).
  */
@@ -358,6 +361,37 @@ export const travellerOperations: Operation[] = [
           .getModule('Support')
           .getQuery(GetClaimQueryHandler)
           .handle({ id: (result as { id: string }).id }, context),
+      );
+    },
+  },
+  // The arrival of a paid stay: its instructions, and the traveller's confirmation that releases the host's payout (ADR 118).
+  query(
+    'GetArrivalInstructions',
+    'Booking',
+    ONE('bookingId'),
+    GetArrivalInstructionsResSchema as unknown as Answers,
+    (input, context, application) =>
+      application
+        .getModule('Booking')
+        .getQuery(GetArrivalInstructionsQueryHandler)
+        .handle({ bookingId: String(input.bookingId) }, context),
+  ),
+  {
+    // Answered once decided: the arrival as it now stands, settled.
+    name: 'ConfirmArrival',
+    kind: 'command',
+    context: 'Booking',
+    anonymous: false,
+    idempotent: false,
+    input: ONE('bookingId'),
+    output: answer(GetArrivalInstructionsResSchema as unknown as Answers),
+    command: input => ConfirmArrivalCommandEvent.set({ bookingId: String(input.bookingId) }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        application
+          .getModule('Booking')
+          .getQuery(GetArrivalInstructionsQueryHandler)
+          .handle({ bookingId: String(input.bookingId) }, context),
       );
     },
   },

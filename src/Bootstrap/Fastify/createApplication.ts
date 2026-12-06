@@ -192,6 +192,8 @@ import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/Account
 
 import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
 import { LapseUnpaidBookingsCommandEvent } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandEvent';
+import { SendArrivalInstructionsCommandEvent } from '@Contexts/Booking/Application/Commands/SendArrivalInstructions/SendArrivalInstructionsCommandEvent';
+import { PresumeArrivalsCommandEvent } from '@Contexts/Booking/Application/Commands/PresumeArrivals/PresumeArrivalsCommandEvent';
 import { RequestOwedPayoutsCommandEvent } from '@Contexts/Payments/Application/Commands/RequestOwedPayouts/RequestOwedPayoutsCommandEvent';
 import { RequestOwedRefundsCommandEvent } from '@Contexts/Payments/Application/Commands/RequestOwedRefunds/RequestOwedRefundsCommandEvent';
 
@@ -803,6 +805,8 @@ export async function createApplication({
     for (const command of [
       ExpireBookingRequestsCommandEvent.set({}),
       LapseUnpaidBookingsCommandEvent.set({}),
+      SendArrivalInstructionsCommandEvent.set({}),
+      PresumeArrivalsCommandEvent.set({}),
       RequestOwedRefundsCommandEvent.set({}),
       RequestOwedPayoutsCommandEvent.set({}),
       SyncOutsideCalendarsCommandEvent.set({}),

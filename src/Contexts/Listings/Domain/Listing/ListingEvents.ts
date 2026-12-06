@@ -6,6 +6,12 @@ export class ListingDraftedEvent extends DomainEvent<{ listingId: string; hostId
 /** A host, or a manager of its organisation, set the country a listing is in: a different country undoes its verification. */
 export class ListingCountrySetEvent extends DomainEvent<{ listingId: string }> {}
 
+/** A host, or a manager of its organisation, set the time zone a listing's times are read in (the arrival hour). */
+export class ListingTimeZoneSetEvent extends DomainEvent<{ listingId: string }> {}
+
+/** A host, or a manager of its organisation, wrote what a traveller needs to get in; private to the host side and the paid stays. */
+export class ArrivalInstructionsSetEvent extends DomainEvent<{ listingId: string }> {}
+
 /** A host changed what a listing says about its place. */
 export class ListingDescribedEvent extends DomainEvent<{ listingId: string }> {}
 

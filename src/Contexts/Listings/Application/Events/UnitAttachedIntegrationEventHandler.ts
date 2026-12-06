@@ -5,6 +5,7 @@ import { UnitAttachedIntegrationEvent } from '@SharedKernel/Application/Integrat
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { Location } from '@Contexts/Listings/Domain/Listing/Location';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
+import { ITimeZoneLocator } from '@Contexts/Listings/Application/Ports/ITimeZoneLocator';
 
 /**
  * The reaction to Hotels' word that a listing became a unit of a room type (ADR 109): the listing is kept out of the search on its own,
@@ -13,7 +14,10 @@ import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/ILis
  * an archived one is not placed.
  */
 export class UnitAttachedIntegrationEventHandler extends EventHandler<UnitAttachedIntegrationEvent> {
-  constructor(private readonly listings: IListingRepository) {
+  constructor(
+    private readonly listings: IListingRepository,
+    private readonly zones: ITimeZoneLocator,
+  ) {
     super();
   }
 
@@ -32,7 +36,11 @@ export class UnitAttachedIntegrationEventHandler extends EventHandler<UnitAttach
     // Placed as its host would place it (LocateListing), unless it is archived or at the point already.
     let placing = false;
     if (location !== null && listing.status !== ListingStatus.ARCHIVED && !listing.location?.equals(location)) {
-      const placed = listing.locate({ id: listing.hostId, managesOrganisation: false }, location);
+      const placed = listing.locate(
+        { id: listing.hostId, managesOrganisation: false },
+        location,
+        await this.zones.zoneAt(location.value.latitude, location.value.longitude),
+      );
       if (placed.isFailure()) return placed;
       placing = true;
     }

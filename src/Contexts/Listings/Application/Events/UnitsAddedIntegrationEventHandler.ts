@@ -13,6 +13,7 @@ import { Listing } from '@Contexts/Listings/Domain/Listing/Listing';
 import { CancellationPolicy, ListingDescription } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { ListingTranslation } from '@Contexts/Listings/Domain/Listing/ListingTranslation';
 import { Location } from '@Contexts/Listings/Domain/Listing/Location';
+import { ITimeZoneLocator } from '@Contexts/Listings/Application/Ports/ITimeZoneLocator';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
 
 /**
@@ -32,6 +33,7 @@ export class UnitsAddedIntegrationEventHandler extends EventHandler<UnitsAddedIn
     private readonly cityRegistrations: ICityRegistrations,
     private readonly termsAcceptances: ITermsAcceptances,
     private readonly clock: Clock,
+    private readonly zones: ITimeZoneLocator,
   ) {
     super();
   }
@@ -57,6 +59,8 @@ export class UnitsAddedIntegrationEventHandler extends EventHandler<UnitsAddedIn
       if (made.isFailure()) return made;
       location = made.data;
     }
+    const zoneThere =
+      location === null ? null : await this.zones.zoneAt(location.value.latitude, location.value.longitude);
 
     const host = new Id(p.hostId);
     const asHost = { id: host, managesOrganisation: false };
@@ -88,7 +92,7 @@ export class UnitsAddedIntegrationEventHandler extends EventHandler<UnitsAddedIn
       }
       listing.unlist();
       if (location !== null) {
-        const placed = listing.locate(asHost, location);
+        const placed = listing.locate(asHost, location, zoneThere);
         if (placed.isFailure()) return placed;
       }
       // Published as its host would publish it; a rule it does not meet leaves it a draft, never a failed reaction.
