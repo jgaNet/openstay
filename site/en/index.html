@@ -522,9 +522,9 @@
     }, 700);
   }
 
-  // With an API, the request is a real search (GET /listings), and each card leads to the listing's page with the stay.
-  // A listing of a host an administrator marked as a demo account (`example: true`) is found as any other, and badged as one.
-  const SEARCH_T = {"needCity": "Tell me which city, and I will search.", "none": "Nothing matches, for now", "noneBody": "I have nothing {where} on these terms. Try other dates or another budget.", "found": "{n} home{s} {where}, {span}", "foundBody": "{n} home{s} {verb} {where}, {span}, for {guests} guest{gs}{budget}.", "best": "Best rated: <b>{title}</b> ({city}){rating}. <b>Total: {total}</b> for {nights}, cleaning and tourist tax included, commission €0. Open it to hold this price with a quote.", "free1": "is free", "freeN": "are free", "sub": "For {guests} guest{gs}{budget}. Total with cleaning and tourist tax included, read just now.", "failed": "The search was refused: {why}.", "nightsW": "night", "aNight": "a night", "forW": "for", "allIn": "all included", "under": ", under {b} a night", "whereW": "in", "locale": "en-GB", "hotelW": "Hotel", "roomsFree1": "1 room free", "roomsFreeN": "{n} rooms free", "roomW": "a room", "inArea": "in this area", "exampleW": "Example", "anywhere": "everywhere", "sorted": "{n} home{s} {where}, sorted by your request, {span}", "sortedBody": "I have nothing exact {asked}; here are the {n} home{s} free {where}, {span}, from the closest to your request to the furthest.", "askedIn": "in {city}", "askedAny": "for this request", "closest": "Closest: <b>{title}</b> ({city}){rating}. <b>Total: {total}</b> for {nights}, cleaning and tourist tax included, commission €0. Open it to hold this price with a quote.", "noneAnywhere": "I have nothing free on these terms anywhere, for now. Try other dates or another budget."};
+  // With an API, the request is a search (GET /listings) among the example listings, the listings of a host an administrator
+  // marked as a demo account (`example: true`), each badged; each card leads to the listing's page with the stay.
+  const SEARCH_T = {"needCity": "Tell me which city, and I will search.", "none": "Nothing matches, for now", "noneBody": "I have nothing {where} on these terms. Try other dates or another budget.", "found": "{n} home{s} {where}, {span}", "foundBody": "{n} home{s} {verb} {where}, {span}, for {guests} guest{gs}{budget}.", "best": "Best rated: <b>{title}</b> ({city}){rating}. <b>Total: {total}</b> for {nights}, cleaning and tourist tax included, commission €0. Open it to hold this price with a quote.", "free1": "is free", "freeN": "are free", "sub": "For {guests} guest{gs}{budget}. Total with cleaning and tourist tax included, read just now.", "failed": "The search was refused: {why}.", "nightsW": "night", "aNight": "a night", "forW": "for", "allIn": "all included", "under": ", under {b} a night", "whereW": "in", "locale": "en-GB", "hotelW": "Hotel", "roomsFree1": "1 room free", "roomsFreeN": "{n} rooms free", "roomW": "a room", "inArea": "in this area", "exampleW": "Example", "anywhere": "everywhere", "sorted": "{n} home{s} {where}, sorted by your request, {span}", "sortedBody": "I have nothing exact {asked}; here are the {n} home{s} free {where}, {span}, from the closest to your request to the furthest.", "askedIn": "in {city}", "askedAny": "for this request", "closest": "Closest: <b>{title}</b> ({city}){rating}. <b>Total: {total}</b> for {nights}, cleaning and tourist tax included, commission €0. Open it to hold this price with a quote.", "noneAnywhere": "I have nothing free on these terms anywhere, for now. Try other dates or another budget.", "demo": "Demo on examples"};
   const fill = (str, v) => str.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
   const toDate = d => d.toISOString().slice(0, 10);
   const nightsLabel = n => `${n} ${SEARCH_T.nightsW}${n > 1 ? 's' : ''}`;
@@ -570,12 +570,11 @@
     // Sorted, the budget orders the homes instead of leaving out the ones above it.
     if (q.budget && !sorted) params.set('maxPrice', String(q.budget * 100));
     if (q.pets) params.set('pets', 'true');
-    const [r, rt, ex] = await Promise.all([
-      S.call('/listings?' + params),
-      S.call('/room-types?' + new URLSearchParams({ ...place, from: checkIn, to: checkOut, guests: '1' })),
-      // The example listings (a demo host's) are left out of the search: asked apart, they are shown after the real ones, badged.
-      S.call('/listings?' + params + '&example=only'),
-    ]);
+    // The home page shows the examples only (the listings of a demo host): a request is searched among them, never among the
+    // real listings or the hotels' rooms, and every card is badged.
+    const r = await S.call('/listings?' + params + '&example=only');
+    const rt = { status: 200, data: [] };
+    const ex = { status: 200, data: [] };
     // The room types of the establishments of the city, free on every night, beside the homes: one list.
     // A party larger than a room takes several rooms of the type, held together, ten at most.
     const roomsFor = t => Math.ceil(q.guests / t.capacity);
@@ -596,7 +595,7 @@
     if (!count && !examples.length && !area) return search(q, WORLD);
     if (!count) {
       document.getElementById('results-title').textContent = SEARCH_T.none;
-      body.innerHTML = `<p>${sorted ? SEARCH_T.noneAnywhere : fill(SEARCH_T.noneBody, { where })}</p>`;
+      body.innerHTML = `<p>${sorted ? SEARCH_T.noneAnywhere : fill(SEARCH_T.noneBody, { where })} <span class="demo">${SEARCH_T.demo}</span></p>`;
       resultsMap.hidden = !area;
       if (!examples.length) return;
     } else document.getElementById('results-title').textContent = fill(sorted ? SEARCH_T.sorted : SEARCH_T.found, { n: count, s: count > 1 ? 's' : '', where, span });
@@ -654,7 +653,7 @@
       : list.slice().sort((a, b) => ((b.rating && b.rating.overall) || 0) - ((a.rating && a.rating.overall) || 0))[0];
     const bt = totals[list.indexOf(best)];
     const asked = q.city ? fill(SEARCH_T.askedIn, { city: q.city }) : SEARCH_T.askedAny;
-    body.innerHTML = `<p>${fill(sorted ? SEARCH_T.sortedBody : SEARCH_T.foundBody, { asked, n: count, s: count > 1 ? 's' : '', verb: count > 1 ? SEARCH_T.freeN : SEARCH_T.free1, where, span, guests: q.guests, gs: q.guests > 1 ? 's' : '', budget })}</p>` +
+    body.innerHTML = `<p>${fill(sorted ? SEARCH_T.sortedBody : SEARCH_T.foundBody, { asked, n: count, s: count > 1 ? 's' : '', verb: count > 1 ? SEARCH_T.freeN : SEARCH_T.free1, where, span, guests: q.guests, gs: q.guests > 1 ? 's' : '', budget })} <span class="demo">${SEARCH_T.demo}</span></p>` +
       (bt ? `<p>${fill(sorted ? SEARCH_T.closest : SEARCH_T.best, { title: S.esc(best.title), city: S.esc(best.city), rating: best.rating && best.rating.count ? ', ★ ' + best.rating.overall.toLocaleString(SEARCH_T.locale, { maximumFractionDigits: 1 }) : '', total: eur(bt.total / 100), nights: nightsLabel(bt.nights) })}</p>` : '');
   }
   // The category chips filter the examples only; with an API the request is the way in.

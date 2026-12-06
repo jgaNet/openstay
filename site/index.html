@@ -513,9 +513,9 @@
     }, 700);
   }
 
-  // With an API, the request is a real search (GET /listings), and each card leads to the listing's page with the stay.
-  // A listing of a host an administrator marked as a demo account (`example: true`) is found as any other, and badged as one.
-  const SEARCH_T = {"needCity": "Dites-moi dans quelle ville, et je cherche.", "none": "Rien ne correspond, pour l'instant", "noneBody": "Je n'ai rien {where} dans ces conditions. Essayez d'autres dates ou un autre budget.", "found": "{n} logement{s} {where}, {span}", "foundBody": "{n} logement{s} {verb} {where}, {span}, pour {guests} voyageur{gs}{budget}.", "best": "Le mieux noté : <b>{title}</b> ({city}){rating}. <b>Total : {total}</b> pour {nights}, ménage et taxe de séjour compris, commission 0 €. Ouvrez-le pour figer ce prix par un devis.", "free1": "est libre", "freeN": "sont libres", "sub": "Pour {guests} voyageur{gs}{budget}. Total ménage et taxe de séjour compris, lu à l'instant.", "failed": "La recherche a été refusée : {why}.", "nightsW": "nuit", "aNight": "la nuit", "forW": "pour", "allIn": "tout compris", "under": ", à moins de {b} la nuit", "whereW": "à", "locale": "fr-FR", "hotelW": "Hôtel", "roomsFree1": "1 chambre libre", "roomsFreeN": "{n} chambres libres", "roomW": "la chambre", "inArea": "dans cette zone", "exampleW": "Exemple", "anywhere": "partout", "sorted": "{n} logement{s} {where}, triés selon votre demande, {span}", "sortedBody": "Je n'ai rien d'exact {asked} ; voici les {n} logement{s} libres {where}, {span}, du plus proche de votre demande au plus éloigné.", "askedIn": "à {city}", "askedAny": "pour cette demande", "closest": "Le plus proche : <b>{title}</b> ({city}){rating}. <b>Total : {total}</b> pour {nights}, ménage et taxe de séjour compris, commission 0 €. Ouvrez-le pour figer ce prix par un devis.", "noneAnywhere": "Je n'ai rien de libre dans ces conditions, nulle part pour l'instant. Essayez d'autres dates ou un autre budget."};
+  // With an API, the request is a search (GET /listings) among the example listings, the listings of a host an administrator
+  // marked as a demo account (`example: true`), each badged; each card leads to the listing's page with the stay.
+  const SEARCH_T = {"needCity": "Dites-moi dans quelle ville, et je cherche.", "none": "Rien ne correspond, pour l'instant", "noneBody": "Je n'ai rien {where} dans ces conditions. Essayez d'autres dates ou un autre budget.", "found": "{n} logement{s} {where}, {span}", "foundBody": "{n} logement{s} {verb} {where}, {span}, pour {guests} voyageur{gs}{budget}.", "best": "Le mieux noté : <b>{title}</b> ({city}){rating}. <b>Total : {total}</b> pour {nights}, ménage et taxe de séjour compris, commission 0 €. Ouvrez-le pour figer ce prix par un devis.", "free1": "est libre", "freeN": "sont libres", "sub": "Pour {guests} voyageur{gs}{budget}. Total ménage et taxe de séjour compris, lu à l'instant.", "failed": "La recherche a été refusée : {why}.", "nightsW": "nuit", "aNight": "la nuit", "forW": "pour", "allIn": "tout compris", "under": ", à moins de {b} la nuit", "whereW": "à", "locale": "fr-FR", "hotelW": "Hôtel", "roomsFree1": "1 chambre libre", "roomsFreeN": "{n} chambres libres", "roomW": "la chambre", "inArea": "dans cette zone", "exampleW": "Exemple", "anywhere": "partout", "sorted": "{n} logement{s} {where}, triés selon votre demande, {span}", "sortedBody": "Je n'ai rien d'exact {asked} ; voici les {n} logement{s} libres {where}, {span}, du plus proche de votre demande au plus éloigné.", "askedIn": "à {city}", "askedAny": "pour cette demande", "closest": "Le plus proche : <b>{title}</b> ({city}){rating}. <b>Total : {total}</b> pour {nights}, ménage et taxe de séjour compris, commission 0 €. Ouvrez-le pour figer ce prix par un devis.", "noneAnywhere": "Je n'ai rien de libre dans ces conditions, nulle part pour l'instant. Essayez d'autres dates ou un autre budget.", "demo": "Démo sur des exemples"};
   const fill = (str, v) => str.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
   const toDate = d => d.toISOString().slice(0, 10);
   const nightsLabel = n => `${n} ${SEARCH_T.nightsW}${n > 1 ? 's' : ''}`;
@@ -561,12 +561,11 @@
     // Sorted, the budget orders the homes instead of leaving out the ones above it.
     if (q.budget && !sorted) params.set('maxPrice', String(q.budget * 100));
     if (q.pets) params.set('pets', 'true');
-    const [r, rt, ex] = await Promise.all([
-      S.call('/listings?' + params),
-      S.call('/room-types?' + new URLSearchParams({ ...place, from: checkIn, to: checkOut, guests: '1' })),
-      // The example listings (a demo host's) are left out of the search: asked apart, they are shown after the real ones, badged.
-      S.call('/listings?' + params + '&example=only'),
-    ]);
+    // The home page shows the examples only (the listings of a demo host): a request is searched among them, never among the
+    // real listings or the hotels' rooms, and every card is badged.
+    const r = await S.call('/listings?' + params + '&example=only');
+    const rt = { status: 200, data: [] };
+    const ex = { status: 200, data: [] };
     // The room types of the establishments of the city, free on every night, beside the homes: one list.
     // A party larger than a room takes several rooms of the type, held together, ten at most.
     const roomsFor = t => Math.ceil(q.guests / t.capacity);
@@ -587,7 +586,7 @@
     if (!count && !examples.length && !area) return search(q, WORLD);
     if (!count) {
       document.getElementById('results-title').textContent = SEARCH_T.none;
-      body.innerHTML = `<p>${sorted ? SEARCH_T.noneAnywhere : fill(SEARCH_T.noneBody, { where })}</p>`;
+      body.innerHTML = `<p>${sorted ? SEARCH_T.noneAnywhere : fill(SEARCH_T.noneBody, { where })} <span class="demo">${SEARCH_T.demo}</span></p>`;
       resultsMap.hidden = !area;
       if (!examples.length) return;
     } else document.getElementById('results-title').textContent = fill(sorted ? SEARCH_T.sorted : SEARCH_T.found, { n: count, s: count > 1 ? 's' : '', where, span });
@@ -645,7 +644,7 @@
       : list.slice().sort((a, b) => ((b.rating && b.rating.overall) || 0) - ((a.rating && a.rating.overall) || 0))[0];
     const bt = totals[list.indexOf(best)];
     const asked = q.city ? fill(SEARCH_T.askedIn, { city: q.city }) : SEARCH_T.askedAny;
-    body.innerHTML = `<p>${fill(sorted ? SEARCH_T.sortedBody : SEARCH_T.foundBody, { asked, n: count, s: count > 1 ? 's' : '', verb: count > 1 ? SEARCH_T.freeN : SEARCH_T.free1, where, span, guests: q.guests, gs: q.guests > 1 ? 's' : '', budget })}</p>` +
+    body.innerHTML = `<p>${fill(sorted ? SEARCH_T.sortedBody : SEARCH_T.foundBody, { asked, n: count, s: count > 1 ? 's' : '', verb: count > 1 ? SEARCH_T.freeN : SEARCH_T.free1, where, span, guests: q.guests, gs: q.guests > 1 ? 's' : '', budget })} <span class="demo">${SEARCH_T.demo}</span></p>` +
       (bt ? `<p>${fill(sorted ? SEARCH_T.closest : SEARCH_T.best, { title: S.esc(best.title), city: S.esc(best.city), rating: best.rating && best.rating.count ? ', ★ ' + best.rating.overall.toLocaleString(SEARCH_T.locale, { maximumFractionDigits: 1 }) : '', total: eur(bt.total / 100), nights: nightsLabel(bt.nights) })}</p>` : '');
   }
   // The category chips filter the examples only; with an API the request is the way in.
