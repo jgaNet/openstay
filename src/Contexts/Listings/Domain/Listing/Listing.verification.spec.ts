@@ -27,7 +27,7 @@ const place = (latitude: number, longitude: number) => Location.create({ latitud
 function published(): Listing {
   const listing = Listing.create({ hostId: host, description: description() });
   listing.publish(asHost, CityRegistrationRule.unset(), new Date('2026-01-01T10:00:00Z'));
-  listing.locate(asHost, place(38.7, -9.1));
+  listing.locate(asHost, place(38.7, -9.1), null);
   listing.pullDomainEvents();
   return listing;
 }
@@ -92,17 +92,17 @@ describe('Listing verification (feature 70)', () => {
     const listing = published();
     listing.verify(note, admin, at);
 
-    listing.locate(asHost, place(38.7, -9.1));
+    listing.locate(asHost, place(38.7, -9.1), null);
     expect(listing.verifiedAt).toEqual(at);
 
-    listing.locate(asHost, place(41.1, -8.6));
+    listing.locate(asHost, place(41.1, -8.6), null);
     expect(listing.verifiedAt).toBeNull();
   });
 
   it('is undone by placing a listing that had no place, and is kept by any other change of status', () => {
     const unplaced = Listing.create({ hostId: host, description: description() });
     unplaced.verify(note, admin, at);
-    unplaced.locate(asHost, place(38.7, -9.1));
+    unplaced.locate(asHost, place(38.7, -9.1), null);
     expect(unplaced.verifiedAt).toBeNull();
 
     const listing = published();

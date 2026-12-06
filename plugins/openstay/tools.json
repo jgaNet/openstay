@@ -906,6 +906,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -1056,10 +1057,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -2718,6 +2727,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -2868,10 +2878,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -4410,6 +4428,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -4560,10 +4579,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -4912,6 +4939,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -5062,10 +5090,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -5586,6 +5622,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -5736,10 +5773,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -6509,6 +6554,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -6659,10 +6705,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -7097,6 +7151,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -7247,10 +7302,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -7659,6 +7722,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -7809,10 +7873,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -12308,6 +12380,7 @@
                 "houseRulesDeclared",
                 "timeZone",
                 "timeZoneSet",
+                "timeZoneFrom",
                 "arrivalInstructions",
                 "location",
                 "discounts",
@@ -12454,10 +12527,18 @@
                 },
                 "timeZone": {
                   "type": "string",
-                  "description": "The tz database zone its times are read in; its country’s until its host sets one"
+                  "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
                 },
                 "timeZoneSet": {
                   "type": "boolean"
+                },
+                "timeZoneFrom": {
+                  "type": "string",
+                  "enum": [
+                    "host",
+                    "location",
+                    "country"
+                  ]
                 },
                 "arrivalInstructions": {
                   "type": [
@@ -14823,6 +14904,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -14973,10 +15055,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -15441,6 +15531,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -15591,10 +15682,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -16652,6 +16751,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -16802,10 +16902,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -18595,6 +18703,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -18745,10 +18854,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -19082,6 +19199,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -19232,10 +19350,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -19645,6 +19771,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -19795,10 +19922,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -20135,6 +20270,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -20285,10 +20421,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -20625,6 +20769,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -20775,10 +20920,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -21115,6 +21268,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -21265,10 +21419,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -21605,6 +21767,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -21755,10 +21918,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -22091,6 +22262,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -22241,10 +22413,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -22577,6 +22757,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -22727,10 +22908,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -23059,6 +23248,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -23209,10 +23399,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -23546,6 +23744,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -23696,10 +23895,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -24047,6 +24254,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -24197,10 +24405,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -24595,6 +24811,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -24745,10 +24962,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -25217,6 +25442,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -25367,10 +25593,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -25707,6 +25941,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -25857,10 +26092,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -26331,6 +26574,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -26481,10 +26725,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [
@@ -26821,6 +27073,7 @@
           "houseRulesDeclared",
           "timeZone",
           "timeZoneSet",
+          "timeZoneFrom",
           "arrivalInstructions",
           "location",
           "discounts",
@@ -26971,10 +27224,18 @@
           },
           "timeZone": {
             "type": "string",
-            "description": "The tz database zone its times are read in; its country’s until its host sets one"
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
           },
           "timeZoneSet": {
             "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
           },
           "arrivalInstructions": {
             "type": [

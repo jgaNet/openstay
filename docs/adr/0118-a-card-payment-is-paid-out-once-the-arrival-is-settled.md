@@ -15,7 +15,9 @@ for the traveller's arrival, without asking anything of a traveller who arrives 
 - **The arrival is settled once**, by Booking: confirmed by the traveller (`POST /bookings/{id}/confirm-arrival`, on the site or
   over MCP), from the check-in day on, or presumed by a sweep 24 hours after the arrival time when nobody confirmed it. The
   arrival time is the check-in day at the hour the house rules the traveller accepted let them arrive from, read in the listing's
-  own time zone (the tz database; until its host side sets one, the main zone of its country). A confirmation after the
+  own time zone (the tz database): the one its host side set, else the one found where the listing is placed on the map
+  (read from the zones' boundaries, with no outside system), else the main zone of its country. No placing overrides a zone
+  its host side set; a host side corrects a zone found at the place by setting its own. A confirmation after the
   presumption, or a second one, is refused (`ArrivalAlreadySettled`). Only a stay paid by card is presumed; the presumption
   reads the check-ins of the last 7 days only, so that a stay that arrived before this decision is not presumed again.
 - **Booking says it to Payments as `ArrivalConfirmed`**, `presumed` true or false. Payments releases the payout of the booking's

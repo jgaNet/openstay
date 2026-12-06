@@ -325,6 +325,7 @@ export function checklistOf(
       instructions: listing.arrivalInstructions,
       timeZone: listing.timeZone,
       timeZoneSet: listing.timeZoneSet,
+      timeZoneFrom: listing.timeZoneFrom,
       checkInFrom: listing.houseRules.checkInFrom,
     }),
     step(

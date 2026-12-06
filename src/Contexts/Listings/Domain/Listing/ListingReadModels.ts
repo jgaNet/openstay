@@ -44,10 +44,15 @@ export interface ListingView {
   houseRules: HouseRulesView;
   /** Whether the host declared the house rules, the defaults kept included; `false` while they are the defaults no one confirmed. */
   houseRulesDeclared: boolean;
-  /** The time zone its times are read in (the arrival hour): its own once its host side sets it, its country's main zone until then. */
+  /**
+   * The time zone its times are read in (the arrival hour): the one its host side set, else the one found where it was placed, else its
+   * country's main zone.
+   */
   timeZone: string;
-  /** Whether its host side set the time zone, rather than leaving its country's. */
+  /** Whether its host side set the time zone, rather than leaving the one its place or its country gives. */
   timeZoneSet: boolean;
+  /** Where its time zone comes from: its host side, the place it was put at, or its country. */
+  timeZoneFrom: 'host' | 'location' | 'country';
   /**
    * What a traveller needs to get in, to its host side's own reads only; `null` to anyone else, and until written. A traveller reads
    * them through the booking, from the day before the arrival (feature arrival-held-payout).

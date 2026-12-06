@@ -24,6 +24,9 @@ export const COUNTRY_TIME_ZONES: Record<CountryCode, string> = {
   US: 'America/New_York',
 };
 
+/** Who gave a listing its zone: its host side, or the place it was put at (a locator read the zone there). */
+export type TimeZoneSource = 'host' | 'location';
+
 /** Whether the runtime knows a zone of the tz database by this name, as written (`Europe/Paris`). */
 function isKnownZone(name: string): boolean {
   if (!/^[A-Za-z]+(?:\/[A-Za-z0-9_+-]+)+$/.test(name) && name !== 'UTC') return false;

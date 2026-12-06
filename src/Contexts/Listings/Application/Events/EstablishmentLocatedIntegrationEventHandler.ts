@@ -5,6 +5,7 @@ import { EstablishmentLocatedIntegrationEvent } from '@SharedKernel/Application/
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { Location } from '@Contexts/Listings/Domain/Listing/Location';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
+import { ITimeZoneLocator } from '@Contexts/Listings/Application/Ports/ITimeZoneLocator';
 
 /**
  * The reaction to Hotels' word that an establishment was placed on the map (the establishment-location storm): each unit listing it
@@ -13,7 +14,10 @@ import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/ILis
  * twice — is left as it is and records nothing. Everything is saved in the reaction's transaction.
  */
 export class EstablishmentLocatedIntegrationEventHandler extends EventHandler<EstablishmentLocatedIntegrationEvent> {
-  constructor(private readonly listings: IListingRepository) {
+  constructor(
+    private readonly listings: IListingRepository,
+    private readonly zones: ITimeZoneLocator,
+  ) {
     super();
   }
 
@@ -21,11 +25,12 @@ export class EstablishmentLocatedIntegrationEventHandler extends EventHandler<Es
     const { latitude, longitude, unitIds } = event.payload;
     const location = Location.create({ latitude, longitude });
     if (location.isFailure()) return location;
+    const zoneThere = await this.zones.zoneAt(latitude, longitude);
 
     for (const unitId of unitIds) {
       const listing = await this.listings.findById(unitId);
       if (!listing || listing.status === ListingStatus.ARCHIVED || listing.location?.equals(location.data)) continue;
-      const placed = listing.locate({ id: listing.hostId, managesOrganisation: false }, location.data);
+      const placed = listing.locate({ id: listing.hostId, managesOrganisation: false }, location.data, zoneThere);
       if (placed.isFailure()) return placed;
 
       const saved = await this.listings.save(listing);

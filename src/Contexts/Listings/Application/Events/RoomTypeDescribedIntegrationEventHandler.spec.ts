@@ -18,6 +18,9 @@ import { PostgresListings } from '@Contexts/Listings/Infrastructure/PostgresList
 import { RoomTypeDescribedIntegrationEventHandler } from './RoomTypeDescribedIntegrationEventHandler';
 import { UnitsAddedIntegrationEventHandler } from './UnitsAddedIntegrationEventHandler';
 
+/** No zone is found where a unit is placed: the unit keeps its country's. */
+const NO_ZONE = { zoneAt: async (): Promise<string | null> => null };
+
 /**
  * Listings' reaction to a room type described again (the room-type-description storm): each unit is described as its host would
  * describe it (ListingDescribed: the type's name as its title, the type's capacity, its own city, price, fee and policy kept) and
@@ -55,6 +58,7 @@ async function units(...unitIds: string[]): Promise<void> {
     { registrationOf: async () => ({ required: false, pattern: null }) },
     { of: async () => ({ current: 'v1', accepted: 'v1' }) },
     () => NOW,
+    NO_ZONE,
   ).execute(
     UnitsAddedIntegrationEvent.set({
       roomTypeId: 'type-1',

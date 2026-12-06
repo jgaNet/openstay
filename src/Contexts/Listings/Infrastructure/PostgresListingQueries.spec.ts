@@ -85,7 +85,7 @@ async function save(
   if (options.location) {
     const place = Location.create(options.location);
     if (place.isFailure()) throw new Error('the location is invalid');
-    listing.locate({ id: host, managesOrganisation: false }, place.data);
+    listing.locate({ id: host, managesOrganisation: false }, place.data, null);
   }
   if (!options.draft)
     listing.publish(

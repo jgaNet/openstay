@@ -81,7 +81,7 @@ import { RegistrationNumber } from './RegistrationNumber';
 import { CityRegistrationRule } from './CityRegistrationRule';
 import { StayLimits } from './StayLimits';
 import { TouristTax } from './TouristTax';
-import { TimeZone } from './TimeZone';
+import { TimeZone, TimeZoneSource } from './TimeZone';
 import { ArrivalInstructions } from './ArrivalInstructions';
 
 export interface ListingSnapshot {
@@ -160,8 +160,13 @@ export interface ListingSnapshot {
    * for every listing made before units.
    */
   unlisted: boolean;
-  /** The time zone its times are read in, as its host side set it; `null` until then, when its country's main zone is read. */
+  /**
+   * The time zone its times are read in, as its host side set it or as found where the listing was placed; `null` until then, when its
+   * country's main zone is read.
+   */
   timeZone: string | null;
+  /** Where the zone came from: its host side (`host`), whose word no placing overrides, or the place (`location`); `null` with no zone. */
+  timeZoneBy: TimeZoneSource | null;
   /** What a traveller needs to get in, as its host side wrote it; `null` until then. Private (feature arrival-held-payout). */
   arrivalInstructions: string | null;
   /** As stored: validated by `fromSnapshot`, never trusted. */
@@ -203,6 +208,7 @@ export class Listing extends AggregateRoot {
   #houseRulesDeclared = false;
   #unlisted = false;
   #timeZone: TimeZone | null = null;
+  #timeZoneBy: TimeZoneSource | null = null;
   #arrivalInstructions: ArrivalInstructions | null = null;
 
   private constructor(
@@ -476,6 +482,9 @@ export class Listing extends AggregateRoot {
       const zone = TimeZone.create(snapshot.timeZone);
       if (zone.isFailure()) throw new Error(`Listing ${snapshot.id} holds an unknown time zone`);
       listing.#timeZone = zone.data;
+      if (snapshot.timeZoneBy !== 'host' && snapshot.timeZoneBy !== 'location')
+        throw new Error(`Listing ${snapshot.id} holds a time zone from nowhere`);
+      listing.#timeZoneBy = snapshot.timeZoneBy;
     }
     if (snapshot.arrivalInstructions !== null) {
       const instructions = ArrivalInstructions.create(snapshot.arrivalInstructions);
@@ -622,14 +631,23 @@ export class Listing extends AggregateRoot {
   /**
    * The host places the listing on the map, or moves it, at any time until the listing is archived. A place that is not the one
    * the listing had undoes its verification: an administrator verifies it again, and no entry is written for the loss.
+   *
+   * `zoneThere` is the time zone the place is in, as a locator found it (`null` when none did): the listing's times are read in it
+   * from then on, unless its host side set a zone, whose word no placing overrides. A name that is not a zone is not taken: the listing
+   * keeps the zone it had.
    */
-  locate(by: ListingCaller, location: Location): IResult<undefined> {
+  locate(by: ListingCaller, location: Location, zoneThere: string | null): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
 
     if (!this.#location?.equals(location)) this.#verifiedAt = null;
     this.#location = location;
+    const zone = zoneThere === null ? null : TimeZone.create(zoneThere);
+    if (this.#timeZoneBy !== 'host' && zone?.isSuccess()) {
+      this.#timeZone = zone.data;
+      this.#timeZoneBy = 'location';
+    }
     this.record(ListingLocatedEvent.set({ listingId: this._id.value }));
     return Result.ok();
   }
@@ -649,14 +667,19 @@ export class Listing extends AggregateRoot {
     return Result.ok();
   }
 
-  /** The time zone the listing's times are read in: the one its host side set, else its country's main zone. */
+  /** The time zone the listing's times are read in: the one its host side set, else the one its place is in, else its country's. */
   get timeZone(): TimeZone {
     return this.#timeZone ?? TimeZone.ofCountry(this.#country.code);
   }
 
-  /** Whether its host side set the time zone, rather than leaving its country's. */
+  /** Whether its host side set the time zone, rather than leaving the one its place or its country gives. */
   get timeZoneSet(): boolean {
-    return this.#timeZone !== null;
+    return this.#timeZoneBy === 'host';
+  }
+
+  /** Where the zone its times are read in comes from: its host side, its place, or its country's main zone. */
+  get timeZoneFrom(): TimeZoneSource | 'country' {
+    return this.#timeZoneBy ?? 'country';
   }
 
   /** What a traveller needs to get in; `null` until its host side writes it. */
@@ -673,6 +696,7 @@ export class Listing extends AggregateRoot {
     if (timeZone.isFailure()) return Result.fail(timeZone.error);
 
     this.#timeZone = timeZone.data;
+    this.#timeZoneBy = 'host';
     this.record(ListingTimeZoneSetEvent.set({ listingId: this._id.value }));
     return Result.ok();
   }
@@ -1253,6 +1277,7 @@ export class Listing extends AggregateRoot {
       houseRulesDeclared: this.#houseRulesDeclared,
       unlisted: this.#unlisted,
       timeZone: this.#timeZone?.name ?? null,
+      timeZoneBy: this.#timeZoneBy,
       arrivalInstructions: this.#arrivalInstructions?.text ?? null,
       version: this.version,
     };

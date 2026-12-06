@@ -34,6 +34,7 @@ const listing: ListingView = {
   houseRulesDeclared: true,
   timeZone: 'Europe/Paris',
   timeZoneSet: false,
+  timeZoneFrom: 'country',
   arrivalInstructions: null,
   location: null,
   bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },

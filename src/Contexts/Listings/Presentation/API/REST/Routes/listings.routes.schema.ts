@@ -291,9 +291,11 @@ const ListingProperties = {
   houseRulesDeclared: { type: 'boolean' },
   timeZone: {
     type: 'string',
-    description: 'The tz database zone its times are read in; its country’s until its host sets one',
+    description:
+      'The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s',
   },
   timeZoneSet: { type: 'boolean' },
+  timeZoneFrom: { type: 'string', enum: ['host', 'location', 'country'] },
   arrivalInstructions: {
     type: ['string', 'null'],
     description: 'What a traveller needs to get in: to the host side only, null to anyone else',

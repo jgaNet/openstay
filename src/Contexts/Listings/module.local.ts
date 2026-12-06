@@ -63,6 +63,7 @@ import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListin
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
 import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/PostgresListingQueries';
+import { BoundariesTimeZoneLocator } from '@Contexts/Listings/Infrastructure/BoundariesTimeZoneLocator';
 import { PostgresListings } from '@Contexts/Listings/Infrastructure/PostgresListings';
 import { AccountClosedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/AccountClosedIntegrationEventHandler';
 import { AccountClosedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
@@ -126,7 +127,7 @@ import {
  * an account is a host: the composition root gives the adapter over Accounts' read model (ADR 3). `collaborators`
  * answers whether an account owns an organisation, for a move into it (ADR 26). `pricing` answers the discounts and the
  * extra guest fee a listing shows, from Pricing (ADR 45). `ratings` answers a listing's rating, from Reviews' published reviews as of
- * `clock`'s day (ADR 61). `administrators` answers whether an account is an administrator, who alone reinstates a listing, verifies it or refuses its verification request (ADR 3); the verification documents' bytes are kept apart in `PostgresVerificationDocumentFiles`, written and deleted in the handlers' transactions (feature 106). `commitments` answers whether a listing has a booking or a quote still valid, from Booking, before its currency changes (ADR 86). `photoFiles` is the object store the photos' bytes are kept in — the bucket, the local stand-in, or the one that refuses `PhotosNotConfigured` — and `photoFetcher` answers what an address holds for the assistant's way in; both come from the composition root (feature listing-photos, ADR 108). Hotels' units (ADR 109) are drafted, published and kept out of the search on its word, through the same `cityRegistrations` and `termsAcceptances` a host's publication asks. `approvals` uses and gives back the person's approval a publication or an archival runs on, when an agent asks for one (ADR 100), and an administrator's approval of a decision on a verification request or a reinstatement (ADR 117). `geocoder` places a listing from its address, when its host gives one rather than the coordinates. `site` is the front end's address, under which the checklist of a listing's journey names the pages a host acts on, and a verification request names the administrators' page where its documents are read (ADR 117). It returns the module and the read model, which the composition root gives to Booking's search (ADR 4).
+ * `clock`'s day (ADR 61). `administrators` answers whether an account is an administrator, who alone reinstates a listing, verifies it or refuses its verification request (ADR 3); the verification documents' bytes are kept apart in `PostgresVerificationDocumentFiles`, written and deleted in the handlers' transactions (feature 106). `commitments` answers whether a listing has a booking or a quote still valid, from Booking, before its currency changes (ADR 86). `photoFiles` is the object store the photos' bytes are kept in — the bucket, the local stand-in, or the one that refuses `PhotosNotConfigured` — and `photoFetcher` answers what an address holds for the assistant's way in; both come from the composition root (feature listing-photos, ADR 108). Hotels' units (ADR 109) are drafted, published and kept out of the search on its word, through the same `cityRegistrations` and `termsAcceptances` a host's publication asks. `approvals` uses and gives back the person's approval a publication or an archival runs on, when an agent asks for one (ADR 100), and an administrator's approval of a decision on a verification request or a reinstatement (ADR 117). `geocoder` places a listing from its address, when its host gives one rather than the coordinates; the time zone of the place is read from the zones' boundaries, with no outside system (`BoundariesTimeZoneLocator`). `site` is the front end's address, under which the checklist of a listing's journey names the pages a host acts on, and a verification request names the administrators' page where its documents are read (ADR 117). It returns the module and the read model, which the composition root gives to Booking's search (ADR 4).
  */
 export function listingsWiring(
   database: PostgresDatabase,
@@ -147,6 +148,7 @@ export function listingsWiring(
   site: string,
 ): { module: Module; listingQueries: IListingQueries } {
   const listings = new PostgresListings(database);
+  const zones = new BoundariesTimeZoneLocator();
   const listingQueries = new PostgresListingQueries(database);
   const favourites = new PostgresFavourites(database);
   const favouriteQueries = new PostgresFavouriteQueries(database);
@@ -190,7 +192,7 @@ export function listingsWiring(
       },
       {
         event: LocateListingCommandEvent,
-        handlers: [new LocateListingCommandHandler(listings, collaborators, geocoder)],
+        handlers: [new LocateListingCommandHandler(listings, collaborators, geocoder, zones)],
       },
       {
         event: SetListingCountryCommandEvent,
@@ -308,13 +310,13 @@ export function listingsWiring(
       },
       {
         event: UnitsAddedIntegrationEvent,
-        handlers: [new UnitsAddedIntegrationEventHandler(listings, cityRegistrations, termsAcceptances, clock)],
+        handlers: [new UnitsAddedIntegrationEventHandler(listings, cityRegistrations, termsAcceptances, clock, zones)],
       },
-      { event: UnitAttachedIntegrationEvent, handlers: [new UnitAttachedIntegrationEventHandler(listings)] },
+      { event: UnitAttachedIntegrationEvent, handlers: [new UnitAttachedIntegrationEventHandler(listings, zones)] },
       { event: UnitDetachedIntegrationEvent, handlers: [new UnitDetachedIntegrationEventHandler(listings)] },
       {
         event: EstablishmentLocatedIntegrationEvent,
-        handlers: [new EstablishmentLocatedIntegrationEventHandler(listings)],
+        handlers: [new EstablishmentLocatedIntegrationEventHandler(listings, zones)],
       },
       {
         event: RoomTypeDescribedIntegrationEvent,

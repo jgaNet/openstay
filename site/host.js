@@ -127,7 +127,7 @@
       </form>
       <form class="report-form" data-form="zone">
         <div class="field"><label for="tz-${esc(l.id)}">${A.zone}</label><input id="tz-${esc(l.id)}" name="timeZone" list="tz-list" value="${esc(l.timeZone || '')}" required /></div>
-        <p class="muted small">${l.timeZoneSet ? A.zoneSet : A.zoneDefault}</p>
+        <p class="muted small">${l.timeZoneFrom === 'host' ? A.zoneSet : l.timeZoneFrom === 'location' ? A.zoneFound : A.zoneDefault}</p>
         <button class="pill-btn" type="submit">${A.saveZone}</button>
       </form></details>`;
     if (!document.getElementById('tz-list')) {

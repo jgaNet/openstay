@@ -20,8 +20,10 @@ hotSpots:
   decision: The check-in day at the listing's "arrival from" hour (its house rules); the presumption falls 24 hours after it.
 - question: In which time zone is the arrival hour read?
   decision: >-
-    The listing's own: a time zone of the tz database (Europe/Paris), set by its host side. Until it is set, the main zone of
-    the listing's country; every listing made before this feature reads its country's.
+    The listing's own: a time zone of the tz database (Europe/Paris), set by its host side. Until it is set, the zone found
+    where the listing is placed on the map (read from the zones' boundaries, no outside system); until it is placed, the main
+    zone of the listing's country. No placing overrides a zone its host side set; every listing made before this feature reads
+    its country's until it is placed again.
 - question: A QR code to confirm the arrival?
   decision: No. The traveller confirms on the site or through an assistant (MCP).
 - question: The arrival instructions — where, and who sees them?

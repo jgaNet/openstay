@@ -39,6 +39,7 @@ const draft: ListingView = {
   houseRulesDeclared: false,
   timeZone: 'Europe/Paris',
   timeZoneSet: false,
+  timeZoneFrom: 'country',
   arrivalInstructions: null,
   location: null,
   bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
