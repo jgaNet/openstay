@@ -2,10 +2,10 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * A cancellation on an approval, over HTTP (ADR 100): the booking answers what cancelling it now would refund for the reader and
- * the digest that binds an approval of it; a cancellation asked for with the approval waits for the person, runs once they
- * granted, spends the approval, and refunds what the booking said; an approval the traveller requested is not the host's; from
- * the web, a cancellation needs none.
+ * A cancellation on an approval, over HTTP (ADR 100, ADR 119): the booking answers what cancelling it now would refund for the
+ * reader and the digest that binds an approval of it; a cancellation asked for with the approval waits for the person; granting
+ * cancels, as the person, by the booking's id, refunds what the booking said, and the approval reads executed; an approval the
+ * traveller requested is not the host's; from the web, a cancellation needs none.
  */
 let app: FastifyApplication;
 let api: string;
@@ -97,12 +97,12 @@ async function approvalFor(token: string, bookingId: string, digest: string): Pr
 const cancel = (token: string, bookingId: string, approvalId?: string) =>
   command('POST', `/bookings/${bookingId}/cancel`, approvalId ? { approvalId } : undefined, token);
 
-type Approval = { id: string; status: string };
+type Approval = { id: string; status: string; result: unknown; error: { name: string; status: number } | null };
 const approvalsOf = async (token: string): Promise<Approval[]> =>
   (await (await request('GET', '/accounts/me/approvals', undefined, token)).json()) as Approval[];
 
 describe('Accounts → Booking (Approvals: cancellation)', () => {
-  it('cancels on the approval the request answered, by its id, once the person granted it, and refunds what the booking said', async () => {
+  it('cancels on the approval the request answered, by its id, when the person grants it, and refunds what the booking said', async () => {
     const host = await account('cancel-approval-host-1@example.com', ['host']);
     const traveller = await account('cancel-approval-traveller-1@example.com', ['traveller']);
     const bookingId = await booked(traveller, await listing(host), '2027-08-02', '2027-08-05');
@@ -120,18 +120,24 @@ describe('Accounts → Booking (Approvals: cancellation)', () => {
     });
     expect((await read(bookingId, traveller)).status).toBe('confirmed');
 
+    // Granting cancels, as the traveller: the approval reads executed, and a call made with it runs nothing again.
     expect((await command('POST', `/accounts/me/approvals/${approvalId}/grant`, undefined, traveller)).status).toBe(
       'SUCCESS',
     );
-    expect((await cancel(traveller, bookingId, approvalId)).status).toBe('SUCCESS');
-
     const after = await read(bookingId, traveller);
     expect(after).toMatchObject({ status: 'cancelled', cancellation: { by: 'traveller', refundable: 32000 } });
     expect(after.digest).not.toBe(before.digest);
-    expect((await approvalsOf(traveller)).find(view => view.id === approvalId)).toMatchObject({ status: 'used' });
+    expect((await approvalsOf(traveller)).find(view => view.id === approvalId)).toMatchObject({
+      status: 'executed',
+      error: null,
+    });
+    expect(await cancel(traveller, bookingId, approvalId)).toMatchObject({
+      status: 'ERROR',
+      error: 'ApprovalAlreadyUsed',
+    });
   });
 
-  it('refuses an approval bound to another state or another party as a mismatch, gives it back, and asks none from the web', async () => {
+  it('refuses an approval bound to another booking or another party, cancels its own when granted, and asks none from the web', async () => {
     const host = await account('cancel-approval-host-2@example.com', ['host']);
     const traveller = await account('cancel-approval-traveller-2@example.com', ['traveller']);
     const listingId = await listing(host);
@@ -141,17 +147,16 @@ describe('Accounts → Booking (Approvals: cancellation)', () => {
     // The host's digest is not the traveller's (who cancels is part of the refund): the host's approval does not cancel for the traveller.
     const hostView = await read(first, host);
     const hostApproval = await approvalFor(host, first, hostView.digest);
-    await command('POST', `/accounts/me/approvals/${hostApproval}/grant`, undefined, host);
     expect(await cancel(traveller, first, hostApproval)).toMatchObject({ status: 'ERROR', error: 'ApprovalNotFound' });
 
-    // An approval of one booking does not cancel another; the refusal gives it back, and it still cancels its own.
+    // An approval of one booking does not cancel another; granted, it cancels its own, and is spent.
     const approval = await approvalFor(traveller, first, (await read(first, traveller)).digest);
-    await command('POST', `/accounts/me/approvals/${approval}/grant`, undefined, traveller);
     expect(await cancel(traveller, second, approval)).toMatchObject({ status: 'ERROR', error: 'ApprovalMismatch' });
-    expect((await approvalsOf(traveller)).find(view => view.id === approval)).toMatchObject({ status: 'granted' });
-    expect((await cancel(traveller, first, approval)).status).toBe('SUCCESS');
-    // Spent, and the booking is cancelled now: its digest is another, so the approval binds nothing it is asked for.
-    expect(await cancel(traveller, first, approval)).toMatchObject({ status: 'ERROR', error: 'ApprovalMismatch' });
+    expect((await approvalsOf(traveller)).find(view => view.id === approval)).toMatchObject({ status: 'pending' });
+    await command('POST', `/accounts/me/approvals/${approval}/grant`, undefined, traveller);
+    expect((await read(first, traveller)).status).toBe('cancelled');
+    expect((await read(second, traveller)).status).toBe('confirmed');
+    expect(await cancel(traveller, first, approval)).toMatchObject({ status: 'ERROR', error: 'ApprovalAlreadyUsed' });
 
     // From the web, under the person's own session, a cancellation needs no approval; a body of the wrong shape is a 400.
     expect((await request('POST', `/bookings/${second}/cancel`, { approvalId: 3 }, traveller)).status).toBe(400);
@@ -161,7 +166,7 @@ describe('Accounts → Booking (Approvals: cancellation)', () => {
 });
 
 describe('Accounts → Booking (Approvals: accepting a request)', () => {
-  it('accepts a request on the approval the request answered, by its id, once the host granted it; the traveller’s approval is not the host’s', async () => {
+  it('accepts a request on the approval the request answered, by its id, when the host grants it; the traveller’s approval is not the host’s', async () => {
     const host = await account('accept-approval-host-1@example.com', ['host']);
     const traveller = await account('accept-approval-traveller-1@example.com', ['traveller']);
     const listingId = await listing(host);
@@ -190,17 +195,20 @@ describe('Accounts → Booking (Approvals: accepting a request)', () => {
       return ((await response.json()) as { id: string }).id;
     };
 
-    // The traveller's digest is not the host's: an approval the traveller requested does not serve the host.
+    // The traveller's digest is not the host's: an approval the traveller requested does not serve the host, and granted, it
+    // accepts nothing for them — the rule that refuses a traveller fails it.
     const travellers = await asked(traveller, (await read(bookingId, traveller)).digest);
     await command('POST', `/accounts/me/approvals/${travellers}/grant`, undefined, traveller);
+    expect((await approvalsOf(traveller)).find(view => view.id === travellers)).toMatchObject({ status: 'failed' });
+    expect((await read(bookingId, host)).status).toBe('requested');
     expect(await accept(travellers)).toMatchObject({ status: 'ERROR', error: 'ApprovalNotFound' });
 
     const approvalId = await asked(host, (await read(bookingId, host)).digest);
     expect(await accept(approvalId)).toMatchObject({ status: 'ERROR', error: 'ApprovalNotGranted' });
     await command('POST', `/accounts/me/approvals/${approvalId}/grant`, undefined, host);
-    expect((await accept(approvalId)).status).toBe('SUCCESS');
     expect((await read(bookingId, host)).status).toBe('confirmed');
-    expect((await approvalsOf(host)).find(view => view.id === approvalId)).toMatchObject({ status: 'used' });
+    expect((await approvalsOf(host)).find(view => view.id === approvalId)).toMatchObject({ status: 'executed' });
+    expect(await accept(approvalId)).toMatchObject({ status: 'ERROR', error: 'ApprovalAlreadyUsed' });
     expect((await request('POST', `/bookings/${bookingId}/accept`, { approvalId: 3 }, host)).status).toBe(400);
   });
 });

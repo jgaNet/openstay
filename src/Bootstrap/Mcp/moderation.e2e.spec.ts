@@ -142,15 +142,30 @@ async function approved(
   operation: string,
   intentionId: string,
   digest: string,
+  args?: Record<string, unknown>,
+  { grant = true }: { grant?: boolean } = {},
 ): Promise<string> {
   const asked = await client.callTool({
     name: 'request_approval',
-    arguments: { operation, intentionId, digest, expiresAt: new Date(Date.now() + 1800_000).toISOString() },
+    arguments: {
+      operation,
+      intentionId,
+      digest,
+      expiresAt: new Date(Date.now() + 1800_000).toISOString(),
+      ...(args ? { arguments: args } : {}),
+    },
   });
   expect(asked.isError).toBeFalsy();
   const { id } = structured(asked) as { id: string };
-  expect((await command('POST', `/accounts/me/approvals/${id}/grant`, undefined, token)).status).toBe('SUCCESS');
+  if (grant) await grantOf(token, id);
   return id;
+}
+
+/** The administrator grants on the page: the decision runs then (ADR 119). */
+async function grantOf(token: string, approvalId: string): Promise<void> {
+  expect((await command('POST', `/accounts/me/approvals/${approvalId}/grant`, undefined, token)).status).toBe(
+    'SUCCESS',
+  );
 }
 
 describe('the administrators’ decisions over MCP (ADR 117)', () => {
@@ -190,7 +205,9 @@ describe('the administrators’ decisions over MCP (ADR 117)', () => {
     expect(unapproved.isError).toBe(true);
     expect(refusal(unapproved)).toMatchObject({ error: 'ApprovalRequired' });
 
-    const approvalId = await approved(client, admin.token, 'VerifyListing', listingId, request_.digest);
+    const approvalId = await approved(client, admin.token, 'VerifyListing', listingId, request_.digest, {
+      note: 'Identity and bill checked on the page',
+    });
     const verified = await client.callTool({
       name: 'verify_listing',
       arguments: { listingId, note: 'Identity and bill checked on the page', approvalId },
@@ -198,13 +215,14 @@ describe('the administrators’ decisions over MCP (ADR 117)', () => {
     expect(verified.isError).toBeFalsy();
     expect(structured(verified)).toMatchObject({ id: listingId, verifiedAt: expect.any(String) });
 
-    // One approval runs one decision, once: used, and bound to a request decided since.
+    // One approval runs one decision, once (ADR 119): granting decided it, and a call made with the approval answers that
+    // decision again, as many times as it is called, without deciding anything twice.
     const again = await client.callTool({
       name: 'verify_listing',
       arguments: { listingId, note: 'Again', approvalId },
     });
-    expect(again.isError).toBe(true);
-    expect(['ApprovalAlreadyUsed', 'ApprovalMismatch']).toContain(refusal(again)?.error);
+    expect(again.isError).toBeFalsy();
+    expect(structured(again)).toEqual(structured(verified));
     await close();
   });
 
@@ -222,12 +240,29 @@ describe('the administrators’ decisions over MCP (ADR 117)', () => {
     const read = structured(await client.callTool({ name: 'get_listing_to_moderate', arguments: { listingId } })) as {
       verificationDigest: string;
     };
-    const approvalId = await approved(client, token, 'RefuseListingVerification', listingId, read.verificationDigest);
+    const reason = { reason: 'The bill is not legible' };
+    const approvalId = await approved(
+      client,
+      token,
+      'RefuseListingVerification',
+      listingId,
+      read.verificationDigest,
+      reason,
+      {
+        grant: false,
+      },
+    );
 
-    // Another administrator verifies it meanwhile, over REST: the request the refusal was approved for is decided already.
+    // Another administrator verifies it meanwhile, over REST: the request the refusal was asked for is decided already, and
+    // granting the refusal fails it as a mismatch.
     expect(
       (await request('POST', `/admin/listings/${listingId}/verify`, { note: 'Checked on the page' }, token)).status,
     ).toBe(200);
+    await grantOf(token, approvalId);
+    expect(structured(await client.callTool({ name: 'get_approval', arguments: { approvalId } }))).toMatchObject({
+      status: 'failed',
+      error: { name: 'ApprovalMismatch', status: 422 },
+    });
     const refused = await client.callTool({
       name: 'refuse_listing_verification',
       arguments: { listingId, reason: 'The bill is not legible', approvalId },
@@ -260,7 +295,24 @@ describe('the administrators’ decisions over MCP (ADR 117)', () => {
     const read = structured(await client.callTool({ name: 'get_report', arguments: { reportId: report.id } }));
     expect(read).toMatchObject({ id: report.id, status: 'open', digest: report.digest });
 
-    const dismissal = await approved(client, token, 'DismissReport', report.id, report.digest);
+    // Granting dismisses it, with the note the approval carries: the report reads dismissed before the assistant calls, and the
+    // approval executed, with the decision's answer, which the tool answers again.
+    const dismissal = await approved(client, token, 'DismissReport', report.id, report.digest, {
+      note: 'Nothing wrong found',
+    });
+    expect(structured(await client.callTool({ name: 'get_report', arguments: { reportId: report.id } }))).toMatchObject(
+      {
+        id: report.id,
+        status: 'dismissed',
+      },
+    );
+    expect(
+      structured(await client.callTool({ name: 'get_approval', arguments: { approvalId: dismissal } })),
+    ).toMatchObject({
+      status: 'executed',
+      arguments: { note: 'Nothing wrong found' },
+      result: { id: report.id, status: 'dismissed' },
+    });
     const dismissed = await client.callTool({
       name: 'dismiss_report',
       arguments: { reportId: report.id, note: 'Nothing wrong found', approvalId: dismissal },
@@ -273,7 +325,9 @@ describe('the administrators’ decisions over MCP (ADR 117)', () => {
       items: { id: string; subjectId: string; digest: string }[];
     };
     const reported = open.items.find(each => each.subjectId === listingId)!;
-    const upholding = await approved(client, token, 'UpholdReport', reported.id, reported.digest);
+    const upholding = await approved(client, token, 'UpholdReport', reported.id, reported.digest, {
+      note: 'The photos are someone else’s',
+    });
     const upheld = await client.callTool({
       name: 'uphold_report',
       arguments: { reportId: reported.id, note: 'The photos are someone else’s', approvalId: upholding },
@@ -292,6 +346,7 @@ describe('the administrators’ decisions over MCP (ADR 117)', () => {
       'ReinstateListing',
       listingId,
       suspended.reinstatementDigest as string,
+      { note: 'The host proved the photos are theirs' },
     );
     const reinstated = await client.callTool({
       name: 'reinstate_listing',

@@ -1,10 +1,11 @@
-import { CommandHandler, ExecutionContext, IOperation, OperationStatus } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation } from '@Architecture/Application';
 import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { Clock } from '@SharedKernel/Application/Clock';
 
 import { DateChange } from '@Contexts/Booking/Application/DateChange';
 import { IApprovals } from '@Contexts/Booking/Application/Ports/IApprovals';
+import { settleApproval } from '@Contexts/Booking/Application/SettleApproval';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
 import { digestOfDateChange } from '@Contexts/Booking/Domain/Booking/DateChangeDigest';
@@ -57,7 +58,7 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
     if (used.isFailure()) return operation.failed(used.error);
 
     const changed = await super.handle(operation);
-    if (changed.status === OperationStatus.ERROR) await this.approvals.giveBack(payload.approvalId, accountId);
+    await settleApproval(this.approvals, payload.approvalId, accountId, changed, this.clock());
     return changed;
   }
 

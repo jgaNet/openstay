@@ -15,20 +15,38 @@ export class PostgresApprovalQueries implements IApprovalQueries {
       'SELECT * FROM approvals WHERE account_id = ? ORDER BY seq DESC',
       accountId,
     );
-    return rows.map(row => {
-      const snapshot = toSnapshot(row);
-      return {
-        id: snapshot.id,
-        operation: snapshot.operation,
-        intentionId: snapshot.intentionId,
-        digest: snapshot.digest,
-        client: snapshot.clientId === null ? null : { id: snapshot.clientId, name: snapshot.clientName },
-        requestedAt: snapshot.requestedAt,
-        expiresAt: snapshot.expiresAt,
-        grantedAt: snapshot.grantedAt,
-        usedAt: snapshot.usedAt,
-        status: Approval.fromSnapshot(snapshot).status(at),
-      };
-    });
+    return rows.map(row => viewOf(row, at));
   }
+
+  async findViewOf(approvalId: string, accountId: string, at: Date): Promise<ApprovalView | null> {
+    const row = await this.database.get<ApprovalRow>(
+      'SELECT * FROM approvals WHERE id = ? AND account_id = ?',
+      approvalId,
+      accountId,
+    );
+    return row ? viewOf(row, at) : null;
+  }
+}
+
+function viewOf(row: ApprovalRow, at: Date): ApprovalView {
+  const snapshot = toSnapshot(row);
+  const approval = Approval.fromSnapshot(snapshot);
+  return {
+    id: snapshot.id,
+    operation: snapshot.operation,
+    intentionId: snapshot.intentionId,
+    digest: snapshot.digest,
+    arguments: snapshot.arguments,
+    client: snapshot.clientId === null ? null : { id: snapshot.clientId, name: snapshot.clientName },
+    status: approval.status(at),
+    requestedAt: snapshot.requestedAt,
+    grantedAt: snapshot.grantedAt,
+    executedAt: snapshot.executedAt,
+    failedAt: snapshot.failedAt,
+    refusedAt: snapshot.refusedAt,
+    expiresAt: snapshot.expiresAt,
+    result: snapshot.result,
+    error: snapshot.error,
+    executing: approval.executing,
+  };
 }

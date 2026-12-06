@@ -1,9 +1,10 @@
-import { CommandHandler, ExecutionContext, IOperation, OperationStatus } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IApprovals } from '@Contexts/Payments/Application/Ports/IApprovals';
+import { settleApproval } from '@Contexts/Payments/Application/SettleApproval';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import {
   PaymentAlreadyPaid,
@@ -61,7 +62,7 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
     if (used.isFailure()) return operation.failed(used.error);
 
     const started = await super.handle(operation);
-    if (started.status === OperationStatus.ERROR) await this.approvals.giveBack(payload.approvalId, accountId);
+    await settleApproval(this.approvals, payload.approvalId, accountId, started, this.clock());
     return started;
   }
 

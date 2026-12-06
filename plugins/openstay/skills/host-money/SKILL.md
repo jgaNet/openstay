@@ -28,8 +28,8 @@ link, and act once the tool's answer says the approval was used; you never move 
 1. `preview_refund` with the booking and the amount (in cents): it answers what is still refundable, what
    would remain, and the `digest` bound to the amount and that state. Refused by name when the payment is
    not paid, the amount is not whole cents, or exceeds what is refundable: say which.
-2. `request_approval` with `operation` `"RefundBooking"`, `intentionId` the booking's id, the digest and an
-   `expiresAt`; the link.
+2. `request_approval` with `operation` `"RefundBooking"`, `intentionId` the booking's id, the digest, an
+   `expiresAt` and `arguments` `{ amount, reason }` as previewed; the link. Granting refunds.
 3. `refund_booking` with the `bookingId`, the `amount` and the `reason` as previewed, and the `approvalId`.
    Money leaves for good. `ApprovalMismatch` means a refund was decided in between: preview and ask again.
 

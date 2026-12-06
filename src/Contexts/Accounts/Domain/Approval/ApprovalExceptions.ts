@@ -66,3 +66,10 @@ export class InvalidApprovalExpiry extends Exception {
     });
   }
 }
+
+/** The person refused the approval (ADR 119): nothing runs on it, ever, and it is neither granted nor tried again. */
+export class ApprovalRefused extends Exception {
+  constructor() {
+    super({ service: 'Accounts', type: 'ApprovalRefused', message: 'The person refused this approval' });
+  }
+}

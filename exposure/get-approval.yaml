@@ -1,0 +1,18 @@
+operation: GetApproval
+context: Accounts
+mcp:
+  name: get_approval
+  description: >-
+    Reads one of the person's approvals, by the approvalId request_approval answered: where it stands (pending while the
+    person has not answered, granted while the operation runs, executed with the operation's result, failed with the
+    rule that refused it, refused when the person said no, expired), the time of each step, and the arguments it runs
+    with. Read it when the conversation resumes after the person was handed the link. Another account's approval is not
+    found.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: []
+execution:
+  idempotent: true

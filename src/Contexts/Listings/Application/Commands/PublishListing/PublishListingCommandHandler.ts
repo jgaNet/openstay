@@ -1,4 +1,4 @@
-import { CommandHandler, ExecutionContext, IOperation, OperationStatus } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
@@ -11,6 +11,7 @@ import { Clock } from '@SharedKernel/Application/Clock';
 import { ITermsAcceptances } from '@Contexts/Listings/Application/Ports/ITermsAcceptances';
 import { acceptedTerms } from '@Contexts/Listings/Domain/Listing/AcceptedTerms';
 import { IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
+import { settleApproval } from '@Contexts/Listings/Application/SettleApproval';
 import { digestOfListing } from '@Contexts/Listings/Domain/Listing/ListingDigest';
 
 import { PublishListingCommandEvent } from './PublishListingCommandEvent';
@@ -45,7 +46,7 @@ export class PublishListingCommandHandler extends CommandHandler<PublishListingC
     if (used.isFailure()) return operation.failed(used.error);
 
     const published = await super.handle(operation);
-    if (published.status === OperationStatus.ERROR) await this.approvals.giveBack(payload.approvalId, accountId);
+    await settleApproval(this.approvals, payload.approvalId, accountId, published, this.clock());
     return published;
   }
 

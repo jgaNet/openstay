@@ -144,6 +144,8 @@ import {
   BookingCancelledIntegrationEvent,
   BookingLapsedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+import { ApprovalGrantedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/ApprovalGrantedIntegrationEventHandler';
+import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
 
 /**
  * The Payments context, wired to the database and to the payment provider (docs/adr/0031). `hosts` answers whether an account
@@ -332,6 +334,10 @@ export function paymentsWiring(
       },
     ],
     integrationEvents: [
+      {
+        event: ApprovalGrantedIntegrationEvent,
+        handlers: [new ApprovalGrantedIntegrationEventHandler(approvals, clock)],
+      },
       {
         event: BookingConfirmedIntegrationEvent,
         handlers: [new BookingConfirmedIntegrationEventHandler(payments)],

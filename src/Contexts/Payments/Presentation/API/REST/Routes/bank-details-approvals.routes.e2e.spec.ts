@@ -3,9 +3,9 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
  * Bank details set on an approval, over HTTP (ADR 100): the host proposes the details, Payments keeps the proposal it validated and
- * answers it in clear with the digest an approval binds to; an application asked for with the approval waits for the person, runs
- * once they granted, sets the details from the stored proposal and spends both; another proposal's approval is a mismatch, given
- * back; from the web, applying needs none. The host Accounts made is the one Payments lets propose (Hosts).
+ * answers it in clear with the digest an approval binds to; an application asked for with the approval waits for the person;
+ * granting runs it (ADR 119), sets the details from the stored proposal, spends both, and the approval reads executed with the
+ * details set; another proposal's approval is a mismatch; from the web, applying needs none. The host Accounts made is the one Payments lets propose (Hosts).
  */
 const GB = 'GB82WEST12345698765432';
 const DE = 'DE89370400440532013000';
@@ -84,12 +84,12 @@ async function approvalFor(token: string, proposalId: string, digest: string): P
 }
 const grant = (token: string, approvalId: string) =>
   command('POST', `/accounts/me/approvals/${approvalId}/grant`, undefined, token);
-type Approval = { id: string; status: string };
+type Approval = { id: string; status: string; result: unknown; error: { name: string; status: number } | null };
 const approvalsOf = async (token: string): Promise<Approval[]> =>
   (await (await request('GET', '/accounts/me/approvals', undefined, token)).json()) as Approval[];
 
 describe('Accounts → Payments (Approvals, Hosts: bank details from a stored proposal)', () => {
-  it('keeps the proposal the host Accounts made, answers it in clear, and sets the details from it on the approval once the person granted', async () => {
+  it('keeps the proposal the host Accounts made, answers it in clear, and sets the details from it when the person grants the approval', async () => {
     const host = await account('bank-approval-host-1@example.com', ['host']);
     const proposed = await propose(host, 'de89 3704 0044 0532 0130 00', 'Ana');
     expect(proposed.status).toBe('SUCCESS');
@@ -107,15 +107,17 @@ describe('Accounts → Payments (Approvals, Hosts: bank details from a stored pr
     expect(await apply(host, proposalId, approvalId)).toMatchObject({ status: 'ERROR', error: 'ApprovalNotGranted' });
     expect((await grant(host, approvalId)).status).toBe('SUCCESS');
 
-    const applied = await apply(host, proposalId, approvalId);
-    expect(applied.status).toBe('SUCCESS');
-    expect(applied.result).toMatchObject({ iban: DE, holder: 'Ana' });
+    // Granting applies the proposal, as the host: the approval reads executed, its result the details set.
     expect(await details(host)).toMatchObject({ iban: DE, holder: 'Ana' });
+    expect((await approvalsOf(host)).find(view => view.id === approvalId)).toMatchObject({
+      status: 'executed',
+      result: { iban: DE, holder: 'Ana' },
+    });
+    expect(await apply(host, proposalId, approvalId)).toMatchObject({ status: 'ERROR', error: 'ApprovalAlreadyUsed' });
     expect((await readProposal(host, proposalId)).body).toMatchObject({
       status: 'applied',
       current: { iban: DE, holder: 'Ana' },
     });
-    expect((await approvalsOf(host)).find(view => view.id === approvalId)).toMatchObject({ status: 'used' });
 
     // Applied once: a second time is refused by name, approval or not.
     expect(await apply(host, proposalId)).toMatchObject({
@@ -142,12 +144,11 @@ describe('Accounts → Payments (Approvals, Hosts: bank details from a stored pr
     expect((await readProposal(other, first)).status).toBe(404);
     expect(await apply(other, first)).toMatchObject({ status: 'ERROR', error: 'NotFound' });
 
-    // An approval of the first proposal does not apply the second; the refusal gives it back, and it still applies its own.
+    // An approval of the first proposal does not apply the second; granted, it applies its own.
     const approvalId = await approvalFor(host, first, (await readProposal(host, first)).body.digest);
-    await grant(host, approvalId);
     expect(await apply(host, second, approvalId)).toMatchObject({ status: 'ERROR', error: 'ApprovalMismatch' });
-    expect((await approvalsOf(host)).find(view => view.id === approvalId)).toMatchObject({ status: 'granted' });
-    expect((await apply(host, first, approvalId)).status).toBe('SUCCESS');
+    expect((await approvalsOf(host)).find(view => view.id === approvalId)).toMatchObject({ status: 'pending' });
+    await grant(host, approvalId);
     expect(await details(host)).toMatchObject({ iban: GB, holder: 'Ana' });
 
     // From the web, under the person's own session, applying needs no approval; a body of the wrong shape is a 400.

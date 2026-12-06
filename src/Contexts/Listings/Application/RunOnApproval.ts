@@ -1,11 +1,13 @@
-import { IOperation, OperationStatus } from '@Architecture/Application';
+import { IOperation } from '@Architecture/Application';
 import { CommandEvent } from '@Architecture/Domain';
 
 import { IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
+import { settleApproval } from '@Contexts/Listings/Application/SettleApproval';
 
 /**
  * Runs a command on the person's approval (ADR 100), when it carries one: the approval is used before the command's transaction, for
- * the operation's name and the digest of the thing as it is now, and given back when the command is then refused. Without an
+ * the operation's name and the digest of the thing as it is now, and settled with the command's outcome once it ended (ADR 119):
+ * executed with its answer, failed and given back when a rule refused it, given back alone when the failure is no rule's. Without an
  * approval, or without a caller, the command runs as it would.
  */
 export async function runOnApproval<E extends CommandEvent<{ approvalId?: string }>>(
@@ -24,6 +26,6 @@ export async function runOnApproval<E extends CommandEvent<{ approvalId?: string
   if (used.isFailure()) return operation.failed(used.error);
 
   const done = await run(operation);
-  if (done.status === OperationStatus.ERROR) await approvals.giveBack(approvalId, accountId);
+  await settleApproval(approvals, approvalId, accountId, done, at);
   return done;
 }

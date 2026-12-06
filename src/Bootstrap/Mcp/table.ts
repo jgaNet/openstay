@@ -17,6 +17,17 @@ export interface Operation extends ExposedOperation {
   run(input: Record<string, unknown>, context: ExecutionContext, application: Application): Promise<IResult<unknown>>;
   /** The command the operation publishes, for the transport to ask who may reach it; queries have none. */
   command?(input: Record<string, unknown>): CommandEvent<unknown>;
+  /**
+   * What the tool answers once its command ran, given the command's result: the read that follows it (ADR 119). An operation that
+   * runs on an approval has one, so that a call made with an approval already executed answers the same thing without running the
+   * command again, from the result the approval keeps.
+   */
+  answer?(
+    input: Record<string, unknown>,
+    result: unknown,
+    context: ExecutionContext,
+    application: Application,
+  ): Promise<IResult<unknown>>;
 }
 
 export type Answers = { 200?: JsonSchema } | JsonSchema;

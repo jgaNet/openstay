@@ -369,9 +369,10 @@ export const hostOperations: Operation[] = [
     command: input =>
       AcceptBookingRequestCommandEvent.set({ bookingId: String(input.bookingId), approvalId: str(input.approvalId) }),
     async run(input, context, application) {
-      return publishThen(this.command!, input, context, () =>
-        readBooking(application, context, String(input.bookingId)),
-      );
+      return publishThen(this.command!, input, context, result => this.answer!(input, result, context, application));
+    },
+    async answer(input, _result, context, application) {
+      return readBooking(application, context, String(input.bookingId));
     },
   },
   // The conversations with travellers.

@@ -1,17 +1,18 @@
 import { Exception, IResult, Result } from '@Architecture/Domain';
 
-import { IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
+import { ApprovalOutcome, IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
 import {
   ApprovalAlreadyUsed,
   ApprovalExpired,
   ApprovalMismatch,
   ApprovalNotFound,
   ApprovalNotGranted,
+  ApprovalRefused,
 } from '@Contexts/Listings/Domain/Listing/ApprovalExceptions';
 import { IApprovalUses } from '@Contexts/Accounts/Domain/Approval/Ports/IApprovalUses';
 
 /**
- * Answers Listings' Approvals port from Accounts (ADR 100): a use and a give-back, each in a transaction of Accounts' own through
+ * Answers Listings' Approvals port from Accounts (ADR 100): a use, a give-back and a settlement (ADR 119), each in a transaction of Accounts' own through
  * the port Accounts offers for it. Accounts' refusals reach Listings as Listings' own, so that Listings names what it refused.
  */
 export class AccountsApprovals implements IApprovals {
@@ -32,6 +33,11 @@ export class AccountsApprovals implements IApprovals {
     const given = await this.uses.giveBack(approvalId, accountId);
     return given.isFailure() ? Result.fail(translate(given.error)) : Result.ok();
   }
+
+  async settle(approvalId: string, accountId: string, outcome: ApprovalOutcome, at: Date): Promise<IResult<undefined>> {
+    const settled = await this.uses.settle(approvalId, accountId, outcome, at);
+    return settled.isFailure() ? Result.fail(translate(settled.error)) : Result.ok();
+  }
 }
 
 function translate(error: unknown): Exception {
@@ -45,6 +51,8 @@ function translate(error: unknown): Exception {
       return new ApprovalAlreadyUsed();
     case 'ApprovalMismatch':
       return new ApprovalMismatch();
+    case 'ApprovalRefused':
+      return new ApprovalRefused();
     default:
       return new ApprovalNotFound();
   }

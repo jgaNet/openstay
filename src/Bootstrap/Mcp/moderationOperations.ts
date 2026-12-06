@@ -102,6 +102,9 @@ export const moderationOperations: Operation[] = [
     async run(input, context) {
       return decided(this.command, input, context);
     },
+    async answer(_input, result) {
+      return Result.ok(result);
+    },
   },
   {
     name: 'RefuseListingVerification',
@@ -121,6 +124,9 @@ export const moderationOperations: Operation[] = [
     async run(input, context) {
       return decided(this.command, input, context);
     },
+    async answer(_input, result) {
+      return Result.ok(result);
+    },
   },
   {
     name: 'ReinstateListing',
@@ -139,6 +145,9 @@ export const moderationOperations: Operation[] = [
       }),
     async run(input, context) {
       return decided(this.command, input, context);
+    },
+    async answer(_input, result) {
+      return Result.ok(result);
     },
   },
   {
@@ -187,6 +196,9 @@ export const moderationOperations: Operation[] = [
     async run(input, context) {
       return decided(this.command, input, context);
     },
+    async answer(_input, result) {
+      return Result.ok(result);
+    },
   },
   {
     name: 'UpholdReport',
@@ -205,6 +217,9 @@ export const moderationOperations: Operation[] = [
       }),
     async run(input, context) {
       return decided(this.command, input, context);
+    },
+    async answer(_input, result) {
+      return Result.ok(result);
     },
   },
 ];

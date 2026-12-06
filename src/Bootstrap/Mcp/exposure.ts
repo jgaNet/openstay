@@ -14,7 +14,7 @@ import { isDelegationScope } from '@Contexts/Accounts/Domain/AgentAccess/Scopes'
  * `validateExposures()` holds the declared to the derived: every fragment names an operation the transport's table
  * knows; a tool name is used once; `read_only` is true of a query and false of a command; a command is at least L2;
  * L3 and L4 need an approval, and an approval is required of a command that takes one; the caller and the scopes agree; every scope is one OpenStay publishes, a personal read (L1)
- * names only `:read` scopes and a write (L2 and above) names a `:write` one (ADR 104); the profile is one personal read of the
+ * names only `:read` scopes, or none when it reads the person's own approvals (ADR 119), and a write (L2 and above) names a `:write` one (ADR 104); the profile is one personal read of the
  * account (ADR 113). The transport refuses to start on a problem, and `exposure.spec.ts` holds the fragments of this repository.
  */
 
@@ -152,7 +152,8 @@ export function validateExposures(exposures: Exposure[], operations: ExposedOper
       problems.push(`${where}: only a public read (L0) is open to anyone`);
     if (exposure.security.caller === 'anyone' && exposure.security.scopes.length)
       problems.push(`${where}: an operation anyone may call requires no scope`);
-    if (exposure.security.caller === 'signed-in' && !exposure.security.scopes.length)
+    // A personal read may name no scope when what it reads is the person's own asking, as an approval is (ADR 119).
+    if (exposure.security.caller === 'signed-in' && !exposure.security.scopes.length && exposure.mcp.risk !== 'L1')
       problems.push(`${where}: an operation of a signed-in caller names the scope an agent needs for it`);
     if (operation.kind === 'command' && operation.anonymous && exposure.security.caller !== 'anyone')
       problems.push(`${where}: the handler says anyone may ask for it; the fragment says otherwise`);

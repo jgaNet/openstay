@@ -4,7 +4,11 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { Approval, ApprovalSnapshot } from '@Contexts/Accounts/Domain/Approval/Approval';
 import { IApprovals } from '@Contexts/Accounts/Application/Ports/IApprovals';
 
-/** One row per approval; `seq` is the order they were requested in. */
+/**
+ * One row per approval; `seq` is the order they were requested in. `arguments` and `result` are JSON; `error_name` and
+ * `error_status` the rule that refused the operation, while the approval stands failed. An approval stored before ADR 119 that was
+ * used ran its operation: `executed_at` is its `used_at`, set once, when the column is added.
+ */
 export const APPROVALS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS approvals (
     seq SERIAL PRIMARY KEY,
@@ -21,6 +25,22 @@ export const APPROVALS_SCHEMA = `
   );
   ALTER TABLE approvals ADD COLUMN IF NOT EXISTS client_id TEXT;
   ALTER TABLE approvals ADD COLUMN IF NOT EXISTS client_name TEXT;
+  ALTER TABLE approvals ADD COLUMN IF NOT EXISTS arguments TEXT NOT NULL DEFAULT '{}';
+  ALTER TABLE approvals ADD COLUMN IF NOT EXISTS failed_at TEXT;
+  ALTER TABLE approvals ADD COLUMN IF NOT EXISTS refused_at TEXT;
+  ALTER TABLE approvals ADD COLUMN IF NOT EXISTS result TEXT;
+  ALTER TABLE approvals ADD COLUMN IF NOT EXISTS error_name TEXT;
+  ALTER TABLE approvals ADD COLUMN IF NOT EXISTS error_status INTEGER;
+  DO $$
+  BEGIN
+    IF NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name = 'approvals' AND column_name = 'executed_at'
+    ) THEN
+      ALTER TABLE approvals ADD COLUMN executed_at TEXT;
+      UPDATE approvals SET executed_at = used_at WHERE used_at IS NOT NULL;
+    END IF;
+  END $$;
   CREATE INDEX IF NOT EXISTS approvals_by_account ON approvals (account_id, seq);
 `;
 
@@ -32,15 +52,23 @@ export type ApprovalRow = {
   digest: string;
   client_id: string | null;
   client_name: string | null;
+  arguments: string | null;
   requested_at: string;
   expires_at: string;
   granted_at: string | null;
   used_at: string | null;
+  executed_at: string | null;
+  failed_at: string | null;
+  refused_at: string | null;
+  result: string | null;
+  error_name: string | null;
+  error_status: number | null;
   version: number;
 };
 
 const COLUMNS =
-  'id, account_id, operation, intention_id, digest, client_id, client_name, requested_at, expires_at, granted_at, used_at, version';
+  'id, account_id, operation, intention_id, digest, client_id, client_name, arguments, requested_at, expires_at, granted_at, ' +
+  'used_at, executed_at, failed_at, refused_at, result, error_name, error_status, version';
 
 /**
  * The approvals in the database. The version is the optimistic-concurrency check (ADR 8): an approval read at version n is stored
@@ -61,7 +89,7 @@ export class PostgresApprovals implements IApprovals {
 
     if (approval.version === 0) {
       await this.database.run(
-        `INSERT INTO approvals (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO approvals (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         snapshot.id,
         snapshot.accountId,
         snapshot.operation,
@@ -69,19 +97,33 @@ export class PostgresApprovals implements IApprovals {
         snapshot.digest,
         snapshot.clientId,
         snapshot.clientName,
+        JSON.stringify(snapshot.arguments),
         snapshot.requestedAt,
         snapshot.expiresAt,
         snapshot.grantedAt,
         snapshot.usedAt,
+        snapshot.executedAt,
+        snapshot.failedAt,
+        snapshot.refusedAt,
+        snapshot.result === null ? null : JSON.stringify(snapshot.result),
+        snapshot.error?.name ?? null,
+        snapshot.error?.status ?? null,
         1,
       );
       return Result.ok();
     }
 
     const changes = await this.database.run(
-      'UPDATE approvals SET granted_at = ?, used_at = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE approvals SET granted_at = ?, used_at = ?, executed_at = ?, failed_at = ?, refused_at = ?, result = ?, ' +
+        'error_name = ?, error_status = ?, version = ? WHERE id = ? AND version = ?',
       snapshot.grantedAt,
       snapshot.usedAt,
+      snapshot.executedAt,
+      snapshot.failedAt,
+      snapshot.refusedAt,
+      snapshot.result === null ? null : JSON.stringify(snapshot.result),
+      snapshot.error?.name ?? null,
+      snapshot.error?.status ?? null,
       approval.version + 1,
       snapshot.id,
       approval.version,
@@ -102,12 +144,18 @@ export function toSnapshot(row: ApprovalRow): ApprovalSnapshot {
     operation: row.operation,
     intentionId: row.intention_id,
     digest: row.digest,
+    arguments: row.arguments ? (JSON.parse(row.arguments) as Record<string, unknown>) : {},
     clientId: row.client_id ?? null,
     clientName: row.client_name ?? null,
     requestedAt: row.requested_at,
     expiresAt: row.expires_at,
     grantedAt: row.granted_at,
     usedAt: row.used_at,
+    executedAt: row.executed_at ?? null,
+    failedAt: row.failed_at ?? null,
+    refusedAt: row.refused_at ?? null,
+    result: row.result === null || row.result === undefined ? null : (JSON.parse(row.result) as unknown),
+    error: row.error_name ? { name: row.error_name, status: row.error_status ?? 422 } : null,
     version: row.version,
   };
 }

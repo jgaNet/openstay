@@ -43,3 +43,25 @@ export class ApprovalMismatch extends Exception {
     });
   }
 }
+
+/** The person refused the approval (ADR 119): nothing runs on it, ever. */
+export class ApprovalRefused extends Exception {
+  constructor() {
+    super({ service: 'Payments', type: 'ApprovalRefused', message: 'The person refused this approval' });
+  }
+}
+
+/**
+ * The approval does not carry what the operation needs beyond its intention (ADR 119): an argument it requires is missing, or is not
+ * of its type. A new approval is asked with them.
+ */
+export class ApprovalArgumentsMissing extends Exception {
+  constructor(missing: string[]) {
+    super({
+      service: 'Payments',
+      type: 'ApprovalArgumentsMissing',
+      message: `The approval does not carry what the operation needs: ${missing.join(', ')}`,
+      context: { missing },
+    });
+  }
+}
