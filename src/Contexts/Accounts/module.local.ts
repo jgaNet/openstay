@@ -49,6 +49,8 @@ import { AccountSuspendedEvent, AccountReinstatedEvent } from '@Contexts/Account
 import { AccountMarkedAsDemoEvent, AccountUnmarkedAsDemoEvent } from '@Contexts/Accounts/Domain/Account/AccountDemo';
 import { MarkAccountAsDemoCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkAccountAsDemo/MarkAccountAsDemoCommandEvent';
 import { MarkAccountAsDemoCommandHandler } from '@Contexts/Accounts/Application/Commands/MarkAccountAsDemo/MarkAccountAsDemoCommandHandler';
+import { MarkDemoAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkDemoAccounts/MarkDemoAccountsCommandEvent';
+import { MarkDemoAccountsCommandHandler } from '@Contexts/Accounts/Application/Commands/MarkDemoAccounts/MarkDemoAccountsCommandHandler';
 import { UnmarkAccountAsDemoCommandEvent } from '@Contexts/Accounts/Application/Commands/UnmarkAccountAsDemo/UnmarkAccountAsDemoCommandEvent';
 import { UnmarkAccountAsDemoCommandHandler } from '@Contexts/Accounts/Application/Commands/UnmarkAccountAsDemo/UnmarkAccountAsDemoCommandHandler';
 import { AccountMarkedAsDemoHandler } from '@Contexts/Accounts/Application/Events/AccountMarkedAsDemoHandler';
@@ -223,6 +225,8 @@ export function accountsWiring(
         event: MarkAccountAsDemoCommandEvent,
         handlers: [new MarkAccountAsDemoCommandHandler(accounts, accountQueries, clock)],
       },
+      // The demo accounts the configuration names (DEMO_EMAILS) are marked at startup by the composition root.
+      { event: MarkDemoAccountsCommandEvent, handlers: [new MarkDemoAccountsCommandHandler(accounts, clock)] },
       {
         event: UnmarkAccountAsDemoCommandEvent,
         handlers: [new UnmarkAccountAsDemoCommandHandler(accounts, accountQueries, clock)],
