@@ -133,6 +133,38 @@ describe('PostgresDatabase', () => {
     await reader.close();
   });
 
+  it('lets no statement slip between the opening of a transaction and its write lock, so two processes never deadlock', async () => {
+    // A relay deletes the outbox entry it delivered on the shared connection, outside any write turn (PostgresOutbox). Had it
+    // run between BEGIN and the write lock, it would hold the row in a transaction waiting for the lock, while the process
+    // holding the lock waits for the row: PostgreSQL would kill one of them as a deadlock.
+    const url = await createEphemeralUrl();
+    const one = await PostgresDatabase.open(url);
+    const two = await PostgresDatabase.open(url);
+    for (const database of [one, two]) {
+      database.declare('things', TABLE);
+      await database.migrate();
+    }
+    await one.run("INSERT INTO things VALUES ('entry')");
+
+    const holder = new PostgresUnitOfWork(two);
+    await holder.beginTransaction();
+    const waiter = new PostgresUnitOfWork(one);
+    const waiting = waiter.beginTransaction();
+    // Once the transaction is asked for, before its answer: where the relay's statement arrived in the run that deadlocked.
+    await new Promise(resolve => setImmediate(resolve));
+    const slipped = one.run("DELETE FROM things WHERE id = 'entry'");
+    await new Promise(resolve => setTimeout(resolve, 200));
+
+    await expect(two.run("DELETE FROM things WHERE id = 'entry'")).resolves.toBe(1);
+    await holder.commitTransaction();
+    await expect(waiting).resolves.toBeUndefined();
+    await expect(slipped).resolves.toBe(0);
+    await waiter.rollbackTransaction();
+
+    await one.close();
+    await two.close();
+  }, 20_000);
+
   it('turns ? placeholders into positional ones, outside quoted text', () => {
     expect(toPositional('SELECT \'?\' AS q, ? AS a, "?" AS b, ? AS c')).toBe(
       'SELECT \'?\' AS q, $1 AS a, "?" AS b, $2 AS c',

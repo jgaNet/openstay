@@ -11,6 +11,14 @@ types.setTypeParser(20, value => Number(value));
  */
 const WRITE_LOCK = 7101;
 
+/**
+ * Opens a write transaction and takes the write lock in one round trip, so that no other statement on the connection runs
+ * between the two. The relay's statements share the connection outside any write turn (PostgresOutbox): one that ran in the gap
+ * would hold its rows in a transaction still waiting for the lock, while the process holding the lock waits for those rows — a
+ * deadlock PostgreSQL resolves by killing one of them (ADR 123).
+ */
+const BEGIN_WITH_WRITE_LOCK = `BEGIN; SELECT pg_advisory_xact_lock(${WRITE_LOCK})`;
+
 const ARCHITECTURE_SCHEMA = 'architecture';
 
 const ARCHITECTURE_DDL = `
@@ -113,9 +121,8 @@ export class PostgresDatabase {
     const release = await this.acquire();
     try {
       const schemas = [...new Set(this.#declared.map(each => each.schema))];
-      await this.#client.query('BEGIN');
       try {
-        await this.#client.query('SELECT pg_advisory_xact_lock($1)', [WRITE_LOCK]);
+        await this.#client.query(BEGIN_WITH_WRITE_LOCK);
         for (const schema of schemas) {
           await this.#client.query(`CREATE SCHEMA IF NOT EXISTS ${identifier(schema)}`);
         }
@@ -156,10 +163,9 @@ export class PostgresDatabase {
 
   /** Opens the transaction of the write turn held by the caller, and takes the database's write lock for it. */
   async begin(): Promise<void> {
-    await this.#client.query('BEGIN');
     this.#inTransaction = true;
     try {
-      await this.#client.query('SELECT pg_advisory_xact_lock($1)', [WRITE_LOCK]);
+      await this.#client.query(BEGIN_WITH_WRITE_LOCK);
     } catch (error) {
       await this.rollback();
       throw error;
