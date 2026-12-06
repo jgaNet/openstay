@@ -87,12 +87,30 @@
           <button class="pill-btn primary" id="terms-accept" type="button" hidden></button>
         </section>
 
-        <p class="fine" style="text-align:left">Autres réglages, à venir sur cette page : connexion à deux facteurs, changement d'e-mail, export de vos données, fermeture du compte.</p>
+        <section class="auth-card" aria-labelledby="agents-title">
+          <h2 id="agents-title">Assistants connectés</h2>
+          <p class="lede">Les assistants IA (ChatGPT, Claude…) qui agissent pour votre compte, et ce que vous leur avez permis. Rien qui vous engage ne se fait sans votre accord sur OpenStay.</p>
+          <div id="agents"></div>
+        </section>
+
+        <section class="auth-card" aria-labelledby="data-title">
+          <h2 id="data-title">Vos données</h2>
+          <p class="lede">Tout ce qu'OpenStay garde sur vous, dans un fichier JSON : compte, réservations, paiements, messages, avis. Voir la <a href="../privacy/">politique de confidentialité</a>.</p>
+          <button class="pill-btn" id="export" type="button">Télécharger mes données</button>
+        </section>
+
+        <section class="auth-card" aria-labelledby="close-title">
+          <h2 id="close-title">Fermer le compte</h2>
+          <p class="lede">Votre e-mail et votre mot de passe sont effacés et vous ne pourrez plus vous connecter ; vos annonces sont archivées. Vos réservations et paiements passés restent, sans votre e-mail, pour la comptabilité. Impossible tant qu'un séjour est à venir.</p>
+          <button class="pill-btn" id="close" type="button">Fermer mon compte</button>
+        </section>
+
+        <p class="fine" style="text-align:left">Autres réglages, à venir sur cette page : connexion à deux facteurs, changement d'e-mail.</p>
       </div>
     </main>
     <script>
-      window.OPENSTAY_UI = {"prelaunch": "OpenStay est en pré-lancement : les comptes ouvriront avec les premières annonces.", "working": "Un instant…", "show": "Afficher", "hide": "Masquer", "badShape": "La demande est mal formée.", "network": "Impossible de joindre OpenStay. Vérifiez votre connexion et réessayez.", "stillPending": "Toujours en cours ; rechargez la page dans un instant.", "saved": "Enregistré.", "codeSent": "Code envoyé. Regardez votre boîte de réception.", "verified": "E-mail vérifié.", "termsAccepted": "Conditions acceptées.", "errors": {"EmailAlreadyVerified": "Cet e-mail est déjà vérifié.", "MalformedEmailCode": "Le code a six chiffres.", "WrongEmailCode": "Ce code n'est pas le bon.", "EmailCodeExpired": "Ce code a expiré ; demandez-en un nouveau.", "NoValidEmailCode": "Aucun code en cours ; demandez-en un nouveau.", "NotTheCurrentTerms": "Cette version n'est plus en vigueur ; rechargez la page.", "MalformedTermsVersion": "Version mal formée.", "MalformedLanguage": "Une langue est un code comme fr, en ou en-GB.", "AccountIsSuspended": "Ce compte est suspendu.", "AccountIsClosed": "Ce compte est fermé.", "unknown": "Refusé : {name}."}, "roleNames": {"traveller": "voyageur", "host": "hôte"}, "locale": "fr-FR"};
-      window.OPENSTAY_UI.labels = {"termsAccept": "J'accepte la version {version}", "termsDone": "Version {version} acceptée", "termsNone": "Aucune version des conditions n'est encore publiée.", "termsPub": "Publiée le {date}"};
+      window.OPENSTAY_UI = {"prelaunch": "OpenStay est en pré-lancement : les comptes ouvriront avec les premières annonces.", "working": "Un instant…", "show": "Afficher", "hide": "Masquer", "badShape": "La demande est mal formée.", "network": "Impossible de joindre OpenStay. Vérifiez votre connexion et réessayez.", "stillPending": "Toujours en cours ; rechargez la page dans un instant.", "saved": "Enregistré.", "codeSent": "Code envoyé. Regardez votre boîte de réception.", "verified": "E-mail vérifié.", "termsAccepted": "Conditions acceptées.", "errors": {"EmailAlreadyVerified": "Cet e-mail est déjà vérifié.", "MalformedEmailCode": "Le code a six chiffres.", "WrongEmailCode": "Ce code n'est pas le bon.", "EmailCodeExpired": "Ce code a expiré ; demandez-en un nouveau.", "NoValidEmailCode": "Aucun code en cours ; demandez-en un nouveau.", "NotTheCurrentTerms": "Cette version n'est plus en vigueur ; rechargez la page.", "MalformedTermsVersion": "Version mal formée.", "MalformedLanguage": "Une langue est un code comme fr, en ou en-GB.", "AccountIsSuspended": "Ce compte est suspendu.", "AccountIsClosed": "Ce compte est fermé.", "unknown": "Refusé : {name}.", "StayToCome": "Un séjour est à venir sur ce compte, comme voyageur ou comme hôte : le compte se ferme une fois le séjour passé ou annulé."}, "roleNames": {"traveller": "voyageur", "host": "hôte"}, "locale": "fr-FR"};
+      window.OPENSTAY_UI.labels = {"termsAccept": "J'accepte la version {version}", "termsDone": "Version {version} acceptée", "termsNone": "Aucune version des conditions n'est encore publiée.", "termsPub": "Publiée le {date}", "agentsNone": "Aucun assistant n'est connecté à votre compte.", "agentGranted": "Accordé le {granted} · dernière utilisation le {used}", "agentRevoked": "Accès retiré", "revoke": "Retirer l'accès", "revoked": "Accès retiré.", "scopeNames": {"accommodation:read": "lire les logements", "accommodation:write": "gérer vos annonces", "booking:read": "lire vos réservations", "booking:write": "réserver et annuler", "payment:read": "lire vos paiements", "payment:write": "payer", "message:read": "lire vos messages", "message:write": "écrire des messages", "profile:read": "lire votre profil", "profile:write": "modifier votre profil", "moderation:read": "lire la modération", "moderation:write": "décider en modération"}, "exportName": "openstay-mes-donnees.json", "closeConfirm": "Fermer votre compte ? Vous ne pourrez plus vous connecter, et cela ne s'annule pas.", "closed": "Votre compte est fermé."};
     </script>
     <script src="../api.js"></script>
     <script src="../account.js"></script>

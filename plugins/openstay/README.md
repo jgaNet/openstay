@@ -34,8 +34,9 @@ or does not identify the publisher:
 
 - `mcp.json` → `url`: the production endpoint, `https://<host>/mcp`. The origin cannot change once published (a new
   origin is a new plugin); the path can.
-- `plugin.json` → `websiteURL`, `supportURL`, `privacyPolicyURL`, `termsOfServiceURL`: public HTTPS pages. The privacy
-  policy must name the categories of personal data the tools return (an account's email, a booking's dates and amounts,
+- `plugin.json` → `websiteURL`, `supportURL`, `privacyPolicyURL`, `termsOfServiceURL`: public HTTPS pages, served from
+  `site/` (`/support/`, `/privacy/`, `/terms/`, in French and under `/en/`); the publisher is Exostic and the support address
+  openstay@exostic.com, and `/terms/` shows the version in force (`GET /v1/terms`). The privacy policy must name the categories of personal data the tools return (an account's email, a booking's dates and amounts,
   the other party's contact once a booking is confirmed, a host's IBAN read back to the host), why, to whom, for how long.
 - `developerName` and `author`: the name verified on the platform (individual or business); the directory shows the
   verified identity, not this field.

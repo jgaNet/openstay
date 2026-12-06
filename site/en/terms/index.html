@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Terms of service — OpenStay</title>
+    <meta name="description" content="OpenStay’s terms of service in force, as OpenStay publishes them and every account accepts before booking or publishing." />
+    <link rel="canonical" href="https://openstay.exostic.com/en/terms/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/terms/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/terms/" />
+    <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/terms/" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#0f766e" />
+    <meta property="og:site_name" content="OpenStay" />
+    <meta property="og:locale" content="en_GB" />
+    <meta property="og:title" content="Terms of service — OpenStay" />
+    <meta property="og:url" content="https://openstay.exostic.com/en/terms/" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../../styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <a class="brand" href="../../en/" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M4 16 16 5l12 11" fill="none" stroke="#0f766e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M8 14v12h16V14" fill="none" stroke="#0f766e" stroke-width="3" stroke-linejoin="round" />
+            <circle cx="16" cy="19" r="3" fill="#0f766e" />
+          </svg>
+          OpenStay
+        </a>
+        <nav class="menu" aria-label="Pages">
+          <a href="../../en/">Home</a>
+          <a href="../../en/privacy/">Privacy</a>
+          <a href="../../en/terms/">Terms</a>
+          <a href="../../en/support/">Help</a>
+          <a href="../../terms/" lang="fr" hreflang="fr" class="lang">Français</a>
+        </nav>
+      </header>
+
+      <main class="legal">
+        <div class="hero" style="grid-template-columns: 1fr; padding-bottom: 8px">
+          <div>
+            <h1>Terms of service</h1>
+            <p class="lede" style="max-width: 70ch">OpenStay’s terms of service in force, as OpenStay publishes them and every account accepts before booking or publishing.</p>
+          </div>
+        </div>
+
+        <section id="in-force">
+          <h2>The version in force</h2>
+          <p class="sub" id="terms-meta" style="max-width: 75ch">Loading…</p>
+          <pre id="terms-text" style="white-space: pre-wrap; max-width: 75ch; font: inherit" hidden></pre>
+
+        </section>
+
+        <section id="acceptance">
+          <h2>Acceptance</h2>
+          <p class="sub" style="max-width: 75ch">Each version is dated and numbered. A traveller accepts it before booking, a host before publishing, from their account page; a booking keeps the version it was made under.</p>
+          <p class="sub" style="max-width: 75ch">OpenStay takes no commission: a stay’s price is the host’s. The cancellation and refund rules are the listing’s, shown before booking.</p>
+
+        </section>
+
+        <section id="contact">
+          <h2>Contact</h2>
+          <p class="sub" style="max-width: 75ch">EXOSTIC, a French SAS with a share capital of €2,501, 16 impasse du Chêne Vert, 17340 Châtelaillon-Plage, France (SIRET 812 086 965 00041, VAT FR80 812086965) — <a href="mailto:openstay@exostic.com">openstay@exostic.com</a>. See also the <a href="../privacy/">privacy policy</a> and the <a href="../support/">help</a> page. See the <a href="#legal-notice">legal notice</a>.</p>
+
+        </section>
+
+
+        <section id="legal-notice">
+          <h2>Legal notice</h2>
+          <p class="sub" style="max-width: 75ch">Publisher: EXOSTIC, a French SAS with a share capital of €2,501, 16 impasse du Chêne Vert, 17340 Châtelaillon-Plage, France; RCS La Rochelle 812 086 965; VAT FR80 812086965; <a href="mailto:openstay@exostic.com">openstay@exostic.com</a>.</p>
+          <p class="sub" style="max-width: 75ch">Publication director: Jérémy Gay.</p>
+          <p class="sub" style="max-width: 75ch">Site hosting: GitHub, Inc. (GitHub Pages), 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA. Application and data hosting: OVH SAS, 2 rue Kellermann, 59100 Roubaix, France; servers in Gravelines.</p>
+        </section>
+      </main>
+    </div>
+
+    <footer>
+      <div class="wrap">
+        <span>OpenStay. Open source, no commission.</span>
+        <span>
+          <a href="../../en/">Home</a> ·
+          <a href="../../en/privacy/">Privacy</a> ·
+          <a href="../../en/terms/">Terms</a> ·
+          <a href="../../en/support/">Help</a> ·
+          <a href="https://github.com/jgaNet/openstay">Code</a>
+        </span>
+      </div>
+    </footer>
+    <script>
+      // The terms in force, as OpenStay publishes them (GET /terms): the one text every account accepts, never a copy here.
+      (async () => {
+        const meta = document.getElementById('terms-meta');
+        const text = document.getElementById('terms-text');
+        try {
+          const r = await fetch('https://api.openstay.exostic.com/v1/terms', { headers: { accept: 'application/json' } });
+          if (r.status === 404) return void (meta.textContent = 'No version is published yet. OpenStay is in pre-launch; the first version will show here as soon as it is published.');
+          if (!r.ok) return void (meta.textContent = 'The terms could not be loaded. Try again in a moment.');
+          const current = await r.json();
+          const date = new Date(current.publishedAt).toLocaleDateString('en-GB', { dateStyle: 'long' });
+          meta.textContent = 'Published on {date} · version {version}'.replace('{date}', date).replace('{version}', current.version);
+          text.textContent = current.text;
+          text.hidden = false;
+        } catch {
+          meta.textContent = 'The terms could not be loaded. Try again in a moment.';
+        }
+      })();
+    </script>
+  </body>
+</html>
