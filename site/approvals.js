@@ -93,7 +93,11 @@
     }
     if (status === 'failed') {
       const name = a.error && a.error.name;
-      decision.innerHTML = `<p class="alert error">${T.failed} ${esc(name ? T.errors[name] || name : '')}</p>
+      const reason = `<p class="alert error">${T.failed} ${esc(name ? T.errors[name] || name : '')}</p>`;
+      // What was approved changed, or the request lacks what the operation needs: only a new request can help.
+      if (T.final_refusals.includes(name))
+        return void (decision.innerHTML = reason + `<p class="muted">${T.askAgain}</p>`);
+      decision.innerHTML = `${reason}
         <p class="muted">${T.failedHow}</p>
         <div class="actions"><button class="pill-btn primary" id="retry" type="button">${T.retry}</button></div>`;
       document.getElementById('retry').addEventListener('click', e =>
