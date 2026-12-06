@@ -145,6 +145,33 @@ export interface VerificationRequestView {
   documents: VerificationDocumentView[];
 }
 
+/**
+ * A verification request as an administrator decides on it (ADR 117): the request, the digest an approval of the decision binds,
+ * and the administrators' page where its documents are read. The documents are named, never read here: the assistant that lists the
+ * request sends the administrator to the page.
+ */
+export interface VerificationRequestToDecide extends VerificationRequestView {
+  digest: string;
+  documentsPage: string;
+}
+
+/**
+ * A listing as an administrator decides on it (ADR 117): its status, its verification, the digests an approval of a decision on it
+ * binds, and the administrators' page where the documents of its request are read.
+ */
+export interface ListingToModerate {
+  listingId: string;
+  title: string;
+  hostId: string;
+  status: string;
+  verification: ListingVerificationView;
+  /** What an approval of a decision on its verification request binds; `null` with no request pending. */
+  verificationDigest: string | null;
+  /** What an approval of its reinstatement binds; `null` unless moderation suspended it. */
+  reinstatementDigest: string | null;
+  documentsPage: string;
+}
+
 /** The bytes of a verification document as sent, with their type: what an administrator reads back (feature 106). */
 export interface VerificationDocumentFileView {
   type: string;

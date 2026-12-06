@@ -38,6 +38,7 @@ import {
   RefuseListingVerificationResSchema,
   GetListingVerificationResSchema,
   ListVerificationRequestsResSchema,
+  GetListingToModerateResSchema,
   AddListingPhotoQuerySchema,
   AddListingPhotoFromUrlBodySchema,
   ReorderListingPhotosBodySchema,
@@ -257,6 +258,12 @@ export const listingRoutes = function (
     '/admin/verification-requests',
     { schema: { tags: ['listings'], response: ListVerificationRequestsResSchema } },
     controller.listVerificationRequests.bind(controller),
+  );
+
+  fastify.get(
+    '/admin/listings/:id',
+    { schema: { tags: ['listings'], response: GetListingToModerateResSchema } },
+    controller.getListingToModerate.bind(controller),
   );
 
   // A document's bytes, not JSON: no response schema, and its refusals are the same JSON as the other reads.

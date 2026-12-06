@@ -45,6 +45,7 @@ import { CityNightCapsOfRegulations } from '@Contexts/Booking/Infrastructure/Cit
 import { AccountsAdministrators as ModerationAccountsAdministrators } from '@Contexts/Moderation/Infrastructure/AccountsAdministrators';
 import { ListingsHosts as ModerationListingsHosts } from '@Contexts/Moderation/Infrastructure/ListingsHosts';
 import { moderationWiring } from '@Contexts/Moderation/module.local';
+import { AccountsApprovals as ModerationAccountsApprovals } from '@Contexts/Moderation/Infrastructure/AccountsApprovals';
 import { backofficeWiring } from '@Contexts/Backoffice/module.local';
 import { AccountsAdministrators as BackofficeAccountsAdministrators } from '@Contexts/Backoffice/Infrastructure/AccountsAdministrators';
 import { auditRoutes } from '@Contexts/Backoffice/Presentation/API/REST/Routes/audit.routes';
@@ -610,6 +611,8 @@ export async function createApplication({
     new ModerationAccountsAdministrators(accounts.accountQueries),
     new ModerationListingsHosts(listings.listingQueries, accounts.organisationQueries),
     clock,
+    // An administrator's decision an agent asks for runs on their approval, used once in a transaction of Accounts' own (ADR 117).
+    new ModerationAccountsApprovals(new PostgresApprovalUses(database)),
   );
   // Reviews asks Booking whether a stay took place and who may read its booking, through Booking's own read models (ADR 59).
   // Reviews asks Listings whose listing a stay is and who manages its organisation, over their read models, for the host's review (ADR 60).

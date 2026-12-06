@@ -297,7 +297,13 @@ export const DraftListingResSchema = {
 export const ReinstateListingBodySchema = {
   type: 'object',
   required: ['note'],
-  properties: { note: { type: 'string' } },
+  properties: {
+    note: { type: 'string' },
+    approvalId: {
+      type: 'string',
+      description: 'The administrator’s approval of this decision (ADR 117), from a channel that requires one',
+    },
+  },
 } as const;
 
 /** The reinstated listing, `{ id, status }` once it is published again; a refusal named by its rule otherwise. */
@@ -315,7 +321,13 @@ export const ReinstateListingResSchema = {
 export const VerifyListingBodySchema = {
   type: 'object',
   required: ['note'],
-  properties: { note: { type: 'string' } },
+  properties: {
+    note: { type: 'string' },
+    approvalId: {
+      type: 'string',
+      description: 'The administrator’s approval of this decision (ADR 117), from a channel that requires one',
+    },
+  },
 } as const;
 
 /** The verified listing, `{ id, verifiedAt }` once it is verified; a refusal named by its rule otherwise (feature 70). */
@@ -371,7 +383,13 @@ export const ListingPhotosResultSchema = {
 export const RefuseListingVerificationBodySchema = {
   type: 'object',
   required: ['reason'],
-  properties: { reason: { type: 'string' } },
+  properties: {
+    reason: { type: 'string' },
+    approvalId: {
+      type: 'string',
+      description: 'The administrator’s approval of this decision (ADR 117), from a channel that requires one',
+    },
+  },
 } as const;
 
 /** The refused request, `{ id, refusedAt }` once it is refused; a refusal named by its rule otherwise (feature 106). */
@@ -417,19 +435,57 @@ export const GetListingVerificationResSchema = {
   404: RefusedSchema,
 } as const;
 
+/**
+ * A listing as an administrator decides on it, whatever its status (ADR 117): its verification, the digests an approval of a decision
+ * on it binds (`null` where there is nothing to decide), and the page where the documents of its request are read.
+ */
+export const GetListingToModerateResSchema = {
+  200: {
+    type: 'object',
+    required: [
+      'listingId',
+      'title',
+      'hostId',
+      'status',
+      'verification',
+      'verificationDigest',
+      'reinstatementDigest',
+      'documentsPage',
+    ],
+    properties: {
+      listingId: { type: 'string' },
+      title: { type: 'string' },
+      hostId: { type: 'string' },
+      status: { type: 'string' },
+      verification: GetListingVerificationResSchema[200],
+      verificationDigest: { type: ['string', 'null'] },
+      reinstatementDigest: { type: ['string', 'null'] },
+      documentsPage: { type: 'string' },
+    },
+  },
+  401: RefusedSchema,
+  403: RefusedSchema,
+  404: RefusedSchema,
+} as const;
+
 /** The verification requests pending, the oldest first, as an administrator reads the queue (feature 106). */
 export const ListVerificationRequestsResSchema = {
   200: {
     type: 'array',
     items: {
       type: 'object',
-      required: ['listingId', 'title', 'hostId', 'requestedAt', 'documents'],
+      required: ['listingId', 'title', 'hostId', 'requestedAt', 'documents', 'digest', 'documentsPage'],
       properties: {
         listingId: { type: 'string' },
         title: { type: 'string' },
         hostId: { type: 'string' },
         requestedAt: { type: 'string' },
         documents: { type: 'array', items: VerificationDocumentSchema },
+        digest: { type: 'string', description: 'What an approval of a decision on the request binds (ADR 117)' },
+        documentsPage: {
+          type: 'string',
+          description: 'The administrators’ page where the documents are read (ADR 117)',
+        },
       },
     },
   },

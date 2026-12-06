@@ -1,0 +1,18 @@
+operation: DismissReport
+context: Moderation
+mcp:
+  name: dismiss_report
+  description: >-
+    For an administrator: Dismisses an open report: nothing is done to what it is about, with a note of 1 to 500 characters saying why, on the administrator's approval. Read the
+    report with get_report, ask the approval with request_approval (operation "DismissReport", intentionId the report's id, digest
+    its digest), and call with the approvalId once they granted on OpenStay's page. Answers the report's id and how it is closed.
+    Refused NotAllowed to anyone who is not an administrator, ReportAlreadyClosed for a closed one, ApprovalMismatch when the
+    report changed since.
+  read_only: false
+  risk: L3
+  approval: required
+security:
+  caller: signed-in
+  scopes: [moderation:write]
+execution:
+  idempotent: false

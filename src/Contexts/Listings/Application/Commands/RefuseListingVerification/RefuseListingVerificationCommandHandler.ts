@@ -1,4 +1,4 @@
-import { CommandHandler, ExecutionContext } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation } from '@Architecture/Application';
 import { IResult, NotAllowedException, NotFoundException, Result } from '@Architecture/Domain';
 import { Clock } from '@SharedKernel/Application/Clock';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
@@ -7,6 +7,10 @@ import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/ILis
 import { VerificationRefusalReason } from '@Contexts/Listings/Domain/Listing/VerificationRefusalReason';
 import { IAdministrators } from '@Contexts/Listings/Application/Ports/IAdministrators';
 import { IVerificationDocumentFiles } from '@Contexts/Listings/Application/Ports/IVerificationDocumentFiles';
+
+import { IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
+import { runOnApproval } from '@Contexts/Listings/Application/RunOnApproval';
+import { digestOfVerificationRequest } from '@Contexts/Listings/Domain/Listing/ModeratedListingDigest';
 
 import { RefuseListingVerificationCommandEvent } from './RefuseListingVerificationCommandEvent';
 
@@ -21,8 +25,32 @@ export class RefuseListingVerificationCommandHandler extends CommandHandler<Refu
     private readonly administrators: IAdministrators,
     private readonly files: IVerificationDocumentFiles,
     private readonly clock: Clock,
+    private readonly approvals: IApprovals,
   ) {
     super();
+  }
+
+  /** A decision asked with an approval (ADR 117) uses it first, for the verification as it is now, and gives it back when refused. */
+  override async handle(
+    operation: IOperation<RefuseListingVerificationCommandEvent>,
+  ): Promise<IOperation<RefuseListingVerificationCommandEvent>> {
+    return runOnApproval(
+      operation,
+      this.approvals,
+      'RefuseListingVerification',
+      async () => {
+        const listing = await this.listings.findById(operation.event.payload.listingId);
+        return listing
+          ? digestOfVerificationRequest({
+              id: operation.event.payload.listingId,
+              verificationRequestedAt: listing.verificationRequestedAt,
+              documentIds: listing.verificationDocuments.map(each => each.id),
+            })
+          : '';
+      },
+      this.clock(),
+      each => super.handle(each),
+    );
   }
 
   protected async guard(

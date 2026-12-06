@@ -140,6 +140,8 @@ describe('The queue lists the open reports, oldest first', () => {
       reason: 'A scam',
       details: null,
       createdAt: expect.any(String),
+      // What an approval of a decision on it binds (ADR 117).
+      digest: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
     expect(ours[1]).toEqual({
       id: listingReport,
@@ -149,6 +151,7 @@ describe('The queue lists the open reports, oldest first', () => {
       reason: 'scam',
       details: 'Asks for a deposit',
       createdAt: expect.any(String),
+      digest: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
     expect(new Date(ours[0].createdAt as string).toISOString()).toBe(ours[0].createdAt);
   });

@@ -8,12 +8,18 @@ import {
   ReportNotFound,
 } from '@Contexts/Moderation/Domain/ModerationCase/ModerationCaseExceptions';
 import { IReportQueries } from '@Contexts/Moderation/Domain/ModerationCase/Ports/IReportQueries';
-import { ReportReadModel } from '@Contexts/Moderation/Domain/ModerationCase/ReadModels';
+import { ReportReadModel, WithReportDigest } from '@Contexts/Moderation/Domain/ModerationCase/ReadModels';
+import { digestOfReport } from '@Contexts/Moderation/Domain/ModerationCase/ReportDigest';
 
 export type GetReportQuery = { id: string };
 
-/** An administrator reads a report, open or closed, by the id it was born with. Nobody else does. */
-export class GetReportQueryHandler extends QueryHandler<IReportQueries, GetReportQuery, IResult<ReportReadModel>> {
+/** An administrator reads a report, open or closed, by the id it was born with. Nobody else does. It carries the digest an
+ * approval of a decision on it binds (ADR 117). */
+export class GetReportQueryHandler extends QueryHandler<
+  IReportQueries,
+  GetReportQuery,
+  IResult<WithReportDigest<ReportReadModel>>
+> {
   constructor(
     queries: IReportQueries,
     private readonly administrators: IAdministrators,
@@ -21,12 +27,15 @@ export class GetReportQueryHandler extends QueryHandler<IReportQueries, GetRepor
     super(queries);
   }
 
-  async execute({ id }: GetReportQuery, context: ExecutionContext): Promise<IResult<ReportReadModel>> {
+  async execute(
+    { id }: GetReportQuery,
+    context: ExecutionContext,
+  ): Promise<IResult<WithReportDigest<ReportReadModel>>> {
     const caller = requireSignedIn(context, 'Moderation');
     if (caller.isFailure()) return Result.fail(caller.error);
     if (!(await this.administrators.isAdministrator(caller.data.value))) return Result.fail(new NotAnAdministrator());
 
     const report = await this.queries.read(id);
-    return report ? Result.ok(report) : Result.fail(new ReportNotFound(id));
+    return report ? Result.ok({ ...report, digest: digestOfReport(report) }) : Result.fail(new ReportNotFound(id));
   }
 }

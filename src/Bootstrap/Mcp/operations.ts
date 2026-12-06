@@ -69,6 +69,7 @@ import { hostOperations } from './hostOperations';
 import { moneyOperations } from './moneyOperations';
 import { travellerOperations } from './travellerOperations';
 import { hotelOperations } from './hotelOperations';
+import { moderationOperations } from './moderationOperations';
 
 /**
  * The transport's table (ADR 99): the operations an MCP tool may stand for, each with the module that answers it,
@@ -441,7 +442,8 @@ type QuoteStayPayload = {
   code?: string;
 };
 
-/** The whole table: the operations of phases 1 to 3, the host's journey (listings and prices; calendar, bookings, messages; money, reviews, account) and the traveller's. */
+/** The whole table: the operations of phases 1 to 3, the host's journey (listings and prices; calendar, bookings, messages; money, reviews, account), the traveller's, and the
+ * administrators' decisions (ADR 117). */
 export const operations: Operation[] = [
   ...coreOperations,
   ...listingOperations,
@@ -449,4 +451,5 @@ export const operations: Operation[] = [
   ...moneyOperations,
   ...travellerOperations,
   ...hotelOperations,
+  ...moderationOperations,
 ];

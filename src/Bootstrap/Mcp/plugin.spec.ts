@@ -95,7 +95,8 @@ describe('the plugin package', () => {
     expect(auth.type).toBe('mixed');
     expect(auth.client).toEqual({ mode: 'cimd' });
     expect(auth.clientSecret).toBeUndefined();
-    const reads = DELEGATION_SCOPES.filter(scope => scope.endsWith(':read'));
+    // Every read but the administrators' (ADR 117), which only an administrator asks for.
+    const reads = DELEGATION_SCOPES.filter(scope => scope.endsWith(':read') && !scope.startsWith('moderation:'));
     expect([...(auth.defaultScopes as string[])].sort()).toEqual([...reads].sort());
   });
 

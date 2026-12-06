@@ -1,0 +1,19 @@
+operation: VerifyListing
+context: Listings
+mcp:
+  name: verify_listing
+  description: >-
+    For an administrator: verifies a listing whose verification is pending, with a note saying what was checked, on the
+    administrator's approval. The administrator reads the documents on documentsPage first, never through this tool; then ask
+    their approval with request_approval (operation "VerifyListing", intentionId the listing's id, digest its verificationDigest
+    from get_listing_to_moderate or list_verification_requests), and call with the approvalId once they granted on OpenStay's
+    page. Answers the listing's id and when it was verified. Refused NotAllowed to anyone who is not an administrator,
+    ApprovalMismatch when a document was sent or the request decided since.
+  read_only: false
+  risk: L3
+  approval: required
+security:
+  caller: signed-in
+  scopes: [moderation:write]
+execution:
+  idempotent: false

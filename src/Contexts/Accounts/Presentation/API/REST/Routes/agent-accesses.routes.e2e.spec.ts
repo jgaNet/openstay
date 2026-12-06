@@ -197,6 +197,8 @@ describe('Accounts and the agents that act for them: POST /v1/accounts/me/agents
       'message:write',
       'profile:read',
       'profile:write',
+      'moderation:read',
+      'moderation:write',
     ]);
   });
 });

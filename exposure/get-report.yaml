@@ -1,0 +1,16 @@
+operation: GetReport
+context: Moderation
+mcp:
+  name: get_report
+  description: >-
+    For an administrator: a report, open or closed — what it is about, who reported it and why, its status, and once closed its
+    note, who closed it and when; with the digest an approval of a decision on it binds. Changes nothing. Refused
+    NotAnAdministrator to anyone else, ReportNotFound for an unknown id.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [moderation:read]
+execution:
+  idempotent: true
