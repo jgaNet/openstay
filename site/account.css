@@ -843,8 +843,25 @@
   flex: 1;
   min-width: 0;
 }
+/* The title and the place on one line each, cut with an ellipsis; the status under them. */
+.summary-title,
+.summary-where {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .summary-title {
   font: 700 1.15rem var(--display);
+}
+.summary-text .pill {
+  justify-self: start;
+  margin-top: 4px;
+}
+@media (max-width: 520px) {
+  .summary-cover {
+    width: 64px;
+    height: 64px;
+  }
 }
 .listing-summary::after {
   content: '▾';
@@ -860,14 +877,8 @@
 .listing-card.inactive {
   border: 2px solid #dc2626;
 }
-/* Nothing in a card may widen the page past a phone's screen: a long word wraps, the status goes under the title. */
+/* Nothing in a card may widen the page past a phone's screen. */
 .account-col,
 .account-col > * {
   min-width: 0;
-}
-.listing-summary {
-  flex-wrap: wrap;
-}
-.summary-title {
-  overflow-wrap: anywhere;
 }
