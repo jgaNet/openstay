@@ -108,6 +108,14 @@ import {
 import { GrantApprovalCommandEvent } from '@Contexts/Accounts/Application/Commands/GrantApproval/GrantApprovalCommandEvent';
 import { GrantApprovalCommandHandler } from '@Contexts/Accounts/Application/Commands/GrantApproval/GrantApprovalCommandHandler';
 import { GetMyApprovalsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyApprovals/GetMyApprovalsQueryHandler';
+import { GetApprovalQueryHandler } from '@Contexts/Accounts/Application/Queries/GetApproval/GetApprovalQueryHandler';
+import { RefuseApprovalCommandEvent } from '@Contexts/Accounts/Application/Commands/RefuseApproval/RefuseApprovalCommandEvent';
+import { RefuseApprovalCommandHandler } from '@Contexts/Accounts/Application/Commands/RefuseApproval/RefuseApprovalCommandHandler';
+import { RetryApprovalCommandEvent } from '@Contexts/Accounts/Application/Commands/RetryApproval/RetryApprovalCommandEvent';
+import { RetryApprovalCommandHandler } from '@Contexts/Accounts/Application/Commands/RetryApproval/RetryApprovalCommandHandler';
+import { ApprovalGrantedHandler } from '@Contexts/Accounts/Application/Events/ApprovalGrantedHandler';
+import { ApprovalRetriedHandler } from '@Contexts/Accounts/Application/Events/ApprovalRetriedHandler';
+import { ApprovalGrantedEvent, ApprovalRetriedEvent } from '@Contexts/Accounts/Domain/Approval/ApprovalEvents';
 import { PostgresApprovals } from '@Contexts/Accounts/Infrastructure/PostgresApprovals';
 import { PostgresApprovalQueries } from '@Contexts/Accounts/Infrastructure/PostgresApprovalQueries';
 
@@ -130,7 +138,8 @@ import { PostgresApprovalQueries } from '@Contexts/Accounts/Infrastructure/Postg
  * `providerGrants` asks the authorization server to forget a person's grant to a client they revoked (ADR 104, best effort): the
  * composition root gives the adapter over Auth0's Management API when its application's credentials are set, and none otherwise.
  * `approvalPage` is where the person grants an approval (ADR 100): the front end's page for it, given the approval's id, which the
- * composition root knows from APPROVAL_PAGE_URL; the answer to a request carries it.
+ * composition root knows from APPROVAL_PAGE_URL; the answer to a request carries it. A grant, and a retry, are announced as the
+ * integration event ApprovalGranted, which the context that owns the operation runs it on (ADR 119).
  */
 export function accountsWiring(
   database: PostgresDatabase,
@@ -232,6 +241,8 @@ export function accountsWiring(
         handlers: [new RequestApprovalCommandHandler(approvals, clock, approvalPage)],
       },
       { event: GrantApprovalCommandEvent, handlers: [new GrantApprovalCommandHandler(approvals, clock)] },
+      { event: RefuseApprovalCommandEvent, handlers: [new RefuseApprovalCommandHandler(approvals, clock)] },
+      { event: RetryApprovalCommandEvent, handlers: [new RetryApprovalCommandHandler(approvals, clock)] },
     ],
     domainEvents: [
       { event: AccountClosedEvent, handlers: [new AccountClosedHandler()] },
@@ -246,6 +257,8 @@ export function accountsWiring(
         handlers: [new AccountReinstatedHandler(), new AccountReinstatementDecidedHandler()],
       },
       { event: AgentAccessRevokedEvent, handlers: [new AgentAccessRevokedHandler(linkQueries, providerGrants)] },
+      { event: ApprovalGrantedEvent, handlers: [new ApprovalGrantedHandler()] },
+      { event: ApprovalRetriedEvent, handlers: [new ApprovalRetriedHandler()] },
     ],
     queries: [
       new GetAccountQueryHandler(accountQueries),
@@ -259,6 +272,7 @@ export function accountsWiring(
       new GetMyLinksQueryHandler(linkQueries),
       new GetMyAgentsQueryHandler(agentAccessQueries),
       new GetMyApprovalsQueryHandler(approvalQueries, clock),
+      new GetApprovalQueryHandler(approvalQueries, clock),
     ],
   });
 

@@ -18,6 +18,7 @@ import { ICityNightCaps } from '@Contexts/Booking/Application/Ports/ICityNightCa
 import { HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 import { ITermsAcceptances } from '@Contexts/Booking/Application/Ports/ITermsAcceptances';
 import { IApprovals } from '@Contexts/Booking/Application/Ports/IApprovals';
+import { settleApproval } from '@Contexts/Booking/Application/SettleApproval';
 import { termsOfBooking } from '@Contexts/Booking/Domain/Booking/BookingTerms';
 import { digestOfQuote } from '@Contexts/Booking/Domain/Quote/QuoteDigest';
 
@@ -73,9 +74,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     }
 
     const booked = await this.handleWithCode(operation);
-    if (approval && booked.status === OperationStatus.ERROR) {
-      await this.approvals.giveBack(approval.id, approval.accountId);
-    }
+    if (approval) await settleApproval(this.approvals, approval.id, approval.accountId, booked, this.clock());
     return booked;
   }
 

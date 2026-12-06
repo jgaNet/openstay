@@ -39,8 +39,9 @@ person's to make at their bank, and you do not make it. Never ask for a card num
 
 - Dates: `preview_date_change` with the booking and the new dates answers the stay as it would become, what
   it would cost now, the difference, and a `digest`. Show the difference. Then `request_approval` with
-  `operation` `"ChangeBookingDates"`, `intentionId` the booking's id and that digest, the link, and
-  `change_booking_dates` with the `approvalId` once granted.
+  `operation` `"ChangeBookingDates"`, `intentionId` the booking's id, that digest and `arguments`
+  `{ checkIn, checkOut }` as previewed, the link; granting moves the dates, and `change_booking_dates` with the
+  `approvalId` answers the booking.
 - Cancelling: `get_booking` answers what cancelling now would refund (`cancellationNow`) and a `digest`. Say
   the amount. Then `request_approval` with `operation` `"CancelBooking"`, `intentionId` the booking's id
   and that digest, the link, and `cancel_booking` with the `approvalId` once granted.

@@ -322,9 +322,10 @@ export const listingOperations: Operation[] = [
     command: input =>
       ArchiveListingCommandEvent.set({ listingId: String(input.listingId), approvalId: str(input.approvalId) }),
     async run(input, context, application) {
-      return publishThen(this.command!, input, context, () =>
-        readListing(application, context, String(input.listingId), input.language),
-      );
+      return publishThen(this.command!, input, context, result => this.answer!(input, result, context, application));
+    },
+    async answer(input, _result, context, application) {
+      return readListing(application, context, String(input.listingId), input.language);
     },
   },
   {

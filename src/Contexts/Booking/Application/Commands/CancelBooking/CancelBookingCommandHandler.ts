@@ -1,4 +1,4 @@
-import { CommandHandler, ExecutionContext, IOperation, OperationStatus } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation } from '@Architecture/Application';
 import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { Clock } from '@SharedKernel/Application/Clock';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
@@ -9,6 +9,7 @@ import { callerOf } from '@Contexts/Booking/Application/ListingCallers';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
 import { IApprovals } from '@Contexts/Booking/Application/Ports/IApprovals';
+import { settleApproval } from '@Contexts/Booking/Application/SettleApproval';
 import { digestOfCancellation, refundableNow } from '@Contexts/Booking/Domain/Booking/CancellationDigest';
 
 import { CancelBookingCommandEvent } from './CancelBookingCommandEvent';
@@ -51,7 +52,7 @@ export class CancelBookingCommandHandler extends CommandHandler<CancelBookingCom
     if (used.isFailure()) return operation.failed(used.error);
 
     const cancelled = await super.handle(operation);
-    if (cancelled.status === OperationStatus.ERROR) await this.approvals.giveBack(approval.id, approval.accountId);
+    await settleApproval(this.approvals, approval.id, approval.accountId, cancelled, this.clock());
     return cancelled;
   }
 

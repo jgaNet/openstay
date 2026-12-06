@@ -1179,7 +1179,7 @@ describe('the MCP channel', () => {
     await close();
   });
 
-  it('starts the payment of a booking on the person’s approval alone, bound to the payment as it stands, and gives the approval back when the provider refuses (ADR 112)', async () => {
+  it('starts the payment of a booking on the person’s approval alone, bound to the payment as it stands, and fails the approval, given back, when the provider refuses (ADR 112, ADR 119)', async () => {
     const traveller = await account(`mcp-pay-${Date.now()}@example.com`, ['traveller']);
     const { client, close } = await mcp({
       auth: { subjectId: traveller.id, role: 'USER' },
@@ -1214,9 +1214,12 @@ describe('the MCP channel', () => {
         },
       }),
     ) as { id: string };
+    // This suite runs without a provider: granting runs the payment, which is refused by name; the approval is failed by that
+    // rule and given back, and the assistant's call, which may try it again, is refused the same way.
     await command('POST', `/accounts/me/approvals/${approval.id}/grant`, undefined, traveller.token);
-
-    // This suite runs without a provider: the payment is refused by name, and the approval is given back, still granted.
+    expect(
+      structured(await client.callTool({ name: 'get_approval', arguments: { approvalId: approval.id } })),
+    ).toMatchObject({ status: 'failed', error: { name: 'PaymentProviderNotConfigured', status: 422 }, result: null });
     expect(
       refusal(await client.callTool({ name: 'pay_booking', arguments: { bookingId, approvalId: approval.id } })),
     ).toMatchObject({ error: 'PaymentProviderNotConfigured' });
@@ -1224,7 +1227,7 @@ describe('the MCP channel', () => {
       id: string;
       status: string;
     }[];
-    expect(approvals.find(view => view.id === approval.id)).toMatchObject({ status: 'granted' });
+    expect(approvals.find(view => view.id === approval.id)).toMatchObject({ status: 'failed' });
     expect(
       (
         structured(await client.callTool({ name: 'get_booking_payment', arguments: { bookingId } })) as {
@@ -1233,6 +1236,130 @@ describe('the MCP channel', () => {
       ).status,
     ).toBe('due');
     await close();
+  });
+
+  it('runs the operation when the person grants it: the assistant waits for the approval, reads it, and the tool answers what ran without running it again (ADR 119)', async () => {
+    const host = await account(`mcp-executes-${Date.now()}@example.com`, ['host']);
+    const agent = await mcp({
+      auth: { subjectId: host.id, role: 'USER' },
+      agent: { clientId: 'assistant-x', clientName: 'Claude', scopes: ['accommodation:write', 'profile:write'] },
+    });
+    const drafted = (
+      await command(
+        'POST',
+        '/listings',
+        {
+          title: 'A flat to archive',
+          city,
+          capacity: 2,
+          nightlyPrice: 9000,
+          cleaningFee: 1000,
+          cancellationPolicy: 'flexible',
+        },
+        host.token,
+      )
+    ).result!.id;
+    const { digest } = (await (await request('GET', `/listings/${drafted}`, undefined, host.token)).json()) as {
+      digest: string;
+    };
+
+    const asked = await agent.client.callTool({
+      name: 'request_approval',
+      arguments: {
+        operation: 'ArchiveListing',
+        intentionId: drafted,
+        digest,
+        expiresAt: new Date(Date.now() + 1800_000).toISOString(),
+        arguments: { why: 'the host asked' },
+      },
+    });
+    expect(asked.isError).toBeFalsy();
+    const approval = structured(asked) as { id: string; status: string; approveUrl: string };
+    expect(approval.status).toBe('pending');
+
+    // Not answered yet: the wait ends with the time asked, still pending; the read says the same, with the arguments it carries.
+    expect(
+      structured(
+        await agent.client.callTool({
+          name: 'wait_for_approval',
+          arguments: { approvalId: approval.id, timeoutSeconds: 0.5 },
+        }),
+      ),
+    ).toMatchObject({ id: approval.id, status: 'pending' });
+    const pending = structured(
+      await agent.client.callTool({ name: 'get_approval', arguments: { approvalId: approval.id } }),
+    );
+    expect(pending).toMatchObject({
+      id: approval.id,
+      operation: 'ArchiveListing',
+      intentionId: drafted,
+      digest,
+      arguments: { why: 'the host asked' },
+      client: { id: 'assistant-x', name: 'Claude' },
+      status: 'pending',
+      grantedAt: null,
+      executedAt: null,
+      failedAt: null,
+      refusedAt: null,
+      result: null,
+      error: null,
+    });
+    expect(pending).not.toHaveProperty('executing');
+
+    // The assistant waits; the person grants on the page; the wait returns once the operation ran.
+    const waiting = agent.client.callTool({
+      name: 'wait_for_approval',
+      arguments: { approvalId: approval.id, timeoutSeconds: 20 },
+    });
+    await command('POST', `/accounts/me/approvals/${approval.id}/grant`, undefined, host.token);
+    const executed = structured(await waiting);
+    expect(executed).toMatchObject({ id: approval.id, status: 'executed', result: null, error: null });
+    expect(typeof executed.executedAt).toBe('string');
+    expect(
+      ((await (await request('GET', `/listings/${drafted}`, undefined, host.token)).json()) as { status: string })
+        .status,
+    ).toBe('archived');
+    // The REST read answers the same approval (parity).
+    expect(await (await request('GET', `/accounts/me/approvals/${approval.id}`, undefined, host.token)).json()).toEqual(
+      executed,
+    );
+
+    // The tool called with the executed approval answers the listing, archived, without running anything again: running it
+    // again would be refused (archived already, the approval spent); its answer is the read that follows the command.
+    for (let call = 0; call < 2; call++) {
+      const answered = await agent.client.callTool({
+        name: 'archive_listing',
+        arguments: { listingId: drafted, approvalId: approval.id },
+      });
+      expect(answered.isError).toBeFalsy();
+      expect(structured(answered)).toMatchObject({ id: drafted, status: 'archived' });
+    }
+    expect(
+      structured(await agent.client.callTool({ name: 'get_approval', arguments: { approvalId: approval.id } })),
+    ).toEqual(executed);
+
+    // Another account's approval is not found, to the assistant as to the API; nobody signed in reaches neither tool.
+    const stranger = await account(`mcp-executes-stranger-${Date.now()}@example.com`, ['traveller']);
+    const theirs = await mcp({
+      auth: { subjectId: stranger.id, role: 'USER' },
+      agent: { clientId: 'assistant-y', scopes: ['profile:write'] },
+    });
+    expect(
+      refusal(await theirs.client.callTool({ name: 'get_approval', arguments: { approvalId: approval.id } })),
+    ).toMatchObject({ error: 'NotFound', status: 404 });
+    expect(
+      refusal(
+        await theirs.client.callTool({
+          name: 'wait_for_approval',
+          arguments: { approvalId: approval.id, timeoutSeconds: 1 },
+        }),
+      ),
+    ).toMatchObject({ error: 'NotFound', status: 404 });
+    const anonymous = await mcp();
+    expect(
+      refusal(await anonymous.client.callTool({ name: 'get_approval', arguments: { approvalId: approval.id } })),
+    ).toMatchObject({ error: 'AuthenticationRequired', status: 401 });
+    await Promise.all([agent.close(), theirs.close(), anonymous.close()]);
   });
 
   it('offers the prompt that sequences the tools and decides nothing', async () => {

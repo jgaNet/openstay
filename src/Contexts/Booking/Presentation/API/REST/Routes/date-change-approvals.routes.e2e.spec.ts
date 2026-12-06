@@ -7,8 +7,9 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 /**
  * A change of dates on an approval, over HTTP (ADR 100): the preview prepares the intention — the stay the booking would become,
  * priced as the command prices it, what it costs now, the digest — for the traveller who made the booking, and refuses what the
- * change would; a change asked for with the approval waits for the person, runs once they granted and spends the approval; a
- * booking, a term or a price that changed in between is a mismatch, given back; from the web, a change needs none. The preview
+ * change would; a change asked for with the approval waits for the person; granting runs it, with the dates the approval carries
+ * (ADR 119), and the approval reads executed; an approval without them fails, ApprovalArgumentsMissing; a booking, a term or a
+ * price that changed in between is a mismatch, and the approval is failed and given back; from the web, a change needs none. The preview
  * reads what the command reads: the listing's terms (Listings), the season's prices (Pricing), the payment's state (Payments) and
  * the city's cap (Regulations). The application runs against a fake of the provider, which takes every payment it is asked.
  */
@@ -154,11 +155,22 @@ const read = async (bookingId: string, token: string): Promise<Booking> =>
   (await (await request('GET', `/bookings/${bookingId}`, undefined, token)).json()) as Booking;
 
 const soon = () => new Date(Date.now() + 30 * 60_000).toISOString();
-async function approvalFor(token: string, bookingId: string, digest: string): Promise<string> {
+async function approvalFor(
+  token: string,
+  bookingId: string,
+  digest: string,
+  args?: { checkIn: string; checkOut: string },
+): Promise<string> {
   const asked = await request(
     'POST',
     '/accounts/me/approvals',
-    { operation: 'ChangeBookingDates', intentionId: bookingId, digest, expiresAt: soon() },
+    {
+      operation: 'ChangeBookingDates',
+      intentionId: bookingId,
+      digest,
+      expiresAt: soon(),
+      ...(args ? { arguments: args } : {}),
+    },
     token,
   );
   expect(asked.status).toBe(201);
@@ -170,12 +182,12 @@ const grant = (token: string, approvalId: string) =>
 const change = (token: string, bookingId: string, checkIn: string, checkOut: string, approvalId?: string) =>
   command('POST', `/bookings/${bookingId}/change-dates`, { checkIn, checkOut, approvalId }, token);
 
-type Approval = { id: string; status: string };
+type Approval = { id: string; status: string; result: unknown; error: { name: string; status: number } | null };
 const approvalsOf = async (token: string): Promise<Approval[]> =>
   (await (await request('GET', '/accounts/me/approvals', undefined, token)).json()) as Approval[];
 
 describe('Accounts → Booking (Approvals: changing dates)', () => {
-  it('previews the change for the traveller, and changes the dates on the approval the request answered, by its id, once the person granted it', async () => {
+  it('previews the change for the traveller, and changes the dates the approval carries, by the booking’s id, when the person grants it', async () => {
     const host = await account('dates-approval-host-1@example.com', ['host']);
     const traveller = await account('dates-approval-traveller-1@example.com', ['traveller']);
     const bookingId = await booked(traveller, await listing(host), '2027-05-02', '2027-05-05');
@@ -206,39 +218,59 @@ describe('Accounts → Booking (Approvals: changing dates)', () => {
       prepared.body.digest,
     );
 
-    const approvalId = await approvalFor(traveller, bookingId, prepared.body.digest);
+    // An approval that does not carry the dates cannot run: granted, it fails by that name, and nothing changes.
+    const bare = await approvalFor(traveller, bookingId, prepared.body.digest);
+    expect((await grant(traveller, bare)).status).toBe('SUCCESS');
+    expect((await approvalsOf(traveller)).find(view => view.id === bare)).toMatchObject({
+      status: 'failed',
+      error: { name: 'ApprovalArgumentsMissing', status: 422 },
+    });
+    expect((await read(bookingId, traveller)).checkOut).toBe('2027-05-05');
+
+    const dates = { checkIn: '2027-05-02', checkOut: '2027-05-04' };
+    const approvalId = await approvalFor(traveller, bookingId, prepared.body.digest, dates);
     expect(await change(traveller, bookingId, '2027-05-02', '2027-05-04', approvalId)).toMatchObject({
       status: 'ERROR',
       error: 'ApprovalNotGranted',
     });
     expect((await read(bookingId, traveller)).checkOut).toBe('2027-05-05');
 
+    // Granting changes the dates, as the traveller, with the dates the approval carries.
     expect((await grant(traveller, approvalId)).status).toBe('SUCCESS');
-    expect((await change(traveller, bookingId, '2027-05-02', '2027-05-04', approvalId)).status).toBe('SUCCESS');
     expect(await read(bookingId, traveller)).toMatchObject({
       status: 'confirmed',
       checkIn: '2027-05-02',
       checkOut: '2027-05-04',
       total: 22000,
     });
-    expect((await approvalsOf(traveller)).find(view => view.id === approvalId)).toMatchObject({ status: 'used' });
+    expect((await approvalsOf(traveller)).find(view => view.id === approvalId)).toMatchObject({
+      status: 'executed',
+      result: { id: bookingId },
+    });
+    expect(await change(traveller, bookingId, '2027-05-02', '2027-05-04', approvalId)).toMatchObject({
+      status: 'ERROR',
+      error: 'ApprovalAlreadyUsed',
+    });
   });
 
-  it('refuses an approval bound to other dates or to a booking that changed as a mismatch, gives it back, and asks none from the web', async () => {
+  it('fails an approval bound to other dates or to a booking that changed as a mismatch, gives it back, and asks none from the web', async () => {
     const host = await account('dates-approval-host-2@example.com', ['host']);
     const traveller = await account('dates-approval-traveller-2@example.com', ['traveller']);
     const bookingId = await booked(traveller, await listing(host), '2027-06-02', '2027-06-05');
 
     const prepared = await preview(bookingId, '2027-06-02', '2027-06-04', traveller);
-    const approvalId = await approvalFor(traveller, bookingId, prepared.body.digest);
-    await grant(traveller, approvalId);
-
-    // Other dates than the ones approved: a mismatch, and the approval is given back.
-    expect(await change(traveller, bookingId, '2027-06-02', '2027-06-03', approvalId)).toMatchObject({
-      status: 'ERROR',
-      error: 'ApprovalMismatch',
+    // The approval carries other dates than the ones previewed: granted, it runs on them and they are not the ones approved — a
+    // mismatch, and the approval is failed and given back.
+    const approvalId = await approvalFor(traveller, bookingId, prepared.body.digest, {
+      checkIn: '2027-06-02',
+      checkOut: '2027-06-03',
     });
-    expect((await approvalsOf(traveller)).find(view => view.id === approvalId)).toMatchObject({ status: 'granted' });
+    await grant(traveller, approvalId);
+    expect((await approvalsOf(traveller)).find(view => view.id === approvalId)).toMatchObject({
+      status: 'failed',
+      error: { name: 'ApprovalMismatch', status: 422 },
+    });
+    expect((await read(bookingId, traveller)).checkOut).toBe('2027-06-05');
 
     // The booking changed in between, from the web, with no approval: the booking the person approved is no longer there.
     expect((await change(traveller, bookingId, '2027-06-03', '2027-06-05')).status).toBe('SUCCESS');
@@ -252,14 +284,18 @@ describe('Accounts → Booking (Approvals: changing dates)', () => {
       status: 'ERROR',
       error: 'NoNight',
     });
-    expect((await approvalsOf(traveller)).find(view => view.id === approvalId)).toMatchObject({ status: 'granted' });
+    expect((await approvalsOf(traveller)).find(view => view.id === approvalId)).toMatchObject({ status: 'failed' });
 
-    // Previewed again on the booking as it is now, the approval binds, and the change runs.
+    // Previewed again on the booking as it is now, the approval binds, and granting runs the change.
     const again = await preview(bookingId, '2027-06-02', '2027-06-04', traveller);
     expect(again.body.currentCheckIn).toBe('2027-06-03');
-    const second = await approvalFor(traveller, bookingId, again.body.digest);
+    const second = await approvalFor(traveller, bookingId, again.body.digest, {
+      checkIn: '2027-06-02',
+      checkOut: '2027-06-04',
+    });
     await grant(traveller, second);
-    expect((await change(traveller, bookingId, '2027-06-02', '2027-06-04', second)).status).toBe('SUCCESS');
+    expect(await read(bookingId, traveller)).toMatchObject({ checkIn: '2027-06-02', checkOut: '2027-06-04' });
+    expect((await approvalsOf(traveller)).find(view => view.id === second)).toMatchObject({ status: 'executed' });
 
     // Anyone but the traveller is not found; a date missing is a 400; nobody signed in is a 401.
     expect((await preview(bookingId, '2027-06-02', '2027-06-04', host)).status).toBe(404);
@@ -280,16 +316,25 @@ describe('Listings → Booking (ListingTerms)', () => {
 
     const before = await preview(bookingId, '2027-07-02', '2027-07-05', traveller);
     expect(before.body).toMatchObject({ total: 32000, currentTotal: 22000, difference: 10000 });
-    const approvalId = await approvalFor(traveller, bookingId, before.body.digest);
-    await grant(traveller, approvalId);
+    const approvalId = await approvalFor(traveller, bookingId, before.body.digest, {
+      checkIn: '2027-07-02',
+      checkOut: '2027-07-05',
+    });
 
-    // The host raises the nightly price: the new stay costs more, the digest is another, and the approval binds nothing.
+    // The host raises the nightly price before the person grants: the new stay costs more, the digest is another, and the
+    // approval binds nothing — granted, it fails as a mismatch.
     expect(
       (await command('PUT', `/listings/${listingId}`, { ...flat('Lisbon'), nightlyPrice: 12000 }, host)).status,
     ).toBe('SUCCESS');
     const after = await preview(bookingId, '2027-07-02', '2027-07-05', traveller);
     expect(after.body).toMatchObject({ total: 38000, currentTotal: 22000, difference: 16000 });
     expect(after.body.digest).not.toBe(before.body.digest);
+    await grant(traveller, approvalId);
+    expect((await approvalsOf(traveller)).find(view => view.id === approvalId)).toMatchObject({
+      status: 'failed',
+      error: { name: 'ApprovalMismatch', status: 422 },
+    });
+    expect((await read(bookingId, traveller)).checkOut).toBe('2027-07-04');
     expect(await change(traveller, bookingId, '2027-07-02', '2027-07-05', approvalId)).toMatchObject({
       status: 'ERROR',
       error: 'ApprovalMismatch',

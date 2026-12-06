@@ -1059,3 +1059,25 @@ relationships:
       Blocking a few units of a type for some nights is, in Booking's words, blocking the nights of a few listings: Hotels names
       the units it chose and says so (UnitsBlocked, with their listing ids and the nights), and Booking blocks each calendar through
       an anti-corruption handler, as a host would; the calendar stays the one rule of what a night is (ADR 5, ADR 109).
+  - upstream: Accounts
+    downstream: Payments
+    patterns:
+      - published-language
+      - anti-corruption-layer
+    mechanism: integration-event
+    planned: true
+    why: >-
+      An approval is Accounts' fact, a payment, a refund, a declaration or a bank details proposal is Payments' operation: when the
+      person grants an approval, Accounts says so (ApprovalGranted), and Payments runs its own operation with it, settling the
+      approval through the port it owns (ADR 119).
+  - upstream: Accounts
+    downstream: Moderation
+    patterns:
+      - published-language
+      - anti-corruption-layer
+    mechanism: integration-event
+    planned: true
+    why: >-
+      An administrator's approval is Accounts' fact, dismissing or upholding a report is Moderation's decision: when the
+      administrator grants it, Accounts says so (ApprovalGranted), and Moderation decides with it, settling the approval through
+      the port it owns (ADR 119).

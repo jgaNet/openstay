@@ -1,15 +1,24 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
-import { ApprovalGrantedEvent, ApprovalRequestedEvent, ApprovalUsedEvent } from './ApprovalEvents';
+import {
+  ApprovalExecutedEvent,
+  ApprovalFailedEvent,
+  ApprovalGrantedEvent,
+  ApprovalRefusedEvent,
+  ApprovalRequestedEvent,
+  ApprovalRetriedEvent,
+  ApprovalUsedEvent,
+} from './ApprovalEvents';
 import {
   ApprovalAlreadyGranted,
   ApprovalAlreadyUsed,
   ApprovalExpired,
   ApprovalMismatch,
   ApprovalNotGranted,
+  ApprovalRefused,
   NotYourApproval,
 } from './ApprovalExceptions';
-import { ApprovalStatus } from './ApprovalReadModels';
+import { ApprovalError, ApprovalStatus } from './ApprovalReadModels';
 
 export interface ApprovalSnapshot {
   id: string;
@@ -17,68 +26,99 @@ export interface ApprovalSnapshot {
   operation: string;
   intentionId: string;
   digest: string;
+  /** The operation's arguments beside the intention, by name (ADR 119); `{}` when none were given. */
+  arguments: Record<string, unknown>;
   /** The client that asked, acting for the account under a delegation (ADR 104), or null when the person asked themselves. */
   clientId: string | null;
   clientName: string | null;
   requestedAt: string;
   expiresAt: string;
   grantedAt: string | null;
+  /** When the operation took the approval to run on it; null while nothing runs on it, and again once it was given back. */
   usedAt: string | null;
+  executedAt: string | null;
+  failedAt: string | null;
+  refusedAt: string | null;
+  /** The operation's answer when it ran (ADR 119), a JSON value; null otherwise. */
+  result: unknown;
+  /** The rule that refused the operation, while the approval stands failed. */
+  error: ApprovalError | null;
   version: number;
 }
 
+type Client = { id: string; name: string | null };
+
 /**
- * The person's consent to one engaging operation on one intention (ADR 100): asked by whoever prepares the intention (an agent,
- * through the transport), granted by the person alone, on OpenStay's page, and used once by the operation's handler, which asks
- * for the operation and the intention's digest as they are now. Accounts knows nothing of the intention beyond its id and the
- * digest it was handed; a digest that differs at use is an intention that changed, and the approval is void for it. It expires
- * with the intention. An operation refused after the use gives the approval back.
+ * The person's consent to one engaging operation on one intention (ADR 100, ADR 119): asked by whoever prepares the intention (an
+ * agent, through the transport), with the operation's arguments; granted, or refused for good, by the person alone, on OpenStay's
+ * page; used once by the operation's handler, which asks for the operation and the intention's digest as they are now; and settled
+ * by the operation's outcome — executed with its result, or failed with the rule that refused it and given back, to be tried again
+ * while the digest stands and it has not expired. Accounts knows nothing of the intention beyond its id, the digest and the
+ * arguments it was handed; a digest that differs at use is an intention that changed, and the approval is void for it.
  */
 export class Approval extends AggregateRoot {
   readonly #accountId: Id;
   readonly #operation: string;
   readonly #intentionId: string;
   readonly #digest: string;
-  readonly #client: { id: string; name: string | null } | null;
+  readonly #arguments: Record<string, unknown>;
+  readonly #client: Client | null;
   readonly #requestedAt: Date;
   readonly #expiresAt: Date;
   #grantedAt: Date | null;
   #usedAt: Date | null;
+  #executedAt: Date | null;
+  #failedAt: Date | null;
+  #refusedAt: Date | null;
+  #result: unknown;
+  #error: ApprovalError | null;
 
   private constructor(
     id: Id,
     accountId: Id,
-    operation: string,
-    intentionId: string,
-    digest: string,
-    client: { id: string; name: string | null } | null,
-    requestedAt: Date,
-    expiresAt: Date,
-    grantedAt: Date | null,
-    usedAt: Date | null,
+    intention: { operation: string; intentionId: string; digest: string; arguments: Record<string, unknown> },
+    client: Client | null,
+    times: {
+      requestedAt: Date;
+      expiresAt: Date;
+      grantedAt: Date | null;
+      usedAt: Date | null;
+      executedAt: Date | null;
+      failedAt: Date | null;
+      refusedAt: Date | null;
+    },
+    outcome: { result: unknown; error: ApprovalError | null },
     version: number,
   ) {
     super(id, version);
     this.#accountId = accountId;
-    this.#operation = operation;
-    this.#intentionId = intentionId;
-    this.#digest = digest;
+    this.#operation = intention.operation;
+    this.#intentionId = intention.intentionId;
+    this.#digest = intention.digest;
+    this.#arguments = intention.arguments;
     this.#client = client;
-    this.#requestedAt = requestedAt;
-    this.#expiresAt = expiresAt;
-    this.#grantedAt = grantedAt;
-    this.#usedAt = usedAt;
+    this.#requestedAt = times.requestedAt;
+    this.#expiresAt = times.expiresAt;
+    this.#grantedAt = times.grantedAt;
+    this.#usedAt = times.usedAt;
+    this.#executedAt = times.executedAt;
+    this.#failedAt = times.failedAt;
+    this.#refusedAt = times.refusedAt;
+    this.#result = outcome.result;
+    this.#error = outcome.error;
   }
 
   /**
    * Asks the account for an approval; refused when the intention has expired already (ApprovalExpired). The client that asks for
-   * the account, when one does (ADR 104), is kept, so that the person reads who asked. Records `ApprovalRequested`.
+   * the account, when one does (ADR 104), is kept, so that the person reads who asked; so are the operation's arguments (ADR 119),
+   * which the operation runs with once granted. Records `ApprovalRequested`.
    */
   static request({
     accountId,
     operation,
     intentionId,
     digest,
+    arguments: args = {},
     client = null,
     expiresAt,
     at,
@@ -87,7 +127,8 @@ export class Approval extends AggregateRoot {
     operation: string;
     intentionId: string;
     digest: string;
-    client?: { id: string; name: string | null } | null;
+    arguments?: Record<string, unknown>;
+    client?: Client | null;
     expiresAt: Date;
     at: Date;
   }): IResult<Approval> {
@@ -96,14 +137,18 @@ export class Approval extends AggregateRoot {
     const approval = new Approval(
       Id.generate(),
       accountId,
-      operation,
-      intentionId,
-      digest,
+      { operation, intentionId, digest, arguments: args },
       client,
-      at,
-      expiresAt,
-      null,
-      null,
+      {
+        requestedAt: at,
+        expiresAt,
+        grantedAt: null,
+        usedAt: null,
+        executedAt: null,
+        failedAt: null,
+        refusedAt: null,
+      },
+      { result: null, error: null },
       0,
     );
     approval.record(
@@ -121,9 +166,10 @@ export class Approval extends AggregateRoot {
 
   /** Rebuilds an approval from storage. It records nothing, and throws on a time it cannot read. */
   static fromSnapshot(snapshot: ApprovalSnapshot): Approval {
-    const time = (field: 'requestedAt' | 'expiresAt' | 'grantedAt' | 'usedAt'): Date | null => {
+    type TimeField = 'requestedAt' | 'expiresAt' | 'grantedAt' | 'usedAt' | 'executedAt' | 'failedAt' | 'refusedAt';
+    const time = (field: TimeField): Date | null => {
       const raw = snapshot[field];
-      if (raw === null) return null;
+      if (raw === null || raw === undefined) return null;
       const date = new Date(raw);
       if (Number.isNaN(date.getTime())) throw new Error(`Approval ${snapshot.id} holds an invalid ${field}`);
       return date;
@@ -131,35 +177,71 @@ export class Approval extends AggregateRoot {
     const requestedAt = time('requestedAt');
     const expiresAt = time('expiresAt');
     if (!requestedAt || !expiresAt) throw new Error(`Approval ${snapshot.id} holds no time`);
+    const args = snapshot.arguments ?? {};
+    if (typeof args !== 'object' || Array.isArray(args))
+      throw new Error(`Approval ${snapshot.id} holds invalid arguments`);
 
     return new Approval(
       new Id(snapshot.id),
       new Id(snapshot.accountId),
-      snapshot.operation,
-      snapshot.intentionId,
-      snapshot.digest,
+      { operation: snapshot.operation, intentionId: snapshot.intentionId, digest: snapshot.digest, arguments: args },
       snapshot.clientId === null ? null : { id: snapshot.clientId, name: snapshot.clientName },
-      requestedAt,
-      expiresAt,
-      time('grantedAt'),
-      time('usedAt'),
+      {
+        requestedAt,
+        expiresAt,
+        grantedAt: time('grantedAt'),
+        usedAt: time('usedAt'),
+        executedAt: time('executedAt'),
+        failedAt: time('failedAt'),
+        refusedAt: time('refusedAt'),
+      },
+      { result: snapshot.result ?? null, error: snapshot.error ?? null },
       snapshot.version,
     );
   }
 
   /**
-   * The person grants: refused to anyone else (NotYourApproval), after the expiry (ApprovalExpired), and twice
-   * (ApprovalAlreadyGranted; ApprovalAlreadyUsed once it was used). Records `ApprovalGranted`.
+   * The person grants: refused to anyone else (NotYourApproval), once refused (ApprovalRefused), after the expiry
+   * (ApprovalExpired), and twice (ApprovalAlreadyGranted; ApprovalAlreadyUsed once it was used). Records `ApprovalGranted`, with
+   * what the operation runs with, which Accounts then announces (ADR 119).
    */
   grant({ by, at }: { by: Id; at: Date }): IResult<undefined> {
     if (!this.#accountId.equals(by)) return Result.fail(new NotYourApproval());
-    if (this.#usedAt) return Result.fail(new ApprovalAlreadyUsed());
+    if (this.#refusedAt) return Result.fail(new ApprovalRefused());
+    if (this.#usedAt || this.#executedAt) return Result.fail(new ApprovalAlreadyUsed());
     if (this.#grantedAt) return Result.fail(new ApprovalAlreadyGranted());
     if (this.expired(at)) return Result.fail(new ApprovalExpired(this.#expiresAt.toISOString()));
 
     this.#grantedAt = at;
     this.record(
       ApprovalGrantedEvent.set({
+        approvalId: this._id.value,
+        accountId: this.#accountId.value,
+        clientId: this.#client?.id ?? null,
+        operation: this.#operation,
+        intentionId: this.#intentionId,
+        arguments: this.#arguments,
+        at: at.toISOString(),
+      }),
+    );
+    return Result.ok();
+  }
+
+  /**
+   * The person says no, on OpenStay's page (ADR 119), for good: refused to anyone else (NotYourApproval), twice (ApprovalRefused),
+   * once granted (ApprovalAlreadyGranted; ApprovalAlreadyUsed once its operation ran), and after the expiry (ApprovalExpired).
+   * Records `ApprovalRefused`.
+   */
+  refuse({ by, at }: { by: Id; at: Date }): IResult<undefined> {
+    if (!this.#accountId.equals(by)) return Result.fail(new NotYourApproval());
+    if (this.#refusedAt) return Result.fail(new ApprovalRefused());
+    if (this.#usedAt || this.#executedAt) return Result.fail(new ApprovalAlreadyUsed());
+    if (this.#grantedAt) return Result.fail(new ApprovalAlreadyGranted());
+    if (this.expired(at)) return Result.fail(new ApprovalExpired(this.#expiresAt.toISOString()));
+
+    this.#refusedAt = at;
+    this.record(
+      ApprovalRefusedEvent.set({
         approvalId: this._id.value,
         accountId: this.#accountId.value,
         operation: this.#operation,
@@ -171,14 +253,45 @@ export class Approval extends AggregateRoot {
   }
 
   /**
-   * The operation runs on the approval: refused to another account (NotYourApproval), for another operation or an intention
-   * whose digest is not the one approved (ApprovalMismatch), before the person granted (ApprovalNotGranted), after the expiry
-   * (ApprovalExpired), and twice (ApprovalAlreadyUsed). Records `ApprovalUsed`.
+   * The person asks for the operation to be tried again (ADR 119): a failed approval, or a granted one never settled. Refused to
+   * anyone else (NotYourApproval), once refused (ApprovalRefused), once its operation ran (ApprovalAlreadyUsed), before the person
+   * granted (ApprovalNotGranted), and after the expiry (ApprovalExpired). The failure is forgotten, the approval stands granted, and
+   * `ApprovalRetried` announces the grant again.
+   */
+  retry({ by, at }: { by: Id; at: Date }): IResult<undefined> {
+    if (!this.#accountId.equals(by)) return Result.fail(new NotYourApproval());
+    if (this.#refusedAt) return Result.fail(new ApprovalRefused());
+    if (this.#executedAt) return Result.fail(new ApprovalAlreadyUsed());
+    if (!this.#grantedAt) return Result.fail(new ApprovalNotGranted());
+    if (this.expired(at)) return Result.fail(new ApprovalExpired(this.#expiresAt.toISOString()));
+
+    this.#failedAt = null;
+    this.#error = null;
+    this.record(
+      ApprovalRetriedEvent.set({
+        approvalId: this._id.value,
+        accountId: this.#accountId.value,
+        clientId: this.#client?.id ?? null,
+        operation: this.#operation,
+        intentionId: this.#intentionId,
+        arguments: this.#arguments,
+        at: at.toISOString(),
+      }),
+    );
+    return Result.ok();
+  }
+
+  /**
+   * The operation runs on the approval: refused to another account (NotYourApproval), once the person refused it
+   * (ApprovalRefused), twice (ApprovalAlreadyUsed: an operation that ran, or one running now, whatever the thing is now), for
+   * another operation or an intention whose digest is not the one approved (ApprovalMismatch), before the person granted (ApprovalNotGranted), and after the
+   * expiry (ApprovalExpired). Records `ApprovalUsed`.
    */
   use({ by, operation, digest, at }: { by: Id; operation: string; digest: string; at: Date }): IResult<undefined> {
     if (!this.#accountId.equals(by)) return Result.fail(new NotYourApproval());
+    if (this.#refusedAt) return Result.fail(new ApprovalRefused());
+    if (this.#usedAt || this.#executedAt) return Result.fail(new ApprovalAlreadyUsed());
     if (operation !== this.#operation || digest !== this.#digest) return Result.fail(new ApprovalMismatch());
-    if (this.#usedAt) return Result.fail(new ApprovalAlreadyUsed());
     if (!this.#grantedAt) return Result.fail(new ApprovalNotGranted());
     if (this.expired(at)) return Result.fail(new ApprovalExpired(this.#expiresAt.toISOString()));
 
@@ -195,10 +308,72 @@ export class Approval extends AggregateRoot {
     return Result.ok();
   }
 
-  /** The operation it was used for was refused after all: the approval may be used once more. Nothing is recorded. */
+  /** The operation it was used for failed with no rule's refusal (ADR 119): the approval may be used once more. Nothing is recorded. */
   giveBack({ by }: { by: Id }): IResult<undefined> {
     if (!this.#accountId.equals(by)) return Result.fail(new NotYourApproval());
+    if (this.#executedAt) return Result.ok();
     this.#usedAt = null;
+    return Result.ok();
+  }
+
+  /**
+   * The operation ran on the approval (ADR 119): the approval is executed, with the command's answer, a JSON value. Refused to
+   * another account (NotYourApproval), once refused (ApprovalRefused), before the person granted (ApprovalNotGranted), and once
+   * executed already (ApprovalAlreadyUsed: an outcome is said once). Records `ApprovalExecuted`.
+   */
+  settleExecuted({ by, result, at }: { by: Id; result: unknown; at: Date }): IResult<undefined> {
+    if (!this.#accountId.equals(by)) return Result.fail(new NotYourApproval());
+    if (this.#refusedAt) return Result.fail(new ApprovalRefused());
+    if (this.#executedAt) return Result.fail(new ApprovalAlreadyUsed());
+    if (!this.#grantedAt) return Result.fail(new ApprovalNotGranted());
+
+    const answered = result === undefined ? null : JSON.parse(JSON.stringify(result));
+    this.#executedAt = at;
+    this.#usedAt = this.#usedAt ?? at;
+    this.#result = answered;
+    this.#failedAt = null;
+    this.#error = null;
+    this.record(
+      ApprovalExecutedEvent.set({
+        approvalId: this._id.value,
+        accountId: this.#accountId.value,
+        operation: this.#operation,
+        intentionId: this.#intentionId,
+        result: JSON.stringify(answered),
+        at: at.toISOString(),
+      }),
+    );
+    return Result.ok();
+  }
+
+  /**
+   * A rule refused the operation the approval was granted for (ADR 119): the approval is failed, with the rule's name and status,
+   * and given back, to be tried again while the digest stands and it has not expired. Refused to another account
+   * (NotYourApproval), once refused (ApprovalRefused), once executed (ApprovalAlreadyUsed), and before the person granted
+   * (ApprovalNotGranted). A failure said of an approval already failed and given back changes nothing: the outcome reaches Accounts
+   * from the command and from the reaction that ran it. Records `ApprovalFailed`.
+   */
+  settleFailed({ by, error, at }: { by: Id; error: ApprovalError; at: Date }): IResult<undefined> {
+    if (!this.#accountId.equals(by)) return Result.fail(new NotYourApproval());
+    if (this.#refusedAt) return Result.fail(new ApprovalRefused());
+    if (this.#executedAt) return Result.fail(new ApprovalAlreadyUsed());
+    if (!this.#grantedAt) return Result.fail(new ApprovalNotGranted());
+    if (this.#failedAt && !this.#usedAt) return Result.ok();
+
+    this.#failedAt = at;
+    this.#usedAt = null;
+    this.#error = { name: error.name, status: error.status };
+    this.record(
+      ApprovalFailedEvent.set({
+        approvalId: this._id.value,
+        accountId: this.#accountId.value,
+        operation: this.#operation,
+        intentionId: this.#intentionId,
+        error: error.name,
+        status: error.status,
+        at: at.toISOString(),
+      }),
+    );
     return Result.ok();
   }
 
@@ -206,10 +381,18 @@ export class Approval extends AggregateRoot {
     return at.getTime() > this.#expiresAt.getTime();
   }
 
+  /** Where it stands at `at`: refused and executed for good; past its expiry otherwise; then failed, granted or pending. */
   status(at: Date): ApprovalStatus {
-    if (this.#usedAt) return 'used';
+    if (this.#refusedAt) return 'refused';
+    if (this.#executedAt) return 'executed';
     if (this.expired(at)) return 'expired';
-    return this.#grantedAt ? 'granted' : 'requested';
+    if (this.#failedAt) return 'failed';
+    return this.#grantedAt ? 'granted' : 'pending';
+  }
+
+  /** Whether its operation is running on it now: used, and not settled yet. */
+  get executing(): boolean {
+    return this.#usedAt !== null && this.#executedAt === null && this.#refusedAt === null;
   }
 
   get accountId(): Id {
@@ -228,12 +411,16 @@ export class Approval extends AggregateRoot {
     return this.#digest;
   }
 
+  get arguments(): Record<string, unknown> {
+    return this.#arguments;
+  }
+
   get expiresAt(): Date {
     return this.#expiresAt;
   }
 
   /** The client that asked for the account, or null when the person asked themselves. */
-  get client(): { id: string; name: string | null } | null {
+  get client(): Client | null {
     return this.#client;
   }
 
@@ -244,12 +431,18 @@ export class Approval extends AggregateRoot {
       operation: this.#operation,
       intentionId: this.#intentionId,
       digest: this.#digest,
+      arguments: this.#arguments,
       clientId: this.#client?.id ?? null,
       clientName: this.#client?.name ?? null,
       requestedAt: this.#requestedAt.toISOString(),
       expiresAt: this.#expiresAt.toISOString(),
       grantedAt: this.#grantedAt?.toISOString() ?? null,
       usedAt: this.#usedAt?.toISOString() ?? null,
+      executedAt: this.#executedAt?.toISOString() ?? null,
+      failedAt: this.#failedAt?.toISOString() ?? null,
+      refusedAt: this.#refusedAt?.toISOString() ?? null,
+      result: this.#result,
+      error: this.#error,
       version: this.version,
     };
   }

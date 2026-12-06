@@ -35,6 +35,8 @@ import { PostgresAccountWatches } from '@Contexts/Moderation/Infrastructure/Post
 import { PostgresFlagQueries } from '@Contexts/Moderation/Infrastructure/PostgresFlagQueries';
 import { PostgresModerationCases } from '@Contexts/Moderation/Infrastructure/PostgresModerationCases';
 import { PostgresReportQueries } from '@Contexts/Moderation/Infrastructure/PostgresReportQueries';
+import { ApprovalGrantedIntegrationEventHandler } from '@Contexts/Moderation/Application/Events/ApprovalGrantedIntegrationEventHandler';
+import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ApprovalIntegrationEvents';
 
 /**
  * The Moderation context, wired to the database (ADR 66). The reports of a message, a review or a listing are kept on the case of their
@@ -82,6 +84,10 @@ export function moderationWiring(
       { event: ReportDismissedEvent, handlers: [new ReportDismissedHandler()] },
     ],
     integrationEvents: [
+      {
+        event: ApprovalGrantedIntegrationEvent,
+        handlers: [new ApprovalGrantedIntegrationEventHandler(approvals, clock)],
+      },
       { event: MessageReportedIntegrationEvent, handlers: [new MessageReportedIntegrationEventHandler(cases)] },
       { event: ReviewReportedIntegrationEvent, handlers: [new ReviewReportedIntegrationEventHandler(cases)] },
       { event: BookingCancelledIntegrationEvent, handlers: [new BookingCancelledIntegrationEventHandler(watches)] },

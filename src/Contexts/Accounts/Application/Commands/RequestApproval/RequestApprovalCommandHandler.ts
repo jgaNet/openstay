@@ -9,11 +9,12 @@ import { IApprovals } from '@Contexts/Accounts/Application/Ports/IApprovals';
 
 import { RequestApprovalCommandEvent } from './RequestApprovalCommandEvent';
 
-/** What a request answers: the approval's id, the page of OpenStay's where the person grants it, and when it expires. */
+/** What a request answers: the approval's id, the page of OpenStay's where the person grants it, when it expires, and where it stands. */
 export interface RequestedApproval {
   id: string;
   approveUrl: string;
   expiresAt: string;
+  status: 'pending';
 }
 
 /** Where the person grants an approval: the front end's page for it, given its id. */
@@ -22,8 +23,9 @@ export type ApprovalPage = (approvalId: string) => string;
 /**
  * Asks the signed-in account for an approval (ADR 100): whoever prepares the intention asks (an agent, through the transport),
  * and the person grants on OpenStay's page, never here; the client that asks for the account (ADR 104) is kept on the approval, so
- * that the person reads who asked. The aggregate refuses an intention expired already. The result is
- * `{ id, approveUrl, expiresAt }`, which the asker hands the person.
+ * that the person reads who asked, and so are the operation's arguments, which it runs with once granted (ADR 119). The aggregate
+ * refuses an intention expired already. The result is `{ id, approveUrl, expiresAt, status: "pending" }`, which the asker hands
+ * the person.
  */
 export class RequestApprovalCommandHandler extends CommandHandler<RequestApprovalCommandEvent> {
   constructor(
@@ -46,6 +48,7 @@ export class RequestApprovalCommandHandler extends CommandHandler<RequestApprova
       operation: payload.operation,
       intentionId: payload.intentionId,
       digest: payload.digest,
+      arguments: payload.arguments ?? {},
       client: context.auth.clientId ? { id: context.auth.clientId, name: context.auth.clientName ?? null } : null,
       expiresAt,
       at: this.clock(),
@@ -57,6 +60,11 @@ export class RequestApprovalCommandHandler extends CommandHandler<RequestApprova
 
     this.publishDomainEvents(requested.data, context);
     const id = requested.data._id.value;
-    return Result.ok<RequestedApproval>({ id, approveUrl: this.page(id), expiresAt: expiresAt.toISOString() });
+    return Result.ok<RequestedApproval>({
+      id,
+      approveUrl: this.page(id),
+      expiresAt: expiresAt.toISOString(),
+      status: 'pending',
+    });
   }
 }

@@ -2,9 +2,10 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * A publication on an approval, over HTTP (ADR 100): the listing answers the digest that binds an approval of its publication to
- * its terms; a publication asked for with the approval waits for the person, is a mismatch once a term changed, runs once they
- * granted on the terms as they are, and spends the approval; from the web, a publication needs none.
+ * A publication on an approval, over HTTP (ADR 100, ADR 119): the listing answers the digest that binds an approval of its
+ * publication to its terms; a publication asked for with the approval waits for the person; granting runs it, as the host, on the
+ * terms as they are — a term changed since fails the approval as a mismatch, given back, and tried again once the terms are back,
+ * it publishes and the approval reads executed; from the web, a publication needs none.
  */
 let app: FastifyApplication;
 let api: string;
@@ -79,9 +80,11 @@ async function approvalFor(token: string, listingId: string, digest: string): Pr
 const publish = (token: string, listingId: string, approvalId?: string) =>
   command('POST', `/listings/${listingId}/publish`, approvalId ? { approvalId } : undefined, token);
 
-type Approval = { id: string; status: string };
+type Approval = { id: string; status: string; result: unknown; error: { name: string; status: number } | null };
 const approvalsOf = async (token: string): Promise<Approval[]> =>
   (await (await request('GET', '/accounts/me/approvals', undefined, token)).json()) as Approval[];
+const approvalOf = async (token: string, id: string): Promise<Approval> =>
+  (await (await request('GET', `/accounts/me/approvals/${id}`, undefined, token)).json()) as Approval;
 
 describe('Accounts → Listings (Approvals)', () => {
   it('publishes on the approval the request answered, by its id, once the person granted it on the terms as they are', async () => {
@@ -94,25 +97,36 @@ describe('Accounts → Listings (Approvals)', () => {
 
     const approvalId = await approvalFor(host, listingId, draft.digest);
     expect(await publish(host, listingId, approvalId)).toMatchObject({ status: 'ERROR', error: 'ApprovalNotGranted' });
-    expect((await command('POST', `/accounts/me/approvals/${approvalId}/grant`, undefined, host)).status).toBe(
-      'SUCCESS',
-    );
 
-    // A term changed since the person approved: the approval is void for these terms, and given back.
+    // A term changed before the person granted: granting runs the publication, which finds the approval void for these terms; the
+    // approval is failed by that rule, and given back.
     expect((await command('PUT', `/listings/${listingId}`, { ...flat, nightlyPrice: 15000 }, host)).status).toBe(
       'SUCCESS',
     );
-    expect(await publish(host, listingId, approvalId)).toMatchObject({ status: 'ERROR', error: 'ApprovalMismatch' });
+    expect((await command('POST', `/accounts/me/approvals/${approvalId}/grant`, undefined, host)).status).toBe(
+      'SUCCESS',
+    );
     expect((await read(listingId, host)).status).toBe('draft');
-    expect((await approvalsOf(host)).find(view => view.id === approvalId)).toMatchObject({ status: 'granted' });
+    expect(await approvalOf(host, approvalId)).toMatchObject({
+      status: 'failed',
+      error: { name: 'ApprovalMismatch', status: 422 },
+      result: null,
+    });
 
-    // The terms back as approved: published, and the approval spent.
+    // The terms back as approved, the person tries again: published, and the approval executed.
     expect((await command('PUT', `/listings/${listingId}`, flat, host)).status).toBe('SUCCESS');
-    expect((await publish(host, listingId, approvalId)).status).toBe('SUCCESS');
+    expect((await command('POST', `/accounts/me/approvals/${approvalId}/retry`, undefined, host)).status).toBe(
+      'SUCCESS',
+    );
     const published = await read(listingId, host);
     expect(published.status).toBe('published');
     expect(published.digest).not.toBe(draft.digest);
-    expect((await approvalsOf(host)).find(view => view.id === approvalId)).toMatchObject({ status: 'used' });
+    expect((await approvalsOf(host)).find(view => view.id === approvalId)).toMatchObject({
+      status: 'executed',
+      error: null,
+    });
+    // It ran once: the approval is spent for a call made with it now.
+    expect(await publish(host, listingId, approvalId)).toMatchObject({ status: 'ERROR', error: 'ApprovalAlreadyUsed' });
 
     // A second publication is refused by name, approval or not; the listing reads as published.
     expect(await publish(host, listingId)).toMatchObject({ status: 'ERROR', error: 'ListingCannotBePublished' });
@@ -145,10 +159,11 @@ describe('Accounts → Listings (Approvals: archiving)', () => {
       command('POST', `/listings/${listingId}/archive`, approval ? { approvalId: approval } : undefined, host);
 
     expect(await archive(approvalId)).toMatchObject({ status: 'ERROR', error: 'ApprovalNotGranted' });
+    // Granting archives it at once, as the host (ADR 119): the approval reads executed, and a call made with it runs nothing again.
     await command('POST', `/accounts/me/approvals/${approvalId}/grant`, undefined, host);
-    expect((await archive(approvalId)).status).toBe('SUCCESS');
     expect((await read(listingId, host)).status).toBe('archived');
-    expect((await approvalsOf(host)).find(view => view.id === approvalId)).toMatchObject({ status: 'used' });
+    expect(await approvalOf(host, approvalId)).toMatchObject({ status: 'executed', result: null, error: null });
+    expect(await archive(approvalId)).toMatchObject({ status: 'ERROR', error: 'ApprovalAlreadyUsed' });
 
     const other = (await command('POST', '/listings', flat, host)).result!.id;
     expect((await request('POST', `/listings/${other}/archive`, { approvalId: 3 }, host)).status).toBe(400);
