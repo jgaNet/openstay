@@ -102,6 +102,9 @@ describe('noticeEmail', () => {
       to: '2027-06-04',
       lang: 'fr',
     },
+    { id: 'f', kind: 'booking-accepted', accountId: 'a', bookingId: 'b', lang: 'fr' },
+    { id: 'g', kind: 'booking-declined', accountId: 'a', bookingId: 'b', lang: 'fr' },
+    { id: 'h', kind: 'booking-expired', accountId: 'a', bookingId: 'b', lang: 'fr' },
   ];
 
   it('writes every kind in French and in English, each with a subject and a signed text', () => {
@@ -120,6 +123,31 @@ describe('noticeEmail', () => {
     expect(fr.text).toContain('https://openstay.test/bookings/');
     expect(fr.subject).toBe('Votre séjour a été annulé');
     expect(de.text).toContain('https://openstay.test/en/bookings/');
+  });
+
+  it('tells the traveller their request was accepted, and links the booking where they pay it (ADR 120)', () => {
+    const fr = noticeEmail({ id: 'f', kind: 'booking-accepted', accountId: 'a', bookingId: 'bk-1', lang: 'fr' }, SITE);
+    const en = noticeEmail({ id: 'f', kind: 'booking-accepted', accountId: 'a', bookingId: 'bk-1', lang: 'en' }, SITE);
+    expect(fr.subject).toBe('Votre demande de réservation est acceptée');
+    expect(fr.text).toContain('https://openstay.test/bookings/#bk-1');
+    expect(en.subject).toBe('Your booking request was accepted');
+    expect(en.text).toContain('https://openstay.test/en/bookings/#bk-1');
+  });
+
+  it('tells the traveller a request declined or expired, and sends them looking elsewhere (ADR 120)', () => {
+    const declined = noticeEmail(
+      { id: 'g', kind: 'booking-declined', accountId: 'a', bookingId: 'bk-1', lang: 'fr' },
+      SITE,
+    );
+    const expired = noticeEmail(
+      { id: 'h', kind: 'booking-expired', accountId: 'a', bookingId: 'bk-1', lang: 'en' },
+      SITE,
+    );
+    expect(declined.subject).toBe("Votre demande de réservation n'a pas été acceptée");
+    expect(declined.text).toContain("Vous n'avez rien payé");
+    expect(declined.text).toContain('https://openstay.test/\n');
+    expect(expired.subject).toBe('Your booking request expired');
+    expect(expired.text).toContain('https://openstay.test/en/\n');
   });
 
   it("names a calendar conflict's nights and calendar, and nothing of a booking beyond the link", () => {

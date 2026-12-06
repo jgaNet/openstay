@@ -147,7 +147,7 @@ describe('Notifying the host', () => {
     });
   }, 20_000);
 
-  it('tells the host of a request once, and tells them nothing when the request is accepted', async () => {
+  it('tells the host of a request once, tells them nothing when it is accepted, and tells its traveller (ADR 120)', async () => {
     const host = await account('host-notify-2@example.com', ['host']);
     const traveller = await account('traveller-notify-2@example.com', ['traveller']);
     const id = await listing(host, 'request');
@@ -161,8 +161,10 @@ describe('Notifying the host', () => {
     await sleep(2500);
 
     const mine = offers.filter(offer => offer.bookingId === bookingId);
-    expect(mine.map(offer => offer.kind)).toEqual(['booking-requested', 'booking-requested']);
-    expect(mine.map(offer => offer.answered)).toEqual([503, 202]);
+    const toHost = mine.filter(offer => offer.kind !== 'booking-accepted');
+    expect(toHost.map(offer => offer.kind)).toEqual(['booking-requested', 'booking-requested']);
+    expect(toHost.map(offer => offer.answered)).toEqual([503, 202]);
+    expect(mine.some(offer => offer.kind === 'booking-accepted')).toBe(true);
   }, 20_000);
 
   it('still owes the notice after the server is killed and started again on the same database, and accepts it under its id', async () => {

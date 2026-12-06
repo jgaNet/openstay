@@ -27,14 +27,19 @@ export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
       : '\n\n—\nOpenStay\nThis email was sent by OpenStay.';
 
   switch (notice.kind) {
-    case 'stay-paid':
+    case 'stay-paid': {
+      const releasedBy = notice.releasedBy ? arrivalTime(notice.releasedBy, notice.timeZone ?? 'UTC', lang) : null;
       return lang === 'fr'
         ? {
             subject: 'Paiement reçu pour un séjour',
             text:
               `Bonjour,\n\nLe voyageur a payé par carte son séjour du ${notice.checkIn} au ${notice.checkOut}. ` +
               `Le paiement est reçu par OpenStay ; il vous sera versé une fois l'arrivée confirmée par le voyageur, ` +
-              `ou 24 heures après l'heure d'arrivée s'il ne signale rien. Vous n'avez rien à faire.\n\n` +
+              `ou 24 heures après l'heure d'arrivée s'il ne signale rien. ` +
+              (releasedBy
+                ? `Sans signalement, le versement est libéré au plus tard le ${releasedBy}, puis viré selon votre rythme de versement. `
+                : '') +
+              `Vous n'avez rien à faire.\n\n` +
               `Voir la réservation : ${page('host/')}` +
               signature,
           }
@@ -43,10 +48,40 @@ export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
             text:
               `Hello,\n\nThe traveller paid by card for their stay from ${notice.checkIn} to ${notice.checkOut}. ` +
               `OpenStay has received the payment; it will be paid out to you once the traveller confirms their arrival, ` +
-              `or 24 hours after the arrival time if they report nothing. There is nothing for you to do.\n\n` +
+              `or 24 hours after the arrival time if they report nothing. ` +
+              (releasedBy
+                ? `If nothing is reported, the payout is released by ${releasedBy} at the latest, then transferred on your payout schedule. `
+                : '') +
+              `There is nothing for you to do.\n\n` +
               `See the booking: ${page('host/')}` +
               signature,
           };
+    }
+
+    case 'payment-confirmed': {
+      const paidAt = arrivalTime(notice.paidAt, notice.timeZone ?? 'UTC', lang);
+      const amount = money(notice.amount, notice.currency, lang);
+      const booking = page(`bookings/#${encodeURIComponent(notice.bookingId)}`);
+      return lang === 'fr'
+        ? {
+            subject: 'Votre paiement est confirmé',
+            text:
+              `Bonjour,\n\nVotre paiement de ${amount} pour votre séjour du ${notice.checkIn} au ${notice.checkOut} ` +
+              `a bien été reçu le ${paidAt}. Votre réservation est payée.\n\n` +
+              `Vos instructions d'arrivée vous seront envoyées la veille de votre arrivée.\n\n` +
+              `Voir la réservation et le reçu : ${booking}` +
+              signature,
+          }
+        : {
+            subject: 'Your payment is confirmed',
+            text:
+              `Hello,\n\nYour payment of ${amount} for your stay from ${notice.checkIn} to ${notice.checkOut} ` +
+              `was received on ${paidAt}. Your booking is paid.\n\n` +
+              `Your arrival instructions will be sent to you the day before you arrive.\n\n` +
+              `See the booking and the receipt: ${booking}` +
+              signature,
+          };
+    }
 
     case 'arrival-instructions': {
       const when = arrivalTime(notice.arrivesAt, notice.timeZone, lang);
@@ -121,6 +156,55 @@ export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
               signature,
           };
 
+    case 'booking-accepted':
+      return lang === 'fr'
+        ? {
+            subject: 'Votre demande de réservation est acceptée',
+            text:
+              `Bonjour,\n\nL'hôte a accepté votre demande de réservation. Payez votre séjour pour le confirmer : ` +
+              `sans paiement avant l'échéance indiquée sur votre réservation, elle expire et les nuits sont libérées.\n\n` +
+              `Payer le séjour : ${page(`bookings/#${encodeURIComponent(notice.bookingId)}`)}` +
+              signature,
+          }
+        : {
+            subject: 'Your booking request was accepted',
+            text:
+              `Hello,\n\nThe host accepted your booking request. Pay for your stay to confirm it: ` +
+              `if it is not paid by the time shown on your booking, it lapses and the nights are released.\n\n` +
+              `Pay for the stay: ${page(`bookings/#${encodeURIComponent(notice.bookingId)}`)}` +
+              signature,
+          };
+
+    case 'booking-declined':
+    case 'booking-expired': {
+      const declined = notice.kind === 'booking-declined';
+      return lang === 'fr'
+        ? {
+            subject: declined
+              ? "Votre demande de réservation n'a pas été acceptée"
+              : 'Votre demande de réservation a expiré',
+            text:
+              `Bonjour,\n\n` +
+              (declined
+                ? `L'hôte n'a pas pu accepter votre demande de réservation.`
+                : `L'hôte n'a pas répondu à votre demande de réservation à temps.`) +
+              ` Vous n'avez rien payé, et ces nuits ne vous sont plus réservées.\n\n` +
+              `Chercher un autre logement : ${page('')}` +
+              signature,
+          }
+        : {
+            subject: declined ? 'Your booking request was not accepted' : 'Your booking request expired',
+            text:
+              `Hello,\n\n` +
+              (declined
+                ? `The host could not accept your booking request.`
+                : `The host did not answer your booking request in time.`) +
+              ` You paid nothing, and these nights are no longer held for you.\n\n` +
+              `Find another place: ${page('')}` +
+              signature,
+          };
+    }
+
     case 'booking-cancelled':
       return lang === 'fr'
         ? {
@@ -184,6 +268,13 @@ function arrivalTime(arrivesAt: string, timeZone: string, lang: Lang): string {
   return `${parts} (${timeZone})`;
 }
 
+/** An amount in the minor unit of its currency, written as the reader writes money: 32000 EUR is « 320,00 € » in French. */
+function money(amount: number, currency: string, lang: Lang): string {
+  const format = new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', { style: 'currency', currency });
+  const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
+  return format.format(amount / 10 ** digits);
+}
+
 /** Who a notice is for: the account the email goes to (a verification's address is the notice's own, the one to verify). */
 export function recipientOf(notice: NoticeToSend): { accountId: string; address?: string } {
   switch (notice.kind) {
@@ -195,6 +286,10 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'stay-paid':
       return { accountId: notice.hostId };
     case 'arrival-instructions':
+    case 'payment-confirmed':
+    case 'booking-accepted':
+    case 'booking-declined':
+    case 'booking-expired':
     case 'booking-cancelled':
     case 'message':
       return { accountId: notice.accountId };

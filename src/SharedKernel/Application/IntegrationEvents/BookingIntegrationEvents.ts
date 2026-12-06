@@ -82,6 +82,20 @@ export class BookingRequestedIntegrationEvent extends IntegrationEvent<BookingRe
 
 export class BookingAcceptedIntegrationEvent extends IntegrationEvent<BookingAcceptedPayload> {}
 
+/**
+ * A request did not become a stay: its host declined it, or it expired undecided. Its nights are free again and nothing was owed
+ * for it. `travellerId` is the account a notice of it is for (ADR 120).
+ */
+export interface BookingRequestEndedPayload {
+  bookingId: string;
+  listingId: string;
+  travellerId: string;
+}
+
+export class BookingDeclinedIntegrationEvent extends IntegrationEvent<BookingRequestEndedPayload> {}
+
+export class BookingRequestExpiredIntegrationEvent extends IntegrationEvent<BookingRequestEndedPayload> {}
+
 export class BookingDatesChangedIntegrationEvent extends IntegrationEvent<BookingDatesChangedPayload> {}
 
 export class BookingLapsedIntegrationEvent extends IntegrationEvent<BookingLapsedPayload> {}
@@ -121,6 +135,15 @@ export interface StayPaidPayload {
   total: number;
   currency: string;
   method: 'card' | 'direct';
+  /** When it was paid, an ISO instant (ADR 121). */
+  paidAt?: string;
+  /**
+   * The latest moment its payout is released when the traveller reports nothing at the arrival: the arrival time plus 24 hours, an
+   * ISO instant; null when the listing's arrival could not be read (ADR 121).
+   */
+  payoutReleasedBy?: string | null;
+  /** The listing's time zone, in which the two instants are told (tz database); null with `payoutReleasedBy`. */
+  timeZone?: string | null;
 }
 
 /**

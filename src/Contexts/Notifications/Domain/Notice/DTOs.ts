@@ -20,6 +20,18 @@ export interface BookingCancelledNoticeBody {
   lang: string;
 }
 
+/**
+ * What became of a request, told to its traveller (ADR 120): accepted (the stay is theirs once they pay it, before it lapses),
+ * declined by its host, or expired undecided. The account is the traveller's, the booking is the request. Owed once per booking
+ * and kind; it cannot be turned off: an accepted request lapses unpaid, and a traveller left waiting does not book elsewhere.
+ */
+export interface RequestOutcomeNoticeBody {
+  kind: 'booking-accepted' | 'booking-declined' | 'booking-expired';
+  accountId: string;
+  bookingId: string;
+  lang: string;
+}
+
 /** A notice about a message, told to one of the two parties of a conversation (the other side of the message). */
 export interface MessageNoticeBody {
   kind: 'message';
@@ -68,6 +80,30 @@ export interface StayPaidNoticeBody {
   bookingId: string;
   checkIn: string;
   checkOut: string;
+  /**
+   * The latest moment the payout is released if the traveller reports nothing at the arrival, an ISO instant told in `timeZone`
+   * (ADR 121); null when it was not known, and absent from a notice owed before it was told.
+   */
+  releasedBy?: string | null;
+  timeZone?: string | null;
+  lang: string;
+}
+
+/**
+ * A stay paid by card, told to its traveller as confirmed (ADR 121): what they paid (`amount`, in the minor unit of `currency`), when
+ * (`paidAt`, an ISO instant told in the listing's `timeZone`, or in UTC when it was not known), and the stay's days. Owed once per
+ * booking; it cannot be turned off: it is the proof of a payment.
+ */
+export interface StayPaymentConfirmedNoticeBody {
+  kind: 'payment-confirmed';
+  accountId: string;
+  bookingId: string;
+  amount: number;
+  currency: string;
+  paidAt: string;
+  checkIn: string;
+  checkOut: string;
+  timeZone: string | null;
   lang: string;
 }
 
@@ -93,10 +129,12 @@ export interface ArrivalInstructionsNoticeBody {
 export type NoticeBody =
   | BookingNoticeBody
   | BookingCancelledNoticeBody
+  | RequestOutcomeNoticeBody
   | MessageNoticeBody
   | EmailVerificationNoticeBody
   | CalendarConflictNoticeBody
   | StayPaidNoticeBody
+  | StayPaymentConfirmedNoticeBody
   | ArrivalInstructionsNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */

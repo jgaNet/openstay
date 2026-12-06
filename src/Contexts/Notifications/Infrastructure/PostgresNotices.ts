@@ -16,6 +16,8 @@ import { INoticeRepository } from '@Contexts/Notifications/Domain/Notice/Ports/I
  *
  * A paid stay's notice has its host, its booking and its days (`starts_on`, `ends_on`); an arrival's instructions have the traveller
  * (`account_id`), the booking, when they arrive (`starts_on`, an instant), the listing's `time_zone` and the `instructions` (ADR 118).
+ * A paid stay's notice also has when its payout is released at the latest (`released_by`, told in `time_zone`); a payment's
+ * confirmation has the traveller, the booking, its days, the `amount`, the `currency` and `paid_at` (ADR 121).
  *
  * A calendar conflict has a host, a booking and a listing, and its calendar, event and nights; it is owed once per conflict, and two
  * events on one booking are two conflicts, so its booking is not unique (feature 97).
@@ -50,6 +52,10 @@ export const NOTICES_SCHEMA = `
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS ends_on TEXT;
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS time_zone TEXT;
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS instructions TEXT;
+  ALTER TABLE notices ADD COLUMN IF NOT EXISTS amount INTEGER;
+  ALTER TABLE notices ADD COLUMN IF NOT EXISTS currency TEXT;
+  ALTER TABLE notices ADD COLUMN IF NOT EXISTS paid_at TEXT;
+  ALTER TABLE notices ADD COLUMN IF NOT EXISTS released_by TEXT;
   DROP INDEX IF EXISTS notices_kind_booking_id;
   CREATE UNIQUE INDEX IF NOT EXISTS notices_once_per_booking ON notices (kind, booking_id) WHERE kind <> 'calendar-conflict';
 `;
@@ -70,6 +76,10 @@ type NoticeRow = {
   ends_on: string | null;
   time_zone: string | null;
   instructions: string | null;
+  amount: number | null;
+  currency: string | null;
+  paid_at: string | null;
+  released_by: string | null;
   lang: string;
   accepted_at: string | null;
   version: number;
@@ -119,9 +129,13 @@ export class PostgresNotices implements INoticeRepository {
           endsOn,
           timeZone,
           instructions,
+          amount,
+          currency,
+          paidAt,
+          releasedBy,
         } = columnsOf(notice.body);
         await this.database.run(
-          'INSERT INTO notices (id, kind, host_id, booking_id, account_id, conversation_id, email, code, listing_id, calendar_url, event_uid, starts_on, ends_on, time_zone, instructions, lang, accepted_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+          'INSERT INTO notices (id, kind, host_id, booking_id, account_id, conversation_id, email, code, listing_id, calendar_url, event_uid, starts_on, ends_on, time_zone, instructions, amount, currency, paid_at, released_by, lang, accepted_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           s.id,
           s.kind,
           hostId,
@@ -137,6 +151,10 @@ export class PostgresNotices implements INoticeRepository {
           endsOn,
           timeZone,
           instructions,
+          amount,
+          currency,
+          paidAt,
+          releasedBy,
           notice.body.lang,
           s.acceptedAt,
         );
@@ -182,9 +200,34 @@ function columnsOf(body: NoticeBody) {
     endsOn: null,
     timeZone: null as string | null,
     instructions: null as string | null,
+    amount: null as number | null,
+    currency: null as string | null,
+    paidAt: null as string | null,
+    releasedBy: null as string | null,
   };
   if (body.kind === 'stay-paid') {
-    return { ...none, hostId: body.hostId, bookingId: body.bookingId, startsOn: body.checkIn, endsOn: body.checkOut };
+    return {
+      ...none,
+      hostId: body.hostId,
+      bookingId: body.bookingId,
+      startsOn: body.checkIn,
+      endsOn: body.checkOut,
+      releasedBy: body.releasedBy ?? null,
+      timeZone: body.timeZone ?? null,
+    };
+  }
+  if (body.kind === 'payment-confirmed') {
+    return {
+      ...none,
+      accountId: body.accountId,
+      bookingId: body.bookingId,
+      amount: body.amount,
+      currency: body.currency,
+      paidAt: body.paidAt,
+      startsOn: body.checkIn,
+      endsOn: body.checkOut,
+      timeZone: body.timeZone,
+    };
   }
   if (body.kind === 'arrival-instructions') {
     return {
@@ -211,11 +254,12 @@ function columnsOf(body: NoticeBody) {
   if (body.kind === 'message') {
     return { ...none, accountId: body.accountId, conversationId: body.conversationId };
   }
-  if (body.kind === 'booking-cancelled') {
-    return { ...none, bookingId: body.bookingId, accountId: body.accountId };
-  }
   if (body.kind === 'email-verification') {
     return { ...none, accountId: body.accountId, email: body.email, code: body.code };
+  }
+  // A cancellation, or what became of a request: told to the traveller about the booking.
+  if ('accountId' in body) {
+    return { ...none, bookingId: body.bookingId, accountId: body.accountId };
   }
   return { ...none, hostId: body.hostId, bookingId: body.bookingId };
 }
@@ -231,37 +275,56 @@ function toSnapshot(row: NoticeRow): NoticeSnapshot {
           bookingId: row.booking_id!,
           checkIn: row.starts_on!,
           checkOut: row.ends_on!,
+          ...(row.released_by !== null || row.time_zone !== null
+            ? { releasedBy: row.released_by, timeZone: row.time_zone }
+            : {}),
           lang,
         }
-      : row.kind === 'arrival-instructions'
+      : row.kind === 'payment-confirmed'
         ? {
-            kind: 'arrival-instructions',
+            kind: 'payment-confirmed',
             accountId: row.account_id!,
             bookingId: row.booking_id!,
-            arrivesAt: row.starts_on!,
-            timeZone: row.time_zone!,
-            instructions: row.instructions,
+            amount: row.amount!,
+            currency: row.currency!,
+            paidAt: row.paid_at!,
+            checkIn: row.starts_on!,
+            checkOut: row.ends_on!,
+            timeZone: row.time_zone,
             lang,
           }
-        : row.kind === 'message'
-          ? { kind: 'message', accountId: row.account_id!, conversationId: row.conversation_id!, lang }
-          : row.kind === 'booking-cancelled'
-            ? { kind: 'booking-cancelled', accountId: row.account_id!, bookingId: row.booking_id!, lang }
-            : row.kind === 'email-verification'
-              ? { kind: 'email-verification', accountId: row.account_id!, email: row.email!, code: row.code!, lang }
-              : row.kind === 'calendar-conflict'
-                ? {
-                    kind: 'calendar-conflict',
-                    hostId: row.host_id!,
-                    bookingId: row.booking_id!,
-                    listingId: row.listing_id!,
-                    url: row.calendar_url!,
-                    uid: row.event_uid!,
-                    from: row.starts_on!,
-                    to: row.ends_on!,
-                    lang,
-                  }
-                : { kind: row.kind, hostId: row.host_id!, bookingId: row.booking_id!, lang };
+        : row.kind === 'arrival-instructions'
+          ? {
+              kind: 'arrival-instructions',
+              accountId: row.account_id!,
+              bookingId: row.booking_id!,
+              arrivesAt: row.starts_on!,
+              timeZone: row.time_zone!,
+              instructions: row.instructions,
+              lang,
+            }
+          : row.kind === 'message'
+            ? { kind: 'message', accountId: row.account_id!, conversationId: row.conversation_id!, lang }
+            : row.kind === 'booking-cancelled' ||
+                row.kind === 'booking-accepted' ||
+                row.kind === 'booking-declined' ||
+                row.kind === 'booking-expired'
+              ? { kind: row.kind, accountId: row.account_id!, bookingId: row.booking_id!, lang }
+              : row.kind === 'email-verification'
+                ? { kind: 'email-verification', accountId: row.account_id!, email: row.email!, code: row.code!, lang }
+                : row.kind === 'calendar-conflict'
+                  ? {
+                      kind: 'calendar-conflict',
+                      hostId: row.host_id!,
+                      bookingId: row.booking_id!,
+                      listingId: row.listing_id!,
+                      url: row.calendar_url!,
+                      uid: row.event_uid!,
+                      from: row.starts_on!,
+                      to: row.ends_on!,
+                      lang,
+                    }
+                  : { kind: row.kind, hostId: row.host_id!, bookingId: row.booking_id!, lang };
   return {
     id: row.id,
     ...body,

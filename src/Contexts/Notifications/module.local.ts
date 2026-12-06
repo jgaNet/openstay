@@ -1,6 +1,9 @@
 import { Module } from '@Architecture/Application';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 import {
+  BookingAcceptedIntegrationEvent,
+  BookingDeclinedIntegrationEvent,
+  BookingRequestExpiredIntegrationEvent,
   BookingCancelledIntegrationEvent,
   BookingConfirmedIntegrationEvent,
   BookingRequestedIntegrationEvent,
@@ -16,6 +19,9 @@ import { MessageSentIntegrationEvent } from '@SharedKernel/Application/Integrati
 
 import { SetNoticePreferencesCommandEvent } from '@Contexts/Notifications/Application/Commands/SetNoticePreferences/SetNoticePreferencesCommandEvent';
 import { SetNoticePreferencesCommandHandler } from '@Contexts/Notifications/Application/Commands/SetNoticePreferences/SetNoticePreferencesCommandHandler';
+import { BookingAcceptedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingAcceptedIntegrationEventHandler';
+import { BookingDeclinedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingDeclinedIntegrationEventHandler';
+import { BookingRequestExpiredIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingRequestExpiredIntegrationEventHandler';
 import { BookingCancelledIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingCancelledIntegrationEventHandler';
 import { CalendarConflictFoundIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/CalendarConflictFoundIntegrationEventHandler';
 import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingConfirmedIntegrationEventHandler';
@@ -90,6 +96,18 @@ export function notificationsWiring(
       {
         event: BookingRequestedIntegrationEvent,
         handlers: [new BookingRequestedIntegrationEventHandler(owing)],
+      },
+      {
+        event: BookingAcceptedIntegrationEvent,
+        handlers: [new BookingAcceptedIntegrationEventHandler(owing)],
+      },
+      {
+        event: BookingDeclinedIntegrationEvent,
+        handlers: [new BookingDeclinedIntegrationEventHandler(owing)],
+      },
+      {
+        event: BookingRequestExpiredIntegrationEvent,
+        handlers: [new BookingRequestExpiredIntegrationEventHandler(owing)],
       },
       {
         event: BookingCancelledIntegrationEvent,

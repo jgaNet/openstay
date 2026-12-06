@@ -93,6 +93,14 @@ export interface Arrival {
 /** An arrival is presumed this long after its arrival time, when nobody confirmed it. */
 export const ARRIVAL_PRESUMED_AFTER_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * The latest moment the arrival of a stay paid by card is settled, and its payout released, when its traveller reports nothing: its
+ * arrival time plus the time after which it is presumed (ADR 118, ADR 121). A confirmation settles it earlier; a claim holds it.
+ */
+export function arrivalSettledBy(arrivesAt: Date): Date {
+  return new Date(arrivesAt.getTime() + ARRIVAL_PRESUMED_AFTER_MS);
+}
+
 export interface BookingSnapshot {
   id: string;
   listingId: string;
@@ -408,6 +416,8 @@ export class Booking extends AggregateRoot {
         checkOut: this.#snapshot.checkOut,
         total: this.total,
         currency: this.#snapshot.currency,
+        paidAt: at.toISOString(),
+        checkInFrom: this.checkInFrom,
       }),
     );
   }
@@ -548,7 +558,9 @@ export class Booking extends AggregateRoot {
 
     this.#snapshot = { ...this.#snapshot, status: 'declined', expiresAt: null };
     this.#changes.push({ status: 'declined', by: by.id.value, at: at.toISOString() });
-    this.record(BookingDeclinedEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
+    this.record(
+      BookingDeclinedEvent.set({ bookingId: this._id.value, listingId: this.listingId, travellerId: this.travellerId }),
+    );
     return Result.ok();
   }
 
@@ -701,7 +713,13 @@ export class Booking extends AggregateRoot {
     this.#snapshot = { ...this.#snapshot, status: 'expired' };
     // The request ran out at its expiry, whenever the sweep got to it: that is when the change happened.
     this.#changes.push({ status: 'expired', by: null, at: this.#snapshot.expiresAt as string });
-    this.record(BookingRequestExpiredEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
+    this.record(
+      BookingRequestExpiredEvent.set({
+        bookingId: this._id.value,
+        listingId: this.listingId,
+        travellerId: this.travellerId,
+      }),
+    );
     return Result.ok();
   }
 
