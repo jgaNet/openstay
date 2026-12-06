@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Find, book and pay for a stay with a host, or run your listings and bookings as a host, on OpenStay: the platform takes no commission.",
   "author": {
-    "name": "OpenStay",
+    "name": "Exostic",
     "email": "openstay@exostic.com",
     "url": "https://openstay.exostic.com"
   },
@@ -18,7 +18,7 @@
         "displayName": "OpenStay",
         "shortDescription": "Host stays, no commission",
         "longDescription": "OpenStay lets hosts rent rooms and homes to travellers, and takes no commission. In this plugin the assistant searches the published accommodations, reads one in full with its reviews and rules, checks the nights and prices a stay at its full price (nights, cleaning fee, tourist tax, fees), all without an account. Signed in, a traveller's assistant asks for a quote, holds nights while they decide, and books, pays, moves or cancels a stay; a host's assistant reads and answers booking requests, runs the calendar, the prices and the listings, reads the payments, the payouts and the earnings, and sets how the host is paid.\n\nEverything that engages the person — booking, paying, cancelling, publishing a listing, refunding, setting bank details — runs on their approval: the assistant prepares the operation and hands the person a link to OpenStay's page, where they read what is about to happen and grant it themselves. Nothing is booked, paid or published on the assistant's word alone. A payment is made by the person, on the payment provider's page; OpenStay charges nothing through the assistant.\n\nAt sign-in the plugin asks to read your accommodations, bookings, payments, messages and profile, and to ask you for approvals. It asks for each kind of write (quoting a stay, sending a message, changing a listing, paying) the first time it needs it, and you can read and revoke what you granted on OpenStay at any time.",
-        "developerName": "OpenStay",
+        "developerName": "Exostic",
         "category": "Travel",
         "capabilities": [
           "Search accommodations by city, area, dates, guests and amenities",

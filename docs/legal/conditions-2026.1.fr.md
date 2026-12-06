@@ -10,8 +10,8 @@ compte l'accepte depuis sa page avant de réserver ou de publier (ADR 96).
 
 ## 1. Qui nous sommes
 
-OpenStay est une plateforme de location de logements entre hôtes et voyageurs, éditée par [nom, forme juridique,
-adresse, numéro d'immatriculation de l'éditeur] (« OpenStay »). Contact : openstay@exostic.com.
+OpenStay est une plateforme de location de logements entre hôtes et voyageurs, éditée par Exostic [forme juridique,
+adresse, numéro d'immatriculation à compléter] (« OpenStay »). Contact : openstay@exostic.com.
 
 OpenStay met en relation des hôtes et des voyageurs. Le contrat de location est conclu entre l'hôte et le voyageur ;
 OpenStay n'est pas partie à ce contrat et n'est ni propriétaire ni gestionnaire des logements.
