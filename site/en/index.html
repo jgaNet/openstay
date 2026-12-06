@@ -524,7 +524,7 @@
 
   // With an API, the request is a real search (GET /listings), and each card leads to the listing's page with the stay.
   // A listing of a host an administrator marked as a demo account (`example: true`) is found as any other, and badged as one.
-  const SEARCH_T = {"needCity": "Tell me which city, and I will search.", "none": "Nothing matches, for now", "noneBody": "I have nothing {where} on these terms. Try other dates or another budget.", "found": "{n} home{s} {where}, {span}", "foundBody": "{n} home{s} {verb} {where}, {span}, for {guests} guest{gs}{budget}.", "best": "Best rated: <b>{title}</b> ({city}), {rating}. <b>Total: {total}</b> for {nights}, cleaning and tourist tax included, commission €0. Open it to hold this price with a quote.", "free1": "is free", "freeN": "are free", "sub": "For {guests} guest{gs}{budget}. Total with cleaning and tourist tax included, read just now.", "failed": "The search was refused: {why}.", "nightsW": "night", "aNight": "a night", "forW": "for", "allIn": "all included", "under": ", under {b} a night", "whereW": "in", "locale": "en-GB", "hotelW": "Hotel", "roomsFree1": "1 room free", "roomsFreeN": "{n} rooms free", "roomW": "a room", "inArea": "in this area", "exampleW": "Example"};
+  const SEARCH_T = {"needCity": "Tell me which city, and I will search.", "none": "Nothing matches, for now", "noneBody": "I have nothing {where} on these terms. Try other dates or another budget.", "found": "{n} home{s} {where}, {span}", "foundBody": "{n} home{s} {verb} {where}, {span}, for {guests} guest{gs}{budget}.", "best": "Best rated: <b>{title}</b> ({city}){rating}. <b>Total: {total}</b> for {nights}, cleaning and tourist tax included, commission €0. Open it to hold this price with a quote.", "free1": "is free", "freeN": "are free", "sub": "For {guests} guest{gs}{budget}. Total with cleaning and tourist tax included, read just now.", "failed": "The search was refused: {why}.", "nightsW": "night", "aNight": "a night", "forW": "for", "allIn": "all included", "under": ", under {b} a night", "whereW": "in", "locale": "en-GB", "hotelW": "Hotel", "roomsFree1": "1 room free", "roomsFreeN": "{n} rooms free", "roomW": "a room", "inArea": "in this area", "exampleW": "Example", "anywhere": "everywhere", "sorted": "{n} home{s} {where}, sorted by your request, {span}", "sortedBody": "I have nothing exact {asked}; here are the {n} home{s} free {where}, {span}, from the closest to your request to the furthest.", "askedIn": "in {city}", "askedAny": "for this request", "closest": "Closest: <b>{title}</b> ({city}){rating}. <b>Total: {total}</b> for {nights}, cleaning and tourist tax included, commission €0. Open it to hold this price with a quote.", "noneAnywhere": "I have nothing free on these terms anywhere, for now. Try other dates or another budget."};
   const fill = (str, v) => str.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
   const toDate = d => d.toISOString().slice(0, 10);
   const nightsLabel = n => `${n} ${SEARCH_T.nightsW}${n > 1 ? 's' : ''}`;
@@ -534,17 +534,41 @@
     const end = new Date(start); end.setDate(end.getDate() + q.nights);
     return [toDate(start), toDate(end)];
   }
+  // The API knows a city by its own name: a city said in the reader's language is asked by that name.
+  const API_CITY = { lisboa: 'Lisbon', sevilla: 'Seville' };
+  const apiCity = city => API_CITY[norm(city)] || city;
+  // The whole map: a request with no city, or a city where nothing is free, is searched everywhere and sorted.
+  const WORLD = { north: '85', south: '-85', west: '-180', east: '180' };
+  // What a home is like, read from its title and its town: the scene a request asks for weighs in the sort.
+  const SCENE_WORDS = {
+    sea: /\bmer\b|plage|\bport\b|ocean|cote|pins|cabane|lacanau|rochelle|douarnenez|\bsea\b|beach|coast|harbour/,
+    mount: /chalet|piste|montagne|\bski\b|samoens|mountain|alps/,
+    city: /appartement|studio|quartier|pieces|paris|lisbon|nantes|\bflat\b|apartment|centre|center/,
+    field: /chambre chez|campagne|ferme|uzes|countryside|farm|cottage/,
+  };
+  // How close a home is to the request: its town, its scene, its price against the budget; the cheaper first among equals.
+  function closeness(q, home, nightly) {
+    const words = norm(`${home.title || home.name || ''} ${home.city || ''} ${home.establishmentName || ''}`);
+    let score = 0;
+    if (q.city && norm(home.city || '').includes(norm(apiCity(q.city)))) score += 100;
+    if (q.scene && SCENE_WORDS[q.scene].test(words)) score += 40;
+    if (q.budget) score += nightly <= q.budget * 100 ? 20 : -Math.min(40, (nightly - q.budget * 100) / 100);
+    return score - nightly / 100000;
+  }
   async function search(q, area) {
     const S = window.OpenStay;
     const box = document.getElementById('answer'); const body = document.getElementById('answer-body');
     box.classList.add('on');
     (document.getElementById('logements') || document.getElementById('homes')).scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (!q.city && !area) { body.innerHTML = `<p>${SEARCH_T.needCity}</p>`; return; }
+    // Nothing names a place: the request is searched everywhere, and the homes are sorted by how close they come to it.
+    const sorted = !!(area && area === WORLD) || (!q.city && !area);
+    if (!q.city && !area) area = WORLD;
     body.innerHTML = '<span class="thinking"><i></i><i></i><i></i></span>';
     const [checkIn, checkOut] = datesOf(q);
-    const place = area || { city: q.city };
+    const place = area || { city: apiCity(q.city) };
     const params = new URLSearchParams({ ...place, checkIn, checkOut, guests: String(q.guests) });
-    if (q.budget) params.set('maxPrice', String(q.budget * 100));
+    // Sorted, the budget orders the homes instead of leaving out the ones above it.
+    if (q.budget && !sorted) params.set('maxPrice', String(q.budget * 100));
     if (q.pets) params.set('pets', 'true');
     const [r, rt, ex] = await Promise.all([
       S.call('/listings?' + params),
@@ -558,7 +582,7 @@
     const types = (rt.status === 200 && Array.isArray(rt.data) ? rt.data : []).filter(
       t => roomsFor(t) <= Math.min(10, t.freeUnits),
     );
-    const where = area ? SEARCH_T.inArea : `${SEARCH_T.whereW} ${q.city}`;
+    const where = sorted ? SEARCH_T.anywhere : area ? SEARCH_T.inArea : `${SEARCH_T.whereW} ${q.city}`;
     const span = `${nightsLabel(q.nights)} ${checkIn} → ${checkOut}`;
     if (r.status !== 200) { body.innerHTML = `<p>${fill(SEARCH_T.failed, { why: (r.data && (r.data.error || r.data.message)) || r.status })}</p>`; return; }
     const list = r.data;
@@ -568,12 +592,14 @@
     cards.innerHTML = '';
     const mapItems = [];
     const count = list.length + types.length;
+    // A city where nothing is free: the same request, everywhere, sorted.
+    if (!count && !examples.length && !area) return search(q, WORLD);
     if (!count) {
       document.getElementById('results-title').textContent = SEARCH_T.none;
-      body.innerHTML = `<p>${fill(SEARCH_T.noneBody, { where })}</p>`;
+      body.innerHTML = `<p>${sorted ? SEARCH_T.noneAnywhere : fill(SEARCH_T.noneBody, { where })}</p>`;
       resultsMap.hidden = !area;
       if (!examples.length) return;
-    } else document.getElementById('results-title').textContent = fill(SEARCH_T.found, { n: count, s: count > 1 ? 's' : '', where, span });
+    } else document.getElementById('results-title').textContent = fill(sorted ? SEARCH_T.sorted : SEARCH_T.found, { n: count, s: count > 1 ? 's' : '', where, span });
     const totals = await Promise.all([...list, ...examples].map(async l => {
       const p = await S.call(`/listings/${encodeURIComponent(l.id)}/price?checkIn=${checkIn}&checkOut=${checkOut}&guests=${q.guests}`);
       return p.status === 200 ? p.data : null;
@@ -589,6 +615,7 @@
         <div class="sub">${S.esc(l.city)}</div>
         <div class="price tabular"><b>${eur0(l.nightlyPrice / 100)}</b> <span class="muted">${SEARCH_T.aNight}</span>${total ? `<span class="total">${eur(total.total / 100)} ${SEARCH_T.forW} ${nightsLabel(total.nights)}, ${SEARCH_T.allIn}</span>` : ''}</div>`;
       a.dataset.price = l.nightlyPrice;
+      a.dataset.score = closeness(q, l, l.nightlyPrice);
       if (l.location) mapItems.push({ id: l.id, ...l.location, label: S.esc(l.title), href: a.getAttribute('href'), price: eur0(l.nightlyPrice / 100), amount: l.nightlyPrice });
       return a;
     }
@@ -605,19 +632,30 @@
         <div class="sub">${S.esc(t.establishmentName)} · ${S.esc(t.city)}</div>
         <div class="price tabular"><b>${eur0(t.nightlyPrice / 100)}</b> <span class="muted">${SEARCH_T.roomW}</span><span class="total">${free}</span></div>`;
       a.dataset.price = t.nightlyPrice;
+      a.dataset.score = closeness(q, t, t.nightlyPrice);
       if (t.location) mapItems.push({ id: t.id, ...t.location, label: `${S.esc(t.name)} · ${S.esc(t.establishmentName)}`, href: a.getAttribute('href'), price: eur0(t.nightlyPrice / 100), amount: t.nightlyPrice });
       cards.appendChild(a);
     });
     showMap(mapItems, next => search(q, next));
-    // Homes and rooms in one list, by the price of a night.
-    [...cards.children].sort((x, y) => x.dataset.price - y.dataset.price).forEach(c => cards.appendChild(c));
-    // The examples after the real results, or alone when there are none.
-    exampleCards.forEach(c => cards.appendChild(c));
+    if (sorted) {
+      // Searched everywhere: from the closest to the request to the furthest, the real homes first, then the examples.
+      const closest = (x, y) => y.dataset.score - x.dataset.score;
+      [...cards.children].sort(closest).forEach(c => cards.appendChild(c));
+      exampleCards.sort(closest).forEach(c => cards.appendChild(c));
+    } else {
+      // Homes and rooms in one list, by the price of a night.
+      [...cards.children].sort((x, y) => x.dataset.price - y.dataset.price).forEach(c => cards.appendChild(c));
+      // The examples after the real results, or alone when there are none.
+      exampleCards.forEach(c => cards.appendChild(c));
+    }
     if (!count) return;
-    const best = list.slice().sort((a, b) => ((b.rating && b.rating.overall) || 0) - ((a.rating && a.rating.overall) || 0))[0];
+    const best = sorted
+      ? list.slice().sort((a, b) => closeness(q, b, b.nightlyPrice) - closeness(q, a, a.nightlyPrice))[0]
+      : list.slice().sort((a, b) => ((b.rating && b.rating.overall) || 0) - ((a.rating && a.rating.overall) || 0))[0];
     const bt = totals[list.indexOf(best)];
-    body.innerHTML = `<p>${fill(SEARCH_T.foundBody, { n: count, s: count > 1 ? 's' : '', verb: count > 1 ? SEARCH_T.freeN : SEARCH_T.free1, where, span, guests: q.guests, gs: q.guests > 1 ? 's' : '', budget })}</p>` +
-      (bt ? `<p>${fill(SEARCH_T.best, { title: S.esc(best.title), city: S.esc(best.city), rating: best.rating && best.rating.count ? '★ ' + best.rating.overall.toLocaleString(SEARCH_T.locale, { maximumFractionDigits: 1 }) : '', total: eur(bt.total / 100), nights: nightsLabel(bt.nights) })}</p>` : '');
+    const asked = q.city ? fill(SEARCH_T.askedIn, { city: q.city }) : SEARCH_T.askedAny;
+    body.innerHTML = `<p>${fill(sorted ? SEARCH_T.sortedBody : SEARCH_T.foundBody, { asked, n: count, s: count > 1 ? 's' : '', verb: count > 1 ? SEARCH_T.freeN : SEARCH_T.free1, where, span, guests: q.guests, gs: q.guests > 1 ? 's' : '', budget })}</p>` +
+      (bt ? `<p>${fill(sorted ? SEARCH_T.closest : SEARCH_T.best, { title: S.esc(best.title), city: S.esc(best.city), rating: best.rating && best.rating.count ? ', ★ ' + best.rating.overall.toLocaleString(SEARCH_T.locale, { maximumFractionDigits: 1 }) : '', total: eur(bt.total / 100), nights: nightsLabel(bt.nights) })}</p>` : '');
   }
   // The category chips filter the examples only; with an API the request is the way in.
   if (withApi) {
