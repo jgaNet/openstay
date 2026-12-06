@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Votre accord — OpenStay</title>
+    <meta name="description" content="Approuver une opération demandée par votre assistant sur OpenStay." />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="canonical" href="https://openstay.exostic.com/approvals/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/approvals/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/approvals/" />
+    <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/approvals/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../home.css" />
+    <link rel="stylesheet" href="../account.css" />
+  </head>
+  <body data-page="bookings">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Principal">
+          <a href="../">Accueil</a>
+          <a href="../account/" data-keep>Mon compte</a>
+          <a href="../en/approvals/" lang="en" hreflang="en" id="other-lang">English</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button">Se déconnecter</button>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="account-col">
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <div id="approval"></div>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "fr-FR", "prelaunch": "OpenStay est en pré-lancement : les réservations ouvriront avec les premières annonces.", "loading": "Chargement…", "working": "Un instant…", "network": "Impossible de joindre OpenStay. Vérifiez votre connexion et réessayez.", "badShape": "La demande est mal formée.", "stillPending": "Toujours en cours ; actualisez dans un instant.", "kicker": "Votre accord est demandé", "askedBy": "Demandé par {client}, qui agit pour vous", "askedByYou": "Demandé depuis votre compte", "anAssistant": "un assistant", "askedAt": "le {when}", "validUntil": "Cette demande vaut jusqu'au {when}.", "total": "Total", "guests": "{n} voyageur(s)", "perNight": "{price} la nuit", "cancellation": "Annulation :", "aStay": "Un séjour", "seeListing": "Voir l'annonce telle que les voyageurs la verront", "seeBooking": "Voir la réservation", "about": "Opération sur {id}.", "explain": "En approuvant, vous laissez votre assistant faire exactement cette opération, telle qu'elle est affichée. Si quelque chose change avant (le prix, les dates, l'annonce), elle sera refusée et une nouvelle demande vous sera faite.", "grant": "J'approuve", "notGranting": "Si vous n'êtes pas d'accord, ne faites rien : la demande expire seule et rien n'est fait.", "granted": "C'est approuvé.", "backToAssistant": "Retournez à votre assistant : il peut maintenant continuer.", "used": "Cette demande a déjà servi : l'opération est faite.", "expired": "Cette demande a expiré. Demandez à votre assistant d'en faire une nouvelle.", "notYours": "Cette demande n'existe pas, ou elle n'est pas pour le compte avec lequel vous êtes connecté. Vérifiez le compte, ou demandez à votre assistant un nouveau lien.", "noId": "Le lien est incomplet : demandez à votre assistant de vous le redonner.", "operations": {"BookStay": "Réserver ce séjour", "PublishListing": "Publier l'annonce", "ArchiveListing": "Archiver l'annonce", "CancelBooking": "Annuler la réservation", "ChangeBookingDates": "Changer les dates de la réservation", "PayBooking": "Payer la réservation", "AcceptBookingRequest": "Accepter la demande de réservation", "DeclarePaidDirectly": "Déclarer le paiement reçu directement", "ConfirmTransfer": "Confirmer le virement reçu", "RefundBooking": "Rembourser le voyageur", "ApplyBankDetailsProposal": "Enregistrer vos coordonnées bancaires", "VerifyListing": "Vérifier l'annonce", "RefuseListingVerification": "Refuser la vérification de l'annonce", "ReinstateListing": "Rétablir l'annonce", "DismissReport": "Classer le signalement", "UpholdReport": "Retenir le signalement"}, "errors": {"NotYourApproval": "Cette demande n'est pas pour votre compte.", "ApprovalExpired": "Cette demande a expiré. Demandez à votre assistant d'en faire une nouvelle.", "ApprovalAlreadyGranted": "Cette demande est déjà approuvée.", "ApprovalAlreadyUsed": "Cette demande a déjà servi.", "unknown": "Refusé ({name})."}, "kinds": {"BookStay": "quote", "PublishListing": "listing", "ArchiveListing": "listing", "VerifyListing": "listing", "RefuseListingVerification": "listing", "ReinstateListing": "listing", "AcceptBookingRequest": "booking", "CancelBooking": "booking", "ChangeBookingDates": "booking", "PayBooking": "booking", "RefundBooking": "booking", "DeclarePaidDirectly": "booking", "ConfirmTransfer": "booking"}, "policy": {"flexible": "Annulation flexible", "moderate": "Annulation modérée", "strict": "Annulation stricte"}};
+    </script>
+    <script src="../api.js"></script>
+    <script src="../approvals.js"></script>
+    <script>
+      // The other language's page of the same approval.
+      document.getElementById('other-lang').href += location.search + location.hash;
+    </script>
+  </body>
+</html>
