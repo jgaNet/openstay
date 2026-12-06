@@ -942,28 +942,57 @@ footer a {
   }
 }
 
-/* The request, sent to the person's assistant with OpenStay. */
+/* The request, sent to the person's assistant with OpenStay: one quiet line under the box, the help below it. */
 .ask-elsewhere {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
   margin-top: 12px;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   color: var(--muted);
 }
+.ask-elsewhere-label {
+  white-space: nowrap;
+}
 .assistant-link {
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 10px;
   border-radius: 999px;
-  padding: 7px 12px;
-  text-decoration: none;
+  border: 1px solid var(--line);
+  color: var(--ink);
   font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
 }
-.assistant-link:hover {
-  border-color: var(--muted);
+.assistant-link span {
+  font-weight: 400;
+  color: var(--muted);
 }
-.ask-elsewhere .link.small {
-  font-size: 0.85rem;
+.assistant-link:hover,
+.assistant-link:focus-visible {
+  border-color: var(--teal);
+}
+.ask-elsewhere-help {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 0.8rem;
+}
+.ask-elsewhere-help a {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ask-elsewhere-help a[hidden] {
+  display: none;
+}
+@media (min-width: 720px) {
+  .ask-elsewhere-help {
+    flex-basis: auto;
+    margin-left: 6px;
+  }
 }
