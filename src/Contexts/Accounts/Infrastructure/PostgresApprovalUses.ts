@@ -3,7 +3,7 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { PostgresUnitOfWork } from '@Architecture/Infrastructure/Postgres/PostgresUnitOfWork';
 
 import { Approval } from '@Contexts/Accounts/Domain/Approval/Approval';
-import { IApprovalUses } from '@Contexts/Accounts/Domain/Approval/Ports/IApprovalUses';
+import { ApprovalOutcome, IApprovalUses } from '@Contexts/Accounts/Domain/Approval/Ports/IApprovalUses';
 
 import { PostgresApprovals } from './PostgresApprovals';
 
@@ -11,10 +11,10 @@ import { PostgresApprovals } from './PostgresApprovals';
 const CONFLICT_ATTEMPTS = 3;
 
 /**
- * Uses and gives back an approval, each in a transaction of Accounts' own (ADR 100, after ADR 47): the operation's handler calls it
- * before its own transaction begins, since that one holds the write turn. The approval is read at its version and written at the
+ * Uses, gives back and settles an approval, each in a transaction of Accounts' own (ADR 100, ADR 119, after ADR 47): the
+ * operation's handler calls it before its own transaction begins and after it ended, since that one holds the write turn. The approval is read at its version and written at the
  * next one; a conflict is read again and decided again, and the last one is the refusal, so of two operations on one approval
- * only the first to write uses it. The event of a use is stored with the use and published after its commit.
+ * only the first to write uses it. The event of a use or of an outcome is stored with it and published after its commit.
  */
 export class PostgresApprovalUses implements IApprovalUses {
   private readonly approvals: PostgresApprovals;
@@ -31,6 +31,15 @@ export class PostgresApprovalUses implements IApprovalUses {
 
   giveBack(approvalId: string, accountId: string): Promise<IResult<undefined>> {
     return this.#inOwnTransaction(approvalId, approval => approval.giveBack({ by: new Id(accountId) }));
+  }
+
+  settle(approvalId: string, accountId: string, outcome: ApprovalOutcome, at: Date): Promise<IResult<undefined>> {
+    const by = new Id(accountId);
+    return this.#inOwnTransaction(approvalId, approval =>
+      outcome.status === 'executed'
+        ? approval.settleExecuted({ by, result: outcome.result, at })
+        : approval.settleFailed({ by, error: outcome.error, at }),
+    );
   }
 
   async #inOwnTransaction(

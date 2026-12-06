@@ -1,4 +1,4 @@
-import { CommandHandler, ExecutionContext, IOperation, OperationStatus } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation } from '@Architecture/Application';
 import { Clock } from '@SharedKernel/Application/Clock';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
@@ -7,6 +7,7 @@ import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/ILis
 import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
 import { callerOf } from '@Contexts/Listings/Application/ListingCallers';
 import { IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
+import { settleApproval } from '@Contexts/Listings/Application/SettleApproval';
 import { digestOfListing } from '@Contexts/Listings/Domain/Listing/ListingDigest';
 
 import { ArchiveListingCommandEvent } from './ArchiveListingCommandEvent';
@@ -38,7 +39,7 @@ export class ArchiveListingCommandHandler extends CommandHandler<ArchiveListingC
     if (used.isFailure()) return operation.failed(used.error);
 
     const archived = await super.handle(operation);
-    if (archived.status === OperationStatus.ERROR) await this.approvals.giveBack(payload.approvalId, accountId);
+    await settleApproval(this.approvals, payload.approvalId, accountId, archived, this.clock());
     return archived;
   }
 

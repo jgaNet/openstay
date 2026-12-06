@@ -777,3 +777,17 @@
 .listing-card .photos {
   scroll-margin-top: 80px;
 }
+
+/* An approval's page: the arguments the operation runs with. */
+.approval-args {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 12px 0;
+}
+.approval-args dt {
+  color: var(--muted);
+}
+.approval-args dd {
+  margin: 0;
+}

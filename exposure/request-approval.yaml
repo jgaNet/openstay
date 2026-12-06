@@ -3,15 +3,25 @@ context: Accounts
 mcp:
   name: request_approval
   description: >-
-    Asks the person for their approval of an engaging operation before it runs, and answers the approval's id, the
-    URL of OpenStay's page where they grant it, and when it expires. For a booking: operation is "BookStay", intentionId the
-    quote's id, digest the quote's digest and expiresAt its validUntil, copied from create_booking_quote. For a publication:
-    operation is "PublishListing", intentionId the listing's id and digest the listing's digest. For an administrator's
-    decision: operation is the decision's (VerifyListing, RefuseListingVerification, ReinstateListing, DismissReport,
-    UpholdReport), intentionId the listing's or the report's id, and digest the one the read answers. Hand the person the
-    URL and wait: nothing here grants, and no tool can — the person grants on OpenStay's page, signed in there. Then call
-    the operation with the approvalId. A thing that changed since is a mismatch, and needs a new approval. Asking
-    needs what the operation itself needs.
+    Asks the person for their approval of an engaging operation, and answers the approval's id, the URL of OpenStay's
+    page where they grant it, when it expires, and its status (pending). Granting runs the operation on OpenStay, with
+    the arguments given here: nothing else is called after. operation names it; intentionId and digest are the thing's
+    as its read answers them; expiresAt is when the approval lapses; arguments carries what the operation needs beside
+    the intention, by name. For a booking: operation "BookStay", intentionId the quote's id, digest the quote's digest
+    and expiresAt its validUntil, from create_booking_quote; arguments may carry an idempotencyKey. For a publication or
+    an archiving: "PublishListing" or "ArchiveListing", intentionId the listing's id and its digest; no arguments. For a
+    booking of the person's: "CancelBooking", "AcceptBookingRequest", "PayBooking", "DeclarePaidDirectly" or
+    "ConfirmTransfer", intentionId the booking's id and the digest its read answers; no arguments. For a change of dates:
+    "ChangeBookingDates", intentionId the booking's id, the digest preview_date_change answers, and arguments checkIn and
+    checkOut (YYYY-MM-DD) as previewed. For a refund: "RefundBooking", intentionId the booking's id, the digest
+    preview_refund answers, and arguments amount (in cents) and reason. For bank details: "ApplyBankDetailsProposal",
+    intentionId the proposal's id and its digest; no arguments. For an administrator's decision: "VerifyListing" or
+    "ReinstateListing" with arguments note, "RefuseListingVerification" with arguments reason, "DismissReport" or
+    "UpholdReport" with arguments note; intentionId the listing's or the report's id, and the digest the read answers.
+    Hand the person the URL, then call wait_for_approval: nothing here grants, and no tool can — the person grants or
+    refuses on OpenStay's page, signed in there. An argument the operation needs and the approval lacks fails it
+    (ApprovalArgumentsMissing); a thing that changed since is a mismatch, and needs a new approval. Asking needs what
+    the operation itself needs.
   read_only: false
   risk: L2
   approval: none

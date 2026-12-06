@@ -5,6 +5,7 @@ import { Module } from '@Architecture/Application';
 import { FastifyApprovalController } from '@Contexts/Accounts/Presentation/API/REST/Controllers/FastifyApprovalController';
 import {
   ApprovalParamsSchema,
+  GetApprovalResSchema,
   GetMyApprovalsResSchema,
   GrantApprovalResSchema,
   RequestApprovalBodySchema,
@@ -31,10 +32,28 @@ export const approvalRoutes = function (
     controller.getMyApprovals.bind(controller),
   );
 
+  fastify.get(
+    '/accounts/me/approvals/:id',
+    { schema: { tags: ['accounts'], params: ApprovalParamsSchema, response: GetApprovalResSchema } },
+    controller.getApproval.bind(controller),
+  );
+
   fastify.post(
     '/accounts/me/approvals/:id/grant',
     { schema: { tags: ['accounts'], params: ApprovalParamsSchema, response: GrantApprovalResSchema } },
     controller.grant.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/me/approvals/:id/refuse',
+    { schema: { tags: ['accounts'], params: ApprovalParamsSchema, response: GrantApprovalResSchema } },
+    controller.refuse.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/me/approvals/:id/retry',
+    { schema: { tags: ['accounts'], params: ApprovalParamsSchema, response: GrantApprovalResSchema } },
+    controller.retry.bind(controller),
   );
 
   done();

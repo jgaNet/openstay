@@ -135,6 +135,8 @@ import { PostgresListingCalendars } from '@Contexts/Booking/Infrastructure/Postg
 import { PostgresQuoteQueries } from '@Contexts/Booking/Infrastructure/PostgresQuoteQueries';
 import { PostgresQuotes } from '@Contexts/Booking/Infrastructure/PostgresQuotes';
 import { Clock } from '@SharedKernel/Application/Clock';
+import { ApprovalGrantedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/ApprovalGrantedIntegrationEventHandler';
+import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ApprovalIntegrationEvents';
 
 /**
  * The Booking context, wired to the database the application keeps its state in, to the terms of the listings it asks
@@ -401,6 +403,10 @@ export function bookingWiring(
       },
     ],
     integrationEvents: [
+      {
+        event: ApprovalGrantedIntegrationEvent,
+        handlers: [new ApprovalGrantedIntegrationEventHandler(approvals, clock)],
+      },
       {
         event: BookingPaidIntegrationEvent,
         handlers: [new BookingPaidIntegrationEventHandler(bookings, clock)],

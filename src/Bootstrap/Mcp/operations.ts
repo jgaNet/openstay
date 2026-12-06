@@ -1,4 +1,4 @@
-import { Result } from '@Architecture/Domain';
+import { NotFoundException, Result } from '@Architecture/Domain';
 import { awaitOperation, OperationStatus } from '@Architecture/Application';
 
 import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
@@ -70,6 +70,7 @@ import { moneyOperations } from './moneyOperations';
 import { travellerOperations } from './travellerOperations';
 import { hotelOperations } from './hotelOperations';
 import { moderationOperations } from './moderationOperations';
+import { approvalOperations } from './approvalOperations';
 
 /**
  * The transport's table (ADR 99): the operations an MCP tool may stand for, each with the module that answers it,
@@ -316,7 +317,10 @@ const coreOperations: Operation[] = [
       if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
       if (operation.status !== OperationStatus.SUCCESS || !operation.result?.isSuccess())
         return Result.fail(new PendingOperation(operation.id));
-      const { id } = operation.result.data as { id: string };
+      return this.answer!(input, operation.result.data, context, application);
+    },
+    async answer(_input, result, context, application) {
+      const { id } = result as { id: string };
       return application.getModule('Booking').getQuery(GetBookingQueryHandler).handle({ bookingId: id }, context);
     },
   },
@@ -336,6 +340,9 @@ const coreOperations: Operation[] = [
       const operation = await awaitOperation(context.eventBus.publish(this.command!(input), context));
       if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
       if (operation.status !== OperationStatus.SUCCESS) return Result.fail(new PendingOperation(operation.id));
+      return this.answer!(input, operation.result?.data, context, application);
+    },
+    async answer(input, _result, context, application) {
       return application
         .getModule('Booking')
         .getQuery(GetBookingQueryHandler)
@@ -358,6 +365,9 @@ const coreOperations: Operation[] = [
       const operation = await awaitOperation(context.eventBus.publish(this.command!(input), context));
       if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
       if (operation.status !== OperationStatus.SUCCESS) return Result.fail(new PendingOperation(operation.id));
+      return this.answer!(input, operation.result?.data, context, application);
+    },
+    async answer(input, _result, context, application) {
       return application
         .getModule('Listings')
         .getQuery(GetListingQueryHandler)
@@ -417,20 +427,34 @@ const coreOperations: Operation[] = [
       if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
       if (operation.status !== OperationStatus.SUCCESS || !operation.result?.isSuccess())
         return Result.fail(new PendingOperation(operation.id));
-      const { id } = operation.result.data as { id: string };
+      const answered = await this.answer!(input, operation.result.data, context, application);
+      return answered.isFailure() && answered.error instanceof NotFoundException
+        ? Result.fail(new PendingOperation(operation.id))
+        : answered;
+    },
+    async answer(input, result, context, application) {
+      const { id } = result as { id: string };
       const refunds = await application
         .getModule('Payments')
         .getQuery(GetBookingRefundsQueryHandler)
         .handle({ bookingId: String(input.bookingId) }, context);
       if (refunds.isFailure()) return refunds;
       const refund = (refunds.data as { id: string }[]).find(each => each.id === id);
-      return refund ? Result.ok(refund) : Result.fail(new PendingOperation(operation.id));
+      return refund
+        ? Result.ok(refund)
+        : Result.fail(new NotFoundException('Payments', 'The refund is not read yet', { id }));
     },
   },
 ];
 
 /** An approval's command payload, as the route's body schema describes it. */
-type RequestApprovalPayload = { operation: string; intentionId: string; digest: string; expiresAt: string };
+type RequestApprovalPayload = {
+  operation: string;
+  intentionId: string;
+  digest: string;
+  expiresAt: string;
+  arguments?: Record<string, unknown>;
+};
 
 /** The quote's command payload, as the route's body schema describes it (checked by the tool's input schema before it is built). */
 type QuoteStayPayload = {
@@ -442,8 +466,8 @@ type QuoteStayPayload = {
   code?: string;
 };
 
-/** The whole table: the operations of phases 1 to 3, the host's journey (listings and prices; calendar, bookings, messages; money, reviews, account), the traveller's, and the
- * administrators' decisions (ADR 117). */
+/** The whole table: the operations of phases 1 to 3, the host's journey (listings and prices; calendar, bookings, messages; money, reviews, account), the traveller's, the
+ * administrators' decisions (ADR 117), and the reads of an approval (ADR 119). */
 export const operations: Operation[] = [
   ...coreOperations,
   ...listingOperations,
@@ -452,4 +476,5 @@ export const operations: Operation[] = [
   ...travellerOperations,
   ...hotelOperations,
   ...moderationOperations,
+  ...approvalOperations,
 ];

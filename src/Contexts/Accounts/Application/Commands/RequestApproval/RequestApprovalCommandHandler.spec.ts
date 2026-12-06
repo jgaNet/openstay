@@ -8,6 +8,12 @@ import { Approval } from '@Contexts/Accounts/Domain/Approval/Approval';
 import { IApprovals } from '@Contexts/Accounts/Application/Ports/IApprovals';
 import { GrantApprovalCommandEvent } from '@Contexts/Accounts/Application/Commands/GrantApproval/GrantApprovalCommandEvent';
 import { GrantApprovalCommandHandler } from '@Contexts/Accounts/Application/Commands/GrantApproval/GrantApprovalCommandHandler';
+import { RefuseApprovalCommandEvent } from '@Contexts/Accounts/Application/Commands/RefuseApproval/RefuseApprovalCommandEvent';
+import { RefuseApprovalCommandHandler } from '@Contexts/Accounts/Application/Commands/RefuseApproval/RefuseApprovalCommandHandler';
+import { RetryApprovalCommandEvent } from '@Contexts/Accounts/Application/Commands/RetryApproval/RetryApprovalCommandEvent';
+import { RetryApprovalCommandHandler } from '@Contexts/Accounts/Application/Commands/RetryApproval/RetryApprovalCommandHandler';
+import { GetApprovalQueryHandler } from '@Contexts/Accounts/Application/Queries/GetApproval/GetApprovalQueryHandler';
+import { ApprovalView } from '@Contexts/Accounts/Domain/Approval/ApprovalReadModels';
 
 import { RequestApprovalCommandEvent } from './RequestApprovalCommandEvent';
 import { RequestApprovalCommandHandler, RequestedApproval } from './RequestApprovalCommandHandler';
@@ -55,9 +61,11 @@ describe('RequestApprovalCommandHandler and GrantApprovalCommandHandler', () => 
       id: approvals.all[0]._id.value,
       approveUrl: page(approvals.all[0]._id.value),
       expiresAt: '2026-11-29T10:30:00.000Z',
+      status: 'pending',
     });
     expect(approvals.all[0].accountId.value).toBe(ana);
-    expect(approvals.all[0].status(at())).toBe('requested');
+    expect(approvals.all[0].status(at())).toBe('pending');
+    expect(approvals.all[0].arguments).toEqual({});
   });
 
   it('refuses an anonymous caller, an expiry that is not a time, and an intention expired already', async () => {
@@ -87,5 +95,80 @@ describe('RequestApprovalCommandHandler and GrantApprovalCommandHandler', () => 
     expect(twice.isFailure() && twice.error.type).toBe('ApprovalAlreadyGranted');
     const unknown = await grant.execute(GrantApprovalCommandEvent.set({ approvalId: 'nope' }), as(ana));
     expect(unknown.isFailure() && unknown.error.type).toBe('NotFound');
+  });
+
+  it('stores the arguments it is asked with (ADR 119)', async () => {
+    const approvals = approvalsInMemory();
+    const asked = RequestApprovalCommandEvent.set({
+      operation: 'RefundBooking',
+      intentionId: 'booking-1',
+      digest: 'abc',
+      expiresAt: '2026-11-29T10:30:00Z',
+      arguments: { amount: 1500, reason: 'A night lost' },
+    });
+    expect(
+      (
+        await new RequestApprovalCommandHandler(approvals, at, page).execute(asked, as(Id.generate().value))
+      ).isSuccess(),
+    ).toBe(true);
+    expect(approvals.all[0].arguments).toEqual({ amount: 1500, reason: 'A night lost' });
+  });
+
+  it('is refused by its account while pending, for good, and retried only once failed or granted (ADR 119)', async () => {
+    const ana = Id.generate().value;
+    const approvals = approvalsInMemory();
+    const request = new RequestApprovalCommandHandler(approvals, at, page);
+    const refuse = new RefuseApprovalCommandHandler(approvals, at);
+    const retry = new RetryApprovalCommandHandler(approvals, at);
+    const grant = new GrantApprovalCommandHandler(approvals, at);
+
+    const { id } = (await request.execute(ask(), as(ana))).data as RequestedApproval;
+    const stranger = await refuse.execute(RefuseApprovalCommandEvent.set({ approvalId: id }), as(Id.generate().value));
+    expect(stranger.isFailure() && stranger.error.type).toBe('NotYourApproval');
+    const early = await retry.execute(RetryApprovalCommandEvent.set({ approvalId: id }), as(ana));
+    expect(early.isFailure() && early.error.type).toBe('ApprovalNotGranted');
+
+    expect((await refuse.execute(RefuseApprovalCommandEvent.set({ approvalId: id }), as(ana))).isSuccess()).toBe(true);
+    expect(approvals.all[0].status(at())).toBe('refused');
+    const granted = await grant.execute(GrantApprovalCommandEvent.set({ approvalId: id }), as(ana));
+    expect(granted.isFailure() && granted.error.type).toBe('ApprovalRefused');
+    const unknown = await refuse.execute(RefuseApprovalCommandEvent.set({ approvalId: 'nope' }), as(ana));
+    expect(unknown.isFailure() && unknown.error.type).toBe('NotFound');
+
+    const second = (await request.execute(ask(), as(ana))).data as RequestedApproval;
+    await grant.execute(GrantApprovalCommandEvent.set({ approvalId: second.id }), as(ana));
+    const approval = approvals.all[1];
+    approval.use({ by: new Id(ana), operation: 'BookStay', digest: 'abc', at: at() });
+    approval.settleFailed({ by: new Id(ana), error: { name: 'NightsAlreadyTaken', status: 422 }, at: at() });
+    expect(approval.status(at())).toBe('failed');
+    expect((await retry.execute(RetryApprovalCommandEvent.set({ approvalId: second.id }), as(ana))).isSuccess()).toBe(
+      true,
+    );
+    expect(approval.status(at())).toBe('granted');
+    const late = await refuse.execute(RefuseApprovalCommandEvent.set({ approvalId: second.id }), as(ana));
+    expect(late.isFailure() && late.error.type).toBe('ApprovalAlreadyGranted');
+  });
+
+  it('reads one approval of the caller’s; another account’s is not found', async () => {
+    const ana = Id.generate().value;
+    const views: Record<string, ApprovalView> = {};
+    const queries = {
+      async findViewsOf() {
+        return Object.values(views);
+      },
+      async findViewOf(approvalId: string, accountId: string) {
+        const view = views[approvalId];
+        return view && accountId === ana ? view : null;
+      },
+    };
+    views['a-1'] = { id: 'a-1', status: 'pending' } as ApprovalView;
+    const read = new GetApprovalQueryHandler(queries, at);
+
+    const mine = await read.execute({ approvalId: 'a-1' }, as(ana));
+    expect(mine.isSuccess() && mine.data.status).toBe('pending');
+    const theirs = await read.execute({ approvalId: 'a-1' }, as(Id.generate().value));
+    expect(theirs.isFailure() && theirs.error.type).toBe('NotFound');
+    const anonymous = await read.execute({ approvalId: 'a-1' }, as());
+    expect(anonymous.isFailure() && anonymous.error.type).toBe('NotAllowed');
   });
 });

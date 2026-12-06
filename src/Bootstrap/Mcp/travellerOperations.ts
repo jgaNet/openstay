@@ -216,12 +216,13 @@ export const travellerOperations: Operation[] = [
         approvalId: str(input.approvalId),
       }),
     async run(input, context, application) {
-      return publishThen(this.command!, input, context, () =>
-        application
-          .getModule('Booking')
-          .getQuery(GetBookingQueryHandler)
-          .handle({ bookingId: String(input.bookingId) }, context),
-      );
+      return publishThen(this.command!, input, context, result => this.answer!(input, result, context, application));
+    },
+    async answer(input, _result, context, application) {
+      return application
+        .getModule('Booking')
+        .getQuery(GetBookingQueryHandler)
+        .handle({ bookingId: String(input.bookingId) }, context);
     },
   },
   // Their favourites.
@@ -293,8 +294,11 @@ export const travellerOperations: Operation[] = [
     },
     command: input =>
       PayBookingCommandEvent.set({ bookingId: String(input.bookingId), approvalId: str(input.approvalId) }),
-    async run(input, context) {
-      return publishThen(this.command!, input, context, result => Promise.resolve(Result.ok(result)));
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, result => this.answer!(input, result, context, application));
+    },
+    async answer(_input, result) {
+      return Result.ok(result);
     },
   },
   query(

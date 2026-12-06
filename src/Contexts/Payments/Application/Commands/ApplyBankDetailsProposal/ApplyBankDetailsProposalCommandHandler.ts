@@ -1,9 +1,10 @@
-import { CommandHandler, ExecutionContext, IOperation, OperationStatus } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IApprovals } from '@Contexts/Payments/Application/Ports/IApprovals';
+import { settleApproval } from '@Contexts/Payments/Application/SettleApproval';
 import { IHosts } from '@Contexts/Payments/Application/Ports/IHosts';
 import { BankDetails } from '@Contexts/Payments/Domain/BankDetails/BankDetails';
 import { digestOfBankDetailsProposal } from '@Contexts/Payments/Domain/BankDetails/BankDetailsProposalDigest';
@@ -61,7 +62,7 @@ export class ApplyBankDetailsProposalCommandHandler extends CommandHandler<Apply
     if (used.isFailure()) return operation.failed(used.error);
 
     const applied = await super.handle(operation);
-    if (applied.status === OperationStatus.ERROR) await this.approvals.giveBack(payload.approvalId, accountId);
+    await settleApproval(this.approvals, payload.approvalId, accountId, applied, this.clock());
     return applied;
   }
 

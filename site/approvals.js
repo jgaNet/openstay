@@ -2,8 +2,8 @@
 // a publication, a payment, a cancellation...), and the person grants it here, signed in, on OpenStay's own page — never in
 // the assistant. The page reads the approval among the account's (GET /accounts/me/approvals), shows what it is about (the
 // quote, the listing or the booking it names, read as the person reads them), and grants it
-// (POST /accounts/me/approvals/{id}/grant). The assistant then runs the operation with the approval; a thing that changed
-// since is refused there, and asks for a new approval.
+// (POST /accounts/me/approvals/{id}/grant), which runs the operation at once (ADR 119): the page follows it to its outcome,
+// offers to try again after a rule refused it, and lets the person say no instead (POST .../refuse).
 (() => {
   const T = window.OPENSTAY_UI;
   const S = window.OpenStay;
@@ -29,47 +29,145 @@
   document.querySelectorAll('a[data-keep]').forEach(a => a.setAttribute('href', a.getAttribute('href') + S.keep));
   load();
 
-  async function load() {
-    box.innerHTML = `<p class="muted">${T.loading}</p>`;
+  // The approval as its account reads it, among its own.
+  async function read() {
     const r = await S.call('/accounts/me/approvals', { auth });
     if (r.status === 401) {
       S.token.clear();
-      return void (location.href = '../login/' + (S.keep ? S.keep + '&' : '?') + 'next=' + encodeURIComponent(here()));
+      location.href = '../login/' + (S.keep ? S.keep + '&' : '?') + 'next=' + encodeURIComponent(here());
+      return null;
     }
-    if (r.status !== 200 || !Array.isArray(r.data))
-      return void (box.innerHTML = `<p class="alert error">${T.network}</p>`);
-    const a = r.data.find(x => x.id === id);
-    if (!a) return void (box.innerHTML = `<p class="alert error">${T.notYours}</p>`);
-    const expired = a.status === 'expired' || (a.status === 'requested' && new Date(a.expiresAt) < new Date());
+    if (r.status !== 200 || !Array.isArray(r.data)) return { network: true };
+    return r.data.find(x => x.id === id) || { missing: true };
+  }
+  // Statuses as the API answers them (ADR 119), and the earlier words of ADR 100 read the same way.
+  const statusOf = a => ({ requested: 'pending', used: 'executed' })[a.status] || a.status;
+
+  async function load() {
+    box.innerHTML = `<p class="muted">${T.loading}</p>`;
+    const a = await read();
+    if (!a) return;
+    if (a.network) return void (box.innerHTML = `<p class="alert error">${T.network}</p>`);
+    if (a.missing) return void (box.innerHTML = `<p class="alert error">${T.notYours}</p>`);
     const what = T.operations[a.operation] || a.operation;
     const who = a.client ? T.askedBy.replace('{client}', esc(a.client.name || T.anAssistant)) : T.askedByYou;
     box.innerHTML = `<p class="kicker">${T.kicker}</p>
       <h1>${esc(what)}</h1>
       <p class="muted">${who} · ${T.askedAt.replace('{when}', when(a.requestedAt))}</p>
       <section class="auth-card" id="intention"><p class="muted">${T.loading}</p></section>
+      ${argumentsOf(a)}
       ${T.effects[a.operation] ? `<p class="alert ${T.final.includes(a.operation) ? 'error' : 'notice'} effect">${T.effects[a.operation]}</p>` : ''}
       <div id="decision"></div>`;
     intention(a);
+    decide(a);
+  }
+
+  // The arguments the operation will run with, as the approval carries them (ADR 119).
+  function argumentsOf(a) {
+    const args = a.arguments && typeof a.arguments === 'object' ? Object.entries(a.arguments) : [];
+    if (!args.length) return '';
+    const value = (k, v) =>
+      /amount|price|fee/i.test(k) && typeof v === 'number'
+        ? money(v, (a.arguments && a.arguments.currency) || 'EUR')
+        : /^check(In|Out)$|date$/i.test(k) && typeof v === 'string' && /^\d{4}-\d\d-\d\d/.test(v)
+          ? day(v.slice(0, 10))
+          : esc(typeof v === 'object' ? JSON.stringify(v) : String(v));
+    return `<dl class="approval-args">${args
+      .filter(([k]) => k !== 'currency')
+      .map(([k, v]) => `<dt>${esc(T.argNames[k] || k)}</dt><dd>${value(k, v)}</dd>`)
+      .join('')}</dl>`;
+  }
+
+  // Where the approval stands, and what the person may do: approve or say no; follow the operation once approved; see its
+  // outcome; try again after a rule refused it.
+  function decide(a) {
     const decision = document.getElementById('decision');
-    if (a.status === 'used') return void (decision.innerHTML = `<p class="alert ok">${T.used}</p>`);
-    if (a.status === 'granted')
-      return void (decision.innerHTML = `<p class="alert ok">${T.granted}</p><p class="muted">${T.backToAssistant}</p>`);
+    const status = statusOf(a);
+    const expired = status === 'expired' || (status === 'pending' && new Date(a.expiresAt) < new Date());
     if (expired) return void (decision.innerHTML = `<p class="alert error">${T.expired}</p>`);
+    if (status === 'refused') return void (decision.innerHTML = `<p class="alert notice">${T.refusedDone}</p>`);
+    if (status === 'executed') return void (decision.innerHTML = done(a));
+    if (status === 'granted') {
+      decision.innerHTML = `<p class="alert notice">${T.running}</p>`;
+      return void follow(decision);
+    }
+    if (status === 'failed') {
+      const name = a.error && a.error.name;
+      const reason = `<p class="alert error">${T.failed} ${esc(name ? T.errors[name] || name : '')}</p>`;
+      // What was approved changed, or the request lacks what the operation needs: only a new request can help.
+      if (T.final_refusals.includes(name))
+        return void (decision.innerHTML = reason + `<p class="muted">${T.askAgain}</p>`);
+      decision.innerHTML = `${reason}
+        <p class="muted">${T.failedHow}</p>
+        <div class="actions"><button class="pill-btn primary" id="retry" type="button">${T.retry}</button></div>`;
+      document.getElementById('retry').addEventListener('click', e =>
+        busy(e.currentTarget, async () => {
+          hide();
+          const sent = await command('/accounts/me/approvals/' + encodeURIComponent(a.id) + '/retry', {
+            body: undefined,
+            auth,
+          });
+          if (!sent) return;
+          decision.innerHTML = `<p class="alert notice">${T.running}</p>`;
+          follow(decision);
+        }),
+      );
+      return;
+    }
     decision.innerHTML = `<p class="muted">${T.validUntil.replace('{when}', when(a.expiresAt))}</p>
       <p>${T.explain}</p>
-      <div class="actions"><button class="pill-btn primary" id="grant" type="button">${T.grant}</button></div>
+      <div class="actions"><button class="pill-btn primary" id="grant" type="button">${T.grant}</button><button class="pill-btn" id="refuse" type="button">${T.refuse}</button></div>
       <p class="muted small">${T.notGranting}</p>`;
     document.getElementById('grant').addEventListener('click', e =>
       busy(e.currentTarget, async () => {
         hide();
-        const done = await command('/accounts/me/approvals/' + encodeURIComponent(a.id) + '/grant', {
+        const sent = await command('/accounts/me/approvals/' + encodeURIComponent(a.id) + '/grant', {
           body: undefined,
           auth,
         });
-        if (!done) return;
-        decision.innerHTML = `<p class="alert ok">${T.granted}</p><p class="muted">${T.backToAssistant}</p>`;
+        if (!sent) return;
+        decision.innerHTML = `<p class="alert notice">${T.running}</p>`;
+        follow(decision);
       }),
     );
+    document.getElementById('refuse').addEventListener('click', e =>
+      busy(e.currentTarget, async () => {
+        hide();
+        const sent = await command('/accounts/me/approvals/' + encodeURIComponent(a.id) + '/refuse', {
+          body: undefined,
+          auth,
+        });
+        if (!sent) return;
+        decision.innerHTML = `<p class="alert notice">${T.refusedDone}</p>`;
+      }),
+    );
+  }
+
+  // Once approved, the operation runs at once (ADR 119): the page reads the approval until it is settled.
+  async function follow(decision) {
+    for (let i = 0; i < 40; i++) {
+      await new Promise(r => setTimeout(r, i < 5 ? 500 : 1500));
+      const a = await read();
+      if (!a || a.network || a.missing) continue;
+      const status = statusOf(a);
+      if (status !== 'granted' && status !== 'pending') return decide(a);
+    }
+    decision.innerHTML = `<p class="alert notice">${T.stillRunning}</p>`;
+  }
+
+  // The outcome, in the person's words; a payment's is the provider's page, where the person pays.
+  function done(a) {
+    const r = a.result || {};
+    if (a.operation === 'PayBooking' && (r.actionUrl || r.payUrl)) {
+      const url = r.actionUrl || r.payUrl;
+      setTimeout(() => (location.href = url), 1500);
+      return `<p class="alert ok">${T.toProvider}</p><div class="actions"><a class="pill-btn primary" href="${esc(url)}">${T.payAtProvider}</a></div>`;
+    }
+    const where =
+      a.operation === 'BookStay' && r.id
+        ? `<div class="actions"><a class="pill-btn primary" href="../bookings/${S.keep}#${encodeURIComponent(r.id)}">${T.seeBooking}</a></div>`
+        : '';
+    return `<p class="alert ok">${T.dones[a.operation] || T.doneGeneric}</p>${where}<p class="muted">${T.backToAssistant}</p>`;
   }
 
   // What the approval is about, read as the person reads it: the quote of a booking, the listing of a publication or a

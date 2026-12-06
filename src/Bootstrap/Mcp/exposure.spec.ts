@@ -59,6 +59,7 @@ describe('the exposure fragments', () => {
       'favourite_listing',
       'get_accommodation_details',
       'get_accommodation_reviews',
+      'get_approval',
       'get_arrival_instructions',
       'get_bank_details',
       'get_bank_details_proposal',
@@ -168,6 +169,7 @@ describe('the exposure fragments', () => {
       'unfavourite_listing',
       'uphold_report',
       'verify_listing',
+      'wait_for_approval',
     ]);
     for (const name of ['add_listing_photo', 'reorder_listing_photos', 'remove_listing_photo']) {
       expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
@@ -284,6 +286,18 @@ describe('the exposure fragments', () => {
       security: { caller: 'signed-in', scopes: ['booking:write'] },
     });
     expect(validateExposures([read], operations)).toEqual([expect.stringMatching(/L1\) needs a :read scope/)]);
+    // A personal read of the person's own approvals needs no scope beyond being signed in (ADR 119); a write always names one.
+    const own = parsed({
+      operation: 'GetApproval',
+      context: 'Accounts',
+      mcp: { name: 'get_approval', description: 'd', read_only: true, risk: 'L1', approval: 'none' },
+      security: { caller: 'signed-in', scopes: [] },
+    });
+    expect(validateExposures([own], operations)).toEqual([]);
+    expect(validateExposures([quote('L2', [])], operations)).toEqual([
+      expect.stringMatching(/names the scope an agent needs/),
+      expect.stringMatching(/needs a :write scope/),
+    ]);
   });
 
   it('hold the profile to one personal read of the account under profile:read (ADR 113)', () => {

@@ -169,3 +169,75 @@ describe('Accounts → Moderation', () => {
     );
   });
 });
+
+describe('Accounts → Moderation (Approvals: a decision runs when the administrator grants it)', () => {
+  it('dismisses the report the approval names, with its note, when the administrator grants the approval the request answered', async () => {
+    const admin = await account(ADMIN, ['traveller']);
+    const host = await account('lr-approval-host@example.com', ['host']);
+    const traveller = await account('lr-approval-traveller@example.com', ['traveller']);
+    const published = await listing(host.token, true);
+    const made = await request('POST', `/listings/${published}/report`, { reason: 'scam' }, traveller.token);
+    const { id: reportId } = (await made.json()) as { id: string };
+    const report = (await (await request('GET', `/admin/reports/${reportId}`, undefined, admin.token)).json()) as {
+      status: string;
+      digest: string;
+    };
+    expect(report.status).toBe('open');
+
+    // Asked in Accounts, with the note the decision runs with; the id the request answered is the one granted and read.
+    const ask = async (operation: string, args: Record<string, unknown>) => {
+      const asked = await request(
+        'POST',
+        '/accounts/me/approvals',
+        {
+          operation,
+          intentionId: reportId,
+          digest: report.digest,
+          expiresAt: new Date(Date.now() + 1800_000).toISOString(),
+          arguments: args,
+        },
+        admin.token,
+      );
+      expect(asked.status).toBe(201);
+      return ((await asked.json()) as { id: string }).id;
+    };
+    const approvalOf = async (id: string) =>
+      (await (await request('GET', `/accounts/me/approvals/${id}`, undefined, admin.token)).json()) as {
+        status: string;
+        result: unknown;
+        error: { name: string; status: number } | null;
+      };
+
+    // An upholding that does not carry its note runs nothing: granted, it fails by that name, and the report stays open.
+    const bare = await ask('UpholdReport', {});
+    expect((await command('POST', `/accounts/me/approvals/${bare}/grant`, undefined, admin.token)).status).toBe(
+      'SUCCESS',
+    );
+    expect(await approvalOf(bare)).toMatchObject({
+      status: 'failed',
+      error: { name: 'ApprovalArgumentsMissing', status: 422 },
+    });
+    expect(
+      (
+        (await (await request('GET', `/admin/reports/${reportId}`, undefined, admin.token)).json()) as {
+          status: string;
+        }
+      ).status,
+    ).toBe('open');
+
+    // The dismissal, granted: Moderation decides it at once, as the administrator, and the approval reads executed.
+    const approvalId = await ask('DismissReport', { note: 'Nothing wrong found' });
+    expect((await command('POST', `/accounts/me/approvals/${approvalId}/grant`, undefined, admin.token)).status).toBe(
+      'SUCCESS',
+    );
+    expect(await (await request('GET', `/admin/reports/${reportId}`, undefined, admin.token)).json()).toMatchObject({
+      id: reportId,
+      status: 'dismissed',
+    });
+    expect(await approvalOf(approvalId)).toMatchObject({
+      status: 'executed',
+      result: { id: reportId, status: 'dismissed' },
+      error: null,
+    });
+  });
+});

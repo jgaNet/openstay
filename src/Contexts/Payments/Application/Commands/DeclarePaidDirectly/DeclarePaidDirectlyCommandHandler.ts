@@ -1,4 +1,4 @@
-import { CommandHandler, ExecutionContext, IOperation, OperationStatus } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation } from '@Architecture/Application';
 import { IResult, NotAllowedException, Result } from '@Architecture/Domain';
 import { Clock } from '@SharedKernel/Application/Clock';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
@@ -8,6 +8,7 @@ import { IListingActors } from '@Contexts/Payments/Application/Ports/IListingAct
 import { PaymentNotDue } from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 import { IApprovals } from '@Contexts/Payments/Application/Ports/IApprovals';
+import { settleApproval } from '@Contexts/Payments/Application/SettleApproval';
 import { digestOfPayment } from '@Contexts/Payments/Domain/Payment/PaymentDigest';
 
 import { DeclarePaidDirectlyCommandEvent } from './DeclarePaidDirectlyCommandEvent';
@@ -55,7 +56,7 @@ export class DeclarePaidDirectlyCommandHandler extends CommandHandler<DeclarePai
     if (used.isFailure()) return operation.failed(used.error);
 
     const decided = await super.handle(operation);
-    if (decided.status === OperationStatus.ERROR) await this.approvals.giveBack(payload.approvalId, accountId);
+    await settleApproval(this.approvals, payload.approvalId, accountId, decided, this.clock());
     return decided;
   }
 

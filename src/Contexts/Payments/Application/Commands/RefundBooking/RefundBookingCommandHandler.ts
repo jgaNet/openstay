@@ -1,4 +1,4 @@
-import { CommandHandler, ExecutionContext, IOperation, OperationStatus } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation } from '@Architecture/Application';
 import { Clock } from '@SharedKernel/Application/Clock';
 import { IResult, NotAllowedException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
@@ -7,6 +7,7 @@ import { IListingActors } from '@Contexts/Payments/Application/Ports/IListingAct
 import { PaymentNotPaid } from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 import { IApprovals } from '@Contexts/Payments/Application/Ports/IApprovals';
+import { settleApproval } from '@Contexts/Payments/Application/SettleApproval';
 import { digestOfRefund } from '@Contexts/Payments/Domain/Payment/RefundDigest';
 
 import { RefundBookingCommandEvent } from './RefundBookingCommandEvent';
@@ -51,7 +52,7 @@ export class RefundBookingCommandHandler extends CommandHandler<RefundBookingCom
     if (used.isFailure()) return operation.failed(used.error);
 
     const refunded = await super.handle(operation);
-    if (refunded.status === OperationStatus.ERROR) await this.approvals.giveBack(payload.approvalId, accountId);
+    await settleApproval(this.approvals, payload.approvalId, accountId, refunded, this.clock());
     return refunded;
   }
 

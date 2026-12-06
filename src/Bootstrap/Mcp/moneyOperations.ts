@@ -165,9 +165,10 @@ export const moneyOperations: Operation[] = [
     command: input =>
       DeclarePaidDirectlyCommandEvent.set({ bookingId: String(input.bookingId), approvalId: str(input.approvalId) }),
     async run(input, context, application) {
-      return publishThen(this.command!, input, context, () =>
-        readPayment(application, context, String(input.bookingId)),
-      );
+      return publishThen(this.command!, input, context, result => this.answer!(input, result, context, application));
+    },
+    async answer(input, _result, context, application) {
+      return readPayment(application, context, String(input.bookingId));
     },
   },
   {
@@ -182,9 +183,10 @@ export const moneyOperations: Operation[] = [
     command: input =>
       ConfirmTransferCommandEvent.set({ bookingId: String(input.bookingId), approvalId: str(input.approvalId) }),
     async run(input, context, application) {
-      return publishThen(this.command!, input, context, () =>
-        readPayment(application, context, String(input.bookingId)),
-      );
+      return publishThen(this.command!, input, context, result => this.answer!(input, result, context, application));
+    },
+    async answer(input, _result, context, application) {
+      return readPayment(application, context, String(input.bookingId));
     },
   },
   {
@@ -316,9 +318,10 @@ export const moneyOperations: Operation[] = [
         approvalId: str(input.approvalId),
       }),
     async run(input, context, application) {
-      return publishThen(this.command!, input, context, () =>
-        application.getModule('Payments').getQuery(GetBankDetailsQueryHandler).handle(undefined, context),
-      );
+      return publishThen(this.command!, input, context, result => this.answer!(input, result, context, application));
+    },
+    async answer(_input, _result, context, application) {
+      return application.getModule('Payments').getQuery(GetBankDetailsQueryHandler).handle(undefined, context);
     },
   },
   query(

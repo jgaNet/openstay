@@ -1,0 +1,18 @@
+operation: WaitForApproval
+context: Accounts
+mcp:
+  name: wait_for_approval
+  description: >-
+    Waits for the person to answer an approval and for its operation to run, then answers as get_approval does. Hand the
+    person the link from request_approval first, then call it with the approvalId and, optionally, timeoutSeconds (25 by
+    default, 55 at most). It answers as soon as the approval is executed, failed, refused or expired, or once the time
+    passed, still pending or granted: call it again then, a few times; past that, tell the person the operation will run
+    when they approve, and read get_approval later.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: []
+execution:
+  idempotent: true

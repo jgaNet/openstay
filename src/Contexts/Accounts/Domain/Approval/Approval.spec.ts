@@ -1,7 +1,15 @@
 import { Id } from '@Architecture/Domain';
 
 import { Approval } from './Approval';
-import { ApprovalGrantedEvent, ApprovalRequestedEvent, ApprovalUsedEvent } from './ApprovalEvents';
+import {
+  ApprovalExecutedEvent,
+  ApprovalFailedEvent,
+  ApprovalGrantedEvent,
+  ApprovalRefusedEvent,
+  ApprovalRequestedEvent,
+  ApprovalRetriedEvent,
+  ApprovalUsedEvent,
+} from './ApprovalEvents';
 
 const at = new Date('2026-11-29T10:00:00Z');
 const later = new Date('2026-11-29T10:10:00Z');
@@ -9,8 +17,8 @@ const expiresAt = new Date('2026-11-29T10:30:00Z');
 const afterExpiry = new Date('2026-11-29T10:31:00Z');
 const intention = { operation: 'BookStay', intentionId: 'quote-1', digest: 'abc123' };
 
-const requested = (accountId = Id.generate()) => {
-  const approval = Approval.request({ accountId, ...intention, expiresAt, at }).data!;
+const requested = (accountId = Id.generate(), args: Record<string, unknown> = {}) => {
+  const approval = Approval.request({ accountId, ...intention, arguments: args, expiresAt, at }).data!;
   approval.pullDomainEvents();
   return { approval, accountId };
 };
@@ -22,7 +30,7 @@ describe('Approval', () => {
 
     expect(asked.isSuccess()).toBe(true);
     const approval = asked.data!;
-    expect(approval.status(at)).toBe('requested');
+    expect(approval.status(at)).toBe('pending');
     expect(approval.pullDomainEvents()).toEqual([
       ApprovalRequestedEvent.set({
         approvalId: approval._id.value,
@@ -63,8 +71,10 @@ describe('Approval', () => {
       ApprovalGrantedEvent.set({
         approvalId: approval._id.value,
         accountId: accountId.value,
+        clientId: null,
         operation: 'BookStay',
         intentionId: 'quote-1',
+        arguments: {},
         at: later.toISOString(),
       }),
     ]);
@@ -97,7 +107,8 @@ describe('Approval', () => {
     expect(stranger.isFailure() && stranger.error.type).toBe('NotYourApproval');
 
     expect(use().isSuccess()).toBe(true);
-    expect(approval.status(later)).toBe('used');
+    expect(approval.status(later)).toBe('granted');
+    expect(approval.executing).toBe(true);
     expect(approval.pullDomainEvents()).toEqual([
       ApprovalUsedEvent.set({
         approvalId: approval._id.value,
@@ -134,6 +145,12 @@ describe('Approval', () => {
       expiresAt: expiresAt.toISOString(),
       grantedAt: later.toISOString(),
       usedAt: null,
+      executedAt: null,
+      failedAt: null,
+      refusedAt: null,
+      arguments: { amount: 1500, reason: 'A night lost' },
+      result: null,
+      error: null,
       version: 2,
     };
     const stored = Approval.fromSnapshot(snapshot);
@@ -142,5 +159,161 @@ describe('Approval', () => {
     expect(stored.status(later)).toBe('granted');
 
     expect(() => Approval.fromSnapshot({ ...snapshot, expiresAt: 'soon' })).toThrow(/expiresAt/);
+  });
+
+  it('keeps the arguments it was asked with, and announces them with the client when granted (ADR 119)', () => {
+    const accountId = Id.generate();
+    const approval = Approval.request({
+      accountId,
+      ...intention,
+      operation: 'RefundBooking',
+      arguments: { amount: 1500, reason: 'A night lost' },
+      client: { id: 'assistant-1', name: 'Claude' },
+      expiresAt,
+      at,
+    }).data!;
+    approval.pullDomainEvents();
+    expect(approval.arguments).toEqual({ amount: 1500, reason: 'A night lost' });
+    expect(Approval.fromSnapshot(approval.toSnapshot()).arguments).toEqual({ amount: 1500, reason: 'A night lost' });
+
+    approval.grant({ by: accountId, at: later });
+    expect(approval.pullDomainEvents()[0]).toMatchObject({
+      payload: {
+        clientId: 'assistant-1',
+        operation: 'RefundBooking',
+        arguments: { amount: 1500, reason: 'A night lost' },
+      },
+    });
+  });
+
+  it('is refused by the person, for good, only while pending: nothing is granted, used or retried on it then', () => {
+    const { approval, accountId } = requested();
+
+    const stranger = approval.refuse({ by: Id.generate(), at: later });
+    expect(stranger.isFailure() && stranger.error.type).toBe('NotYourApproval');
+    expect(approval.refuse({ by: accountId, at: later }).isSuccess()).toBe(true);
+    expect(approval.status(later)).toBe('refused');
+    expect(approval.status(afterExpiry)).toBe('refused');
+    expect(approval.pullDomainEvents()).toEqual([
+      ApprovalRefusedEvent.set({
+        approvalId: approval._id.value,
+        accountId: accountId.value,
+        operation: 'BookStay',
+        intentionId: 'quote-1',
+        at: later.toISOString(),
+      }),
+    ]);
+
+    for (const tried of [
+      approval.refuse({ by: accountId, at: later }),
+      approval.grant({ by: accountId, at: later }),
+      approval.use({ by: accountId, operation: 'BookStay', digest: 'abc123', at: later }),
+      approval.use({ by: accountId, operation: 'BookStay', digest: 'another', at: later }),
+      approval.retry({ by: accountId, at: later }),
+    ])
+      expect(tried.isFailure() && tried.error.type).toBe('ApprovalRefused');
+
+    const granted = requested();
+    granted.approval.grant({ by: granted.accountId, at: later });
+    const tooLate = granted.approval.refuse({ by: granted.accountId, at: later });
+    expect(tooLate.isFailure() && tooLate.error.type).toBe('ApprovalAlreadyGranted');
+    const expired = requested();
+    const past = expired.approval.refuse({ by: expired.accountId, at: afterExpiry });
+    expect(past.isFailure() && past.error.type).toBe('ApprovalExpired');
+  });
+
+  it('is executed with the operation’s answer, once; an executed approval is used no more', () => {
+    const { approval, accountId } = requested();
+    const early = approval.settleExecuted({ by: accountId, result: { id: 'booking-1' }, at: later });
+    expect(early.isFailure() && early.error.type).toBe('ApprovalNotGranted');
+
+    approval.grant({ by: accountId, at: later });
+    approval.use({ by: accountId, operation: 'BookStay', digest: 'abc123', at: later });
+    approval.pullDomainEvents();
+    expect(approval.settleExecuted({ by: accountId, result: { id: 'booking-1' }, at: later }).isSuccess()).toBe(true);
+    expect(approval.status(later)).toBe('executed');
+    expect(approval.status(afterExpiry)).toBe('executed');
+    expect(approval.executing).toBe(false);
+    expect(approval.toSnapshot()).toMatchObject({ executedAt: later.toISOString(), result: { id: 'booking-1' } });
+    expect(approval.pullDomainEvents()).toEqual([
+      ApprovalExecutedEvent.set({
+        approvalId: approval._id.value,
+        accountId: accountId.value,
+        operation: 'BookStay',
+        intentionId: 'quote-1',
+        result: JSON.stringify({ id: 'booking-1' }),
+        at: later.toISOString(),
+      }),
+    ]);
+
+    const twice = approval.settleExecuted({ by: accountId, result: null, at: later });
+    expect(twice.isFailure() && twice.error.type).toBe('ApprovalAlreadyUsed');
+    const failedAfter = approval.settleFailed({
+      by: accountId,
+      error: { name: 'NightsAlreadyTaken', status: 422 },
+      at,
+    });
+    expect(failedAfter.isFailure() && failedAfter.error.type).toBe('ApprovalAlreadyUsed');
+    const again = approval.use({ by: accountId, operation: 'BookStay', digest: 'abc123', at: later });
+    expect(again.isFailure() && again.error.type).toBe('ApprovalAlreadyUsed');
+    expect(approval.giveBack({ by: accountId }).isSuccess()).toBe(true);
+    expect(approval.status(later)).toBe('executed');
+    const retried = approval.retry({ by: accountId, at: later });
+    expect(retried.isFailure() && retried.error.type).toBe('ApprovalAlreadyUsed');
+  });
+
+  it('is failed by a rule’s refusal and given back; retried, it stands granted and is announced again', () => {
+    const { approval, accountId } = requested(Id.generate(), { idempotencyKey: 'k-1' });
+    const notGranted = approval.retry({ by: accountId, at: later });
+    expect(notGranted.isFailure() && notGranted.error.type).toBe('ApprovalNotGranted');
+
+    approval.grant({ by: accountId, at: later });
+    approval.use({ by: accountId, operation: 'BookStay', digest: 'abc123', at: later });
+    approval.pullDomainEvents();
+    const refusal = { name: 'NightsAlreadyTaken', status: 422 };
+    expect(approval.settleFailed({ by: accountId, error: refusal, at: later }).isSuccess()).toBe(true);
+    expect(approval.status(later)).toBe('failed');
+    expect(approval.executing).toBe(false);
+    expect(approval.toSnapshot()).toMatchObject({ failedAt: later.toISOString(), error: refusal, usedAt: null });
+    expect(approval.pullDomainEvents()).toEqual([
+      ApprovalFailedEvent.set({
+        approvalId: approval._id.value,
+        accountId: accountId.value,
+        operation: 'BookStay',
+        intentionId: 'quote-1',
+        error: 'NightsAlreadyTaken',
+        status: 422,
+        at: later.toISOString(),
+      }),
+    ]);
+    // Said twice, by the command and by the reaction that ran it: nothing changes.
+    expect(approval.settleFailed({ by: accountId, error: refusal, at: later }).isSuccess()).toBe(true);
+    expect(approval.pullDomainEvents()).toEqual([]);
+
+    // Given back: the assistant's call may use it again; a new refusal fails it again.
+    expect(approval.use({ by: accountId, operation: 'BookStay', digest: 'abc123', at: later }).isSuccess()).toBe(true);
+    approval.settleFailed({ by: accountId, error: { name: 'QuoteExpired', status: 422 }, at: later });
+    expect(approval.toSnapshot().error).toEqual({ name: 'QuoteExpired', status: 422 });
+    approval.pullDomainEvents();
+
+    const stranger = approval.retry({ by: Id.generate(), at: later });
+    expect(stranger.isFailure() && stranger.error.type).toBe('NotYourApproval');
+    expect(approval.retry({ by: accountId, at: later }).isSuccess()).toBe(true);
+    expect(approval.status(later)).toBe('granted');
+    expect(approval.toSnapshot()).toMatchObject({ failedAt: null, error: null });
+    expect(approval.pullDomainEvents()).toEqual([
+      ApprovalRetriedEvent.set({
+        approvalId: approval._id.value,
+        accountId: accountId.value,
+        clientId: null,
+        operation: 'BookStay',
+        intentionId: 'quote-1',
+        arguments: { idempotencyKey: 'k-1' },
+        at: later.toISOString(),
+      }),
+    ]);
+    const past = approval.retry({ by: accountId, at: afterExpiry });
+    expect(past.isFailure() && past.error.type).toBe('ApprovalExpired');
+    expect(approval.status(afterExpiry)).toBe('expired');
   });
 });
