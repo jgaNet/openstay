@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Page introuvable — OpenStay</title>
+    <meta name="robots" content="noindex" />
+    <script>
+      // GitHub Pages answers this page for any path it has no file for. An approval's link, as the API writes it
+      // (/approvals/<id>, ADR 100), is the approval page with the id after the hash: in English unless the browser
+      // speaks French, as the link carries no language.
+      (function () {
+        var m = location.pathname.match(/^(.*?\/)(en\/)?approvals\/([^\/]+)\/?$/);
+        if (!m) return;
+        var en = m[2] || (/^fr/i.test(navigator.language || '') ? '' : 'en/');
+        location.replace(m[1] + en + 'approvals/' + location.search + '#' + m[3]);
+      })();
+    </script>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #f7f6f2;
+        color: #17201f;
+        text-align: center;
+        padding: 16px;
+      }
+      a {
+        color: #0f766e;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #111614;
+          color: #e8ece9;
+        }
+        a {
+          color: #5fd0bf;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Page introuvable</h1>
+      <p>Cette page n'existe pas, ou plus. <span lang="en">This page does not exist.</span></p>
+      <p><a id="home" href="/">OpenStay</a></p>
+    </main>
+    <script>
+      // The site's root: the custom domain's, or the project page's on github.io.
+      document.getElementById('home').href = location.pathname.indexOf('/openstay/') === 0 ? '/openstay/' : '/';
+    </script>
+  </body>
+</html>

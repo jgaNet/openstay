@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your approval — OpenStay</title>
+    <meta name="description" content="Approve an operation your assistant asked for on OpenStay." />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="canonical" href="https://openstay.exostic.com/en/approvals/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/approvals/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/approvals/" />
+    <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/approvals/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../../home.css" />
+    <link rel="stylesheet" href="../../account.css" />
+  </head>
+  <body data-page="bookings">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="../">Home</a>
+          <a href="../account/" data-keep>My account</a>
+          <a href="../../approvals/" lang="fr" hreflang="fr" id="other-lang">Français</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button">Sign out</button>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="account-col">
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <div id="approval"></div>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "en-GB", "prelaunch": "OpenStay is in pre-launch: bookings open with the first listings.", "loading": "Loading…", "working": "One moment…", "network": "OpenStay cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; refresh in a moment.", "kicker": "Your approval is asked for", "askedBy": "Asked by {client}, acting for you", "askedByYou": "Asked from your account", "anAssistant": "an assistant", "askedAt": "on {when}", "validUntil": "This request holds until {when}.", "total": "Total", "guests": "{n} guest(s)", "perNight": "{price} a night", "cancellation": "Cancellation:", "aStay": "A stay", "seeBooking": "See the booking", "about": "Operation on {id}.", "seeAsTravellers": "See the listing as travellers will see it", "seeListing": "See the listing", "documents": "Open the request's documents", "newDetails": "New bank details", "replacing": "They replace: {holder}, {iban}.", "firstDetails": "These are your first bank details on OpenStay.", "reason": "Reason:", "reportKinds": {"listing": "A listing reported", "review": "A review reported", "message": "A message reported"}, "reasons": {"scam": "Scam or fake listing", "inaccurate": "Inaccurate listing", "unsafe": "Unsafe home", "offensive": "Offensive content", "other": "Other"}, "listingStatus": {"draft": "Draft", "published": "Published", "suspended": "Suspended", "archived": "Archived"}, "effects": {"BookStay": "The booking is made from this quote, then you are asked to pay.", "PublishListing": "The listing becomes visible and bookable by travellers.", "ArchiveListing": "Final: the listing will no longer be visible or bookable, and can never be changed or published again.", "CancelBooking": "Final: the booking is cancelled, and the refund follows its cancellation terms.", "ChangeBookingDates": "The booking's dates change, at the price your assistant showed you.", "PayBooking": "The payment starts: you then pay on the payment provider's page.", "AcceptBookingRequest": "The request becomes a booking, and the traveller is asked to pay.", "DeclarePaidDirectly": "You declare you were paid directly: the booking counts as paid.", "ConfirmTransfer": "You confirm the transfer arrived: the booking counts as paid.", "RefundBooking": "Final: the traveller is refunded the amount your assistant showed you.", "ApplyBankDetailsProposal": "Your payouts will be made to these details.", "VerifyListing": "The listing is marked verified by OpenStay, and the request's documents are deleted.", "RefuseListingVerification": "The verification is refused, the host reads the reason, and the request's documents are deleted.", "ReinstateListing": "The listing moderation suspended is published again.", "DismissReport": "The report is dismissed: what was reported stays online.", "UpholdReport": "The report is upheld: what was reported is removed or suspended."}, "explain": "By approving, you let your assistant do exactly this operation, as shown. If what is shown above changes before, it will be refused and you will be asked again.", "grant": "I approve", "notGranting": "If you do not agree, do nothing: the request expires on its own and nothing is done.", "granted": "Approved.", "backToAssistant": "Go back to your assistant: it can carry on now.", "used": "This request was used already: the operation is done.", "expired": "This request has expired. Ask your assistant for a new one.", "notYours": "This request does not exist, or it is not for the account you are signed in with. Check the account, or ask your assistant for a new link.", "noId": "The link is incomplete: ask your assistant to give it to you again.", "operations": {"BookStay": "Book this stay", "PublishListing": "Publish the listing", "ArchiveListing": "Archive the listing", "CancelBooking": "Cancel the booking", "ChangeBookingDates": "Change the booking's dates", "PayBooking": "Pay for the booking", "AcceptBookingRequest": "Accept the booking request", "DeclarePaidDirectly": "Declare the payment received directly", "ConfirmTransfer": "Confirm the transfer received", "RefundBooking": "Refund the traveller", "ApplyBankDetailsProposal": "Save your bank details", "VerifyListing": "Verify the listing", "RefuseListingVerification": "Refuse the listing's verification", "ReinstateListing": "Reinstate the listing", "DismissReport": "Dismiss the report", "UpholdReport": "Uphold the report"}, "errors": {"NotYourApproval": "This request is not for your account.", "ApprovalExpired": "This request has expired. Ask your assistant for a new one.", "ApprovalAlreadyGranted": "This request is approved already.", "ApprovalAlreadyUsed": "This request was used already.", "unknown": "Refused ({name})."}, "kinds": {"BookStay": "quote", "PublishListing": "listing", "ArchiveListing": "listing", "VerifyListing": "moderation", "RefuseListingVerification": "moderation", "ReinstateListing": "moderation", "AcceptBookingRequest": "booking", "CancelBooking": "booking", "ChangeBookingDates": "booking", "PayBooking": "booking", "RefundBooking": "booking", "DeclarePaidDirectly": "booking", "ConfirmTransfer": "booking", "ApplyBankDetailsProposal": "proposal", "DismissReport": "report", "UpholdReport": "report"}, "final": ["ArchiveListing", "CancelBooking", "RefundBooking", "PayBooking"], "policy": {"flexible": "Flexible cancellation", "moderate": "Moderate cancellation", "strict": "Strict cancellation"}};
+    </script>
+    <script src="../../api.js"></script>
+    <script src="../../approvals.js"></script>
+    <script>
+      // The other language's page of the same approval.
+      document.getElementById('other-lang').href += location.search + location.hash;
+    </script>
+  </body>
+</html>
