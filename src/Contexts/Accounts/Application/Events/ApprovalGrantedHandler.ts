@@ -1,6 +1,6 @@
 import { EventHandler, ExecutionContext, publishIntegrationEvent } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
-import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ApprovalIntegrationEvents';
 
 import { ApprovalGrantedEvent } from '@Contexts/Accounts/Domain/Approval/ApprovalEvents';
 

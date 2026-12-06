@@ -3,7 +3,7 @@ import { EventEmitter } from 'events';
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { CommandEvent, Exception, IResult, Result } from '@Architecture/Domain';
 import { InMemoryEventBus } from '@Architecture/Infrastructure/EventBus/InMemoryEventBus';
-import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ApprovalIntegrationEvents';
 
 import { ApplyBankDetailsProposalCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyBankDetailsProposal/ApplyBankDetailsProposalCommandEvent';
 import { ConfirmTransferCommandEvent } from '@Contexts/Payments/Application/Commands/ConfirmTransfer/ConfirmTransferCommandEvent';

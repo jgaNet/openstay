@@ -9,7 +9,7 @@ intent: >-
   approval executed (with its result) or failed (with the rule's name, to be tried again). The person may refuse instead. The
   assistant reads an approval's state, or waits for it, and calling the operation's tool with an executed approval answers the
   result already produced.
-done: false
+done: true
 hotSpots:
 - question: Which operations run at the approval?
   decision: >-

@@ -2,7 +2,7 @@ import { awaitOperation, EventHandler, ExecutionContext, IOperation, OperationSt
 import { CommandEvent, IResult, Result } from '@Architecture/Domain';
 import { Role } from '@SharedKernel/Domain';
 import { Clock } from '@SharedKernel/Application/Clock';
-import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ApprovalIntegrationEvents';
 
 import { DismissReportCommandEvent } from '@Contexts/Moderation/Application/Commands/DismissReport/DismissReportCommandEvent';
 import { UpholdReportCommandEvent } from '@Contexts/Moderation/Application/Commands/UpholdReport/UpholdReportCommandEvent';

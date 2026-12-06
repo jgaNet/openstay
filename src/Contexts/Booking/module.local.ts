@@ -136,7 +136,7 @@ import { PostgresQuoteQueries } from '@Contexts/Booking/Infrastructure/PostgresQ
 import { PostgresQuotes } from '@Contexts/Booking/Infrastructure/PostgresQuotes';
 import { Clock } from '@SharedKernel/Application/Clock';
 import { ApprovalGrantedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/ApprovalGrantedIntegrationEventHandler';
-import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ApprovalIntegrationEvents';
 
 /**
  * The Booking context, wired to the database the application keeps its state in, to the terms of the listings it asks

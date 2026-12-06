@@ -145,7 +145,7 @@ import {
   BookingLapsedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 import { ApprovalGrantedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/ApprovalGrantedIntegrationEventHandler';
-import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ApprovalIntegrationEvents';
 
 /**
  * The Payments context, wired to the database and to the payment provider (docs/adr/0031). `hosts` answers whether an account

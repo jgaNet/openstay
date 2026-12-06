@@ -122,7 +122,7 @@ import {
   UnitsAddedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/HotelsIntegrationEvents';
 import { ApprovalGrantedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/ApprovalGrantedIntegrationEventHandler';
-import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ApprovalIntegrationEvents';
 
 /**
  * The Listings context, wired to the database the application keeps its state in. `hosts` answers whether
