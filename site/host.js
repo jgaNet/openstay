@@ -39,12 +39,12 @@
     for (const l of r.data) {
       const unit = units.get(l.id);
       const card = document.createElement('section');
-      // A listing that is not active (a draft, a suspended one) is outlined in red and open, since it waits for its host; an
+      // A listing that is not active (a draft, a suspended one) is open, since it waits for its host; its status says which; an
       // active one shows its cover, its title and its place, and the rest opens on a click (or from a link, #<listing id>).
       const active = l.status === 'published' || l.status === 'archived';
       card.className = 'auth-card listing-card' + (active ? '' : ' inactive');
       card.id = 'l-' + l.id;
-      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title">${esc(l.title)}</span><span class="muted">${esc(where(l))}</span></span>${pill(l.status)}</button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="arrival-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
+      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span>${pill(l.status)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="arrival-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
       unfold(card, !active);
       card.querySelector('.listing-summary').addEventListener('click', () => {
         const open = !card.classList.contains('open');
