@@ -1,0 +1,141 @@
+# An approved operation runs when the person approves it, as the owner's specification of 6 December 2026 asks and ADR 119
+# decides: the approval carries the operation's arguments, Accounts announces the grant, the context that owns the operation
+# runs it and settles the approval with its outcome, the person may refuse, and the assistant reads or waits for the outcome.
+schemaVersion: 1
+feature: approval-executes
+intent: >-
+  A person who grants an approval on OpenStay's page sees the operation done, or the rule that refused it: granting announces
+  the approval, the context that owns the operation runs it at once with the arguments the approval carries, and settles the
+  approval executed (with its result) or failed (with the rule's name, to be tried again). The person may refuse instead. The
+  assistant reads an approval's state, or waits for it, and calling the operation's tool with an executed approval answers the
+  result already produced.
+done: false
+hotSpots:
+- question: Which operations run at the approval?
+  decision: >-
+    All of them (the owner, 6 December 2026): Listings' PublishListing, ArchiveListing, VerifyListing,
+    RefuseListingVerification, ReinstateListing; Booking's BookStay, CancelBooking, ChangeBookingDates, AcceptBookingRequest;
+    Payments' PayBooking, RefundBooking, DeclarePaidDirectly, ConfirmTransfer, ApplyBankDetailsProposal; Moderation's
+    DismissReport, UpholdReport. Each context reacts to ApprovalGranted for its own operations only and runs its own command
+    with the approval, as the account; the command uses the approval as it does today, so the operation runs once.
+- question: What an operation needs beyond the intention?
+  decision: >-
+    The approval carries it: RequestApproval takes the operation's arguments (a refund's amount and reason, a change's dates,
+    a decision's note), stored with the approval, shown on its page and given to the command when it runs.
+- question: A booking's approval?
+  decision: >-
+    It books (BookStay), from the quote; the payment is another operation with its own approval (the owner, 6 December 2026).
+    PayBooking's execution starts the payment, and its result carries the provider's page, where the page sends the person.
+- question: An operation a rule refuses?
+  decision: >-
+    The approval is failed, with the rule's name and status, and given back, not consumed: the page offers to try again
+    (RetryApproval announces the grant again), and so may the assistant's call, while the digest stands and it has not
+    expired. A failure that is no rule's leaves it granted, and the grant is delivered again.
+- question: How does the outcome reach Accounts?
+  decision: >-
+    Through the port IApprovals each context already owns over Accounts (ADR 100), which gains settle: executed with the
+    command's result, or failed with the refusal; Accounts records ApprovalExecuted or ApprovalFailed. No relationship back.
+- question: The person says no?
+  decision: >-
+    RefuseApproval, on the page, for good: the approval is refused and every operation called with it is refused,
+    ApprovalRefused.
+- question: The assistant's side?
+  decision: >-
+    GetApproval answers the caller's own approval (its state, the dates of each step, the result or the error); the MCP tools
+    get_approval and wait_for_approval read it, the second holding the call until the state leaves pending or granted or a
+    timeout passes. A tool called with an executed approval answers its result; with one being executed, waits for it. No
+    email on a failure for now (the owner, 6 December 2026).
+contexts:
+- id: Accounts
+  commands:
+  - name: RefuseApproval
+    actor: a signed-in account
+    route: POST /accounts/me/approvals/{id}/refuse
+    aggregate: Approval
+    events:
+    - ApprovalRefused
+  - name: RetryApproval
+    actor: a signed-in account
+    route: POST /accounts/me/approvals/{id}/retry
+    aggregate: Approval
+    events:
+    - ApprovalRetried
+  queries:
+  - name: GetApproval
+    actor: a signed-in account
+    route: GET /accounts/me/approvals/{id}
+  events:
+  - ApprovalRefused
+  - ApprovalRetried
+  - ApprovalExecuted
+  - ApprovalFailed
+  policies:
+  - 'on': ApprovalGranted
+    kind: domain-event
+    publishes:
+    - ApprovalGranted
+    events: []
+  - 'on': ApprovalRetried
+    kind: domain-event
+    publishes:
+    - ApprovalGranted
+    events: []
+- id: Listings
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': ApprovalGranted
+    kind: integration-event
+    publishes: []
+    events: []
+- id: Booking
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': ApprovalGranted
+    kind: integration-event
+    publishes: []
+    events: []
+- id: Payments
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': ApprovalGranted
+    kind: integration-event
+    publishes: []
+    events: []
+- id: Moderation
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': ApprovalGranted
+    kind: integration-event
+    publishes: []
+    events: []
+links:
+- mechanism: integration-event
+  upstream: Accounts
+  downstream: Listings
+  contracts:
+  - AccountClosed
+  - ApprovalGranted
+- mechanism: integration-event
+  upstream: Accounts
+  downstream: Booking
+  contracts:
+  - AccountClosed
+  - ApprovalGranted
+- mechanism: integration-event
+  upstream: Accounts
+  downstream: Payments
+  contracts:
+  - ApprovalGranted
+- mechanism: integration-event
+  upstream: Accounts
+  downstream: Moderation
+  contracts:
+  - ApprovalGranted
