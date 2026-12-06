@@ -39,7 +39,7 @@
     for (const l of r.data) {
       const unit = units.get(l.id);
       const card = document.createElement('section');
-      // A listing that is not active (a draft, a suspended one) is outlined in red and open, since it waits for its host; an
+      // A listing that is not active (a draft, a suspended one) is open, since it waits for its host; its status says which; an
       // active one shows its cover, its title and its place, and the rest opens on a click (or from a link, #<listing id>).
       const active = l.status === 'published' || l.status === 'archived';
       card.className = 'auth-card listing-card' + (active ? '' : ' inactive');
