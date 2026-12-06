@@ -19,12 +19,20 @@ import {
   BookingLapseResumedEvent,
   BookingMarkedPaidEvent,
   BookingDatesChangedEvent,
+  ArrivalConfirmedEvent,
+  ArrivalInstructionsDueEvent,
+  ArrivalPresumedEvent,
+  PaidBy,
   BookingDeclinedEvent,
   BookingRequestAcceptedEvent,
   BookingRequestedEvent,
   BookingRequestExpiredEvent,
 } from './BookingEvents';
 import {
+  ArrivalAlreadySettled,
+  ArrivalNotConfirmable,
+  ArrivalNotYet,
+  NotTheArrivingTraveller,
   BookingDatesNotChangeable,
   BookingIsPaid,
   BookingLapseHeld,
@@ -76,6 +84,15 @@ export interface BookingChange {
   at: string;
 }
 
+/** How an arrival was settled: confirmed by its traveller, or presumed by the sweep 24 hours after the arrival time; `at` an ISO instant. */
+export interface Arrival {
+  how: 'confirmed' | 'presumed';
+  at: string;
+}
+
+/** An arrival is presumed this long after its arrival time, when nobody confirmed it. */
+export const ARRIVAL_PRESUMED_AFTER_MS = 24 * 60 * 60 * 1000;
+
 export interface BookingSnapshot {
   id: string;
   listingId: string;
@@ -108,6 +125,12 @@ export interface BookingSnapshot {
   expiresAt: string | null;
   /** When Payments said the booking was paid, an ISO instant; null until then. Its status does not change (ADR 32). */
   paidAt: string | null;
+  /** How Payments said it was paid: by card through the provider, or directly to the host (ADR 40); null until then. */
+  paidBy: PaidBy | null;
+  /** When the arrival instructions fell due, the day before the check-in, an ISO instant; null until then (once per booking). */
+  arrivalInstructionsDueAt: string | null;
+  /** How the arrival was settled, and when: confirmed by the traveller, or presumed 24 hours after the arrival time; null until then. */
+  arrival: Arrival | null;
   /**
    * The proof of transfer that holds the booking's lapse while the host side checks it, by the proof's id as Payments announced it;
    * null while nothing holds it (feature 73). A held booking does not lapse; its `dueBy` is kept as it was.
@@ -215,6 +238,9 @@ export class Booking extends AggregateRoot {
         status,
         expiresAt: expiresAt ? expiresAt.toISOString() : null,
         paidAt: null,
+        paidBy: null,
+        arrivalInstructionsDueAt: null,
+        arrival: null,
         lapseHeldBy: null,
         dueBy,
         cancellation: null,
@@ -258,6 +284,7 @@ export class Booking extends AggregateRoot {
         ...rest,
         lines: rest.lines.map(line => ({ ...line })),
         nightlyPrices: rest.nightlyPrices.map(night => ({ ...night })),
+        arrival: rest.arrival ? { ...rest.arrival } : null,
       },
       conditions.map(condition => new ConditionsVersion(condition)),
       version,
@@ -363,14 +390,106 @@ export class Booking extends AggregateRoot {
   }
 
   /**
-   * Payments says the booking was paid. The first time records `BookingMarkedPaid`; the same word again is nothing new. The
-   * booking's status does not change: a paid booking is still confirmed (ADR 32).
+   * Payments says the booking was paid, by card or directly to the host. The first time records `BookingMarkedPaid`; the same word
+   * again is nothing new. The booking's status does not change: a paid booking is still confirmed (ADR 32).
    */
-  markPaid(at: Date = new Date()): void {
+  markPaid(at: Date, method: PaidBy): void {
     if (this.#snapshot.paidAt !== null) return;
 
-    this.#snapshot = { ...this.#snapshot, paidAt: at.toISOString() };
-    this.record(BookingMarkedPaidEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
+    this.#snapshot = { ...this.#snapshot, paidAt: at.toISOString(), paidBy: method };
+    this.record(
+      BookingMarkedPaidEvent.set({
+        bookingId: this._id.value,
+        listingId: this.listingId,
+        method,
+        travellerId: this.#snapshot.travellerId,
+        hostId: this.#snapshot.hostId,
+        checkIn: this.#snapshot.checkIn,
+        checkOut: this.#snapshot.checkOut,
+        total: this.total,
+        currency: this.#snapshot.currency,
+      }),
+    );
+  }
+
+  /**
+   * The arrival instructions of a paid booking fall due, the day before its check-in: the sweep says so once, by nobody, with the
+   * listing's instructions as they stand (null when there are none). Records `ArrivalInstructionsDue` and answers true; a booking
+   * that is not confirmed, not paid, or whose instructions already fell due changes nothing and answers false.
+   */
+  dueArrivalInstructions(
+    at: Date,
+    arrival: { arrivesAt: Date; timeZone: string; instructions: string | null },
+  ): boolean {
+    if (this.#snapshot.status !== 'confirmed' || this.#snapshot.paidAt === null) return false;
+    if (this.#snapshot.arrivalInstructionsDueAt !== null) return false;
+
+    this.#snapshot = { ...this.#snapshot, arrivalInstructionsDueAt: at.toISOString() };
+    this.record(
+      ArrivalInstructionsDueEvent.set({
+        bookingId: this._id.value,
+        listingId: this.listingId,
+        travellerId: this.#snapshot.travellerId,
+        hostId: this.#snapshot.hostId,
+        checkIn: this.#snapshot.checkIn,
+        arrivesAt: arrival.arrivesAt.toISOString(),
+        timeZone: arrival.timeZone,
+        instructions: arrival.instructions,
+      }),
+    );
+    return true;
+  }
+
+  /**
+   * The traveller confirms their arrival, from the check-in day on: from `dayStarts`, when that day begins in the listing's time zone.
+   * Only the traveller who made the booking confirms it, only for a confirmed booking that is paid, and only once: an arrival
+   * confirmed or presumed is settled.
+   */
+  confirmArrival(by: Id, at: Date, dayStarts: Date): IResult<undefined> {
+    if (this.#snapshot.travellerId !== by.value) return Result.fail(new NotTheArrivingTraveller());
+    if (this.#snapshot.status !== 'confirmed' || this.#snapshot.paidAt === null) {
+      return Result.fail(new ArrivalNotConfirmable(this.#snapshot.status, this.#snapshot.paidAt !== null));
+    }
+    if (this.#snapshot.arrival !== null) return Result.fail(new ArrivalAlreadySettled(this.#snapshot.arrival.how));
+    if (at.getTime() < dayStarts.getTime()) return Result.fail(new ArrivalNotYet(this.#snapshot.checkIn));
+
+    this.#snapshot = { ...this.#snapshot, arrival: { how: 'confirmed', at: at.toISOString() } };
+    this.record(
+      ArrivalConfirmedEvent.set({ bookingId: this._id.value, listingId: this.listingId, at: at.toISOString() }),
+    );
+    return Result.ok();
+  }
+
+  /**
+   * Nobody confirmed the arrival of a stay paid by card 24 hours after its arrival time (`arrivesAt`): the sweep presumes it, by
+   * nobody. Records `ArrivalPresumed` and answers true; a booking not confirmed, not paid by card, whose arrival is settled, or whose
+   * time has not come changes nothing and answers false.
+   */
+  presumeArrival(at: Date, arrivesAt: Date): boolean {
+    if (this.#snapshot.status !== 'confirmed' || this.#snapshot.paidBy !== 'card') return false;
+    if (this.#snapshot.arrival !== null) return false;
+    if (at.getTime() < arrivesAt.getTime() + ARRIVAL_PRESUMED_AFTER_MS) return false;
+
+    this.#snapshot = { ...this.#snapshot, arrival: { how: 'presumed', at: at.toISOString() } };
+    this.record(
+      ArrivalPresumedEvent.set({ bookingId: this._id.value, listingId: this.listingId, at: at.toISOString() }),
+    );
+    return true;
+  }
+
+  /** The first night of the stay, YYYY-MM-DD. */
+  get checkIn(): string {
+    return this.#snapshot.checkIn;
+  }
+
+  /** The hour the house rules the traveller accepted let them arrive from, HH:MM. */
+  get checkInFrom(): string {
+    return this.#snapshot.houseRules.checkInFrom;
+  }
+
+  /** How the arrival was settled, or null while it is not. */
+  get arrival(): Arrival | null {
+    return this.#snapshot.arrival ? { ...this.#snapshot.arrival } : null;
   }
 
   /**
@@ -603,6 +722,7 @@ export class Booking extends AggregateRoot {
       lines: this.#snapshot.lines.map(line => ({ ...line })),
       nightlyPrices: this.#snapshot.nightlyPrices.map(night => ({ ...night })),
       cancellation: this.#snapshot.cancellation ? { ...this.#snapshot.cancellation } : null,
+      arrival: this.#snapshot.arrival ? { ...this.#snapshot.arrival } : null,
       conditions: this.#conditions.map(condition => condition.toSnapshot()),
       version: this.version,
     };

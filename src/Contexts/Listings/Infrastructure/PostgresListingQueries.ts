@@ -1,3 +1,4 @@
+import { COUNTRY_TIME_ZONES } from '@Contexts/Listings/Domain/Listing/TimeZone';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { AMENITIES, AmenityName } from '@SharedKernel/Domain/Amenities';
@@ -37,6 +38,8 @@ type Row = {
   beds: number | null;
   bathrooms: number | null;
   house_rules_declared: number | null;
+  time_zone: string | null;
+  arrival_instructions: string | null;
   nightly_price: number;
   cleaning_fee: number;
   cancellation_policy: string;
@@ -307,6 +310,10 @@ function toView(
       checkOutBefore: row.check_out_before,
     },
     houseRulesDeclared: row.house_rules_declared === 1,
+    timeZone: row.time_zone ?? COUNTRY_TIME_ZONES[row.country as CountryCode] ?? COUNTRY_TIME_ZONES.FR,
+    timeZoneSet: row.time_zone !== null,
+    // Private: to the host side's own reads only (feature arrival-held-payout).
+    arrivalInstructions: reader === 'host' ? row.arrival_instructions : null,
     location: locationOf(row, reader),
     bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
     arrivalDays: {

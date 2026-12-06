@@ -7,7 +7,11 @@ export interface StayFacts {
   bookingId: string;
   listingId: string;
   travellerId: string;
+  /** The check-in day, YYYY-MM-DD. */
+  checkIn: string;
   checkOut: string;
+  /** Confirmed, its check-in on or before the day asked, and not unpaid past its deadline: the stay has begun (feature arrival-held-payout). */
+  begun: boolean;
   /** Confirmed, its check-out before the day asked, and not unpaid past its deadline (which counts as lapsed, ADR 34). */
   tookPlace: boolean;
   mayRead: boolean;

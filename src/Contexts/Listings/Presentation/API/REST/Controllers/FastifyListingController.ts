@@ -13,6 +13,8 @@ import { UnfavouriteListingCommandEvent } from '@Contexts/Listings/Application/C
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
+import { SetListingTimeZoneCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingTimeZone/SetListingTimeZoneCommandEvent';
+import { SetArrivalInstructionsCommandEvent } from '@Contexts/Listings/Application/Commands/SetArrivalInstructions/SetArrivalInstructionsCommandEvent';
 import { SetListingCountryCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingCountry/SetListingCountryCommandEvent';
 import { TranslateListingCommandEvent } from '@Contexts/Listings/Application/Commands/TranslateListing/TranslateListingCommandEvent';
 import { SetListingCurrencyCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingCurrency/SetListingCurrencyCommandEvent';
@@ -79,6 +81,23 @@ export class FastifyListingController {
   /** Accepted at once: the country is checked by the domain when the operation runs; a code that is not a listed country is its error. */
   async setCountry(req: FastifyRequest<{ Params: { id: string }; Body: { country: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(SetListingCountryCommandEvent.set({ listingId: req.params.id, ...req.body }));
+  }
+
+  /** Accepted at once: whether the tz database knows the name is checked by the domain when the operation runs. */
+  async setTimeZone(req: FastifyRequest<{ Params: { id: string }; Body: { timeZone: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      SetListingTimeZoneCommandEvent.set({ listingId: req.params.id, timeZone: req.body.timeZone }),
+    );
+  }
+
+  /** Accepted at once: the instructions' length is checked by the domain when the operation runs. */
+  async setArrivalInstructions(
+    req: FastifyRequest<{ Params: { id: string }; Body: { instructions: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      SetArrivalInstructionsCommandEvent.set({ listingId: req.params.id, instructions: req.body.instructions }),
+    );
   }
 
   /** Accepted at once: the language, the title's length and the description's are checked by the domain when the operation runs. */

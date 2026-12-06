@@ -88,6 +88,20 @@ export interface ListingPhotoTerms {
  * Every answer carries the listing's arrival days (ADR 21): the weekdays a stay may start on and end on, which a quote
  * and a search read; whether a stay's dates fall on them is Booking's, decided in `staysOnArrivalDays`.
  */
+/**
+ * A stay's arrival at a listing, read in the listing's own time zone (tz database): when the check-in day begins, when the
+ * traveller arrives (the check-in day at the hour the house rules they accepted let them arrive from), when the day before begins
+ * (the instructions are theirs from then), and what a traveller needs to get in, `null` until its host side writes it. Private:
+ * Booking gives the instructions to the traveller of a paid booking only, from the day before the arrival.
+ */
+export interface ListingArrival {
+  timeZone: string;
+  dayStarts: Date;
+  arrivesAt: Date;
+  instructionsFrom: Date;
+  instructions: string | null;
+}
+
 export interface IListingTerms {
   /**
    * `acceptLanguage` is the reader's `Accept-Language` header as it came, or none: Listings answers each listing's title and
@@ -105,4 +119,9 @@ export interface IListingTerms {
    * them to find the nights and bookings of each one (ADR 24).
    */
   findByHost(hostId: string): Promise<ListingTerms[]>;
+  /**
+   * The arrival of a stay at the listing, from its check-in day (YYYY-MM-DD) and the hour it may arrive from (HH:MM), in the
+   * listing's time zone; `null` for a listing that is not there.
+   */
+  arrivalOf(listingId: string, checkIn: string, checkInFrom: string): Promise<ListingArrival | null>;
 }

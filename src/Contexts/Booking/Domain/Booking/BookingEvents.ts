@@ -66,8 +66,50 @@ export class BookingRequestAcceptedEvent extends DomainEvent<{
   dueBy: string;
 }> {}
 
-/** The payment of a booking was made, as Payments says: the booking is paid. Its status does not change (ADR 32). */
-export class BookingMarkedPaidEvent extends DomainEvent<{ bookingId: string; listingId: string }> {}
+/**
+ * The payment of a booking was made, as Payments says: the booking is paid. Its status does not change (ADR 32). `method` is how:
+ * `card` through the provider, or `direct` when the host declared it paid (ADR 40); with the stay's parties, dates and total, so
+ * that its host can be told a card payment was received (feature arrival-held-payout).
+ */
+export class BookingMarkedPaidEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  method: PaidBy;
+  travellerId: string;
+  hostId: string;
+  checkIn: string;
+  checkOut: string;
+  total: number;
+  currency: string;
+}> {}
+
+/** How Payments said a booking was paid: by card through the provider, or directly to the host as the host declared it (ADR 40). */
+export type PaidBy = 'card' | 'direct';
+
+/**
+ * The arrival instructions of a paid booking fell due, the day before its check-in: recorded once by the sweep, by nobody.
+ * `instructions` are the listing's as they stood then, or null when its host side wrote none.
+ */
+export class ArrivalInstructionsDueEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  travellerId: string;
+  hostId: string;
+  checkIn: string;
+  arrivesAt: string;
+  /** The listing's time zone, in which `arrivesAt` is read (tz database). */
+  timeZone: string;
+  instructions: string | null;
+}> {}
+
+/** The traveller confirmed their arrival, from the check-in day on: the arrival is settled, and the host can be paid. */
+export class ArrivalConfirmedEvent extends DomainEvent<{ bookingId: string; listingId: string; at: string }> {}
+
+/**
+ * Nobody confirmed nor claimed an arrival paid by card 24 hours after its arrival time: it is presumed, by the sweep, by nobody.
+ * The arrival is settled, and the host can be paid.
+ */
+export class ArrivalPresumedEvent extends DomainEvent<{ bookingId: string; listingId: string; at: string }> {}
 
 /**
  * A confirmed booking was not paid by its deadline: it lapsed, with nobody acting. Its nights are free again, and Payments

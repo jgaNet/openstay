@@ -160,6 +160,15 @@ async function waitFor<T>(read: () => Promise<T>, done: (value: T) => boolean): 
   return value;
 }
 
+/** The traveller confirms the arrival once Booking has heard the stay is paid: the host's payout is released (ADR 118). */
+async function confirmArrival(bookingId: string, traveller: string): Promise<void> {
+  const confirmed = await waitFor(
+    () => command('POST', `/bookings/${bookingId}/confirm-arrival`, undefined, traveller),
+    settled => settled.status === 'SUCCESS',
+  );
+  expect(confirmed.status).toBe('SUCCESS');
+}
+
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const readBooking = async (bookingId: string, token: string) =>
   (await (await request('GET', `/bookings/${bookingId}`, undefined, token)).json()) as {
@@ -167,8 +176,8 @@ const readBooking = async (bookingId: string, token: string) =>
     payment: { status: string } | null;
   };
 
-describe('A host is paid what the stay earned (ADR 37)', () => {
-  it('is paid once the stay has begun, once the host has an enabled account, less the fee, and lists the payout', async () => {
+describe('A host is paid what the stay earned, once the arrival is settled (ADR 37, ADR 118)', () => {
+  it('is paid once the stay has begun and its arrival is confirmed, once the host has an enabled account, less the fee, and lists the payout', async () => {
     const host = await account('host-payouts-e2e@example.com', ['host']);
     const traveller = await account('traveller-payouts-e2e@example.com', ['traveller']);
     const stranger = await account('stranger-payouts-e2e@example.com', ['traveller']);
@@ -232,6 +241,13 @@ describe('A host is paid what the stay earned (ADR 37)', () => {
       }),
     ).toBe(200);
 
+    // The arrival is not settled yet: a card payment's payout waits for it (ADR 118), and nothing is asked.
+    await sleep(1500);
+    expect(await readPayouts(host)).toEqual({ status: 200, body: [] });
+    expect(payoutCalls).toHaveLength(0);
+
+    // The traveller confirms the arrival: the payout is released, the sweep asks once, and the payout is pending.
+    await confirmArrival(bookingId, traveller);
     const pending = await waitFor(
       () => readPayouts(host),
       listed => Array.isArray(listed.body) && listed.body.length === 1,
@@ -343,6 +359,7 @@ async function paidStay(
       data: { id: last.payment, amount: total, fee, reference: bookingId },
     }),
   ).toBe(200);
+  await confirmArrival(bookingId, traveller);
   return { host, bookingId, providerAccount, net: total - fee };
 }
 

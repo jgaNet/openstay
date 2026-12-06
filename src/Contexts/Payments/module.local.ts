@@ -60,7 +60,14 @@ import { BookingAcceptedIntegrationEventHandler } from '@Contexts/Payments/Appli
 import { BookingLapsedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingLapsedIntegrationEventHandler';
 import { BookingCancelledIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingCancelledIntegrationEventHandler';
 import { ClaimRefundDecidedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/ClaimRefundDecidedIntegrationEventHandler';
-import { ClaimRefundDecidedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/SupportIntegrationEvents';
+import {
+  ClaimDecidedIntegrationEvent,
+  ClaimOpenedIntegrationEvent,
+  ClaimRefundDecidedIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/SupportIntegrationEvents';
+import { ArrivalConfirmedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/ArrivalConfirmedIntegrationEventHandler';
+import { ClaimOpenedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/ClaimOpenedIntegrationEventHandler';
+import { ClaimDecidedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/ClaimDecidedIntegrationEventHandler';
 import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingConfirmedIntegrationEventHandler';
 import { BookingDatesChangedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/BookingDatesChangedIntegrationEventHandler';
 import { PaymentDeclaredHandler } from '@Contexts/Payments/Application/Events/PaymentDeclaredHandler';
@@ -130,6 +137,7 @@ import { IExchangeRates } from '@Contexts/Payments/Application/Ports/IExchangeRa
 import { IProviderFeeQueries } from '@Contexts/Payments/Domain/ProviderFee/Ports/IProviderFeeQueries';
 import { PostgresReceiptQueries } from '@Contexts/Payments/Infrastructure/PostgresReceiptQueries';
 import {
+  ArrivalConfirmedIntegrationEvent,
   BookingAcceptedIntegrationEvent,
   BookingConfirmedIntegrationEvent,
   BookingDatesChangedIntegrationEvent,
@@ -351,6 +359,18 @@ export function paymentsWiring(
       {
         event: ClaimRefundDecidedIntegrationEvent,
         handlers: [new ClaimRefundDecidedIntegrationEventHandler(payments)],
+      },
+      {
+        event: ArrivalConfirmedIntegrationEvent,
+        handlers: [new ArrivalConfirmedIntegrationEventHandler(payments)],
+      },
+      {
+        event: ClaimOpenedIntegrationEvent,
+        handlers: [new ClaimOpenedIntegrationEventHandler(payments)],
+      },
+      {
+        event: ClaimDecidedIntegrationEvent,
+        handlers: [new ClaimDecidedIntegrationEventHandler(payments)],
       },
     ],
     queries: [

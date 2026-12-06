@@ -1,4 +1,6 @@
 # 37. A host is paid once per booking, when the stay has begun and the host's account is enabled
+> Amended by ADR 118: a payment paid by card is paid out once the stay has begun **and** its arrival is settled (confirmed by the traveller, or presumed 24 hours after the arrival time), and not while a claim on it is undecided.
+
 > Amended by ADR 49: a payout may pay several bookings (a weekly host, once a week), under an id of its own; the booking-level rules here stand for a payout of one booking.
 
 > Amended by ADR 38: a payout the provider failed reads `failed` and gives way to a new payout under the next key, so a booking has one

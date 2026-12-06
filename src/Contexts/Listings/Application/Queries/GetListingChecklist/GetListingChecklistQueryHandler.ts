@@ -34,6 +34,7 @@ export const CHECKLIST_STEPS = [
   'texts',
   'photos',
   'registration',
+  'arrival',
   'review',
 ] as const;
 export type ChecklistStepKey = (typeof CHECKLIST_STEPS)[number];
@@ -237,6 +238,7 @@ const TOOLS: Record<ChecklistStepKey, string> = {
   texts: 'describe_listing',
   photos: 'add_listing_photo',
   registration: 'set_registration_number',
+  arrival: 'set_arrival_instructions',
   review: 'request_approval',
 };
 
@@ -318,6 +320,13 @@ export function checklistOf(
       { registrationNumber: listing.registrationNumber, requiredByTown: registrationRequired },
       registrationRequired,
     ),
+    // Recommended, never required: the traveller gets them the day before the arrival (feature arrival-held-payout).
+    step('arrival', listing.arrivalInstructions ? 'done' : 'missing', {
+      instructions: listing.arrivalInstructions,
+      timeZone: listing.timeZone,
+      timeZoneSet: listing.timeZoneSet,
+      checkInFrom: listing.houseRules.checkInFrom,
+    }),
     step(
       'review',
       published ? 'done' : blockers.some(each => each.resolvedBy !== 'assistant') ? 'blocked' : 'missing',
@@ -412,6 +421,8 @@ function questionOf(
     case 'photos':
       return { step: key, question, kind: 'upload', url: links.photos };
     case 'registration':
+      return { step: key, question, kind: 'text' };
+    case 'arrival':
       return { step: key, question, kind: 'text' };
     case 'review':
       return { step: key, question, kind: 'confirm', url: links.preview };

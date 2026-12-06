@@ -5,7 +5,7 @@ intent: >-
   A stay paid by card on the platform is paid out to its host once the traveller has arrived: the host is told the payment is
   received, the traveller gets the arrival instructions the day before, and confirms the arrival or claims; with neither, the
   arrival is presumed 24 hours after the arrival time and the host is paid; a claim holds the payout until an administrator decides.
-done: false
+done: true
 hotSpots:
 - question: When is the host paid? (the payouts storm decided "after the check-in")
   decision: >-
@@ -19,6 +19,9 @@ hotSpots:
 - question: What is the arrival time?
   decision: The check-in day at the listing's "arrival from" hour (its house rules); the presumption falls 24 hours after it.
 - question: In which time zone is the arrival hour read?
+  decision: >-
+    The listing's own: a time zone of the tz database (Europe/Paris), set by its host side. Until it is set, the main zone of
+    the listing's country; every listing made before this feature reads its country's.
 - question: A QR code to confirm the arrival?
   decision: No. The traveller confirms on the site or through an assistant (MCP).
 - question: The arrival instructions — where, and who sees them?
@@ -56,9 +59,16 @@ contexts:
     aggregate: Listing
     events:
     - ArrivalInstructionsSet
+  - name: SetListingTimeZone
+    actor: a signed-in account
+    route: PUT /listings/{id}/time-zone
+    aggregate: Listing
+    events:
+    - ListingTimeZoneSet
   queries: []
   events:
   - ArrivalInstructionsSet
+  - ListingTimeZoneSet
   policies: []
 - id: Booking
   commands:
@@ -113,7 +123,15 @@ contexts:
     kind: domain-event
     publishes:
     - AdministratorDecided
+    events: []
+  - 'on': ClaimDecided
+    kind: domain-event
+    publishes:
     - ClaimRefundDecided
+    events: []
+  - 'on': ClaimDecided
+    kind: domain-event
+    publishes:
     - ClaimDecided
     events: []
 - id: Payments
@@ -147,11 +165,13 @@ contexts:
   - 'on': StayPaid
     kind: integration-event
     publishes: []
-    events: []
+    events:
+    - NoticeOwed
   - 'on': ArrivalInstructionsDue
     kind: integration-event
     publishes: []
-    events: []
+    events:
+    - NoticeOwed
 links:
 - mechanism: owned-port
   upstream: Listings

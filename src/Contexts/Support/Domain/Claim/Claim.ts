@@ -58,14 +58,15 @@ export class Claim extends AggregateRoot {
     this.#decision = s.decision;
   }
 
-  /** Opens a claim on a stay that took place, inside its window, when the booking has no undecided claim. */
+  /** Opens a claim on a stay that has begun, inside its window (from its check-in day), when the booking has no undecided claim. */
   static open(input: OpenClaimInput): IResult<Claim> {
     const amount = checkAmount(input.amount);
     if (amount.isFailure()) return Result.fail(amount.error);
     const description = checkDescription(input.description);
     if (description.isFailure()) return Result.fail(description.error);
-    if (!input.tookPlace) return Result.fail(new StayDidNotTakePlace(input.bookingId));
-    if (!isInClaimWindow(input.checkOut, input.today)) return Result.fail(new ClaimWindowClosed(input.bookingId));
+    if (!input.begun) return Result.fail(new StayDidNotTakePlace(input.bookingId));
+    if (!isInClaimWindow(input.checkIn, input.checkOut, input.today))
+      return Result.fail(new ClaimWindowClosed(input.bookingId));
     if (input.alreadyUndecided) return Result.fail(new ClaimAlreadyOpen(input.bookingId));
 
     const at = input.at.toISOString();

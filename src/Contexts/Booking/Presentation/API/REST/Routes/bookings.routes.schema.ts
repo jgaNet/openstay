@@ -422,3 +422,54 @@ export const ListBookingsResSchema = {
   403: RefusedSchema,
   404: { ...RefusedSchema, description: 'No listing of the caller has that id' },
 } as const;
+
+export const ConfirmArrivalResSchema = {
+  202: {
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+    description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}',
+  },
+  401: RefusedSchema,
+} as const;
+
+const ArrivalSettledSchema = {
+  type: ['object', 'null'],
+  required: ['how', 'at'],
+  properties: {
+    how: { type: 'string', enum: ['confirmed', 'presumed'] },
+    at: { type: 'string', description: 'When the arrival was settled, an ISO instant' },
+  },
+  description:
+    'How the arrival was settled: confirmed by the traveller, or presumed 24 hours after the arrival time; null while it is not',
+} as const;
+
+export const GetArrivalInstructionsResSchema = {
+  200: {
+    type: 'object',
+    required: ['bookingId', 'checkIn', 'arrivesAt', 'timeZone', 'instructions', 'arrival', 'confirmable'],
+    properties: {
+      bookingId: { type: 'string' },
+      checkIn: { type: 'string', description: 'The check-in day, YYYY-MM-DD' },
+      arrivesAt: {
+        type: 'string',
+        description: 'When the traveller may arrive, an ISO instant: the check-in day at the hour the house rules give',
+      },
+      timeZone: { type: 'string', description: "The listing's time zone, from the tz database (Europe/Paris)" },
+      instructions: {
+        type: ['string', 'null'],
+        description: 'What the traveller needs to get in, or null when the host wrote none',
+      },
+      arrival: ArrivalSettledSchema,
+      confirmable: { type: 'boolean', description: 'Whether the reader may confirm the arrival now' },
+    },
+  },
+  401: RefusedSchema,
+  403: {
+    type: 'object',
+    properties: { error: { type: 'string' }, message: { type: 'string' } },
+    description:
+      'ArrivalInstructionsNotYet: the traveller reads them once the booking is paid, from the day before the arrival',
+  },
+  404: { ...RefusedSchema, description: 'No booking the caller may read has that id' },
+} as const;

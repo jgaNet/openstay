@@ -32,12 +32,15 @@ export class BookingStayFacts implements IStayFacts {
     const paid = payment?.status === 'paid' || payment?.status === 'declared';
     const unpaidPastDeadline = payment !== null && !paid && payment.dueBy !== undefined && new Date(payment.dueBy) < at;
     const tookPlace = booking.status === 'confirmed' && !unpaidPastDeadline && booking.checkOut < today;
+    const begun = booking.status === 'confirmed' && !unpaidPastDeadline && booking.checkIn <= today;
 
     return {
       bookingId,
       listingId: booking.listingId,
       travellerId: booking.travellerId,
+      checkIn: booking.checkIn,
       checkOut: booking.checkOut,
+      begun,
       tookPlace,
       mayRead,
       hostSide,

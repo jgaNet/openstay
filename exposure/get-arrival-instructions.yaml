@@ -1,0 +1,18 @@
+operation: GetArrivalInstructions
+context: Booking
+mcp:
+  name: get_arrival_instructions
+  description: >-
+    The arrival of a paid stay: when the traveller may arrive (arrivesAt, an instant, and timeZone, the listing's), the host's
+    instructions to get in (null when the host wrote none: suggest writing to the host with send_message), how the arrival was
+    settled (confirmed or presumed, or null), and confirmable, whether the traveller may confirm it now. The traveller reads it
+    once the stay is paid, from the day before the arrival (refused ArrivalInstructionsNotYet before); the host side at any time.
+    The instructions are private: tell them to the person they are for, never elsewhere. Changes nothing.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

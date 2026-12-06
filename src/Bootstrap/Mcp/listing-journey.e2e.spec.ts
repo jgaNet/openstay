@@ -150,6 +150,7 @@ describe('a listing created through an assistant (get_listing_checklist)', () =>
       'texts',
       'photos',
       'registration',
+      'arrival',
       'review',
     ]);
 
@@ -249,7 +250,7 @@ describe('a listing created through an assistant (get_listing_checklist)', () =>
       },
     });
 
-    // The photos: an upload on the site, which the host may leave for later; then the review.
+    // The photos: an upload on the site, which the host may leave for later; the arrival instructions too; then the review.
     now = await checklist({ listingId });
     expect(now.next).toMatchObject({ step: 'photos', kind: 'upload' });
     expect(now.links.photos).toContain(listingId);
@@ -260,8 +261,10 @@ describe('a listing created through an assistant (get_listing_checklist)', () =>
       expect(notFetched!.message).toContain(now.links.photos);
     }
     now = await checklist({ listingId, skip: ['photos'] });
+    expect(now.next).toMatchObject({ step: 'arrival', kind: 'text' });
+    now = await checklist({ listingId, skip: ['photos', 'arrival'] });
     expect(now.next).toMatchObject({ step: 'review', kind: 'confirm' });
-    expect(now.progress).toEqual({ done: 7, total: 9 });
+    expect(now.progress).toEqual({ done: 7, total: 10 });
     // The preview the host is shown before approving: the listing in their words, and its page as travellers will see it.
     expect(now.links.preview).toMatch(new RegExp(`/listing/#${listingId}$`));
     expect(now.next).toMatchObject({ url: now.links.preview });
@@ -276,7 +279,7 @@ describe('a listing created through an assistant (get_listing_checklist)', () =>
     expect(summary).toContain(`La fiche telle que les voyageurs la verront : ${now.links.preview}`);
 
     // REST answers the same checklist (parity).
-    const rest = await request('GET', `/listings/${listingId}/checklist?skip=photos`, undefined, host.token);
+    const rest = await request('GET', `/listings/${listingId}/checklist?skip=photos,arrival`, undefined, host.token);
     expect(rest.status).toBe(200);
     expect(await rest.json()).toEqual(now);
 

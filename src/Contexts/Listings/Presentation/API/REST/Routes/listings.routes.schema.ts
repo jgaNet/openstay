@@ -48,6 +48,26 @@ export const SetListingCountryBodySchema = {
   properties: { country: { type: 'string' } },
 } as const;
 
+/** The shape only: the name is text, and whether the tz database knows it is the domain's to refuse (API-BODY-SHAPE). */
+export const SetListingTimeZoneBodySchema = {
+  type: 'object',
+  required: ['timeZone'],
+  properties: { timeZone: { type: 'string', description: 'A name of the tz database, such as Europe/Paris' } },
+} as const;
+
+/** The shape only: the instructions are text; their length, 1 to 2,000 characters, is the domain's to refuse (API-BODY-SHAPE). */
+export const SetArrivalInstructionsBodySchema = {
+  type: 'object',
+  required: ['instructions'],
+  properties: {
+    instructions: {
+      type: 'string',
+      description:
+        'What a traveller needs to get in: keys, code, whom to call. Private to the host side and the paid stays',
+    },
+  },
+} as const;
+
 /** The shape only: the code is text, and whether it is one of the currencies is the domain's to refuse (API-BODY-SHAPE). */
 export const SetListingCurrencyBodySchema = {
   type: 'object',
@@ -269,6 +289,15 @@ const ListingProperties = {
   amenities: { type: 'array', items: { type: 'string' } },
   houseRules: HouseRulesSchema,
   houseRulesDeclared: { type: 'boolean' },
+  timeZone: {
+    type: 'string',
+    description: 'The tz database zone its times are read in; its country’s until its host sets one',
+  },
+  timeZoneSet: { type: 'boolean' },
+  arrivalInstructions: {
+    type: ['string', 'null'],
+    description: 'What a traveller needs to get in: to the host side only, null to anyone else',
+  },
   location: LocationSchema,
   discounts: DiscountsSchema,
   extraGuests: ExtraGuestsSchema,

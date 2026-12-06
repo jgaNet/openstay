@@ -7,7 +7,16 @@ export type ChecklistLanguage = 'fr' | 'en';
 export interface ChecklistTexts {
   start: string;
   questions: Record<
-    'location' | 'layout' | 'amenities' | 'pricing' | 'rules' | 'texts' | 'photos' | 'registration' | 'review',
+    | 'location'
+    | 'layout'
+    | 'amenities'
+    | 'pricing'
+    | 'rules'
+    | 'texts'
+    | 'photos'
+    | 'registration'
+    | 'arrival'
+    | 'review',
     string
   >;
   fields: Record<
@@ -56,6 +65,8 @@ const FR: ChecklistTexts = {
     texts: 'Ce titre et cette description vous conviennent-ils ?',
     photos: 'Ajoutez vos photos depuis votre appareil par ce lien, plusieurs à la fois si vous voulez.',
     registration: "Quel est votre numéro d'enregistrement ?",
+    arrival:
+      'Que doit savoir le voyageur pour entrer (clés, boîte à code, digicode, qui appeler) ? Il le recevra la veille de son arrivée, et pas avant.',
     review: 'Voici le récapitulatif : on publie ?',
   },
   fields: {
@@ -130,6 +141,8 @@ const EN: ChecklistTexts = {
     texts: 'Are this title and this description right?',
     photos: 'Add your photos from your device through this link, several at once if you like.',
     registration: 'What is your registration number?',
+    arrival:
+      'What does the traveller need to get in (keys, key box, door code, whom to call)? They get it the day before they arrive, and not before.',
     review: 'Here is the summary: shall we publish?',
   },
   fields: {

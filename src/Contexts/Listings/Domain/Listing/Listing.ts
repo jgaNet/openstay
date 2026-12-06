@@ -47,6 +47,8 @@ import {
   HouseRulesDeclaredEvent,
   ListingArchivedEvent,
   ListingCountrySetEvent,
+  ListingTimeZoneSetEvent,
+  ArrivalInstructionsSetEvent,
   ListingDefaultLanguageSetEvent,
   ListingCurrencySetEvent,
   ListingDescribedEvent,
@@ -79,6 +81,8 @@ import { RegistrationNumber } from './RegistrationNumber';
 import { CityRegistrationRule } from './CityRegistrationRule';
 import { StayLimits } from './StayLimits';
 import { TouristTax } from './TouristTax';
+import { TimeZone } from './TimeZone';
+import { ArrivalInstructions } from './ArrivalInstructions';
 
 export interface ListingSnapshot {
   id: string;
@@ -156,6 +160,10 @@ export interface ListingSnapshot {
    * for every listing made before units.
    */
   unlisted: boolean;
+  /** The time zone its times are read in, as its host side set it; `null` until then, when its country's main zone is read. */
+  timeZone: string | null;
+  /** What a traveller needs to get in, as its host side wrote it; `null` until then. Private (feature arrival-held-payout). */
+  arrivalInstructions: string | null;
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -194,6 +202,8 @@ export class Listing extends AggregateRoot {
   #rooms: Rooms;
   #houseRulesDeclared = false;
   #unlisted = false;
+  #timeZone: TimeZone | null = null;
+  #arrivalInstructions: ArrivalInstructions | null = null;
 
   private constructor(
     id: Id,
@@ -462,6 +472,16 @@ export class Listing extends AggregateRoot {
       throw new Error(`Listing ${snapshot.id} holds no word on its house rules`);
     listing.#houseRulesDeclared = snapshot.houseRulesDeclared;
     listing.#unlisted = snapshot.unlisted;
+    if (snapshot.timeZone !== null) {
+      const zone = TimeZone.create(snapshot.timeZone);
+      if (zone.isFailure()) throw new Error(`Listing ${snapshot.id} holds an unknown time zone`);
+      listing.#timeZone = zone.data;
+    }
+    if (snapshot.arrivalInstructions !== null) {
+      const instructions = ArrivalInstructions.create(snapshot.arrivalInstructions);
+      if (instructions.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid arrival instructions`);
+      listing.#arrivalInstructions = instructions.data;
+    }
     return listing;
   }
 
@@ -626,6 +646,50 @@ export class Listing extends AggregateRoot {
     if (!this.#country.equals(country)) this.#verifiedAt = null;
     this.#country = country;
     this.record(ListingCountrySetEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /** The time zone the listing's times are read in: the one its host side set, else its country's main zone. */
+  get timeZone(): TimeZone {
+    return this.#timeZone ?? TimeZone.ofCountry(this.#country.code);
+  }
+
+  /** Whether its host side set the time zone, rather than leaving its country's. */
+  get timeZoneSet(): boolean {
+    return this.#timeZone !== null;
+  }
+
+  /** What a traveller needs to get in; `null` until its host side writes it. */
+  get arrivalInstructions(): ArrivalInstructions | null {
+    return this.#arrivalInstructions;
+  }
+
+  /** The host side sets the time zone the listing's times are read in, at any time until the listing is archived. */
+  setTimeZone(by: ListingCaller, raw: string): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    const timeZone = TimeZone.create(raw);
+    if (timeZone.isFailure()) return Result.fail(timeZone.error);
+
+    this.#timeZone = timeZone.data;
+    this.record(ListingTimeZoneSetEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * The host side writes what a traveller needs to get in, at any time until the listing is archived. A stay already due its
+   * instructions reads the ones written last.
+   */
+  setArrivalInstructions(by: ListingCaller, raw: string): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    const instructions = ArrivalInstructions.create(raw);
+    if (instructions.isFailure()) return Result.fail(instructions.error);
+
+    this.#arrivalInstructions = instructions.data;
+    this.record(ArrivalInstructionsSetEvent.set({ listingId: this._id.value }));
     return Result.ok();
   }
 
@@ -1188,6 +1252,8 @@ export class Listing extends AggregateRoot {
       rooms: { ...this.#rooms.value },
       houseRulesDeclared: this.#houseRulesDeclared,
       unlisted: this.#unlisted,
+      timeZone: this.#timeZone?.name ?? null,
+      arrivalInstructions: this.#arrivalInstructions?.text ?? null,
       version: this.version,
     };
   }

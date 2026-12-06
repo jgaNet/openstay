@@ -10,7 +10,10 @@ import {
 } from './ClaimExceptions';
 import { DecisionOutcome } from './DTOs';
 
-/** A claim is opened from the day after the check-out, up to this many days after it (request 71). */
+/**
+ * A claim is opened from the check-in day, so that a traveller claims at the arrival and the payout waits for the decision (feature
+ * arrival-held-payout; it was the day after the check-out, request 71), up to this many days after the check-out.
+ */
 export const CLAIM_WINDOW_DAYS = 14;
 
 /** The day `days` after `date` (both `YYYY-MM-DD`), in UTC; a negative number goes back. */
@@ -20,9 +23,9 @@ export function addDays(date: string, days: number): string {
   return day.toISOString().slice(0, 10);
 }
 
-/** Whether `today` is in the claim window of a stay checked out on `checkOut`: after it, and at most 14 days after it. */
-export function isInClaimWindow(checkOut: string, today: string): boolean {
-  return today > checkOut && today <= addDays(checkOut, CLAIM_WINDOW_DAYS);
+/** Whether `today` is in the claim window of a stay from `checkIn` to `checkOut`: from its check-in day, and at most 14 days after its check-out. */
+export function isInClaimWindow(checkIn: string, checkOut: string, today: string): boolean {
+  return today >= checkIn && today <= addDays(checkOut, CLAIM_WINDOW_DAYS);
 }
 
 /** An amount is a whole number of cents, 1 or more. */

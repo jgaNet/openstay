@@ -18,3 +18,29 @@ export interface ClaimRefundDecidedPayload {
 }
 
 export class ClaimRefundDecidedIntegrationEvent extends IntegrationEvent<ClaimRefundDecidedPayload> {}
+
+/**
+ * A claim was opened on a booking, by its traveller or its host side (feature arrival-held-payout): Payments holds the payout of the
+ * booking's card payment until the claim is decided (ADR 118). `claimId` is the claim's id, the thing announced.
+ */
+export interface ClaimOpenedPayload {
+  claimId: string;
+  bookingId: string;
+  openedBy: 'traveller' | 'host';
+  at: string;
+}
+
+/**
+ * A claim was decided by an administrator, whatever the outcome (feature arrival-held-payout): Payments lifts the hold the claim put on
+ * the booking's payout (ADR 118). A refund the decision owes is said apart, as ClaimRefundDecided.
+ */
+export interface ClaimDecidedPayload {
+  claimId: string;
+  bookingId: string;
+  outcome: 'traveller' | 'host' | 'rejected';
+  at: string;
+}
+
+export class ClaimOpenedIntegrationEvent extends IntegrationEvent<ClaimOpenedPayload> {}
+
+export class ClaimDecidedIntegrationEvent extends IntegrationEvent<ClaimDecidedPayload> {}

@@ -4,6 +4,9 @@ import {
   DisputeClosedEvent,
   DisputeOpenedEvent,
   PaymentDeclaredEvent,
+  PaymentHeldEvent,
+  PaymentHoldLiftedEvent,
+  PaymentReleasedEvent,
   PaymentDueEvent,
   PaymentFailedEvent,
   PaymentRequiresActionEvent,
@@ -132,6 +135,13 @@ export interface PaymentSnapshot {
   disputeOutcome: DisputeOutcome | null;
   /** The proof of a direct transfer the traveller sent, or null while none was (feature 73). */
   transfer: PaymentTransfer | null;
+  /**
+   * Whether the host's payout is released: Booking said the stay's arrival is settled, confirmed or presumed (ADR 118). A payment made
+   * before the arrival-held payout reads released.
+   */
+  released: boolean;
+  /** The claim that holds the host's payout while it is undecided, by its id; null while none does (ADR 118). */
+  heldByClaim: string | null;
   version: number;
 }
 
@@ -169,6 +179,8 @@ export class Payment extends AggregateRoot {
   #disputeId: string | null;
   #disputeOutcome: DisputeOutcome | null;
   #transfer: PaymentTransfer | null;
+  #released: boolean;
+  #heldByClaim: string | null;
 
   private constructor(id: Id, fields: Omit<PaymentSnapshot, 'id' | 'version'>, version: number) {
     super(id, version);
@@ -197,6 +209,8 @@ export class Payment extends AggregateRoot {
     this.#disputeId = fields.disputeId;
     this.#disputeOutcome = fields.disputeOutcome;
     this.#transfer = fields.transfer ? { ...fields.transfer } : null;
+    this.#released = fields.released;
+    this.#heldByClaim = fields.heldByClaim;
   }
 
   /**
@@ -259,6 +273,8 @@ export class Payment extends AggregateRoot {
         disputeId: null,
         disputeOutcome: null,
         transfer: null,
+        released: false,
+        heldByClaim: null,
       },
       0,
     );
@@ -916,7 +932,49 @@ export class Payment extends AggregateRoot {
    * A payout the sweep has not asked for yet is not asked while this holds (ADR 43).
    */
   get payoutHeld(): boolean {
-    return this.#disputed || this.#disputeOutcome === 'lost';
+    return this.#disputed || this.#disputeOutcome === 'lost' || this.#heldByClaim !== null;
+  }
+
+  /** Whether the host's payout is released: the stay's arrival is settled (ADR 118). */
+  get released(): boolean {
+    return this.#released;
+  }
+
+  /**
+   * Booking says the stay's arrival is settled, confirmed by its traveller or presumed (ADR 118): the host's payout is released. The same
+   * word again is nothing new. Records `PaymentReleased`.
+   */
+  release(presumed: boolean, at: Date): void {
+    if (this.#released) return;
+    this.#released = true;
+    this.record(
+      PaymentReleasedEvent.set({
+        paymentId: this._id.value,
+        bookingId: this.#bookingId,
+        presumed,
+        at: at.toISOString(),
+      }),
+    );
+  }
+
+  /**
+   * Support says a claim was opened on the booking (ADR 118): the host's payout is held while it is undecided. The same claim again is
+   * nothing new. Records `PaymentHeld`.
+   */
+  holdForClaim(claimId: string): void {
+    if (this.#heldByClaim === claimId) return;
+    this.#heldByClaim = claimId;
+    this.record(PaymentHeldEvent.set({ paymentId: this._id.value, bookingId: this.#bookingId, claimId }));
+  }
+
+  /**
+   * Support says a claim was decided (ADR 118): if it is the claim that holds the payout, the hold is lifted. Any other claim, or the
+   * same word again, is nothing new. Records `PaymentHoldLifted`.
+   */
+  liftClaimHold(claimId: string): void {
+    if (this.#heldByClaim !== claimId) return;
+    this.#heldByClaim = null;
+    this.record(PaymentHoldLiftedEvent.set({ paymentId: this._id.value, bookingId: this.#bookingId, claimId }));
   }
 
   get status(): PaymentStatus {
@@ -1072,6 +1130,8 @@ export class Payment extends AggregateRoot {
       disputeId: this.#disputeId,
       disputeOutcome: this.#disputeOutcome,
       transfer: this.#transfer ? { ...this.#transfer } : null,
+      released: this.#released,
+      heldByClaim: this.#heldByClaim,
       version: this.version,
     };
   }

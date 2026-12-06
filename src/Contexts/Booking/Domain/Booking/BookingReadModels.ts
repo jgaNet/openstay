@@ -66,6 +66,36 @@ export interface BookingView {
   digest?: string;
 }
 
+/** Where a booking's arrival stands, as the arrival instructions are read with it: who may read them, and whether it is settled. */
+export interface BookingArrivalView {
+  bookingId: string;
+  listingId: string;
+  travellerId: string;
+  hostId: string;
+  status: BookingStatus;
+  checkIn: string;
+  /** The hour the house rules the traveller accepted let them arrive from, HH:MM. */
+  checkInFrom: string;
+  paid: boolean;
+  /** How the arrival was settled and when, or null while it is not. */
+  arrival: { how: 'confirmed' | 'presumed'; at: string } | null;
+}
+
+/**
+ * A stay's arrival as its traveller, or its host side, reads it: when the traveller may arrive (an ISO instant, and the listing's
+ * time zone to read it in), the instructions to get in (null when the host side wrote none), and how the arrival was settled.
+ * `confirmable` says whether the reader may confirm the arrival now.
+ */
+export interface ArrivalInstructionsView {
+  bookingId: string;
+  checkIn: string;
+  arrivesAt: string;
+  timeZone: string;
+  instructions: string | null;
+  arrival: { how: 'confirmed' | 'presumed'; at: string } | null;
+  confirmable: boolean;
+}
+
 /** One change of a booking's state as its history shows it: where it became, who made it (null for nobody), and when. */
 export interface BookingHistoryEntry {
   status: BookingHistoryStatus;

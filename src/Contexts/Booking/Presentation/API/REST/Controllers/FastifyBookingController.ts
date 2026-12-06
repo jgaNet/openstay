@@ -7,6 +7,8 @@ import { AcceptBookingRequestCommandEvent } from '@Contexts/Booking/Application/
 import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
 import { CancelBookingCommandEvent } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandEvent';
 import { ChangeBookingDatesCommandEvent } from '@Contexts/Booking/Application/Commands/ChangeBookingDates/ChangeBookingDatesCommandEvent';
+import { ConfirmArrivalCommandEvent } from '@Contexts/Booking/Application/Commands/ConfirmArrival/ConfirmArrivalCommandEvent';
+import { GetArrivalInstructionsQueryHandler } from '@Contexts/Booking/Application/Queries/GetArrivalInstructions/GetArrivalInstructionsQueryHandler';
 import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandEvent';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
 import { GetBookingConditionsQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingConditions/GetBookingConditionsQueryHandler';
@@ -121,6 +123,27 @@ export class FastifyBookingController {
     const result = await this.#module
       .getQuery(GetBookingHistoryQueryHandler)
       .handle({ bookingId: req.params.id }, req.executionContext);
+    return this.#answer(result, reply);
+  }
+
+  /** The traveller who made the booking confirms its arrival, from the check-in day on: the outcome is the operation's. */
+  async confirmArrival(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(ConfirmArrivalCommandEvent.set({ bookingId: req.params.id }));
+  }
+
+  /**
+   * The host side reads a stay's arrival instructions at any time; its traveller once it is paid, from the day before the arrival
+   * (403 ArrivalInstructionsNotYet before); to anyone else it is a 404.
+   */
+  async getArrivalInstructions(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetArrivalInstructionsQueryHandler)
+      .handle({ bookingId: req.params.id }, req.executionContext);
+    if (result.isFailure() && result.error.type === 'ArrivalInstructionsNotYet') {
+      return reply.code(403).send({ error: result.error.type, message: result.error.message });
+    }
     return this.#answer(result, reply);
   }
 

@@ -1,0 +1,17 @@
+operation: SetListingTimeZone
+context: Listings
+mcp:
+  name: set_listing_time_zone
+  description: >-
+    Sets the time zone a listing of the host's reads its times in — the arrival hour of its house rules, from which the host is
+    paid 24 hours later when the traveller says nothing — as a name of the tz database (Europe/Paris, America/New_York). Until
+    set, the listing reads its country's main zone: set it for a home elsewhere (an overseas territory, a country with several
+    zones). Answers the listing afterwards. Refused InvalidTimeZone for a name the tz database does not know.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

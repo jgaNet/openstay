@@ -28,6 +28,10 @@ import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Comma
 import { SetBookingModeCommandHandler } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandHandler';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
 import { LocateListingCommandHandler } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandHandler';
+import { SetListingTimeZoneCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingTimeZone/SetListingTimeZoneCommandEvent';
+import { SetListingTimeZoneCommandHandler } from '@Contexts/Listings/Application/Commands/SetListingTimeZone/SetListingTimeZoneCommandHandler';
+import { SetArrivalInstructionsCommandEvent } from '@Contexts/Listings/Application/Commands/SetArrivalInstructions/SetArrivalInstructionsCommandEvent';
+import { SetArrivalInstructionsCommandHandler } from '@Contexts/Listings/Application/Commands/SetArrivalInstructions/SetArrivalInstructionsCommandHandler';
 import { SetListingCountryCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingCountry/SetListingCountryCommandEvent';
 import { SetListingCountryCommandHandler } from '@Contexts/Listings/Application/Commands/SetListingCountry/SetListingCountryCommandHandler';
 import { TranslateListingCommandEvent } from '@Contexts/Listings/Application/Commands/TranslateListing/TranslateListingCommandEvent';
@@ -191,6 +195,14 @@ export function listingsWiring(
       {
         event: SetListingCountryCommandEvent,
         handlers: [new SetListingCountryCommandHandler(listings, collaborators)],
+      },
+      {
+        event: SetListingTimeZoneCommandEvent,
+        handlers: [new SetListingTimeZoneCommandHandler(listings, collaborators)],
+      },
+      {
+        event: SetArrivalInstructionsCommandEvent,
+        handlers: [new SetArrivalInstructionsCommandHandler(listings, collaborators)],
       },
       {
         event: TranslateListingCommandEvent,

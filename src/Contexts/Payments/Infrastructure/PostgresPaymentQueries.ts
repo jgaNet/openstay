@@ -94,7 +94,7 @@ export class PostgresPaymentQueries implements IPaymentQueries {
           AND NOT EXISTS (SELECT 1 FROM payout_bookings b JOIN payouts o ON o.id = b.payout_id
                            WHERE b.booking_id = p.booking_id AND b.live = 1 AND (o.status <> 'owed' OR ? = 0))
           AND p.amount - p.fee - COALESCE((SELECT SUM(r.amount) FROM payment_refunds r WHERE r.payment_id = p.id), 0) > 0
-          AND (? = 1 OR p.disputed = 1
+          AND (? = 1 OR p.disputed = 1 OR p.held_by_claim IS NOT NULL
                OR NOT EXISTS (SELECT 1 FROM payout_accounts a WHERE a.host_id = p.host_id AND a.status = 'enabled'))`,
       day,
       paused ? 1 : 0,

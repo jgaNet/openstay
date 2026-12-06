@@ -1,4 +1,5 @@
 import {
+  BookingArrivalView,
   BookingConditionsView,
   BookingHistoryView,
   BookingView,
@@ -8,6 +9,8 @@ import {
 export interface IBookingQueries {
   /** The booking with this id, or null when there is none. Who may read it is the query's to decide. */
   findView(id: string): Promise<BookingView | null>;
+  /** Where the arrival of the booking with this id stands, or null when there is none. Who may read it is the query's to decide. */
+  findArrival(id: string): Promise<BookingArrivalView | null>;
   /** The history of the booking with this id, oldest first, or null when there is none. */
   findHistory(id: string): Promise<BookingHistoryView | null>;
   /** The conditions of the booking with this id, every version oldest first, or null when there is none. */

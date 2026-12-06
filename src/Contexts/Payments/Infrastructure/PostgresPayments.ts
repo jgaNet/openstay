@@ -55,6 +55,9 @@ export const PAYMENTS_SCHEMA = `
   ALTER TABLE payments ADD COLUMN IF NOT EXISTS transfer_decided_at TEXT;
   ALTER TABLE payments ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
   ALTER TABLE payments ADD COLUMN IF NOT EXISTS card_fee INTEGER NOT NULL DEFAULT 0;
+  -- The arrival-held payout (ADR 118): a payment made before it reads released (the default 1); a new one is written unreleased.
+  ALTER TABLE payments ADD COLUMN IF NOT EXISTS released INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE payments ADD COLUMN IF NOT EXISTS held_by_claim TEXT;
 `;
 
 /**
@@ -103,6 +106,8 @@ type PaymentRow = {
   cancelled: number;
   cancelled_refund: number;
   disputed: number;
+  released: number;
+  held_by_claim: string | null;
   dispute_id: string | null;
   dispute_outcome: DisputeOutcome | null;
   transfer_proof_id: string | null;
@@ -164,6 +169,7 @@ export class PostgresPayments implements IPaymentRepository {
           AND p.check_in IS NOT NULL AND p.check_in <= ?
           AND (a.schedule = 'daily' OR (a.schedule = 'weekly' AND a.weekday = ?))
           AND p.disputed = 0 AND COALESCE(p.dispute_outcome, '') <> 'lost'
+          AND p.released = 1 AND p.held_by_claim IS NULL
           AND NOT EXISTS (SELECT 1 FROM payout_bookings b WHERE b.booking_id = p.booking_id AND b.live = 1)
           AND p.amount - p.fee - COALESCE((SELECT SUM(r.amount) FROM payment_refunds r WHERE r.payment_id = p.id), 0) > 0
         ORDER BY p.seq ASC`,
@@ -191,7 +197,7 @@ export class PostgresPayments implements IPaymentRepository {
     try {
       if (payment.version === 0) {
         await this.database.run(
-          'INSERT INTO payments (id, booking_id, traveller_id, listing_id, host_id, check_in, city, tourist_tax, card_fee, amount, currency, status, attempt, provider_payment_id, pay_url, action_url, fee, due_by, lapsed, cancelled, cancelled_refund, disputed, dispute_id, dispute_outcome, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+          'INSERT INTO payments (id, booking_id, traveller_id, listing_id, host_id, check_in, city, tourist_tax, card_fee, amount, currency, status, attempt, provider_payment_id, pay_url, action_url, fee, due_by, lapsed, cancelled, cancelled_refund, disputed, dispute_id, dispute_outcome, released, held_by_claim, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           s.id,
           s.bookingId,
           s.travellerId,
@@ -216,6 +222,8 @@ export class PostgresPayments implements IPaymentRepository {
           s.disputed ? 1 : 0,
           s.disputeId,
           s.disputeOutcome,
+          s.released ? 1 : 0,
+          s.heldByClaim,
         );
         await this.#saveRefunds(s);
         await this.#saveTransfer(s);
@@ -226,7 +234,7 @@ export class PostgresPayments implements IPaymentRepository {
         `UPDATE payments
             SET amount = ?, status = ?, attempt = ?, provider_payment_id = ?, pay_url = ?, action_url = ?, fee = ?,
                 due_by = ?, lapsed = ?, cancelled = ?, cancelled_refund = ?, check_in = ?, tourist_tax = ?, card_fee = ?,
-                disputed = ?, dispute_id = ?, dispute_outcome = ?, version = ?
+                disputed = ?, dispute_id = ?, dispute_outcome = ?, released = ?, held_by_claim = ?, version = ?
           WHERE id = ? AND version = ?`,
         s.amount,
         s.status,
@@ -245,6 +253,8 @@ export class PostgresPayments implements IPaymentRepository {
         s.disputed ? 1 : 0,
         s.disputeId,
         s.disputeOutcome,
+        s.released ? 1 : 0,
+        s.heldByClaim,
         payment.version + 1,
         s.id,
         payment.version,
@@ -354,6 +364,8 @@ function toSnapshot(row: PaymentRow, refunds: PaymentRefund[]): PaymentSnapshot 
     refunds,
     cancelledRefund: row.cancelled_refund,
     disputed: row.disputed === 1,
+    released: row.released === 1,
+    heldByClaim: row.held_by_claim ?? null,
     disputeId: row.dispute_id,
     disputeOutcome: row.dispute_outcome,
     transfer: toTransfer(row),

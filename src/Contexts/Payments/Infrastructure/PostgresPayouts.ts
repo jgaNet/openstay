@@ -82,14 +82,14 @@ export class PostgresPayouts implements IPayoutRepository {
   }
 
   async findOwed(limit: number): Promise<Payout[]> {
-    // A payout is held while any of its bookings is disputed or its dispute was lost (ADR 43).
+    // A payout is held while any of its bookings is disputed or its dispute was lost (ADR 43), or a claim on it is undecided (ADR 118).
     const rows = await this.database.all<PayoutRow>(
       `SELECT o.* FROM payouts o
         WHERE o.status = 'owed'
           AND NOT EXISTS (
             SELECT 1 FROM payout_bookings b
               JOIN payments p ON p.booking_id = b.booking_id
-             WHERE b.payout_id = o.id AND (p.disputed = 1 OR COALESCE(p.dispute_outcome, '') = 'lost')
+             WHERE b.payout_id = o.id AND (p.disputed = 1 OR COALESCE(p.dispute_outcome, '') = 'lost' OR p.held_by_claim IS NOT NULL)
           )
         ORDER BY o.seq ASC LIMIT ?`,
       limit,

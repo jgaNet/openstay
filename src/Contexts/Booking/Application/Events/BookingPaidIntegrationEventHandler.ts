@@ -21,7 +21,7 @@ export class BookingPaidIntegrationEventHandler extends EventHandler<BookingPaid
     const booking = await this.bookings.findById(event.payload.bookingId);
     if (!booking) return Result.ok();
 
-    booking.markPaid(this.clock());
+    booking.markPaid(this.clock(), 'card');
     const saved = await this.bookings.save(booking);
     if (saved.isFailure()) return saved;
 

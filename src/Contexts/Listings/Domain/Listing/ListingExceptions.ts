@@ -33,6 +33,29 @@ export class InvalidCountry extends Exception {
   }
 }
 
+/** A time zone that is not one of the tz database's, by its name (`Europe/Paris`). */
+export class InvalidTimeZone extends Exception {
+  constructor(timeZone: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidTimeZone',
+      message: 'The time zone is a name of the tz database, such as Europe/Paris or America/New_York',
+      context: { timeZone },
+    });
+  }
+}
+
+/** Arrival instructions that are not text of 1 to 2,000 characters. */
+export class InvalidArrivalInstructions extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'InvalidArrivalInstructions',
+      message: 'The arrival instructions are text of 1 to 2,000 characters',
+    });
+  }
+}
+
 export class InvalidCapacity extends Exception {
   constructor(capacity: unknown) {
     super({

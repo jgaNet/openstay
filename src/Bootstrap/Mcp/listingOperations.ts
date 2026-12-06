@@ -13,6 +13,8 @@ import { MoveListingToOrganisationCommandEvent } from '@Contexts/Listings/Applic
 import { SetArrivalDaysCommandEvent } from '@Contexts/Listings/Application/Commands/SetArrivalDays/SetArrivalDaysCommandEvent';
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
 import { SetBookingWindowCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandEvent';
+import { SetListingTimeZoneCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingTimeZone/SetListingTimeZoneCommandEvent';
+import { SetArrivalInstructionsCommandEvent } from '@Contexts/Listings/Application/Commands/SetArrivalInstructions/SetArrivalInstructionsCommandEvent';
 import { SetListingCountryCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingCountry/SetListingCountryCommandEvent';
 import { SetListingCurrencyCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingCurrency/SetListingCurrencyCommandEvent';
 import { SetListingDefaultLanguageCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingDefaultLanguage/SetListingDefaultLanguageCommandEvent';
@@ -46,6 +48,8 @@ import {
   SetBookingModeBodySchema,
   SetBookingWindowBodySchema,
   SetListingCountryBodySchema,
+  SetListingTimeZoneBodySchema,
+  SetArrivalInstructionsBodySchema,
   SetListingCurrencyBodySchema,
   SetListingDefaultLanguageBodySchema,
   SetRegistrationNumberBodySchema,
@@ -186,6 +190,18 @@ export const listingOperations: Operation[] = [
     'Listings',
     SetListingCountryBodySchema as unknown as JsonSchema,
     bodyWith(SetListingCountryCommandEvent),
+  ),
+  onListing(
+    'SetListingTimeZone',
+    'Listings',
+    SetListingTimeZoneBodySchema as unknown as JsonSchema,
+    bodyWith(SetListingTimeZoneCommandEvent),
+  ),
+  onListing(
+    'SetArrivalInstructions',
+    'Listings',
+    SetArrivalInstructionsBodySchema as unknown as JsonSchema,
+    bodyWith(SetArrivalInstructionsCommandEvent),
   ),
   onListing(
     'SetListingCurrency',

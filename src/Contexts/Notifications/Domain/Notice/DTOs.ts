@@ -59,6 +59,34 @@ export interface EmailVerificationNoticeBody {
 }
 
 /**
+ * A stay paid by card, told to its host as received: the payout follows the arrival (ADR 118). It only informs; the host accepts
+ * nothing. `checkIn` and `checkOut` are the stay's days, YYYY-MM-DD. Owed once per booking; it cannot be turned off.
+ */
+export interface StayPaidNoticeBody {
+  kind: 'stay-paid';
+  hostId: string;
+  bookingId: string;
+  checkIn: string;
+  checkOut: string;
+  lang: string;
+}
+
+/**
+ * The arrival instructions of a paid stay, told to its traveller the day before the check-in (ADR 118): the host side's instructions
+ * as they stood then, or null when it wrote none (the email then invites the traveller to write to the host). `arrivesAt` is when
+ * they may arrive, an ISO instant told in the listing's time zone `timeZone`. Owed once per booking; it cannot be turned off.
+ */
+export interface ArrivalInstructionsNoticeBody {
+  kind: 'arrival-instructions';
+  accountId: string;
+  bookingId: string;
+  arrivesAt: string;
+  timeZone: string;
+  instructions: string | null;
+  lang: string;
+}
+
+/**
  * What a notice says, fixed when it is made: every attempt to deliver it sends this body under the notice's own id, so the
  * service recognises a repeat. The kind names which fields the body has.
  */
@@ -67,7 +95,9 @@ export type NoticeBody =
   | BookingCancelledNoticeBody
   | MessageNoticeBody
   | EmailVerificationNoticeBody
-  | CalendarConflictNoticeBody;
+  | CalendarConflictNoticeBody
+  | StayPaidNoticeBody
+  | ArrivalInstructionsNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */
 export type WithoutLanguage<T> = T extends unknown ? Omit<T, 'lang'> : never;

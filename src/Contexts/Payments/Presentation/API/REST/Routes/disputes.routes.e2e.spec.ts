@@ -149,6 +149,15 @@ async function waitFor<T>(read: () => Promise<T>, done: (value: T) => boolean): 
   return value;
 }
 
+/** The traveller confirms the arrival once Booking has heard the stay is paid: the host's payout is released (ADR 118). */
+async function confirmArrival(bookingId: string, traveller: string): Promise<void> {
+  const confirmed = await waitFor(
+    () => command('POST', `/bookings/${bookingId}/confirm-arrival`, undefined, traveller),
+    settled => settled.status === 'SUCCESS',
+  );
+  expect(confirmed.status).toBe('SUCCESS');
+}
+
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const epoch = (iso: string) => Date.parse(iso) / 1000;
 const readBooking = async (bookingId: string, token: string) =>
@@ -210,6 +219,7 @@ async function paidStay(label: string, enableAtProvider: boolean) {
       data: { id: payment, amount: total, fee: FEE, reference: bookingId },
     }),
   ).toBe(200);
+  await confirmArrival(bookingId, traveller);
   // The account is enabled in OpenStay, so the sweep opens the payout; the provider decides whether it is made.
   expect(
     await webhook({

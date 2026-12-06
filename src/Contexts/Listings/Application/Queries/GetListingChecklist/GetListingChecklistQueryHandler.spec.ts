@@ -37,6 +37,9 @@ const draft: ListingView = {
   amenities: [],
   houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
   houseRulesDeclared: false,
+  timeZone: 'Europe/Paris',
+  timeZoneSet: false,
+  arrivalInstructions: null,
   location: null,
   bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
   arrivalDays: { checkInDays: [], checkOutDays: [] },
@@ -67,6 +70,7 @@ describe('the checklist of a listing (get_listing_checklist)', () => {
       'rules',
       'texts',
       'photos',
+      'arrival',
       'review',
     ]);
     expect(all.next?.step).toBe('review');
