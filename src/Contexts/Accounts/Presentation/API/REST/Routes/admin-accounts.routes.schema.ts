@@ -37,12 +37,16 @@ export const AdminCommandResSchema = {
 export const GetAccountResSchema = {
   200: {
     type: 'object',
-    required: ['id', 'email', 'roles', 'status'],
+    required: ['id', 'email', 'roles', 'status', 'demo'],
     properties: {
       id: { type: 'string' },
       email: { type: ['string', 'null'] },
       roles: { type: 'array', items: { type: 'string', enum: ['traveller', 'host'] } },
       status: { type: 'string', enum: ['active', 'suspended', 'closed'] },
+      demo: {
+        type: 'boolean',
+        description: 'Whether an administrator marked it as a demo account: every listing of the host is an example',
+      },
     },
   },
   401: AdminRefusedSchema,

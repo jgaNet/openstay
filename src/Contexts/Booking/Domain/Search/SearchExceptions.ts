@@ -145,6 +145,18 @@ export class InvalidPets extends Exception {
 }
 
 /** A search is sorted by `default` (or not sorted) or by `rating`: any other order is refused. */
+/** A search keeps the example listings out, or asks for them only (`example=only`): any other value is refused. */
+export class UnknownExampleFilter extends Exception {
+  constructor(example: unknown) {
+    super({
+      service: 'Booking',
+      type: 'UnknownExampleFilter',
+      message: 'A search asks for the example listings only with example=only, or leaves them out',
+      context: { example },
+    });
+  }
+}
+
 export class UnknownSort extends Exception {
   constructor(sort: unknown) {
     super({

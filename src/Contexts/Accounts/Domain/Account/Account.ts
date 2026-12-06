@@ -2,6 +2,7 @@ import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 import { Email } from '@SharedKernel/Domain';
 
 import { AccountClosedEvent } from './AccountClosed';
+import { AccountIsDemo, AccountMarkedAsDemoEvent, AccountNotDemo, AccountUnmarkedAsDemoEvent } from './AccountDemo';
 import { AccountIsClosed, StayToCome } from './AccountClosureExceptions';
 import { AccountRegisteredEvent } from './AccountRegistered';
 import { AccountRole, AccountRoles } from './AccountRoles';
@@ -87,6 +88,8 @@ export interface AccountSnapshot {
   language: string;
   /** The version of the terms the account accepted last, or null (request 98). */
   termsAccepted: string | null;
+  /** Whether an administrator marked it as a demo account: every listing of the host is an example, booked by nobody. */
+  demo: boolean;
   version: number;
 }
 
@@ -120,6 +123,7 @@ export class Account extends AggregateRoot {
   #trader: TraderInformation | null;
   #language: AccountLanguage;
   #termsAccepted: string | null;
+  #demo = false;
 
   private constructor(
     id: Id,
@@ -232,8 +236,10 @@ export class Account extends AggregateRoot {
     }
     const language = AccountLanguage.create(snapshot.language);
     if (language.isFailure()) throw new Error(`Account ${snapshot.id} holds an invalid language`);
+    if (typeof snapshot.demo !== 'boolean')
+      throw new Error(`Account ${snapshot.id} holds no word on being a demo account`);
 
-    return new Account(
+    const account = new Account(
       new Id(snapshot.id),
       email,
       snapshot.passwordHash,
@@ -249,6 +255,8 @@ export class Account extends AggregateRoot {
       snapshot.termsAccepted,
       snapshot.version,
     );
+    account.#demo = snapshot.demo;
+    return account;
   }
 
   /**
@@ -334,6 +342,34 @@ export class Account extends AggregateRoot {
     this.#sessionEpoch += 1;
     this.record(AccountReinstatedEvent.set({ accountId: this._id.value, note, by, at: at.toISOString() }));
     return Result.ok();
+  }
+
+  /**
+   * An administrator marks a host's account as a demo account: every listing of the host, existing and to come, is an example, which
+   * nobody quotes, holds or books. Refused when the account is closed, is not a host's, or is a demo account already.
+   */
+  markAsDemo({ by, at }: { by: string; at: Date }): IResult<undefined> {
+    if (this.isClosed) return Result.fail(new AccountIsClosed());
+    if (!this.#roles.has(AccountRole.HOST)) return Result.fail(new NotAHost());
+    if (this.#demo) return Result.fail(new AccountIsDemo());
+
+    this.#demo = true;
+    this.record(AccountMarkedAsDemoEvent.set({ accountId: this._id.value, by, at: at.toISOString() }));
+    return Result.ok();
+  }
+
+  /** An administrator removes the demo mark: the host's listings are quoted, held and booked again. Refused when it has none. */
+  unmarkAsDemo({ by, at }: { by: string; at: Date }): IResult<undefined> {
+    if (!this.#demo) return Result.fail(new AccountNotDemo());
+
+    this.#demo = false;
+    this.record(AccountUnmarkedAsDemoEvent.set({ accountId: this._id.value, by, at: at.toISOString() }));
+    return Result.ok();
+  }
+
+  /** Whether an administrator marked the account as a demo account. */
+  get isDemo(): boolean {
+    return this.#demo;
   }
 
   /**
@@ -620,6 +656,7 @@ export class Account extends AggregateRoot {
       trader: this.#trader === null ? null : { ...this.#trader.value },
       language: this.#language.value,
       termsAccepted: this.#termsAccepted,
+      demo: this.#demo,
       version: this.version,
     };
   }

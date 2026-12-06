@@ -23,7 +23,8 @@ import { digestOfListing } from '@Contexts/Listings/Domain/Listing/ListingDigest
  * best, the default when none does (request 85). The tourist tax rule its city has is Regulations', asked through the port `ICityTouristTaxes`, and
  * shown as `cityTouristTax`, `null` while the city has none (feature 91, ADR 90). Its `digest` binds an approval of its publication
  * to its terms as they are now (ADR 100). Its point is the one anyone reads, a home's moved by at most a hundred metres, except to its
- * host and to the members of its organisation, who read it exactly (ADR 115).
+ * host and to the members of its organisation, who read it exactly (ADR 115). It is an `example` when its host's account is a demo
+ * account, asked through the port `IHosts` as it is now: shown, and quoted, held or booked by nobody (Booking refuses it).
  */
 export class GetListingQueryHandler extends QueryHandler<
   IListingQueries,
@@ -33,6 +34,7 @@ export class GetListingQueryHandler extends QueryHandler<
       rating: ListingRatingView | null;
       trader: HostTrader | null;
       cityTouristTax: CityTouristTaxRead | null;
+      example: boolean;
       digest: string;
     }
   >
@@ -58,6 +60,7 @@ export class GetListingQueryHandler extends QueryHandler<
         rating: ListingRatingView | null;
         trader: HostTrader | null;
         cityTouristTax: CityTouristTaxRead | null;
+        example: boolean;
         digest: string;
       }
     >
@@ -80,12 +83,14 @@ export class GetListingQueryHandler extends QueryHandler<
     const today = dayOf(this.clock());
     const rating = (await this.ratings.findRatings([listing.id], today)).get(listing.id) ?? null;
     const trader = await this.hosts.traderOf(listing.hostId);
+    const example = await this.hosts.isDemo(listing.hostId);
     const cityTouristTax = await this.cityTouristTaxes.ruleOn(listing.city, today);
     return Result.ok({
       ...withPricing(listing, await this.pricing.findTerms([listing.id])),
       rating,
       trader,
       cityTouristTax,
+      example,
       digest: digestOfListing(listing),
     });
   }

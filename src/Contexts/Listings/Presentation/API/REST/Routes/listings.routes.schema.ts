@@ -568,12 +568,17 @@ const CityTouristTaxSchema = {
 export const GetListingResSchema = {
   200: {
     type: 'object',
-    required: [...Object.keys(ListingProperties), 'rating', 'trader', 'cityTouristTax', 'digest'],
+    required: [...Object.keys(ListingProperties), 'rating', 'trader', 'cityTouristTax', 'example', 'digest'],
     properties: {
       ...ListingProperties,
       rating: RatingSchema,
       trader: TraderSchema,
       cityTouristTax: CityTouristTaxSchema,
+      example: {
+        type: 'boolean',
+        description:
+          'Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody',
+      },
       digest: {
         type: 'string',
         description:

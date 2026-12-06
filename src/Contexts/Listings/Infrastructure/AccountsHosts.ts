@@ -22,4 +22,8 @@ export class AccountsHosts implements IHosts {
   async languageOf(hostId: string): Promise<string | null> {
     return this.accounts.findLanguage(hostId);
   }
+
+  async isDemo(hostId: string): Promise<boolean> {
+    return this.accounts.isDemo(hostId);
+  }
 }

@@ -12,6 +12,7 @@ describe('Search', () => {
       guests: 1,
       filters: { currency: null, maxPrice: null, amenities: [], pets: false },
       sort: 'default',
+      examples: 'none',
     });
   });
 
@@ -101,6 +102,15 @@ describe('Search', () => {
       const search = Search.create({ city: 'Lisbon', sort });
       expect(search.isFailure()).toBe(true);
       if (search.isFailure()) expect(search.error.type).toBe('UnknownSort');
+    }
+  });
+
+  it('leaves the example listings out unless asked for them only, and refuses any other value as UnknownExampleFilter', () => {
+    expect(Search.create({ city: 'Lisbon' }).data?.value.examples).toBe('none');
+    expect(Search.create({ city: 'Lisbon', example: 'only' }).data?.value.examples).toBe('only');
+    for (const example of ['yes', 'Only', '', 'true']) {
+      const search = Search.create({ city: 'Lisbon', example });
+      expect(search.isFailure() && search.error.type).toBe('UnknownExampleFilter');
     }
   });
 });

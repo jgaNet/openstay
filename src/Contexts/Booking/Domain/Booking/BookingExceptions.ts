@@ -53,6 +53,20 @@ export class HostSuspended extends Exception {
   }
 }
 
+/**
+ * A listing an administrator marked as an example shows OpenStay and is booked by nobody: it is not quoted, held or booked. It is
+ * still found in search, and the price of a stay at it is still read.
+ */
+export class ExampleListing extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'ExampleListing',
+      message: 'An example listing is not quoted, held or booked',
+    });
+  }
+}
+
 /** A key that identifies a booking request is text of 1 to 255 characters. */
 export class InvalidIdempotencyKey extends Exception {
   constructor() {

@@ -54,14 +54,23 @@ export class PostgresAccountQueries implements IAccountQueries {
   }
 
   async findAdministeredView(id: string): Promise<AdministeredAccountView | null> {
-    const row = await this.database.get<{ id: string; email: string | null; roles: string; suspended: number }>(
-      'SELECT id, email, roles, suspended FROM accounts WHERE id = ?',
-      id,
-    );
+    const row = await this.database.get<{
+      id: string;
+      email: string | null;
+      roles: string;
+      suspended: number;
+      demo: number;
+    }>('SELECT id, email, roles, suspended, demo FROM accounts WHERE id = ?', id);
     if (!row) return null;
 
     const status = row.email === null ? 'closed' : row.suspended === 1 ? 'suspended' : 'active';
-    return { id: row.id, email: row.email, roles: JSON.parse(row.roles) as AccountRole[], status };
+    return {
+      id: row.id,
+      email: row.email,
+      roles: JSON.parse(row.roles) as AccountRole[],
+      status,
+      demo: row.demo === 1,
+    };
   }
 
   async isCurrentSession(id: string, sessionEpoch: number): Promise<boolean> {
@@ -70,6 +79,11 @@ export class PostgresAccountQueries implements IAccountQueries {
       id,
       sessionEpoch,
     );
+    return Boolean(row);
+  }
+
+  async isDemo(id: string): Promise<boolean> {
+    const row = await this.database.get<{ id: string }>('SELECT id FROM accounts WHERE id = ? AND demo = 1', id);
     return Boolean(row);
   }
 
