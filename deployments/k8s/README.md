@@ -58,7 +58,13 @@ Set `STRIPE_SECRET_KEY` in `openstay-secrets` and OpenStay pays through Stripe C
      `checkout.session.async_payment_failed`, `checkout.session.expired`, `refund.created`, `refund.updated`,
      `refund.failed`, `charge.dispute.created`, `charge.dispute.closed`, `transfer.created`;
    - *Connected accounts*: `account.updated`.
-3. Into `openstay-secrets`:
+
+   Create both at API version **`2024-06-20`**, the version OpenStay pins on every request (`STRIPE_API_VERSION`): an
+   endpoint's version is fixed when it is made, and an account opened years ago defaults to an old one whose events have
+   other shapes.
+3. A **restricted key** (`rk_live_…`) is enough, with: Checkout Sessions, Refunds, Transfers, Connect → Accounts and Account
+   Links in *Write*; Balance, Balance transactions, Charges, Disputes, PaymentIntents in *Read*.
+4. Into `openstay-secrets`:
 
    ```env
    STRIPE_SECRET_KEY=sk_test_...
