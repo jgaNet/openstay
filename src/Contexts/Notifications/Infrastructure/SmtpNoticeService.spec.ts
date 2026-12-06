@@ -58,7 +58,8 @@ describe('SmtpNoticeService', () => {
 
     expect(accepted).toBe(true);
     expect(sent[0]).toMatchObject({ to: 'host@example.com', subject: 'A booking request is waiting for you' });
-    expect(sent[0].text).toContain('https://openstay.test/en/host/');
+    // The request's own page, where its host accepts or declines it.
+    expect(sent[0].text).toContain('https://openstay.test/en/request/#bk-1');
   });
 
   it('is not accepted when the SMTP server refuses, so that the notice is offered again', async () => {

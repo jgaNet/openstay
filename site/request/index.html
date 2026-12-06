@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Demande de réservation — OpenStay</title>
+    <meta name="description" content="Accepter ou refuser une demande de réservation sur OpenStay." />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="canonical" href="https://openstay.exostic.com/request/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/request/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/request/" />
+    <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/request/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../home.css" />
+    <link rel="stylesheet" href="../account.css" />
+  </head>
+  <body data-page="host">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Principal">
+          <a href="../">Accueil</a>
+          <a href="../account/" data-keep>Mon compte</a>
+          <a href="../en/request/" lang="en" hreflang="en" id="other-lang">English</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button">Se déconnecter</button>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="account-col">
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <div id="request"></div>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "fr-FR", "prelaunch": "OpenStay est en pré-lancement.", "loading": "Chargement…", "working": "Un instant…", "network": "Impossible de joindre OpenStay. Vérifiez votre connexion et réessayez.", "badShape": "La demande est mal formée.", "stillPending": "Toujours en cours ; rechargez dans un instant.", "noId": "Ce lien ne nomme aucune demande.", "notYours": "Cette demande n'existe pas, ou elle concerne le logement d'un autre hôte. Vérifiez que vous êtes connecté avec le bon compte.", "kicker": "Demande de réservation", "aListing": "Votre logement", "seeListing": "voir l'annonce", "dates": "Séjour", "nights": "{n} nuit(s)", "guests": "Voyageurs", "total": "Total", "expiresAt": "Répondez avant le {when} : passé ce délai, la demande expire et ses nuits sont libérées.", "accept": "Accepter la demande", "decline": "Refuser", "acceptNote": "En acceptant, le séjour est confirmé et le voyageur est invité à payer.", "declineConfirm": "Refuser cette demande ? Le voyageur en sera informé et les nuits seront de nouveau libres.", "accepted": "Demande acceptée : le séjour est confirmé.", "declined": "Demande refusée.", "already": {"confirmed": "Cette demande a été acceptée : le séjour est confirmé.", "declined": "Cette demande a été refusée.", "expired": "Cette demande a expiré sans réponse.", "cancelled": "Cette réservation a été annulée.", "other": "Cette réservation n'attend plus de réponse."}, "errors": {"NotTheBookingHost": "Cette demande concerne le logement d'un autre hôte.", "RequestExpired": "Cette demande a expiré : ses nuits sont de nouveau libres.", "BookingNotRequested": "Cette réservation n'attend plus de réponse.", "NightsNotHeld": "Ces nuits ne sont plus disponibles.", "NotFound": "Cette réservation n'existe pas.", "unknown": "Refusé : {name}."}, "yourRequest": "C'est votre propre demande : son hôte l'accepte ou la refuse.", "seeBooking": "Voir ma réservation"};
+    </script>
+    <script src="../api.js"></script>
+    <script src="../request.js"></script>
+    <script>
+      // The other language's page of the same request.
+      document.getElementById('other-lang').href += location.search + location.hash;
+    </script>
+  </body>
+</html>
