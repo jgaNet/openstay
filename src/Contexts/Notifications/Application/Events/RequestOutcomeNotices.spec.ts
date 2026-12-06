@@ -6,9 +6,15 @@ import { InMemoryEventBus } from '@Architecture/Infrastructure/EventBus/InMemory
 import { openEphemeralDatabase } from '@Architecture/Infrastructure/Postgres/ephemeral';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 import { PostgresUnitOfWork } from '@Architecture/Infrastructure/Postgres/PostgresUnitOfWork';
-import { BookingAcceptedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+import {
+  BookingAcceptedIntegrationEvent,
+  BookingDeclinedIntegrationEvent,
+  BookingRequestExpiredIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 
 import { BookingAcceptedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingAcceptedIntegrationEventHandler';
+import { BookingDeclinedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingDeclinedIntegrationEventHandler';
+import { BookingRequestExpiredIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingRequestExpiredIntegrationEventHandler';
 import { NoticeOwing } from '@Contexts/Notifications/Domain/Notice/NoticeOwing';
 import { NoticePreferences } from '@Contexts/Notifications/Domain/Preferences/NoticePreferences';
 import { PostgresNoticePreferences } from '@Contexts/Notifications/Infrastructure/PostgresNoticePreferences';
@@ -29,7 +35,7 @@ const accepted = (bookingId = 'booking-1') =>
     dueBy: '2026-12-07T10:00:00.000Z',
   });
 
-describe('an accepted request owes its traveller one notice (ADR 120)', () => {
+describe('what became of a request owes its traveller one notice (ADR 120)', () => {
   let database: PostgresDatabase;
   let notices: PostgresNotices;
   let preferences: PostgresNoticePreferences;
@@ -87,5 +93,24 @@ describe('an accepted request owes its traveller one notice (ADR 120)', () => {
     await handle(accepted());
 
     expect(await notices.findOwed()).toHaveLength(1);
+  });
+
+  it('owes the traveller a notice when the host declined the request, and another kind when one expired', async () => {
+    const owing = new NoticeOwing(notices, preferences, { languageOf: async () => 'en' });
+    const ended = { bookingId: 'booking-2', listingId: 'listing-1', travellerId: 'traveller-1' };
+    await new BookingDeclinedIntegrationEventHandler(owing).handle(
+      bus.publish(BookingDeclinedIntegrationEvent.set(ended), context()),
+    );
+    await new BookingRequestExpiredIntegrationEventHandler(owing).handle(
+      bus.publish(BookingRequestExpiredIntegrationEvent.set({ ...ended, bookingId: 'booking-3' }), context()),
+    );
+
+    const owed = (await notices.findOwed()).map(notice => notice.body);
+    expect(owed).toEqual(
+      expect.arrayContaining([
+        { kind: 'booking-declined', accountId: 'traveller-1', bookingId: 'booking-2', lang: 'en' },
+        { kind: 'booking-expired', accountId: 'traveller-1', bookingId: 'booking-3', lang: 'en' },
+      ]),
+    );
   });
 });

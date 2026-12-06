@@ -82,6 +82,20 @@ export class BookingRequestedIntegrationEvent extends IntegrationEvent<BookingRe
 
 export class BookingAcceptedIntegrationEvent extends IntegrationEvent<BookingAcceptedPayload> {}
 
+/**
+ * A request did not become a stay: its host declined it, or it expired undecided. Its nights are free again and nothing was owed
+ * for it. `travellerId` is the account a notice of it is for (ADR 120).
+ */
+export interface BookingRequestEndedPayload {
+  bookingId: string;
+  listingId: string;
+  travellerId: string;
+}
+
+export class BookingDeclinedIntegrationEvent extends IntegrationEvent<BookingRequestEndedPayload> {}
+
+export class BookingRequestExpiredIntegrationEvent extends IntegrationEvent<BookingRequestEndedPayload> {}
+
 export class BookingDatesChangedIntegrationEvent extends IntegrationEvent<BookingDatesChangedPayload> {}
 
 export class BookingLapsedIntegrationEvent extends IntegrationEvent<BookingLapsedPayload> {}

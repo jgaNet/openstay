@@ -72,9 +72,13 @@ import {
   BookingDatesChangedEvent,
   BookingLapsedEvent,
   BookingRequestAcceptedEvent,
+  BookingDeclinedEvent,
+  BookingRequestExpiredEvent,
   BookingRequestedEvent,
 } from '@Contexts/Booking/Domain/Booking/BookingEvents';
 import { BookingAcceptedHandler } from '@Contexts/Booking/Application/Events/BookingAcceptedHandler';
+import { BookingDeclinedHandler } from '@Contexts/Booking/Application/Events/BookingDeclinedHandler';
+import { BookingRequestExpiredHandler } from '@Contexts/Booking/Application/Events/BookingRequestExpiredHandler';
 import { BookingCancelledHandler } from '@Contexts/Booking/Application/Events/BookingCancelledHandler';
 import { BookingDatesChangedHandler } from '@Contexts/Booking/Application/Events/BookingDatesChangedHandler';
 import { BookingPaidIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingPaidIntegrationEventHandler';
@@ -396,6 +400,14 @@ export function bookingWiring(
       {
         event: BookingRequestAcceptedEvent,
         handlers: [new BookingAcceptedHandler()],
+      },
+      {
+        event: BookingDeclinedEvent,
+        handlers: [new BookingDeclinedHandler()],
+      },
+      {
+        event: BookingRequestExpiredEvent,
+        handlers: [new BookingRequestExpiredHandler()],
       },
       {
         event: BookingDatesChangedEvent,

@@ -167,7 +167,10 @@ describe('Booking', () => {
     booking.pullDomainEvents();
     expect(booking.decline({ id: host, managesOrganisation: false }, at).isSuccess()).toBe(true);
     expect(booking.toSnapshot().status).toBe('declined');
-    expect(booking.pullDomainEvents().map(event => event.constructor.name)).toEqual(['BookingDeclinedEvent']);
+    const [declined] = booking.pullDomainEvents();
+    expect(declined.constructor.name).toBe('BookingDeclinedEvent');
+    // Its traveller is told (ADR 120).
+    expect(declined.payload).toMatchObject({ travellerId: traveller.value });
   });
 
   it('is decided only by the host of its listing, and never once it expired', () => {
@@ -191,7 +194,9 @@ describe('Booking', () => {
 
     expect(booking.expire(new Date(at.getTime() + DAY * 1000)).isSuccess()).toBe(true);
     expect(booking.toSnapshot().status).toBe('expired');
-    expect(booking.pullDomainEvents().map(event => event.constructor.name)).toEqual(['BookingRequestExpiredEvent']);
+    const [expired] = booking.pullDomainEvents();
+    expect(expired.constructor.name).toBe('BookingRequestExpiredEvent');
+    expect(expired.payload).toMatchObject({ travellerId: traveller.value });
     expect(booking.accept({ id: host, managesOrganisation: false }, at, PAY).error).toBeInstanceOf(BookingNotRequested);
   });
 

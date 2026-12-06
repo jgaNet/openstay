@@ -1,6 +1,6 @@
 import { IResult, Result } from '@Architecture/Domain';
 
-import { BookingAcceptedNoticeBody, BookingCancelledNoticeBody, BookingNoticeBody, WithoutLanguage } from './DTOs';
+import { RequestOutcomeNoticeBody, BookingCancelledNoticeBody, BookingNoticeBody, WithoutLanguage } from './DTOs';
 import { Notice } from './Notice';
 import { INoticeRepository } from '@Contexts/Notifications/Domain/Notice/Ports/INoticeRepository';
 import { NoticePreferences } from '@Contexts/Notifications/Domain/Preferences/NoticePreferences';
@@ -9,7 +9,7 @@ import { IRecipientLanguages } from '@Contexts/Notifications/Domain/Notice/Ports
 
 /**
  * The rule that a booking owes one notice per kind of fact about it, and no more: a stay owes its host one notice (confirmed
- * or requested), and a cancellation or an accepted request owes its traveller one; a fact about the same booking that arrives again (a redelivered
+ * or requested), and a cancellation, or what became of a request, owes its traveller one; a fact about the same booking that arrives again (a redelivered
  * event, a restart) owes nothing new. A kind its account has turned off owes nothing at all (request 75). It is a fact about the
  * collection of notices, so it is a domain service and not a behaviour of one notice.
  *
@@ -27,7 +27,7 @@ export class NoticeOwing {
   ) {}
 
   async owe(
-    owed: WithoutLanguage<BookingNoticeBody | BookingCancelledNoticeBody | BookingAcceptedNoticeBody>,
+    owed: WithoutLanguage<BookingNoticeBody | BookingCancelledNoticeBody | RequestOutcomeNoticeBody>,
   ): Promise<IResult<Notice | null>> {
     const recipient = 'accountId' in owed ? owed.accountId : owed.hostId;
     const preferences = (await this.preferences.findByAccount(recipient)) ?? NoticePreferences.defaultsFor(recipient);

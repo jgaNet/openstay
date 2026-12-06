@@ -548,7 +548,9 @@ export class Booking extends AggregateRoot {
 
     this.#snapshot = { ...this.#snapshot, status: 'declined', expiresAt: null };
     this.#changes.push({ status: 'declined', by: by.id.value, at: at.toISOString() });
-    this.record(BookingDeclinedEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
+    this.record(
+      BookingDeclinedEvent.set({ bookingId: this._id.value, listingId: this.listingId, travellerId: this.travellerId }),
+    );
     return Result.ok();
   }
 
@@ -701,7 +703,13 @@ export class Booking extends AggregateRoot {
     this.#snapshot = { ...this.#snapshot, status: 'expired' };
     // The request ran out at its expiry, whenever the sweep got to it: that is when the change happened.
     this.#changes.push({ status: 'expired', by: null, at: this.#snapshot.expiresAt as string });
-    this.record(BookingRequestExpiredEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
+    this.record(
+      BookingRequestExpiredEvent.set({
+        bookingId: this._id.value,
+        listingId: this.listingId,
+        travellerId: this.travellerId,
+      }),
+    );
     return Result.ok();
   }
 

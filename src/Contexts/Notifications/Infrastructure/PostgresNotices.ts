@@ -211,11 +211,12 @@ function columnsOf(body: NoticeBody) {
   if (body.kind === 'message') {
     return { ...none, accountId: body.accountId, conversationId: body.conversationId };
   }
-  if (body.kind === 'booking-cancelled' || body.kind === 'booking-accepted') {
-    return { ...none, bookingId: body.bookingId, accountId: body.accountId };
-  }
   if (body.kind === 'email-verification') {
     return { ...none, accountId: body.accountId, email: body.email, code: body.code };
+  }
+  // A cancellation, or what became of a request: told to the traveller about the booking.
+  if ('accountId' in body) {
+    return { ...none, bookingId: body.bookingId, accountId: body.accountId };
   }
   return { ...none, hostId: body.hostId, bookingId: body.bookingId };
 }
@@ -245,7 +246,10 @@ function toSnapshot(row: NoticeRow): NoticeSnapshot {
           }
         : row.kind === 'message'
           ? { kind: 'message', accountId: row.account_id!, conversationId: row.conversation_id!, lang }
-          : row.kind === 'booking-cancelled' || row.kind === 'booking-accepted'
+          : row.kind === 'booking-cancelled' ||
+              row.kind === 'booking-accepted' ||
+              row.kind === 'booking-declined' ||
+              row.kind === 'booking-expired'
             ? { kind: row.kind, accountId: row.account_id!, bookingId: row.booking_id!, lang }
             : row.kind === 'email-verification'
               ? { kind: 'email-verification', accountId: row.account_id!, email: row.email!, code: row.code!, lang }

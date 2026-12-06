@@ -140,13 +140,17 @@ export class BookingLapseResumedEvent extends DomainEvent<{
 }> {}
 
 /** The host declined a request waiting for them: the booking is declined and its nights are free again. */
-export class BookingDeclinedEvent extends DomainEvent<{ bookingId: string; listingId: string }> {}
+export class BookingDeclinedEvent extends DomainEvent<{ bookingId: string; listingId: string; travellerId: string }> {}
 
 /**
  * A request was not decided within its time and is expired. Recorded by the sweep that finds it, by nobody: the request
  * already reads as expired once its time has passed, and its nights are free again from that moment.
  */
-export class BookingRequestExpiredEvent extends DomainEvent<{ bookingId: string; listingId: string }> {}
+export class BookingRequestExpiredEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  travellerId: string;
+}> {}
 
 /**
  * A traveller moved a confirmed booking to other dates: it keeps its policy and house rules, and its lines are the new

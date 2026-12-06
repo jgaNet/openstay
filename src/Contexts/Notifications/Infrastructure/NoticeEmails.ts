@@ -140,6 +140,36 @@ export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
               signature,
           };
 
+    case 'booking-declined':
+    case 'booking-expired': {
+      const declined = notice.kind === 'booking-declined';
+      return lang === 'fr'
+        ? {
+            subject: declined
+              ? "Votre demande de réservation n'a pas été acceptée"
+              : 'Votre demande de réservation a expiré',
+            text:
+              `Bonjour,\n\n` +
+              (declined
+                ? `L'hôte n'a pas pu accepter votre demande de réservation.`
+                : `L'hôte n'a pas répondu à votre demande de réservation à temps.`) +
+              ` Vous n'avez rien payé, et ces nuits ne vous sont plus réservées.\n\n` +
+              `Chercher un autre logement : ${page('')}` +
+              signature,
+          }
+        : {
+            subject: declined ? 'Your booking request was not accepted' : 'Your booking request expired',
+            text:
+              `Hello,\n\n` +
+              (declined
+                ? `The host could not accept your booking request.`
+                : `The host did not answer your booking request in time.`) +
+              ` You paid nothing, and these nights are no longer held for you.\n\n` +
+              `Find another place: ${page('')}` +
+              signature,
+          };
+    }
+
     case 'booking-cancelled':
       return lang === 'fr'
         ? {
@@ -215,6 +245,8 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
       return { accountId: notice.hostId };
     case 'arrival-instructions':
     case 'booking-accepted':
+    case 'booking-declined':
+    case 'booking-expired':
     case 'booking-cancelled':
     case 'message':
       return { accountId: notice.accountId };
