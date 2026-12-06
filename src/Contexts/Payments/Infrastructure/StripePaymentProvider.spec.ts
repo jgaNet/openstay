@@ -1,4 +1,4 @@
-import { encode, StripeApi } from './StripeApi';
+import { encode, STRIPE_API_VERSION, StripeApi } from './StripeApi';
 import { accountStatus, movementsOf, StripePaymentProvider } from './StripePaymentProvider';
 import { fakeStripe } from './StripeTesting';
 
@@ -25,6 +25,17 @@ describe('encode, Stripe form encoding', () => {
 });
 
 describe('StripePaymentProvider', () => {
+  it("reads and writes every request at the pinned version, not at the account's default", async () => {
+    const stripe = fakeStripe({ 'GET /v1/balance': { object: 'balance' } });
+    const api = new StripeApi('sk_test_unit', stripe.fetcher);
+
+    await api.get('/v1/balance');
+    await api.post('/v1/refunds', { amount: 1 }, 'key-1');
+
+    expect(stripe.sent.map(request => request.version)).toEqual([STRIPE_API_VERSION, STRIPE_API_VERSION]);
+    expect(STRIPE_API_VERSION).toBe('2024-06-20');
+  });
+
   it('opens an Express account able to receive transfers, and answers its onboarding link, pending', async () => {
     const { provider, sent } = providerWith({
       'POST /v1/accounts': { id: 'acct_1', charges_enabled: false, payouts_enabled: false },

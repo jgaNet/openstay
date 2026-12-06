@@ -6,6 +6,7 @@ export interface SentRequest {
   path: string;
   params: URLSearchParams;
   idempotencyKey: string | undefined;
+  version: string | undefined;
 }
 
 /**
@@ -22,7 +23,13 @@ export function fakeStripe(answers: Record<string, unknown | ((request: SentRequ
     const method = init.method ?? 'GET';
     const params = new URLSearchParams(method === 'GET' ? parsed.search : String(init.body ?? ''));
     const headers = init.headers as Record<string, string>;
-    const request = { method, path: parsed.pathname, params, idempotencyKey: headers['idempotency-key'] };
+    const request = {
+      method,
+      path: parsed.pathname,
+      params,
+      idempotencyKey: headers['idempotency-key'],
+      version: headers['stripe-version'],
+    };
     sent.push(request);
     const answer = answers[`${method} ${parsed.pathname}`];
     if (answer === undefined) {

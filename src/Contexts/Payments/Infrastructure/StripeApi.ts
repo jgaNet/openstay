@@ -10,6 +10,13 @@ export type StripeParams = {
 /** An object as Stripe answers it: read field by field, never trusted as a type. */
 export type StripeObject = Record<string, unknown>;
 
+/**
+ * The version of Stripe's API every request is read and answered in, whatever the account's own default is (an account opened in
+ * 2020 still defaults to 2020-03-02): the shapes this client reads (`latest_charge`, the search of payment intents) are this version's.
+ * The webhook endpoints are created at the same version, so that the events they carry have the same shapes.
+ */
+export const STRIPE_API_VERSION = '2024-06-20';
+
 /** The fetch this client sends with: the platform's by default, a fake one in the specs. */
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -41,7 +48,10 @@ export class StripeApi {
   ): Promise<IResult<StripeObject>> {
     const form = encode(params);
     const url = `${this.baseUrl}${path}${method === 'GET' && form ? `?${form}` : ''}`;
-    const headers: Record<string, string> = { authorization: `Bearer ${this.secretKey}` };
+    const headers: Record<string, string> = {
+      authorization: `Bearer ${this.secretKey}`,
+      'stripe-version': STRIPE_API_VERSION,
+    };
     if (method === 'POST') headers['content-type'] = 'application/x-www-form-urlencoded';
     if (idempotencyKey) headers['idempotency-key'] = idempotencyKey;
     try {
