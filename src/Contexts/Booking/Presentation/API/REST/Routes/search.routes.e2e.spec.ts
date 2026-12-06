@@ -207,6 +207,7 @@ describe('GET /listings', () => {
         'nightlyPrice',
         'photos',
         'rating',
+        'settings',
         'status',
         'title',
         'verified',
@@ -279,6 +280,7 @@ describe('GET /listings with filters', () => {
     );
     dearNoPets = await listing(token, { city: 'Madrid', nightlyPrice: 12000 });
     await command('PUT', `/listings/${dearNoPets}/amenities`, { amenities: ['wifi', 'pool'] }, token);
+    await command('PUT', `/listings/${dearNoPets}/settings`, { settings: ['city-view', 'city'] }, token);
   });
 
   it('keeps the listings at or under the highest nightly price, in the order of the search', async () => {
@@ -289,6 +291,16 @@ describe('GET /listings with filters', () => {
   it('keeps the listings that have every amenity named', async () => {
     const found = (await (await search('?city=Madrid&amenities=wifi,pool')).json()) as { id: string }[];
     expect(found.map(each => each.id)).toEqual([cheapWithPets, dearNoPets]);
+  });
+
+  it('keeps the listings that have every setting named, and shows the settings of each (ADR 122)', async () => {
+    const found = (await (await search('?city=Madrid&settings=city,city-view')).json()) as {
+      id: string;
+      settings: string[];
+    }[];
+    expect(found.map(each => ({ id: each.id, settings: each.settings }))).toEqual([
+      { id: dearNoPets, settings: ['city', 'city-view'] },
+    ]);
   });
 
   it('keeps the listings that allow pets when pets=true, and nothing when pets=false', async () => {
@@ -309,6 +321,7 @@ describe('GET /listings with filters', () => {
     ['a highest price below 0', '?city=Madrid&maxPrice=-1'],
     ['a highest price that is not a number', '?city=Madrid&maxPrice=cheap'],
     ['an amenity outside the list', '?city=Madrid&amenities=wifi,jacuzzi'],
+    ['a setting outside the list', '?city=Madrid&settings=city,moon'],
     ['pets that are neither true nor false', '?city=Madrid&pets=yes'],
   ])('refuses a search with %s as a 400', async (_, query) => {
     const response = await search(query);

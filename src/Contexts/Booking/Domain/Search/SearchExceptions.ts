@@ -133,6 +133,17 @@ export class UnknownFilterAmenity extends Exception {
   }
 }
 
+export class UnknownFilterSetting extends Exception {
+  constructor(setting: unknown) {
+    super({
+      service: 'Booking',
+      type: 'UnknownFilterSetting',
+      message: 'A search names settings from the list of settings, separated by commas',
+      context: { setting },
+    });
+  }
+}
+
 export class InvalidPets extends Exception {
   constructor(pets: unknown) {
     super({

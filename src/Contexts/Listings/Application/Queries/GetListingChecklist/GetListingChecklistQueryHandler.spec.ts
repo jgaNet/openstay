@@ -35,6 +35,7 @@ const draft: ListingView = {
   touristTax: 0,
   bookingMode: 'instant',
   amenities: [],
+  settings: [],
   houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
   houseRulesDeclared: false,
   timeZone: 'Europe/Paris',
@@ -62,12 +63,24 @@ describe('the checklist of a listing (get_listing_checklist)', () => {
     expect(fresh.publishBlockers).toEqual([]);
     expect(stateOf(fresh, 'rules')).toBe('defaulted');
 
-    const later = checklistOf(draft, facts, 'fr', texts, SITE, ['location', 'layout', 'amenities', 'rules', 'texts']);
+    const later = checklistOf(draft, facts, 'fr', texts, SITE, [
+      'location',
+      'layout',
+      'amenities',
+      'settings',
+      'rules',
+      'texts',
+    ]);
     expect(later.next?.step).toBe('photos');
+    const settingsNext = checklistOf(draft, facts, 'fr', texts, SITE, ['location', 'layout', 'amenities']);
+    expect(settingsNext.next).toMatchObject({ step: 'settings', kind: 'multi_choice' });
+    expect(settingsNext.next?.options).toContainEqual({ value: 'countryside', label: 'Campagne' });
+    expect(settingsNext.steps.find(step => step.key === 'settings')).toMatchObject({ required: false });
     const all = checklistOf(draft, facts, 'fr', texts, SITE, [
       'location',
       'layout',
       'amenities',
+      'settings',
       'rules',
       'texts',
       'photos',

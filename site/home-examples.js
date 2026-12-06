@@ -1,6 +1,7 @@
 // The home page's showcase when an API is configured: the example listings OpenStay holds (the listings of a demo
 // host, `example: true`), read from the API instead of examples.js, with filters made from what they are — their
-// countries, pets, instant booking, long stays, room for a family. They are found with `example=only` over the whole map,
+// settings (by the sea, in the mountains, in the countryside, in a city), their countries, pets, instant booking, long stays,
+// room for a family. They are found with `example=only` over the whole map,
 // so a real listing is never mixed in, and every card is badged: an example is shown, never booked.
 // Without an API the page keeps examples.js. Each card says what three nights for two cost, all included.
 window.OpenStayHomeExamples = async function ({ T, locale, cards, cats, eur, eur0 }) {
@@ -41,8 +42,17 @@ window.OpenStayHomeExamples = async function ({ T, locale, cards, cats, eur, eur
   const countries = [...new Set(listings.map(l => l.country).filter(Boolean))].sort((a, b) =>
     countryName(a).localeCompare(countryName(b), locale),
   );
+  // The settings a traveller looks for first (ADR 122), each a filter when an example has it, named as OpenStay names it.
+  const families = (await get('/listing-settings')) || [];
+  const labelOf = name => families.flatMap(f => f.settings).find(x => x.name === name)?.label || name;
+  const MAIN_SETTINGS = ['seaside', 'mountains', 'countryside', 'city'];
   const filters = [
     { key: 'all', label: T.all, test: () => true },
+    ...MAIN_SETTINGS.map(name => ({
+      key: 'setting:' + name,
+      label: labelOf(name),
+      test: l => (l.detail.settings || []).includes(name),
+    })),
     ...(countries.length > 1
       ? countries.map(c => ({ key: 'country:' + c, label: countryName(c), test: l => l.country === c }))
       : []),

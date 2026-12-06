@@ -45,6 +45,7 @@ const terms = (id: string, overrides: Partial<ListingTerms> = {}): ListingTerms 
   touristTax: 0,
   bookingMode: 'instant',
   houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
+  settings: [],
   bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
   arrivalDays: { checkInDays: days, checkOutDays: days },
   verified: false,

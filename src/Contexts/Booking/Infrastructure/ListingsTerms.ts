@@ -30,6 +30,7 @@ export class ListingsTerms implements IListingTerms {
         currency: filters.currency,
         maxNightlyPrice: filters.maxPrice,
         amenities: filters.amenities,
+        settings: filters.settings,
         petsAllowed: filters.pets,
       },
       acceptLanguage,
@@ -85,6 +86,7 @@ function toTerms(listing: ListingView): ListingTerms {
     touristTax: listing.touristTax,
     bookingMode: listing.bookingMode,
     houseRules: { ...listing.houseRules },
+    settings: [...listing.settings],
     bookingWindow: {
       minNoticeDays: listing.bookingWindow.minNoticeDays,
       maxAdvanceDays: listing.bookingWindow.maxAdvanceDays,

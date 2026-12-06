@@ -23,6 +23,7 @@ window.OPENSTAY_EXAMPLES = (() => {
       max: 21,
       mode: 'instant',
       policy: 'flexible',
+      set: ['seaside', 'village', 'sea-view', 'beach-nearby', 'restaurants-nearby', 'shops-nearby', 'historic-home'],
       am: ['wifi', 'kitchen', 'parking', 'garden', 'washer'],
       rules: { pets: true, smoking: false, events: false, checkInFrom: '16:00', checkOutBefore: '11:00' },
       d: "Une maison de 1900 au bord du port, deux chambres, un jardin clos et une table dehors pour les soirs d'été. Le marché est à cinq minutes à pied.",
@@ -48,6 +49,15 @@ window.OPENSTAY_EXAMPLES = (() => {
       max: 14,
       mode: 'instant',
       policy: 'flexible',
+      set: [
+        'city',
+        'city-centre',
+        'historic-district',
+        'shops-nearby',
+        'restaurants-nearby',
+        'public-transport-nearby',
+        'train-station-nearby',
+      ],
       am: ['wifi', 'kitchen', 'washer', 'elevator', 'workspace'],
       rules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
       d: "Deux pièces au deuxième étage d'un immeuble du vieux Nantes, cuisine équipée, bureau sous la fenêtre. Tram à cent mètres.",
@@ -73,6 +83,7 @@ window.OPENSTAY_EXAMPLES = (() => {
       max: 21,
       mode: 'request',
       policy: 'strict',
+      set: ['mountains', 'ski-resort', 'mountain-view', 'ski-slopes-nearby', 'hiking-nearby', 'chalet'],
       am: ['wifi', 'kitchen', 'parking', 'heating', 'tv'],
       rules: { pets: true, smoking: false, events: false, checkInFrom: '17:00', checkOutBefore: '10:00' },
       d: "Un chalet de quatre chambres, skis aux pieds l'hiver, départ de randonnées l'été. Poêle à bois, grande table, local à skis.",
@@ -98,6 +109,7 @@ window.OPENSTAY_EXAMPLES = (() => {
       max: 30,
       mode: 'instant',
       policy: 'moderate',
+      set: ['countryside', 'village', 'vineyard', 'hiking-nearby', 'historic-home'],
       am: ['wifi', 'garden', 'parking'],
       rules: { pets: true, smoking: false, events: false, checkInFrom: '17:00', checkOutBefore: '11:00' },
       d: "Une chambre indépendante dans notre mas, avec sa salle d'eau et une entrée sur le jardin. Petit-déjeuner offert le premier matin.",
@@ -123,6 +135,7 @@ window.OPENSTAY_EXAMPLES = (() => {
       max: 30,
       mode: 'instant',
       policy: 'moderate',
+      set: ['city', 'city-centre', 'city-view', 'restaurants-nearby', 'public-transport-nearby'],
       am: ['wifi', 'kitchen', 'workspace'],
       rules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
       d: 'Un studio au dernier étage, sans ascenseur, avec vue sur les toits de la Croix-Rousse. Lit en mezzanine, coin bureau.',
@@ -148,6 +161,7 @@ window.OPENSTAY_EXAMPLES = (() => {
       max: 14,
       mode: 'instant',
       policy: 'flexible',
+      set: ['seaside', 'forest', 'beach-nearby', 'hiking-nearby', 'cabin', 'unusual', 'eco-friendly'],
       am: ['kitchen', 'parking', 'garden'],
       rules: { pets: true, smoking: false, events: false, checkInFrom: '16:00', checkOutBefore: '11:00' },
       d: "Une cabane en bois à dix minutes à vélo de l'océan, terrasse sous les pins, douche extérieure. Pas de Wi-Fi, c'est voulu.",
@@ -173,6 +187,7 @@ window.OPENSTAY_EXAMPLES = (() => {
       max: 28,
       mode: 'request',
       policy: 'strict',
+      set: ['countryside', 'panoramic-view', 'hiking-nearby', 'farm'],
       am: ['wifi', 'kitchen', 'parking', 'garden', 'washer', 'dryer', 'tv'],
       rules: { pets: true, smoking: false, events: true, checkInFrom: '16:00', checkOutBefore: '10:00' },
       d: 'Une ferme bourguignonne rénovée, quatre chambres, une grande cuisine et une cour fermée. Les vignes commencent au bout du chemin.',
@@ -198,6 +213,7 @@ window.OPENSTAY_EXAMPLES = (() => {
       max: 7,
       mode: 'instant',
       policy: 'moderate',
+      set: ['mountains', 'mountain-view', 'panoramic-view', 'hiking-nearby', 'cabin', 'unusual'],
       am: ['heating'],
       rules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '10:00' },
       d: "Un petit refuge de pierre à 1 400 m, accessible en voiture l'été. Chauffage au bois, eau de source, silence.",
@@ -336,6 +352,7 @@ window.OPENSTAY_EXAMPLES = (() => {
     touristTax: Math.round(x.tax * 100),
     bookingMode: x.mode,
     amenities: x.am,
+    settings: x.set || [],
     houseRules: x.rules,
     organisationId: x.organisationId || null,
     verified: x.r >= 4.8,
@@ -412,6 +429,7 @@ window.OPENSTAY_EXAMPLES = (() => {
       const guests = Number(q.get('guests') || 1);
       const max = q.get('maxPrice') ? Number(q.get('maxPrice')) : Infinity;
       const pets = q.get('pets') === 'true';
+      const wanted = (q.get('settings') || '').split(',').filter(Boolean);
       return {
         status: 200,
         data: L.filter(
@@ -420,7 +438,8 @@ window.OPENSTAY_EXAMPLES = (() => {
             inArea(area, x.lat, x.lng) &&
             x.cap >= guests &&
             x.p * 100 <= max &&
-            (!pets || x.tags.includes('pets')),
+            (!pets || x.tags.includes('pets')) &&
+            wanted.every(w => (x.set || []).includes(w)),
         ).map(full),
       };
     }

@@ -1,4 +1,5 @@
 import { AmenityName } from '@SharedKernel/Domain/Amenities';
+import { SettingName } from '@SharedKernel/Domain/ListingSettings';
 
 import {
   ListingTranslationView,
@@ -10,7 +11,7 @@ import {
 
 /**
  * What a search narrows the published listings by. Each filter only removes listings: a highest nightly price
- * (`null` for none, in cents), the amenities a listing must have every one of, and whether it must allow pets.
+ * (`null` for none, in cents), the amenities and the settings a listing must have every one of, and whether it must allow pets.
  */
 export interface ListingFilters {
   /** Only the listings priced in this currency; `null` for every currency (ADR 86). */
@@ -18,6 +19,8 @@ export interface ListingFilters {
   /** The highest nightly price, in the search's currency (the euro when none is asked): only listings in it are kept. */
   maxNightlyPrice: number | null;
   amenities: AmenityName[];
+  /** The settings a listing must have every one of (ADR 122); none filters nothing. */
+  settings: SettingName[];
   petsAllowed: boolean;
 }
 

@@ -33,6 +33,7 @@ import { ListingPhotoFile } from './ListingPhotoFile';
 import { VerificationRefusalReason } from './VerificationRefusalReason';
 import { SuspendedBy } from './SuspendedBy';
 import { Amenities } from './Amenities';
+import { Settings } from './Settings';
 import { BookingMode } from './BookingMode';
 import { BookingWindow } from './BookingWindow';
 import { HouseRules } from './HouseRules';
@@ -43,6 +44,7 @@ import { ListingTranslation, checkDescriptionText } from './ListingTranslation';
 import { Rooms } from './Rooms';
 import {
   AmenitiesDeclaredEvent,
+  SettingsDeclaredEvent,
   BookingModeSetEvent,
   HouseRulesDeclaredEvent,
   ListingArchivedEvent,
@@ -109,6 +111,8 @@ export interface ListingSnapshot {
   bookingMode: string;
   /** The amenities the host declared, in the order given; none until the host declares them. */
   amenities: string[];
+  /** The settings the host declared (where the place is, what kind of place it is), in the order given; none until declared. */
+  settings: string[];
   /** The house rules the host declared: pets, smoking, events, and the times of arrival and departure. */
   houseRules: {
     pets: boolean;
@@ -188,6 +192,7 @@ export class Listing extends AggregateRoot {
   #touristTax: TouristTax;
   #bookingMode: BookingMode;
   #amenities: Amenities;
+  #settings: Settings;
   #houseRules: HouseRules;
   #location: Location | null;
   #bookingWindow: BookingWindow;
@@ -222,6 +227,7 @@ export class Listing extends AggregateRoot {
     touristTax: TouristTax,
     bookingMode: BookingMode,
     amenities: Amenities,
+    settings: Settings,
     houseRules: HouseRules,
     location: Location | null,
     bookingWindow: BookingWindow,
@@ -268,6 +274,7 @@ export class Listing extends AggregateRoot {
     this.#touristTax = touristTax;
     this.#bookingMode = bookingMode;
     this.#amenities = amenities;
+    this.#settings = settings;
     this.#houseRules = houseRules;
     this.#location = location;
   }
@@ -310,6 +317,7 @@ export class Listing extends AggregateRoot {
       TouristTax.unset(),
       BookingMode.unset(),
       Amenities.unset(),
+      Settings.unset(),
       HouseRules.unset(),
       null,
       BookingWindow.unset(),
@@ -366,6 +374,9 @@ export class Listing extends AggregateRoot {
 
     const amenities = Amenities.create(snapshot.amenities);
     if (amenities.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid amenities`);
+
+    const settings = Settings.create(snapshot.settings);
+    if (settings.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid settings`);
 
     const houseRules = HouseRules.create(snapshot.houseRules);
     if (houseRules.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid house rules`);
@@ -450,6 +461,7 @@ export class Listing extends AggregateRoot {
       touristTax.data,
       bookingMode.data,
       amenities.data,
+      settings.data,
       houseRules.data,
       location ? location.data : null,
       bookingWindow.data,
@@ -529,6 +541,10 @@ export class Listing extends AggregateRoot {
 
   get amenities(): Amenities {
     return this.#amenities;
+  }
+
+  get settings(): Settings {
+    return this.#settings;
   }
 
   get houseRules(): HouseRules {
@@ -842,6 +858,20 @@ export class Listing extends AggregateRoot {
 
     this.#amenities = amenities;
     this.record(AmenitiesDeclaredEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * The host declares the settings of the listing (where it is, what it looks onto, what is nearby, what kind of place it
+   * is), replacing the set before, at any time until the listing is archived. None is needed to publish (ADR 122).
+   */
+  declareSettings(by: ListingCaller, settings: Settings): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    this.#settings = settings;
+    this.record(SettingsDeclaredEvent.set({ listingId: this._id.value }));
     return Result.ok();
   }
 
@@ -1246,6 +1276,7 @@ export class Listing extends AggregateRoot {
       touristTax: this.#touristTax.value.perGuestPerNight,
       bookingMode: this.#bookingMode.name,
       amenities: this.#amenities.names,
+      settings: this.#settings.names,
       houseRules: { ...this.#houseRules.value },
       location: this.#location ? { ...this.#location.value } : null,
       bookingWindow: {

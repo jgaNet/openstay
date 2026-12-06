@@ -36,6 +36,9 @@ export class BookingModeSetEvent extends DomainEvent<{ listingId: string; mode: 
 /** A host declared the amenities of a listing: the whole set, which replaces the one before. */
 export class AmenitiesDeclaredEvent extends DomainEvent<{ listingId: string }> {}
 
+/** A host declared the settings of a listing (where it is, what kind of place it is): the whole set, which replaces the one before. */
+export class SettingsDeclaredEvent extends DomainEvent<{ listingId: string }> {}
+
 /** A host declared the house rules of a listing: pets, smoking and events, and the times of arrival and departure. */
 export class HouseRulesDeclaredEvent extends DomainEvent<{ listingId: string }> {}
 

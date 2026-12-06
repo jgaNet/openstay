@@ -2,6 +2,7 @@ import { COUNTRY_TIME_ZONES } from '@Contexts/Listings/Domain/Listing/TimeZone';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { AMENITIES, AmenityName } from '@SharedKernel/Domain/Amenities';
+import { settingsInListOrder } from '@SharedKernel/Domain/ListingSettings';
 
 import {
   IListingQueries,
@@ -51,6 +52,7 @@ type Row = {
   tourist_tax: number;
   booking_mode: string;
   amenities_json: string;
+  settings_json: string;
   pets: number;
   smoking: number;
   events: number;
@@ -234,7 +236,7 @@ export class PostgresListingQueries implements IListingQueries {
     acceptLanguage: string | null = null,
   ): Promise<ListingView[]> {
     // The order is the port's: by currency, in the order of its code, then cheapest first, then first published, then id, compared byte by byte. The city and the
-    // amenities are matched in JavaScript so that the city's case folds the same way beyond ASCII, and the amenities are
+    // amenities and the settings are matched in JavaScript so that the city's case folds the same way beyond ASCII, and the amenities are
     // read from their JSON column. The price, the pets and the area are filtered in SQL, where the columns are; a NULL
     // place never satisfies the area's BETWEEN, so a listing with no location is never in one. Filters only remove.
     // A currency asked keeps only the listings priced in it; a highest price is in the search's currency, the euro when
@@ -259,7 +261,8 @@ export class PostgresListingQueries implements IListingQueries {
     const wanted = place.city === null ? null : place.city.toLowerCase();
     return (await this.toViews(rows, acceptLanguage))
       .filter(listing => wanted === null || listing.city.toLowerCase() === wanted)
-      .filter(listing => filters.amenities.every(name => listing.amenities.includes(name)));
+      .filter(listing => filters.amenities.every(name => listing.amenities.includes(name)))
+      .filter(listing => filters.settings.every(name => listing.settings.includes(name)));
   }
 }
 
@@ -303,6 +306,7 @@ function toView(
     touristTax: row.tourist_tax,
     bookingMode: row.booking_mode,
     amenities: amenitiesInListOrder(JSON.parse(row.amenities_json) as string[]),
+    settings: settingsInListOrder(JSON.parse(row.settings_json) as string[]),
     houseRules: {
       pets: row.pets === 1,
       smoking: row.smoking === 1,

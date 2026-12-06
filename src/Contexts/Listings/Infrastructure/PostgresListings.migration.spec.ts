@@ -46,6 +46,7 @@ describe('PostgresListings migration', () => {
       currency: null,
       maxNightlyPrice: null,
       amenities: [],
+      settings: [],
       petsAllowed: false,
     });
     expect(searched.map(each => each.id)).toEqual(['old-listing']);

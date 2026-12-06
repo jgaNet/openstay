@@ -33,7 +33,7 @@ const NO_ZONE = { zoneAt: async (): Promise<string | null> => null };
 const NOW = new Date('2026-11-30T10:00:00.000Z');
 const NO_RULE: CityRegistrationRead = { required: false, pattern: null };
 const ACCEPTED: TermsStanding = { current: 'v1', accepted: 'v1' };
-const FILTERS = { currency: null, maxNightlyPrice: null, amenities: [], petsAllowed: false };
+const FILTERS = { currency: null, maxNightlyPrice: null, amenities: [], settings: [], petsAllowed: false };
 let database: PostgresDatabase;
 let listings: PostgresListings;
 let queries: PostgresListingQueries;

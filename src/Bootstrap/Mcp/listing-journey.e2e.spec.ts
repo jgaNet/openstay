@@ -145,6 +145,7 @@ describe('a listing created through an assistant (get_listing_checklist)', () =>
       'location',
       'layout',
       'amenities',
+      'settings',
       'pricing',
       'rules',
       'texts',
@@ -235,6 +236,16 @@ describe('a listing created through an assistant (get_listing_checklist)', () =>
     expect(unknown!.message).toContain('garden');
     await client.callTool({ name: 'declare_amenities', arguments: { listingId, amenities: ['wifi', 'garden'] } });
 
+    // The settings (ADR 122): optional, asked next, the countryside among the options, in the host's language.
+    now = await checklist({ listingId });
+    expect(now.next).toMatchObject({ step: 'settings', kind: 'multi_choice' });
+    expect(now.next!.options).toContainEqual({ value: 'countryside', label: 'Campagne' });
+    const moon = refusal(
+      await client.callTool({ name: 'declare_settings', arguments: { listingId, settings: ['countryside', 'moon'] } }),
+    );
+    expect(moon).toMatchObject({ error: 'UnknownSetting' });
+    await client.callTool({ name: 'declare_settings', arguments: { listingId, settings: ['countryside', 'village'] } });
+
     // The rules: defaulted until the host keeps them, then done.
     now = await checklist({ listingId });
     expect(now.next).toMatchObject({ step: 'rules', kind: 'confirm' });
@@ -264,7 +275,7 @@ describe('a listing created through an assistant (get_listing_checklist)', () =>
     expect(now.next).toMatchObject({ step: 'arrival', kind: 'text' });
     now = await checklist({ listingId, skip: ['photos', 'arrival'] });
     expect(now.next).toMatchObject({ step: 'review', kind: 'confirm' });
-    expect(now.progress).toEqual({ done: 7, total: 10 });
+    expect(now.progress).toEqual({ done: 8, total: 11 });
     // The preview the host is shown before approving: the listing in their words, and its page as travellers will see it.
     expect(now.links.preview).toMatch(new RegExp(`/listing/#${listingId}$`));
     expect(now.next).toMatchObject({ url: now.links.preview });

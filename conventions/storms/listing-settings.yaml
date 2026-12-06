@@ -1,0 +1,46 @@
+# Search by setting (campagne, ville, bord de mer…), as the session decided it on 2026-12-06: a closed, exhaustive list
+# a host picks from to describe where the place is and what it is, and a traveller searches by. Hosts proposing new
+# settings, validated by an administrator, is the next feature (listing-setting-proposals).
+schemaVersion: 1
+feature: listing-settings
+intent: A host says where a place is and what kind of place it is, from a closed list of settings (by the sea, in the
+  countryside, in a city, a sea view, a ski resort nearby, a cabin…); a traveller searches by them.
+done: true
+hotSpots:
+- question: A free tag, or a list?
+  decision: 'A closed list, as exhaustive as it can be, in four families: the setting (sea, mountains, countryside, city…),
+    the view, what is nearby, and the kind of place (cabin, chalet, farm, unusual…). A host names several. The domain refuses
+    a name outside the list, and a search that names one (API-BODY-SHAPE), as for the amenities (ADR 15, ADR 122).'
+- question: Must a host name a setting before publishing?
+  decision: No. It is a step of the checklist a host may leave for later; a listing without one is published and found by
+    every search that names no setting.
+- question: Can a host add a setting the list lacks?
+  decision: 'Yes, in the next feature: the host proposes one, shown on their listing at once; it is searchable only once an
+    administrator accepts it, renames it or merges it into one of the list. Until then the list is the one of ADR 122.'
+- question: Where do the labels live?
+  decision: The list and its labels, in French and in English, are answered by OpenStay (GET /listing-settings), so the site,
+    the assistant and the next feature's accepted settings read one list.
+- question: How does a search combine several settings?
+  decision: A listing is kept when it has every setting named, as for the amenities.
+contexts:
+- id: Listings
+  commands:
+  - name: DeclareSettings
+    actor: a signed-in account
+    route: PUT /listings/{param}/settings
+    aggregate: Listing
+    events:
+    - SettingsDeclared
+  queries:
+  - name: GetListingSettings
+    actor: anyone
+    route: GET /listing-settings
+  events:
+  - SettingsDeclared
+  policies: []
+links:
+- mechanism: owned-port
+  upstream: Listings
+  downstream: Booking
+  contracts:
+  - ListingTerms
