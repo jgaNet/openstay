@@ -14,6 +14,8 @@
     <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/" />
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
     <meta name="theme-color" content="#0f766e" />
+    <!-- OpenStay's page in ChatGPT's app directory, e.g. https://chatgpt.com/apps/...; empty until the app is published, and the link is hidden. -->
+    <meta name="openstay-chatgpt-app" content="" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt" />
 
@@ -197,6 +199,13 @@
         <textarea id="ask-input" rows="1" placeholder="Un appartement à Nantes du 12 au 15 mars, 2 adultes, moins de 100 € la nuit" autocomplete="off" enterkeyhint="search"></textarea>
         <button type="submit"><svg aria-hidden="true" style="width:18px;height:18px"><use href="#ic-search"/></svg>Demander</button>
       </form>
+      <div class="ask-elsewhere">
+        <span>Ou demandez à votre assistant, avec OpenStay :</span>
+        <a class="assistant-link" id="to-chatgpt" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a>
+        <a class="assistant-link" id="to-claude" href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
+        <a class="link small" id="add-chatgpt" href="#" target="_blank" rel="noopener" hidden>Ajouter OpenStay à ChatGPT</a>
+        <a class="link small" href="developers/">Ajouter OpenStay à Claude</a>
+      </div>
       <div class="chips" aria-label="Exemples de demandes">
         <button type="button" class="chip">Une maison au bord de la mer en Bretagne pour 4, une semaine en juillet</button>
         <button type="button" class="chip">Un chalet à la montagne du 20 au 27 février, animaux acceptés</button>
@@ -613,6 +622,22 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(grow);
   window.addEventListener('load', grow); window.addEventListener('pageshow', grow); window.addEventListener('resize', grow);
   [200, 800, 2000].forEach(ms => setTimeout(grow, ms));
+  // The same request, in the person's assistant: ChatGPT calls the OpenStay app by its name (@OpenStay), once it is published in
+  // its directory and connected; Claude uses the OpenStay connector its user added. The links prefill the request (?q=), observed
+  // and not documented by either: the person reads it and sends it.
+  const assistantText = () => askInput.value.trim() || askInput.placeholder;
+  document.getElementById('to-chatgpt').addEventListener('click', e => {
+    e.currentTarget.href = 'https://chatgpt.com/?q=' + encodeURIComponent('@OpenStay ' + assistantText());
+  });
+  document.getElementById('to-claude').addEventListener('click', e => {
+    e.currentTarget.href = 'https://claude.ai/new?q=' + encodeURIComponent('Avec OpenStay, ' + assistantText().charAt(0).toLowerCase() + assistantText().slice(1));
+  });
+  const chatgptApp = document.querySelector('meta[name="openstay-chatgpt-app"]');
+  if (chatgptApp && chatgptApp.content) {
+    const add = document.getElementById('add-chatgpt');
+    add.href = chatgptApp.content;
+    add.hidden = false;
+  }
   askInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('ask').requestSubmit(); } });
   document.getElementById('ask').addEventListener('submit', e => { e.preventDefault(); const v = askInput.value.trim(); if (v) answer(v); });
   document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => { askInput.value = c.textContent; grow(); answer(c.textContent); }));
