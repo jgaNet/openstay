@@ -941,3 +941,29 @@ footer a {
     height: 280px;
   }
 }
+
+/* The request, sent to the person's assistant with OpenStay. */
+.ask-elsewhere {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.assistant-link {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 7px 12px;
+  text-decoration: none;
+  font-weight: 600;
+}
+.assistant-link:hover {
+  border-color: var(--muted);
+}
+.ask-elsewhere .link.small {
+  font-size: 0.85rem;
+}
