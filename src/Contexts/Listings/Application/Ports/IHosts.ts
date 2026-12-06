@@ -6,8 +6,8 @@ export interface HostTrader {
 }
 
 /**
- * What Listings needs to know about the people around a listing, and Accounts' business: whether an account is a host, and the
- * trader information a host declared. Listings owns the questions; the answers come from an adapter over Accounts' read model
+ * What Listings needs to know about the people around a listing, and Accounts' business: whether an account is a host, the
+ * trader information a host declared, and whether its account is a demo account. Listings owns the questions; the answers come from an adapter over Accounts' read model
  * (ADR 3, ADR 80).
  */
 export interface IHosts {
@@ -16,4 +16,6 @@ export interface IHosts {
   traderOf(hostId: string): Promise<HostTrader | null>;
   /** The language the host reads in, as a tag (`fr`, `en-GB`), or `null` when there is no such account: a new listing is written in it. */
   languageOf(hostId: string): Promise<string | null>;
+  /** Whether an administrator marked the host's account as a demo account: each of its listings then shows as an example. */
+  isDemo(hostId: string): Promise<boolean>;
 }

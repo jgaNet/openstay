@@ -9,6 +9,7 @@ import { ReleaseHoldCommandEvent } from '@Contexts/Booking/Application/Commands/
 import { ReleaseHoldCommandHandler } from '@Contexts/Booking/Application/Commands/ReleaseHold/ReleaseHoldCommandHandler';
 import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
+import { IDemoHosts } from '@Contexts/Booking/Application/Ports/IDemoHosts';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { PostgresHolds } from '@Contexts/Booking/Infrastructure/PostgresHolds';
 import { PostgresListingCalendars } from '@Contexts/Booking/Infrastructure/PostgresListingCalendars';
@@ -54,7 +55,8 @@ const terms = (id: string, overrides: Partial<ListingTerms> = {}): ListingTerms 
 });
 const rooms = Array.from({ length: 12 }, (_, index) => terms(`room-${index + 1}`));
 const single = terms('single-room', { capacity: 1 });
-const all = new Map([...rooms, single].map(listing => [listing.id, listing]));
+const example = terms('example-room', { hostId: 'demo-host' });
+const all = new Map([...rooms, single, example].map(listing => [listing.id, listing]));
 const listings = {
   findById: async (id: string) => all.get(id) ?? null,
   findPublished: async () => [],
@@ -63,6 +65,8 @@ const listings = {
 } as IListingTerms;
 const travellers: ITravellers = { isTraveller: async () => true };
 const suspended = { isSuspended: async () => false } as unknown as ISuspendedHosts;
+/** The host of `example-room` is a demo account: its listing is an example, held by nobody. */
+const demoHosts = { isDemo: async (hostId: string) => hostId === 'demo-host' } as unknown as IDemoHosts;
 
 let database: PostgresDatabase;
 let holds: PostgresHolds;
@@ -89,7 +93,7 @@ const context = (subjectId = 'traveller-1') => {
 };
 
 const together = () =>
-  new HoldNightsTogetherCommandHandler(listings, travellers, calendars, holds, 900, suspended, clock);
+  new HoldNightsTogetherCommandHandler(listings, travellers, calendars, holds, 900, suspended, demoHosts, clock);
 const holdTogether = (listingIds: string[], guests = 2, checkIn = '2027-03-02', checkOut = '2027-03-05') =>
   together().execute(
     HoldNightsTogetherCommandEvent.set({
@@ -100,7 +104,7 @@ const holdTogether = (listingIds: string[], guests = 2, checkIn = '2027-03-02', 
     context().ctx,
   );
 const holdOne = (listingId: string, checkIn = '2027-04-02', checkOut = '2027-04-05') =>
-  new HoldNightsCommandHandler(listings, travellers, calendars, holds, 900, suspended, clock).execute(
+  new HoldNightsCommandHandler(listings, travellers, calendars, holds, 900, suspended, demoHosts, clock).execute(
     HoldNightsCommandEvent.set({ listingId, checkIn, checkOut, guests: 1 }),
     context().ctx,
   );
@@ -143,6 +147,13 @@ describe('HoldNightsTogether', () => {
 
     const unknown = await holdTogether(['room-1', 'nowhere']);
     expect(unknown.error?.type).toBe('NotFound');
+  });
+
+  it('refuses a listing of a demo host, alone or in a group, as an example, and holds nothing', async () => {
+    expect((await holdOne('example-room')).error?.type).toBe('ExampleListing');
+    expect((await holdTogether(['room-1', 'example-room'])).error?.type).toBe('ExampleListing');
+    expect(await holds.findRunningByTraveller('traveller-1', now)).toEqual([]);
+    expect(await calendars.findByListing('room-1')).toBeNull();
   });
 
   it('refuses a listing named twice, and a group of no listing or of more than ten', async () => {

@@ -96,12 +96,20 @@ import {
   AccountReinstatedIntegrationEvent,
   AccountSuspendedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import {
+  AccountMarkedAsDemoIntegrationEvent,
+  AccountUnmarkedAsDemoIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/AccountDemoIntegrationEvents';
 import { AccountSuspendedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountSuspendedIntegrationEventHandler';
 import { AccountReinstatedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountReinstatedIntegrationEventHandler';
 import { UnitsBlockedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/UnitsBlockedIntegrationEventHandler';
 import { UnitsBlockedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/HotelsIntegrationEvents';
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
 import { PostgresSuspendedHosts } from '@Contexts/Booking/Infrastructure/PostgresSuspendedHosts';
+import { IDemoHosts } from '@Contexts/Booking/Application/Ports/IDemoHosts';
+import { PostgresDemoHosts } from '@Contexts/Booking/Infrastructure/PostgresDemoHosts';
+import { AccountMarkedAsDemoIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountMarkedAsDemoIntegrationEventHandler';
+import { AccountUnmarkedAsDemoIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountUnmarkedAsDemoIntegrationEventHandler';
 import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
 import { GetDateChangePreviewQueryHandler } from '@Contexts/Booking/Application/Queries/GetDateChangePreview/GetDateChangePreviewQueryHandler';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
@@ -159,6 +167,8 @@ import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/Integ
  * a host is asked of Accounts through `hosts`, and the listings come through `listingTerms` (docs/adr/0024-a-host-reads-the-bookings-and-occupancy-of-their-listings.md).
  * Booking keeps the hosts an administrator suspended, from Accounts' words (request 66): their listings leave search and cannot be quoted,
  * held or booked, and each confirmed stay of theirs still to come is cancelled by the platform, refunded in full and told to its traveller.
+ * It keeps the hosts an administrator marked as demo accounts the same way, from Accounts' words: their listings stay in search, marked
+ * as examples, and are refused to a quote, a hold and a booking (`ExampleListing`); the price of a stay is still read.
  * A city may cap the nights a listing is let in a calendar year (feature 93): `nightCaps` answers the cap from Regulations, and a confirmed stay,
  * an accepted request or a change of dates that would pass it is refused, inside the listing's calendar transaction.
  * A listing follows up to 10 outside calendars (feature 96): the sweep fetches each over HTTP through `outsideCalendars`, and the
@@ -210,6 +220,7 @@ export function bookingWiring(
   const bookingQueries = new PostgresBookingQueries(database, clock);
   const quoteQueries = new PostgresQuoteQueries(database);
   const suspended: ISuspendedHosts = new PostgresSuspendedHosts(database);
+  const demoHosts: IDemoHosts = new PostgresDemoHosts(database);
   const calendarExports = new PostgresCalendarExports(database);
   const linkSecrets: ICalendarLinkSecrets = new RandomCalendarLinkSecrets();
   /** What a change of dates reads, for the command and for its preview alike (ADR 100). */
@@ -248,6 +259,7 @@ export function bookingWiring(
             quoteTtlSeconds,
             stayPrices,
             suspended,
+            demoHosts,
             clock,
           ),
         ],
@@ -265,6 +277,7 @@ export function bookingWiring(
             paymentTtlSeconds,
             stayPrices,
             suspended,
+            demoHosts,
             nightCaps,
             clock,
             termsAcceptances,
@@ -302,7 +315,16 @@ export function bookingWiring(
       {
         event: HoldNightsCommandEvent,
         handlers: [
-          new HoldNightsCommandHandler(listingTerms, travellers, calendars, holds, holdTtlSeconds, suspended, clock),
+          new HoldNightsCommandHandler(
+            listingTerms,
+            travellers,
+            calendars,
+            holds,
+            holdTtlSeconds,
+            suspended,
+            demoHosts,
+            clock,
+          ),
         ],
       },
       {
@@ -315,6 +337,7 @@ export function bookingWiring(
             holds,
             holdTtlSeconds,
             suspended,
+            demoHosts,
             clock,
           ),
         ],
@@ -436,6 +459,14 @@ export function bookingWiring(
         handlers: [new AccountReinstatedIntegrationEventHandler(suspended)],
       },
       {
+        event: AccountMarkedAsDemoIntegrationEvent,
+        handlers: [new AccountMarkedAsDemoIntegrationEventHandler(demoHosts)],
+      },
+      {
+        event: AccountUnmarkedAsDemoIntegrationEvent,
+        handlers: [new AccountUnmarkedAsDemoIntegrationEventHandler(demoHosts)],
+      },
+      {
         event: UnitsBlockedIntegrationEvent,
         handlers: [new UnitsBlockedIntegrationEventHandler(listingTerms, calendars, clock)],
       },
@@ -448,6 +479,7 @@ export function bookingWiring(
         clock,
         suspended,
         exchangeRates,
+        demoHosts,
       ),
       new GetCalendarQueryHandler(listingTerms, calendars, collaborators, clock),
       new GetQuoteQueryHandler(quoteQueries, exchangeRates),

@@ -46,6 +46,13 @@ import { AccountReinstatedHandler } from '@Contexts/Accounts/Application/Events/
 import { AccountSuspensionDecidedHandler } from '@Contexts/Accounts/Application/Events/AccountSuspensionDecidedHandler';
 import { AccountReinstatementDecidedHandler } from '@Contexts/Accounts/Application/Events/AccountReinstatementDecidedHandler';
 import { AccountSuspendedEvent, AccountReinstatedEvent } from '@Contexts/Accounts/Domain/Account/AccountSuspension';
+import { AccountMarkedAsDemoEvent, AccountUnmarkedAsDemoEvent } from '@Contexts/Accounts/Domain/Account/AccountDemo';
+import { MarkAccountAsDemoCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkAccountAsDemo/MarkAccountAsDemoCommandEvent';
+import { MarkAccountAsDemoCommandHandler } from '@Contexts/Accounts/Application/Commands/MarkAccountAsDemo/MarkAccountAsDemoCommandHandler';
+import { UnmarkAccountAsDemoCommandEvent } from '@Contexts/Accounts/Application/Commands/UnmarkAccountAsDemo/UnmarkAccountAsDemoCommandEvent';
+import { UnmarkAccountAsDemoCommandHandler } from '@Contexts/Accounts/Application/Commands/UnmarkAccountAsDemo/UnmarkAccountAsDemoCommandHandler';
+import { AccountMarkedAsDemoHandler } from '@Contexts/Accounts/Application/Events/AccountMarkedAsDemoHandler';
+import { AccountUnmarkedAsDemoHandler } from '@Contexts/Accounts/Application/Events/AccountUnmarkedAsDemoHandler';
 import { PostgresAccountQueries } from '@Contexts/Accounts/Infrastructure/PostgresAccountQueries';
 import { PostgresAccounts } from '@Contexts/Accounts/Infrastructure/PostgresAccounts';
 import { PostgresOrganisationQueries } from '@Contexts/Accounts/Infrastructure/PostgresOrganisationQueries';
@@ -213,6 +220,14 @@ export function accountsWiring(
         handlers: [new ReinstateAccountCommandHandler(accounts, accountQueries, clock)],
       },
       {
+        event: MarkAccountAsDemoCommandEvent,
+        handlers: [new MarkAccountAsDemoCommandHandler(accounts, accountQueries, clock)],
+      },
+      {
+        event: UnmarkAccountAsDemoCommandEvent,
+        handlers: [new UnmarkAccountAsDemoCommandHandler(accounts, accountQueries, clock)],
+      },
+      {
         event: RequestEmailVerificationCommandEvent,
         handlers: [new RequestEmailVerificationCommandHandler(accounts, emailCodes, clock, emailCodeTtlSeconds)],
       },
@@ -256,6 +271,8 @@ export function accountsWiring(
         event: AccountReinstatedEvent,
         handlers: [new AccountReinstatedHandler(), new AccountReinstatementDecidedHandler()],
       },
+      { event: AccountMarkedAsDemoEvent, handlers: [new AccountMarkedAsDemoHandler()] },
+      { event: AccountUnmarkedAsDemoEvent, handlers: [new AccountUnmarkedAsDemoHandler()] },
       { event: AgentAccessRevokedEvent, handlers: [new AgentAccessRevokedHandler(linkQueries, providerGrants)] },
       { event: ApprovalGrantedEvent, handlers: [new ApprovalGrantedHandler()] },
       { event: ApprovalRetriedEvent, handlers: [new ApprovalRetriedHandler()] },

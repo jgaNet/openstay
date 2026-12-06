@@ -14,6 +14,7 @@ import {
   SearchNeedsCity,
   SearchNeedsCityOrArea,
   SouthAboveNorth,
+  UnknownExampleFilter,
   UnknownFilterAmenity,
   UnknownSort,
   WestEastOfEast,
@@ -58,6 +59,12 @@ export interface SearchArea {
 export type SearchSort = 'default' | 'rating';
 
 /**
+ * Which listings a search finds by their hosts: `none`, the default, leaves out the example listings (those of a demo host), and
+ * `only` finds them and nothing else. Either way the other filters apply the same.
+ */
+export type SearchExamples = 'none' | 'only';
+
+/**
  * What a traveller asks for: a city, an area, or both, a stay if one is given, the guests (1 when none is given), the
  * filters and the order. The city is `null` when the search names none; the area is `null` when it names none.
  */
@@ -68,6 +75,7 @@ export interface SearchDetails {
   guests: number;
   filters: SearchFilters;
   sort: SearchSort;
+  examples: SearchExamples;
 }
 
 const LATITUDE_MAX = 90;
@@ -95,6 +103,7 @@ export class Search extends ValueObject<SearchDetails> {
     amenities?: unknown;
     pets?: unknown;
     sort?: unknown;
+    example?: unknown;
   }): IResult<Search> {
     const city = parseCity(raw.city);
     if (city.isFailure()) return city;
@@ -115,6 +124,9 @@ export class Search extends ValueObject<SearchDetails> {
     const sort = parseSort(raw.sort);
     if (sort.isFailure()) return Result.fail(sort.error);
 
+    const examples = parseExamples(raw.example);
+    if (examples.isFailure()) return Result.fail(examples.error);
+
     return Result.ok(
       new Search({
         city: city.data,
@@ -123,6 +135,7 @@ export class Search extends ValueObject<SearchDetails> {
         guests: guests as number,
         filters: filters.data,
         sort: sort.data,
+        examples: examples.data,
       }),
     );
   }
@@ -137,6 +150,7 @@ export class Search extends ValueObject<SearchDetails> {
         : a.stay.checkIn.getTime() === b.stay.checkIn.getTime() &&
           a.stay.checkOut.getTime() === b.stay.checkOut.getTime()) &&
       a.sort === b.sort &&
+      a.examples === b.examples &&
       a.filters.maxPrice === b.filters.maxPrice &&
       a.filters.currency === b.filters.currency &&
       a.filters.pets === b.filters.pets &&
@@ -247,6 +261,13 @@ function parseSort(raw: unknown): IResult<SearchSort> {
   if (raw === undefined || raw === 'default') return Result.ok('default');
   if (raw === 'rating') return Result.ok('rating');
   return Result.fail(new UnknownSort(raw));
+}
+
+/** Not given: the example listings are left out. `only`: they are the only ones found. Any other value is refused. */
+function parseExamples(raw: unknown): IResult<SearchExamples> {
+  if (raw === undefined) return Result.ok('none');
+  if (raw === 'only') return Result.ok('only');
+  return Result.fail(new UnknownExampleFilter(raw));
 }
 
 function parseStay(checkIn: unknown, checkOut: unknown): IResult<Stay | null> {

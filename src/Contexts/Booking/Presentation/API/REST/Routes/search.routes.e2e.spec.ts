@@ -199,6 +199,7 @@ describe('GET /listings', () => {
         'currency',
         'defaultLanguage',
         'description',
+        'example',
         'hostId',
         'id',
         'language',
@@ -221,6 +222,7 @@ describe('GET /listings', () => {
       rating: null,
       verified: false,
       verifiedAt: null,
+      example: false,
     });
   });
 

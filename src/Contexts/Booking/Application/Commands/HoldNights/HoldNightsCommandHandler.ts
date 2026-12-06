@@ -6,7 +6,8 @@ import { Clock } from '@SharedKernel/Application/Clock';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
-import { HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
+import { IDemoHosts } from '@Contexts/Booking/Application/Ports/IDemoHosts';
+import { ExampleListing, HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
 import { HoldingLimit } from '@Contexts/Booking/Domain/Hold/HoldingLimit';
@@ -33,6 +34,7 @@ export class HoldNightsCommandHandler extends CommandHandler<HoldNightsCommandEv
     private readonly holds: IHoldRepository,
     private readonly ttlSeconds: number,
     private readonly suspended: ISuspendedHosts,
+    private readonly demoHosts: IDemoHosts,
     private readonly clock: Clock,
   ) {
     super();
@@ -51,6 +53,7 @@ export class HoldNightsCommandHandler extends CommandHandler<HoldNightsCommandEv
     const listing = await this.listings.findById(payload.listingId);
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
     if (await this.suspended.isSuspended(listing.hostId)) return Result.fail(new HostSuspended());
+    if (await this.demoHosts.isDemo(listing.hostId)) return Result.fail(new ExampleListing());
 
     const at = this.clock();
     const calendar =

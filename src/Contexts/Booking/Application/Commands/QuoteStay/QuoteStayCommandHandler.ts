@@ -13,7 +13,8 @@ import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
-import { HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
+import { IDemoHosts } from '@Contexts/Booking/Application/Ports/IDemoHosts';
+import { ExampleListing, HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 
 import { QuoteStayCommandEvent } from './QuoteStayCommandEvent';
 
@@ -31,6 +32,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     private readonly ttlSeconds: number,
     private readonly stayPrices: IStayPrices,
     private readonly suspended: ISuspendedHosts,
+    private readonly demoHosts: IDemoHosts,
     private readonly clock: Clock,
   ) {
     super();
@@ -48,6 +50,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     const listing = await this.listings.findById(payload.listingId);
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
     if (await this.suspended.isSuspended(listing.hostId)) return Result.fail(new HostSuspended());
+    if (await this.demoHosts.isDemo(listing.hostId)) return Result.fail(new ExampleListing());
 
     const at = this.clock();
     const calendar = await this.calendars.findByListing(payload.listingId);

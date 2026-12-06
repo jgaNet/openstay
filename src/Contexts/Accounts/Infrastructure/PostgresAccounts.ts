@@ -7,7 +7,8 @@ import { IAccounts } from '@Contexts/Accounts/Application/Ports/IAccounts';
 
 /**
  * A closed account keeps its row with no email and no password (ADR 52): a UNIQUE column takes any number of NULLs, so the
- * email is free again. The ALTERs bring a database created before closing, and before suspending (ADR 68), to the same shape.
+ * email is free again. The ALTERs bring a database created before closing, and before suspending (ADR 68), to the same shape;
+ * an account made before demo accounts is none, `0`, until an administrator marks it as one.
  */
 export const ACCOUNTS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS accounts (
@@ -35,10 +36,11 @@ export const ACCOUNTS_SCHEMA = `
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS trader_address TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS language TEXT NOT NULL DEFAULT 'en';
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS terms_accepted TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS demo INTEGER NOT NULL DEFAULT 0;
 `;
 
 const COLUMNS =
-  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, terms_accepted, version';
+  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, terms_accepted, demo, version';
 
 type Row = {
   id: string;
@@ -46,6 +48,7 @@ type Row = {
   password_hash: string | null;
   roles: string;
   suspended: number;
+  demo: number;
   session_epoch: number;
   email_verified: number;
   email_code_id: string | null;
@@ -88,7 +91,7 @@ export class PostgresAccounts implements IAccounts {
 
     if (account.version === 0) {
       await this.database.run(
-        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, terms_accepted, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, terms_accepted, demo, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         snapshot.id,
         snapshot.email,
         snapshot.passwordHash,
@@ -101,13 +104,14 @@ export class PostgresAccounts implements IAccounts {
         ...traderColumns(snapshot),
         snapshot.language,
         snapshot.termsAccepted,
+        flag(snapshot.demo),
         1,
       );
       return Result.ok();
     }
 
     const changes = await this.database.run(
-      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, trader_legal_name = ?, trader_registration_number = ?, trader_address = ?, language = ?, terms_accepted = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, trader_legal_name = ?, trader_registration_number = ?, trader_address = ?, language = ?, terms_accepted = ?, demo = ?, version = ? WHERE id = ? AND version = ?',
       snapshot.email,
       snapshot.passwordHash,
       JSON.stringify(snapshot.roles),
@@ -119,6 +123,7 @@ export class PostgresAccounts implements IAccounts {
       ...traderColumns(snapshot),
       snapshot.language,
       snapshot.termsAccepted,
+      flag(snapshot.demo),
       account.version + 1,
       snapshot.id,
       account.version,
@@ -166,6 +171,7 @@ function toSnapshot(row: Row): AccountSnapshot {
     passwordHash: row.password_hash,
     roles: JSON.parse(row.roles),
     suspended: row.suspended === 1,
+    demo: row.demo === 1,
     sessionEpoch: row.session_epoch,
     emailVerified: row.email_verified === 1,
     emailCode:

@@ -7,6 +7,7 @@ import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingC
 import { IExchangeRates } from '@Contexts/Booking/Application/Ports/IExchangeRates';
 import { IListingRatings, ListingRatingView } from '@Contexts/Booking/Application/Ports/IListingRatings';
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
+import { IDemoHosts } from '@Contexts/Booking/Application/Ports/IDemoHosts';
 import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { Search, SearchSort, Stay } from '@Contexts/Booking/Domain/Search/Search';
 import { staysOnArrivalDays } from '@Contexts/Booking/Domain/Quote/ArrivalDays';
@@ -35,6 +36,8 @@ export type SearchListingsQuery = {
   amenities?: unknown;
   pets?: unknown;
   sort?: unknown;
+  /** `only` finds the example listings (a demo host's) and nothing else; not given, they are left out. */
+  example?: unknown;
   /** The reader's `Accept-Language` header, or none: each listing's title and description are in the language it matches best (ADR 85). */
   acceptLanguage?: string | null;
 };
@@ -42,8 +45,13 @@ export type SearchListingsQuery = {
 /**
  * A listing a search finds: what the listing is, and its rating as of the day of the search, `null` with no published review (ADR 61). When
  * the search asks for a `display` currency other than the listing's, it carries the nightly price shown in it, indicatively (feature 88).
+ * `example` says its host is a demo account: nobody quotes, holds or books it, and a search finds it only when it asks for examples.
  */
-export type SearchedListing = ListingTerms & { rating: ListingRatingView | null; indicative?: IndicativeNightlyPrice };
+export type SearchedListing = ListingTerms & {
+  rating: ListingRatingView | null;
+  example: boolean;
+  indicative?: IndicativeNightlyPrice;
+};
 
 /** What a search answers: the listings it finds, in the order asked, and that order, which the answer states (ADR 64). */
 export interface SearchAnswer {
@@ -68,6 +76,7 @@ export class SearchListingsQueryHandler extends QueryHandler<
     private readonly clock: Clock,
     private readonly suspended: ISuspendedHosts,
     private readonly exchangeRates: IExchangeRates,
+    private readonly demoHosts: IDemoHosts,
   ) {
     super(listings);
   }
@@ -78,11 +87,15 @@ export class SearchListingsQueryHandler extends QueryHandler<
     const display = displayCurrency(query.display);
     if (display.isFailure()) return Result.fail(display.error);
 
-    const { city, area, guests, stay, filters, sort } = search.data.value;
+    const { city, area, guests, stay, filters, sort, examples } = search.data.value;
     const found = await this.queries.findPublished({ city, area }, guests, filters, query.acceptLanguage ?? null);
     // A suspended host's listings are left out of the search, whatever the place (request 66).
     const suspended = await this.suspended.suspendedAmong(found.map(listing => listing.hostId));
-    const visible = found.filter(listing => !suspended.has(listing.hostId));
+    // A demo host's listings are examples: left out by default, and the only ones found when the search asks for them.
+    const demo = await this.demoHosts.demoAmong(found.map(listing => listing.hostId));
+    const visible = found.filter(
+      listing => !suspended.has(listing.hostId) && demo.has(listing.hostId) === (examples === 'only'),
+    );
     const at = this.clock();
     const listings = stay ? await this.freeForStay(visible, stay, at) : visible;
 
@@ -96,6 +109,7 @@ export class SearchListingsQueryHandler extends QueryHandler<
       return {
         ...listing,
         rating: ratings.get(listing.id) ?? null,
+        example: demo.has(listing.hostId),
         ...(indicative
           ? {
               indicative: {

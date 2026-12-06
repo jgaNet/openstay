@@ -2,6 +2,7 @@ import { ExecutionContext } from '@Architecture/Application';
 
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
+import { IDemoHosts } from '@Contexts/Booking/Application/Ports/IDemoHosts';
 import { IExchangeRates } from '@Contexts/Booking/Application/Ports/IExchangeRates';
 import { IListingRatings, ListingRatingView } from '@Contexts/Booking/Application/Ports/IListingRatings';
 import { IListingTerms, ListingTerms, SearchPlace } from '@Contexts/Booking/Application/Ports/IListingTerms';
@@ -17,6 +18,14 @@ const clock = () => new Date('2026-06-01T12:00:00Z');
 /** Gives no listing a rating: the search's own tests are about the order and the filters, not the ratings. */
 const noRates: IExchangeRates = { rates: async () => ({}) };
 const noRatings: IListingRatings = { findRatings: async () => new Map<string, ListingRatingView>() };
+
+/** Marks no host as a demo account: the search's own tests are about the order and the filters, not the examples. */
+const noDemoHosts: IDemoHosts = {
+  isDemo: async () => false,
+  demoAmong: async () => new Set<string>(),
+  mark: async () => undefined,
+  unmark: async () => undefined,
+};
 
 /** Suspends no host: the search's own tests are about the order and the filters, not the suspensions. */
 const nobodySuspended: ISuspendedHosts = {
@@ -104,10 +113,15 @@ class FakeCalendars implements IListingCalendars {
 describe('SearchListingsQueryHandler', () => {
   it('asks the port for the city and the guests, defaulting to one guest', async () => {
     const terms = new FakeListingTerms([]);
-    await new SearchListingsQueryHandler(terms, new FakeCalendars(), noRatings, clock, nobodySuspended, noRates).handle(
-      { city: 'Lisbon' },
-      context,
-    );
+    await new SearchListingsQueryHandler(
+      terms,
+      new FakeCalendars(),
+      noRatings,
+      clock,
+      nobodySuspended,
+      noRates,
+      noDemoHosts,
+    ).handle({ city: 'Lisbon' }, context);
     expect(terms.asked).toEqual([{ place: { city: 'Lisbon', area: null }, guests: 1, filters: NO_FILTERS }]);
   });
 
@@ -120,6 +134,7 @@ describe('SearchListingsQueryHandler', () => {
       clock,
       nobodySuspended,
       noRates,
+      noDemoHosts,
     ).handle({ city: 'Lisbon' }, context);
     expect(result.isFailure()).toBe(false);
     if (result.isFailure()) return;
@@ -136,6 +151,7 @@ describe('SearchListingsQueryHandler', () => {
       clock,
       nobodySuspended,
       noRates,
+      noDemoHosts,
     ).handle({ city: 'Lisbon', checkIn: '2027-03-01', checkOut: '2027-03-03', guests: 2 }, context);
     if (result.isFailure()) throw new Error('expected a result');
     expect(result.data.listings.map(each => each.id)).toEqual(['x', 'z']);
@@ -151,6 +167,7 @@ describe('SearchListingsQueryHandler', () => {
       clock,
       nobodySuspended,
       noRates,
+      noDemoHosts,
     ).handle({ city: 'Lisbon' }, context);
     if (result.isFailure()) throw new Error('expected a result');
     expect(result.data.listings.map(each => each.id)).toEqual(['x']);
@@ -166,6 +183,7 @@ describe('SearchListingsQueryHandler', () => {
       clock,
       nobodySuspended,
       noRates,
+      noDemoHosts,
     ).handle({ city: 'Lisbon', checkIn: '2027-03-02', checkOut: '2027-03-02' }, context);
     expect(result.isFailure()).toBe(true);
     if (result.isFailure()) expect(result.error.type).toBe('NoNight');
@@ -181,6 +199,7 @@ describe('SearchListingsQueryHandler', () => {
       clock,
       nobodySuspended,
       noRates,
+      noDemoHosts,
     ).handle({ city: 'Lisbon', maxPrice: '12000', amenities: 'pool', pets: 'true' }, context);
     expect(terms.asked).toEqual([
       {
@@ -202,6 +221,7 @@ describe('SearchListingsQueryHandler', () => {
       clock,
       nobodySuspended,
       noRates,
+      noDemoHosts,
     ).handle({ city: 'Lisbon', amenities: 'jacuzzi' }, context);
     expect(result.isFailure()).toBe(true);
     if (result.isFailure()) expect(result.error.type).toBe('UnknownFilterAmenity');
@@ -229,6 +249,7 @@ describe('SearchListingsQueryHandler ratings', () => {
       clock,
       nobodySuspended,
       noRates,
+      noDemoHosts,
     ).handle({ city: 'Lisbon' }, context);
 
     expect(asked).toEqual([{ ids: ['b', 'a', 'c'], today: '2026-06-01' }]);
@@ -265,6 +286,7 @@ describe('SearchListingsQueryHandler sorting by rating', () => {
       clock,
       nobodySuspended,
       noRates,
+      noDemoHosts,
     ).handle({ city: 'Lisbon', sort: 'rating' }, context);
     if (result.isFailure()) throw new Error('expected a result');
     expect(result.data.order).toBe('rating');
@@ -281,6 +303,7 @@ describe('SearchListingsQueryHandler sorting by rating', () => {
       clock,
       nobodySuspended,
       noRates,
+      noDemoHosts,
     ).handle({ city: 'Lisbon', sort: 'rating' }, context);
     if (result.isFailure()) throw new Error('expected a result');
     expect(result.data.listings.map(each => each.id)).toEqual(['x', 'y', 'z', 'u1', 'u2']);
@@ -297,6 +320,7 @@ describe('SearchListingsQueryHandler sorting by rating', () => {
         clock,
         nobodySuspended,
         noRates,
+        noDemoHosts,
       ).handle({ city: 'Lisbon', sort }, context);
       if (result.isFailure()) throw new Error('expected a result');
       expect(result.data.order).toBe('default');
@@ -314,12 +338,52 @@ describe('SearchListingsQueryHandler sorting by rating', () => {
       clock,
       nobodySuspended,
       noRates,
+      noDemoHosts,
     );
 
     const refused = await handler.handle({ city: 'Lisbon', sort: 'price' }, context);
     expect(refused.isFailure()).toBe(true);
     if (refused.isFailure()) expect(refused.error.type).toBe('UnknownSort');
     expect(terms.asked).toEqual([]);
+  });
+});
+
+describe('SearchListingsQueryHandler, with demo hosts', () => {
+  const terms = () =>
+    new FakeListingTerms([listing('a', { hostId: 'demo' }), listing('b'), listing('c', { hostId: 'demo' })]);
+  const demoHosts: IDemoHosts = {
+    ...noDemoHosts,
+    demoAmong: async hostIds => new Set(hostIds.filter(hostId => hostId === 'demo')),
+  };
+  const search = (query: Record<string, unknown>) =>
+    new SearchListingsQueryHandler(
+      terms(),
+      new FakeCalendars(),
+      noRatings,
+      clock,
+      nobodySuspended,
+      noRates,
+      demoHosts,
+    ).handle({ city: 'Lisbon', ...query }, context);
+
+  it("leaves a demo host's listings out by default, and marks the others as no example", async () => {
+    const result = await search({});
+    if (result.isFailure()) throw new Error('expected a result');
+    expect(result.data.listings.map(each => [each.id, each.example])).toEqual([['b', false]]);
+  });
+
+  it("finds only a demo host's listings with example=only, in the port's order, each marked as an example", async () => {
+    const result = await search({ example: 'only' });
+    if (result.isFailure()) throw new Error('expected a result');
+    expect(result.data.listings.map(each => [each.id, each.example])).toEqual([
+      ['a', true],
+      ['c', true],
+    ]);
+  });
+
+  it('refuses any other value of example by its rule', async () => {
+    const result = await search({ example: 'yes' });
+    expect(result.isFailure() && result.error.type).toBe('UnknownExampleFilter');
   });
 });
 
@@ -338,6 +402,7 @@ describe('SearchListingsQueryHandler, with suspended hosts', () => {
       clock,
       suspending('suspended'),
       noRates,
+      noDemoHosts,
     ).handle({ city: 'Lisbon' }, context);
     if (result.isFailure()) throw new Error('expected a result');
     expect(result.data.listings.map(each => each.id)).toEqual(['b', 'd']);
@@ -352,6 +417,7 @@ describe('SearchListingsQueryHandler, with suspended hosts', () => {
       clock,
       nobodySuspended,
       noRates,
+      noDemoHosts,
     ).handle({ city: 'Lisbon' }, context);
     if (result.isFailure()) throw new Error('expected a result');
     expect(result.data.listings.map(each => each.id)).toEqual(['a']);
@@ -374,6 +440,7 @@ describe('a search that asks for a display currency (feature 88)', () => {
       clock,
       nobodySuspended,
       someRates,
+      noDemoHosts,
     ).handle({ city: 'Lisbon', display: 'GBP' }, context);
 
     if (result.isFailure()) throw new Error('expected a result');
@@ -392,6 +459,7 @@ describe('a search that asks for a display currency (feature 88)', () => {
       clock,
       nobodySuspended,
       someRates,
+      noDemoHosts,
     ).handle({ city: 'Lisbon', display: 'EUR' }, context);
     const noRate = await new SearchListingsQueryHandler(
       terms,
@@ -400,6 +468,7 @@ describe('a search that asks for a display currency (feature 88)', () => {
       clock,
       nobodySuspended,
       someRates,
+      noDemoHosts,
     ).handle({ city: 'Lisbon', display: 'CHF' }, context);
 
     if (same.isFailure() || noRate.isFailure()) throw new Error('expected a result');
@@ -415,6 +484,7 @@ describe('a search that asks for a display currency (feature 88)', () => {
       clock,
       nobodySuspended,
       someRates,
+      noDemoHosts,
     ).handle({ city: 'Lisbon', display: 'USD' }, context);
     expect(result.isFailure()).toBe(true);
   });

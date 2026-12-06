@@ -19,6 +19,7 @@ type SearchQuerystring = {
   amenities?: string;
   pets?: string;
   sort?: string;
+  example?: string;
 };
 
 export class FastifySearchController {
@@ -45,6 +46,7 @@ export class FastifySearchController {
       amenities,
       pets,
       sort,
+      example,
     } = req.query;
     // The reader's language is read as the header came: Listings matches it, and the search finds the same listings for every language.
     // The query string is text: the number of guests is read as a number here, and the area's edges and the filters are read by the domain, which refuses what does not make sense.
@@ -64,6 +66,7 @@ export class FastifySearchController {
         amenities,
         pets,
         sort,
+        example,
         acceptLanguage: req.headers['accept-language'] ?? null,
       },
       req.executionContext,

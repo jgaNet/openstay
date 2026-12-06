@@ -1,7 +1,8 @@
 // A listing's page: what the host declared (GET /listings/{id}), its reviews, the nights (GET /listings/{id}/calendar),
 // the price of a stay for anyone (GET /listings/{id}/price), then, signed in, the quote (POST /quotes, read at
 // GET /quotes/{id}) and the booking made from it (POST /bookings), which lands on the booking's page. The page
-// decides nothing: a stay the listing does not take is refused by the rule's name.
+// decides nothing: a stay the listing does not take is refused by the rule's name. A listing of a demo host (an
+// example, `example: true`) is badged, its price still read, and no quote is offered: it shows OpenStay and cannot be booked.
 (() => {
   const T = window.OPENSTAY_UI;
   const S = window.OpenStay;
@@ -78,8 +79,9 @@
       : [];
     box.innerHTML = `
       <div class="listing-head">
-        <div><h1>${esc(l.title)}</h1><p class="muted">${esc(l.city)}, ${esc(l.country)} · ${rating}</p></div>
+        <div><h1>${esc(l.title)}${l.example ? ` <span class="badge inline-badge">${T.example}</span>` : ''}</h1><p class="muted">${esc(l.city)}, ${esc(l.country)} · ${rating}</p></div>
       </div>
+      ${l.example ? `<p class="alert notice">${T.exampleListing}</p>` : ''}
       ${l.status === 'draft' ? `<p class="alert notice">${T.preview}</p>` : l.status !== 'published' ? `<p class="alert notice">${T.notPublished}</p>` : ''}
       ${
         l.photos && l.photos.length
@@ -234,9 +236,14 @@
     priceBox.innerHTML = `<h3>${T.priceTitle.replace('{nights}', plural(p.nights, T.nights))}</h3>${ledger(p, p.currency)}
       <p class="muted small">${T.priceNote} ${T.policy[p.cancellationPolicy] || ''}</p>
       ${taken.length ? `<p class="alert notice">${T.nightsTaken.replace('{dates}', taken.map(day).join(', '))}</p>` : ''}
-      <div class="actions"><button class="pill-btn primary" id="ask-quote" ${taken.length ? 'disabled' : ''}>${T.askQuote}</button></div>
-      <p class="muted small">${T.quoteNote}</p>`;
-    document.getElementById('ask-quote').addEventListener('click', e => busy(e.currentTarget, askQuote));
+      ${
+        listing && listing.example
+          ? `<p class="alert notice">${T.exampleListing}</p>`
+          : `<div class="actions"><button class="pill-btn primary" id="ask-quote" ${taken.length ? 'disabled' : ''}>${T.askQuote}</button></div>
+      <p class="muted small">${T.quoteNote}</p>`
+      }`;
+    const ask = document.getElementById('ask-quote');
+    if (ask) ask.addEventListener('click', e => busy(e.currentTarget, askQuote));
   }
   form.addEventListener('submit', e => {
     e.preventDefault();

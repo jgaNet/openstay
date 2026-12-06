@@ -922,6 +922,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -1318,6 +1319,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -2743,6 +2748,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -3139,6 +3145,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -4444,6 +4454,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -4840,6 +4851,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -4955,6 +4970,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -5351,6 +5367,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -5638,6 +5658,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -6034,6 +6055,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -6570,6 +6595,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -6966,6 +6992,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -7167,6 +7197,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -7563,6 +7594,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -7738,6 +7773,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -8134,6 +8170,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -15071,6 +15111,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -15467,6 +15508,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -15698,6 +15743,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -16094,6 +16140,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -16918,6 +16968,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -17314,6 +17365,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -18221,7 +18276,7 @@
     {
       "name": "search_accommodations",
       "title": "search accommodations",
-      "description": "Search the published accommodations: by city or by an area (south, west, north, east, decimal degrees), for dates (checkIn and checkOut, YYYY-MM-DD, both or neither), a number of guests, a highest nightly price in the listing's currency, amenities (a comma-separated list), pets allowed, and a sort (default, or rating). Answers the listings in the stated order, with stable ids to pass to the other tools. Prices are in the minor unit of the currency.",
+      "description": "Search the published accommodations: by city or by an area (south, west, north, east, decimal degrees), for dates (checkIn and checkOut, YYYY-MM-DD, both or neither), a number of guests, a highest nightly price in the listing's currency, amenities (a comma-separated list), pets allowed, and a sort (default, or rating). Example listings, which show what OpenStay looks like and cannot be booked, are left out unless `example` is `only`, which finds them alone; each listing says whether it is one (`example`). Answers the listings in the stated order, with stable ids to pass to the other tools. Prices are in the minor unit of the currency.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -18267,6 +18322,10 @@
           "sort": {
             "type": "string"
           },
+          "example": {
+            "type": "string",
+            "description": "Set to `only` to see only example listings: listings that show what OpenStay looks like and cannot be booked. Without it, example listings are left out."
+          },
           "language": {
             "type": "string",
             "description": "The language the texts are wanted in (an Accept-Language value)"
@@ -18304,6 +18363,7 @@
                 "status",
                 "verified",
                 "verifiedAt",
+                "example",
                 "photos",
                 "location"
               ],
@@ -18369,6 +18429,10 @@
                     "string",
                     "null"
                   ]
+                },
+                "example": {
+                  "type": "boolean",
+                  "description": "Whether its host’s account is a demo account: an example listing, which shows OpenStay and is quoted, held or booked by nobody"
                 },
                 "photos": {
                   "type": "array",
@@ -18878,6 +18942,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -19274,6 +19339,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -19374,6 +19443,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -19770,6 +19840,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -19946,6 +20020,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -20342,6 +20417,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -20445,6 +20524,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -20841,6 +20921,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -20944,6 +21028,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -21340,6 +21425,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -21443,6 +21532,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -21839,6 +21929,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -21942,6 +22036,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -22338,6 +22433,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -22437,6 +22536,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -22833,6 +22933,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -22932,6 +23036,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -23328,6 +23433,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -23423,6 +23532,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -23819,6 +23929,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -23919,6 +24033,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -24315,6 +24430,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -24429,6 +24548,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -24825,6 +24945,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -24986,6 +25110,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -25382,6 +25507,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -25617,6 +25746,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -26013,6 +26143,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -26116,6 +26250,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -26512,6 +26647,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -26749,6 +26888,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -27145,6 +27285,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",
@@ -27248,6 +27392,7 @@
           "rating",
           "trader",
           "cityTouristTax",
+          "example",
           "digest"
         ],
         "properties": {
@@ -27644,6 +27789,10 @@
                 ]
               }
             }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
           },
           "digest": {
             "type": "string",

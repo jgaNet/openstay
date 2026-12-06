@@ -14,8 +14,9 @@ import { IHoldRepository } from '@Contexts/Booking/Domain/Hold/Ports/IHoldReposi
 import { IQuoteRepository } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteRepository';
 import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
+import { IDemoHosts } from '@Contexts/Booking/Application/Ports/IDemoHosts';
 import { ICityNightCaps } from '@Contexts/Booking/Application/Ports/ICityNightCaps';
-import { HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
+import { ExampleListing, HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 import { ITermsAcceptances } from '@Contexts/Booking/Application/Ports/ITermsAcceptances';
 import { IApprovals } from '@Contexts/Booking/Application/Ports/IApprovals';
 import { settleApproval } from '@Contexts/Booking/Application/SettleApproval';
@@ -52,6 +53,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private readonly paymentTtlSeconds: number,
     private readonly stayPrices: IStayPrices,
     private readonly suspended: ISuspendedHosts,
+    private readonly demoHosts: IDemoHosts,
     private readonly nightCaps: ICityNightCaps,
     private readonly clock: Clock,
     private readonly termsAcceptances: ITermsAcceptances,
@@ -165,6 +167,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     const listing = await this.listings.findById(quote.listingId);
     if (!listing) return Result.fail(new NotFoundException('Booking', 'Listing not found'));
     if (await this.suspended.isSuspended(listing.hostId)) return Result.fail(new HostSuspended());
+    if (await this.demoHosts.isDemo(listing.hostId)) return Result.fail(new ExampleListing());
 
     // The traveller accepted the terms in force, and the booking keeps the version it was made under (request 98).
     const terms = termsOfBooking(await this.termsAcceptances.of(by.data.value));

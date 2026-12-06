@@ -31,6 +31,8 @@ export interface AdministeredAccountView {
   email: string | null;
   roles: AccountRole[];
   status: 'active' | 'suspended' | 'closed';
+  /** Whether an administrator marked it as a demo account: every listing of the host is an example, booked by nobody. */
+  demo: boolean;
 }
 
 /**

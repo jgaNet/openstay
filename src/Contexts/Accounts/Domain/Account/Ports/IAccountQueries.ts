@@ -40,6 +40,11 @@ export interface IAccountQueries {
    * moved its session epoch on since (request 66, ADR 68).
    */
   isCurrentSession(id: string, sessionEpoch: number): Promise<boolean>;
+  /**
+   * Whether an administrator marked the account as a demo account: every listing of the host is an example, booked by nobody. False
+   * when there is no such account. Listings asks it through its own port, to show a listing as an example.
+   */
+  isDemo(id: string): Promise<boolean>;
   /** Whether the account is one of OpenStay's administrators: Accounts decides it, from ADMIN_EMAILS (ADR 41). */
   isAdministrator(id: string): Promise<boolean>;
 }

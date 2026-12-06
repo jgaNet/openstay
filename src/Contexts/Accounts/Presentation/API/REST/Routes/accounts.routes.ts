@@ -142,6 +142,18 @@ export const accountRoutes = function (
     controller.reinstate.bind(controller),
   );
 
+  fastify.post(
+    '/admin/accounts/:id/mark-as-demo',
+    { schema: { tags: ['accounts'], params: AdminAccountParamsSchema, response: AdminCommandResSchema } },
+    controller.markAsDemo.bind(controller),
+  );
+
+  fastify.post(
+    '/admin/accounts/:id/unmark-as-demo',
+    { schema: { tags: ['accounts'], params: AdminAccountParamsSchema, response: AdminCommandResSchema } },
+    controller.unmarkAsDemo.bind(controller),
+  );
+
   fastify.get(
     '/admin/accounts/:id',
     { schema: { tags: ['accounts'], params: AdminAccountParamsSchema, response: GetAccountResSchema } },
