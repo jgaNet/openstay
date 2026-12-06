@@ -372,6 +372,7 @@
 <script src="../examples.js"></script>
 <script src="../api.js"></script>
 <script src="../map.js"></script>
+<script src="../home-examples.js"></script>
 <script>
   const eur = n => '€' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const eur0 = n => '€' + Math.round(n).toLocaleString('en-GB');
@@ -415,7 +416,10 @@
       cards.appendChild(a);
     });
   }
-  render(listings, 3, 2);
+  // With an API, the showcase is the example listings OpenStay holds (home-examples.js), with their own filters;
+  // examples.js stays the showcase without one, or when the API answers none.
+  const withApi = !!(window.OpenStay && window.OpenStay.api && !window.OpenStay.demo);
+  if (!withApi) render(listings, 3, 2);
   document.querySelectorAll('.cat').forEach(b => b.addEventListener('click', () => {
     document.querySelectorAll('.cat').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
     const cat = b.dataset.cat;
@@ -615,7 +619,13 @@
       (bt ? `<p>${fill(SEARCH_T.best, { title: S.esc(best.title), city: S.esc(best.city), rating: best.rating && best.rating.count ? '★ ' + best.rating.overall.toLocaleString(SEARCH_T.locale, { maximumFractionDigits: 1 }) : '', total: eur(bt.total / 100), nights: nightsLabel(bt.nights) })}</p>` : '');
   }
   // The category chips filter the examples only; with an API the request is the way in.
-  if (window.OpenStay && window.OpenStay.api) document.querySelector('.cats').hidden = true;
+  if (withApi) {
+    window.OpenStayHomeExamples({ T: { all: 'All', instant: 'Instant booking', pets: 'Pets welcome', long: 'Long stays', family: '4 guests or more', example: 'Example', aNight: 'a night', forW: 'for', nights: 'nights', allIn: 'all included', listingPath: 'listing/', cities: {} }, locale: 'en-GB', cards, cats: document.querySelector('.cats'), eur, eur0 }).then(shown => {
+      if (shown) return;
+      document.querySelector('.cats').hidden = true;
+      render(listings, 3, 2);
+    });
+  }
   const askInput = document.getElementById('ask-input');
   const grow = () => { askInput.style.height = 'auto'; askInput.style.height = Math.min(askInput.scrollHeight, 200) + 'px'; };
   askInput.addEventListener('input', grow); grow();
