@@ -135,6 +135,15 @@ export interface StayPaidPayload {
   total: number;
   currency: string;
   method: 'card' | 'direct';
+  /** When it was paid, an ISO instant (ADR 121). */
+  paidAt?: string;
+  /**
+   * The latest moment its payout is released when the traveller reports nothing at the arrival: the arrival time plus 24 hours, an
+   * ISO instant; null when the listing's arrival could not be read (ADR 121).
+   */
+  payoutReleasedBy?: string | null;
+  /** The listing's time zone, in which the two instants are told (tz database); null with `payoutReleasedBy`. */
+  timeZone?: string | null;
 }
 
 /**

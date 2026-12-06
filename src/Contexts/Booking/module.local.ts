@@ -427,7 +427,7 @@ export function bookingWiring(
       },
       {
         event: BookingMarkedPaidEvent,
-        handlers: [new StayPaidHandler()],
+        handlers: [new StayPaidHandler(listingTerms)],
       },
       {
         event: ArrivalInstructionsDueEvent,

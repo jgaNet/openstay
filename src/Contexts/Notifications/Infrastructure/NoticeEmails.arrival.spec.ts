@@ -53,4 +53,51 @@ describe('The notices of a paid stay, as emails (ADR 118)', () => {
     );
     expect(email.text).toContain("Votre hôte n'a pas laissé d'instructions");
   });
+
+  it('tells the host when the payout is released at the latest, in the listing time zone (ADR 121)', () => {
+    const email = noticeEmail(
+      {
+        id: 'n-4',
+        kind: 'stay-paid',
+        hostId: 'host-1',
+        bookingId: 'b-1',
+        checkIn: '2027-03-02',
+        checkOut: '2027-03-05',
+        releasedBy: '2027-03-03T14:00:00.000Z',
+        timeZone: 'Europe/Paris',
+        lang: 'fr',
+      },
+      site,
+    );
+    expect(email.text).toContain('libéré au plus tard le 3 mars 2027');
+    expect(email.text).toContain('15:00');
+    expect(email.text).toContain('rythme de versement');
+  });
+
+  it('confirms the traveller their payment: the amount, when it was received, and the booking to see (ADR 121)', () => {
+    const notice = {
+      id: 'n-5',
+      kind: 'payment-confirmed' as const,
+      accountId: 'traveller-1',
+      bookingId: 'b-1',
+      amount: 32050,
+      currency: 'EUR',
+      paidAt: '2027-02-10T09:30:00.000Z',
+      checkIn: '2027-03-02',
+      checkOut: '2027-03-05',
+      timeZone: 'Europe/Paris',
+      lang: 'fr',
+    };
+    const fr = noticeEmail(notice, site);
+    expect(fr.subject).toBe('Votre paiement est confirmé');
+    expect(fr.text).toMatch(/320,50\s€/);
+    expect(fr.text).toContain('10 février 2027');
+    expect(fr.text).toContain('10:30');
+    expect(fr.text).toContain('https://openstay.test/bookings/#b-1');
+    const en = noticeEmail({ ...notice, lang: 'en' }, site);
+    expect(en.subject).toBe('Your payment is confirmed');
+    expect(en.text).toContain('€320.50');
+    expect(en.text).toContain('https://openstay.test/en/bookings/#b-1');
+    expect(recipientOf(notice)).toEqual({ accountId: 'traveller-1' });
+  });
 });

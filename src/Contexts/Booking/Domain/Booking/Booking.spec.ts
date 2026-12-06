@@ -3,7 +3,7 @@ import { Id } from '@Architecture/Domain';
 import { Quote, QuotedListing } from '@Contexts/Booking/Domain/Quote/Quote';
 import { QuoteStay } from '@Contexts/Booking/Domain/Quote/QuoteStay';
 
-import { Booking, BookedListing } from './Booking';
+import { arrivalSettledBy, Booking, BookedListing } from './Booking';
 import { IdempotencyKey } from './IdempotencyKey';
 import {
   BookingDatesNotChangeable,
@@ -418,5 +418,11 @@ describe("A change of a confirmed booking's dates", () => {
         at,
       }).error,
     ).toBeInstanceOf(BookingDatesNotChangeable);
+  });
+});
+
+describe('arrivalSettledBy', () => {
+  it('is the arrival time plus the 24 hours after which an arrival is presumed (ADR 121)', () => {
+    expect(arrivalSettledBy(new Date('2027-03-02T14:00:00.000Z')).toISOString()).toBe('2027-03-03T14:00:00.000Z');
   });
 });

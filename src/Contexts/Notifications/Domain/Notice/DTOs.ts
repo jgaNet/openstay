@@ -80,6 +80,30 @@ export interface StayPaidNoticeBody {
   bookingId: string;
   checkIn: string;
   checkOut: string;
+  /**
+   * The latest moment the payout is released if the traveller reports nothing at the arrival, an ISO instant told in `timeZone`
+   * (ADR 121); null when it was not known, and absent from a notice owed before it was told.
+   */
+  releasedBy?: string | null;
+  timeZone?: string | null;
+  lang: string;
+}
+
+/**
+ * A stay paid by card, told to its traveller as confirmed (ADR 121): what they paid (`amount`, in the minor unit of `currency`), when
+ * (`paidAt`, an ISO instant told in the listing's `timeZone`, or in UTC when it was not known), and the stay's days. Owed once per
+ * booking; it cannot be turned off: it is the proof of a payment.
+ */
+export interface StayPaymentConfirmedNoticeBody {
+  kind: 'payment-confirmed';
+  accountId: string;
+  bookingId: string;
+  amount: number;
+  currency: string;
+  paidAt: string;
+  checkIn: string;
+  checkOut: string;
+  timeZone: string | null;
   lang: string;
 }
 
@@ -110,6 +134,7 @@ export type NoticeBody =
   | EmailVerificationNoticeBody
   | CalendarConflictNoticeBody
   | StayPaidNoticeBody
+  | StayPaymentConfirmedNoticeBody
   | ArrivalInstructionsNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */

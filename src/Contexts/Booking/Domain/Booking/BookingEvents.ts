@@ -81,6 +81,10 @@ export class BookingMarkedPaidEvent extends DomainEvent<{
   checkOut: string;
   total: number;
   currency: string;
+  /** When it was paid, an ISO instant (ADR 121). */
+  paidAt: string;
+  /** The listing's arrival hour, HH:MM, kept with the booking's house rules: the arrival it reads from it settles the payout. */
+  checkInFrom: string;
 }> {}
 
 /** How Payments said a booking was paid: by card through the provider, or directly to the host as the host declared it (ADR 40). */

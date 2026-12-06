@@ -3,6 +3,7 @@ import { IResult, Result } from '@Architecture/Domain';
 import {
   ArrivalInstructionsNoticeBody,
   StayPaidNoticeBody,
+  StayPaymentConfirmedNoticeBody,
   WithoutLanguage,
 } from '@Contexts/Notifications/Domain/Notice/DTOs';
 import { Notice } from '@Contexts/Notifications/Domain/Notice/Notice';
@@ -10,7 +11,8 @@ import { INoticeRepository } from '@Contexts/Notifications/Domain/Notice/Ports/I
 import { IRecipientLanguages } from '@Contexts/Notifications/Domain/Notice/Ports/IRecipientLanguages';
 
 /**
- * The rule of the notices of a paid stay (ADR 118): its host is told once that a card payment is received, and its traveller is sent
+ * The rule of the notices of a paid stay (ADR 118, ADR 121): its host is told once that a card payment is received, its traveller once
+ * that it is confirmed, and its traveller is sent
  * the arrival instructions once, the day before the check-in. A fact heard again (a redelivered event, a restart) owes nothing new.
  * Neither is switched off by a preference: the first is what the host's money waits on, the second what the traveller needs to get in.
  *
@@ -23,7 +25,7 @@ export class ArrivalNoticeOwing {
   ) {}
 
   async owe(
-    owed: WithoutLanguage<StayPaidNoticeBody | ArrivalInstructionsNoticeBody>,
+    owed: WithoutLanguage<StayPaidNoticeBody | StayPaymentConfirmedNoticeBody | ArrivalInstructionsNoticeBody>,
   ): Promise<IResult<Notice | null>> {
     if (await this.notices.existsForBooking(owed.bookingId, owed.kind)) return Result.ok(null);
 
