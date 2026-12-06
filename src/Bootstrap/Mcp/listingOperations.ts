@@ -25,6 +25,7 @@ import { TranslateListingCommandEvent } from '@Contexts/Listings/Application/Com
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
 import { GetListingTranslationsQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingTranslations/GetListingTranslationsQueryHandler';
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
+import { GetListingChecklistQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingChecklist/GetListingChecklistQueryHandler';
 import {
   AddListingPhotoFromUrlBodySchema,
   AddListingPhotoResultSchema,
@@ -33,6 +34,7 @@ import {
   DeclareTouristTaxBodySchema,
   DescribeListingBodySchema,
   DraftListingBodySchema,
+  GetListingChecklistResSchema,
   GetListingResSchema,
   GetListingTranslationsResSchema,
   GetMyListingsResSchema,
@@ -191,12 +193,26 @@ export const listingOperations: Operation[] = [
     SetListingCurrencyBodySchema as unknown as JsonSchema,
     bodyWith(SetListingCurrencyCommandEvent),
   ),
-  onListing(
-    'SetListingDefaultLanguage',
-    'Listings',
-    SetListingDefaultLanguageBodySchema as unknown as JsonSchema,
-    bodyWith(SetListingDefaultLanguageCommandEvent),
-  ),
+  {
+    // The body's own `language` is the new default: it is not the language the answer is read in, which is that one.
+    name: 'SetListingDefaultLanguage',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    input: withId('listingId', SetListingDefaultLanguageBodySchema as unknown as JsonSchema),
+    output: answer(GetListingResSchema as unknown as Answers),
+    command: input =>
+      SetListingDefaultLanguageCommandEvent.set({
+        listingId: String(input.listingId),
+        language: String(input.language),
+      }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        readListing(application, context, String(input.listingId), input.language),
+      );
+    },
+  },
   {
     // The translation's language is the route's second parameter; the answer is read in it.
     name: 'TranslateListing',
@@ -309,6 +325,44 @@ export const listingOperations: Operation[] = [
         .getQuery(GetMyListingsQueryHandler)
         .handle(undefined, context);
       return result.isFailure() ? result : Result.ok({ items: result.data });
+    },
+  },
+  {
+    // The assistant's guide through a listing's journey: read-only, asked after every change, before any listing exists too.
+    name: 'GetListingChecklist',
+    kind: 'query',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: true,
+    input: {
+      type: 'object',
+      properties: {
+        listingId: { type: 'string', description: 'The listing; left out, the journey before it is drafted' },
+        language: {
+          type: 'string',
+          description: 'The language the questions are wanted in (an Accept-Language value)',
+        },
+        skip: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'Steps the host chose to leave for later (their keys): next passes over them unless publishing needs them',
+        },
+      },
+    },
+    output: answer(GetListingChecklistResSchema as unknown as Answers),
+    async run(input, context, application) {
+      return application
+        .getModule('Listings')
+        .getQuery(GetListingChecklistQueryHandler)
+        .handle(
+          {
+            listingId: str(input.listingId) ?? null,
+            acceptLanguage: str(input.language) ?? null,
+            skip: Array.isArray(input.skip) ? input.skip.filter(step => typeof step === 'string') : [],
+          },
+          context,
+        );
     },
   },
   {

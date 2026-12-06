@@ -96,7 +96,7 @@ describe('the plugin package', () => {
     expect(auth.client).toEqual({ mode: 'cimd' });
     expect(auth.clientSecret).toBeUndefined();
     const reads = DELEGATION_SCOPES.filter(scope => scope.endsWith(':read'));
-    expect([...(auth.defaultScopes as string[])].sort()).toEqual([...reads, 'profile:write'].sort());
+    expect([...(auth.defaultScopes as string[])].sort()).toEqual([...reads].sort());
   });
 
   it('has skills with a name and a description, naming tools of the catalogue only, provider-neutral, with no secret', () => {

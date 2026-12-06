@@ -20,6 +20,10 @@ export interface ListingView {
   /** The country the listing is in, as its ISO 3166-1 alpha-2 code: `FR` until its host sets another. */
   country: CountryCode;
   capacity: number;
+  /** The bedrooms, beds and bathrooms of the place, each as its host counted it; `null` until counted. */
+  bedrooms: number | null;
+  beds: number | null;
+  bathrooms: number | null;
   nightlyPrice: number;
   cleaningFee: number;
   /** The currency every amount of the listing is in, ISO 4217: `EUR` until its host sets another (ADR 86). */
@@ -38,6 +42,8 @@ export interface ListingView {
   /** The amenities the listing offers, in the order of the fixed list of amenities; none until declared. */
   amenities: string[];
   houseRules: HouseRulesView;
+  /** Whether the host declared the house rules, the defaults kept included; `false` while they are the defaults no one confirmed. */
+  houseRulesDeclared: boolean;
   /**
    * Where the listing is on the map, in degrees, as its reader is answered it (ADR 115): a home moved from the point its host set by
    * at most `withinMetres` (100), a unit of a room type exactly (`withinMetres` 0); exactly to its host's own reads. `null` until its

@@ -75,8 +75,8 @@ read from its documentation on 30 November 2026:
 - **The `iss` parameter** in every authorization response, which the tenant setting of step 1 turns on: the client then
   uses one stable redirect URI, published in its document, for every connection.
 
-The scopes the link asks for are the package's (`defaultScopes` in `plugins/openstay/mcp.json`: the five `:read` and
-`profile:write`); a `:write` is asked when a tool first refuses for want of it, by re-authorizing with the scope added,
+The scopes the link asks for are the package's (`defaultScopes` in `plugins/openstay/mcp.json`: the five `:read`, ADR 116);
+a `:write` is asked when a tool first refuses for want of it, by re-authorizing with the scope added,
 and the tenant's consent lists only the new one when it honours the `id_token_hint` the client sends (Auth0 does).
 Each `:write` the person grants joins the delegation OpenStay keeps (ADR 104).
 
@@ -88,7 +88,7 @@ For a directory's client, with ChatGPT itself (**Plugins → Add custom MCP serv
 
 - a token asked with `resource` and `openid email`: does `aud` carry the tenant's `/userinfo` beside the resource, and
   does `/userinfo` answer `email` and `email_verified: true`? If not, OpenStay's own user-info route is the next slice;
-- the consent screen at the link: the six scopes of `defaultScopes`, in the words `SCOPES` gives them;
+- the consent screen at the link: the five scopes of `defaultScopes`, in the words `SCOPES` gives them;
 - the step-up: a tool refused `InsufficientScope` for `booking:write` opens a re-authorization that asks for that scope
   alone, and the delegation OpenStay shows (`GET /v1/accounts/me/agents`) then lists it;
 - which token endpoint method the tenant accepted from the client's document (`private_key_jwt` or `none`), to record

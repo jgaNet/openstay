@@ -12,4 +12,12 @@ export class DraftListingCommandEvent extends CommandEvent<{
   country?: string;
   /** The currency every amount of the listing is in, ISO 4217; left out, the euro (ADR 86). */
   currency?: string;
+  /** The language the title and the description are written in, a tag (`fr`, `en-GB`); left out, the language the host reads in. */
+  defaultLanguage?: string;
+  /** The description, in that language; left out, none yet. */
+  description?: string;
+  /** The bedrooms, beds and bathrooms, each a whole number; one left out is not counted yet. */
+  bedrooms?: number;
+  beds?: number;
+  bathrooms?: number;
 }> {}

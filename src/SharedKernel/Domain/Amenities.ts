@@ -11,6 +11,7 @@ export const AMENITIES = [
   'air-conditioning',
   'heating',
   'pool',
+  'garden',
   'workspace',
 ] as const;
 

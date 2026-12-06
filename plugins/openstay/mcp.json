@@ -14,8 +14,7 @@
               "booking:read",
               "payment:read",
               "message:read",
-              "profile:read",
-              "profile:write"
+              "profile:read"
             ]
           }
         }

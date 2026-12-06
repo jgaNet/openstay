@@ -15,16 +15,30 @@ const DescriptionProperties = {
 const DescriptionFields = ['title', 'city', 'capacity', 'nightlyPrice', 'cleaningFee', 'cancellationPolicy'];
 
 /** A listing is drafted with its country and its currency, which may be left out: France and the euro then (ADR 86). Its describe has none: a country is set on its own route. */
+/** The shape only: the text and the counts a description may carry beside its fields; their rules are the domain's (API-BODY-SHAPE). */
+const DescriptionExtras = {
+  description: { type: 'string' },
+  bedrooms: { type: 'number' },
+  beds: { type: 'number' },
+  bathrooms: { type: 'number' },
+} as const;
+
 export const DraftListingBodySchema = {
   type: 'object',
   required: DescriptionFields,
-  properties: { ...DescriptionProperties, country: { type: 'string' }, currency: { type: 'string' } },
+  properties: {
+    ...DescriptionProperties,
+    country: { type: 'string' },
+    currency: { type: 'string' },
+    defaultLanguage: { type: 'string' },
+    ...DescriptionExtras,
+  },
 } as const;
 
 export const DescribeListingBodySchema = {
   type: 'object',
   required: DescriptionFields,
-  properties: DescriptionProperties,
+  properties: { ...DescriptionProperties, ...DescriptionExtras },
 } as const;
 
 /** The shape only: the code is text, and whether it is one of the listed countries is the domain's to refuse (API-BODY-SHAPE). */
@@ -77,11 +91,13 @@ export const SetStayLimitsBodySchema = {
 } as const;
 
 /** The shape only: a day is text, and the range and the price are the domain's to refuse, as the operation's error. */
-/** The shape only: the latitude and the longitude are numbers of degrees, which is the domain's to refuse when out of range. */
+/**
+ * The shape only: an address is text, placed by the geocoder; the latitude and the longitude are numbers of degrees. Which was given,
+ * and whether the point is in range, is the domain's to refuse.
+ */
 export const LocateListingBodySchema = {
   type: 'object',
-  required: ['latitude', 'longitude'],
-  properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
+  properties: { address: { type: 'string' }, latitude: { type: 'number' }, longitude: { type: 'number' } },
 } as const;
 
 /** The shape only: the amount is a whole number of cents, 0 or more, which is the domain's to refuse. */
@@ -237,6 +253,9 @@ const ListingProperties = {
   city: { type: 'string' },
   country: { type: 'string' },
   capacity: { type: 'number' },
+  bedrooms: { type: ['number', 'null'] },
+  beds: { type: ['number', 'null'] },
+  bathrooms: { type: ['number', 'null'] },
   nightlyPrice: { type: 'number' },
   cleaningFee: { type: 'number' },
   currency: { type: 'string' },
@@ -249,6 +268,7 @@ const ListingProperties = {
   bookingMode: { type: 'string' },
   amenities: { type: 'array', items: { type: 'string' } },
   houseRules: HouseRulesSchema,
+  houseRulesDeclared: { type: 'boolean' },
   location: LocationSchema,
   discounts: DiscountsSchema,
   extraGuests: ExtraGuestsSchema,
@@ -495,4 +515,136 @@ export const GetMyListingsResSchema = {
   200: { type: 'array', items: ListingSchema },
   401: RefusedSchema,
   403: RefusedSchema,
+} as const;
+
+/** The values a step of the checklist reports, each one only on the steps that hold it; a nested value is answered as it is. */
+const ChecklistCurrentSchema = {
+  type: 'object',
+  properties: Object.fromEntries(
+    [
+      'city',
+      'country',
+      'latitude',
+      'longitude',
+      'capacity',
+      'bedrooms',
+      'beds',
+      'bathrooms',
+      'amenities',
+      'nightlyPrice',
+      'cleaningFee',
+      'currency',
+      'touristTax',
+      'cancellationPolicy',
+      'bookingMode',
+      'minNights',
+      'maxNights',
+      'pets',
+      'smoking',
+      'events',
+      'checkInFrom',
+      'checkOutBefore',
+      'title',
+      'description',
+      'language',
+      'photos',
+      'registrationNumber',
+      'requiredByTown',
+      'status',
+    ].map(name => [name, {}]),
+  ),
+} as const;
+
+const ChecklistQuestionSchema = {
+  type: ['object', 'null'],
+  required: ['step', 'question', 'kind'],
+  properties: {
+    step: { type: 'string' },
+    question: { type: 'string' },
+    kind: { type: 'string', enum: ['choice', 'multi_choice', 'number', 'text', 'address', 'upload', 'confirm'] },
+    options: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['value', 'label'],
+        properties: { value: { type: 'string' }, label: { type: 'string' } },
+      },
+    },
+    fields: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['name', 'label'],
+        properties: {
+          name: { type: 'string' },
+          label: { type: 'string' },
+          unit: { type: 'string' },
+          min: { type: 'number' },
+          max: { type: 'number' },
+        },
+      },
+    },
+    suggested: { type: 'object', required: ['value', 'reason'], properties: { value: {}, reason: { type: 'string' } } },
+    url: { type: 'string' },
+  },
+} as const;
+
+/** The checklist of a listing's journey towards its publication (the assistant's guide), or of the journey before the draft. */
+export const GetListingChecklistResSchema = {
+  200: {
+    type: 'object',
+    required: ['listingId', 'status', 'digest', 'language', 'progress', 'steps', 'publishBlockers', 'next', 'links'],
+    properties: {
+      listingId: { type: ['string', 'null'] },
+      status: { type: ['string', 'null'] },
+      digest: { type: ['string', 'null'] },
+      language: { type: 'string' },
+      progress: {
+        type: 'object',
+        required: ['done', 'total'],
+        properties: { done: { type: 'number' }, total: { type: 'number' } },
+      },
+      steps: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['key', 'state', 'required', 'current', 'tool'],
+          properties: {
+            key: { type: 'string' },
+            state: { type: 'string', enum: ['done', 'defaulted', 'missing', 'blocked'] },
+            required: { type: 'boolean' },
+            current: ChecklistCurrentSchema,
+            tool: { type: 'string' },
+          },
+        },
+      },
+      publishBlockers: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['code', 'message', 'resolvedBy'],
+          properties: {
+            code: { type: 'string' },
+            message: { type: 'string' },
+            resolvedBy: { type: 'string', enum: ['host', 'assistant', 'site'] },
+          },
+        },
+      },
+      next: ChecklistQuestionSchema,
+      links: {
+        type: 'object',
+        required: ['edit', 'photos', 'account'],
+        properties: { edit: { type: 'string' }, photos: { type: 'string' }, account: { type: 'string' } },
+      },
+    },
+  },
+  401: RefusedSchema,
+  404: RefusedSchema,
+  409: RefusedSchema,
+} as const;
+
+/** The steps the host chose to leave for later, comma-separated: `?skip=photos,amenities`. */
+export const GetListingChecklistQuerySchema = {
+  type: 'object',
+  properties: { skip: { type: 'string' } },
 } as const;
