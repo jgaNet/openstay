@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Conditions d&#x27;utilisation — OpenStay</title>
+    <meta name="description" content="Les conditions d&#x27;utilisation d&#x27;OpenStay en vigueur, telles qu&#x27;OpenStay les publie et que chaque compte accepte avant de réserver ou de publier." />
+    <link rel="canonical" href="https://openstay.exostic.com/terms/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/terms/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/terms/" />
+    <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/terms/" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#0f766e" />
+    <meta property="og:site_name" content="OpenStay" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:title" content="Conditions d&#x27;utilisation — OpenStay" />
+    <meta property="og:url" content="https://openstay.exostic.com/terms/" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <a class="brand" href="../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M4 16 16 5l12 11" fill="none" stroke="#0f766e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M8 14v12h16V14" fill="none" stroke="#0f766e" stroke-width="3" stroke-linejoin="round" />
+            <circle cx="16" cy="19" r="3" fill="#0f766e" />
+          </svg>
+          OpenStay
+        </a>
+        <nav class="menu" aria-label="Pages">
+          <a href="../">Accueil</a>
+          <a href="../privacy/">Confidentialité</a>
+          <a href="../terms/">Conditions</a>
+          <a href="../support/">Aide</a>
+          <a href="../en/terms/" lang="en" hreflang="en" class="lang">English</a>
+        </nav>
+      </header>
+
+      <main class="legal">
+        <div class="hero" style="grid-template-columns: 1fr; padding-bottom: 8px">
+          <div>
+            <h1>Conditions d&#x27;utilisation</h1>
+            <p class="lede" style="max-width: 70ch">Les conditions d'utilisation d'OpenStay en vigueur, telles qu'OpenStay les publie et que chaque compte accepte avant de réserver ou de publier.</p>
+          </div>
+        </div>
+
+        <section id="en-vigueur">
+          <h2>La version en vigueur</h2>
+          <p class="sub" id="terms-meta" style="max-width: 75ch">Chargement…</p>
+          <pre id="terms-text" style="white-space: pre-wrap; max-width: 75ch; font: inherit" hidden></pre>
+
+        </section>
+
+        <section id="acceptation">
+          <h2>Acceptation</h2>
+          <p class="sub" style="max-width: 75ch">Chaque version est datée et numérotée. Un voyageur l'accepte avant de réserver, un hôte avant de publier, depuis la page de son compte ; une réservation garde la version sous laquelle elle a été faite.</p>
+          <p class="sub" style="max-width: 75ch">OpenStay ne prend aucune commission : le prix d'un séjour est celui de l'hôte. Les règles d'annulation et de remboursement sont celles de l'annonce, affichées avant la réservation.</p>
+
+        </section>
+
+        <section id="contact">
+          <h2>Contact</h2>
+          <p class="sub" style="max-width: 75ch">[Éditeur : nom, forme juridique et adresse à compléter] — [support@… à compléter]. Voir aussi la <a href="../privacy/">politique de confidentialité</a> et l'<a href="../support/">aide</a>.</p>
+
+        </section>
+
+      </main>
+    </div>
+
+    <footer>
+      <div class="wrap">
+        <span>OpenStay. Open source, sans commission.</span>
+        <span>
+          <a href="../">Accueil</a> ·
+          <a href="../privacy/">Confidentialité</a> ·
+          <a href="../terms/">Conditions</a> ·
+          <a href="../support/">Aide</a> ·
+          <a href="https://github.com/jgaNet/openstay">Code</a>
+        </span>
+      </div>
+    </footer>
+    <script>
+      // The terms in force, as OpenStay publishes them (GET /terms): the one text every account accepts, never a copy here.
+      (async () => {
+        const meta = document.getElementById('terms-meta');
+        const text = document.getElementById('terms-text');
+        try {
+          const r = await fetch('https://api.openstay.exostic.com/v1/terms', { headers: { accept: 'application/json' } });
+          if (r.status === 404) return void (meta.textContent = "Aucune version n'est encore publiée. OpenStay est en pré-lancement ; la première version s'affichera ici dès sa publication.");
+          if (!r.ok) return void (meta.textContent = "Les conditions n'ont pas pu être chargées. Réessayez dans un instant.");
+          const current = await r.json();
+          const date = new Date(current.publishedAt).toLocaleDateString('fr-FR', { dateStyle: 'long' });
+          meta.textContent = 'Publiée le {date} · version {version}'.replace('{date}', date).replace('{version}', current.version);
+          text.textContent = current.text;
+          text.hidden = false;
+        } catch {
+          meta.textContent = "Les conditions n'ont pas pu être chargées. Réessayez dans un instant.";
+        }
+      })();
+    </script>
+  </body>
+</html>

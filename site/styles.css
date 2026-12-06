@@ -414,3 +414,31 @@ nav.menu a.lang {
   color: var(--accent-ink);
   font-weight: 600;
 }
+
+/* The privacy, terms and help pages: a table of the data kept, read on a phone as well. */
+.legal section {
+  margin-top: 28px;
+}
+.legal ul {
+  padding-left: 1.2em;
+  line-height: 1.6;
+}
+.legal li {
+  margin: 6px 0;
+}
+.legal-table {
+  border-collapse: collapse;
+  width: 100%;
+  max-width: 75ch;
+  font-size: 0.95em;
+}
+.legal-table th,
+.legal-table td {
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+.legal-table th {
+  background: var(--code-bg);
+}

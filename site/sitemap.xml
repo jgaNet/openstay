@@ -48,4 +48,58 @@
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>
+  <url>
+    <loc>https://openstay.exostic.com/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/privacy/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/privacy/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/privacy/" />
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://openstay.exostic.com/en/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/privacy/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/privacy/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/privacy/" />
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://openstay.exostic.com/terms/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/terms/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/terms/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/terms/" />
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://openstay.exostic.com/en/terms/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/terms/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/terms/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/terms/" />
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://openstay.exostic.com/support/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/support/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/support/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/support/" />
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://openstay.exostic.com/en/support/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/support/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/support/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/support/" />
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
 </urlset>
