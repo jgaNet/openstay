@@ -4,6 +4,7 @@ import { Application, awaitOperation, ExecutionContext, OperationStatus } from '
 import { AddListingPhotoFromUrlCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandEvent';
 import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
 import { DeclareAmenitiesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareAmenities/DeclareAmenitiesCommandEvent';
+import { DeclareSettingsCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareSettings/DeclareSettingsCommandEvent';
 import { DeclareHouseRulesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareHouseRules/DeclareHouseRulesCommandEvent';
 import { DeclareTouristTaxCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareTouristTax/DeclareTouristTaxCommandEvent';
 import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
@@ -26,12 +27,15 @@ import { ReorderListingPhotosCommandEvent } from '@Contexts/Listings/Application
 import { TranslateListingCommandEvent } from '@Contexts/Listings/Application/Commands/TranslateListing/TranslateListingCommandEvent';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
 import { GetListingTranslationsQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingTranslations/GetListingTranslationsQueryHandler';
+import { GetListingSettingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingSettings/GetListingSettingsQueryHandler';
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
 import { GetListingChecklistQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingChecklist/GetListingChecklistQueryHandler';
 import {
   AddListingPhotoFromUrlBodySchema,
   AddListingPhotoResultSchema,
   DeclareAmenitiesBodySchema,
+  DeclareSettingsBodySchema,
+  GetListingSettingsResSchema,
   DeclareHouseRulesBodySchema,
   DeclareTouristTaxBodySchema,
   DescribeListingBodySchema,
@@ -284,6 +288,12 @@ export const listingOperations: Operation[] = [
     bodyWith(DeclareAmenitiesCommandEvent),
   ),
   onListing(
+    'DeclareSettings',
+    'Listings',
+    DeclareSettingsBodySchema as unknown as JsonSchema,
+    bodyWith(DeclareSettingsCommandEvent),
+  ),
+  onListing(
     'DeclareHouseRules',
     'Listings',
     DeclareHouseRulesBodySchema as unknown as JsonSchema,
@@ -380,6 +390,22 @@ export const listingOperations: Operation[] = [
           },
           context,
         );
+    },
+  },
+  {
+    name: 'GetListingSettings',
+    kind: 'query',
+    context: 'Listings',
+    anonymous: true,
+    idempotent: true,
+    input: withLanguage({ type: 'object', properties: {} }),
+    output: answer(GetListingSettingsResSchema as unknown as Answers),
+    async run(input, context, application) {
+      const result = await application
+        .getModule('Listings')
+        .getQuery(GetListingSettingsQueryHandler)
+        .handle({ acceptLanguage: str(input.language) ?? null }, context);
+      return result.isFailure() ? result : Result.ok({ items: result.data });
     },
   },
   {

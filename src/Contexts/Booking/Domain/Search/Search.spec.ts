@@ -10,7 +10,7 @@ describe('Search', () => {
       area: null,
       stay: null,
       guests: 1,
-      filters: { currency: null, maxPrice: null, amenities: [], pets: false },
+      filters: { currency: null, maxPrice: null, amenities: [], settings: [], pets: false },
       sort: 'default',
       examples: 'none',
     });
@@ -28,14 +28,27 @@ describe('Search', () => {
       currency: null,
       maxPrice: 12000,
       amenities: ['wifi', 'pool'],
+      settings: [],
       pets: true,
     });
+  });
+
+  it('reads the settings named, each once, in the order given (ADR 122)', () => {
+    const search = Search.create({ city: 'Lisbon', settings: 'countryside, sea-view,countryside' });
+    if (search.isFailure()) throw new Error('expected a search');
+    expect(search.data.value.filters.settings).toEqual(['countryside', 'sea-view']);
   });
 
   it('reads a highest price of 0 as a filter, and pets=false as none', () => {
     const search = Search.create({ city: 'Lisbon', maxPrice: '0', pets: 'false' });
     if (search.isFailure()) throw new Error('expected a search');
-    expect(search.data.value.filters).toEqual({ currency: null, maxPrice: 0, amenities: [], pets: false });
+    expect(search.data.value.filters).toEqual({
+      currency: null,
+      maxPrice: 0,
+      amenities: [],
+      settings: [],
+      pets: false,
+    });
   });
 
   it.each([
@@ -45,6 +58,8 @@ describe('Search', () => {
     ['an empty highest price', { city: 'Lisbon', maxPrice: '' }, 'InvalidMaxPrice'],
     ['an amenity outside the list', { city: 'Lisbon', amenities: 'wifi,jacuzzi' }, 'UnknownFilterAmenity'],
     ['an empty amenity between commas', { city: 'Lisbon', amenities: 'wifi,,pool' }, 'UnknownFilterAmenity'],
+    ['a setting outside the list', { city: 'Lisbon', settings: 'seaside,moon' }, 'UnknownFilterSetting'],
+    ['an empty setting between commas', { city: 'Lisbon', settings: 'seaside,,city' }, 'UnknownFilterSetting'],
     ['pets that are neither true nor false', { city: 'Lisbon', pets: 'yes' }, 'InvalidPets'],
   ])('refuses %s', (_, raw, type) => {
     const search = Search.create(raw);

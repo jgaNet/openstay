@@ -1037,3 +1037,42 @@
     display: none;
   }
 }
+
+/* The settings of a listing (ADR 122): a family of chips a host ticks, as many as describe the home. */
+.setting-family {
+  border: 0;
+  padding: 0;
+  margin: 10px 0 4px;
+}
+.setting-family legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.chips-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip-pick input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.chip-pick span {
+  display: inline-block;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  user-select: none;
+}
+.chip-pick input:checked + span {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #fff;
+}
+.chip-pick input:focus-visible + span {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}

@@ -1,4 +1,7 @@
 import { AmenityName } from '@SharedKernel/Domain/Amenities';
+import { SettingName } from '@SharedKernel/Domain/ListingSettings';
+
+import { SETTING_LABELS } from '@Contexts/Listings/Application/SettingLabels';
 
 /** The languages the journey's questions are written in; any other reader is answered in English. */
 export type ChecklistLanguage = 'fr' | 'en';
@@ -10,6 +13,7 @@ export interface ChecklistTexts {
     | 'location'
     | 'layout'
     | 'amenities'
+    | 'settings'
     | 'pricing'
     | 'rules'
     | 'texts'
@@ -25,6 +29,8 @@ export interface ChecklistTexts {
   >;
   policies: Record<'flexible' | 'moderate' | 'strict', string>;
   amenities: Record<AmenityName, string>;
+  /** How each setting reads (ADR 122). */
+  settingLabels: Record<SettingName, string>;
   blockers: Record<string, string>;
   reasons: { policy: string; cityTax: string };
   /** The lines of the preview shown to the host before the approval to publish; `{name}` is filled in. */
@@ -46,6 +52,7 @@ export interface PreviewTexts {
   no: string;
   amenities: string;
   noAmenities: string;
+  settings: string;
   photos: string;
   noPhotos: string;
   registration: string;
@@ -60,6 +67,8 @@ const FR: ChecklistTexts = {
     location: 'Où se trouve le logement ? (adresse complète)',
     layout: 'Combien de voyageurs, de chambres, de lits et de salles de bain ?',
     amenities: 'Quels équipements le logement propose-t-il ?',
+    settings:
+      'Comment décrire le lieu ? Son cadre (mer, montagne, campagne, ville…), sa vue, ce qui est à proximité, le type de lieu. Facultatif, mais les voyageurs cherchent par ces mots.',
     pricing: 'Quel prix par nuit et quels frais de ménage ?',
     rules: 'Annulation, animaux, horaires, mode de réservation, durée minimale : on garde les valeurs par défaut ?',
     texts: 'Ce titre et cette description vous conviennent-ils ?',
@@ -91,6 +100,7 @@ const FR: ChecklistTexts = {
     garden: 'Jardin',
     workspace: 'Espace de travail',
   },
+  settingLabels: SETTING_LABELS.fr.settings,
   blockers: {
     TermsNotAccepted: "Les conditions d'OpenStay en vigueur ne sont pas acceptées : à faire dans votre compte.",
     RegistrationNumberRequired: "La commune exige un numéro d'enregistrement.",
@@ -121,6 +131,7 @@ const FR: ChecklistTexts = {
     no: 'non',
     amenities: 'Équipements : {list}',
     noAmenities: 'Équipements : aucun déclaré',
+    settings: 'Cadre : {list}',
     photos: 'Photos : {n} (couverture : {cover})',
     noPhotos: 'Photos : aucune',
     registration: "Numéro d'enregistrement : {number}",
@@ -136,6 +147,8 @@ const EN: ChecklistTexts = {
     location: 'Where is the home? (full address)',
     layout: 'How many guests, bedrooms, beds and bathrooms?',
     amenities: 'What amenities does the home offer?',
+    settings:
+      'How would you describe the place? Its setting (sea, mountains, countryside, city…), its view, what is nearby, the kind of place. Optional, but travellers search by these words.',
     pricing: 'What nightly price and what cleaning fee?',
     rules: 'Cancellation, pets, times, booking mode, minimum stay: keep the defaults?',
     texts: 'Are this title and this description right?',
@@ -167,6 +180,7 @@ const EN: ChecklistTexts = {
     garden: 'Garden',
     workspace: 'Workspace',
   },
+  settingLabels: SETTING_LABELS.en.settings,
   blockers: {
     TermsNotAccepted: "OpenStay's terms in force are not accepted: accept them in your account.",
     RegistrationNumberRequired: 'The town requires a registration number.',
@@ -197,6 +211,7 @@ const EN: ChecklistTexts = {
     no: 'no',
     amenities: 'Amenities: {list}',
     noAmenities: 'Amenities: none declared',
+    settings: 'Setting: {list}',
     photos: 'Photos: {n} (cover: {cover})',
     noPhotos: 'Photos: none',
     registration: 'Registration number: {number}',

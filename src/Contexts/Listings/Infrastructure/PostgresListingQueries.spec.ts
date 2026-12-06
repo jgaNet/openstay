@@ -3,8 +3,10 @@ import { Id } from '@Architecture/Domain';
 import { openEphemeralDatabase } from '@Architecture/Infrastructure/Postgres/ephemeral';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 import { AmenityName } from '@SharedKernel/Domain/Amenities';
+import { SettingName } from '@SharedKernel/Domain/ListingSettings';
 
 import { Amenities } from '@Contexts/Listings/Domain/Listing/Amenities';
+import { Settings } from '@Contexts/Listings/Domain/Listing/Settings';
 import { Listing } from '@Contexts/Listings/Domain/Listing/Listing';
 import { ListingDescription } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { HouseRules } from '@Contexts/Listings/Domain/Listing/HouseRules';
@@ -31,7 +33,13 @@ beforeEach(async () => {
 });
 afterEach(() => database.close());
 
-const NO_FILTERS: ListingFilters = { currency: null, maxNightlyPrice: null, amenities: [], petsAllowed: false };
+const NO_FILTERS: ListingFilters = {
+  currency: null,
+  maxNightlyPrice: null,
+  amenities: [],
+  settings: [],
+  petsAllowed: false,
+};
 
 function description(overrides: { city?: string; capacity?: number; nightlyPrice?: number } = {}) {
   const created = ListingDescription.create({
@@ -56,6 +64,7 @@ async function save(
     capacity?: number;
     nightlyPrice?: number;
     amenities?: AmenityName[];
+    settings?: SettingName[];
     pets?: boolean;
     location?: { latitude: number; longitude: number };
     currency?: CurrencyCode;
@@ -70,6 +79,11 @@ async function save(
     const amenities = Amenities.create(options.amenities);
     if (amenities.isFailure()) throw new Error('the amenities are invalid');
     listing.declareAmenities({ id: host, managesOrganisation: false }, amenities.data);
+  }
+  if (options.settings) {
+    const settings = Settings.create(options.settings);
+    if (settings.isFailure()) throw new Error('the settings are invalid');
+    listing.declareSettings({ id: host, managesOrganisation: false }, settings.data);
   }
   if (options.pets !== undefined) {
     const rules = HouseRules.create({
@@ -193,6 +207,22 @@ describe('PostgresListingQueries.findPublished', () => {
     expect(found.map(each => each.id)).toEqual([both, bothAndMore].sort());
   });
 
+  it('keeps only the listings that have every setting named, and reads them in the order of the list (ADR 122)', async () => {
+    const host = Id.generate();
+    const at = new Date('2027-01-01T10:00:00Z');
+    const both = await save(host, { settings: ['sea-view', 'seaside'], at });
+    await save(host, { settings: ['seaside'], at });
+    await save(host, { at });
+
+    const found = await queries.findPublished({ city: 'Lisbon', area: null }, 1, {
+      ...NO_FILTERS,
+      settings: ['seaside', 'sea-view'],
+    });
+
+    expect(found.map(each => each.id)).toEqual([both]);
+    expect(found[0]?.settings).toEqual(['seaside', 'sea-view']);
+  });
+
   it('keeps only the listings whose house rules allow pets, when asked', async () => {
     const host = Id.generate();
     const at = new Date('2027-01-01T10:00:00Z');
@@ -220,6 +250,7 @@ describe('PostgresListingQueries.findPublished', () => {
       currency: null,
       maxNightlyPrice: 9000,
       amenities: ['pool'],
+      settings: [],
       petsAllowed: true,
     });
 

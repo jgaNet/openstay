@@ -19,6 +19,7 @@ import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/ILis
  * - the arrival days: a listing made before them gets every day, for a start and for an end, until its host sets them;
  * - the organisation: a listing made before it gets no organisation, `NULL`, until its host moves it into one;
  * - the amenities and the house rules: a listing made before them gets none, and the unset rules: 15:00 and 11:00;
+ * - the settings (ADR 122): a listing made before them gets none, `[]`, until its host declares them;
  * - who suspended it: a listing made before it that is suspended was suspended by its host, and the rest have none, `NULL`;
  * - the verification (feature 70): a listing made before it is not verified, `NULL`, until an administrator verifies it;
  * - the registration number (feature 79): a listing made before it has none, `NULL`, until its host sets one;
@@ -48,6 +49,7 @@ export const LISTINGS_SCHEMA = `
     tourist_tax INTEGER NOT NULL DEFAULT 0,
     booking_mode TEXT NOT NULL DEFAULT 'instant',
     amenities_json TEXT NOT NULL DEFAULT '[]',
+    settings_json TEXT NOT NULL DEFAULT '[]',
     pets INTEGER NOT NULL DEFAULT 0,
     smoking INTEGER NOT NULL DEFAULT 0,
     events INTEGER NOT NULL DEFAULT 0,
@@ -73,6 +75,7 @@ export const LISTINGS_SCHEMA = `
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS tourist_tax INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS booking_mode TEXT NOT NULL DEFAULT 'instant';
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS amenities_json TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS settings_json TEXT NOT NULL DEFAULT '[]';
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS pets INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS smoking INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS events INTEGER NOT NULL DEFAULT 0;
@@ -161,6 +164,7 @@ type Row = {
   tourist_tax: number;
   booking_mode: string;
   amenities_json: string;
+  settings_json: string;
   pets: number;
   smoking: number;
   events: number;
@@ -290,7 +294,7 @@ export class PostgresListings implements IListingRepository {
 
     if (listing.version === 0) {
       await this.database.run(
-        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, suspended_by, verified_at, registration_number, country, default_language, description, currency, verification_requested_at, verification_refusal_reason, verification_refused_at, unlisted, bedrooms, beds, bathrooms, house_rules_declared, time_zone, time_zone_by, arrival_instructions, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, settings_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, suspended_by, verified_at, registration_number, country, default_language, description, currency, verification_requested_at, verification_refusal_reason, verification_refused_at, unlisted, bedrooms, beds, bathrooms, house_rules_declared, time_zone, time_zone_by, arrival_instructions, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         s.id,
         s.hostId,
         s.title,
@@ -306,6 +310,7 @@ export class PostgresListings implements IListingRepository {
         s.touristTax,
         s.bookingMode,
         JSON.stringify(s.amenities),
+        JSON.stringify(s.settings),
         ...houseRulesColumns(s.houseRules),
         ...locationColumns(s.location),
         s.bookingWindow.minNoticeDays,
@@ -340,7 +345,7 @@ export class PostgresListings implements IListingRepository {
     }
 
     const changes = await this.database.run(
-      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, suspended_by = ?, verified_at = ?, registration_number = ?, country = ?, default_language = ?, description = ?, currency = ?, verification_requested_at = ?, verification_refusal_reason = ?, verification_refused_at = ?, unlisted = ?, bedrooms = ?, beds = ?, bathrooms = ?, house_rules_declared = ?, time_zone = ?, time_zone_by = ?, arrival_instructions = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, settings_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, suspended_by = ?, verified_at = ?, registration_number = ?, country = ?, default_language = ?, description = ?, currency = ?, verification_requested_at = ?, verification_refusal_reason = ?, verification_refused_at = ?, unlisted = ?, bedrooms = ?, beds = ?, bathrooms = ?, house_rules_declared = ?, time_zone = ?, time_zone_by = ?, arrival_instructions = ?, version = ? WHERE id = ? AND version = ?',
       s.title,
       s.city,
       s.capacity,
@@ -354,6 +359,7 @@ export class PostgresListings implements IListingRepository {
       s.touristTax,
       s.bookingMode,
       JSON.stringify(s.amenities),
+      JSON.stringify(s.settings),
       ...houseRulesColumns(s.houseRules),
       ...locationColumns(s.location),
       s.bookingWindow.minNoticeDays,
@@ -477,6 +483,7 @@ function toSnapshot(
     touristTax: row.tourist_tax,
     bookingMode: row.booking_mode,
     amenities: JSON.parse(row.amenities_json) as string[],
+    settings: JSON.parse(row.settings_json) as string[],
     houseRules: {
       pets: row.pets === 1,
       smoking: row.smoking === 1,

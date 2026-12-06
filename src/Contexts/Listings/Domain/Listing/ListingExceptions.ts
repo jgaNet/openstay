@@ -1,5 +1,6 @@
 import { Exception } from '@Architecture/Domain';
 import { AMENITIES } from '@SharedKernel/Domain/Amenities';
+import { SETTINGS } from '@SharedKernel/Domain/ListingSettings';
 
 import { ListingStatus } from './ListingStatus';
 
@@ -218,6 +219,37 @@ export class UnknownAmenity extends Exception {
 export class RepeatedAmenity extends Exception {
   constructor(amenity: unknown) {
     super({ service: 'Listings', type: 'RepeatedAmenity', message: 'An amenity is named once', context: { amenity } });
+  }
+}
+
+/** The settings of a listing are a list of names, which is the domain's to refuse when it is not one. */
+export class InvalidSettings extends Exception {
+  constructor(settings: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidSettings',
+      message: 'The settings are a list of names from the list of settings',
+      context: { settings },
+    });
+  }
+}
+
+/** A setting outside the closed list a listing may be described by (ADR 122). */
+export class UnknownSetting extends Exception {
+  constructor(setting: unknown) {
+    super({
+      service: 'Listings',
+      type: 'UnknownSetting',
+      message: `${JSON.stringify(setting)} is not a setting a listing may be described by: the list is ${SETTINGS.join(', ')}`,
+      context: { setting, settings: [...SETTINGS] },
+    });
+  }
+}
+
+/** The same setting named twice in the list a host declares. */
+export class RepeatedSetting extends Exception {
+  constructor(setting: unknown) {
+    super({ service: 'Listings', type: 'RepeatedSetting', message: 'A setting is named once', context: { setting } });
   }
 }
 

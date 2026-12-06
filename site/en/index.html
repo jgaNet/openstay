@@ -434,6 +434,31 @@
   const months = ['january','february','march','april','may','june','july','august','september','october','november','december'];
   const norm = t => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const monthIndex = w => w ? months.findIndex(m => m.startsWith(w.slice(0, 3))) : -1;
+  // The settings a request asks for (ADR 122), in OpenStay's words: the scene's when no town is named, then the kind of
+  // place, the view or the surroundings the sentence names. A search keeps the homes that have every one.
+  const SCENE_SETTING = { sea: 'seaside', mount: 'mountains', city: 'city', field: 'countryside' };
+  const SETTING_WORDS = [
+    [/sea view/, 'sea-view'],
+    [/mountain view/, 'mountain-view'],
+    [/lake view/, 'lake-view'],
+    [/treehouse|tree house/, 'treehouse'],
+    [/cabin/, 'cabin'],
+    [/chalet/, 'chalet'],
+    [/farm/, 'farm'],
+    [/unusual|quirky/, 'unusual'],
+    [/yurt|\btent\b/, 'yurt-or-tent'],
+    [/houseboat|\bboat\b|barge/, 'boat'],
+    [/castle|manor/, 'castle-or-manor'],
+    [/\bvillage\b/, 'village'],
+    [/forest|woods/, 'forest'],
+    [/island/, 'island'],
+    [/vineyard|vines/, 'vineyard'],
+  ];
+  function settingsOf(t, q) {
+    const out = !q.city && q.scene ? [SCENE_SETTING[q.scene]] : [];
+    for (const [re, name] of SETTING_WORDS) if (re.test(t) && !out.includes(name)) out.push(name);
+    return out;
+  }
   function understand(text) {
     const t = norm(text);
     const q = { scene: null, city: null, guests: 2, nights: 3, budget: null, pets: /pets?|dog|cat\b/.test(t), when: null };
@@ -444,6 +469,7 @@
       else if (/\bcity\b|town|centre|center|flat|apartment|studio|urban/.test(t)) q.scene = 'city';
       else if (/countryside|country|farm|quiet|rural|nature|b&b/.test(t)) q.scene = 'field';
     }
+    q.settings = settingsOf(t, q);
     if (!q.city) {
       const m = text.match(/\b(?:in|at|near|around|to)\s+([A-Z][\w'’-]+(?:[ -][A-Z][\w'’-]+)*)/);
       if (m && !['Brittany', 'France', 'Europe', 'July', 'March', 'February', 'December'].includes(m[1])) q.city = m[1];
@@ -539,19 +565,13 @@
   const apiCity = city => API_CITY[norm(city)] || city;
   // The whole map: a request with no city, or a city where nothing is free, is searched everywhere and sorted.
   const WORLD = { north: '85', south: '-85', west: '-180', east: '180' };
-  // What a home is like, read from its title and its town: the scene a request asks for weighs in the sort.
-  const SCENE_WORDS = {
-    sea: /\bmer\b|plage|\bport\b|ocean|cote|pins|cabane|lacanau|rochelle|douarnenez|\bsea\b|beach|coast|harbour/,
-    mount: /chalet|piste|montagne|\bski\b|samoens|mountain|alps/,
-    city: /appartement|studio|quartier|pieces|paris|lisbon|nantes|\bflat\b|apartment|centre|center/,
-    field: /chambre chez|campagne|ferme|uzes|countryside|farm|cottage/,
-  };
-  // How close a home is to the request: its town, its scene, its price against the budget; the cheaper first among equals.
+  // How close a home is to the request: its town, the settings asked that it has (ADR 122), its price against the budget;
+  // the cheaper first among equals.
   function closeness(q, home, nightly) {
-    const words = norm(`${home.title || home.name || ''} ${home.city || ''} ${home.establishmentName || ''}`);
     let score = 0;
     if (q.city && norm(home.city || '').includes(norm(apiCity(q.city)))) score += 100;
-    if (q.scene && SCENE_WORDS[q.scene].test(words)) score += 40;
+    const has = home.settings || [];
+    for (const name of q.settings || []) if (has.includes(name)) score += 40;
     if (q.budget) score += nightly <= q.budget * 100 ? 20 : -Math.min(40, (nightly - q.budget * 100) / 100);
     return score - nightly / 100000;
   }
@@ -572,7 +592,16 @@
     if (q.pets) params.set('pets', 'true');
     // The home page shows the examples only (the listings of a demo host): a request is searched among them, never among the
     // real listings or the hotels' rooms, and every card is badged.
-    const r = await S.call('/listings?' + params + '&example=only');
+    // The settings asked, all of them, then the first alone, then none: the closest homes, never no answer (ADR 122).
+    const wanted = q.settings || [];
+    const tries = [wanted, ...(wanted.length > 1 ? [wanted.slice(0, 1)] : []), ...(wanted.length ? [[]] : [])];
+    let r = null;
+    for (const names of tries) {
+      const asked = new URLSearchParams(params);
+      if (names.length) asked.set('settings', names.join(','));
+      r = await S.call('/listings?' + asked + '&example=only');
+      if (r.status !== 200 || (Array.isArray(r.data) && r.data.length)) break;
+    }
     const rt = { status: 200, data: [] };
     const ex = { status: 200, data: [] };
     // The room types of the establishments of the city, free on every night, beside the homes: one list.

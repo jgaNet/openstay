@@ -8,6 +8,7 @@ import { FastifyListingController } from '@Contexts/Listings/Presentation/API/RE
 import {
   ActionResSchema,
   DeclareAmenitiesBodySchema,
+  DeclareSettingsBodySchema,
   DeclareHouseRulesBodySchema,
   DeclareTouristTaxBodySchema,
   DescribeListingBodySchema,
@@ -24,6 +25,7 @@ import {
   SetListingDefaultLanguageBodySchema,
   SetListingCurrencyBodySchema,
   GetListingTranslationsResSchema,
+  GetListingSettingsResSchema,
   DraftListingBodySchema,
   MoveListingToOrganisationBodySchema,
   DraftListingResSchema,
@@ -132,6 +134,12 @@ export const listingRoutes = function (
   );
 
   fastify.get(
+    '/listing-settings',
+    { schema: { tags: ['listings'], response: GetListingSettingsResSchema } },
+    controller.getSettings.bind(controller),
+  );
+
+  fastify.get(
     '/listings/:id/translations',
     { schema: { tags: ['listings'], response: GetListingTranslationsResSchema } },
     controller.getTranslations.bind(controller),
@@ -141,6 +149,12 @@ export const listingRoutes = function (
     '/listings/:id/amenities',
     { schema: { tags: ['listings'], body: DeclareAmenitiesBodySchema, response: ActionResSchema } },
     controller.declareAmenities.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/settings',
+    { schema: { tags: ['listings'], body: DeclareSettingsBodySchema, response: ActionResSchema } },
+    controller.declareSettings.bind(controller),
   );
 
   fastify.put(

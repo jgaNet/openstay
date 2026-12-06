@@ -1,5 +1,6 @@
 import { IResult, Result, ValueObject } from '@Architecture/Domain';
 import { AMENITIES, AmenityName } from '@SharedKernel/Domain/Amenities';
+import { SETTINGS, SettingName } from '@SharedKernel/Domain/ListingSettings';
 import { Currency } from '@SharedKernel/Domain/Money';
 
 import {
@@ -16,6 +17,7 @@ import {
   SouthAboveNorth,
   UnknownExampleFilter,
   UnknownFilterAmenity,
+  UnknownFilterSetting,
   UnknownSort,
   WestEastOfEast,
 } from './SearchExceptions';
@@ -38,6 +40,8 @@ export interface SearchFilters {
   currency: string | null;
   maxPrice: number | null;
   amenities: AmenityName[];
+  /** The settings a listing must have every one of (ADR 122); none when none is named. */
+  settings: SettingName[];
   pets: boolean;
 }
 
@@ -86,7 +90,7 @@ const LONGITUDE_MAX = 180;
  * its case; the area, if given, has all four edges, each a number of degrees in range, the south not above the north
  * and the west not east of the east; a search names a city, an area, or both. The dates are both given or neither, and
  * at least one night apart; the guests are at least 1; the highest price is a whole number of cents, 0 or more; each
- * amenity named is on the list, and the pets flag is true or false.
+ * amenity and each setting named is on its list, and the pets flag is true or false.
  */
 export class Search extends ValueObject<SearchDetails> {
   static create(raw: {
@@ -101,6 +105,7 @@ export class Search extends ValueObject<SearchDetails> {
     maxPrice?: unknown;
     currency?: unknown;
     amenities?: unknown;
+    settings?: unknown;
     pets?: unknown;
     sort?: unknown;
     example?: unknown;
@@ -155,7 +160,9 @@ export class Search extends ValueObject<SearchDetails> {
       a.filters.currency === b.filters.currency &&
       a.filters.pets === b.filters.pets &&
       a.filters.amenities.length === b.filters.amenities.length &&
-      a.filters.amenities.every((name, i) => name === b.filters.amenities[i])
+      a.filters.amenities.every((name, i) => name === b.filters.amenities[i]) &&
+      a.filters.settings.length === b.filters.settings.length &&
+      a.filters.settings.every((name, i) => name === b.filters.settings[i])
     );
   }
 }
@@ -210,6 +217,7 @@ function parseFilters(raw: {
   maxPrice?: unknown;
   currency?: unknown;
   amenities?: unknown;
+  settings?: unknown;
   pets?: unknown;
 }): IResult<SearchFilters> {
   const currency = raw.currency === undefined || raw.currency === null ? null : Currency.create(raw.currency);
@@ -218,12 +226,15 @@ function parseFilters(raw: {
   if (maxPrice.isFailure()) return Result.fail(maxPrice.error);
   const amenities = parseAmenities(raw.amenities);
   if (amenities.isFailure()) return Result.fail(amenities.error);
+  const settings = parseSettings(raw.settings);
+  if (settings.isFailure()) return Result.fail(settings.error);
   const pets = parsePets(raw.pets);
   if (pets.isFailure()) return Result.fail(pets.error);
   return Result.ok({
     currency: currency ? (currency.data as Currency).code : null,
     maxPrice: maxPrice.data,
     amenities: amenities.data,
+    settings: settings.data,
     pets: pets.data,
   });
 }
@@ -245,6 +256,19 @@ function parseAmenities(raw: unknown): IResult<AmenityName[]> {
   for (const each of raw.split(',').map(name => name.trim())) {
     if (!(AMENITIES as readonly string[]).includes(each)) return Result.fail(new UnknownFilterAmenity(each));
     if (!names.includes(each as AmenityName)) names.push(each as AmenityName);
+  }
+  return Result.ok(names);
+}
+
+/** Not given: no setting. Given: comma-separated names, each on the closed list (ADR 122); a name repeated is read once. */
+function parseSettings(raw: unknown): IResult<SettingName[]> {
+  if (raw === undefined) return Result.ok([]);
+  if (typeof raw !== 'string') return Result.fail(new UnknownFilterSetting(raw));
+
+  const names: SettingName[] = [];
+  for (const each of raw.split(',').map(name => name.trim())) {
+    if (!(SETTINGS as readonly string[]).includes(each)) return Result.fail(new UnknownFilterSetting(each));
+    if (!names.includes(each as SettingName)) names.push(each as SettingName);
   }
   return Result.ok(names);
 }

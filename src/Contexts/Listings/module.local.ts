@@ -7,6 +7,9 @@ import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Comm
 import { DescribeListingCommandHandler } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandHandler';
 import { DeclareAmenitiesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareAmenities/DeclareAmenitiesCommandEvent';
 import { DeclareAmenitiesCommandHandler } from '@Contexts/Listings/Application/Commands/DeclareAmenities/DeclareAmenitiesCommandHandler';
+import { GetListingSettingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingSettings/GetListingSettingsQueryHandler';
+import { DeclareSettingsCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareSettings/DeclareSettingsCommandEvent';
+import { DeclareSettingsCommandHandler } from '@Contexts/Listings/Application/Commands/DeclareSettings/DeclareSettingsCommandHandler';
 import { FavouriteListingCommandEvent } from '@Contexts/Listings/Application/Commands/FavouriteListing/FavouriteListingCommandEvent';
 import { FavouriteListingCommandHandler } from '@Contexts/Listings/Application/Commands/FavouriteListing/FavouriteListingCommandHandler';
 import { UnfavouriteListingCommandEvent } from '@Contexts/Listings/Application/Commands/UnfavouriteListing/UnfavouriteListingCommandEvent';
@@ -188,6 +191,7 @@ export function listingsWiring(
       },
       { event: SetBookingModeCommandEvent, handlers: [new SetBookingModeCommandHandler(listings, collaborators)] },
       { event: DeclareAmenitiesCommandEvent, handlers: [new DeclareAmenitiesCommandHandler(listings, collaborators)] },
+      { event: DeclareSettingsCommandEvent, handlers: [new DeclareSettingsCommandHandler(listings, collaborators)] },
       {
         event: DeclareHouseRulesCommandEvent,
         handlers: [new DeclareHouseRulesCommandHandler(listings, collaborators)],
@@ -285,6 +289,7 @@ export function listingsWiring(
       new GetListingQueryHandler(listingQueries, collaborators, pricing, ratings, hosts, cityTouristTaxes, clock),
       new GetMyListingsQueryHandler(listingQueries, collaborators, pricing),
       new GetListingTranslationsQueryHandler(listingQueries, collaborators),
+      new GetListingSettingsQueryHandler(listingQueries),
       new GetMyFavouritesQueryHandler(favouriteQueries),
       new GetListingVerificationQueryHandler(listingQueries, collaborators),
       new ListVerificationRequestsQueryHandler(listingQueries, administrators, site),

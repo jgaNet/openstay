@@ -4,6 +4,8 @@ import { Module } from '@Architecture/Application';
 
 import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
 import { DeclareAmenitiesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareAmenities/DeclareAmenitiesCommandEvent';
+import { GetListingSettingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingSettings/GetListingSettingsQueryHandler';
+import { DeclareSettingsCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareSettings/DeclareSettingsCommandEvent';
 import { DeclareHouseRulesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareHouseRules/DeclareHouseRulesCommandEvent';
 import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
 import { DeclareTouristTaxCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareTouristTax/DeclareTouristTaxCommandEvent';
@@ -132,6 +134,15 @@ export class FastifyListingController {
     );
   }
 
+  /** The closed list of settings, family by family, in the reader's language (ADR 122). */
+  async getSettings(req: FastifyRequest, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(GetListingSettingsQueryHandler)
+      .handle({ acceptLanguage: req.headers['accept-language'] ?? null }, req.executionContext);
+    if (result.isFailure()) return reply.code(400).send({ message: result.error.message });
+    return result.data;
+  }
+
   async getTranslations(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     const result = await this.#module
       .getQuery(GetListingTranslationsQueryHandler)
@@ -183,6 +194,16 @@ export class FastifyListingController {
   ) {
     return reply.acceptCommand(
       DeclareAmenitiesCommandEvent.set({ listingId: req.params.id, amenities: req.body.amenities }),
+    );
+  }
+
+  /** Accepted at once: the settings are checked by the domain when the operation runs; a name it does not hold is its error. */
+  async declareSettings(
+    req: FastifyRequest<{ Params: { id: string }; Body: { settings: string[] } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      DeclareSettingsCommandEvent.set({ listingId: req.params.id, settings: req.body.settings }),
     );
   }
 

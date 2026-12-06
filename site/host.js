@@ -44,7 +44,7 @@
       const active = l.status === 'published' || l.status === 'archived';
       card.className = 'auth-card listing-card' + (active ? '' : ' inactive');
       card.id = 'l-' + l.id;
-      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span>${pill(l.status)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="arrival-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
+      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span>${pill(l.status)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="settings-tool"></div><div class="arrival-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
       unfold(card, !active);
       card.querySelector('.listing-summary').addEventListener('click', () => {
         const open = !card.classList.contains('open');
@@ -63,6 +63,7 @@
         card.querySelector('.place-tool').innerHTML =
           `<p class="muted small">${T.place.unit.replace('{type}', esc(unit.type)).replace('{hotel}', esc(unit.hotel))} <a href="../hotels/${S.keep}">${T.place.toHotels}</a></p>`;
       else place(l, card.querySelector('.place-tool'));
+      settings(l, card.querySelector('.settings-tool'));
       arrival(l, card.querySelector('.arrival-tool'));
       verification(l, card.querySelector('.verification'));
     }
@@ -147,6 +148,55 @@
       }),
     );
   }
+  // ---- the settings (ADR 122): where the home is and what kind of place it is, from OpenStay's closed list ----------------
+  // Optional; a traveller searches by them. The list and its labels are OpenStay's (GET /listing-settings), read once.
+  let catalogue = null;
+  const settingsList = () =>
+    (catalogue =
+      catalogue || S.call('/listing-settings', { language: T.locale }).then(r => (r.status === 200 ? r.data : [])));
+  function settings(l, box) {
+    const G = T.settings;
+    const chosen = new Set(l.settings || []);
+    const count = () => (chosen.size ? G.count.replace('{n}', chosen.size) : G.none);
+    box.innerHTML = `<details><summary>${G.title} <span class="muted small">· ${count()}</span></summary><p class="muted small">${G.hint}</p><div class="setting-families"><p class="muted">${T.loading}</p></div><div class="actions"><button class="pill-btn" type="button">${G.save}</button></div></details>`;
+    const details = box.querySelector('details');
+    details.addEventListener('toggle', async () => {
+      if (!details.open || details.dataset.ready) return;
+      details.dataset.ready = '1';
+      const families = await settingsList();
+      box.querySelector('.setting-families').innerHTML = families
+        .map(
+          f =>
+            `<fieldset class="setting-family"><legend>${esc(f.label)}</legend><div class="chips-pick">${f.settings
+              .map(
+                x =>
+                  `<label class="chip-pick"><input type="checkbox" value="${esc(x.name)}" ${chosen.has(x.name) ? 'checked' : ''} /><span>${esc(x.label)}</span></label>`,
+              )
+              .join('')}</div></fieldset>`,
+        )
+        .join('');
+      box.querySelectorAll('input[type="checkbox"]').forEach(input =>
+        input.addEventListener('change', () => {
+          if (input.checked) chosen.add(input.value);
+          else chosen.delete(input.value);
+          box.querySelector('summary .muted').textContent = '· ' + count();
+        }),
+      );
+    });
+    const save = box.querySelector('.actions button');
+    save.addEventListener('click', () =>
+      busy(save, async () => {
+        hide();
+        const made = await command('/listings/' + encodeURIComponent(l.id) + '/settings', {
+          method: 'PUT',
+          body: { settings: [...chosen] },
+          auth,
+        });
+        if (made) show('ok', G.saved);
+      }),
+    );
+  }
+
   // ---- the arrival: the instructions the traveller of a paid stay reads the day before, and the listing's time zone -----------
   // The instructions are private (ADR 118): the traveller reads them from the day before the arrival, nobody else. The arrival hour
   // is the house rules' "arrival from", read in the listing's time zone: its country's main zone until the host sets another.

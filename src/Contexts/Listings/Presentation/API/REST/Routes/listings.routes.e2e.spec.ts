@@ -183,6 +183,47 @@ describe('a listing through its life', () => {
 const viewOf = async (id: string, token: string) =>
   (await (await request('GET', `/listings/${id}`, undefined, token)).json()) as Record<string, unknown>;
 
+describe('PUT /v1/listings/{id}/settings and GET /v1/listing-settings (ADR 122)', () => {
+  it('a host declares the settings, which replace the set before and read in the order of the list', async () => {
+    const host = await accountWith('host.settings@example.com', ['host']);
+    const id = ((await command('POST', '/listings', flat, host)).result as { id: string }).id;
+
+    expect(await viewOf(id, host)).toMatchObject({ settings: [] });
+    expect(
+      (await command('PUT', `/listings/${id}/settings`, { settings: ['cabin', 'countryside', 'hiking-nearby'] }, host))
+        .status,
+    ).toBe('SUCCESS');
+    expect(await viewOf(id, host)).toMatchObject({ settings: ['countryside', 'hiking-nearby', 'cabin'] });
+  });
+
+  it('refuses a setting outside the list, one named twice, and a body that is not a list of names', async () => {
+    const host = await accountWith('host.settings.refuse@example.com', ['host']);
+    const id = ((await command('POST', '/listings', flat, host)).result as { id: string }).id;
+
+    const unknown = await command('PUT', `/listings/${id}/settings`, { settings: ['moon'] }, host);
+    expect(unknown).toMatchObject({ status: 'ERROR', error: 'UnknownSetting' });
+    expect(await command('PUT', `/listings/${id}/settings`, { settings: ['city', 'city'] }, host)).toMatchObject({
+      status: 'ERROR',
+      error: 'RepeatedSetting',
+    });
+    expect((await request('PUT', `/listings/${id}/settings`, { settings: 'city' }, host)).status).toBe(400);
+    expect(await viewOf(id, host)).toMatchObject({ settings: [] });
+  });
+
+  it('answers the list to anyone, family by family, in French when asked', async () => {
+    const response = await fetch(`${api}/listing-settings`, { headers: { 'accept-language': 'fr-FR' } });
+    expect(response.status).toBe(200);
+    const families = (await response.json()) as {
+      family: string;
+      label: string;
+      settings: { name: string; label: string }[];
+    }[];
+    expect(families.map(each => each.family)).toEqual(['surroundings', 'view', 'nearby', 'place']);
+    expect(families[0]).toMatchObject({ label: 'Cadre' });
+    expect(families[0]?.settings).toContainEqual({ name: 'countryside', label: 'Campagne' });
+  });
+});
+
 describe('PUT /v1/listings/{id}/amenities and /house-rules', () => {
   it('a host declares the amenities, which replace the set before and read in the order of the list', async () => {
     const host = await accountWith('host.amenities@example.com', ['host']);

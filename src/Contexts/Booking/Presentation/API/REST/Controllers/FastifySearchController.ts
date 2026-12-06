@@ -17,6 +17,7 @@ type SearchQuerystring = {
   currency?: string;
   display?: string;
   amenities?: string;
+  settings?: string;
   pets?: string;
   sort?: string;
   example?: string;
@@ -44,6 +45,7 @@ export class FastifySearchController {
       currency,
       display,
       amenities,
+      settings,
       pets,
       sort,
       example,
@@ -64,6 +66,7 @@ export class FastifySearchController {
         currency,
         display,
         amenities,
+        settings,
         pets,
         sort,
         example,

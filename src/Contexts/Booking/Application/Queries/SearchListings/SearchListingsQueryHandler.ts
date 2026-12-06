@@ -34,6 +34,8 @@ export type SearchListingsQuery = {
   /** The currency the nightly prices are also shown in, indicatively (feature 88); none shows no indicative price. */
   display?: unknown;
   amenities?: unknown;
+  /** Comma-separated settings a listing must all have (ADR 122). */
+  settings?: unknown;
   pets?: unknown;
   sort?: unknown;
   /** `only` finds the example listings (a demo host's) and nothing else; not given, they are left out. */

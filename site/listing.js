@@ -101,6 +101,7 @@
       <p class="desc">${esc(l.description).replace(/\n/g, '<br>')}</p>
       <ul class="facts-list">${facts.map(f => `<li>${f}</li>`).join('')}</ul>
       ${l.amenities && l.amenities.length ? `<h3>${T.amenities}</h3><ul class="chips-list">${l.amenities.map(a => `<li>${esc(T.amenity[a] || a)}</li>`).join('')}</ul>` : ''}
+      <div id="settings"></div>
       ${rules.length ? `<h3>${T.houseRules}</h3><ul class="facts-list">${rules.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
       ${l.touristTax ? `<p class="muted small">${T.touristTax.replace('{amount}', money(l.touristTax, l.currency))}</p>` : ''}
       ${l.location ? `<h3>${T.where}</h3><div class="place-map" id="place-map"></div>` : ''}
@@ -109,9 +110,27 @@
     // The home's point as the API answers it: to within a hundred metres for anyone but its host (ADR 115).
     if (l.location && window.OpenStayMap)
       window.OpenStayMap.place(document.getElementById('place-map'), { ...l.location });
+    settings();
     trust();
     reviews();
     if (F.checkIn.value && F.checkOut.value) price();
+  }
+
+  // ---- where the home is and what kind of place it is (ADR 122), family by family, labelled by OpenStay ---------------
+  async function settings() {
+    const names = listing.settings || [];
+    if (!names.length) return;
+    const r = await S.call('/listing-settings', { language: T.locale });
+    if (r.status !== 200) return;
+    const box = document.getElementById('settings');
+    box.innerHTML = r.data
+      .map(f => ({ label: f.label, chosen: f.settings.filter(x => names.includes(x.name)) }))
+      .filter(f => f.chosen.length)
+      .map(
+        f =>
+          `<h3>${esc(f.label)}</h3><ul class="chips-list">${f.chosen.map(x => `<li>${esc(x.label)}</li>`).join('')}</ul>`,
+      )
+      .join('');
   }
 
   // ---- why one can book in confidence: the signals the API has, and what OpenStay never does -------------------

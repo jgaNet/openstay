@@ -35,12 +35,13 @@ window.OpenStay = (() => {
     },
   };
 
-  async function call(path, { method = 'GET', body, auth, raw } = {}) {
+  async function call(path, { method = 'GET', body, auth, raw, language } = {}) {
     if (demo) return window.OPENSTAY_EXAMPLES.answer(path, method);
     const headers = { accept: 'application/json' };
     if (raw) headers['content-type'] = 'application/octet-stream';
     else if (body !== undefined) headers['content-type'] = 'application/json';
     if (auth) headers.authorization = 'Bearer ' + auth;
+    if (language) headers['accept-language'] = language;
     const response = await fetch(api + path, {
       method,
       headers,

@@ -3,6 +3,7 @@ import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { Clock, dayOf } from '@SharedKernel/Application/Clock';
 import { AMENITIES } from '@SharedKernel/Domain/Amenities';
+import { SETTINGS } from '@SharedKernel/Domain/ListingSettings';
 
 import { acceptedTerms } from '@Contexts/Listings/Domain/Listing/AcceptedTerms';
 import { CityRegistrationRule } from '@Contexts/Listings/Domain/Listing/CityRegistrationRule';
@@ -29,6 +30,7 @@ export const CHECKLIST_STEPS = [
   'location',
   'layout',
   'amenities',
+  'settings',
   'pricing',
   'rules',
   'texts',
@@ -179,6 +181,8 @@ export class GetListingChecklistQueryHandler extends QueryHandler<
 
 const linksOf = listingPages;
 
+const settingOptions = (texts: ChecklistTexts) => SETTINGS.map(value => ({ value, label: texts.settingLabels[value] }));
+
 const amenityOptions = (texts: ChecklistTexts) => AMENITIES.map(value => ({ value, label: texts.amenities[value] }));
 
 const policyOptions = (texts: ChecklistTexts) =>
@@ -233,6 +237,7 @@ const TOOLS: Record<ChecklistStepKey, string> = {
   location: 'locate_listing',
   layout: 'describe_listing',
   amenities: 'declare_amenities',
+  settings: 'declare_settings',
   pricing: 'describe_listing',
   rules: 'declare_house_rules',
   texts: 'describe_listing',
@@ -293,6 +298,8 @@ export function checklistOf(
       bathrooms: listing.bathrooms,
     }),
     step('amenities', listing.amenities.length ? 'done' : 'missing', { amenities: listing.amenities }),
+    // Never required: a listing with no setting is published, and found by every search that names none (ADR 122).
+    step('settings', listing.settings.length ? 'done' : 'missing', { settings: listing.settings }),
     step('pricing', 'done', {
       nightlyPrice: listing.nightlyPrice,
       cleaningFee: listing.cleaningFee,
@@ -393,6 +400,8 @@ function questionOf(
       };
     case 'amenities':
       return { step: key, question, kind: 'multi_choice', options: amenityOptions(texts) };
+    case 'settings':
+      return { step: key, question, kind: 'multi_choice', options: settingOptions(texts) };
     case 'pricing':
       return {
         step: key,

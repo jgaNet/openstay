@@ -1,7 +1,7 @@
 /**
  * The search's query string is checked for its shape only: each parameter is text when it is given. Which
  * searches make sense (a city or an area or both, an area's four edges in range and in order, dates given in pairs,
- * a stay of a night, a number of guests of 1 or more, a highest price of 0 or more, amenities from the list, pets
+ * a stay of a night, a number of guests of 1 or more, a highest price of 0 or more, amenities and settings from their lists, pets
  * true or false, a sort of default or rating, an example filter of `only`) is the domain's to refuse, as a 400 that names the rule.
  */
 export const SearchQuerySchema = {
@@ -19,6 +19,11 @@ export const SearchQuerySchema = {
     currency: { type: 'string' },
     display: { type: 'string' },
     amenities: { type: 'string' },
+    settings: {
+      type: 'string',
+      description:
+        'Comma-separated settings a listing must all have, from the closed list (seaside, countryside, city, sea-view, cabin…; ADR 122).',
+    },
     pets: { type: 'string' },
     sort: { type: 'string' },
     example: {
@@ -78,6 +83,11 @@ const ListingSchema = {
       type: 'boolean',
       description:
         'Whether its host’s account is a demo account: an example listing, which shows OpenStay and is quoted, held or booked by nobody',
+    },
+    settings: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'Where it is and what kind of place it is, from the closed list of settings (ADR 122)',
     },
     photos: {
       type: 'array',

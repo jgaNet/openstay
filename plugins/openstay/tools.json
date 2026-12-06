@@ -902,6 +902,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -1025,6 +1026,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -2728,6 +2736,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -2851,6 +2860,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -4434,6 +4450,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -4557,6 +4574,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -4950,6 +4974,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -5073,6 +5098,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -5590,21 +5622,24 @@
       }
     },
     {
-      "name": "declare_tourist_tax",
-      "title": "declare tourist tax",
-      "description": "Declares the tourist tax a listing of the host's collects for its city, per guest and per night, in cents (perGuestPerNight); the city's own rule, when it has one, takes precedence. Answers the listing afterwards.",
+      "name": "declare_settings",
+      "title": "declare settings",
+      "description": "Declares where a listing of the host's is and what kind of place it is: a list of settings from OpenStay's closed list, in four families (where it is: seaside, mountains, countryside, city…; its view; what is nearby; the kind of place: cabin, chalet, farm, unusual…). get_listing_settings and get_listing_checklist give them with their labels. Optional: a listing with none is published. The set replaces the one before. An unknown one is refused UnknownSetting, whose message names it and the list. Answers the listing afterwards.",
       "inputSchema": {
         "type": "object",
         "required": [
           "listingId",
-          "perGuestPerNight"
+          "settings"
         ],
         "properties": {
           "listingId": {
             "type": "string"
           },
-          "perGuestPerNight": {
-            "type": "number"
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "language": {
             "type": "string",
@@ -5638,6 +5673,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -5761,6 +5797,521 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+          },
+          "houseRules": {
+            "type": "object",
+            "required": [
+              "pets",
+              "smoking",
+              "events",
+              "checkInFrom",
+              "checkOutBefore"
+            ],
+            "properties": {
+              "pets": {
+                "type": "boolean"
+              },
+              "smoking": {
+                "type": "boolean"
+              },
+              "events": {
+                "type": "boolean"
+              },
+              "checkInFrom": {
+                "type": "string"
+              },
+              "checkOutBefore": {
+                "type": "string"
+              }
+            }
+          },
+          "houseRulesDeclared": {
+            "type": "boolean"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
+          },
+          "timeZoneSet": {
+            "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
+          },
+          "arrivalInstructions": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "location": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "latitude",
+              "longitude",
+              "withinMetres"
+            ],
+            "properties": {
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "withinMetres": {
+                "type": "integer"
+              }
+            }
+          },
+          "discounts": {
+            "type": "object",
+            "required": [
+              "weeklyPercent",
+              "monthlyPercent"
+            ],
+            "properties": {
+              "weeklyPercent": {
+                "type": "number"
+              },
+              "monthlyPercent": {
+                "type": "number"
+              }
+            }
+          },
+          "extraGuests": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "fromGuests",
+              "perGuestPerNight"
+            ],
+            "properties": {
+              "fromGuests": {
+                "type": "number"
+              },
+              "perGuestPerNight": {
+                "type": "number"
+              }
+            }
+          },
+          "lastMinute": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "withinDays",
+              "percent"
+            ],
+            "properties": {
+              "withinDays": {
+                "type": "number"
+              },
+              "percent": {
+                "type": "number"
+              }
+            }
+          },
+          "bookingWindow": {
+            "type": "object",
+            "required": [
+              "minNoticeDays",
+              "maxAdvanceDays"
+            ],
+            "properties": {
+              "minNoticeDays": {
+                "type": "number"
+              },
+              "maxAdvanceDays": {
+                "type": "number"
+              }
+            }
+          },
+          "arrivalDays": {
+            "type": "object",
+            "required": [
+              "checkInDays",
+              "checkOutDays"
+            ],
+            "properties": {
+              "checkInDays": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "checkOutDays": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "organisationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "verifiedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "registrationNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "url",
+                "type",
+                "size",
+                "addedAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer"
+                },
+                "addedAt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rating": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "cleanliness",
+              "accuracy",
+              "communication",
+              "overall",
+              "count"
+            ],
+            "properties": {
+              "cleanliness": {
+                "type": "number"
+              },
+              "accuracy": {
+                "type": "number"
+              },
+              "communication": {
+                "type": "number"
+              },
+              "overall": {
+                "type": "number"
+              },
+              "count": {
+                "type": "integer"
+              }
+            }
+          },
+          "trader": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "legalName",
+              "registrationNumber",
+              "address"
+            ],
+            "properties": {
+              "legalName": {
+                "type": "string"
+              },
+              "registrationNumber": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              }
+            }
+          },
+          "cityTouristTax": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "per-guest-night",
+                  "percent"
+                ]
+              },
+              "amount": {
+                "type": "number"
+              },
+              "percent": {
+                "type": "number"
+              },
+              "capPerGuestNight": {
+                "type": "number"
+              },
+              "childrenUnder": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
+          },
+          "digest": {
+            "type": "string",
+            "description": "What binds an approval of the listing’s publication to its terms as they are now (ADR 100): a SHA-256"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "accommodation:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Declare settings…",
+        "openai/toolInvocation/invoked": "Declare settings: done",
+        "openstay/context": "Listings",
+        "openstay/operation": "DeclareSettings",
+        "openstay/risk": "L2",
+        "openstay/approval": "none"
+      }
+    },
+    {
+      "name": "declare_tourist_tax",
+      "title": "declare tourist tax",
+      "description": "Declares the tourist tax a listing of the host's collects for its city, per guest and per night, in cents (perGuestPerNight); the city's own rule, when it has one, takes precedence. Answers the listing afterwards.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "listingId",
+          "perGuestPerNight"
+        ],
+        "properties": {
+          "listingId": {
+            "type": "string"
+          },
+          "perGuestPerNight": {
+            "type": "number"
+          },
+          "language": {
+            "type": "string",
+            "description": "The language the texts are wanted in (an Accept-Language value)"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "hostId",
+          "title",
+          "description",
+          "language",
+          "defaultLanguage",
+          "city",
+          "country",
+          "capacity",
+          "bedrooms",
+          "beds",
+          "bathrooms",
+          "nightlyPrice",
+          "cleaningFee",
+          "currency",
+          "cancellationPolicy",
+          "status",
+          "suspendedBy",
+          "minNights",
+          "maxNights",
+          "touristTax",
+          "bookingMode",
+          "amenities",
+          "settings",
+          "houseRules",
+          "houseRulesDeclared",
+          "timeZone",
+          "timeZoneSet",
+          "timeZoneFrom",
+          "arrivalInstructions",
+          "location",
+          "discounts",
+          "extraGuests",
+          "lastMinute",
+          "bookingWindow",
+          "arrivalDays",
+          "organisationId",
+          "verified",
+          "verifiedAt",
+          "registrationNumber",
+          "photos",
+          "rating",
+          "trader",
+          "cityTouristTax",
+          "example",
+          "digest"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "hostId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "defaultLanguage": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "number"
+          },
+          "bedrooms": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "beds": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "bathrooms": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nightlyPrice": {
+            "type": "number"
+          },
+          "cleaningFee": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "cancellationPolicy": {
+            "type": "string",
+            "enum": [
+              "flexible",
+              "moderate",
+              "strict"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published",
+              "suspended",
+              "archived"
+            ]
+          },
+          "suspendedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "host",
+              "moderation",
+              null
+            ]
+          },
+          "minNights": {
+            "type": "number"
+          },
+          "maxNights": {
+            "type": "number"
+          },
+          "touristTax": {
+            "type": "number"
+          },
+          "bookingMode": {
+            "type": "string"
+          },
+          "amenities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -6575,6 +7126,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -6698,6 +7250,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -7177,6 +7736,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -7300,6 +7860,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -7753,6 +8320,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -7876,6 +8444,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -11532,6 +12107,85 @@
       }
     },
     {
+      "name": "get_listing_settings",
+      "title": "get listing settings",
+      "description": "The closed list of settings a listing is described by and searched by (search_accommodations' `settings`), family by family — where it is, its view, what is nearby, the kind of place — each with its label in the reader's language.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "description": "The language the texts are wanted in (an Accept-Language value)"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "family",
+                "label",
+                "settings"
+              ],
+              "properties": {
+                "family": {
+                  "type": "string",
+                  "description": "surroundings, view, nearby or place"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "settings": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "label"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "noauth"
+          }
+        ],
+        "openai/toolInvocation/invoking": "Get listing settings…",
+        "openai/toolInvocation/invoked": "Get listing settings: done",
+        "openstay/context": "Listings",
+        "openstay/operation": "GetListingSettings",
+        "openstay/risk": "L0",
+        "openstay/approval": "none"
+      }
+    },
+    {
       "name": "get_listing_to_moderate",
       "title": "get listing to moderate",
       "description": "For an administrator: a listing as an administrator decides on it, whatever its status, a suspended one included — its title, host and status, its verification (status, documents named, request, refusal), verificationDigest (what an approval of verify_listing or refuse_listing_verification binds, null with no request pending), reinstatementDigest (what an approval of reinstate_listing binds, null unless moderation suspended it) and documentsPage, where the administrator reads the documents; never read them here. Changes nothing. Refused NotAllowed to anyone who is not an administrator, NotFound for an unknown listing.",
@@ -12567,6 +13221,7 @@
                 "touristTax",
                 "bookingMode",
                 "amenities",
+                "settings",
                 "houseRules",
                 "houseRulesDeclared",
                 "timeZone",
@@ -12685,6 +13340,13 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "settings": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
                 },
                 "houseRules": {
                   "type": "object",
@@ -15091,6 +15753,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -15214,6 +15877,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -15723,6 +16393,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -15846,6 +16517,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -16948,6 +17626,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -17071,6 +17750,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -18276,7 +18962,7 @@
     {
       "name": "search_accommodations",
       "title": "search accommodations",
-      "description": "Search the published accommodations: by city or by an area (south, west, north, east, decimal degrees), for dates (checkIn and checkOut, YYYY-MM-DD, both or neither), a number of guests, a highest nightly price in the listing's currency, amenities (a comma-separated list), pets allowed, and a sort (default, or rating). Example listings, which show what OpenStay looks like and cannot be booked, are left out unless `example` is `only`, which finds them alone; each listing says whether it is one (`example`). Answers the listings in the stated order, with stable ids to pass to the other tools. Prices are in the minor unit of the currency.",
+      "description": "Search the published accommodations: by city or by an area (south, west, north, east, decimal degrees), for dates (checkIn and checkOut, YYYY-MM-DD, both or neither), a number of guests, a highest nightly price in the listing's currency, amenities (a comma-separated list), settings (a comma-separated list from get_listing_settings: countryside, city, seaside, sea-view, cabin…; a listing is kept when it has every one), pets allowed, and a sort (default, or rating). Example listings, which show what OpenStay looks like and cannot be booked, are left out unless `example` is `only`, which finds them alone; each listing says whether it is one (`example`). Answers the listings in the stated order, with stable ids to pass to the other tools. Prices are in the minor unit of the currency.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -18315,6 +19001,10 @@
           },
           "amenities": {
             "type": "string"
+          },
+          "settings": {
+            "type": "string",
+            "description": "Comma-separated settings a listing must all have, from the closed list (seaside, countryside, city, sea-view, cabin…; ADR 122)."
           },
           "pets": {
             "type": "string"
@@ -18433,6 +19123,13 @@
                 "example": {
                   "type": "boolean",
                   "description": "Whether its host’s account is a demo account: an example listing, which shows OpenStay and is quoted, held or booked by nobody"
+                },
+                "settings": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
                 },
                 "photos": {
                   "type": "array",
@@ -18922,6 +19619,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -19045,6 +19743,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -19423,6 +20128,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -19546,6 +20252,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -20000,6 +20713,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -20123,6 +20837,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -20504,6 +21225,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -20627,6 +21349,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -21008,6 +21737,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -21131,6 +21861,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -21512,6 +22249,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -21635,6 +22373,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -22016,6 +22761,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -22139,6 +22885,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -22516,6 +23269,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -22639,6 +23393,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -23016,6 +23777,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -23139,6 +23901,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -23512,6 +24281,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -23635,6 +24405,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -24013,6 +24790,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -24136,6 +24914,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -24528,6 +25313,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -24651,6 +25437,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -25090,6 +25883,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -25213,6 +26007,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -25726,6 +26527,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -25849,6 +26651,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -26230,6 +27039,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -26353,6 +27163,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -26868,6 +27685,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -26991,6 +27809,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",
@@ -27372,6 +28197,7 @@
           "touristTax",
           "bookingMode",
           "amenities",
+          "settings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -27495,6 +28321,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
           },
           "houseRules": {
             "type": "object",

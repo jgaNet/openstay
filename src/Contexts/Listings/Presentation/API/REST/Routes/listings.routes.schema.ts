@@ -141,6 +141,13 @@ export const DeclareAmenitiesBodySchema = {
   properties: { amenities: { type: 'array', items: { type: 'string' } } },
 } as const;
 
+/** The shape only: each setting is a name from the closed list (ADR 122), which is the domain's to refuse. */
+export const DeclareSettingsBodySchema = {
+  type: 'object',
+  required: ['settings'],
+  properties: { settings: { type: 'array', items: { type: 'string' } } },
+} as const;
+
 /** The shape only: the flags are yes or no, and the times are HH:MM, which is the domain's to refuse. */
 export const DeclareHouseRulesBodySchema = {
   type: 'object',
@@ -287,6 +294,11 @@ const ListingProperties = {
   touristTax: { type: 'number' },
   bookingMode: { type: 'string' },
   amenities: { type: 'array', items: { type: 'string' } },
+  settings: {
+    type: 'array',
+    items: { type: 'string' },
+    description: 'Where it is and what kind of place it is, from the closed list of settings (ADR 122)',
+  },
   houseRules: HouseRulesSchema,
   houseRulesDeclared: { type: 'boolean' },
   timeZone: {
@@ -588,6 +600,29 @@ export const GetListingResSchema = {
   },
   403: RefusedSchema,
   404: RefusedSchema,
+} as const;
+
+/** The closed list of settings (ADR 122), family by family, labelled in the reader's language. */
+export const GetListingSettingsResSchema = {
+  200: {
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['family', 'label', 'settings'],
+      properties: {
+        family: { type: 'string', description: 'surroundings, view, nearby or place' },
+        label: { type: 'string' },
+        settings: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['name', 'label'],
+            properties: { name: { type: 'string' }, label: { type: 'string' } },
+          },
+        },
+      },
+    },
+  },
 } as const;
 
 /** The title and the description a listing has in one language. */

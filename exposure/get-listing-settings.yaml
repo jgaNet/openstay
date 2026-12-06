@@ -1,0 +1,15 @@
+operation: GetListingSettings
+context: Listings
+mcp:
+  name: get_listing_settings
+  description: >-
+    The closed list of settings a listing is described by and searched by (search_accommodations' `settings`), family by
+    family — where it is, its view, what is nearby, the kind of place — each with its label in the reader's language.
+  read_only: true
+  risk: L0
+  approval: none
+security:
+  caller: anyone
+  scopes: []
+execution:
+  idempotent: true

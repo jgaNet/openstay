@@ -41,6 +41,8 @@ export interface ListingView {
   bookingMode: string;
   /** The amenities the listing offers, in the order of the fixed list of amenities; none until declared. */
   amenities: string[];
+  /** Where the listing is and what kind of place it is, in the order of the closed list of settings (ADR 122); none until declared. */
+  settings: string[];
   houseRules: HouseRulesView;
   /** Whether the host declared the house rules, the defaults kept included; `false` while they are the defaults no one confirmed. */
   houseRulesDeclared: boolean;

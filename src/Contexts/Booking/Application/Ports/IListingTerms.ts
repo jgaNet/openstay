@@ -41,6 +41,8 @@ export interface ListingTerms {
   bookingMode: string;
   /** The house rules the listing states: a quote freezes them as they are when it is given. */
   houseRules: HouseRules;
+  /** Where the listing is and what kind of place it is (ADR 122): a search shows them, and nothing else follows. */
+  settings: string[];
   /** The fewest days of notice a stay needs and how many days ahead it may start: a quote and a search refuse a stay outside it. */
   bookingWindow: { minNoticeDays: number; maxAdvanceDays: number };
   /** The weekdays a stay may start on and may end on, each a list of `monday` … `sunday`: a quote and a search refuse the rest. */
@@ -72,7 +74,7 @@ export interface ListingPhotoTerms {
  * The listings Booking reads, asked of Listings through this port, which Booking owns (ADR 4, ADR 5).
  *
  * Contracts: `findPublished` answers the published listings of the place (a city, whatever its case, and an area, its
- * edges inclusive, where a listing with no location is never in an area) that take that many guests and pass the filters (a currency, a highest nightly price in the search's currency, every amenity named, pets when asked; ADR 15, ADR 86), in the
+ * edges inclusive, where a listing with no location is never in an area) that take that many guests and pass the filters (a currency, a highest nightly price in the search's currency, every amenity named, every setting named, pets when asked; ADR 15, ADR 86, ADR 122), in the
  * stated order, the same for everyone — by currency, in the order of its code (ADR 86), then the lowest nightly price first, then the listing first published, then by
  * id. The filters remove listings and never reorder them. The order is kept by the answer, not by the caller: the
  * search never sorts what the port returns, and the contract test of the adapter holds it to this order.
