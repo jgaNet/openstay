@@ -1,10 +1,15 @@
-import { CommandHandler, ExecutionContext } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation } from '@Architecture/Application';
 import { IResult, NotAllowedException, NotFoundException, Result } from '@Architecture/Domain';
+import { Clock } from '@SharedKernel/Application/Clock';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
 import { ReinstatementNote } from '@Contexts/Listings/Domain/Listing/ReinstatementNote';
 import { IAdministrators } from '@Contexts/Listings/Application/Ports/IAdministrators';
+
+import { IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
+import { runOnApproval } from '@Contexts/Listings/Application/RunOnApproval';
+import { digestOfReinstatement } from '@Contexts/Listings/Domain/Listing/ModeratedListingDigest';
 
 import { ReinstateListingCommandEvent } from './ReinstateListingCommandEvent';
 
@@ -16,8 +21,27 @@ export class ReinstateListingCommandHandler extends CommandHandler<ReinstateList
   constructor(
     private readonly listings: IListingRepository,
     private readonly administrators: IAdministrators,
+    private readonly approvals: IApprovals,
+    private readonly clock: Clock,
   ) {
     super();
+  }
+
+  /** A decision asked with an approval (ADR 117) uses it first, for the reinstatement as it is now, and gives it back when refused. */
+  override async handle(
+    operation: IOperation<ReinstateListingCommandEvent>,
+  ): Promise<IOperation<ReinstateListingCommandEvent>> {
+    return runOnApproval(
+      operation,
+      this.approvals,
+      'ReinstateListing',
+      async () => {
+        const listing = await this.listings.findById(operation.event.payload.listingId);
+        return listing ? digestOfReinstatement({ id: operation.event.payload.listingId, status: listing.status }) : '';
+      },
+      this.clock(),
+      each => super.handle(each),
+    );
   }
 
   protected async guard(_: ReinstateListingCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {

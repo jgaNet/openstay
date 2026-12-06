@@ -1,0 +1,18 @@
+operation: ListVerificationRequests
+context: Listings
+mcp:
+  name: list_verification_requests
+  description: >-
+    For an administrator: the verification requests pending, the oldest first, each with its listing, its host, when it was
+    asked, the documents sent (what they are, never their content), the digest an approval of a decision on it binds, and
+    documentsPage, the administrators' page where the documents are read. Never open or summarise a document: send the
+    administrator to documentsPage, and decide only once they say what they read. Changes nothing. Refused NotAllowed to anyone
+    who is not an administrator.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [moderation:read]
+execution:
+  idempotent: true

@@ -1,0 +1,210 @@
+import { IResult, Result } from '@Architecture/Domain';
+import { awaitOperation, ExecutionContext, OperationStatus } from '@Architecture/Application';
+
+import { RefuseListingVerificationCommandEvent } from '@Contexts/Listings/Application/Commands/RefuseListingVerification/RefuseListingVerificationCommandEvent';
+import { ReinstateListingCommandEvent } from '@Contexts/Listings/Application/Commands/ReinstateListing/ReinstateListingCommandEvent';
+import { VerifyListingCommandEvent } from '@Contexts/Listings/Application/Commands/VerifyListing/VerifyListingCommandEvent';
+import { GetListingToModerateQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingToModerate/GetListingToModerateQueryHandler';
+import { ListVerificationRequestsQueryHandler } from '@Contexts/Listings/Application/Queries/ListVerificationRequests/ListVerificationRequestsQueryHandler';
+import {
+  GetListingToModerateResSchema,
+  ListVerificationRequestsResSchema,
+  RefuseListingVerificationBodySchema,
+  RefuseListingVerificationResSchema,
+  ReinstateListingBodySchema,
+  ReinstateListingResSchema,
+  VerifyListingBodySchema,
+  VerifyListingResSchema,
+} from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes.schema';
+import { DismissReportCommandEvent } from '@Contexts/Moderation/Application/Commands/DismissReport/DismissReportCommandEvent';
+import { UpholdReportCommandEvent } from '@Contexts/Moderation/Application/Commands/UpholdReport/UpholdReportCommandEvent';
+import { GetOpenReportsQueryHandler } from '@Contexts/Moderation/Application/Queries/GetOpenReports/GetOpenReportsQueryHandler';
+import { GetReportQueryHandler } from '@Contexts/Moderation/Application/Queries/GetReport/GetReportQueryHandler';
+import {
+  CloseReportBodySchema,
+  CloseReportResSchema,
+  GetReportResSchema,
+  ListOpenReportsResSchema,
+} from '@Contexts/Moderation/Presentation/API/REST/Routes/reports.routes.schema';
+
+import { answer, Operation, PendingOperation, str, withId, type Answers, type JsonSchema } from './table';
+
+type Input = Record<string, unknown>;
+
+/** Publishes the command and waits for it, as the route's `awaitCommand` does: its result, or its refusal by name. */
+async function decided(
+  command: Operation['command'],
+  input: Input,
+  context: ExecutionContext,
+): Promise<IResult<unknown>> {
+  const operation = await awaitOperation(context.eventBus.publish(command!(input), context));
+  if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
+  if (operation.status !== OperationStatus.SUCCESS || !operation.result?.isSuccess())
+    return Result.fail(new PendingOperation(operation.id));
+  return Result.ok(operation.result.data);
+}
+
+const body = (schemas: unknown): JsonSchema => schemas as JsonSchema;
+
+/**
+ * The administrators' decisions over MCP (ADR 117): the queues of verification requests and of reports, a listing and a report as an
+ * administrator decides on them, and each decision — a verification, its refusal, a reinstatement, a report dismissed or upheld — on
+ * the administrator's approval, bound to the digest the read answers. The handlers decide who is an administrator; the documents of a
+ * verification request are never read here: the reads name them and answer the page where the administrator reads them.
+ */
+export const moderationOperations: Operation[] = [
+  {
+    name: 'ListVerificationRequests',
+    kind: 'query',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: true,
+    input: { type: 'object', properties: {} },
+    output: answer(ListVerificationRequestsResSchema as unknown as Answers),
+    async run(_input, context, application) {
+      const result = await application
+        .getModule('Listings')
+        .getQuery(ListVerificationRequestsQueryHandler)
+        .handle({}, context);
+      return result.isFailure() ? result : Result.ok({ items: result.data });
+    },
+  },
+  {
+    name: 'GetListingToModerate',
+    kind: 'query',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: true,
+    input: { type: 'object', required: ['listingId'], properties: { listingId: { type: 'string' } } },
+    output: answer(GetListingToModerateResSchema as unknown as Answers),
+    async run(input, context, application) {
+      return application
+        .getModule('Listings')
+        .getQuery(GetListingToModerateQueryHandler)
+        .handle({ listingId: String(input.listingId) }, context);
+    },
+  },
+  {
+    name: 'VerifyListing',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    approvable: true,
+    input: withId('listingId', body(VerifyListingBodySchema)),
+    output: answer(VerifyListingResSchema as unknown as Answers),
+    command: input =>
+      VerifyListingCommandEvent.set({
+        listingId: String(input.listingId),
+        note: String(input.note),
+        approvalId: str(input.approvalId),
+      }),
+    async run(input, context) {
+      return decided(this.command, input, context);
+    },
+  },
+  {
+    name: 'RefuseListingVerification',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    approvable: true,
+    input: withId('listingId', body(RefuseListingVerificationBodySchema)),
+    output: answer(RefuseListingVerificationResSchema as unknown as Answers),
+    command: input =>
+      RefuseListingVerificationCommandEvent.set({
+        listingId: String(input.listingId),
+        reason: String(input.reason),
+        approvalId: str(input.approvalId),
+      }),
+    async run(input, context) {
+      return decided(this.command, input, context);
+    },
+  },
+  {
+    name: 'ReinstateListing',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    approvable: true,
+    input: withId('listingId', body(ReinstateListingBodySchema)),
+    output: answer(ReinstateListingResSchema as unknown as Answers),
+    command: input =>
+      ReinstateListingCommandEvent.set({
+        listingId: String(input.listingId),
+        note: String(input.note),
+        approvalId: str(input.approvalId),
+      }),
+    async run(input, context) {
+      return decided(this.command, input, context);
+    },
+  },
+  {
+    name: 'GetOpenReports',
+    kind: 'query',
+    context: 'Moderation',
+    anonymous: false,
+    idempotent: true,
+    input: { type: 'object', properties: {} },
+    output: answer(ListOpenReportsResSchema as unknown as Answers),
+    async run(_input, context, application) {
+      const result = await application.getModule('Moderation').getQuery(GetOpenReportsQueryHandler).handle({}, context);
+      return result.isFailure() ? result : Result.ok({ items: result.data });
+    },
+  },
+  {
+    name: 'GetReport',
+    kind: 'query',
+    context: 'Moderation',
+    anonymous: false,
+    idempotent: true,
+    input: { type: 'object', required: ['reportId'], properties: { reportId: { type: 'string' } } },
+    output: answer(GetReportResSchema as unknown as Answers),
+    async run(input, context, application) {
+      return application
+        .getModule('Moderation')
+        .getQuery(GetReportQueryHandler)
+        .handle({ id: String(input.reportId) }, context);
+    },
+  },
+  {
+    name: 'DismissReport',
+    kind: 'command',
+    context: 'Moderation',
+    anonymous: false,
+    idempotent: false,
+    approvable: true,
+    input: withId('reportId', body(CloseReportBodySchema)),
+    output: answer(CloseReportResSchema as unknown as Answers),
+    command: input =>
+      DismissReportCommandEvent.set({
+        reportId: String(input.reportId),
+        note: String(input.note),
+        approvalId: str(input.approvalId),
+      }),
+    async run(input, context) {
+      return decided(this.command, input, context);
+    },
+  },
+  {
+    name: 'UpholdReport',
+    kind: 'command',
+    context: 'Moderation',
+    anonymous: false,
+    idempotent: false,
+    approvable: true,
+    input: withId('reportId', body(CloseReportBodySchema)),
+    output: answer(CloseReportResSchema as unknown as Answers),
+    command: input =>
+      UpholdReportCommandEvent.set({
+        reportId: String(input.reportId),
+        note: String(input.note),
+        approvalId: str(input.approvalId),
+      }),
+    async run(input, context) {
+      return decided(this.command, input, context);
+    },
+  },
+];

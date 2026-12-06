@@ -18,3 +18,6 @@ export interface ReportReadModel extends ReportQueueItem {
   closedBy: string | null;
   closedAt: string | null;
 }
+
+/** A report as an administrator decides on it (ADR 117): the digest an approval of a dismissal or an upholding binds. */
+export type WithReportDigest<T> = T & { digest: string };

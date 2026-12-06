@@ -558,7 +558,8 @@ relationships:
       Who is an administrator (an account whose email is in ADMIN_EMAILS) is Accounts' fact: Moderation asks in its own words, through
       the port IAdministrators it owns, answered from Accounts' read model, as Payments' reconciliation does (ADR 41, ADR 58). Whether an
       account is a member of the organisation a listing is in, which a listing report needs, is Accounts' fact too, answered by the same
-      adapter (ADR 65).
+      adapter (ADR 65). An administrator's approval of a dismissal or an upholding an assistant asks for is Accounts' to keep: Moderation
+      uses it and gives it back through the port IApprovals it owns, answered by Accounts' approval uses (ADR 100, ADR 117).
   - upstream: Moderation
     downstream: Listings
     patterns: [published-language, anti-corruption-layer]

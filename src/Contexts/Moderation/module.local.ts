@@ -26,6 +26,7 @@ import { ReportUpheldHandler } from '@Contexts/Moderation/Application/Events/Rep
 import { ReportUpheldDecisionHandler } from '@Contexts/Moderation/Application/Events/ReportUpheldDecisionHandler';
 import { ReportDismissedHandler } from '@Contexts/Moderation/Application/Events/ReportDismissedHandler';
 import { IAdministrators } from '@Contexts/Moderation/Application/Ports/IAdministrators';
+import { IApprovals } from '@Contexts/Moderation/Application/Ports/IApprovals';
 import { IListingHosts } from '@Contexts/Moderation/Application/Ports/IListingHosts';
 import { GetOpenReportsQueryHandler } from '@Contexts/Moderation/Application/Queries/GetOpenReports/GetOpenReportsQueryHandler';
 import { GetFlagsQueryHandler } from '@Contexts/Moderation/Application/Queries/GetFlags/GetFlagsQueryHandler';
@@ -39,7 +40,8 @@ import { PostgresReportQueries } from '@Contexts/Moderation/Infrastructure/Postg
  * The Moderation context, wired to the database (ADR 66). The reports of a message, a review or a listing are kept on the case of their
  * subject; an administrator reads the queue, dismisses or upholds a report, and reads any report. `administrators` answers, from Accounts,
  * who one is; `listings` answers whether the caller can see a listing and is its host or a member of its organisation (ADR 65); `clock`
- * says when a report is made and closed. Each account's watch counts its cancellations as a traveller (Booking's BookingCancelled) and the
+ * says when a report is made and closed. `approvals` uses and gives back an administrator's approval of a dismissal or an upholding,
+ * when an agent asks for one (ADR 117). Each account's watch counts its cancellations as a traveller (Booking's BookingCancelled) and the
  * first messages of the conversations it starts (Messaging's ConversationStarted), and flags it for the administrators (ADR 71).
  */
 export function moderationWiring(
@@ -47,6 +49,7 @@ export function moderationWiring(
   administrators: IAdministrators,
   listings: IListingHosts,
   clock: Clock,
+  approvals: IApprovals,
 ) {
   const cases = new PostgresModerationCases(database);
   const queries = new PostgresReportQueries(database);
@@ -62,11 +65,11 @@ export function moderationWiring(
       },
       {
         event: DismissReportCommandEvent,
-        handlers: [new DismissReportCommandHandler(cases, administrators, clock)],
+        handlers: [new DismissReportCommandHandler(cases, administrators, clock, approvals)],
       },
       {
         event: UpholdReportCommandEvent,
-        handlers: [new UpholdReportCommandHandler(cases, administrators, clock)],
+        handlers: [new UpholdReportCommandHandler(cases, administrators, clock, approvals)],
       },
     ],
     queries: [

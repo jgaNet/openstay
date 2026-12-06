@@ -1,0 +1,18 @@
+operation: ReinstateListing
+context: Listings
+mcp:
+  name: reinstate_listing
+  description: >-
+    For an administrator: publishes again a listing an upheld report suspended, with a note saying why, on the administrator's
+    approval. Read it with get_listing_to_moderate, ask the approval with request_approval (operation "ReinstateListing",
+    intentionId the listing's id, digest its reinstatementDigest), and call with the approvalId once they granted. Answers the
+    listing's id and its status. Refused NotAllowed to anyone who is not an administrator, ApprovalMismatch when the listing
+    changed since.
+  read_only: false
+  risk: L3
+  approval: required
+security:
+  caller: signed-in
+  scopes: [moderation:write]
+execution:
+  idempotent: false

@@ -6,7 +6,9 @@ mcp:
     Asks the person for their approval of an engaging operation before it runs, and answers the approval's id, the
     URL of OpenStay's page where they grant it, and when it expires. For a booking: operation is "BookStay", intentionId the
     quote's id, digest the quote's digest and expiresAt its validUntil, copied from create_booking_quote. For a publication:
-    operation is "PublishListing", intentionId the listing's id and digest the listing's digest. Hand the person the
+    operation is "PublishListing", intentionId the listing's id and digest the listing's digest. For an administrator's
+    decision: operation is the decision's (VerifyListing, RefuseListingVerification, ReinstateListing, DismissReport,
+    UpholdReport), intentionId the listing's or the report's id, and digest the one the read answers. Hand the person the
     URL and wait: nothing here grants, and no tool can — the person grants on OpenStay's page, signed in there. Then call
     the operation with the approvalId. A thing that changed since is a mismatch, and needs a new approval. Asking
     needs what the operation itself needs.
@@ -15,7 +17,7 @@ mcp:
   approval: none
 security:
   caller: signed-in
-  scopes: [accommodation:write, booking:write, payment:write]
+  scopes: [accommodation:write, booking:write, payment:write, moderation:write]
   scopes_of: operation
 execution:
   idempotent: false

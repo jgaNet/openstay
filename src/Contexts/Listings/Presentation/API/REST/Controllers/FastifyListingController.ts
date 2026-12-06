@@ -33,6 +33,7 @@ import { SendVerificationDocumentCommandEvent } from '@Contexts/Listings/Applica
 import { RequestListingVerificationCommandEvent } from '@Contexts/Listings/Application/Commands/RequestListingVerification/RequestListingVerificationCommandEvent';
 import { RefuseListingVerificationCommandEvent } from '@Contexts/Listings/Application/Commands/RefuseListingVerification/RefuseListingVerificationCommandEvent';
 import { GetListingVerificationQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingVerification/GetListingVerificationQueryHandler';
+import { GetListingToModerateQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingToModerate/GetListingToModerateQueryHandler';
 import { ListVerificationRequestsQueryHandler } from '@Contexts/Listings/Application/Queries/ListVerificationRequests/ListVerificationRequestsQueryHandler';
 import { GetVerificationDocumentQueryHandler } from '@Contexts/Listings/Application/Queries/GetVerificationDocument/GetVerificationDocumentQueryHandler';
 import { AddListingPhotoCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhoto/AddListingPhotoCommandEvent';
@@ -206,13 +207,21 @@ export class FastifyListingController {
   }
 
   /** Reinstates a listing an upheld report suspended: `{ id, status }` once it is done, a refusal named by its rule otherwise. */
-  async reinstate(req: FastifyRequest<{ Params: { id: string }; Body: { note: string } }>, reply: FastifyReply) {
-    return reply.awaitCommand(ReinstateListingCommandEvent.set({ listingId: req.params.id, note: req.body.note }));
+  async reinstate(
+    req: FastifyRequest<{ Params: { id: string }; Body: { note: string; approvalId?: string } }>,
+    reply: FastifyReply,
+  ) {
+    const { note, approvalId } = req.body;
+    return reply.awaitCommand(ReinstateListingCommandEvent.set({ listingId: req.params.id, note, approvalId }));
   }
 
   /** Verifies a listing an administrator checked: `{ id, verifiedAt }` once it is done, a refusal named by its rule otherwise (feature 70). */
-  async verify(req: FastifyRequest<{ Params: { id: string }; Body: { note: string } }>, reply: FastifyReply) {
-    return reply.awaitCommand(VerifyListingCommandEvent.set({ listingId: req.params.id, note: req.body.note }));
+  async verify(
+    req: FastifyRequest<{ Params: { id: string }; Body: { note: string; approvalId?: string } }>,
+    reply: FastifyReply,
+  ) {
+    const { note, approvalId } = req.body;
+    return reply.awaitCommand(VerifyListingCommandEvent.set({ listingId: req.params.id, note, approvalId }));
   }
 
   /** The body is optional, as the publication's: `{ approvalId }` from a channel that requires one (ADR 100); the web sends none. */
@@ -291,11 +300,12 @@ export class FastifyListingController {
 
   /** Refuses the verification request pending on a listing, with the reason the host reads: `{ id, refusedAt }` once it is done, a refusal named by its rule otherwise (feature 106). */
   async refuseVerification(
-    req: FastifyRequest<{ Params: { id: string }; Body: { reason: string } }>,
+    req: FastifyRequest<{ Params: { id: string }; Body: { reason: string; approvalId?: string } }>,
     reply: FastifyReply,
   ) {
+    const { reason, approvalId } = req.body;
     return reply.awaitCommand(
-      RefuseListingVerificationCommandEvent.set({ listingId: req.params.id, reason: req.body.reason }),
+      RefuseListingVerificationCommandEvent.set({ listingId: req.params.id, reason, approvalId }),
     );
   }
 
@@ -317,6 +327,18 @@ export class FastifyListingController {
 
     const result = await this.#module.getQuery(ListVerificationRequestsQueryHandler).handle({}, req.executionContext);
     if (result.isFailure()) return reply.code(403).send({ message: result.error.message });
+    return result.data;
+  }
+
+  /** A listing as an administrator decides on it, whatever its status (ADR 117); 403 to anyone else, 404 for an id that is not there. */
+  async getListingToModerate(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetListingToModerateQueryHandler)
+      .handle({ listingId: req.params.id }, req.executionContext);
+    if (result.isFailure())
+      return reply.code(result.error.type === 'NotFound' ? 404 : 403).send({ message: result.error.message });
     return result.data;
   }
 

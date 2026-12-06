@@ -52,13 +52,23 @@ export class FastifyReportsController {
   }
 
   /** Closes the report as dismissed: `{ id, status }` once it is done, a refusal named by its rule otherwise. */
-  async dismiss(req: FastifyRequest<{ Params: { id: string }; Body: { note: string } }>, reply: FastifyReply) {
-    return reply.awaitCommand(DismissReportCommandEvent.set({ reportId: req.params.id, note: req.body.note }));
+  async dismiss(
+    req: FastifyRequest<{ Params: { id: string }; Body: { note: string; approvalId?: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.awaitCommand(
+      DismissReportCommandEvent.set({ reportId: req.params.id, note: req.body.note, approvalId: req.body.approvalId }),
+    );
   }
 
   /** Closes the report as upheld: `{ id, status }` once it is done, a refusal named by its rule otherwise. */
-  async uphold(req: FastifyRequest<{ Params: { id: string }; Body: { note: string } }>, reply: FastifyReply) {
-    return reply.awaitCommand(UpholdReportCommandEvent.set({ reportId: req.params.id, note: req.body.note }));
+  async uphold(
+    req: FastifyRequest<{ Params: { id: string }; Body: { note: string; approvalId?: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.awaitCommand(
+      UpholdReportCommandEvent.set({ reportId: req.params.id, note: req.body.note, approvalId: req.body.approvalId }),
+    );
   }
 
   #status(type: string): number {

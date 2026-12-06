@@ -1,0 +1,19 @@
+operation: GetListingToModerate
+context: Listings
+mcp:
+  name: get_listing_to_moderate
+  description: >-
+    For an administrator: a listing as an administrator decides on it, whatever its status, a suspended one included — its
+    title, host and status, its verification (status, documents named, request, refusal), verificationDigest (what an approval
+    of verify_listing or refuse_listing_verification binds, null with no request pending), reinstatementDigest (what an approval
+    of reinstate_listing binds, null unless moderation suspended it) and documentsPage, where the administrator reads the
+    documents; never read them here. Changes nothing. Refused NotAllowed to anyone who is not an administrator, NotFound for an
+    unknown listing.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [moderation:read]
+execution:
+  idempotent: true

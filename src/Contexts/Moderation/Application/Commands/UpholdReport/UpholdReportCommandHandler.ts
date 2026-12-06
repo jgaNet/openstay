@@ -1,10 +1,13 @@
-import { CommandHandler, ExecutionContext } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation } from '@Architecture/Application';
 import { IResult, NotAllowedException, NotFoundException, Result } from '@Architecture/Domain';
 import { Clock } from '@SharedKernel/Application/Clock';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IModerationCaseRepository } from '@Contexts/Moderation/Domain/ModerationCase/Ports/IModerationCaseRepository';
 import { IAdministrators } from '@Contexts/Moderation/Application/Ports/IAdministrators';
+import { IApprovals } from '@Contexts/Moderation/Application/Ports/IApprovals';
+import { runOnApproval } from '@Contexts/Moderation/Application/RunOnApproval';
+import { digestOfReport } from '@Contexts/Moderation/Domain/ModerationCase/ReportDigest';
 
 import { UpholdReportCommandEvent } from './UpholdReportCommandEvent';
 
@@ -19,8 +22,30 @@ export class UpholdReportCommandHandler extends CommandHandler<UpholdReportComma
     private readonly cases: IModerationCaseRepository,
     private readonly administrators: IAdministrators,
     private readonly clock: Clock,
+    private readonly approvals: IApprovals,
   ) {
     super();
+  }
+
+  /** A decision asked with an approval (ADR 117) uses it first, for the report as it is now, and gives it back when refused. */
+  override async handle(
+    operation: IOperation<UpholdReportCommandEvent>,
+  ): Promise<IOperation<UpholdReportCommandEvent>> {
+    return runOnApproval(
+      operation,
+      this.approvals,
+      'UpholdReport',
+      async () => {
+        const { reportId } = operation.event.payload;
+        const moderationCase = (await this.cases.findByReport(reportId))?.toSnapshot();
+        const report = moderationCase?.reports.find(each => each.id === reportId);
+        return moderationCase && report
+          ? digestOfReport({ ...report, kind: moderationCase.kind, subjectId: moderationCase.subjectId })
+          : '';
+      },
+      this.clock(),
+      each => super.handle(each),
+    );
   }
 
   protected async guard(_: UpholdReportCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {

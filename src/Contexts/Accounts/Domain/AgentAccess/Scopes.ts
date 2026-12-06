@@ -1,6 +1,7 @@
 /**
  * The scopes a person may delegate to an agent (ADR 104): OpenStay's, few, one `:read` and one `:write` per part of the
- * journey. The resource publishes the list in its metadata, the authorization server declares the same one
+ * journey, and the administrators' pair, `moderation:read` and `moderation:write` (ADR 117), which only an administrator's
+ * delegation does anything with. The resource publishes the list in its metadata, the authorization server declares the same one
  * (deployments/auth0/configure-tenant.mjs, with what each means to the person), and an exposure fragment names the ones
  * its tool needs. A token may carry other words in its `scope` claim (`openid`, `profile`): they are not delegations and
  * a delegation keeps none of them.
@@ -16,6 +17,8 @@ export const DELEGATION_SCOPES = [
   'message:write',
   'profile:read',
   'profile:write',
+  'moderation:read',
+  'moderation:write',
 ] as const;
 
 export type DelegationScope = (typeof DELEGATION_SCOPES)[number];

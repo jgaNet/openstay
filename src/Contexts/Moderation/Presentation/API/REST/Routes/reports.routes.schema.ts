@@ -16,14 +16,20 @@ const QueueItemProperties = {
   createdAt: { type: 'string' },
 } as const;
 
+/** What an approval of a decision on the report binds (ADR 117). */
+const DigestProperty = {
+  type: 'string',
+  description: 'What an approval of a decision on the report binds (ADR 117)',
+} as const;
+
 /** The open reports, the oldest first. */
 export const ListOpenReportsResSchema = {
   200: {
     type: 'array',
     items: {
       type: 'object',
-      required: ['id', 'kind', 'subjectId', 'reporterId', 'reason', 'details', 'createdAt'],
-      properties: QueueItemProperties,
+      required: ['id', 'kind', 'subjectId', 'reporterId', 'reason', 'details', 'createdAt', 'digest'],
+      properties: { ...QueueItemProperties, digest: DigestProperty },
     },
   },
 } as const;
@@ -44,6 +50,7 @@ export const GetReportResSchema = {
       'note',
       'closedBy',
       'closedAt',
+      'digest',
     ],
     properties: {
       ...QueueItemProperties,
@@ -51,6 +58,7 @@ export const GetReportResSchema = {
       note: { type: ['string', 'null'] },
       closedBy: { type: ['string', 'null'] },
       closedAt: { type: ['string', 'null'] },
+      digest: DigestProperty,
     },
   },
 } as const;
@@ -59,7 +67,13 @@ export const GetReportResSchema = {
 export const CloseReportBodySchema = {
   type: 'object',
   required: ['note'],
-  properties: { note: { type: 'string' } },
+  properties: {
+    note: { type: 'string' },
+    approvalId: {
+      type: 'string',
+      description: 'The administrator’s approval of this decision (ADR 117), from a channel that requires one',
+    },
+  },
 } as const;
 
 /** The report's id and how it is closed now, once the operation has run; a refusal is named by the rule that refused it. */

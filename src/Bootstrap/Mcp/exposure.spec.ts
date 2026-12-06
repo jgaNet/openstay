@@ -53,6 +53,7 @@ describe('the exposure fragments', () => {
       'declare_tourist_tax',
       'decline_booking_request',
       'describe_listing',
+      'dismiss_report',
       'draft_listing',
       'favourite_listing',
       'get_accommodation_details',
@@ -77,6 +78,7 @@ describe('the exposure fragments', () => {
       'get_imported_calendars',
       'get_listing_bookings',
       'get_listing_checklist',
+      'get_listing_to_moderate',
       'get_listing_translations',
       'get_my_account',
       'get_my_bookings',
@@ -100,6 +102,7 @@ describe('the exposure fragments', () => {
       'get_platform_fees',
       'get_promotion_codes',
       'get_quote',
+      'get_report',
       'get_review_rules',
       'get_room_type',
       'get_tourist_tax_collected',
@@ -107,6 +110,8 @@ describe('the exposure fragments', () => {
       'get_unread_messages',
       'hold_nights',
       'link_outside_calendars',
+      'list_reports',
+      'list_verification_requests',
       'locate_establishment',
       'locate_listing',
       'mark_conversation_read',
@@ -120,6 +125,8 @@ describe('the exposure fragments', () => {
       'propose_bank_details',
       'publish_listing',
       'refund_booking',
+      'refuse_listing_verification',
+      'reinstate_listing',
       'release_hold',
       'remove_listing_photo',
       'reorder_listing_photos',
@@ -155,6 +162,8 @@ describe('the exposure fragments', () => {
       'translate_listing',
       'unblock_nights',
       'unfavourite_listing',
+      'uphold_report',
+      'verify_listing',
     ]);
     for (const name of ['add_listing_photo', 'reorder_listing_photos', 'remove_listing_photo']) {
       expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
@@ -206,10 +215,15 @@ describe('the exposure fragments', () => {
       ['confirm_booking', 'required'],
       ['confirm_transfer', 'required'],
       ['declare_paid_directly', 'required'],
+      ['dismiss_report', 'required'],
       ['pay_booking', 'required'],
       ['publish_listing', 'required'],
       ['refund_booking', 'required'],
+      ['refuse_listing_verification', 'required'],
+      ['reinstate_listing', 'required'],
       ['set_bank_details', 'required'],
+      ['uphold_report', 'required'],
+      ['verify_listing', 'required'],
     ]);
   });
 

@@ -57,6 +57,8 @@ export const SCOPES = [
   ['message:write', 'Send messages for you'],
   ['profile:read', 'Read your profile'],
   ['profile:write', 'Ask you to approve an operation on OpenStay'],
+  ['moderation:read', 'Read the verification requests and the reports, if you are an administrator'],
+  ['moderation:write', 'Verify listings and close reports on your approval, if you are an administrator'],
 ];
 
 const ACTION_NAME = 'openstay-mcp-email-claims';

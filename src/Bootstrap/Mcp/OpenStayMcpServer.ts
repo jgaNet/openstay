@@ -135,7 +135,11 @@ export const INSTRUCTIONS =
   'instead of looking for a way around it; before asking for the approval to publish, once publishBlockers is ' +
   'empty and next is the review step, show the host preview.summary as it is, with preview.url (the page as ' +
   'travellers will see it), and wait for them to say it is right: a change they ask for is made with its tool and ' +
-  'the preview is shown again; call request_approval only after their yes.';
+  'the preview is shown again; call request_approval only after their yes. ' +
+  'For an administrator (moderation:read, moderation:write): a verification document is never read, opened or ' +
+  'summarised here; send the administrator to documentsPage and decide only on what they say they read there; each ' +
+  'decision (verify_listing, refuse_listing_verification, reinstate_listing, dismiss_report, uphold_report) runs on ' +
+  'their approval, asked with the digest the read answers, after showing them the decision and its note.';
 
 export class OpenStayMcpServer {
   readonly server: Server;

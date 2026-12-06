@@ -20,3 +20,11 @@ export function listingPages(site: string, listingId: string | null): ListingPag
     preview: listingId ? `${site}/listing/${anchor}` : `${site}/host/`,
   };
 }
+
+/**
+ * The administrators' page where a verification request's documents are read (ADR 117): the assistant that lists a request never
+ * reads them, and sends the administrator there.
+ */
+export function verificationsPage(site: string, listingId: string): string {
+  return `${site}/admin/verifications/#${encodeURIComponent(listingId)}`;
+}

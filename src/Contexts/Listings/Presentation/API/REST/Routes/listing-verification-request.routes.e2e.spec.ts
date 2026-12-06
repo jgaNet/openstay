@@ -335,6 +335,9 @@ describe('GET /admin/verification-requests and GET /admin/listings/{id}/verifica
         hostId: host.id,
         requestedAt: expect.any(String),
         documents: first.documents,
+        // What an approval of a decision on it binds, and where its documents are read (ADR 117).
+        digest: expect.stringMatching(/^[0-9a-f]{64}$/),
+        documentsPage: expect.stringMatching(new RegExp(`/admin/verifications/#${first.listingId}$`)),
       },
       {
         listingId: second.listingId,
@@ -342,6 +345,9 @@ describe('GET /admin/verification-requests and GET /admin/listings/{id}/verifica
         hostId: other.id,
         requestedAt: expect.any(String),
         documents: second.documents,
+        // What an approval of a decision on it binds, and where its documents are read (ADR 117).
+        digest: expect.stringMatching(/^[0-9a-f]{64}$/),
+        documentsPage: expect.stringMatching(new RegExp(`/admin/verifications/#${second.listingId}$`)),
       },
     ]);
     expect((await queue()).status).toBe(401);
