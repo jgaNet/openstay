@@ -1,4 +1,4 @@
-import { Logger, relayOutbox } from '@Architecture/Application';
+import { awaitOperation, Logger, OperationStatus, relayOutbox } from '@Architecture/Application';
 import { ConsoleLogger } from '@Architecture/Infrastructure/Logging/ConsoleLogger';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 import { PostgresOutbox } from '@Architecture/Infrastructure/Postgres/PostgresOutbox';
@@ -191,6 +191,7 @@ import { localPhotoRoutes } from '@Bootstrap/Fastify/localPhotoRoutes';
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
 
 import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
+import { MarkDemoAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkDemoAccounts/MarkDemoAccountsCommandEvent';
 import { LapseUnpaidBookingsCommandEvent } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandEvent';
 import { SendArrivalInstructionsCommandEvent } from '@Contexts/Booking/Application/Commands/SendArrivalInstructions/SendArrivalInstructionsCommandEvent';
 import { PresumeArrivalsCommandEvent } from '@Contexts/Booking/Application/Commands/PresumeArrivals/PresumeArrivalsCommandEvent';
@@ -219,6 +220,10 @@ const NOTICE_DELIVERY_MS = 1_000;
  * (docs/adr/0034-an-unpaid-booking-lapses-and-a-late-payment-is-refunded.md). The work nobody asks for runs every `JOBS_INTERVAL_SECONDS` (60 when not set).
  * ADMIN_EMAILS names the administrators, a comma-separated list of emails; Accounts decides who they are, and Payments reconciles
  * the provider's transactions with the ledger for them alone (docs/adr/0041).
+ * DEMO_EMAILS names the demo accounts, a comma-separated list of emails: at each start, once the tables exist and the outbox is
+ * relayed, Accounts marks each one that is a host and not a demo account yet, so every listing of the host is an example. An account
+ * that signs up afterwards is marked at the next start; an email removed from the list does not unmark its account (an administrator
+ * does); an email that names no account, or an account closed or no host's, is skipped with a log line and never stops the start.
  * The payment provider is Stripe Connect when `STRIPE_SECRET_KEY` is set (docs/brief.md §4.7, ADR 31): its webhooks are signed with
  * `STRIPE_WEBHOOK_SECRET` (the platform endpoint's and the Connect endpoint's secrets, comma-separated), Checkout sends the
  * traveller back to `STRIPE_CHECKOUT_RETURN_URL` (`<first web origin>/bookings/{reference}` when not set) and onboarding a host to
@@ -281,6 +286,7 @@ export async function createApplication({
   stripeFeePercent = Number(process.env.STRIPE_FEE_PERCENT || 1.5),
   stripeFeeFixed = Number(process.env.STRIPE_FEE_FIXED || 25),
   adminEmails = process.env.ADMIN_EMAILS || '',
+  demoEmails = process.env.DEMO_EMAILS || '',
   clockOffsetDays = Number(process.env.CLOCK_OFFSET_DAYS || 0),
   transferConfirmDays = Number(process.env.TRANSFER_CONFIRM_DAYS || 7),
   emailCodeTtlSeconds = Number(process.env.EMAIL_CODE_TTL_SECONDS || 900),
@@ -335,6 +341,7 @@ export async function createApplication({
   stripeFeePercent?: number;
   stripeFeeFixed?: number;
   adminEmails?: string;
+  demoEmails?: string;
   clockOffsetDays?: number;
   transferConfirmDays?: number;
   emailCodeTtlSeconds?: number;
@@ -838,5 +845,19 @@ export async function createApplication({
   // database holds as pending. The context is one a request would get, with a unit of work of its
   // own, so that each reaction it delivers runs in a transaction of its own.
   await relayOutbox(new PostgresOutbox(database), app.getEventBus(), app.executionContext('startup'));
+  // The demo accounts the configuration names are marked now, as the sweeps' commands are sent: as nobody, in a context of its own.
+  // Its outcome is logged; nothing in it stops the start.
+  const emails = demoEmails
+    .split(',')
+    .map(email => email.trim())
+    .filter(Boolean);
+  if (emails.length) {
+    const marking = await awaitOperation(
+      app.getEventBus().publish(MarkDemoAccountsCommandEvent.set({ emails }), app.executionContext('startup')),
+    );
+    if (marking.status === OperationStatus.SUCCESS)
+      logger.info('DEMO_EMAILS marked', marking.result?.data as Record<string, unknown>);
+    else logger.error('DEMO_EMAILS could not be marked', marking.result?.error);
+  }
   return app;
 }
