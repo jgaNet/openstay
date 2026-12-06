@@ -18,6 +18,30 @@ export interface ChecklistTexts {
   amenities: Record<AmenityName, string>;
   blockers: Record<string, string>;
   reasons: { policy: string; cityTax: string };
+  /** The lines of the preview shown to the host before the approval to publish; `{name}` is filled in. */
+  preview: PreviewTexts;
+}
+
+export interface PreviewTexts {
+  locale: string;
+  counts: Record<'guests' | 'bedrooms' | 'beds' | 'bathrooms', [one: string, many: string]>;
+  price: string;
+  taxCityAmount: string;
+  taxCityPercent: string;
+  taxHost: string;
+  taxNone: string;
+  terms: string;
+  modes: Record<string, string>;
+  rules: string;
+  yes: string;
+  no: string;
+  amenities: string;
+  noAmenities: string;
+  photos: string;
+  noPhotos: string;
+  registration: string;
+  noDescription: string;
+  link: string;
 }
 
 const FR: ChecklistTexts = {
@@ -66,6 +90,32 @@ const FR: ChecklistTexts = {
     policy: 'La plus courante ; elle se change à tout moment avant la publication.',
     cityTax: 'La commune fixe la taxe de séjour ; OpenStay l’applique à chaque nuit.',
   },
+  preview: {
+    locale: 'fr-FR',
+    counts: {
+      guests: ['voyageur', 'voyageurs'],
+      bedrooms: ['chambre', 'chambres'],
+      beds: ['lit', 'lits'],
+      bathrooms: ['salle de bain', 'salles de bain'],
+    },
+    price: 'Prix : {nightly} par nuit, ménage {cleaning}',
+    taxCityAmount: 'Taxe de séjour : {amount} par voyageur et par nuit, fixée par la commune',
+    taxCityPercent: 'Taxe de séjour : {percent} % du prix de la nuit par voyageur, {cap} au plus, fixée par la commune',
+    taxHost: 'Taxe de séjour : {amount} par voyageur et par nuit',
+    taxNone: 'Taxe de séjour : aucune',
+    terms: 'Annulation : {policy} · Réservation : {mode} · Séjour : {min} à {max} nuits',
+    modes: { instant: 'immédiate', request: 'sur demande' },
+    rules: 'Arrivée dès {in}, départ avant {out} · Animaux : {pets} · Fumeurs : {smoking} · Fêtes : {events}',
+    yes: 'oui',
+    no: 'non',
+    amenities: 'Équipements : {list}',
+    noAmenities: 'Équipements : aucun déclaré',
+    photos: 'Photos : {n} (couverture : {cover})',
+    noPhotos: 'Photos : aucune',
+    registration: "Numéro d'enregistrement : {number}",
+    noDescription: '(pas encore de description)',
+    link: 'La fiche telle que les voyageurs la verront : {url}',
+  },
 };
 
 const EN: ChecklistTexts = {
@@ -113,6 +163,32 @@ const EN: ChecklistTexts = {
   reasons: {
     policy: 'The most common one; it can be changed at any time before publishing.',
     cityTax: 'The town sets the tourist tax; OpenStay applies it to every night.',
+  },
+  preview: {
+    locale: 'en-GB',
+    counts: {
+      guests: ['guest', 'guests'],
+      bedrooms: ['bedroom', 'bedrooms'],
+      beds: ['bed', 'beds'],
+      bathrooms: ['bathroom', 'bathrooms'],
+    },
+    price: 'Price: {nightly} per night, cleaning {cleaning}',
+    taxCityAmount: 'Tourist tax: {amount} per guest and night, set by the town',
+    taxCityPercent: "Tourist tax: {percent}% of the night's price per guest, {cap} at most, set by the town",
+    taxHost: 'Tourist tax: {amount} per guest and night',
+    taxNone: 'Tourist tax: none',
+    terms: 'Cancellation: {policy} · Booking: {mode} · Stay: {min} to {max} nights',
+    modes: { instant: 'instant', request: 'on request' },
+    rules: 'Check-in from {in}, check-out before {out} · Pets: {pets} · Smoking: {smoking} · Events: {events}',
+    yes: 'yes',
+    no: 'no',
+    amenities: 'Amenities: {list}',
+    noAmenities: 'Amenities: none declared',
+    photos: 'Photos: {n} (cover: {cover})',
+    noPhotos: 'Photos: none',
+    registration: 'Registration number: {number}',
+    noDescription: '(no description yet)',
+    link: 'The page as travellers will see it: {url}',
   },
 };
 

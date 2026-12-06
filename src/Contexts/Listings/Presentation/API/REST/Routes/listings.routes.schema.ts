@@ -593,7 +593,18 @@ const ChecklistQuestionSchema = {
 export const GetListingChecklistResSchema = {
   200: {
     type: 'object',
-    required: ['listingId', 'status', 'digest', 'language', 'progress', 'steps', 'publishBlockers', 'next', 'links'],
+    required: [
+      'listingId',
+      'status',
+      'digest',
+      'language',
+      'progress',
+      'steps',
+      'publishBlockers',
+      'next',
+      'preview',
+      'links',
+    ],
     properties: {
       listingId: { type: ['string', 'null'] },
       status: { type: ['string', 'null'] },
@@ -631,10 +642,20 @@ export const GetListingChecklistResSchema = {
         },
       },
       next: ChecklistQuestionSchema,
+      preview: {
+        type: ['object', 'null'],
+        required: ['url', 'coverPhoto', 'summary'],
+        properties: { url: { type: 'string' }, coverPhoto: { type: ['string', 'null'] }, summary: { type: 'string' } },
+      },
       links: {
         type: 'object',
-        required: ['edit', 'photos', 'account'],
-        properties: { edit: { type: 'string' }, photos: { type: 'string' }, account: { type: 'string' } },
+        required: ['edit', 'photos', 'account', 'preview'],
+        properties: {
+          edit: { type: 'string' },
+          photos: { type: 'string' },
+          account: { type: 'string' },
+          preview: { type: 'string' },
+        },
       },
     },
   },

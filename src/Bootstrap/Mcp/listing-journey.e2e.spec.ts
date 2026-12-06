@@ -104,7 +104,8 @@ type Checklist = {
     options?: { value: string; label: string }[];
     fields?: { name: string }[];
   } | null;
-  links: { edit: string; photos: string };
+  preview: { url: string; coverPhoto: string | null; summary: string } | null;
+  links: { edit: string; photos: string; preview: string };
 };
 
 const structured = (result: unknown) =>
@@ -128,7 +129,12 @@ describe('a listing created through an assistant (get_listing_checklist)', () =>
 
     // Before the draft: the first question asks what drafting needs, in French when asked so.
     const before = await checklist({ language: 'fr-FR' });
-    expect(before).toMatchObject({ listingId: null, language: 'fr', next: { step: 'location', kind: 'address' } });
+    expect(before).toMatchObject({
+      listingId: null,
+      language: 'fr',
+      preview: null,
+      next: { step: 'location', kind: 'address' },
+    });
     expect(before.next!.fields!.map(field => field.name)).toEqual([
       'address',
       'capacity',
@@ -256,6 +262,18 @@ describe('a listing created through an assistant (get_listing_checklist)', () =>
     now = await checklist({ listingId, skip: ['photos'] });
     expect(now.next).toMatchObject({ step: 'review', kind: 'confirm' });
     expect(now.progress).toEqual({ done: 7, total: 9 });
+    // The preview the host is shown before approving: the listing in their words, and its page as travellers will see it.
+    expect(now.links.preview).toMatch(new RegExp(`/listing/#${listingId}$`));
+    expect(now.next).toMatchObject({ url: now.links.preview });
+    expect(now.preview).toMatchObject({ url: now.links.preview, coverPhoto: null });
+    const summary = now.preview!.summary.replace(/\u202f|\u00a0/g, ' ');
+    expect(summary).toContain(
+      '**Maison face à la mer** · Châtelaillon-Plage\n6 voyageurs · 3 chambres · 4 lits · 2 salles de bain',
+    );
+    expect(summary).toContain('Une maison sur le front de mer, à deux pas de la plage.');
+    expect(summary).toContain('- Prix : 140,00 € par nuit, ménage 50,00 €');
+    expect(summary).toContain('- Équipements : Wifi, Jardin');
+    expect(summary).toContain(`La fiche telle que les voyageurs la verront : ${now.links.preview}`);
 
     // REST answers the same checklist (parity).
     const rest = await request('GET', `/listings/${listingId}/checklist?skip=photos`, undefined, host.token);

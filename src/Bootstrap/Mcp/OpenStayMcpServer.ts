@@ -132,8 +132,10 @@ export const INSTRUCTIONS =
   '(sent in the conversation, on their device, behind a private link) is uploaded by the host on the page of ' +
   'links.photos, which you give them, and a refusal of add_listing_photo that carries uploadPage is answered the same ' +
   'way, never by trying another address; for a publish blocker resolved by the host or the site, give the link from links ' +
-  'instead of looking for a way around it; ask for the approval to publish only once publishBlockers is empty, ' +
-  'after showing the host the summary of the steps.';
+  'instead of looking for a way around it; before asking for the approval to publish, once publishBlockers is ' +
+  'empty and next is the review step, show the host preview.summary as it is, with preview.url (the page as ' +
+  'travellers will see it), and wait for them to say it is right: a change they ask for is made with its tool and ' +
+  'the preview is shown again; call request_approval only after their yes.';
 
 export class OpenStayMcpServer {
   readonly server: Server;

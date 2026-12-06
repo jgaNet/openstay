@@ -32,8 +32,18 @@
   load();
 
   async function load() {
-    const r = await S.call('/listings/' + encodeURIComponent(id));
+    // Signed in, the host reads their own listing before it is published: the page is then its preview.
+    const auth = S.token.get() || undefined;
+    const r = await S.call('/listings/' + encodeURIComponent(id), { auth });
+    // A token that is no longer good reads the page as anyone does.
+    if (r.status === 401 && auth) return (S.token.clear(), load());
     const box = document.getElementById('listing');
+    if (r.status === 404 && !auth) {
+      const here = location.pathname + location.search + location.hash;
+      const login = '../login/' + (S.keep ? S.keep + '&' : '?') + 'next=' + encodeURIComponent(here);
+      box.innerHTML = `<p class="alert error">${T.notFound} <a href="${esc(login)}">${T.signInToPreview}</a></p>`;
+      return (form.hidden = true);
+    }
     if (r.status === 404) return ((box.innerHTML = `<p class="alert error">${T.notFound}</p>`), (form.hidden = true));
     if (r.status !== 200) return ((box.innerHTML = `<p class="alert error">${T.network}</p>`), (form.hidden = true));
     listing = r.data;
@@ -45,6 +55,10 @@
         : `<span class="muted">${T.noReviews}</span>`;
     const facts = [
       plural(l.capacity, T.guests),
+      // The bedrooms, beds and bathrooms its host counted; none shown while not counted.
+      ...['bedrooms', 'beds', 'bathrooms']
+        .filter(k => typeof l[k] === 'number')
+        .map(k => `${l[k]} ${T.rooms[k][l[k] > 1 ? 1 : 0]}`),
       `${money(l.nightlyPrice, l.currency)} ${T.perNight}`,
       l.cleaningFee ? `${T.cleaning} ${money(l.cleaningFee, l.currency)}` : T.noCleaning,
       l.minNights || l.maxNights
@@ -66,7 +80,7 @@
       <div class="listing-head">
         <div><h1>${esc(l.title)}</h1><p class="muted">${esc(l.city)}, ${esc(l.country)} · ${rating}</p></div>
       </div>
-      ${l.status !== 'published' ? `<p class="alert notice">${T.notPublished}</p>` : ''}
+      ${l.status === 'draft' ? `<p class="alert notice">${T.preview}</p>` : l.status !== 'published' ? `<p class="alert notice">${T.notPublished}</p>` : ''}
       ${
         l.photos && l.photos.length
           ? `<div class="gallery"><a class="gallery-main" href="${esc(l.photos[0].url)}" target="_blank" rel="noopener"><img src="${esc(l.photos[0].url)}" alt="${esc(l.title)}" /></a>${

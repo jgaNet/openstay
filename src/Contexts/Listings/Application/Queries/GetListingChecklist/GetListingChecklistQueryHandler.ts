@@ -19,9 +19,10 @@ import { CityTouristTaxRead, ICityTouristTaxes } from '@Contexts/Listings/Applic
 import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
 import { IHosts } from '@Contexts/Listings/Application/Ports/IHosts';
 import { ITermsAcceptances } from '@Contexts/Listings/Application/Ports/ITermsAcceptances';
-import { listingPages } from '@Contexts/Listings/Application/ListingPages';
+import { ListingPages, listingPages } from '@Contexts/Listings/Application/ListingPages';
 
 import { ChecklistTexts, textsFor } from './ChecklistTexts';
+import { ListingPreviewView, previewOf } from './ListingPreview';
 
 /** The steps of the journey, in the order they are asked. */
 export const CHECKLIST_STEPS = [
@@ -94,7 +95,9 @@ export interface ListingChecklistView {
   publishBlockers: ChecklistBlockerView[];
   /** The question to ask now: the first step not done; `null` once every step is done. */
   next: ChecklistQuestionView | null;
-  links: { edit: string; photos: string; account: string };
+  /** The listing as the host is shown it before they approve its publication; `null` before the listing exists. */
+  preview: ListingPreviewView | null;
+  links: ListingPages;
 }
 
 /** The listing asked about (none: the journey before the draft), the reader's language, and the steps the host declined. */
@@ -220,6 +223,7 @@ function beforeTheDraft(language: string, texts: ChecklistTexts, site: string): 
       options: policyOptions(texts),
       suggested: { value: { cancellationPolicy: CancellationPolicy.MODERATE }, reason: texts.reasons.policy },
     },
+    preview: null,
     links: linksOf(site, null),
   };
 }
@@ -335,6 +339,7 @@ export function checklistOf(
     steps,
     publishBlockers: blockers,
     next: first ? questionOf(first.key, listing, facts, texts, links) : null,
+    preview: previewOf(listing, facts.cityTax, texts, links.preview),
     links,
   };
 }
@@ -409,6 +414,6 @@ function questionOf(
     case 'registration':
       return { step: key, question, kind: 'text' };
     case 'review':
-      return { step: key, question, kind: 'confirm' };
+      return { step: key, question, kind: 'confirm', url: links.preview };
   }
 }
