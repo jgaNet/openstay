@@ -70,10 +70,25 @@ jobs:
         with:
           ref: ${{ needs.image.outputs.sha }}
 
+      # Two pushes close together run two pipelines, and the older one's deploy can start after the newer one's has
+      # finished: it would put the older image back. A deploy goes on only while its commit is still main's head.
+      - name: Still main's head
+        id: latest
+        run: |
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" = "${{ needs.image.outputs.sha }}" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Not deployed: ${{ needs.image.outputs.sha }} is no longer main's head ($head); its own pipeline deploys it."
+          fi
+
       - name: Set up kubectl
+        if: steps.latest.outputs.current == 'true'
         uses: azure/setup-kubectl@v4
 
       - name: Kubeconfig
+        if: steps.latest.outputs.current == 'true'
         run: |
           mkdir -p "$HOME/.kube"
           printf '%s' "$OVH_KUBECONFIG" > "$HOME/.kube/config"
@@ -82,15 +97,18 @@ jobs:
           OVH_KUBECONFIG: ${{ secrets.OVH_KUBECONFIG }}
 
       - name: Pin the image
+        if: steps.latest.outputs.current == 'true'
         working-directory: deployments/k8s/production
         run: |
           sed -i "s|newTag: .*|newTag: ${{ needs.image.outputs.sha }}|" kustomization.yaml
           grep -n newTag kustomization.yaml
 
       - name: Apply
+        if: steps.latest.outputs.current == 'true'
         run: kubectl apply -k deployments/k8s/production
 
       - name: Wait for the rollout
+        if: steps.latest.outputs.current == 'true'
         run: |
           kubectl -n openstay rollout status statefulset/postgres --timeout=5m
           kubectl -n openstay rollout status deployment/openstay-api --timeout=5m
