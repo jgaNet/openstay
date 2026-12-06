@@ -94,6 +94,19 @@ For mail to reach the inbox, `exostic.com` needs DKIM on (OVH manager → Emails
 (`include:mx.ovh.com`). An OVH mailbox sends a few hundred emails an hour; past that, any transactional service's SMTP
 (Brevo, Postmark…) takes the same five variables.
 
+## Demo account
+
+`DEMO_EMAILS`, in `config.env` beside `ADMIN_EMAILS`, names the demo accounts (comma-separated emails). At each start OpenStay
+marks each one that is a host and not a demo account yet: every listing of the host is an example, found only by a search that
+asks `example=only`, and never quoted, held or booked. An account that signs up afterwards is marked at the next start (restart
+the deployment). Removing an email does not unmark its account: an administrator does, at
+`POST /v1/admin/accounts/{id}/unmark-as-demo`. An email that names no account, or an account closed or not a host's, is skipped
+with a log line.
+
+```env
+DEMO_EMAILS=demo@exostic.com
+```
+
 ## Day to day
 
 ```bash
