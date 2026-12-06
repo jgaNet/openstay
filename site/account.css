@@ -592,11 +592,14 @@
 .doc-form {
   display: grid;
   gap: 8px;
-  flex: 0 1 260px;
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 100%;
 }
 .doc-form input[type='file'] {
   font-size: 0.9rem;
-  max-width: 100%;
+  width: 100%;
+  min-width: 0;
 }
 .doc-ok {
   color: var(--teal-ink);
@@ -769,11 +772,6 @@
   word-break: break-all;
 }
 
-/* The listing a link names (host page, #<listing id>): outlined, so the host sees which card the link meant. */
-.listing-card.named {
-  outline: 2px solid var(--teal);
-  outline-offset: 2px;
-}
 .listing-card .photos {
   scroll-margin-top: 80px;
 }
@@ -861,4 +859,15 @@
 }
 .listing-card.inactive {
   border: 2px solid #dc2626;
+}
+/* Nothing in a card may widen the page past a phone's screen: a long word wraps, the status goes under the title. */
+.account-col,
+.account-col > * {
+  min-width: 0;
+}
+.listing-summary {
+  flex-wrap: wrap;
+}
+.summary-title {
+  overflow-wrap: anywhere;
 }

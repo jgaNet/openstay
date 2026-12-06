@@ -48,6 +48,7 @@
       unfold(card, !active);
       card.querySelector('.listing-summary').addEventListener('click', () => {
         const open = !card.classList.contains('open');
+        if (open) closeOthers(card);
         unfold(card, open);
         // The address bar names the open listing, so the link can be kept or sent; closing it forgets it.
         const named = decodeURIComponent(location.hash.slice(1)) === l.id;
@@ -72,9 +73,18 @@
     const id = decodeURIComponent(location.hash.slice(1));
     const card = id && document.getElementById('l-' + id);
     if (!card) return;
+    closeOthers(card);
     unfold(card, true);
     card.classList.add('named');
     card.querySelector('.photos').scrollIntoView({ block: 'start' });
+  }
+  // One listing open at a time: opening one, by a click or a link, closes the others, drafts included.
+  function closeOthers(card) {
+    list.querySelectorAll('.listing-card.open').forEach(other => {
+      if (other === card) return;
+      unfold(other, false);
+      other.classList.remove('named');
+    });
   }
   function unfold(card, open) {
     card.classList.toggle('open', open);
