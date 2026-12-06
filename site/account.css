@@ -874,7 +874,7 @@
 .listing-more {
   margin-top: 14px;
 }
-/* A listing's status in its summary: a draft in orange, a published one in green, an archived one in red. */
+/* A listing's status in its summary: a draft in orange, a published one in green, a suspended one in purple, an archived one in red. */
 .listing-summary .pill.draft {
   background: #fed7aa;
   color: #9a3412;
@@ -882,6 +882,10 @@
 .listing-summary .pill.published {
   background: #bbf7d0;
   color: #166534;
+}
+.listing-summary .pill.suspended {
+  background: #e9d5ff;
+  color: #6b21a8;
 }
 .listing-summary .pill.archived {
   background: #fecaca;
@@ -896,6 +900,10 @@
     background: #166534;
     color: #dcfce7;
   }
+  :root:not([data-theme='light']) .listing-summary .pill.suspended {
+    background: #6b21a8;
+    color: #f3e8ff;
+  }
   :root:not([data-theme='light']) .listing-summary .pill.archived {
     background: #991b1b;
     color: #fee2e2;
@@ -908,6 +916,10 @@
 :root[data-theme='dark'] .listing-summary .pill.published {
   background: #166534;
   color: #dcfce7;
+}
+:root[data-theme='dark'] .listing-summary .pill.suspended {
+  background: #6b21a8;
+  color: #f3e8ff;
 }
 :root[data-theme='dark'] .listing-summary .pill.archived {
   background: #991b1b;
