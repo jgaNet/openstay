@@ -39,9 +39,22 @@
     for (const l of r.data) {
       const unit = units.get(l.id);
       const card = document.createElement('section');
-      card.className = 'auth-card listing-card';
+      // A listing that is not active (a draft, a suspended one) is outlined in red and open, since it waits for its host; an
+      // active one shows its cover, its title and its place, and the rest opens on a click (or from a link, #<listing id>).
+      const active = l.status === 'published' || l.status === 'archived';
+      card.className = 'auth-card listing-card' + (active ? '' : ' inactive');
       card.id = 'l-' + l.id;
-      card.innerHTML = `<div class="one-head"><div><h2>${esc(l.title)}</h2><p class="muted">${esc(l.city)} · <a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p></div><div>${pill(l.status)}</div></div><div class="photos"></div><div class="place-tool"></div><div class="arrival-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div>`;
+      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title">${esc(l.title)}</span><span class="muted">${esc(where(l))}</span></span>${pill(l.status)}</button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="arrival-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
+      unfold(card, !active);
+      card.querySelector('.listing-summary').addEventListener('click', () => {
+        const open = !card.classList.contains('open');
+        unfold(card, open);
+        // The address bar names the open listing, so the link can be kept or sent; closing it forgets it.
+        const named = decodeURIComponent(location.hash.slice(1)) === l.id;
+        if (open) history.replaceState(null, '', '#' + encodeURIComponent(l.id));
+        else if (named) history.replaceState(null, '', location.pathname + location.search);
+        if (!open) card.classList.remove('named');
+      });
       list.appendChild(card);
       photos(l, card.querySelector('.photos'));
       // A room of a hotel is placed by its establishment, never on its own (ADR 109).
@@ -54,14 +67,25 @@
     }
     toNamedListing();
   }
-  // A link to one listing (`#<listing id>`): its photos are brought into view, the way to them open at once.
+  // A link to one listing (`#<listing id>`): its card is opened and its photos are brought into view.
   function toNamedListing() {
     const id = decodeURIComponent(location.hash.slice(1));
     const card = id && document.getElementById('l-' + id);
     if (!card) return;
+    unfold(card, true);
     card.classList.add('named');
     card.querySelector('.photos').scrollIntoView({ block: 'start' });
   }
+  function unfold(card, open) {
+    card.classList.toggle('open', open);
+    card.querySelector('.listing-summary').setAttribute('aria-expanded', String(open));
+    card.querySelector('.listing-more').hidden = !open;
+  }
+  const where = l => l.city;
+  const cover = l => {
+    const first = (l.photos || [])[0];
+    return first ? `<img src="${esc(first.url)}" alt="" loading="lazy" />` : `<span aria-hidden="true">🏠</span>`;
+  };
   window.addEventListener('hashchange', toNamedListing);
   // The rooms of the caller's hotels, each an ordinary listing: listing id → its hotel and its room type.
   async function unitsOfMyHotels() {
@@ -180,7 +204,11 @@
       <p class="muted small">${P.rule}</p>`;
     const reload = async () => {
       const r = await S.call('/listings/' + encodeURIComponent(l.id), { auth });
-      if (r.status === 200) photos(r.data, box);
+      if (r.status !== 200) return;
+      photos(r.data, box);
+      // The cover is the first photo: the card's summary follows a move or a removal.
+      const summary = box.closest('.listing-card')?.querySelector('.summary-cover');
+      if (summary) summary.innerHTML = cover(r.data);
     };
     box.querySelectorAll('form[data-add]').forEach(f =>
       f.addEventListener('submit', e => {
