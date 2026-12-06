@@ -47,6 +47,7 @@
       <h1>${esc(what)}</h1>
       <p class="muted">${who} · ${T.askedAt.replace('{when}', when(a.requestedAt))}</p>
       <section class="auth-card" id="intention"><p class="muted">${T.loading}</p></section>
+      ${T.effects[a.operation] ? `<p class="alert ${T.final.includes(a.operation) ? 'error' : 'notice'} effect">${T.effects[a.operation]}</p>` : ''}
       <div id="decision"></div>`;
     intention(a);
     const decision = document.getElementById('decision');
@@ -98,7 +99,7 @@
         const l = await titleOf(a.intentionId);
         if (!l) throw new Error();
         el.innerHTML = `<h2>${esc(l.title)}</h2><p class="muted">${esc(l.city)} · ${T.perNight.replace('{price}', money(l.nightlyPrice, l.currency))}</p>
-          <p><a href="../listing/${S.keep}#${id}" target="_blank" rel="noopener">${T.seeListing}</a></p>`;
+          <p><a href="../listing/${S.keep}#${id}" target="_blank" rel="noopener">${a.operation === 'PublishListing' ? T.seeAsTravellers : T.seeListing}</a></p>`;
         return;
       }
       if (kind === 'booking') {
@@ -109,6 +110,41 @@
           <p class="muted">${b.data.checkIn ? day(b.data.checkIn) + ' → ' + day(b.data.checkOut) : ''}</p>
           ${b.data.lines ? ledger(b.data.lines, b.data.total, b.data.currency) : ''}
           <p><a href="../bookings/${S.keep}#${id}" target="_blank" rel="noopener">${T.seeBooking}</a></p>`;
+        return;
+      }
+      if (kind === 'proposal') {
+        const r = await S.call('/hosts/me/bank-details/proposals/' + id, { auth });
+        if (r.status !== 200) throw new Error();
+        const d = r.data;
+        const iban = v =>
+          esc(
+            String(v)
+              .replace(/(.{4})/g, '$1 ')
+              .trim(),
+          );
+        el.innerHTML = `<h2>${T.newDetails}</h2>
+          <p><b>${esc(d.holder)}</b><br><span class="tabular">${iban(d.iban)}</span></p>
+          ${d.current ? `<p class="muted small">${T.replacing.replace('{holder}', esc(d.current.holder)).replace('{iban}', iban(d.current.iban))}</p>` : `<p class="muted small">${T.firstDetails}</p>`}`;
+        return;
+      }
+      if (kind === 'report') {
+        const r = await S.call('/admin/reports/' + id, { auth });
+        if (r.status !== 200) throw new Error();
+        const x = r.data;
+        el.innerHTML = `<h2>${esc(T.reportKinds[x.kind] || x.kind)}</h2>
+          <p>${T.reason} <b>${esc(T.reasons[x.reason] || x.reason)}</b></p>
+          ${x.details ? `<blockquote class="muted">${esc(x.details)}</blockquote>` : ''}
+          ${x.kind === 'listing' ? `<p><a href="../listing/${S.keep}#${encodeURIComponent(x.subjectId)}" target="_blank" rel="noopener">${T.seeListing}</a></p>` : ''}`;
+        return;
+      }
+      if (kind === 'moderation') {
+        const r = await S.call('/admin/listings/' + id, { auth });
+        if (r.status !== 200) throw new Error();
+        const x = r.data;
+        el.innerHTML = `<h2>${esc(x.title)}</h2>
+          <p class="muted">${esc(T.listingStatus[x.status] || x.status)}</p>
+          ${x.documentsPage && a.operation !== 'ReinstateListing' ? `<p><a href="${esc(x.documentsPage)}" target="_blank" rel="noopener">${T.documents}</a></p>` : ''}
+          <p><a href="../listing/${S.keep}#${id}" target="_blank" rel="noopener">${T.seeListing}</a></p>`;
         return;
       }
       throw new Error();
