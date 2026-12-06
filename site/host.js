@@ -158,12 +158,25 @@
     const G = T.settings;
     const chosen = new Set(l.settings || []);
     const count = () => (chosen.size ? G.count.replace('{n}', chosen.size) : G.none);
-    box.innerHTML = `<details><summary>${G.title} <span class="muted small">· ${count()}</span></summary><p class="muted small">${G.hint}</p><div class="setting-families"><p class="muted">${T.loading}</p></div><div class="actions"><button class="pill-btn" type="button">${G.save}</button></div></details>`;
+    const waiting = (l.proposedSettings || []).map(p => esc(p.wording)).join(', ');
+    box.innerHTML = `<details><summary>${G.title} <span class="muted small">· ${count()}</span></summary><p class="muted small">${G.hint}</p><div class="setting-families"><p class="muted">${T.loading}</p></div><div class="actions"><button class="pill-btn" type="button">${G.save}</button></div>
+      <p class="muted small setting-waiting" ${waiting ? '' : 'hidden'}>${G.waiting} <span>${waiting}</span></p>
+      <details class="setting-propose"><summary class="small">${G.propose}</summary>
+        <form class="report-form">
+          <div class="field"><label for="sp-${esc(l.id)}">${G.wording}</label><input id="sp-${esc(l.id)}" name="wording" maxlength="40" required /></div>
+          <div class="field"><label for="sf-${esc(l.id)}">${G.family}</label><select id="sf-${esc(l.id)}" name="family" required></select></div>
+          <p class="muted small">${G.proposeHint}</p>
+          <button class="pill-btn" type="submit">${G.send}</button>
+        </form>
+      </details></details>`;
     const details = box.querySelector('details');
     details.addEventListener('toggle', async () => {
       if (!details.open || details.dataset.ready) return;
       details.dataset.ready = '1';
       const families = await settingsList();
+      box.querySelector('select[name="family"]').innerHTML = families
+        .map(f => `<option value="${esc(f.family)}">${esc(f.label)}</option>`)
+        .join('');
       box.querySelector('.setting-families').innerHTML = families
         .map(
           f =>
@@ -195,6 +208,28 @@
         if (made) show('ok', G.saved);
       }),
     );
+    // A setting the list lacks (ADR 124): proposed in the host's words, shown on the listing at once, searchable once an
+    // administrator accepts it or merges it into one of the list.
+    const propose = box.querySelector('.setting-propose form');
+    propose.addEventListener('submit', event => {
+      event.preventDefault();
+      const button = propose.querySelector('button');
+      busy(button, async () => {
+        hide();
+        const wording = propose.elements.wording.value.trim();
+        const made = await command('/listings/' + encodeURIComponent(l.id) + '/setting-proposals', {
+          body: { wording, family: propose.elements.family.value },
+          auth,
+        });
+        if (!made) return;
+        l.proposedSettings = [...(l.proposedSettings || []), { wording, family: propose.elements.family.value }];
+        const line = box.querySelector('.setting-waiting');
+        line.hidden = false;
+        line.querySelector('span').textContent = l.proposedSettings.map(p => p.wording).join(', ');
+        propose.reset();
+        show('ok', G.sent);
+      });
+    });
   }
 
   // ---- the arrival: the instructions the traveller of a paid stay reads the day before, and the listing's time zone -----------

@@ -31,6 +31,7 @@ const listing: ListingView = {
   bookingMode: 'request',
   amenities: ['garden', 'wifi'],
   settings: [],
+  proposedSettings: [],
   houseRules: { pets: true, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
   houseRulesDeclared: true,
   timeZone: 'Europe/Paris',

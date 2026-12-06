@@ -43,6 +43,8 @@ export interface ListingView {
   amenities: string[];
   /** Where the listing is and what kind of place it is, in the order of the closed list of settings (ADR 122); none until declared. */
   settings: string[];
+  /** The settings its host proposed that wait for an administrator (ADR 124): shown, searched by no one; in the order proposed. */
+  proposedSettings: { wording: string; family: string }[];
   houseRules: HouseRulesView;
   /** Whether the host declared the house rules, the defaults kept included; `false` while they are the defaults no one confirmed. */
   houseRulesDeclared: boolean;

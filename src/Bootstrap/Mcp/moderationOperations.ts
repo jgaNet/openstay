@@ -5,8 +5,17 @@ import { RefuseListingVerificationCommandEvent } from '@Contexts/Listings/Applic
 import { ReinstateListingCommandEvent } from '@Contexts/Listings/Application/Commands/ReinstateListing/ReinstateListingCommandEvent';
 import { VerifyListingCommandEvent } from '@Contexts/Listings/Application/Commands/VerifyListing/VerifyListingCommandEvent';
 import { GetListingToModerateQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingToModerate/GetListingToModerateQueryHandler';
+import { AcceptSettingProposalCommandEvent } from '@Contexts/Listings/Application/Commands/AcceptSettingProposal/AcceptSettingProposalCommandEvent';
+import { MergeSettingProposalCommandEvent } from '@Contexts/Listings/Application/Commands/MergeSettingProposal/MergeSettingProposalCommandEvent';
+import { RefuseSettingProposalCommandEvent } from '@Contexts/Listings/Application/Commands/RefuseSettingProposal/RefuseSettingProposalCommandEvent';
+import { ListSettingProposalsQueryHandler } from '@Contexts/Listings/Application/Queries/ListSettingProposals/ListSettingProposalsQueryHandler';
 import { ListVerificationRequestsQueryHandler } from '@Contexts/Listings/Application/Queries/ListVerificationRequests/ListVerificationRequestsQueryHandler';
 import {
+  AcceptSettingProposalBodySchema,
+  DecideSettingProposalResSchema,
+  ListSettingProposalsResSchema,
+  MergeSettingProposalBodySchema,
+  RefuseSettingProposalBodySchema,
   GetListingToModerateResSchema,
   ListVerificationRequestsResSchema,
   RefuseListingVerificationBodySchema,
@@ -141,6 +150,90 @@ export const moderationOperations: Operation[] = [
       ReinstateListingCommandEvent.set({
         listingId: String(input.listingId),
         note: String(input.note),
+        approvalId: str(input.approvalId),
+      }),
+    async run(input, context) {
+      return decided(this.command, input, context);
+    },
+    async answer(_input, result) {
+      return Result.ok(result);
+    },
+  },
+  {
+    name: 'ListSettingProposals',
+    kind: 'query',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: true,
+    input: { type: 'object', properties: {} },
+    output: answer(ListSettingProposalsResSchema as unknown as Answers),
+    async run(_input, context, application) {
+      const result = await application
+        .getModule('Listings')
+        .getQuery(ListSettingProposalsQueryHandler)
+        .handle({}, context);
+      return result.isFailure() ? result : Result.ok({ items: result.data });
+    },
+  },
+  {
+    name: 'AcceptSettingProposal',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    approvable: true,
+    input: withId('proposalId', body(AcceptSettingProposalBodySchema)),
+    output: answer(DecideSettingProposalResSchema as unknown as Answers),
+    command: input =>
+      AcceptSettingProposalCommandEvent.set({
+        proposalId: String(input.proposalId),
+        name: String(input.name),
+        family: String(input.family),
+        labels: input.labels as { fr: string; en: string },
+        approvalId: str(input.approvalId),
+      }),
+    async run(input, context) {
+      return decided(this.command, input, context);
+    },
+    async answer(_input, result) {
+      return Result.ok(result);
+    },
+  },
+  {
+    name: 'MergeSettingProposal',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    approvable: true,
+    input: withId('proposalId', body(MergeSettingProposalBodySchema)),
+    output: answer(DecideSettingProposalResSchema as unknown as Answers),
+    command: input =>
+      MergeSettingProposalCommandEvent.set({
+        proposalId: String(input.proposalId),
+        into: String(input.into),
+        approvalId: str(input.approvalId),
+      }),
+    async run(input, context) {
+      return decided(this.command, input, context);
+    },
+    async answer(_input, result) {
+      return Result.ok(result);
+    },
+  },
+  {
+    name: 'RefuseSettingProposal',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    approvable: true,
+    input: withId('proposalId', body(RefuseSettingProposalBodySchema)),
+    output: answer(DecideSettingProposalResSchema as unknown as Answers),
+    command: input =>
+      RefuseSettingProposalCommandEvent.set({
+        proposalId: String(input.proposalId),
+        reason: String(input.reason),
         approvalId: str(input.approvalId),
       }),
     async run(input, context) {

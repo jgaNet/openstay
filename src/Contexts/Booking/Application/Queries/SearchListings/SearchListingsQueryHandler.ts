@@ -84,7 +84,7 @@ export class SearchListingsQueryHandler extends QueryHandler<
   }
 
   async execute(query: SearchListingsQuery, _: ExecutionContext): Promise<IResult<SearchAnswer>> {
-    const search = Search.create(query);
+    const search = Search.create(query, query.settings === undefined ? undefined : await this.queries.settingNames());
     if (search.isFailure()) return Result.fail(search.error);
     const display = displayCurrency(query.display);
     if (display.isFailure()) return Result.fail(display.error);

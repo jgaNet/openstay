@@ -1,0 +1,16 @@
+operation: ListSettingProposals
+context: Listings
+mcp:
+  name: list_setting_proposals
+  description: >-
+    For an administrator: the settings hosts proposed that wait for a decision, the oldest first, each with its id, its wording,
+    the family the host gave, the listings that propose it (one decision settles them all), and the digest an approval of a
+    decision on it binds. Changes nothing. Refused NotAllowed to anyone who is not an administrator.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [moderation:read]
+execution:
+  idempotent: true

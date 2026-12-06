@@ -1,6 +1,6 @@
 import { IResult, Result, ValueObject } from '@Architecture/Domain';
 import { AMENITIES, AmenityName } from '@SharedKernel/Domain/Amenities';
-import { SETTINGS, SettingName } from '@SharedKernel/Domain/ListingSettings';
+import { SETTINGS } from '@SharedKernel/Domain/ListingSettings';
 import { Currency } from '@SharedKernel/Domain/Money';
 
 import {
@@ -41,7 +41,7 @@ export interface SearchFilters {
   maxPrice: number | null;
   amenities: AmenityName[];
   /** The settings a listing must have every one of (ADR 122); none when none is named. */
-  settings: SettingName[];
+  settings: string[];
   pets: boolean;
 }
 
@@ -93,23 +93,27 @@ const LONGITUDE_MAX = 180;
  * amenity and each setting named is on its list, and the pets flag is true or false.
  */
 export class Search extends ValueObject<SearchDetails> {
-  static create(raw: {
-    city?: unknown;
-    south?: unknown;
-    west?: unknown;
-    north?: unknown;
-    east?: unknown;
-    checkIn?: unknown;
-    checkOut?: unknown;
-    guests?: unknown;
-    maxPrice?: unknown;
-    currency?: unknown;
-    amenities?: unknown;
-    settings?: unknown;
-    pets?: unknown;
-    sort?: unknown;
-    example?: unknown;
-  }): IResult<Search> {
+  static create(
+    raw: {
+      city?: unknown;
+      south?: unknown;
+      west?: unknown;
+      north?: unknown;
+      east?: unknown;
+      checkIn?: unknown;
+      checkOut?: unknown;
+      guests?: unknown;
+      maxPrice?: unknown;
+      currency?: unknown;
+      amenities?: unknown;
+      settings?: unknown;
+      pets?: unknown;
+      sort?: unknown;
+      example?: unknown;
+    },
+    /** The names of the list of settings as it stands (ADR 124): the shared list and the ones accepted since. */
+    settingNames: readonly string[] = SETTINGS,
+  ): IResult<Search> {
     const city = parseCity(raw.city);
     if (city.isFailure()) return city;
 
@@ -123,7 +127,7 @@ export class Search extends ValueObject<SearchDetails> {
     const guests = raw.guests === undefined ? 1 : raw.guests;
     if (!Number.isInteger(guests) || (guests as number) < 1) return Result.fail(new InvalidGuests(raw.guests));
 
-    const filters = parseFilters(raw);
+    const filters = parseFilters(raw, settingNames);
     if (filters.isFailure()) return Result.fail(filters.error);
 
     const sort = parseSort(raw.sort);
@@ -213,20 +217,23 @@ function sameArea(a: SearchArea, b: SearchArea): boolean {
   return a.south === b.south && a.west === b.west && a.north === b.north && a.east === b.east;
 }
 
-function parseFilters(raw: {
-  maxPrice?: unknown;
-  currency?: unknown;
-  amenities?: unknown;
-  settings?: unknown;
-  pets?: unknown;
-}): IResult<SearchFilters> {
+function parseFilters(
+  raw: {
+    maxPrice?: unknown;
+    currency?: unknown;
+    amenities?: unknown;
+    settings?: unknown;
+    pets?: unknown;
+  },
+  settingNames: readonly string[],
+): IResult<SearchFilters> {
   const currency = raw.currency === undefined || raw.currency === null ? null : Currency.create(raw.currency);
   if (currency?.isFailure()) return Result.fail(currency.error);
   const maxPrice = parseMaxPrice(raw.maxPrice);
   if (maxPrice.isFailure()) return Result.fail(maxPrice.error);
   const amenities = parseAmenities(raw.amenities);
   if (amenities.isFailure()) return Result.fail(amenities.error);
-  const settings = parseSettings(raw.settings);
+  const settings = parseSettings(raw.settings, settingNames);
   if (settings.isFailure()) return Result.fail(settings.error);
   const pets = parsePets(raw.pets);
   if (pets.isFailure()) return Result.fail(pets.error);
@@ -260,15 +267,18 @@ function parseAmenities(raw: unknown): IResult<AmenityName[]> {
   return Result.ok(names);
 }
 
-/** Not given: no setting. Given: comma-separated names, each on the closed list (ADR 122); a name repeated is read once. */
-function parseSettings(raw: unknown): IResult<SettingName[]> {
+/**
+ * Not given: no setting. Given: comma-separated names, each on the list as it stands (ADR 122, ADR 124); a name repeated is read
+ * once.
+ */
+function parseSettings(raw: unknown, settingNames: readonly string[]): IResult<string[]> {
   if (raw === undefined) return Result.ok([]);
   if (typeof raw !== 'string') return Result.fail(new UnknownFilterSetting(raw));
 
-  const names: SettingName[] = [];
+  const names: string[] = [];
   for (const each of raw.split(',').map(name => name.trim())) {
-    if (!(SETTINGS as readonly string[]).includes(each)) return Result.fail(new UnknownFilterSetting(each));
-    if (!names.includes(each as SettingName)) names.push(each as SettingName);
+    if (!settingNames.includes(each)) return Result.fail(new UnknownFilterSetting(each));
+    if (!names.includes(each)) names.push(each);
   }
   return Result.ok(names);
 }

@@ -44,6 +44,10 @@ export class ListingsTerms implements IListingTerms {
     return listings.map(toTerms).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }
 
+  async settingNames(): Promise<string[]> {
+    return this.listings.settingNames();
+  }
+
   async findById(listingId: string): Promise<ListingTerms | null> {
     const listing = await this.listings.findView(listingId);
     return listing ? toTerms(listing) : null;

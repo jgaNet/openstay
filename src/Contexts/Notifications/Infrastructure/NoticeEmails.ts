@@ -233,6 +233,38 @@ export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
             text: `Hello,\n\nYou have a new message.\n\nRead it: ${page('bookings/')}` + signature,
           };
 
+    case 'setting-proposal-decided': {
+      const listing = page(`host/#${encodeURIComponent(notice.listingId)}`);
+      const label = notice.labels ? notice.labels[lang] : notice.setting;
+      if (lang === 'fr') {
+        const said =
+          notice.outcome === 'accepted'
+            ? `a été accepté : il rejoint la liste des cadres sous le nom « ${label} », et votre logement l'a désormais. Les voyageurs peuvent le chercher.`
+            : notice.outcome === 'merged'
+              ? `correspond à un cadre déjà proposé, « ${label} » : votre logement l'a désormais, et les voyageurs le trouvent par lui.`
+              : `n'a pas été retenu. Motif : ${notice.reason ?? ''}`;
+        return {
+          subject: `Votre proposition de cadre « ${notice.wording} »`,
+          text:
+            `Bonjour,\n\nLe cadre « ${notice.wording} » que vous avez proposé pour « ${notice.title} » ${said}\n\n` +
+            `Voir le logement : ${listing}` +
+            signature,
+        };
+      }
+      const said =
+        notice.outcome === 'accepted'
+          ? `was accepted: it joins the list of settings as "${label}", and your place now has it. Travellers can search by it.`
+          : notice.outcome === 'merged'
+            ? `matches a setting already on the list, "${label}": your place now has it, and travellers find it by it.`
+            : `was not kept. Reason: ${notice.reason ?? ''}`;
+      return {
+        subject: `Your proposed setting "${notice.wording}"`,
+        text:
+          `Hello,\n\nThe setting "${notice.wording}" you proposed for "${notice.title}" ${said}\n\n` +
+          `See the place: ${listing}` +
+          signature,
+      };
+    }
     case 'calendar-conflict':
       return lang === 'fr'
         ? {
@@ -284,6 +316,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'booking-requested':
     case 'calendar-conflict':
     case 'stay-paid':
+    case 'setting-proposal-decided':
       return { accountId: notice.hostId };
     case 'arrival-instructions':
     case 'payment-confirmed':

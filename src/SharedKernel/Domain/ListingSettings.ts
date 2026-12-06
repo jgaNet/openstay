@@ -56,7 +56,14 @@ export type SettingName = (typeof SETTING_FAMILIES)[SettingFamily][number];
 /** Every setting, family after family, in the order a read shows them. */
 export const SETTINGS: readonly SettingName[] = Object.values(SETTING_FAMILIES).flat() as SettingName[];
 
-/** The settings named, in the order of the list, whatever order they were given in. */
+/**
+ * The settings named, in the order of the list, whatever order they were given in; a name outside it (a setting an administrator
+ * accepted, ADR 124) comes after, in the order given.
+ */
 export function settingsInListOrder(names: readonly string[]): string[] {
-  return [...names].sort((a, b) => SETTINGS.indexOf(a as SettingName) - SETTINGS.indexOf(b as SettingName));
+  const rank = (name: string) => {
+    const at = SETTINGS.indexOf(name as SettingName);
+    return at === -1 ? SETTINGS.length : at;
+  };
+  return [...names].sort((a, b) => rank(a) - rank(b));
 }

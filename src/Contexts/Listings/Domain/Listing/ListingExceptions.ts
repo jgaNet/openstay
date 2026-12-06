@@ -1,6 +1,5 @@
 import { Exception } from '@Architecture/Domain';
 import { AMENITIES } from '@SharedKernel/Domain/Amenities';
-import { SETTINGS } from '@SharedKernel/Domain/ListingSettings';
 
 import { ListingStatus } from './ListingStatus';
 
@@ -234,14 +233,14 @@ export class InvalidSettings extends Exception {
   }
 }
 
-/** A setting outside the closed list a listing may be described by (ADR 122). */
+/** A setting outside the list a listing may be described by: the shared one (ADR 122) and the accepted ones (ADR 124). */
 export class UnknownSetting extends Exception {
   constructor(setting: unknown) {
     super({
       service: 'Listings',
       type: 'UnknownSetting',
-      message: `${JSON.stringify(setting)} is not a setting a listing may be described by: the list is ${SETTINGS.join(', ')}`,
-      context: { setting, settings: [...SETTINGS] },
+      message: `${JSON.stringify(setting)} is not a setting a listing may be described by: the list is GET /listing-settings`,
+      context: { setting },
     });
   }
 }

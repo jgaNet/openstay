@@ -39,6 +39,31 @@ export class AmenitiesDeclaredEvent extends DomainEvent<{ listingId: string }> {
 /** A host declared the settings of a listing (where it is, what kind of place it is): the whole set, which replaces the one before. */
 export class SettingsDeclaredEvent extends DomainEvent<{ listingId: string }> {}
 
+/** A host proposed a setting the list lacks, in their words and a family (ADR 124): shown on the listing, searched by no one yet. */
+export class SettingProposedEvent extends DomainEvent<{
+  listingId: string;
+  key: string;
+  wording: string;
+  family: string;
+  at: string;
+}> {}
+
+/**
+ * An administrator's decision on a wording reached a listing that proposed it (ADR 124): the proposal left it, and, accepted or
+ * merged, the setting joined its settings. It carries what the host is told.
+ */
+export class ProposedSettingSettledEvent extends DomainEvent<{
+  listingId: string;
+  hostId: string;
+  title: string;
+  proposalId: string;
+  wording: string;
+  outcome: 'accepted' | 'merged' | 'refused';
+  setting: string | null;
+  labels: { fr: string; en: string } | null;
+  reason: string | null;
+}> {}
+
 /** A host declared the house rules of a listing: pets, smoking and events, and the times of arrival and departure. */
 export class HouseRulesDeclaredEvent extends DomainEvent<{ listingId: string }> {}
 
