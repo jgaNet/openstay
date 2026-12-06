@@ -14,7 +14,10 @@
 
   if (!S.api) return show('notice', T.prelaunch);
   const auth = S.token.get();
-  if (!auth) return void (location.href = '../login/' + S.keep);
+  // Back here after signing in, to the listing the link named (`#<listing id>`, the page an assistant gives for the photos).
+  const here = location.pathname + location.search + location.hash;
+  const login = '../login/' + (S.keep ? S.keep + '&' : '?') + 'next=' + encodeURIComponent(here);
+  if (!auth) return void (location.href = login);
   document.getElementById('signout').addEventListener('click', () => {
     S.token.clear();
     location.href = '../' + S.keep;
@@ -25,7 +28,7 @@
   async function load() {
     list.innerHTML = `<p class="muted">${T.loading}</p>`;
     const r = await S.call('/listings/mine', { auth });
-    if (r.status === 401) return (S.token.clear(), (location.href = '../login/' + S.keep));
+    if (r.status === 401) return (S.token.clear(), (location.href = login));
     if (r.status === 403)
       return void (list.innerHTML = `<div class="empty"><p>${T.notAHost}</p><a class="pill-btn primary" href="../signup/?role=host">${T.becomeHost}</a></div>`);
     if (r.status !== 200) return void (list.innerHTML = `<p class="alert error">${T.network}</p>`);
@@ -47,7 +50,17 @@
       else place(l, card.querySelector('.place-tool'));
       verification(l, card.querySelector('.verification'));
     }
+    toNamedListing();
   }
+  // A link to one listing (`#<listing id>`): its photos are brought into view, the way to them open at once.
+  function toNamedListing() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const card = id && document.getElementById('l-' + id);
+    if (!card) return;
+    card.classList.add('named');
+    card.querySelector('.photos').scrollIntoView({ block: 'start' });
+  }
+  window.addEventListener('hashchange', toNamedListing);
   // The rooms of the caller's hotels, each an ordinary listing: listing id → its hotel and its room type.
   async function unitsOfMyHotels() {
     const units = new Map();
@@ -109,11 +122,11 @@
       <p class="muted small">${P.hint}</p>
       <div class="photo-add">
         <form class="inline" data-add="url"><div class="field"><label>${P.fromUrl}</label><input name="url" type="url" placeholder="https://…" required /></div><button class="pill-btn" type="submit">${P.add}</button></form>
-        <form class="inline" data-add="file"><div class="field"><label>${P.fromFile}</label><input name="file" type="file" accept="image/jpeg,image/png,image/webp" required /></div><button class="pill-btn" type="submit">${P.add}</button></form>
+        <form class="inline" data-add="file"><div class="field"><label>${P.fromFile}</label><input name="file" type="file" accept="image/jpeg,image/png,image/webp" multiple required /></div><button class="pill-btn" type="submit">${P.add}</button></form>
       </div>
       <p class="muted small">${P.rule}</p>`;
     const reload = async () => {
-      const r = await S.call('/listings/' + encodeURIComponent(l.id));
+      const r = await S.call('/listings/' + encodeURIComponent(l.id), { auth });
       if (r.status === 200) photos(r.data, box);
     };
     box.querySelectorAll('form[data-add]').forEach(f =>
@@ -128,13 +141,11 @@
               auth,
             });
           } else {
-            const file = f.elements.file.files[0];
-            if (!file) return;
-            if (file.size > 10485760) return show('error', T.errors.InvalidPhotoSize);
-            made = await command(
-              '/listings/' + encodeURIComponent(l.id) + '/photos?name=' + encodeURIComponent(file.name),
-              { raw: await file.arrayBuffer(), auth },
-            );
+            const files = [...f.elements.file.files];
+            if (!files.length) return;
+            const room = 20 - items.length;
+            if (files.length > room) return show('error', P.room.replace('{n}', Math.max(room, 0)));
+            return addFiles(files);
           }
           if (!made) return;
           show('ok', P.added);
@@ -142,6 +153,33 @@
         });
       }),
     );
+    // Several files, one after the other, in the order chosen: each its own command, each refusal kept with the file's name; the
+    // photos that went in stay in, and the page says which did not and why.
+    async function addFiles(files) {
+      const refused = [];
+      let added = 0;
+      for (const [i, file] of files.entries()) {
+        if (files.length > 1) show('notice', P.sending.replace('{i}', i + 1).replace('{n}', files.length));
+        if (file.size > 10485760) {
+          refused.push([file.name, T.errors.InvalidPhotoSize]);
+          continue;
+        }
+        const made = await command(
+          '/listings/' + encodeURIComponent(l.id) + '/photos?name=' + encodeURIComponent(file.name),
+          { raw: await file.arrayBuffer(), auth, quiet: true },
+        );
+        if (!made) return;
+        if (made.status === 'SUCCESS') added++;
+        else refused.push([file.name, made.message]);
+      }
+      if (!refused.length) show('ok', added === 1 ? P.added : P.addedMany.replace('{n}', added));
+      else
+        show(
+          'error',
+          `${P.addedSome.replace('{n}', added)}<ul>${refused.map(([name, why]) => `<li><strong>${esc(name)}</strong> — ${why}</li>`).join('')}</ul>`,
+        );
+      if (added) reload();
+    }
     box.querySelectorAll('button[data-move]').forEach(b =>
       b.addEventListener('click', () =>
         busy(b, async () => {

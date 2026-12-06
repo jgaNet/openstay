@@ -247,6 +247,12 @@ describe('a listing created through an assistant (get_listing_checklist)', () =>
     now = await checklist({ listingId });
     expect(now.next).toMatchObject({ step: 'photos', kind: 'upload' });
     expect(now.links.photos).toContain(listingId);
+    // A photo the tool cannot fetch (a file on the host's device, a private address) is refused with the page to upload it on.
+    for (const url of ['file:///Users/host/Pictures/mer.jpg', 'https://192.168.1.10/mer.jpg']) {
+      const notFetched = refusal(await client.callTool({ name: 'add_listing_photo', arguments: { listingId, url } }));
+      expect(notFetched).toMatchObject({ error: 'PhotoUrlNotAllowed', uploadPage: now.links.photos });
+      expect(notFetched!.message).toContain(now.links.photos);
+    }
     now = await checklist({ listingId, skip: ['photos'] });
     expect(now.next).toMatchObject({ step: 'review', kind: 'confirm' });
     expect(now.progress).toEqual({ done: 7, total: 9 });

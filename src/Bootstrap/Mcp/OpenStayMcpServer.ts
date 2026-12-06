@@ -87,6 +87,8 @@ export interface ToolRefusal {
   scope?: string;
   /** The URL of the protected resource metadata, on a refusal for want of a caller (RFC 9728, ADR 105). */
   resource_metadata?: string;
+  /** The page where the host uploads a photo from their device, on a photo the tool could not fetch from the address it was given. */
+  uploadPage?: string;
 }
 
 const AUTHENTICATION_REQUIRED: ToolRefusal = {
@@ -126,7 +128,10 @@ export const INSTRUCTIONS =
   'its options; send the tools only values taken from options[].value, never guessed ones; present a suggested value ' +
   'as a proposal, with its reason, and wait for the host to agree; invent nothing about the home (a detail the host ' +
   'did not give stays out of the description); a step that is not required may be left for later when the host ' +
-  'says so (pass it in skip); for a publish blocker resolved by the host or the site, give the link from links ' +
+  'says so (pass it in skip); add_listing_photo only takes a public https address: a photo the host has as a file ' +
+  '(sent in the conversation, on their device, behind a private link) is uploaded by the host on the page of ' +
+  'links.photos, which you give them, and a refusal of add_listing_photo that carries uploadPage is answered the same ' +
+  'way, never by trying another address; for a publish blocker resolved by the host or the site, give the link from links ' +
   'instead of looking for a way around it; ask for the approval to publish only once publishBlockers is empty, ' +
   'after showing the host the summary of the steps.';
 
@@ -312,8 +317,13 @@ export class OpenStayMcpServer {
             structuredContent: { operationId: error.operationId, status: 'PENDING' },
           };
         }
-        const refusal = Exception.isException(error)
-          ? { error: error.type, message: error.message, status: refusalStatus(error.type, tool.operation.kind) }
+        const refusal: ToolRefusal = Exception.isException(error)
+          ? {
+              error: error.type,
+              message: error.message,
+              status: refusalStatus(error.type, tool.operation.kind),
+              ...uploadPageOf(error),
+            }
           : { error: 'Failed', message: 'The operation failed', status: 500 };
         audit('refused', { error: refusal.error });
         return refused(refusal);
@@ -538,6 +548,12 @@ export function toolMeta(exposure: Exposure): Record<string, unknown> {
  * not `structuredContent`, because a client holds that to the tool's output schema, which describes the answer and
  * not a refusal; `refusalOf()` reads it back. `meta` is the result's `_meta`, when the refusal carries a challenge.
  */
+/** The upload page a refusal names in its context, as its own field: the way left to the host when the tool cannot do it. */
+function uploadPageOf(error: Exception): Pick<ToolRefusal, 'uploadPage'> {
+  const page = (error.context as { uploadPage?: unknown } | undefined)?.uploadPage;
+  return typeof page === 'string' ? { uploadPage: page } : {};
+}
+
 export function refused(refusal: ToolRefusal, meta?: Record<string, unknown>): CallToolResult {
   return { isError: true, content: [{ type: 'text', text: JSON.stringify(refusal) }], ...(meta && { _meta: meta }) };
 }

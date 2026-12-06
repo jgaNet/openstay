@@ -243,7 +243,9 @@ export function listingsWiring(
       },
       {
         event: AddListingPhotoFromUrlCommandEvent,
-        handlers: [new AddListingPhotoFromUrlCommandHandler(listings, collaborators, photoFiles, photoFetcher, clock)],
+        handlers: [
+          new AddListingPhotoFromUrlCommandHandler(listings, collaborators, photoFiles, photoFetcher, clock, site),
+        ],
       },
       {
         event: ReorderListingPhotosCommandEvent,

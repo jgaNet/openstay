@@ -19,6 +19,7 @@ import { CityTouristTaxRead, ICityTouristTaxes } from '@Contexts/Listings/Applic
 import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
 import { IHosts } from '@Contexts/Listings/Application/Ports/IHosts';
 import { ITermsAcceptances } from '@Contexts/Listings/Application/Ports/ITermsAcceptances';
+import { listingPages } from '@Contexts/Listings/Application/ListingPages';
 
 import { ChecklistTexts, textsFor } from './ChecklistTexts';
 
@@ -172,10 +173,7 @@ export class GetListingChecklistQueryHandler extends QueryHandler<
   }
 }
 
-const linksOf = (site: string, listingId: string | null) => {
-  const anchor = listingId ? `#${encodeURIComponent(listingId)}` : '';
-  return { edit: `${site}/host/${anchor}`, photos: `${site}/host/${anchor}`, account: `${site}/account/` };
-};
+const linksOf = listingPages;
 
 const amenityOptions = (texts: ChecklistTexts) => AMENITIES.map(value => ({ value, label: texts.amenities[value] }));
 

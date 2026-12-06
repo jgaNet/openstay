@@ -81,17 +81,21 @@ window.OpenStay = (() => {
       if (onSignedOut) onSignedOut();
       else location.href = loginHref + keep;
     };
-    async function command(path, { method = 'POST', body, auth, raw }) {
+    // A refusal is shown in the alert box and answered null; with `quiet`, it is answered instead, as
+    // { status: 'ERROR', error, message }, for a page that sends several commands and says what each became.
+    async function command(path, { method = 'POST', body, auth, raw, quiet = false }) {
+      const refuse = (kind, error, message) =>
+        quiet ? { status: kind === 'notice' ? 'PENDING' : 'ERROR', error, message } : (show(kind, message), null);
       const accepted = await call(path, { method, body, auth, raw });
       if (accepted.status === 401) return (signedOut(), null);
       if (accepted.status === 200 || accepted.status === 201) return { status: 'SUCCESS', result: accepted.data };
       if (accepted.status !== 202) {
-        show('error', accepted.status === 400 ? T.badShape : reason(accepted.data && accepted.data.error));
-        return null;
+        const error = accepted.data && accepted.data.error;
+        return refuse('error', error, accepted.status === 400 ? T.badShape : reason(error));
       }
       const outcome = await settled(accepted.data.operationId, auth);
-      if (outcome.status === 'PENDING') return (show('notice', T.stillPending), null);
-      if (outcome.status !== 'SUCCESS') return (show('error', reason(outcome.error)), null);
+      if (outcome.status === 'PENDING') return refuse('notice', null, T.stillPending);
+      if (outcome.status !== 'SUCCESS') return refuse('error', outcome.error, reason(outcome.error));
       return outcome;
     }
     const busy = async (button, work) => {
