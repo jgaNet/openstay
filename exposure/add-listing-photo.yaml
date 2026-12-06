@@ -8,7 +8,11 @@ mcp:
     address itself, from a public host only, and refuses by name an address it may not fetch (PhotoUrlNotAllowed), one
     it cannot reach (PhotoUnreachable), a file that is not a photo (UnsupportedPhotoType), one too large
     (InvalidPhotoSize) and the twenty-first photo (TooManyPhotos). The photo goes last; it answers the photo as it is
-    kept, with its public address. The host, or a manager of its organisation, may; anyone else is refused.
+    kept, with its public address. The host, or a manager of its organisation, may; anyone else is refused. A photo
+    that is not at a public https address (a file sent in the conversation, on the host's device, behind a private
+    link) cannot go through this tool: give the host the upload page instead — links.photos of get_listing_checklist,
+    and the uploadPage a PhotoUrlNotAllowed or PhotoUnreachable refusal carries — where they send one or several
+    photos from their device.
   read_only: false
   risk: L2
   approval: none

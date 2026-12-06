@@ -43,7 +43,7 @@ challenge the client signs in or steps up on, and the host is proved at `/.well-
 token `OPENAI_APPS_CHALLENGE` holds. The package the directory installs is [`plugins/openstay`](plugins/openstay/README.md)
 (ADR 114): the manifest and its listing, five skills that sequence the tools (the search on the full price, the booking
 and the payment on approval, the host's bookings, the host's money), the MCP configuration that asks at the link for the
-reads and `profile:write`, the review cases; `plugin.spec.ts` holds it to the catalogue.
+reads alone (ADR 116), the review cases; `plugin.spec.ts` holds it to the catalogue.
 
 OpenStay is an OAuth 2.1 resource server, and the authorization server is Auth0 (ADR 103): with `AUTH0_DOMAIN` (the
 tenant's domain) and `MCP_RESOURCE` (the resource's URI, the audience its tokens carry), a token the tenant signed for
@@ -62,8 +62,8 @@ the token, and the tenant is asked to forget the grant through the Management AP
 authorization server on a `/v1` route is refused by name (`DelegatedTokenNotAccepted`).
 
 An engaging operation an agent asks for runs on the person's approval (ADR 100): a quote answers its `digest`; the agent asks
-for an approval bound to it (`POST /v1/accounts/me/approvals`, the tool `request_approval`, under `profile:write`: asking is an
-act on the account, ADR 110) and is answered the page of
+for an approval bound to it (`POST /v1/accounts/me/approvals`, the tool `request_approval`, under the scope of the operation
+approved, ADR 116) and is answered the page of
 OpenStay's where the person grants it (`APPROVAL_PAGE_URL`, with `{id}`; the first web origin's `/approvals/{id}` when not
 set); the person reads their approvals (`GET /v1/accounts/me/approvals`, each naming the `client` that asked, ADR 111) and grants one under their own session
 (`POST /v1/accounts/me/approvals/{id}/grant`, exposed to no agent); the booking then runs with `approvalId`

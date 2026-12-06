@@ -182,6 +182,8 @@ import { IListingPhotoFiles } from '@Contexts/Listings/Application/Ports/IListin
 import { IPhotoFetcher } from '@Contexts/Listings/Application/Ports/IPhotoFetcher';
 import { GoogleCloudStoragePhotoFiles } from '@Contexts/Listings/Infrastructure/GoogleCloudStoragePhotoFiles';
 import { HostResolver, HttpPhotoFetcher } from '@Contexts/Listings/Infrastructure/HttpPhotoFetcher';
+import { BanAddressGeocoder } from '@Contexts/Listings/Infrastructure/BanAddressGeocoder';
+import { IAddressGeocoder } from '@Contexts/Listings/Application/Ports/IAddressGeocoder';
 import { NoListingPhotoFiles } from '@Contexts/Listings/Infrastructure/NoListingPhotoFiles';
 import { PostgresListingPhotoFiles } from '@Contexts/Listings/Infrastructure/PostgresListingPhotoFiles';
 import { localPhotoRoutes } from '@Bootstrap/Fastify/localPhotoRoutes';
@@ -226,7 +228,8 @@ const NOTICE_DELIVERY_MS = 1_000;
  * the newlines escaped as `\n`), and read at `GCS_PHOTOS_PUBLIC_URL` when set, at `https://storage.googleapis.com/<bucket>` otherwise.
  * Without a bucket, `PHOTOS_LOCAL=true` keeps the bytes in the database and serves them from this server at `PUBLIC_URL` (the server's own
  * address when not set), for a developer and the suites; with neither, adding a photo is refused by name, `PhotosNotConfigured`. A photo
- * added from an address is fetched with the guards of ADR 108 (https, a public host, 5 seconds, 10 MB).
+ * added from an address is fetched with the guards of ADR 108 (https, a public host, 5 seconds, 10 MB). A listing placed from its address
+ * is placed by the Base Adresse Nationale (`geocoder`, France only; a test gives a fake).
  * OpenStay is an OAuth 2.1 resource server when `AUTH0_DOMAIN` (the tenant's domain) and `MCP_RESOURCE` (the resource's URI,
  * the audience its tokens carry) are set (ADR 103): the tokens the tenant signs for that resource are verified by its keys,
  * the email they carry is read under `OPENSTAY_CLAIMS_NAMESPACE` (`https://openstay.app/` when not set), and the protected
@@ -288,6 +291,7 @@ export async function createApplication({
   listingPhotoFiles,
   photoNetwork = {},
   photoFetcher = new HttpPhotoFetcher(photoNetwork),
+  geocoder = new BanAddressGeocoder(),
   authorizationServerDomain = process.env.AUTH0_DOMAIN || undefined,
   mcpResource = process.env.MCP_RESOURCE || undefined,
   claimsNamespace = process.env.OPENSTAY_CLAIMS_NAMESPACE || undefined,
@@ -345,6 +349,8 @@ export async function createApplication({
   photoNetwork?: { fetch?: typeof fetch; resolve?: HostResolver };
   /** What an address holds, for a suite that gives its own: the guarded HTTP fetcher over `photoNetwork` otherwise. */
   photoFetcher?: IPhotoFetcher;
+  /** Where an address is, for a listing placed from its address: the Base Adresse Nationale when not given; a test gives a fake. */
+  geocoder?: IAddressGeocoder;
   /** The authorization server's domain (`<tenant>.eu.auth0.com`), with `mcpResource` (ADR 103); none: no delegated token is accepted. */
   authorizationServerDomain?: string;
   mcpResource?: string;
@@ -469,6 +475,10 @@ export async function createApplication({
     photoFetcher,
     // Publishing a listing an agent asks for runs on the person's approval, used once in a transaction of Accounts' own (ADR 100).
     new ListingsAccountsApprovals(new PostgresApprovalUses(database)),
+    // Placing a listing from its address asks the Base Adresse Nationale, for a listing in France.
+    geocoder,
+    // The checklist of a listing's journey links to the front end's pages.
+    webOrigins[0] ?? publicUrl ?? `http://localhost:${port}`,
   );
   // Pricing is declared after Listings: its copy of the prices reads the listings' tables (ADR 45). It asks Listings whose listing it
   // is, and Accounts who manages the organisation it is in, over their read models.

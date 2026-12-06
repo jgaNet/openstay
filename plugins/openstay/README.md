@@ -24,7 +24,7 @@ archive the portal takes.
 
 `src/Bootstrap/Mcp/plugin.spec.ts` holds the package to the catalogue: every tool a skill or a review case names exists,
 every engaging one is named with `request_approval`, the limits of the listing hold, the scopes at the link are the five
-`:read` and `profile:write`, the skills name no provider and carry no secret. `.agents/plugins/marketplace.json` at the
+`:read` (ADR 116: asking for an approval needs the operation's own `:write`), the skills name no provider and carry no secret. `.agents/plugins/marketplace.json` at the
 root lists the package for a local test in the ChatGPT desktop application.
 
 ## Before uploading

@@ -40,6 +40,7 @@ import { Location } from './Location';
 import { Country } from './Country';
 import { Language } from './Language';
 import { ListingTranslation, checkDescriptionText } from './ListingTranslation';
+import { Rooms } from './Rooms';
 import {
   AmenitiesDeclaredEvent,
   BookingModeSetEvent,
@@ -144,6 +145,10 @@ export interface ListingSnapshot {
   description: string;
   /** The title and description the listing has in its other languages, each under its tag. */
   translations: { language: string; title: string; description: string }[];
+  /** Its bedrooms, beds and bathrooms, each `null` until its host counts it (and for every listing made before rooms). */
+  rooms: { bedrooms: number | null; beds: number | null; bathrooms: number | null };
+  /** Whether its host declared the house rules, the defaults kept included; `false` until then (a listing published before, `true`). */
+  houseRulesDeclared: boolean;
   /** The currency every amount of the listing is in, ISO 4217; `EUR` until its host sets another (ADR 86). */
   currency: string;
   /**
@@ -186,6 +191,8 @@ export class Listing extends AggregateRoot {
   #text: string;
   #translations: ListingTranslation[];
   #currency: Currency;
+  #rooms: Rooms;
+  #houseRulesDeclared = false;
   #unlisted = false;
 
   private constructor(
@@ -217,9 +224,11 @@ export class Listing extends AggregateRoot {
       refusal: { reason: string; at: Date } | null;
     },
     photos: ListingPhoto[],
+    rooms: Rooms,
     version: number,
   ) {
     super(id, version);
+    this.#rooms = rooms;
     this.#photos = photos;
     this.#verificationDocuments = verification.documents;
     this.#verificationRequestedAt = verification.requestedAt;
@@ -258,12 +267,21 @@ export class Listing extends AggregateRoot {
     description,
     country = Country.unset(),
     currency = Currency.default(),
+    language = Language.default(),
+    text = '',
+    rooms = Rooms.unset(),
   }: {
     id?: Id;
     hostId: Id;
     description: ListingDescription;
     country?: Country;
     currency?: Currency;
+    /** The language its title and description are written in; left out, the default language. */
+    language?: Language;
+    /** Its description, checked by `checkDescriptionText`; left out, none yet. */
+    text?: string;
+    /** Its bedrooms, beds and bathrooms; left out, none counted yet. */
+    rooms?: Rooms;
   }): Listing {
     const listing = new Listing(
       id ?? Id.generate(),
@@ -284,12 +302,13 @@ export class Listing extends AggregateRoot {
       null,
       null,
       country,
-      Language.default(),
-      '',
+      language,
+      text,
       [],
       currency,
       { documents: [], requestedAt: null, refusal: null },
       [],
+      rooms,
       0,
     );
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId: hostId.value }));
@@ -369,6 +388,9 @@ export class Listing extends AggregateRoot {
     const currency = Currency.create(snapshot.currency);
     if (currency.isFailure()) throw new Error(`Listing ${snapshot.id} holds an unknown currency`);
 
+    const rooms = Rooms.create(snapshot.rooms);
+    if (rooms.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid count of rooms`);
+
     const documents = snapshot.verificationDocuments.map(each => {
       if (!VerificationDocumentKind.isKind(each.kind) || !VerificationDocumentFile.isType(each.type)) {
         throw new Error(`Listing ${snapshot.id} holds an invalid verification document`);
@@ -432,9 +454,13 @@ export class Listing extends AggregateRoot {
           : null,
       },
       photos,
+      rooms.data,
       snapshot.version,
     );
     if (typeof snapshot.unlisted !== 'boolean') throw new Error(`Listing ${snapshot.id} holds an unknown search state`);
+    if (typeof snapshot.houseRulesDeclared !== 'boolean')
+      throw new Error(`Listing ${snapshot.id} holds no word on its house rules`);
+    listing.#houseRulesDeclared = snapshot.houseRulesDeclared;
     listing.#unlisted = snapshot.unlisted;
     return listing;
   }
@@ -558,6 +584,11 @@ export class Listing extends AggregateRoot {
     return Result.ok();
   }
 
+  /** The bedrooms, beds and bathrooms of the place, each as counted by its host, or not said yet. */
+  get rooms(): Rooms {
+    return this.#rooms;
+  }
+
   /** The description of the listing in its default language; its title is the description's, and `''` until written. */
   get descriptionText(): string {
     return this.#text;
@@ -600,12 +631,24 @@ export class Listing extends AggregateRoot {
 
   /**
    * The host replaces the description, at any time until the listing is archived. A changed city undoes its verification: the
-   * place is no longer the one an administrator checked. The same city, or any other change, keeps it.
+   * place is no longer the one an administrator checked. The same city, or any other change, keeps it. The text in the default
+   * language is replaced when one is given, and kept otherwise; each count of rooms given replaces the one the listing had, and
+   * one left out is kept.
    */
-  describe(by: ListingCaller, description: ListingDescription): IResult<undefined> {
+  describe(
+    by: ListingCaller,
+    description: ListingDescription,
+    more: { text?: string; rooms?: Rooms } = {},
+  ): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    if (more.text !== undefined) {
+      const text = checkDescriptionText(more.text);
+      if (text.isFailure()) return text;
+      this.#text = text.data;
+    }
+    if (more.rooms) this.#rooms = more.rooms.over(this.#rooms);
 
     if (description.value.city !== this.#description.value.city) this.#verifiedAt = null;
     this.#description = description;
@@ -724,6 +767,7 @@ export class Listing extends AggregateRoot {
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
 
     this.#houseRules = houseRules;
+    this.#houseRulesDeclared = true;
     this.record(HouseRulesDeclaredEvent.set({ listingId: this._id.value }));
     return Result.ok();
   }
@@ -1141,6 +1185,8 @@ export class Listing extends AggregateRoot {
         description: each.description,
       })),
       currency: this.#currency.code,
+      rooms: { ...this.#rooms.value },
+      houseRulesDeclared: this.#houseRulesDeclared,
       unlisted: this.#unlisted,
       version: this.version,
     };

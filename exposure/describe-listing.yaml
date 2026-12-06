@@ -3,7 +3,7 @@ context: Listings
 mcp:
   name: describe_listing
   description: >-
-    Rewrites the description of a listing of the host's: title, city, capacity, nightlyPrice and cleaningFee in cents, cancellationPolicy (flexible, moderate or strict). Every field is sent, as the REST route takes them. Answers the listing afterwards.
+    Rewrites the description of a listing of the host's: title, city, capacity, nightlyPrice and cleaningFee in cents, cancellationPolicy (flexible, moderate or strict), each sent; and optionally the description in the listing's default language and the bedrooms, beds and bathrooms (whole numbers from 0 to 50), each kept when left out. A count out of range is refused InvalidRoomCount, naming it. Answers the listing afterwards.
   read_only: false
   risk: L2
   approval: none

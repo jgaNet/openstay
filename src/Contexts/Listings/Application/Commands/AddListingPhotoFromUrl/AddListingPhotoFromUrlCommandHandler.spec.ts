@@ -44,6 +44,7 @@ function handler(listing: Listing | null, holds: Record<string, Uint8Array>) {
           : Result.fail(new PhotoUrlNotAllowed(url, 'not https')),
     },
     () => NOW,
+    'https://openstay.example',
   );
   return { instance, kept };
 }
@@ -71,11 +72,14 @@ describe('AddListingPhotoFromUrlCommandHandler (feature listing-photos)', () => 
     expect(listing.photos).toHaveLength(1);
   });
 
-  it('answers the fetcher’s refusal by name, before anything is stored', async () => {
+  it('answers the fetcher’s refusal by name, before anything is stored, with the page the host uploads the photo on', async () => {
     const { instance, kept } = handler(draft(), {});
     const result = await instance.execute(fromUrl('http://img.example/room.png'), context('host-1'));
 
-    expect((result.error as { type: string }).type).toBe('PhotoUrlNotAllowed');
+    const error = result.error as { type: string; message: string; context: Record<string, string> };
+    expect(error.type).toBe('PhotoUrlNotAllowed');
+    expect(error.context.uploadPage).toBe('https://openstay.example/host/#listing-1');
+    expect(error.message).toContain('upload the photo from their device on https://openstay.example/host/#listing-1');
     expect(kept).toEqual([]);
   });
 });

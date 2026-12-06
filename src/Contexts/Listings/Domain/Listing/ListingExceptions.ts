@@ -1,4 +1,5 @@
 import { Exception } from '@Architecture/Domain';
+import { AMENITIES } from '@SharedKernel/Domain/Amenities';
 
 import { ListingStatus } from './ListingStatus';
 
@@ -184,8 +185,8 @@ export class UnknownAmenity extends Exception {
     super({
       service: 'Listings',
       type: 'UnknownAmenity',
-      message: 'The amenity is not one a listing may offer',
-      context: { amenity },
+      message: `${JSON.stringify(amenity)} is not an amenity a listing may offer: the list is ${AMENITIES.join(', ')}`,
+      context: { amenity, amenities: [...AMENITIES] },
     });
   }
 }
@@ -633,6 +634,18 @@ export class PhotoNotFound extends Exception {
       type: 'PhotoNotFound',
       message: 'The listing has no such photo',
       context: { photoId },
+    });
+  }
+}
+
+/** A count of rooms (bedrooms, beds, bathrooms) is a whole number from 0 to 50. */
+export class InvalidRoomCount extends Exception {
+  constructor(field: string, value: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidRoomCount',
+      message: `The number of ${field} is a whole number from 0 to 50, not ${JSON.stringify(value)}`,
+      context: { field, value },
     });
   }
 }

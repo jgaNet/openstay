@@ -76,6 +76,7 @@ describe('the exposure fragments', () => {
       'get_host_rating',
       'get_imported_calendars',
       'get_listing_bookings',
+      'get_listing_checklist',
       'get_listing_translations',
       'get_my_account',
       'get_my_bookings',

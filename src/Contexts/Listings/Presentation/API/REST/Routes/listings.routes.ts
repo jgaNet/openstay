@@ -31,6 +31,8 @@ import {
   VerifyListingBodySchema,
   VerifyListingResSchema,
   GetMyListingsResSchema,
+  GetListingChecklistQuerySchema,
+  GetListingChecklistResSchema,
   SendVerificationDocumentQuerySchema,
   RefuseListingVerificationBodySchema,
   RefuseListingVerificationResSchema,
@@ -286,6 +288,30 @@ export const listingRoutes = function (
     '/listings/:id/unfavourite',
     { schema: { tags: ['favourites'], response: ActionResSchema } },
     controller.unfavourite.bind(controller),
+  );
+
+  fastify.get(
+    '/listings/checklist',
+    {
+      schema: {
+        tags: ['listings'],
+        querystring: GetListingChecklistQuerySchema,
+        response: GetListingChecklistResSchema,
+      },
+    },
+    controller.getChecklist.bind(controller),
+  );
+
+  fastify.get(
+    '/listings/:id/checklist',
+    {
+      schema: {
+        tags: ['listings'],
+        querystring: GetListingChecklistQuerySchema,
+        response: GetListingChecklistResSchema,
+      },
+    },
+    controller.getChecklist.bind(controller),
   );
 
   fastify.get(

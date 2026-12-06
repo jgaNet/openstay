@@ -1,0 +1,118 @@
+import { CityRegistrationRule } from '@Contexts/Listings/Domain/Listing/CityRegistrationRule';
+import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/ListingDescription';
+import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
+import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
+import { SuspendedBy } from '@Contexts/Listings/Domain/Listing/SuspendedBy';
+
+import { textsFor } from './ChecklistTexts';
+import { checklistOf } from './GetListingChecklistQueryHandler';
+
+const SITE = 'https://openstay.example';
+const { texts } = textsFor('fr');
+const paris = CityRegistrationRule.create({ required: true, pattern: '\\d{13}' }).data as CityRegistrationRule;
+
+const draft: ListingView = {
+  id: 'listing-1',
+  hostId: 'host-1',
+  title: 'Studio Montmartre',
+  description: '',
+  language: 'fr',
+  defaultLanguage: 'fr',
+  city: 'Paris',
+  country: 'FR',
+  capacity: 2,
+  bedrooms: null,
+  beds: null,
+  bathrooms: null,
+  nightlyPrice: 9000,
+  cleaningFee: 0,
+  currency: 'EUR',
+  cancellationPolicy: CancellationPolicy.FLEXIBLE,
+  status: ListingStatus.DRAFT,
+  suspendedBy: null,
+  minNights: 1,
+  maxNights: 365,
+  touristTax: 0,
+  bookingMode: 'instant',
+  amenities: [],
+  houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
+  houseRulesDeclared: false,
+  location: null,
+  bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
+  arrivalDays: { checkInDays: [], checkOutDays: [] },
+  organisationId: null,
+  verified: false,
+  verifiedAt: null,
+  registrationNumber: null,
+  photos: [],
+};
+
+const facts = { registration: CityRegistrationRule.unset(), termsAccepted: true, cityTax: null };
+const stateOf = (checklist: ReturnType<typeof checklistOf>, key: string) =>
+  checklist.steps.find(step => step.key === key)!.state;
+
+describe('the checklist of a listing (get_listing_checklist)', () => {
+  it('asks the first step not done, steps over the optional ones the host left for later, never over a required one', () => {
+    const fresh = checklistOf(draft, facts, 'fr', texts, SITE);
+    expect(fresh.next?.step).toBe('location');
+    expect(fresh.publishBlockers).toEqual([]);
+    expect(stateOf(fresh, 'rules')).toBe('defaulted');
+
+    const later = checklistOf(draft, facts, 'fr', texts, SITE, ['location', 'layout', 'amenities', 'rules', 'texts']);
+    expect(later.next?.step).toBe('photos');
+    const all = checklistOf(draft, facts, 'fr', texts, SITE, [
+      'location',
+      'layout',
+      'amenities',
+      'rules',
+      'texts',
+      'photos',
+      'review',
+    ]);
+    expect(all.next?.step).toBe('review');
+  });
+
+  it('names what blocks the publication and who resolves it: the registration by the assistant, the terms and moderation on the site', () => {
+    const inParis = checklistOf(draft, { ...facts, registration: paris }, 'fr', texts, SITE);
+    expect(inParis.publishBlockers.map(each => [each.code, each.resolvedBy])).toEqual([
+      ['RegistrationNumberRequired', 'assistant'],
+    ]);
+    expect(inParis.steps.find(step => step.key === 'registration')).toMatchObject({ state: 'missing', required: true });
+    expect(stateOf(inParis, 'review')).toBe('missing');
+
+    const wrong = checklistOf(
+      { ...draft, registrationNumber: '123' },
+      { ...facts, registration: paris },
+      'fr',
+      texts,
+      SITE,
+    );
+    expect(wrong.publishBlockers.map(each => each.code)).toEqual(['RegistrationNumberDoesNotMatch']);
+
+    const refused = checklistOf(
+      { ...draft, status: ListingStatus.SUSPENDED, suspendedBy: SuspendedBy.MODERATION },
+      { ...facts, termsAccepted: false },
+      'fr',
+      texts,
+      SITE,
+    );
+    expect(refused.publishBlockers.map(each => [each.code, each.resolvedBy])).toEqual([
+      ['ListingIsSuspendedByModeration', 'site'],
+      ['TermsNotAccepted', 'site'],
+    ]);
+    expect(stateOf(refused, 'review')).toBe('blocked');
+    expect(refused.links.edit).toBe(`${SITE}/host/#listing-1`);
+  });
+
+  it('has nothing to block once published, and the rules kept as they are count as declared', () => {
+    const published = checklistOf(
+      { ...draft, status: ListingStatus.PUBLISHED },
+      { ...facts, registration: paris, termsAccepted: false },
+      'fr',
+      texts,
+      SITE,
+    );
+    expect(published.publishBlockers).toEqual([]);
+    expect([stateOf(published, 'rules'), stateOf(published, 'review')]).toEqual(['done', 'done']);
+  });
+});

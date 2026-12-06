@@ -33,7 +33,11 @@ export interface Exposure {
     /** True of the one read of the signed-in account (ADR 113): a client that links several accounts tells them apart by it. */
     profile: boolean;
   };
-  security: { caller: Caller; scopes: string[] };
+  /**
+   * `scopes_of`, when set, names the argument that names the operation this one serves (ADR 116): the token is then held to the
+   * scopes of that operation's fragment, one that runs on an approval, and `scopes` lists every scope that may be (their union).
+   */
+  security: { caller: Caller; scopes: string[]; scopes_of?: string };
   execution: { idempotent: boolean };
 }
 
@@ -82,6 +86,8 @@ export function parseExposure(text: string, source: string): Exposure {
     throw new Error(`${source}: "security.caller" is anyone or signed-in`);
   if (!Array.isArray(security.scopes) || security.scopes.some(scope => typeof scope !== 'string'))
     throw new Error(`${source}: "security.scopes" is a list of scope names`);
+  if (security.scopes_of !== undefined && (typeof security.scopes_of !== 'string' || !security.scopes_of))
+    throw new Error(`${source}: "security.scopes_of" names the argument that names the operation served`);
   if (!isObject(execution) || typeof execution.idempotent !== 'boolean')
     throw new Error(`${source}: "execution.idempotent" is true or false`);
   return {
@@ -95,7 +101,11 @@ export function parseExposure(text: string, source: string): Exposure {
       approval: mcp.approval,
       profile: mcp.profile === true,
     },
-    security: { caller: security.caller, scopes: [...(security.scopes as string[])] },
+    security: {
+      caller: security.caller,
+      scopes: [...(security.scopes as string[])],
+      ...(typeof security.scopes_of === 'string' ? { scopes_of: security.scopes_of } : {}),
+    },
     execution: { idempotent: execution.idempotent },
   };
 }
@@ -162,6 +172,22 @@ export function validateExposures(exposures: Exposure[], operations: ExposedOper
       !exposure.security.scopes.some(scope => scope.endsWith(':write'))
     )
       problems.push(`${where}: a write (${exposure.mcp.risk}) needs a :write scope`);
+    if (exposure.security.scopes_of) {
+      const served = approvalScopes(exposures);
+      const listed = [...exposure.security.scopes].sort();
+      if (listed.join(' ') !== served.join(' '))
+        problems.push(
+          `${where}: its scopes are those of the operations it serves (ADR 116), ${served.join(', ')}, not ${listed.join(', ')}`,
+        );
+    }
   }
   return problems;
+}
+
+/** Every scope an operation that runs on an approval names, sorted: what a tool that serves any of them may be held to (ADR 116). */
+export function approvalScopes(exposures: Exposure[]): string[] {
+  const scopes = new Set(
+    exposures.filter(exposure => exposure.mcp.approval === 'required').flatMap(exposure => exposure.security.scopes),
+  );
+  return [...scopes].sort();
 }

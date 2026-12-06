@@ -28,6 +28,7 @@ import { VerifyListingCommandEvent } from '@Contexts/Listings/Application/Comman
 import { MoveListingToOrganisationCommandEvent } from '@Contexts/Listings/Application/Commands/MoveListingToOrganisation/MoveListingToOrganisationCommandEvent';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
+import { GetListingChecklistQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingChecklist/GetListingChecklistQueryHandler';
 import { SendVerificationDocumentCommandEvent } from '@Contexts/Listings/Application/Commands/SendVerificationDocument/SendVerificationDocumentCommandEvent';
 import { RequestListingVerificationCommandEvent } from '@Contexts/Listings/Application/Commands/RequestListingVerification/RequestListingVerificationCommandEvent';
 import { RefuseListingVerificationCommandEvent } from '@Contexts/Listings/Application/Commands/RefuseListingVerification/RefuseListingVerificationCommandEvent';
@@ -356,6 +357,32 @@ export class FastifyListingController {
 
     if (result.isFailure())
       return reply.code(result.error.type === 'NotFound' ? 404 : 403).send({ message: result.error.message });
+    return result.data;
+  }
+
+  /** The checklist of the listing's journey towards its publication, or of the journey before the draft without an id. */
+  async getChecklist(
+    req: FastifyRequest<{ Params: { id?: string }; Querystring: { skip?: string } }>,
+    reply: FastifyReply,
+  ) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module.getQuery(GetListingChecklistQueryHandler).handle(
+      {
+        listingId: req.params.id ?? null,
+        acceptLanguage: req.headers['accept-language'] ?? null,
+        skip: (req.query.skip ?? '')
+          .split(',')
+          .map(step => step.trim())
+          .filter(Boolean),
+      },
+      req.executionContext,
+    );
+
+    if (result.isFailure()) {
+      const status = { NotFound: 404, ListingIsArchived: 409 }[result.error.type] ?? 401;
+      return reply.code(status).send({ message: result.error.message });
+    }
     return result.data;
   }
 

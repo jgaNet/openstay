@@ -14,4 +14,6 @@ export interface IHosts {
   isHost(accountId: string): Promise<boolean>;
   /** The trader information the host declared, or `null` while it is private (request 78). */
   traderOf(hostId: string): Promise<HostTrader | null>;
+  /** The language the host reads in, as a tag (`fr`, `en-GB`), or `null` when there is no such account: a new listing is written in it. */
+  languageOf(hostId: string): Promise<string | null>;
 }

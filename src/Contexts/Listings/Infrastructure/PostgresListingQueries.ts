@@ -33,6 +33,10 @@ type Row = {
   city: string;
   country: string;
   capacity: number;
+  bedrooms: number | null;
+  beds: number | null;
+  bathrooms: number | null;
+  house_rules_declared: number | null;
   nightly_price: number;
   cleaning_fee: number;
   cancellation_policy: string;
@@ -281,6 +285,9 @@ function toView(
     city: row.city,
     country: row.country as CountryCode,
     capacity: row.capacity,
+    bedrooms: row.bedrooms,
+    beds: row.beds,
+    bathrooms: row.bathrooms,
     nightlyPrice: row.nightly_price,
     cleaningFee: row.cleaning_fee,
     currency: row.currency,
@@ -299,6 +306,7 @@ function toView(
       checkInFrom: row.check_in_from,
       checkOutBefore: row.check_out_before,
     },
+    houseRulesDeclared: row.house_rules_declared === 1,
     location: locationOf(row, reader),
     bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
     arrivalDays: {

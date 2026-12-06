@@ -3,7 +3,7 @@ context: Listings
 mcp:
   name: locate_listing
   description: >-
-    Places a listing of the host's on the map: latitude and longitude in degrees. Answers the listing afterwards.
+    Places a listing of the host's on the map: from its address as the host wrote it (street, postcode and town), which OpenStay places itself, or from a latitude and a longitude in degrees. An address that cannot be placed is refused AddressNotFound; one in a country OpenStay cannot place addresses in yet (only France today) is refused GeocodingUnavailable, and the coordinates can be given instead. Answers the listing afterwards.
   read_only: false
   risk: L2
   approval: none

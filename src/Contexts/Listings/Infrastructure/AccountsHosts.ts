@@ -18,4 +18,8 @@ export class AccountsHosts implements IHosts {
   async traderOf(hostId: string): Promise<HostTrader | null> {
     return this.accounts.findTraderInformation(hostId);
   }
+
+  async languageOf(hostId: string): Promise<string | null> {
+    return this.accounts.findLanguage(hostId);
+  }
 }
