@@ -41,8 +41,8 @@
           "Show me my upcoming bookings and what cancelling each would refund.",
           "Which of my listings have booking requests waiting for an answer?"
         ],
-        "brandColor": "#0B6E4F",
-        "brandColorDark": "#5FD3A6",
+        "brandColor": "#0f766e",
+        "brandColorDark": "#2dd4bf",
         "composerIcon": "./assets/icon.svg",
         "logo": "./assets/logo.svg"
       },
