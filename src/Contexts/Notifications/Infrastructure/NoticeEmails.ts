@@ -110,14 +110,14 @@ export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
             subject: 'Une demande de réservation attend votre réponse',
             text:
               `Bonjour,\n\nUn voyageur demande à réserver votre logement. Acceptez ou refusez la demande avant qu'elle n'expire.\n\n` +
-              `Répondre : ${page('host/')}` +
+              `Accepter ou refuser : ${page(`request/#${encodeURIComponent(notice.bookingId)}`)}` +
               signature,
           }
         : {
             subject: 'A booking request is waiting for you',
             text:
               `Hello,\n\nA traveller asks to book your place. Accept or decline the request before it expires.\n\n` +
-              `Answer: ${page('host/')}` +
+              `Accept or decline: ${page(`request/#${encodeURIComponent(notice.bookingId)}`)}` +
               signature,
           };
 
