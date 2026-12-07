@@ -89,6 +89,11 @@ export const AddRoomTypeBodySchema = {
     description: { type: 'string' },
     capacity: { type: 'number' },
     nightlyPrice: { type: 'number' },
+    language: {
+      type: 'string',
+      description:
+        'The language the name and description are written in, a tag such as fr or en-GB; each unit takes it. Left out, the adding account’s.',
+    },
   },
 } as const;
 

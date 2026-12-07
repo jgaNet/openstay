@@ -9,6 +9,8 @@ export interface RoomTypeSnapshot {
   name: string;
   description: string;
   capacity: number;
+  /** The language its name and description are written in, a tag (`fr`); null when none was given. */
+  language: string | null;
   /** The nightly price of any of its units, in the minor unit of `currency`. */
   nightlyPrice: number;
   /** The establishment's place and currency, kept from it: every unit is a listing there, in that currency. */

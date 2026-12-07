@@ -4,11 +4,13 @@ import { Currency } from '@SharedKernel/Domain';
 import { Clock } from '@SharedKernel/Application/Clock';
 import { UnitsAddedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/HotelsIntegrationEvents';
 
+import { IHosts } from '@Contexts/Listings/Application/Ports/IHosts';
 import { ICityRegistrations } from '@Contexts/Listings/Application/Ports/ICityRegistrations';
 import { ITermsAcceptances } from '@Contexts/Listings/Application/Ports/ITermsAcceptances';
 import { acceptedTerms } from '@Contexts/Listings/Domain/Listing/AcceptedTerms';
 import { CityRegistrationRule } from '@Contexts/Listings/Domain/Listing/CityRegistrationRule';
 import { Country } from '@Contexts/Listings/Domain/Listing/Country';
+import { Language } from '@Contexts/Listings/Domain/Listing/Language';
 import { Listing } from '@Contexts/Listings/Domain/Listing/Listing';
 import { CancellationPolicy, ListingDescription } from '@Contexts/Listings/Domain/Listing/ListingDescription';
 import { ListingTranslation } from '@Contexts/Listings/Domain/Listing/ListingTranslation';
@@ -20,7 +22,8 @@ import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/ILis
  * The reaction to Hotels' word that units were added to a room type (ADR 109, the hotels storm): each unit is an ordinary listing,
  * drafted on the id Hotels announced (DOMAIN-IDENTITY), hosted by the owner of the establishment's organisation and moved into it as a
  * host would move it (ADR 26), written with the type's title and description, with no cleaning fee and the flexible policy (its host
- * changes them on the listing's own routes), kept out of the search on its own (ListingUnlisted), and published as its host would
+ * changes them on the listing's own routes), in the type's language, or the language of the account that added the units when the type
+ * has none (as a listing that account drafts), kept out of the search on its own (ListingUnlisted), and published as its host would
  * publish it: when the account that added the units accepted the terms in force (request 98) and the city's registration rule is met
  * (feature 79). A unit whose city requires a registration number is left a draft, out of the search: its host gives it a number and
  * publishes it through the listing's own routes, and Hotels offers no draft unit to a traveller. When the fact carries the establishment's
@@ -34,6 +37,7 @@ export class UnitsAddedIntegrationEventHandler extends EventHandler<UnitsAddedIn
     private readonly termsAcceptances: ITermsAcceptances,
     private readonly clock: Clock,
     private readonly zones: ITimeZoneLocator,
+    private readonly hosts: IHosts,
   ) {
     super();
   }
@@ -62,6 +66,11 @@ export class UnitsAddedIntegrationEventHandler extends EventHandler<UnitsAddedIn
     const zoneThere =
       location === null ? null : await this.zones.zoneAt(location.value.latitude, location.value.longitude);
 
+    // Written in the type's language; a type given none is in the language of the account that added the units, as a listing it drafts.
+    const tag = p.language ?? (await this.hosts.languageOf(p.addedBy));
+    const written = tag === null ? null : Language.create(tag);
+    const language = written !== null && written.isSuccess() ? written.data : Language.default();
+
     const host = new Id(p.hostId);
     const asHost = { id: host, managesOrganisation: false };
     const rule = CityRegistrationRule.create(await this.cityRegistrations.registrationOf(p.city));
@@ -77,6 +86,7 @@ export class UnitsAddedIntegrationEventHandler extends EventHandler<UnitsAddedIn
         description: description.data,
         country: country.data,
         currency: currency.data,
+        language,
       });
       const moved = listing.moveToOrganisation(host, new Id(p.organisationId));
       if (moved.isFailure()) return moved;
@@ -87,8 +97,8 @@ export class UnitsAddedIntegrationEventHandler extends EventHandler<UnitsAddedIn
           description: p.description,
         });
         if (text.isFailure()) return text;
-        const written = listing.translate(asHost, text.data);
-        if (written.isFailure()) return written;
+        const translated = listing.translate(asHost, text.data);
+        if (translated.isFailure()) return translated;
       }
       listing.unlist();
       if (location !== null) {

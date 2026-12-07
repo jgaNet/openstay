@@ -91,7 +91,14 @@ describe('AddRoomTypeCommandHandler (the hotels storm)', () => {
       name: 'Single',
       nightlyPrice: 6000,
       unitIds: [],
+      language: null,
     });
+    // Written in a language, the type keeps its tag, which its units take; a tag that is not a language is refused by name.
+    const french = await instance.execute(add(h.establishmentId, { language: 'FR' }), context('manager-1'));
+    expect(h.roomTypes.kept.get((french.data as { id: string }).id)).toMatchObject({ language: 'fr' });
+    expect(
+      typeOf((await instance.execute(add(h.establishmentId, { language: 'français' }), context('manager-1'))).error),
+    ).toBe('InvalidRoomTypeLanguage');
   });
 
   it('refuses a viewer, a price below the floor and an establishment that is not there', async () => {

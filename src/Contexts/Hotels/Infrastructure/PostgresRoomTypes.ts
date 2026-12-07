@@ -16,6 +16,7 @@ export type RoomTypeRow = {
   name: string;
   description: string;
   capacity: number;
+  language: string | null;
   nightly_price: number;
   city: string;
   country: string;
@@ -35,6 +36,7 @@ export function roomTypeSnapshotOf(row: RoomTypeRow, unitIds: string[]): RoomTyp
     name: row.name,
     description: row.description,
     capacity: row.capacity,
+    language: row.language ?? null,
     nightlyPrice: row.nightly_price,
     city: row.city,
     country: row.country,
@@ -96,8 +98,8 @@ export class PostgresRoomTypes implements IRoomTypeRepository {
       s.version === 0
         ? await this.database.run(
             `INSERT INTO room_types (id, establishment_id, organisation_id, host_id, name, description, capacity, nightly_price,
-               city, country, currency, added_at, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+               city, country, currency, added_at, language, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
             s.id,
             s.establishmentId,
             s.organisationId,
@@ -110,6 +112,7 @@ export class PostgresRoomTypes implements IRoomTypeRepository {
             s.country,
             s.currency,
             s.addedAt,
+            s.language,
           )
         : await this.database.run(
             `UPDATE room_types SET name = ?, description = ?, capacity = ?, nightly_price = ?, version = ?

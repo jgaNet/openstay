@@ -9,13 +9,17 @@ import { IEstablishmentActors } from '@Contexts/Hotels/Application/Ports/IEstabl
 import { IEstablishmentRepository } from '@Contexts/Hotels/Domain/Establishment/Ports/IEstablishmentRepository';
 import { IRoomTypeRepository } from '@Contexts/Hotels/Domain/RoomType/Ports/IRoomTypeRepository';
 import { RoomType } from '@Contexts/Hotels/Domain/RoomType/RoomType';
-import { checkNightlyPrice, checkRoomType } from '@Contexts/Hotels/Domain/RoomType/RoomTypeRules';
+import {
+  checkNightlyPrice,
+  checkRoomType,
+  checkRoomTypeLanguage,
+} from '@Contexts/Hotels/Domain/RoomType/RoomTypeRules';
 
 import { AddRoomTypeCommandEvent } from './AddRoomTypeCommandEvent';
 
 /**
  * Adds a room type to an establishment, as the owner or a manager of its organisation; the type takes the establishment's place,
- * currency, organisation and host. Its answer is the new type's id.
+ * currency, organisation and host, and the language it is written in when one is given, which its units take. Its answer is the new type's id.
  */
 export class AddRoomTypeCommandHandler extends CommandHandler<AddRoomTypeCommandEvent> {
   constructor(
@@ -38,6 +42,8 @@ export class AddRoomTypeCommandHandler extends CommandHandler<AddRoomTypeCommand
     if (details.isFailure()) return details;
     const nightlyPrice = checkNightlyPrice(payload.nightlyPrice);
     if (nightlyPrice.isFailure()) return nightlyPrice;
+    const language = checkRoomTypeLanguage(payload.language);
+    if (language.isFailure()) return language;
 
     const { organisationId, hostId, place } = establishment.data;
     const added = RoomType.addType({
@@ -45,6 +51,7 @@ export class AddRoomTypeCommandHandler extends CommandHandler<AddRoomTypeCommand
       by: await actorIn(organisationId, by.data, this.actors),
       details: details.data,
       nightlyPrice: nightlyPrice.data,
+      language: language.data,
       at: this.clock(),
     });
     if (added.isFailure()) return added;

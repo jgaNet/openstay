@@ -363,7 +363,9 @@ export function listingsWiring(
       },
       {
         event: UnitsAddedIntegrationEvent,
-        handlers: [new UnitsAddedIntegrationEventHandler(listings, cityRegistrations, termsAcceptances, clock, zones)],
+        handlers: [
+          new UnitsAddedIntegrationEventHandler(listings, cityRegistrations, termsAcceptances, clock, zones, hosts),
+        ],
       },
       { event: UnitAttachedIntegrationEvent, handlers: [new UnitAttachedIntegrationEventHandler(listings, zones)] },
       { event: UnitDetachedIntegrationEvent, handlers: [new UnitDetachedIntegrationEventHandler(listings)] },

@@ -33,7 +33,7 @@ export class FastifyRoomTypesController {
   async addRoomType(
     req: FastifyRequest<{
       Params: { id: string };
-      Body: { name: string; description: string; capacity: number; nightlyPrice: number };
+      Body: { name: string; description: string; capacity: number; nightlyPrice: number; language?: string };
     }>,
     reply: FastifyReply,
   ) {

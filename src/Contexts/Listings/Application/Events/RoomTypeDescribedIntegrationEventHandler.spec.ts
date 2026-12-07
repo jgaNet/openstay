@@ -16,6 +16,7 @@ import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/Postgr
 import { PostgresListings } from '@Contexts/Listings/Infrastructure/PostgresListings';
 
 import { RoomTypeDescribedIntegrationEventHandler } from './RoomTypeDescribedIntegrationEventHandler';
+import { IHosts } from '@Contexts/Listings/Application/Ports/IHosts';
 import { UnitsAddedIntegrationEventHandler } from './UnitsAddedIntegrationEventHandler';
 
 /** No zone is found where a unit is placed: the unit keeps its country's. */
@@ -59,6 +60,7 @@ async function units(...unitIds: string[]): Promise<void> {
     { of: async () => ({ current: 'v1', accepted: 'v1' }) },
     () => NOW,
     NO_ZONE,
+    { languageOf: async () => 'en' } as unknown as IHosts,
   ).execute(
     UnitsAddedIntegrationEvent.set({
       roomTypeId: 'type-1',

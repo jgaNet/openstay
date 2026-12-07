@@ -3,6 +3,7 @@ import { IResult, Result } from '@Architecture/Domain';
 import {
   InvalidRoomTypeCapacity,
   InvalidRoomTypeDescription,
+  InvalidRoomTypeLanguage,
   InvalidRoomTypeName,
   InvalidRoomTypePrice,
   InvalidUnitCount,
@@ -46,4 +47,19 @@ export function checkUnitCount(raw: unknown): IResult<number> {
   return Number.isInteger(raw) && (raw as number) >= 1 && (raw as number) <= 50
     ? Result.ok(raw as number)
     : Result.fail(new InvalidUnitCount(raw));
+}
+
+const LANGUAGE_TAG = /^([A-Za-z]{2,3})(?:-([A-Za-z]{2}))?$/;
+
+/**
+ * The language the type's name and description are written in, which each of its units takes as its listing's language: a tag of two or
+ * three letters, optionally a dash and a two-letter region, kept with the language in lower case and the region in capitals (`fr`,
+ * `en-GB`). Left out, null: Listings writes the units in the language of the account that adds them.
+ */
+export function checkRoomTypeLanguage(raw: unknown): IResult<string | null> {
+  if (raw === undefined || raw === null) return Result.ok(null);
+  const match = typeof raw === 'string' ? LANGUAGE_TAG.exec(raw.trim()) : null;
+  if (!match) return Result.fail(new InvalidRoomTypeLanguage(raw));
+  const [, language, region] = match;
+  return Result.ok(region ? `${language.toLowerCase()}-${region.toUpperCase()}` : language.toLowerCase());
 }

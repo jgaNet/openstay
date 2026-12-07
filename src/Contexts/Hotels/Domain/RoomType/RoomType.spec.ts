@@ -94,6 +94,7 @@ describe('RoomType (the hotels storm)', () => {
         unitIds,
         title: 'Double room',
         description: 'River view',
+        language: null,
         capacity: 2,
         nightlyPrice: 9000,
         currency: 'EUR',
@@ -111,6 +112,20 @@ describe('RoomType (the hotels storm)', () => {
       }),
     ]);
     expect(typeOf(roomType.addUnits(as('viewer'), 1, null, AT).error)).toBe('NotAnEstablishmentManager');
+    // A type written in a language announces its units in it: each unit listing takes it (the units are not in English by default).
+    const french = RoomType.addType({
+      establishment: ESTABLISHMENT,
+      by: as('owner'),
+      details: DETAILS,
+      nightlyPrice: 9000,
+      language: 'fr',
+      at: AT,
+    }).data as RoomType;
+    expect(french.toSnapshot().language).toBe('fr');
+    french.addUnits(as('owner'), 1, null, AT);
+    expect(french.pullDomainEvents()).toEqual(
+      expect.arrayContaining([expect.objectContaining({ payload: expect.objectContaining({ language: 'fr' }) })]),
+    );
     expect(typeOf(roomType.addUnits(as('owner'), UNITS_MAX - 2, null, AT).error)).toBe('TooManyUnits');
   });
 
