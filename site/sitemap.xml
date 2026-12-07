@@ -19,6 +19,24 @@
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://openstay.exostic.com/connect/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/connect/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/connect/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/connect/" />
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://openstay.exostic.com/en/connect/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/connect/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/connect/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/connect/" />
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://openstay.exostic.com/developers/</loc>
     <xhtml:link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/developers/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/developers/" />

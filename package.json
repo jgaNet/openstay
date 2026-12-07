@@ -20,7 +20,8 @@
     "conventions:write": "clean-ddd check --write",
     "architecture": "clean-ddd",
     "plugin:catalogue": "tsx --tsconfig ./tsconfig.json src/Bootstrap/Mcp/catalogue.ts",
-    "plugin:zip": "cd plugins && rm -f openstay.zip && zip -qr openstay.zip openstay -x '*.DS_Store' && echo plugins/openstay.zip"
+    "plugin:zip": "cd plugins && rm -f openstay.zip && zip -qr openstay.zip openstay -x '*.DS_Store' && echo plugins/openstay.zip",
+    "test:site": "node --test --test-concurrency=1 tests/site/connect.browser.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^11",
@@ -41,11 +42,13 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^24",
     "@types/pg": "^8",
+    "axe-core": "^4",
     "clean-ddd": "file:vendor/clean-ddd-3.2.0.tgz",
     "cross-env": "^10.1.0",
     "eslint": "^10.11.0",
     "jest": "^30.5.2",
     "nodemon": "^3.1.14",
+    "playwright": "1.63.0",
     "prettier": "^3.9.9",
     "ts-jest": "^29.4.14",
     "tsx": "^4.23.15",
