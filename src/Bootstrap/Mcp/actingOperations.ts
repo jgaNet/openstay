@@ -16,7 +16,7 @@ import {
 import { answer, Operation, outcomeOf, type Answers, type JsonSchema } from './table';
 
 /**
- * An administrator acting as an account through their assistant (ADR 124): the account found by its email, a session started and
+ * An administrator acting as an account through their assistant (ADR 125): the account found by its email, a session started and
  * stopped, and the open one read. No token is answered here: over MCP the client keeps the token it signed in with, and the
  * transport runs the administrator's other calls as the account while the session is open; stopping it and reading it run as the
  * administrator. The handlers decide who is an administrator.

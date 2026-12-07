@@ -14,7 +14,7 @@ import { ActingEndedHandler } from './ActingEndedHandler';
 import { ActingStartedHandler } from './ActingStartedHandler';
 
 /**
- * What an administrator's acting means to the others (ADR 124): its start is told to Notifications, for the account's email, and
+ * What an administrator's acting means to the others (ADR 125): its start is told to Notifications, for the account's email, and
  * to Backoffice, for the audit log; its end to Backoffice. The audit entries carry the reason as their note.
  */
 const REASON = 'The owner asked us to fix the settings of their listings';

@@ -65,7 +65,7 @@ export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpO
         ? {
             subjectId: request.auth.subjectId,
             role: request.auth.role,
-            // The administrator acting as the caller, when the token is an acting session's (ADR 124).
+            // The administrator acting as the caller, when the token is an acting session's (ADR 125).
             ...(request.auth.actingAdministratorId
               ? { actingAdministratorId: request.auth.actingAdministratorId }
               : {}),

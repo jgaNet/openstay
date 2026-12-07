@@ -18,7 +18,7 @@ const start = (overrides: { id?: string } = {}) => ({
   ...overrides,
 });
 
-describe('each start of an administrator acting on an account owes the account one notice, in its language, whatever its preferences (ADR 124)', () => {
+describe('each start of an administrator acting on an account owes the account one notice, in its language, whatever its preferences (ADR 125)', () => {
   let database: PostgresDatabase;
   let notices: PostgresNotices;
   let owing: ActingNoticeOwing;

@@ -1,7 +1,7 @@
 import { ActingSessionView } from '@Contexts/Accounts/Domain/ActingSession/ActingSessionReadModels';
 
 /**
- * The acting sessions as read models (ADR 124): what the transport asks at each request made with a session's token, and what the
+ * The acting sessions as read models (ADR 125): what the transport asks at each request made with a session's token, and what the
  * administrator reads of their open session. Never an aggregate. It lives in the Domain, where the transport may read it (ADR 3).
  */
 export interface IActingSessionQueries {

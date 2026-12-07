@@ -4,6 +4,7 @@ import { Application, awaitOperation, ExecutionContext, OperationStatus } from '
 import { AddListingPhotoFromUrlCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandEvent';
 import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
 import { DeclareAmenitiesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareAmenities/DeclareAmenitiesCommandEvent';
+import { ProposeSettingCommandEvent } from '@Contexts/Listings/Application/Commands/ProposeSetting/ProposeSettingCommandEvent';
 import { DeclareSettingsCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareSettings/DeclareSettingsCommandEvent';
 import { DeclareHouseRulesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareHouseRules/DeclareHouseRulesCommandEvent';
 import { DeclareTouristTaxCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareTouristTax/DeclareTouristTaxCommandEvent';
@@ -35,6 +36,7 @@ import {
   AddListingPhotoResultSchema,
   DeclareAmenitiesBodySchema,
   DeclareSettingsBodySchema,
+  ProposeSettingBodySchema,
   GetListingSettingsResSchema,
   DeclareHouseRulesBodySchema,
   DeclareTouristTaxBodySchema,
@@ -292,6 +294,12 @@ export const listingOperations: Operation[] = [
     'Listings',
     DeclareSettingsBodySchema as unknown as JsonSchema,
     bodyWith(DeclareSettingsCommandEvent),
+  ),
+  onListing(
+    'ProposeSetting',
+    'Listings',
+    ProposeSettingBodySchema as unknown as JsonSchema,
+    bodyWith(ProposeSettingCommandEvent),
   ),
   onListing(
     'DeclareHouseRules',

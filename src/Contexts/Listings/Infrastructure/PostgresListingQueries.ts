@@ -2,7 +2,7 @@ import { COUNTRY_TIME_ZONES } from '@Contexts/Listings/Domain/Listing/TimeZone';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { AMENITIES, AmenityName } from '@SharedKernel/Domain/Amenities';
-import { settingsInListOrder } from '@SharedKernel/Domain/ListingSettings';
+import { SETTINGS, settingsInListOrder } from '@SharedKernel/Domain/ListingSettings';
 
 import {
   IListingQueries,
@@ -53,6 +53,7 @@ type Row = {
   booking_mode: string;
   amenities_json: string;
   settings_json: string;
+  proposed_settings_json: string;
   pets: number;
   smoking: number;
   events: number;
@@ -82,6 +83,13 @@ type PhotoRow = { listing_id: string; id: string; url: string; type: string; siz
 
 /** The listings' read models, read from the table the aggregates are saved to. Created by PostgresListings. */
 export class PostgresListingQueries implements IListingQueries {
+  async settingNames(): Promise<string[]> {
+    const accepted = await this.database.all<{ name: string }>(
+      "SELECT decision_json::jsonb->>'name' AS name FROM setting_proposals WHERE decision_json::jsonb->>'outcome' = 'accepted' ORDER BY seq",
+    );
+    return [...SETTINGS, ...accepted.map(each => each.name)];
+  }
+
   constructor(private readonly database: PostgresDatabase) {}
 
   async findView(
@@ -307,6 +315,10 @@ function toView(
     bookingMode: row.booking_mode,
     amenities: amenitiesInListOrder(JSON.parse(row.amenities_json) as string[]),
     settings: settingsInListOrder(JSON.parse(row.settings_json) as string[]),
+    proposedSettings: (JSON.parse(row.proposed_settings_json) as { wording: string; family: string }[]).map(each => ({
+      wording: each.wording,
+      family: each.family,
+    })),
     houseRules: {
       pets: row.pets === 1,
       smoking: row.smoking === 1,

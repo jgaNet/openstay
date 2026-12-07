@@ -32,7 +32,7 @@ export interface DelegatedSignIn {
   agents: IAgentAccessQueries;
 }
 
-/** The acting sessions a token of one is checked against at each request (ADR 124), and the one clock that says when it is. */
+/** The acting sessions a token of one is checked against at each request (ADR 125), and the one clock that says when it is. */
 export interface ActingSignIn {
   sessions: IActingSessionQueries;
   clock: Clock;
@@ -50,7 +50,7 @@ export interface ActingSignIn {
  * anonymous too, as its own tokens would. The caller is then the account, acting through the client the token names
  * (`request.agent`, ADR 104): a client the account revoked is refused at once, by name, whatever the route (AccessRevoked).
  *
- * A token of an acting session (ADR 124) is the account's token naming the administrator acting as it: the caller is the account,
+ * A token of an acting session (ADR 125) is the account's token naming the administrator acting as it: the caller is the account,
  * and `request.auth.actingAdministratorId` the administrator. The session is asked at each request, through Accounts' read model
  * and at the one clock: one ended, or past its hour, is refused at once, by name, whatever the route (ActingSessionEnded, 401).
  */

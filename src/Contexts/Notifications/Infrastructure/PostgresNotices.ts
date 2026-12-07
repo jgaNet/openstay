@@ -1,7 +1,12 @@
 import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
-import { NoticeBody, NoticeKind, NoticeSnapshot } from '@Contexts/Notifications/Domain/Notice/DTOs';
+import {
+  NoticeBody,
+  NoticeKind,
+  NoticeSnapshot,
+  SettingProposalNoticeBody,
+} from '@Contexts/Notifications/Domain/Notice/DTOs';
 import { Notice } from '@Contexts/Notifications/Domain/Notice/Notice';
 import { INoticeRepository } from '@Contexts/Notifications/Domain/Notice/Ports/INoticeRepository';
 
@@ -20,7 +25,7 @@ import { INoticeRepository } from '@Contexts/Notifications/Domain/Notice/Ports/I
  * confirmation has the traveller, the booking, its days, the `amount`, the `currency` and `paid_at` (ADR 121).
  *
  * An administrator acting on an account has the account (`account_id`), when the session starts and ends (`starts_on`, `ends_on`, two
- * instants) and the `reason` (ADR 124): once per session, under its id.
+ * instants) and the `reason` (ADR 125): once per session, under its id.
  *
  * A calendar conflict has a host, a booking and a listing, and its calendar, event and nights; it is owed once per conflict, and two
  * events on one booking are two conflicts, so its booking is not unique (feature 97).
@@ -60,6 +65,7 @@ export const NOTICES_SCHEMA = `
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS paid_at TEXT;
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS released_by TEXT;
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS reason TEXT;
+  ALTER TABLE notices ADD COLUMN IF NOT EXISTS body_json TEXT;
   DROP INDEX IF EXISTS notices_kind_booking_id;
   CREATE UNIQUE INDEX IF NOT EXISTS notices_once_per_booking ON notices (kind, booking_id) WHERE kind <> 'calendar-conflict';
 `;
@@ -85,6 +91,7 @@ type NoticeRow = {
   paid_at: string | null;
   released_by: string | null;
   reason: string | null;
+  body_json: string | null;
   lang: string;
   accepted_at: string | null;
   version: number;
@@ -139,9 +146,10 @@ export class PostgresNotices implements INoticeRepository {
           paidAt,
           releasedBy,
           reason,
+          bodyJson,
         } = columnsOf(notice.body);
         await this.database.run(
-          'INSERT INTO notices (id, kind, host_id, booking_id, account_id, conversation_id, email, code, listing_id, calendar_url, event_uid, starts_on, ends_on, time_zone, instructions, amount, currency, paid_at, released_by, reason, lang, accepted_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+          'INSERT INTO notices (id, kind, host_id, booking_id, account_id, conversation_id, email, code, listing_id, calendar_url, event_uid, starts_on, ends_on, time_zone, instructions, amount, currency, paid_at, released_by, reason, body_json, lang, accepted_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           s.id,
           s.kind,
           hostId,
@@ -162,6 +170,7 @@ export class PostgresNotices implements INoticeRepository {
           paidAt,
           releasedBy,
           reason,
+          bodyJson,
           notice.body.lang,
           s.acceptedAt,
         );
@@ -212,9 +221,23 @@ function columnsOf(body: NoticeBody) {
     paidAt: null as string | null,
     releasedBy: null as string | null,
     reason: null as string | null,
+    bodyJson: null as string | null,
   };
   if (body.kind === 'administrator-acting') {
     return { ...none, accountId: body.accountId, startsOn: body.startedAt, endsOn: body.endsAt, reason: body.reason };
+  }
+  if (body.kind === 'setting-proposal-decided') {
+    const rest = {
+      hostId: body.hostId,
+      listingId: body.listingId,
+      title: body.title,
+      wording: body.wording,
+      outcome: body.outcome,
+      setting: body.setting,
+      labels: body.labels,
+      reason: body.reason,
+    };
+    return { ...none, hostId: body.hostId, listingId: body.listingId, bodyJson: JSON.stringify(rest) };
   }
   if (body.kind === 'stay-paid') {
     return {
@@ -278,6 +301,17 @@ function columnsOf(body: NoticeBody) {
 /** The body is rebuilt in the field order it is sent in, so the service receives the same JSON every time. */
 function toSnapshot(row: NoticeRow): NoticeSnapshot {
   const lang = row.lang;
+  if (row.kind === 'setting-proposal-decided') {
+    const fields = JSON.parse(row.body_json!) as Omit<SettingProposalNoticeBody, 'kind' | 'lang'>;
+    return {
+      id: row.id,
+      kind: 'setting-proposal-decided',
+      ...fields,
+      lang,
+      acceptedAt: row.accepted_at,
+      version: row.version,
+    };
+  }
   const body: NoticeBody =
     row.kind === 'stay-paid'
       ? {

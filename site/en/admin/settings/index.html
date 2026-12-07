@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Proposed settings — OpenStay administration</title>
+    <meta name="description" content="The queue of settings hosts proposed, for OpenStay's administrators." />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="canonical" href="https://openstay.exostic.com/en/admin/settings/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/admin/settings/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/admin/settings/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml" />
+    <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../../../home.css" />
+    <link rel="stylesheet" href="../../../account.css" />
+  </head>
+  <body data-page="admin-settings">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="../../">Home</a>
+          <a href="../../account/" data-keep>My account</a>
+          <a href="../../../admin/settings/" lang="fr" hreflang="fr">Français</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button">Sign out</button>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="account-col">
+        <h1>Proposed settings</h1>
+        <p class="lede">The settings hosts proposed that the list lacks. A decision holds for every listing that proposed the same words, and the host is emailed.</p>
+        <p class="muted" id="count"></p>
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <div id="queue"></div>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "en-GB", "prelaunch": "OpenStay is in pre-launch: the administration opens with the first hosts.", "loading": "Loading…", "working": "One moment…", "network": "OpenStay cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; reload in a moment.", "notAnAdmin": "Your account is not an administrator.", "count": "{n} proposal(s) waiting, the oldest first.", "empty": "No proposal waiting.", "openedOn": "Proposed on {when}", "family": "Family proposed", "listings": "Listings that propose it", "seePage": "see the page", "accept": "Accept", "name": "Search name (lower case and hyphens)", "namePlaceholder": "lake-house", "labelFr": "French label", "labelEn": "English label", "acceptBtn": "Accept", "accepted": "\"{wording}\" joins the list as \"{setting}\".", "merge": "Merge into a setting of the list", "into": "Setting of the list", "mergeBtn": "Merge", "merged": "\"{wording}\" is merged into \"{setting}\".", "refuse": "Refuse", "reason": "Reason, read by the host", "reasonHint": "Say why, and which setting of the list fits if one does.", "refuseBtn": "Refuse", "refused": "\"{wording}\" is refused.", "errors": {"NotAllowed": "Your account is not an administrator.", "SettingProposalAlreadyDecided": "This proposal is already decided.", "SettingAlreadyListed": "This name is already on the list.", "InvalidSettingName": "The name is lower case words joined by hyphens, 2 to 40 characters.", "InvalidSettingLabel": "A label is 1 to 40 characters.", "UnknownSettingFamily": "Choose a family.", "UnknownSetting": "This setting is not on the list.", "InvalidSettingRefusalReason": "The reason is 1 to 500 characters.", "unknown": "Refused: {name}."}};
+    </script>
+    <script src="../../../api.js"></script>
+    <script src="../../../admin-settings.js"></script>
+  </body>
+</html>

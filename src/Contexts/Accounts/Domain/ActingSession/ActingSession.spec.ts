@@ -4,7 +4,7 @@ import { ActingSession } from './ActingSession';
 import { ActingEndedEvent, ActingStartedEvent } from './ActingSessionEvents';
 
 /**
- * An administrator acting as an account (ADR 124): the session holds the guards it is started under — two-factor authentication,
+ * An administrator acting as an account (ADR 125): the session holds the guards it is started under — two-factor authentication,
  * a reason of 10 to 500 characters, never as another administrator, one open session at a time — lasts an hour, and is ended once
  * by the administrator who started it.
  */

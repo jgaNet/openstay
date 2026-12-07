@@ -116,6 +116,8 @@ export interface IListingTerms {
     acceptLanguage?: string | null,
   ): Promise<ListingTerms[]>;
   findById(listingId: string): Promise<ListingTerms | null>;
+  /** The names of the list of settings as Listings has it now (ADR 124): the shared list, then the ones administrators accepted. */
+  settingNames(): Promise<string[]>;
   /**
    * Every listing the host has, in whatever state it is, ordered by id, the same for every caller. A host's dashboard reads
    * them to find the nights and bookings of each one (ADR 24).

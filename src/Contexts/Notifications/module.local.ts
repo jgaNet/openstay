@@ -34,6 +34,9 @@ import { MessageSentIntegrationEventHandler } from '@Contexts/Notifications/Appl
 import { GetNoticePreferencesQueryHandler } from '@Contexts/Notifications/Application/Queries/GetNoticePreferences/GetNoticePreferencesQueryHandler';
 import { NoticeDelivery } from '@Contexts/Notifications/Application/NoticeDelivery';
 import { IRecipientLanguages } from '@Contexts/Notifications/Domain/Notice/Ports/IRecipientLanguages';
+import { SettingProposalDecidedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ListingIntegrationEvents';
+import { SettingProposalDecidedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/SettingProposalDecidedIntegrationEventHandler';
+import { SettingProposalNoticeOwing } from '@Contexts/Notifications/Domain/SettingProposalNotice/SettingProposalNoticeOwing';
 import { CalendarConflictNoticeOwing } from '@Contexts/Notifications/Domain/CalendarConflictNotice/CalendarConflictNoticeOwing';
 import { EmailVerificationNoticeOwing } from '@Contexts/Notifications/Domain/EmailVerificationNotice/EmailVerificationNoticeOwing';
 import { MessageNoticeOwing } from '@Contexts/Notifications/Domain/MessageNotice/MessageNoticeOwing';
@@ -61,7 +64,7 @@ import { PostgresNotices } from '@Contexts/Notifications/Infrastructure/Postgres
  * fact Booking publishes: once per conflict, and never switched off (feature 97). Without the service nothing is owed.
  *
  * An administrator of OpenStay acting on an account owes the account one notice per start, under the session's id, whatever its
- * preferences say: with the audit log, it is the account's protection (ADR 124). Without the service nothing is owed.
+ * preferences say: with the audit log, it is the account's protection (ADR 125). Without the service nothing is owed.
  *
  * `reactions` is a module of its own because a module's name is its key in the application: it is named for the notices it owes.
  */
@@ -79,6 +82,7 @@ export function notificationsWiring(
   const messageOwing = new MessageNoticeOwing(windows, notices, preferences, languages, messageNoticeWindowSeconds);
   const verificationOwing = new EmailVerificationNoticeOwing(notices, languages);
   const conflictOwing = new CalendarConflictNoticeOwing(notices, languages);
+  const settingProposalOwing = new SettingProposalNoticeOwing(notices, languages);
   const arrivalOwing = new ArrivalNoticeOwing(notices, languages);
   const actingOwing = new ActingNoticeOwing(notices, languages);
 
@@ -143,6 +147,10 @@ export function notificationsWiring(
       {
         event: AdministratorActingStartedIntegrationEvent,
         handlers: [new AdministratorActingStartedIntegrationEventHandler(actingOwing)],
+      },
+      {
+        event: SettingProposalDecidedIntegrationEvent,
+        handlers: [new SettingProposalDecidedIntegrationEventHandler(settingProposalOwing)],
       },
     ],
   });

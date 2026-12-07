@@ -1,4 +1,4 @@
-// An administrator takes control of an account (ADR 124): finds it by its email (GET /admin/accounts?email=), gives a reason,
+// An administrator takes control of an account (ADR 125): finds it by its email (GET /admin/accounts?email=), gives a reason,
 // and acts as it for an hour (POST /admin/acting), on every page of the site; the account is emailed, the audit log keeps it.
 // The administrator's own account needs two-factor authentication. While acting, every page says so, with a way to stop.
 (() => {

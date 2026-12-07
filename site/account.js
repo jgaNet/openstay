@@ -201,7 +201,7 @@
 
     // Two-factor sign-in (request 77): a secret for an authenticator app, shown as a QR code and in text, confirmed with a code
     // of six digits, which answers ten recovery codes to keep; turned off with a code or a recovery code. An administrator needs
-    // it to act as an account (ADR 124).
+    // it to act as an account (ADR 125).
     function twoFactor() {
       const F = T.tfa;
       const box = document.getElementById('tfa');

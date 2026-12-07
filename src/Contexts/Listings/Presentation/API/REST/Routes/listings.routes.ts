@@ -9,6 +9,12 @@ import {
   ActionResSchema,
   DeclareAmenitiesBodySchema,
   DeclareSettingsBodySchema,
+  ProposeSettingBodySchema,
+  AcceptSettingProposalBodySchema,
+  MergeSettingProposalBodySchema,
+  RefuseSettingProposalBodySchema,
+  DecideSettingProposalResSchema,
+  ListSettingProposalsResSchema,
   DeclareHouseRulesBodySchema,
   DeclareTouristTaxBodySchema,
   DescribeListingBodySchema,
@@ -155,6 +161,36 @@ export const listingRoutes = function (
     '/listings/:id/settings',
     { schema: { tags: ['listings'], body: DeclareSettingsBodySchema, response: ActionResSchema } },
     controller.declareSettings.bind(controller),
+  );
+
+  fastify.post(
+    '/listings/:id/setting-proposals',
+    { schema: { tags: ['listings'], body: ProposeSettingBodySchema, response: ActionResSchema } },
+    controller.proposeSetting.bind(controller),
+  );
+
+  fastify.get(
+    '/admin/setting-proposals',
+    { schema: { tags: ['listings'], response: ListSettingProposalsResSchema } },
+    controller.listSettingProposals.bind(controller),
+  );
+
+  fastify.post(
+    '/admin/setting-proposals/:id/accept',
+    { schema: { tags: ['listings'], body: AcceptSettingProposalBodySchema, response: DecideSettingProposalResSchema } },
+    controller.acceptSettingProposal.bind(controller),
+  );
+
+  fastify.post(
+    '/admin/setting-proposals/:id/merge',
+    { schema: { tags: ['listings'], body: MergeSettingProposalBodySchema, response: DecideSettingProposalResSchema } },
+    controller.mergeSettingProposal.bind(controller),
+  );
+
+  fastify.post(
+    '/admin/setting-proposals/:id/refuse',
+    { schema: { tags: ['listings'], body: RefuseSettingProposalBodySchema, response: DecideSettingProposalResSchema } },
+    controller.refuseSettingProposal.bind(controller),
   );
 
   fastify.put(

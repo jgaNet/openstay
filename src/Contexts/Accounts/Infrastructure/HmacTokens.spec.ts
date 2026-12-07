@@ -1,7 +1,7 @@
 import { HmacTokens } from './HmacTokens';
 
 /**
- * The account's token, and an acting session's (ADR 124): the account's token naming the administrator acting as it and the session,
+ * The account's token, and an acting session's (ADR 125): the account's token naming the administrator acting as it and the session,
  * signed over all four, so that neither the actor nor the session can be changed or dropped without the signature failing.
  */
 const tokens = () => new HmacTokens(async () => 'a-key-only-the-application-holds');

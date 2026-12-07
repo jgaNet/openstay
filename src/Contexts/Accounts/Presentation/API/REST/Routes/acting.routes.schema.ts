@@ -1,5 +1,5 @@
 /**
- * An administrator acting as an account (ADR 124): the shapes only, the values are the domain's to refuse (a reason's length, an
+ * An administrator acting as an account (ADR 125): the shapes only, the values are the domain's to refuse (a reason's length, an
  * account that is not found, an administrator without two-factor authentication).
  */
 const RefusedSchema = {

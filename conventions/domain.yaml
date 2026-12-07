@@ -787,6 +787,15 @@ relationships:
       as AdministratorDecided (account-suspended, account-reinstated), in its own words; Backoffice writes one audit entry for it, once
       (ADR 70). Carried by the integration event AdministratorDecided (SharedKernel), read by Backoffice through an anti-corruption handler.
   - upstream: Listings
+    downstream: Notifications
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      A host who proposed a setting the list lacks must hear what an administrator decided on it — accepted, merged into a setting
+      of the list, or refused with a reason — through a service that may fail. Listings says it once per listing that proposed it,
+      in its public words; Notifications owes the host the notice and delivers it (ADR 124). Carried by the integration event
+      SettingProposalDecided (SharedKernel), read by Notifications through an anti-corruption handler.
+  - upstream: Listings
     downstream: Backoffice
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event

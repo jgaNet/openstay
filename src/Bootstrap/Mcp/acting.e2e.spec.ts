@@ -13,7 +13,7 @@ import { operations } from './operations';
 import { OpenStayMcpServer, refusalOf, type McpSession } from './OpenStayMcpServer';
 
 /**
- * An administrator acting as an account through their assistant (ADR 124): the account found by its email, a session started with
+ * An administrator acting as an account through their assistant (ADR 125): the account found by its email, a session started with
  * start_acting_as, and from then on a host's tool, called with the token the administrator signed in with, runs as the account on its
  * listing; stop_acting_as and get_acting_session run as the administrator; once stopped, the same tool is the administrator's again,
  * and refused.
@@ -121,7 +121,7 @@ let administrator: { token: string; id: string } | undefined;
 
 const SCOPES = ['moderation:read', 'moderation:write', 'accommodation:read', 'accommodation:write', 'profile:read'];
 
-describe('acting as an account over MCP (ADR 124)', () => {
+describe('acting as an account over MCP (ADR 125)', () => {
   it('runs the administrator’s calls as the account while the session is open, and as the administrator once stopped', async () => {
     const admin = await account(ADMIN, ['traveller']);
     administrator = admin;

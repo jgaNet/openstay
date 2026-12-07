@@ -6,14 +6,17 @@ import { Settings } from '@Contexts/Listings/Domain/Listing/Settings';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
 import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
 import { callerOf } from '@Contexts/Listings/Application/ListingCallers';
+import { ISettingProposalRepository } from '@Contexts/Listings/Domain/SettingProposal/Ports/ISettingProposalRepository';
+import { settingCatalogueOf } from '@Contexts/Listings/Application/SettingCatalogues';
 
 import { DeclareSettingsCommandEvent } from './DeclareSettingsCommandEvent';
 
-/** Declares the settings of the host's listing, when the host asks and it is not archived. */
+/** Declares the settings of the host's listing, from the list as it stands (ADR 122, ADR 124), when the host asks and it is not archived. */
 export class DeclareSettingsCommandHandler extends CommandHandler<DeclareSettingsCommandEvent> {
   constructor(
     private readonly listings: IListingRepository,
     private readonly collaborators: ICollaborators,
+    private readonly proposals: ISettingProposalRepository,
   ) {
     super();
   }
@@ -22,7 +25,7 @@ export class DeclareSettingsCommandHandler extends CommandHandler<DeclareSetting
     const by = requireSignedIn(context, 'Listings');
     if (by.isFailure()) return by;
 
-    const settings = Settings.create(payload.settings);
+    const settings = Settings.create(payload.settings, await settingCatalogueOf(this.proposals));
     if (settings.isFailure()) return settings;
 
     const listing = await this.listings.findById(payload.listingId);

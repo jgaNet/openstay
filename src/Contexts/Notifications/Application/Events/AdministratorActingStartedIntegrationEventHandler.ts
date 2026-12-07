@@ -5,7 +5,7 @@ import { AdministratorActingStartedIntegrationEvent } from '@SharedKernel/Applic
 import { ActingNoticeOwing } from '@Contexts/Notifications/Domain/ActingNotice/ActingNoticeOwing';
 
 /**
- * The anti-corruption reaction to Accounts' start of an administrator acting on an account (ADR 124): the account is owed the notice
+ * The anti-corruption reaction to Accounts' start of an administrator acting on an account (ADR 125): the account is owed the notice
  * that tells it, under the session's id. Accounts' payload is read here and nowhere else in this context.
  */
 export class AdministratorActingStartedIntegrationEventHandler extends EventHandler<AdministratorActingStartedIntegrationEvent> {

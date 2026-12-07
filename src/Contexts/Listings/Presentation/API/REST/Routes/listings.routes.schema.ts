@@ -166,6 +166,12 @@ const RefusedSchema = {
   properties: { message: { type: 'string' } },
 } as const;
 
+/** A refusal answered at once, under the name of the rule that refused it. */
+const NamedRefusalSchema = {
+  type: 'object',
+  properties: { error: { type: 'string' }, message: { type: 'string' } },
+} as const;
+
 const AcceptedSchema = {
   type: 'object',
   required: ['operationId'],
@@ -297,7 +303,16 @@ const ListingProperties = {
   settings: {
     type: 'array',
     items: { type: 'string' },
-    description: 'Where it is and what kind of place it is, from the closed list of settings (ADR 122)',
+    description: 'Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)',
+  },
+  proposedSettings: {
+    type: 'array',
+    description: 'The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)',
+    items: {
+      type: 'object',
+      required: ['wording', 'family'],
+      properties: { wording: { type: 'string' }, family: { type: 'string' } },
+    },
   },
   houseRules: HouseRulesSchema,
   houseRulesDeclared: { type: 'boolean' },
@@ -602,7 +617,92 @@ export const GetListingResSchema = {
   404: RefusedSchema,
 } as const;
 
-/** The closed list of settings (ADR 122), family by family, labelled in the reader's language. */
+/** The shape only: the wording and the family are the domain's to refuse (ADR 124). */
+export const ProposeSettingBodySchema = {
+  type: 'object',
+  required: ['wording', 'family'],
+  properties: { wording: { type: 'string' }, family: { type: 'string' } },
+} as const;
+
+const ApprovalIdProperty = {
+  type: 'string',
+  description: 'The administrator’s approval of this decision (ADR 117), from a channel that requires one',
+} as const;
+
+/** The shape only: the name, the family and the labels are the domain's to refuse (ADR 124). */
+export const AcceptSettingProposalBodySchema = {
+  type: 'object',
+  required: ['name', 'family', 'labels'],
+  properties: {
+    name: { type: 'string', description: 'The name it is searched by: lower case words joined by hyphens' },
+    family: { type: 'string' },
+    labels: {
+      type: 'object',
+      required: ['fr', 'en'],
+      properties: { fr: { type: 'string' }, en: { type: 'string' } },
+    },
+    approvalId: ApprovalIdProperty,
+  },
+} as const;
+
+export const MergeSettingProposalBodySchema = {
+  type: 'object',
+  required: ['into'],
+  properties: { into: { type: 'string', description: 'A setting of the list' }, approvalId: ApprovalIdProperty },
+} as const;
+
+export const RefuseSettingProposalBodySchema = {
+  type: 'object',
+  required: ['reason'],
+  properties: { reason: { type: 'string' }, approvalId: ApprovalIdProperty },
+} as const;
+
+/** The decided proposal: `{ id, outcome, setting }`; a refusal named by its rule otherwise (ADR 124). */
+export const DecideSettingProposalResSchema = {
+  200: {
+    type: 'object',
+    required: ['id', 'outcome', 'setting'],
+    properties: {
+      id: { type: 'string' },
+      outcome: { type: 'string', enum: ['accepted', 'merged', 'refused'] },
+      setting: { type: ['string', 'null'], description: 'The setting the listings that proposed it now have' },
+    },
+  },
+  401: NamedRefusalSchema,
+  403: NamedRefusalSchema,
+  404: NamedRefusalSchema,
+  422: NamedRefusalSchema,
+} as const;
+
+/** The queue of proposed settings, the oldest first (ADR 124). */
+export const ListSettingProposalsResSchema = {
+  200: {
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['id', 'wording', 'family', 'openedAt', 'listings', 'digest'],
+      properties: {
+        id: { type: 'string' },
+        wording: { type: 'string' },
+        family: { type: 'string' },
+        openedAt: { type: 'string' },
+        listings: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['id', 'title', 'hostId'],
+            properties: { id: { type: 'string' }, title: { type: 'string' }, hostId: { type: 'string' } },
+          },
+        },
+        digest: { type: 'string', description: 'What an approval of a decision on the proposal binds (ADR 117)' },
+      },
+    },
+  },
+  401: RefusedSchema,
+  403: RefusedSchema,
+} as const;
+
+/** The list of settings (ADR 122, ADR 124), family by family, labelled in the reader's language. */
 export const GetListingSettingsResSchema = {
   200: {
     type: 'array',

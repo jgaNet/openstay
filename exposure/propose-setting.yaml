@@ -1,0 +1,20 @@
+operation: ProposeSetting
+context: Listings
+mcp:
+  name: propose_setting
+  description: >-
+    Proposes, for a listing of the host's, a setting OpenStay's list lacks (where it is, its view, what is nearby, the kind of
+    place): its wording in the host's words (1 to 40 characters) and its family (surroundings, view, nearby or place). It shows
+    on the listing at once, under proposedSettings, and no search finds it until an administrator accepts it, merges it into a
+    setting of the list or refuses it; the host is emailed the decision. Propose only what the host asked for, in their words.
+    Refused SettingAlreadyListed (its message names the setting: declare it with declare_settings), SettingRefused (an
+    administrator already refused these words), SettingAlreadyProposed, TooManySettingProposals (three wait at most),
+    InvalidSettingWording, UnknownSettingFamily. Answers the listing afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

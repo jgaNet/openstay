@@ -1,5 +1,4 @@
 import { AMENITIES } from '@SharedKernel/Domain/Amenities';
-import { SETTINGS } from '@SharedKernel/Domain/ListingSettings';
 
 import { ListingView } from '@Contexts/Listings/Domain/Listing/ListingReadModels';
 import { CityTouristTaxRead } from '@Contexts/Listings/Application/Ports/ICityTouristTaxes';
@@ -33,7 +32,9 @@ export function previewOf(
     .map(([key, n]) => `${n} ${P.counts[key][n > 1 ? 1 : 0]}`)
     .join(' · ');
   const amenities = AMENITIES.filter(each => listing.amenities.includes(each)).map(each => texts.amenities[each]);
-  const settings = SETTINGS.filter(each => listing.settings.includes(each)).map(each => texts.settingLabels[each]);
+  const settings = Object.keys(texts.settingLabels)
+    .filter(each => listing.settings.includes(each))
+    .map(each => texts.settingLabels[each]);
   const cover = listing.photos[0]?.url ?? null;
   const rules = listing.houseRules;
 

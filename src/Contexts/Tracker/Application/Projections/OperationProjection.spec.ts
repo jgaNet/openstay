@@ -42,7 +42,7 @@ describe('toOperationRecord', () => {
     expect(record).not.toHaveProperty('context');
   });
 
-  it('keeps the administrator acting as the caller beside the caller (ADR 124), and nothing when none is', () => {
+  it('keeps the administrator acting as the caller beside the caller (ADR 125), and nothing when none is', () => {
     const operation = anOperation('alice');
     const acting: IOperation<DoSomething> = {
       ...operation,

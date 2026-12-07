@@ -98,7 +98,7 @@ export interface ExecutionContextOptions {
     clientId?: string;
     clientName?: string;
 
-    // The administrator acting as the subject, when one took control of the subject's account (ADR 124): the subject is the
+    // The administrator acting as the subject, when one took control of the subject's account (ADR 125): the subject is the
     // account acted for, and the rules decide as for it; this says who really acts, for the record
     actingAdministratorId?: string;
   };
@@ -300,7 +300,7 @@ export class ExecutionContext {
   /**
    * Who is calling: the subject's id and role, both absent for an anonymous request; and the client acting for the subject
    * under a delegation, when there is one (its id, and its name when it gave one), absent when the person calls themselves; and
-   * the administrator acting as the subject (ADR 124), absent unless one took control of the subject's account.
+   * the administrator acting as the subject (ADR 125), absent unless one took control of the subject's account.
    */
   get auth(): {
     subjectId?: string;

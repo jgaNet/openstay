@@ -1,7 +1,7 @@
 import { Exception } from '@Architecture/Domain';
 
 /**
- * An administrator acts as an account only with two-factor authentication on their own account (ADR 124): the guard is
+ * An administrator acts as an account only with two-factor authentication on their own account (ADR 125): the guard is
  * required, not offered.
  */
 export class ActingNeedsTwoFactor extends Exception {
@@ -14,7 +14,7 @@ export class ActingNeedsTwoFactor extends Exception {
   }
 }
 
-/** The reason an administrator gives for acting as an account is 10 to 500 characters once trimmed (ADR 124). */
+/** The reason an administrator gives for acting as an account is 10 to 500 characters once trimmed (ADR 125). */
 export class InvalidActingReason extends Exception {
   constructor(reason: unknown) {
     super({
@@ -26,7 +26,7 @@ export class InvalidActingReason extends Exception {
   }
 }
 
-/** One acting session per administrator at a time: the open one is ended before another is started (ADR 124). */
+/** One acting session per administrator at a time: the open one is ended before another is started (ADR 125). */
 export class AlreadyActing extends Exception {
   constructor() {
     super({
@@ -37,7 +37,7 @@ export class AlreadyActing extends Exception {
   }
 }
 
-/** An administrator never acts as another administrator: the guard is the person, and taking their account is taking it (ADR 124). */
+/** An administrator never acts as another administrator: the guard is the person, and taking their account is taking it (ADR 125). */
 export class CannotActAsAnAdministrator extends Exception {
   constructor() {
     super({
@@ -60,7 +60,7 @@ export class NotYourActingSession extends Exception {
 }
 
 /**
- * The acting session is over: ended by its administrator, or past its hour (ADR 124). A token of the session proves nothing
+ * The acting session is over: ended by its administrator, or past its hour (ADR 125). A token of the session proves nothing
  * from then on, and the session cannot be ended again.
  */
 export class ActingSessionEnded extends Exception {

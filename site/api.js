@@ -58,7 +58,7 @@ window.OpenStay = (() => {
     return { status: response.status, data };
   }
 
-  // An administrator acting as an account (ADR 124): the session's token is the one every page uses, the administrator's own
+  // An administrator acting as an account (ADR 125): the session's token is the one every page uses, the administrator's own
   // kept aside; a banner says so on every page, until when, with a way to stop. Stopping, or the hour passing, gives the
   // administrator's own token back.
   const ACTING = 'openstay.acting';

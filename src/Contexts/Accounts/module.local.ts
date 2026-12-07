@@ -160,7 +160,7 @@ import { PostgresActingSessionQueries } from '@Contexts/Accounts/Infrastructure/
  * `approvalPage` is where the person grants an approval (ADR 100): the front end's page for it, given the approval's id, which the
  * composition root knows from APPROVAL_PAGE_URL; the answer to a request carries it. A grant, and a retry, are announced as the
  * integration event ApprovalGranted, which the context that owns the operation runs it on (ADR 119).
- * An administrator acts as an account for an hour (ADR 124): `authenticate` checks a session's token against the sessions at each
+ * An administrator acts as an account for an hour (ADR 125): `authenticate` checks a session's token against the sessions at each
  * request, at `clock`; the MCP transport asks GetActingSession, as the administrator, at each call.
  */
 export function accountsWiring(

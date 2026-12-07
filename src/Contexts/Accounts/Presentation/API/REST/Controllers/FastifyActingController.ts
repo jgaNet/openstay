@@ -10,7 +10,7 @@ import { GetActingSessionQueryHandler } from '@Contexts/Accounts/Application/Que
 import { FindAccountByEmailQueryHandler } from '@Contexts/Accounts/Application/Queries/FindAccountByEmail/FindAccountByEmailQueryHandler';
 
 /**
- * An administrator acting as an account (ADR 124). Starting and ending are answered at once, as the token the site switches to is
+ * An administrator acting as an account (ADR 125). Starting and ending are answered at once, as the token the site switches to is
  * the answer; the reads answer 401 with no one signed in, 403 for a caller who is no administrator and 404 for nothing found.
  */
 export class FastifyActingController {

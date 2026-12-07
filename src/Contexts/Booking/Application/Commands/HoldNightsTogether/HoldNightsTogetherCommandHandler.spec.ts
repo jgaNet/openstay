@@ -60,6 +60,7 @@ const example = terms('example-room', { hostId: 'demo-host' });
 const all = new Map([...rooms, single, example].map(listing => [listing.id, listing]));
 const listings = {
   findById: async (id: string) => all.get(id) ?? null,
+  settingNames: async () => [],
   findPublished: async () => [],
   arrivalOf: async () => null,
   findByHost: async () => [],

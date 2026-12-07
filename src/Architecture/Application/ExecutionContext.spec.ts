@@ -69,7 +69,7 @@ describe('ExecutionContext.afterCommit', () => {
       clientName: 'Claude',
     });
 
-    // An administrator acting as the account (ADR 124): the subject is the account, the administrator is named beside it.
+    // An administrator acting as the account (ADR 125): the subject is the account, the administrator is named beside it.
     const acting = new ExecutionContext({
       traceId: 'trace',
       eventBus,

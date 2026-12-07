@@ -1,5 +1,4 @@
 import { AmenityName } from '@SharedKernel/Domain/Amenities';
-import { SettingName } from '@SharedKernel/Domain/ListingSettings';
 
 import { SETTING_LABELS } from '@Contexts/Listings/Application/SettingLabels';
 
@@ -30,7 +29,8 @@ export interface ChecklistTexts {
   policies: Record<'flexible' | 'moderate' | 'strict', string>;
   amenities: Record<AmenityName, string>;
   /** How each setting reads (ADR 122). */
-  settingLabels: Record<SettingName, string>;
+  /** Each setting of the list, by name, in the order of the list (ADR 122, ADR 124). */
+  settingLabels: Record<string, string>;
   blockers: Record<string, string>;
   reasons: { policy: string; cityTax: string };
   /** The lines of the preview shown to the host before the approval to publish; `{name}` is filled in. */

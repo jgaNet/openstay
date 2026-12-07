@@ -1,3 +1,4 @@
+import { SETTINGS } from '@SharedKernel/Domain/ListingSettings';
 import { ExecutionContext } from '@Architecture/Application';
 
 import { IListingCalendars } from '@Contexts/Booking/Application/Ports/IListingCalendars';
@@ -86,6 +87,9 @@ function listing(id: string, overrides: Partial<ListingTerms> = {}): ListingTerm
 class FakeListingTerms implements IListingTerms {
   asked: { place: SearchPlace; guests: number; filters: SearchFilters }[] = [];
   constructor(private readonly answer: ListingTerms[]) {}
+  async settingNames(): Promise<string[]> {
+    return [...SETTINGS, 'lake-house'];
+  }
   async findPublished(place: SearchPlace, guests: number, filters: SearchFilters): Promise<ListingTerms[]> {
     this.asked.push({ place, guests, filters });
     return this.answer;

@@ -3,7 +3,7 @@ import { IResult } from '@Architecture/Domain';
 import { ActingSession } from '@Contexts/Accounts/Domain/ActingSession/ActingSession';
 
 /**
- * The acting sessions as aggregates: loaded and saved whole (ADR 124). It answers the one fact the rule of one session at a time
+ * The acting sessions as aggregates: loaded and saved whole (ADR 125). It answers the one fact the rule of one session at a time
  * needs from the collection: the administrator's session open at a time, if any.
  */
 export interface IActingSessions {

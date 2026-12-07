@@ -11,7 +11,7 @@ import { ActingSessionView } from '@Contexts/Accounts/Domain/ActingSession/Actin
 import { GetActingSessionQueryHandler } from './GetActingSessionQueryHandler';
 
 /**
- * The administrator's reads about acting (ADR 124): their open session, read with their own token or with the session's, and an
+ * The administrator's reads about acting (ADR 125): their open session, read with their own token or with the session's, and an
  * account found by its email; refused to anyone who is not an administrator, not found when there is nothing.
  */
 const NOW = new Date('2026-12-07T10:30:00.000Z');

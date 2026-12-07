@@ -5,7 +5,7 @@ import { ExecutionContext } from '@Architecture/Application';
 export interface AuthInfo {
   subjectId: string;
   role: Role;
-  /** The administrator acting as the subject, when the token is an acting session's (ADR 124); absent otherwise. */
+  /** The administrator acting as the subject, when the token is an acting session's (ADR 125); absent otherwise. */
   actingAdministratorId?: string;
 }
 
@@ -21,7 +21,7 @@ export interface AwaitCommandOptions {
   status?: number;
   /**
    * The body of a success, from the operation's result: the result itself by default. It may be awaited: what the transport issues
-   * from the result and never keeps in the operation (an acting session's token, ADR 124) is made here.
+   * from the result and never keeps in the operation (an acting session's token, ADR 125) is made here.
    */
   present?: (result: unknown) => unknown;
   /** How long to wait for the outcome before answering `202 { operationId }` (DEFAULT_OUTCOME_TIMEOUT_MS). */

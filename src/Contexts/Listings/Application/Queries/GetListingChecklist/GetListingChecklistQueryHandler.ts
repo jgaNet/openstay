@@ -3,7 +3,6 @@ import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { Clock, dayOf } from '@SharedKernel/Application/Clock';
 import { AMENITIES } from '@SharedKernel/Domain/Amenities';
-import { SETTINGS } from '@SharedKernel/Domain/ListingSettings';
 
 import { acceptedTerms } from '@Contexts/Listings/Domain/Listing/AcceptedTerms';
 import { CityRegistrationRule } from '@Contexts/Listings/Domain/Listing/CityRegistrationRule';
@@ -21,6 +20,9 @@ import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborat
 import { IHosts } from '@Contexts/Listings/Application/Ports/IHosts';
 import { ITermsAcceptances } from '@Contexts/Listings/Application/Ports/ITermsAcceptances';
 import { ListingPages, listingPages } from '@Contexts/Listings/Application/ListingPages';
+import { ISettingProposalRepository } from '@Contexts/Listings/Domain/SettingProposal/Ports/ISettingProposalRepository';
+import { listedSettings } from '@Contexts/Listings/Application/SettingCatalogues';
+import { settingLanguageOf } from '@Contexts/Listings/Application/SettingLabels';
 
 import { ChecklistTexts, textsFor } from './ChecklistTexts';
 import { ListingPreviewView, previewOf } from './ListingPreview';
@@ -140,6 +142,7 @@ export class GetListingChecklistQueryHandler extends QueryHandler<
     private readonly clock: Clock,
     /** The front end's address, the pages the links name are under. */
     private readonly site: string,
+    private readonly proposals: ISettingProposalRepository,
   ) {
     super(queries);
   }
@@ -153,7 +156,15 @@ export class GetListingChecklistQueryHandler extends QueryHandler<
 
     const first = acceptLanguage?.split(',')[0]?.split(';')[0]?.trim();
     const asked = first && first !== '*' ? first : null;
-    const { language, texts } = textsFor(asked ?? (await this.hosts.languageOf(by.data.value)));
+    const { language, texts: written } = textsFor(asked ?? (await this.hosts.languageOf(by.data.value)));
+    // The settings are offered as the list stands, the accepted ones after the shared ones (ADR 124).
+    const labelled = settingLanguageOf(language);
+    const texts: ChecklistTexts = {
+      ...written,
+      settingLabels: Object.fromEntries(
+        (await listedSettings(this.proposals)).map(each => [each.name, each.labels[labelled]]),
+      ),
+    };
     const site = this.site.replace(/\/+$/, '');
     if (!listingId) return Result.ok(beforeTheDraft(language, texts, site));
 
@@ -181,7 +192,8 @@ export class GetListingChecklistQueryHandler extends QueryHandler<
 
 const linksOf = listingPages;
 
-const settingOptions = (texts: ChecklistTexts) => SETTINGS.map(value => ({ value, label: texts.settingLabels[value] }));
+const settingOptions = (texts: ChecklistTexts) =>
+  Object.entries(texts.settingLabels).map(([value, label]) => ({ value, label }));
 
 const amenityOptions = (texts: ChecklistTexts) => AMENITIES.map(value => ({ value, label: texts.amenities[value] }));
 

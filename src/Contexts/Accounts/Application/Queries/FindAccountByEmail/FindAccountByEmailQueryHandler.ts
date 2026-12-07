@@ -6,7 +6,7 @@ import { IAccountQueries } from '@Contexts/Accounts/Domain/Account/Ports/IAccoun
 import { AccountFoundByEmailView } from '@Contexts/Accounts/Domain/Account/AccountReadModels';
 
 /**
- * An administrator finds an account by its email, to act as it (ADR 124): its id, roles, whether two-factor authentication is on
+ * An administrator finds an account by its email, to act as it (ADR 125): its id, roles, whether two-factor authentication is on
  * and whether it is suspended. An email nobody has, or one that is not an email, is not found; anyone who is not an administrator
  * is refused (NotAllowed). The caller is the subject: an administrator acting as an account is that account here.
  */

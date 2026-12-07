@@ -14,7 +14,7 @@ export interface OperationRecord {
   /** The account that asked, when the request was authenticated. */
   subjectId?: string;
   /**
-   * The administrator who really asked, acting as that account (ADR 124), when one was: kept for the record beside the caller, and
+   * The administrator who really asked, acting as that account (ADR 125), when one was: kept for the record beside the caller, and
    * never answered to the account, which an administrator of OpenStay acts on, not a person it is told the name of.
    */
   actingAdministratorId?: string;

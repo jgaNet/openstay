@@ -1,5 +1,4 @@
 import { AmenityName } from '@SharedKernel/Domain/Amenities';
-import { SettingName } from '@SharedKernel/Domain/ListingSettings';
 
 import {
   ListingTranslationView,
@@ -20,7 +19,7 @@ export interface ListingFilters {
   maxNightlyPrice: number | null;
   amenities: AmenityName[];
   /** The settings a listing must have every one of (ADR 122); none filters nothing. */
-  settings: SettingName[];
+  settings: string[];
   petsAllowed: boolean;
 }
 
@@ -89,4 +88,6 @@ export interface IListingQueries {
   findPendingVerificationRequests(): Promise<VerificationRequestView[]>;
   /** The bytes of a document the listing holds, with their type; null when the listing or the document is not there, or was discarded (feature 106). */
   findVerificationDocumentFile(listingId: string, documentId: string): Promise<VerificationDocumentFileView | null>;
+  /** The names of the list of settings as it stands (ADR 124): the shared list, then the ones administrators accepted. */
+  settingNames(): Promise<string[]>;
 }

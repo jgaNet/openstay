@@ -48,7 +48,7 @@ import { answerOfExecuted } from './approvalOperations';
  *
  * Who the session's caller is comes from outside (`session.auth`): nobody over STDIO in phase 1; the bearer of a
  * delegated token over the remote transport in phase 2, built by the same function Fastify's authentication uses.
- * While an administrator acts as an account (ADR 124), their calls run as the account: the transport asks Accounts for the
+ * While an administrator acts as an account (ADR 125), their calls run as the account: the transport asks Accounts for the
  * caller's open session at each call, and builds the context with the account as its subject and the administrator beside it;
  * a call about the session itself (stopping it, reading it) runs as the administrator.
  * Every call is logged for the audit: tool, trace, caller, outcome, duration; never its arguments, which may carry
@@ -56,7 +56,7 @@ import { answerOfExecuted } from './approvalOperations';
  */
 export interface McpSession {
   /**
-   * The caller; with the administrator acting as them when the session's token is an acting session's (ADR 124). A session opened
+   * The caller; with the administrator acting as them when the session's token is an acting session's (ADR 125). A session opened
    * by an administrator with their own token acts as the account their open session names, looked up at each call.
    */
   auth?: { subjectId?: string; role?: string; actingAdministratorId?: string };
@@ -333,7 +333,7 @@ export class OpenStayMcpServer {
       audit('refused', { error: delegation.error });
       return refused(delegation);
     }
-    // An administrator's open acting session (ADR 124): the call runs as the account, the administrator named beside it.
+    // An administrator's open acting session (ADR 125): the call runs as the account, the administrator named beside it.
     const actingAs = tool.operation.asAdministrator ? undefined : await this.actingAs(caller);
     const context = actingAs
       ? this.#application.executionContext(traceId, {
@@ -439,7 +439,7 @@ export class OpenStayMcpServer {
   }
 
   /**
-   * The account the caller acts as, when they are an administrator with a session open now (ADR 124), asked of Accounts at each
+   * The account the caller acts as, when they are an administrator with a session open now (ADR 125), asked of Accounts at each
    * call, as the caller: nothing for an anonymous session, for one whose token is a session's already (it is the account's), and
    * for anyone Accounts does not answer a session for.
    */
@@ -571,7 +571,7 @@ export function toolOf(exposure: Exposure, operation: Pick<Operation, 'input' | 
   };
 }
 
-/** The audit line of a call an administrator makes as the account they act as (ADR 124): the account named beside the caller. */
+/** The audit line of a call an administrator makes as the account they act as (ADR 125): the account named beside the caller. */
 function withActing(
   audit: (outcome: string, meta?: Record<string, unknown>) => void,
   accountId: string,

@@ -8,7 +8,7 @@ import { ActingClaims, ITokens, TokenClaims } from '@Contexts/Accounts/Applicati
  * expire. Whether it still stands is read from the account: a suspension or a reinstatement moves the epoch on, and the
  * account refuses every token at an epoch it has left (request 66, ADR 68).
  *
- * A token of an acting session (ADR 124) is `<account id>.<session epoch>.<administrator id>.<session id>.<HMAC of the four>`: the
+ * A token of an acting session (ADR 125) is `<account id>.<session epoch>.<administrator id>.<session id>.<HMAC of the four>`: the
  * account's token, naming its actor and the session beside it. The ids hold no dot, so the number of parts says which it is.
  *
  * The key is read from `key` on first use and kept: the database keeps it, so it is made once and the same ever after.

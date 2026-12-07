@@ -9,7 +9,7 @@ import { IRecipientLanguages } from '@Contexts/Notifications/Domain/Notice/Ports
 export type AdministratorActingStart = WithoutLanguage<AdministratorActingNoticeBody> & { id: string };
 
 /**
- * The rule of the acting notice (ADR 124): each start of an administrator acting on an account owes the account one notice, sent
+ * The rule of the acting notice (ADR 125): each start of an administrator acting on an account owes the account one notice, sent
  * at once whatever its preferences say, because it is the account's protection (request 75 does not reach it). The notice takes
  * the session's id, so a redelivered start, after a crash, finds its notice already made and owes nothing new: one email per start.
  *

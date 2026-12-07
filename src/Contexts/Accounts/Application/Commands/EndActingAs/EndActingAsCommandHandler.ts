@@ -10,7 +10,7 @@ import { IAccountQueries } from '@Contexts/Accounts/Domain/Account/Ports/IAccoun
 import { EndActingAsCommandEvent } from './EndActingAsCommandEvent';
 
 /**
- * An administrator ends their acting session (ADR 124), with their own token or with the session's. Only an administrator reaches
+ * An administrator ends their acting session (ADR 125), with their own token or with the session's. Only an administrator reaches
  * it (NotAllowed otherwise); the session refuses anyone but the administrator who started it, and one that is over already.
  * Answers the session and when it ended; its token proves nothing from then on.
  */

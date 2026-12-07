@@ -1,4 +1,4 @@
-# An administrator takes control of an account, as the owner decided on 7 December 2026 (ADR 124): acting as it, with nothing
+# An administrator takes control of an account, as the owner decided on 7 December 2026 (ADR 125): acting as it, with nothing
 # forbidden, the account told by email each time, under three guards, the administrator's two-factor authentication, a reason
 # and an hour.
 schemaVersion: 1

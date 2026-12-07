@@ -18,7 +18,7 @@ export interface IAccountQueries {
   findView(id: string): Promise<AccountView | null>;
   /** The account with this email, or null when none has it: how a member is brought in by its email. */
   findViewByEmail(email: Email): Promise<AccountView | null>;
-  /** The account with this email as an administrator finds it, to act as it (ADR 124); null when none has it, a closed one included. */
+  /** The account with this email as an administrator finds it, to act as it (ADR 125); null when none has it, a closed one included. */
   findAccountByEmail(email: Email): Promise<AccountFoundByEmailView | null>;
   /** The account as an administrator reads it, closed ones included (request 66). */
   findAdministeredView(id: string): Promise<AdministeredAccountView | null>;

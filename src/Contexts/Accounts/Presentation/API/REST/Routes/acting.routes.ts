@@ -14,7 +14,7 @@ import {
   StartActingAsResSchema,
 } from '@Contexts/Accounts/Presentation/API/REST/Routes/acting.routes.schema';
 
-/** An administrator acting as an account (ADR 124), mounted from the root with full paths, as the other account routes are. */
+/** An administrator acting as an account (ADR 125), mounted from the root with full paths, as the other account routes are. */
 export const actingRoutes = function (
   fastify: FastifyInstance,
   { accountsModule, tokens }: { accountsModule: Module; tokens: ITokens },

@@ -2,7 +2,7 @@ import { IResult, Result, ValueObject } from '@Architecture/Domain';
 
 import { InvalidActingReason } from './ActingSessionExceptions';
 
-/** Why an administrator acts as an account, as they gave it: 10 to 500 characters once trimmed (ADR 124). */
+/** Why an administrator acts as an account, as they gave it: 10 to 500 characters once trimmed (ADR 125). */
 export class ActingReason extends ValueObject<string> {
   static readonly MIN_LENGTH = 10;
   static readonly MAX_LENGTH = 500;

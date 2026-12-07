@@ -5,7 +5,7 @@ import { ActingSession, ActingSessionSnapshot } from '@Contexts/Accounts/Domain/
 import { IActingSessions } from '@Contexts/Accounts/Application/Ports/IActingSessions';
 
 /**
- * One row per acting session (ADR 124), ended ones kept with the time they were ended, which is what the transport reads a
+ * One row per acting session (ADR 125), ended ones kept with the time they were ended, which is what the transport reads a
  * session's token against at each request. The times are ISO instants in UTC, so that they compare as text; `seq` is the order
  * the sessions were started in.
  */

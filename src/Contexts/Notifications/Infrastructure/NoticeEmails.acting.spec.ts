@@ -11,7 +11,7 @@ const notice = (lang: string) => ({
   lang,
 });
 
-describe('An administrator of OpenStay acting on an account, as an email (ADR 124)', () => {
+describe('An administrator of OpenStay acting on an account, as an email (ADR 125)', () => {
   it('tells the account in French that OpenStay acts on it, from when until when, why, and where to write if unexpected', () => {
     const email = noticeEmail(notice('fr'), site);
 

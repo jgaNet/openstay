@@ -21,7 +21,7 @@ import { StartActingAsCommandEvent } from './StartActingAsCommandEvent';
 import { StartActingAsCommandHandler, StartedActing } from './StartActingAsCommandHandler';
 
 /**
- * An administrator starts acting as an account and ends it (ADR 124): only an administrator reaches either, with their own token or
+ * An administrator starts acting as an account and ends it (ADR 125): only an administrator reaches either, with their own token or
  * with the session's; the account must exist; the session decides the rest from the facts the handler reads — the administrator's
  * own two-factor authentication, whether the account is an administrator's, whether the administrator acts already.
  */

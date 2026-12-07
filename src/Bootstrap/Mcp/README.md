@@ -49,7 +49,7 @@ the same at every start.
   the account revoked is refused by name, `AccessRevoked` (401), on every call, without a cache. The audit line names the
   client beside the caller, and so does the call's `ExecutionContext` (`auth.clientId`, `auth.clientName`, ADR 111): an approval an
   agent asks for records which client asked, and the person reads it.
-- **An administrator acting as an account** (ADR 124, [`actingOperations.ts`](actingOperations.ts)): `find_account_by_email`,
+- **An administrator acting as an account** (ADR 125, [`actingOperations.ts`](actingOperations.ts)): `find_account_by_email`,
   `start_acting_as` and `stop_acting_as` (under `moderation:write`), `get_acting_session` (under `moderation:read`); the handlers
   decide who is an administrator. While the administrator's session is open, the transport runs their calls as the account: it
   asks Accounts for the caller's open session at each call (`GetActingSession`, as the caller) and builds the call's context with

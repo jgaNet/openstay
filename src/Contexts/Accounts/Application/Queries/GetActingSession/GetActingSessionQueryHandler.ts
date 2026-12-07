@@ -9,7 +9,7 @@ import { IActingSessionQueries } from '@Contexts/Accounts/Domain/ActingSession/P
 import { ActingSessionView } from '@Contexts/Accounts/Domain/ActingSession/ActingSessionReadModels';
 
 /**
- * The administrator's open acting session (ADR 124), read with their own token or with the session's: whom they act as, why and
+ * The administrator's open acting session (ADR 125), read with their own token or with the session's: whom they act as, why and
  * until when. None open is not found; anyone who is not an administrator is refused (NotAllowed).
  */
 export class GetActingSessionQueryHandler extends QueryHandler<

@@ -123,7 +123,7 @@ export interface ArrivalInstructionsNoticeBody {
 }
 
 /**
- * An administrator of OpenStay acting on an account, told to that account each time one starts (ADR 124): from `startedAt` until
+ * An administrator of OpenStay acting on an account, told to that account each time one starts (ADR 125): from `startedAt` until
  * `endsAt`, ISO instants an hour apart, for `reason`, as the administrator gave it. The administrator is not named: OpenStay acts.
  * Its id is the acting session's, which Accounts announced: a session owes one notice ever. It cannot be turned off: with the audit
  * log, it is the account's protection.
@@ -134,6 +134,24 @@ export interface AdministratorActingNoticeBody {
   startedAt: string;
   endsAt: string;
   reason: string;
+  lang: string;
+}
+
+/**
+ * What an administrator decided on a setting a host proposed for a listing (ADR 124), told to that host: accepted (the setting joined
+ * the list as `setting`, labelled `labels`), merged into `setting` of the list, or refused with `reason`. Its id is the decision's for
+ * that listing, so a redelivered decision owes nothing new. It cannot be turned off: it answers what the host asked.
+ */
+export interface SettingProposalNoticeBody {
+  kind: 'setting-proposal-decided';
+  hostId: string;
+  listingId: string;
+  title: string;
+  wording: string;
+  outcome: 'accepted' | 'merged' | 'refused';
+  setting: string | null;
+  labels: { fr: string; en: string } | null;
+  reason: string | null;
   lang: string;
 }
 
@@ -151,7 +169,8 @@ export type NoticeBody =
   | StayPaidNoticeBody
   | StayPaymentConfirmedNoticeBody
   | ArrivalInstructionsNoticeBody
-  | AdministratorActingNoticeBody;
+  | AdministratorActingNoticeBody
+  | SettingProposalNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */
 export type WithoutLanguage<T> = T extends unknown ? Omit<T, 'lang'> : never;

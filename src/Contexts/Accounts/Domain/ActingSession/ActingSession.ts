@@ -23,7 +23,7 @@ export interface ActingSessionSnapshot {
 }
 
 /**
- * What the handler found out before a session is started, for the rules to decide on (ADR 124): whether the administrator's own
+ * What the handler found out before a session is started, for the rules to decide on (ADR 125): whether the administrator's own
  * account has two-factor authentication on, whether the account to act as is an administrator's, and whether the administrator
  * has a session open already. Facts of other aggregates and of the collection, given as plain values.
  */
@@ -34,12 +34,12 @@ export interface ActingGuards {
 }
 
 /**
- * An administrator acting as an account (ADR 124): for an hour from its start, for a reason, and the administrator's only open
+ * An administrator acting as an account (ADR 125): for an hour from its start, for a reason, and the administrator's only open
  * session. While it is open, a token of the session is the account's, and names the administrator; ended by its administrator, or
  * past its hour, it is closed for good, and its token proves nothing.
  */
 export class ActingSession extends AggregateRoot {
-  /** How long a session lasts once started: an hour (ADR 124). */
+  /** How long a session lasts once started: an hour (ADR 125). */
   static readonly DURATION_MS = 60 * 60 * 1000;
 
   readonly #administratorId: Id;

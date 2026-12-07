@@ -8,7 +8,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 import { GetOperationQueryHandler } from '@Contexts/Tracker/Application/Queries/GetOperation/GetOperationQueryHandler';
 
 /**
- * An administrator acts as an account (ADR 124), over HTTP: finds it by its email, starts a session of an hour under its guards
+ * An administrator acts as an account (ADR 125), over HTTP: finds it by its email, starts a session of an hour under its guards
  * (two-factor authentication, a reason, never another administrator, one at a time), and gets a token that is the account's on
  * every route — another context's included — naming the administrator in the execution context and in the operation's record;
  * ending the session, or its hour passing (the server restarted on the same database a day later), refuses the token with 401

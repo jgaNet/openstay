@@ -24,7 +24,7 @@ export interface StartedActing {
 }
 
 /**
- * An administrator starts acting as an account (ADR 124). Only an administrator, whom Accounts decides from ADMIN_EMAILS (or a
+ * An administrator starts acting as an account (ADR 125). Only an administrator, whom Accounts decides from ADMIN_EMAILS (or a
  * context in the administrators' role), may: the guard refuses anyone else at once (NotAllowed). An account that does not exist, or is
  * closed, is not found. The session decides the rest from what is read here: the administrator's own two-factor authentication,
  * the reason, whether the account is an administrator's, and whether the administrator acts already.

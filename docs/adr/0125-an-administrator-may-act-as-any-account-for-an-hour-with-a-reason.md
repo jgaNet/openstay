@@ -1,4 +1,4 @@
-# 124. An administrator may act as any account, for an hour, with a reason: the account is told, every act is recorded as the administrator's
+# 125. An administrator may act as any account, for an hour, with a reason: the account is told, every act is recorded as the administrator's
 
 ## Context
 

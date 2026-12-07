@@ -36,7 +36,7 @@ export interface AdministeredAccountView {
 }
 
 /**
- * An account as an administrator finds it by its email, to act as it (ADR 124): its id is what a session is opened on, and whether
+ * An account as an administrator finds it by its email, to act as it (ADR 125): its id is what a session is opened on, and whether
  * two-factor authentication is on and whether it is suspended are said beside its roles.
  */
 export interface AccountFoundByEmailView {

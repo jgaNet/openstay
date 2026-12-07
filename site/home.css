@@ -1025,7 +1025,7 @@ footer a {
   }
 }
 
-/* An administrator acting as an account (ADR 124): on every page, above everything. */
+/* An administrator acting as an account (ADR 125): on every page, above everything. */
 .acting-bar {
   position: sticky;
   top: 0;

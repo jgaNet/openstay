@@ -6,7 +6,7 @@ import { OperationRecord } from '@Contexts/Tracker/Application/ReadModel/Operati
 
 /**
  * The operations a client may follow after its 202, kept in the database so they outlive the process; with the administrator
- * acting as the caller, when one was (ADR 124).
+ * acting as the caller, when one was (ADR 125).
  */
 export const OPERATION_RECORDS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS tracker_operations (
