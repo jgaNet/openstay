@@ -26,3 +26,11 @@ export class EstablishmentLocatedEvent extends DomainEvent<{
   by: string;
   at: string;
 }> {}
+
+/** An establishment's description was written in a language (the hotel-translations storm); in its own language, its own text. */
+export class EstablishmentTranslatedEvent extends DomainEvent<{
+  establishmentId: string;
+  language: string;
+  by: string;
+  at: string;
+}> {}

@@ -1,0 +1,19 @@
+operation: TranslateRoomType
+context: Hotels
+mcp:
+  name: translate_room_type
+  description: >-
+    Writes the name and the description of one of the organisation's room types in a language (language, a tag such as
+    fr, en or en-GB). In the type's own language, they become its own name and description; in another, that language's
+    text is replaced, or written if it had none. Every room of the type is written the same way, and a room added later
+    takes it too. A traveller whose language matches reads the type, the hotel's page and the search in it. The owner or
+    a manager of the organisation may; it answers the type's id. Refused by name: InvalidRoomTypeLanguage,
+    InvalidRoomTypeName, InvalidRoomTypeDescription, NotAnEstablishmentManager.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: true

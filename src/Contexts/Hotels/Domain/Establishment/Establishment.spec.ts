@@ -8,9 +8,16 @@ import {
   EstablishmentLocatedEvent,
   EstablishmentOpenedEvent,
   EstablishmentPublishedEvent,
+  EstablishmentTranslatedEvent,
 } from './EstablishmentEvents';
 import { EstablishmentLocation } from './EstablishmentLocation';
-import { EstablishmentDetails, checkDetails, checkPlace } from './EstablishmentRules';
+import {
+  EstablishmentDetails,
+  checkDetails,
+  checkEstablishmentLanguage,
+  checkEstablishmentTranslationLanguage,
+  checkPlace,
+} from './EstablishmentRules';
 
 const AT = new Date('2026-11-30T10:00:00.000Z');
 const ORGANISATION: OrganisationStanding = { id: 'org-1', ownerId: 'owner-1', traderDeclared: true };
@@ -218,5 +225,59 @@ describe('Establishment on the map (the establishment-location storm)', () => {
     expect(() =>
       Establishment.fromSnapshot({ ...establishment.toSnapshot(), location: { latitude: 120, longitude: 0 } }),
     ).toThrow();
+  });
+});
+
+describe('Establishment in other languages (the hotel-translations storm)', () => {
+  const french = () => {
+    const result = Establishment.open({
+      organisation: ORGANISATION,
+      by: as('owner'),
+      details: DETAILS,
+      place: PLACE,
+      countries: COUNTRIES,
+      language: 'fr',
+      at: AT,
+    });
+    const establishment = result.data as Establishment;
+    establishment.pullDomainEvents();
+    return establishment;
+  };
+
+  it('keeps the language it was opened in, none when none was given', () => {
+    expect(french().language).toBe('fr');
+    expect(opened().language).toBeNull();
+    expect(checkEstablishmentLanguage(undefined).data).toBeNull();
+    expect(checkEstablishmentLanguage('PT-br').data).toBe('pt-BR');
+    expect(typeOf(checkEstablishmentLanguage('portugais').error)).toBe('InvalidEstablishmentLanguage');
+    expect(typeOf(checkEstablishmentTranslationLanguage(null).error)).toBe('InvalidEstablishmentLanguage');
+  });
+
+  it('is written in another language by the owner or a manager; in its own, it is its description; the same text records nothing', () => {
+    const establishment = french();
+    expect(typeOf(establishment.translate(as('viewer'), { language: 'en', description: 'x' }, AT).error)).toBe(
+      'NotAnEstablishmentManager',
+    );
+    expect(establishment.translate(as('manager'), { language: 'en', description: 'On the quay' }, AT).isSuccess()).toBe(
+      true,
+    );
+    expect(establishment.pullDomainEvents()).toEqual([
+      EstablishmentTranslatedEvent.set({
+        establishmentId: establishment._id.value,
+        language: 'en',
+        by: 'account-1',
+        at: AT.toISOString(),
+      }),
+    ]);
+    establishment.translate(as('owner'), { language: 'en', description: 'On the quay' }, AT);
+    expect(establishment.pullDomainEvents()).toEqual([]);
+    establishment.translate(as('owner'), { language: 'fr', description: 'Sur le quai' }, AT);
+    const snapshot = establishment.toSnapshot();
+    expect(snapshot).toMatchObject({
+      description: 'Sur le quai',
+      language: 'fr',
+      translations: [{ language: 'en', description: 'On the quay' }],
+    });
+    expect(Establishment.fromSnapshot(snapshot).toSnapshot()).toEqual(snapshot);
   });
 });

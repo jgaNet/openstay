@@ -25,6 +25,8 @@ export type EstablishmentRow = {
   published_at: string | null;
   latitude: number | null;
   longitude: number | null;
+  language: string | null;
+  translations_json: string | null;
   version: number;
 };
 
@@ -50,6 +52,8 @@ export function establishmentSnapshotOf(row: EstablishmentRow): EstablishmentSna
     publishedAt: row.published_at,
     location:
       row.latitude === null || row.longitude === null ? null : { latitude: row.latitude, longitude: row.longitude },
+    language: row.language ?? null,
+    translations: JSON.parse(row.translations_json ?? '[]'),
   };
 }
 
@@ -72,8 +76,8 @@ export class PostgresEstablishments implements IEstablishmentRepository {
       s.version === 0
         ? await this.database.run(
             `INSERT INTO establishments (id, organisation_id, host_id, name, description, address, reception_from, reception_to,
-               city, country, currency, status, opened_at, published_at, latitude, longitude, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+               city, country, currency, status, opened_at, published_at, latitude, longitude, language, translations_json, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
             s.id,
             s.organisationId,
             s.hostId,
@@ -88,10 +92,12 @@ export class PostgresEstablishments implements IEstablishmentRepository {
             s.openedAt,
             s.publishedAt,
             ...point,
+            s.language,
+            JSON.stringify(s.translations),
           )
         : await this.database.run(
             `UPDATE establishments SET name = ?, description = ?, address = ?, reception_from = ?, reception_to = ?, status = ?,
-               published_at = ?, latitude = ?, longitude = ?, version = ? WHERE id = ? AND version = ?`,
+               published_at = ?, latitude = ?, longitude = ?, translations_json = ?, version = ? WHERE id = ? AND version = ?`,
             s.name,
             s.description,
             s.address,
@@ -99,6 +105,7 @@ export class PostgresEstablishments implements IEstablishmentRepository {
             s.status,
             s.publishedAt,
             ...point,
+            JSON.stringify(s.translations),
             s.version + 1,
             s.id,
             s.version,

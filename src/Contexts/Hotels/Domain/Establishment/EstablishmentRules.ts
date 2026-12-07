@@ -1,5 +1,6 @@
 import { IResult, Result } from '@Architecture/Domain';
 import { Currency } from '@SharedKernel/Domain';
+import { normaliseLanguageTag } from '@SharedKernel/Domain/LanguageTag';
 
 import { ReceptionHours } from './DTOs';
 import {
@@ -7,6 +8,7 @@ import {
   InvalidEstablishmentCity,
   InvalidEstablishmentCountry,
   InvalidEstablishmentDescription,
+  InvalidEstablishmentLanguage,
   InvalidEstablishmentName,
   InvalidReceptionHours,
 } from './EstablishmentExceptions';
@@ -40,16 +42,13 @@ export function checkDetails(raw: {
 }): IResult<EstablishmentDetails> {
   const name = trimmedWithin(raw.name, 100);
   if (name === null) return Result.fail(new InvalidEstablishmentName(raw.name));
-  if (typeof raw.description !== 'string' || [...raw.description].length > 5000) {
-    return Result.fail(
-      new InvalidEstablishmentDescription(typeof raw.description === 'string' ? raw.description.length : 0),
-    );
-  }
+  const description = checkEstablishmentDescription(raw.description);
+  if (description.isFailure()) return Result.fail(description.error);
   const address = trimmedWithin(raw.address, 500);
   if (address === null) return Result.fail(new InvalidEstablishmentAddress(raw.address));
   const hours = checkReceptionHours(raw.receptionHours);
   if (hours.isFailure()) return Result.fail(hours.error);
-  return Result.ok({ name, description: raw.description, address, receptionHours: hours.data });
+  return Result.ok({ name, description: description.data, address, receptionHours: hours.data });
 }
 
 /** The city (trimmed), the country (two capitals) and the currency (one OpenStay prices in). */
@@ -74,4 +73,27 @@ function checkReceptionHours(raw: unknown): IResult<ReceptionHours | null> {
     return Result.fail(new InvalidReceptionHours(raw));
   }
   return Result.ok({ from, to });
+}
+
+/** An establishment's description, 0 to 5,000 characters, in its language or in a translation. */
+export function checkEstablishmentDescription(raw: unknown): IResult<string> {
+  if (typeof raw !== 'string' || [...raw].length > 5000) {
+    return Result.fail(new InvalidEstablishmentDescription(typeof raw === 'string' ? raw.length : 0));
+  }
+  return Result.ok(raw);
+}
+
+/**
+ * The language an establishment's description is written in (ADR 126): a tag (`fr`, `en-GB`), kept with the language in lower case
+ * and the region in capitals. Left out, null: its description has no known language.
+ */
+export function checkEstablishmentLanguage(raw: unknown): IResult<string | null> {
+  if (raw === undefined || raw === null) return Result.ok(null);
+  return checkEstablishmentTranslationLanguage(raw);
+}
+
+/** The language of a translation of an establishment's description, which is always given: a tag. */
+export function checkEstablishmentTranslationLanguage(raw: unknown): IResult<string> {
+  const tag = normaliseLanguageTag(typeof raw === 'string' ? raw.trim() : raw);
+  return tag === null ? Result.fail(new InvalidEstablishmentLanguage(raw)) : Result.ok(tag);
 }

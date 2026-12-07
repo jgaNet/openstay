@@ -95,6 +95,8 @@ export class PostgresEstablishmentQueries implements IEstablishmentQueries {
         currency: s.currency,
         location: s.location,
         status: s.status,
+        language: s.language,
+        translations: s.translations,
         roomTypes: types
           .filter(type => type.establishment_id === row.id)
           .map(type => ({
@@ -105,6 +107,8 @@ export class PostgresEstablishmentQueries implements IEstablishmentQueries {
             nightlyPrice: type.nightly_price,
             currency: type.currency,
             units: (units.get(type.id) ?? []).length,
+            language: type.language ?? null,
+            translations: JSON.parse(type.translations_json ?? '[]'),
           })),
       };
     });
@@ -131,6 +135,8 @@ export class PostgresEstablishmentQueries implements IEstablishmentQueries {
       nightlyPrice: row.nightly_price,
       currency: row.currency,
       unitIds: units.get(row.id) ?? [],
+      language: row.language ?? null,
+      translations: JSON.parse(row.translations_json ?? '[]'),
     }));
   }
 }

@@ -8,12 +8,19 @@ import {
   RoomTypeAddedEvent,
   RoomTypeDescribedEvent,
   RoomTypePriceSetEvent,
+  RoomTypeTranslatedEvent,
   UnitAttachedEvent,
   UnitDetachedEvent,
   UnitsAddedEvent,
   UnitsBlockedEvent,
 } from './RoomTypeEvents';
-import { checkNightlyPrice, checkRoomType, checkUnitCount } from './RoomTypeRules';
+import {
+  checkNightlyPrice,
+  checkRoomType,
+  checkRoomTypeText,
+  checkTranslationLanguage,
+  checkUnitCount,
+} from './RoomTypeRules';
 
 const AT = new Date('2026-11-30T10:00:00.000Z');
 const ESTABLISHMENT: EstablishmentTerms = {
@@ -95,6 +102,7 @@ describe('RoomType (the hotels storm)', () => {
         title: 'Double room',
         description: 'River view',
         language: null,
+        translations: [],
         capacity: 2,
         nightlyPrice: 9000,
         currency: 'EUR',
@@ -230,5 +238,85 @@ describe('RoomType (the hotels storm)', () => {
     expect(checkNightlyPrice(100).data).toBe(100);
     expect(typeOf(checkUnitCount(51).error)).toBe('InvalidUnitCount');
     expect(checkUnitCount(50).data).toBe(50);
+  });
+});
+
+describe('RoomType in other languages (the hotel-translations storm)', () => {
+  const portuguese = () => {
+    const roomType = RoomType.addType({
+      establishment: ESTABLISHMENT,
+      by: as('owner'),
+      details: DETAILS,
+      nightlyPrice: 9000,
+      language: 'pt',
+      at: AT,
+    }).data as RoomType;
+    roomType.addUnits(as('owner'), 2, null, AT);
+    roomType.pullDomainEvents();
+    return roomType;
+  };
+
+  it('is written in another language by the owner or a manager, naming its units; the same text again records nothing', () => {
+    const roomType = portuguese();
+    expect(
+      typeOf(roomType.translateType(as('viewer'), { language: 'fr', name: 'Double', description: '' }, AT).error),
+    ).toBe('NotAnEstablishmentManager');
+    const french = { language: 'fr', name: 'Chambre double', description: 'Vue sur le fleuve' };
+    expect(roomType.translateType(as('manager'), french, AT).isSuccess()).toBe(true);
+    expect(roomType.translations).toEqual([french]);
+    expect(roomType.pullDomainEvents()).toEqual([
+      RoomTypeTranslatedEvent.set({
+        roomTypeId: roomType._id.value,
+        establishmentId: 'est-1',
+        unitIds: roomType.unitIds,
+        ...french,
+        by: 'acc-1',
+        at: AT.toISOString(),
+      }),
+    ]);
+    roomType.translateType(as('owner'), french, AT);
+    expect(roomType.pullDomainEvents()).toEqual([]);
+    // Written again in that language, its text there is replaced, in its place.
+    roomType.translateType(as('owner'), { language: 'en', name: 'Double room', description: 'River view' }, AT);
+    roomType.translateType(as('owner'), { ...french, name: 'Chambre double, vue' }, AT);
+    expect(roomType.translations.map(each => [each.language, each.name])).toEqual([
+      ['fr', 'Chambre double, vue'],
+      ['en', 'Double room'],
+    ]);
+  });
+
+  it('takes a text in its own language as its own name and description, and announces new units with every translation', () => {
+    const roomType = portuguese();
+    roomType.translateType(as('owner'), { language: 'pt', name: 'Quarto duplo', description: 'Vista rio' }, AT);
+    expect(roomType.toSnapshot()).toMatchObject({
+      name: 'Quarto duplo',
+      description: 'Vista rio',
+      capacity: 2,
+      translations: [],
+    });
+    roomType.translateType(as('owner'), { language: 'en', name: 'Double room', description: 'River view' }, AT);
+    roomType.pullDomainEvents();
+    roomType.addUnits(as('owner'), 1, null, AT);
+    expect(roomType.pullDomainEvents()).toEqual([
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          title: 'Quarto duplo',
+          language: 'pt',
+          translations: [{ language: 'en', name: 'Double room', description: 'River view' }],
+        }),
+      }),
+    ]);
+    // Rebuilt from its snapshot, it keeps them.
+    expect(RoomType.fromSnapshot(roomType.toSnapshot()).translations).toEqual(roomType.translations);
+  });
+
+  it('holds a translation’s language and text to their rules, each refused by name', () => {
+    expect(checkTranslationLanguage(' en-gb ').data).toBe('en-GB');
+    expect(typeOf(checkTranslationLanguage('français').error)).toBe('InvalidRoomTypeLanguage');
+    expect(typeOf(checkTranslationLanguage(undefined).error)).toBe('InvalidRoomTypeLanguage');
+    expect(typeOf(checkRoomTypeText({ name: ' ', description: '' }).error)).toBe('InvalidRoomTypeName');
+    expect(typeOf(checkRoomTypeText({ name: 'A', description: 'x'.repeat(5001) }).error)).toBe(
+      'InvalidRoomTypeDescription',
+    );
   });
 });

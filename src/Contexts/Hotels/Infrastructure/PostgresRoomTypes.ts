@@ -17,6 +17,7 @@ export type RoomTypeRow = {
   description: string;
   capacity: number;
   language: string | null;
+  translations_json: string | null;
   nightly_price: number;
   city: string;
   country: string;
@@ -37,6 +38,7 @@ export function roomTypeSnapshotOf(row: RoomTypeRow, unitIds: string[]): RoomTyp
     description: row.description,
     capacity: row.capacity,
     language: row.language ?? null,
+    translations: JSON.parse(row.translations_json ?? '[]'),
     nightlyPrice: row.nightly_price,
     city: row.city,
     country: row.country,
@@ -98,8 +100,8 @@ export class PostgresRoomTypes implements IRoomTypeRepository {
       s.version === 0
         ? await this.database.run(
             `INSERT INTO room_types (id, establishment_id, organisation_id, host_id, name, description, capacity, nightly_price,
-               city, country, currency, added_at, language, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+               city, country, currency, added_at, language, translations_json, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
             s.id,
             s.establishmentId,
             s.organisationId,
@@ -113,14 +115,16 @@ export class PostgresRoomTypes implements IRoomTypeRepository {
             s.currency,
             s.addedAt,
             s.language,
+            JSON.stringify(s.translations),
           )
         : await this.database.run(
-            `UPDATE room_types SET name = ?, description = ?, capacity = ?, nightly_price = ?, version = ?
+            `UPDATE room_types SET name = ?, description = ?, capacity = ?, nightly_price = ?, translations_json = ?, version = ?
               WHERE id = ? AND version = ?`,
             s.name,
             s.description,
             s.capacity,
             s.nightlyPrice,
+            JSON.stringify(s.translations),
             s.version + 1,
             s.id,
             s.version,

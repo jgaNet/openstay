@@ -30,6 +30,11 @@ export interface UnitsAddedPayload {
    * absent when the type was given none, and Listings then writes the units in the language of the account that added them.
    */
   language?: string | null;
+  /**
+   * The type's name and description in its other languages (ADR 126), each written on every unit as its host would translate it; absent
+   * or empty when the type has none.
+   */
+  translations?: { language: string; name: string; description: string }[];
   capacity: number;
   nightlyPrice: number;
   currency: string;
@@ -133,3 +138,21 @@ export interface RoomTypeDescribedPayload {
 }
 
 export class RoomTypeDescribedIntegrationEvent extends IntegrationEvent<RoomTypeDescribedPayload> {}
+
+/**
+ * A room type was written in a language, as Hotels says it to Listings (the hotel-translations storm, ADR 126): `roomTypeId` is the
+ * type's id, the thing announced, `unitIds` the listings of its units when it was written, `language` a tag (`fr`, `en-GB`), and `name`
+ * and `description` its text there. Listings writes each unit in that language as its host would through TranslateListing: the name is
+ * its title there, the description its text; in the listing's default language they are its own. `at` is when, in ISO 8601. Delivery is
+ * at least once: a unit that already has that text in that language records nothing.
+ */
+export interface RoomTypeTranslatedPayload {
+  roomTypeId: string;
+  unitIds: string[];
+  language: string;
+  name: string;
+  description: string;
+  at: string;
+}
+
+export class RoomTypeTranslatedIntegrationEvent extends IntegrationEvent<RoomTypeTranslatedPayload> {}

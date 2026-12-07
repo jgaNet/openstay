@@ -24,6 +24,8 @@ const establishment = (status: 'draft' | 'published'): EstablishmentView => ({
   location: null,
   status,
   roomTypes: [],
+  language: 'pt',
+  translations: [{ language: 'en', description: 'A blue house' }],
 });
 const roomType = (status: 'draft' | 'published'): RoomTypeView => ({
   id: 'type-1',
@@ -40,6 +42,8 @@ const roomType = (status: 'draft' | 'published'): RoomTypeView => ({
   nightlyPrice: 9000,
   currency: 'EUR',
   unitIds: ['u1'],
+  language: 'pt',
+  translations: [{ language: 'fr', name: 'Chambre double', description: 'Vue sur le fleuve' }],
 });
 
 function handlers(status: 'draft' | 'published', members: Record<string, Permission>) {
@@ -65,6 +69,30 @@ describe('GetEstablishmentQueryHandler and GetRoomTypeQueryHandler (the hotels s
     expect(
       (await roomType.handle({ establishmentId: 'est-1', roomTypeId: 'type-1' }, context())).data?.unitIds,
     ).toEqual(['u1']);
+  });
+
+  it('answers the texts in the language the reader matches best, else in their own, and lists every translation (ADR 126)', async () => {
+    const { establishment, roomType } = handlers('published', {});
+    const english = await establishment.handle(
+      { establishmentId: 'est-1', acceptLanguage: 'en-GB,en;q=0.8' },
+      context(),
+    );
+    expect(english.data).toMatchObject({ language: 'en', description: 'A blue house' });
+    const german = await establishment.handle({ establishmentId: 'est-1', acceptLanguage: 'de' }, context());
+    expect(german.data).toMatchObject({ language: 'pt', description: '' });
+    const french = await roomType.handle(
+      { establishmentId: 'est-1', roomTypeId: 'type-1', acceptLanguage: 'fr-CH' },
+      context(),
+    );
+    expect(french.data).toMatchObject({
+      language: 'fr',
+      name: 'Chambre double',
+      description: 'Vue sur le fleuve',
+      translations: [{ language: 'fr', name: 'Chambre double', description: 'Vue sur le fleuve' }],
+    });
+    expect((await roomType.handle({ establishmentId: 'est-1', roomTypeId: 'type-1' }, context())).data?.name).toBe(
+      'Double',
+    );
   });
 
   it('answers a draft to a member of its organisation only; to anyone else it does not exist', async () => {

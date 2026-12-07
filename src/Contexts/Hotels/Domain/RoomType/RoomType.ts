@@ -3,12 +3,14 @@ import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 import { EstablishmentActor, mayChange } from '@Contexts/Hotels/Domain/Actor';
 import { NotAnEstablishmentManager, NotEnoughFreeUnits } from '@Contexts/Hotels/Domain/HotelsExceptions';
 import { NightState, Nights, freeUnits } from '@Contexts/Hotels/Domain/Nights';
+import { RoomTypeTranslation, withTranslation } from '@Contexts/Hotels/Domain/Translations';
 
 import { RoomTypeSnapshot } from './DTOs';
 import {
   RoomTypeAddedEvent,
   RoomTypeDescribedEvent,
   RoomTypePriceSetEvent,
+  RoomTypeTranslatedEvent,
   UnitAttachedEvent,
   UnitDetachedEvent,
   UnitsAddedEvent,
@@ -70,6 +72,7 @@ export class RoomType extends AggregateRoot {
   #details: RoomTypeDetails;
   #nightlyPrice: number;
   #unitIds: string[];
+  #translations: RoomTypeTranslation[];
 
   private constructor(id: Id, version: number, s: Omit<RoomTypeSnapshot, 'id' | 'version'>) {
     super(id, version);
@@ -84,6 +87,7 @@ export class RoomType extends AggregateRoot {
     this.#details = { name: s.name, description: s.description, capacity: s.capacity };
     this.#nightlyPrice = s.nightlyPrice;
     this.#unitIds = [...s.unitIds];
+    this.#translations = (s.translations ?? []).map(each => ({ ...each }));
   }
 
   /**
@@ -114,6 +118,7 @@ export class RoomType extends AggregateRoot {
       country: establishment.country,
       currency: establishment.currency,
       unitIds: [],
+      translations: [],
       addedAt: at,
     });
     roomType.record(
@@ -152,6 +157,11 @@ export class RoomType extends AggregateRoot {
     return this.#language;
   }
 
+  /** Its name and description in the languages other than its own, in the order they were first written: a copy. */
+  get translations(): RoomTypeTranslation[] {
+    return this.#translations.map(each => ({ ...each }));
+  }
+
   get capacity(): number {
     return this.#details.capacity;
   }
@@ -177,6 +187,38 @@ export class RoomType extends AggregateRoot {
         name: details.name,
         description: details.description,
         capacity: details.capacity,
+        by: by.id.value,
+        at: at.toISOString(),
+      }),
+    );
+    return Result.ok(this._id.value);
+  }
+
+  /**
+   * Its owner or a manager writes the type's name and description in a language (the hotel-translations storm), which every unit takes
+   * (RoomTypeTranslated names the units it has now; a unit added later is drafted with it). In the type's own language they are its own
+   * name and description; in another, that language's text is replaced, or written if it had none. The same text again records nothing.
+   */
+  translateType(by: EstablishmentActor, translation: RoomTypeTranslation, at: Date): IResult<string> {
+    if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
+
+    const { language, name, description } = translation;
+    if (language === this.#language) {
+      if (name === this.#details.name && description === this.#details.description) return Result.ok(this._id.value);
+      this.#details = { ...this.#details, name, description };
+    } else {
+      const had = this.#translations.find(each => each.language === language);
+      if (had && had.name === name && had.description === description) return Result.ok(this._id.value);
+      this.#translations = withTranslation(this.#translations, { language, name, description });
+    }
+    this.record(
+      RoomTypeTranslatedEvent.set({
+        roomTypeId: this._id.value,
+        establishmentId: this.#establishmentId,
+        unitIds: [...this.#unitIds],
+        language,
+        name,
+        description,
         by: by.id.value,
         at: at.toISOString(),
       }),
@@ -226,6 +268,7 @@ export class RoomType extends AggregateRoot {
         title: this.#details.name,
         description: this.#details.description,
         language: this.#language,
+        translations: this.translations,
         capacity: this.#details.capacity,
         nightlyPrice: this.#nightlyPrice,
         currency: this.#currency,
@@ -324,6 +367,7 @@ export class RoomType extends AggregateRoot {
       country: this.#country,
       currency: this.#currency,
       unitIds: [...this.#unitIds],
+      translations: this.translations,
       addedAt: this.#addedAt,
     };
   }

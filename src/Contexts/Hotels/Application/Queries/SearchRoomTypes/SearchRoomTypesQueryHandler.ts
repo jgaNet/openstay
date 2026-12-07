@@ -5,7 +5,7 @@ import { Clock } from '@SharedKernel/Application/Clock';
 import { IUnitListings } from '@Contexts/Hotels/Application/Ports/IUnitListings';
 import { IUnitNights } from '@Contexts/Hotels/Application/Ports/IUnitNights';
 import { IEstablishmentQueries } from '@Contexts/Hotels/Domain/Establishment/Ports/IEstablishmentQueries';
-import { RoomTypeSearchView } from '@Contexts/Hotels/Domain/Establishment/ReadModels';
+import { RoomTypeSearchView, roomTypeIn } from '@Contexts/Hotels/Domain/Establishment/ReadModels';
 import { freeUnits } from '@Contexts/Hotels/Domain/Nights';
 import { roomTypeSearchOf } from '@Contexts/Hotels/Domain/RoomTypeSearch';
 
@@ -19,6 +19,8 @@ export type SearchRoomTypesQuery = {
   from?: unknown;
   to?: unknown;
   guests?: unknown;
+  /** The reader's `Accept-Language`, as it came: each type's name and description are in its best match (ADR 126). */
+  acceptLanguage?: string | null;
 };
 
 /**
@@ -59,6 +61,7 @@ export class SearchRoomTypesQueryHandler extends QueryHandler<
       const cover = type.unitIds
         .map(unitId => listings.find(each => each.id === unitId)?.coverPhotoUrl ?? null)
         .find(url => url !== null);
+      const text = roomTypeIn(type, query.acceptLanguage);
       found.push({
         id: type.id,
         establishmentId: type.establishmentId,
@@ -66,13 +69,14 @@ export class SearchRoomTypesQueryHandler extends QueryHandler<
         city: type.city,
         country: type.country,
         location: type.location,
-        name: type.name,
-        description: type.description,
+        name: text.name,
+        description: text.description,
         capacity: type.capacity,
         nightlyPrice: type.nightlyPrice,
         currency: type.currency,
         freeUnits: free.length,
         coverPhotoUrl: cover ?? null,
+        language: text.language,
       });
     }
     return Result.ok(found);

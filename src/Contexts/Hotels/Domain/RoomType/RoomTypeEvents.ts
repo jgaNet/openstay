@@ -46,6 +46,7 @@ export class UnitsAddedEvent extends DomainEvent<{
   title: string;
   description: string;
   language: string | null;
+  translations: { language: string; name: string; description: string }[];
   capacity: number;
   nightlyPrice: number;
   currency: string;
@@ -76,6 +77,21 @@ export class UnitsBlockedEvent extends DomainEvent<{
   unitIds: string[];
   from: string;
   to: string;
+  by: string;
+  at: string;
+}> {}
+
+/**
+ * A room type was written in a language (the hotel-translations storm): its name and description there, and the units it has now, each
+ * a listing written the same way. In the type's own language, they are its own text. The same text again records nothing.
+ */
+export class RoomTypeTranslatedEvent extends DomainEvent<{
+  roomTypeId: string;
+  establishmentId: string;
+  unitIds: string[];
+  language: string;
+  name: string;
+  description: string;
   by: string;
   at: string;
 }> {}

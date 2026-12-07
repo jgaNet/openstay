@@ -8,6 +8,7 @@ import { AllotRoomsCommandEvent } from '@Contexts/Hotels/Application/Commands/Al
 import { AttachUnitCommandEvent } from '@Contexts/Hotels/Application/Commands/AttachUnit/AttachUnitCommandEvent';
 import { BlockUnitsCommandEvent } from '@Contexts/Hotels/Application/Commands/BlockUnits/BlockUnitsCommandEvent';
 import { DescribeRoomTypeCommandEvent } from '@Contexts/Hotels/Application/Commands/DescribeRoomType/DescribeRoomTypeCommandEvent';
+import { TranslateRoomTypeCommandEvent } from '@Contexts/Hotels/Application/Commands/TranslateRoomType/TranslateRoomTypeCommandEvent';
 import { DetachUnitCommandEvent } from '@Contexts/Hotels/Application/Commands/DetachUnit/DetachUnitCommandEvent';
 import { SetRoomTypePriceCommandEvent } from '@Contexts/Hotels/Application/Commands/SetRoomTypePrice/SetRoomTypePriceCommandEvent';
 import { GetAllotmentQueryHandler } from '@Contexts/Hotels/Application/Queries/GetAllotment/GetAllotmentQueryHandler';
@@ -47,6 +48,22 @@ export class FastifyRoomTypesController {
   ) {
     return reply.acceptCommand(
       DescribeRoomTypeCommandEvent.set({ establishmentId: req.params.id, roomTypeId: req.params.type, ...req.body }),
+    );
+  }
+
+  /** Writes a room type's name and description in a language: the operation's result is `{ id }` (ADR 126). */
+  async translateRoomType(
+    req: FastifyRequest<{ Params: TypeParams & { language: string }; Body: { name: string; description: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      TranslateRoomTypeCommandEvent.set({
+        establishmentId: req.params.id,
+        roomTypeId: req.params.type,
+        language: req.params.language,
+        name: req.body.name,
+        description: req.body.description,
+      }),
     );
   }
 
@@ -131,17 +148,27 @@ export class FastifyRoomTypesController {
     reply: FastifyReply,
   ) {
     const { guests, ...rest } = req.query;
-    const result = await this.#module
-      .getQuery(SearchRoomTypesQueryHandler)
-      .handle({ ...rest, guests: guests === undefined ? undefined : Number(guests) }, req.executionContext);
+    const result = await this.#module.getQuery(SearchRoomTypesQueryHandler).handle(
+      {
+        ...rest,
+        guests: guests === undefined ? undefined : Number(guests),
+        acceptLanguage: (req.headers['accept-language'] as string | undefined) ?? null,
+      },
+      req.executionContext,
+    );
     return answer(result, reply);
   }
 
   /** One room type, with its units' listing ids: read as its establishment is. */
   async readRoomType(req: FastifyRequest<{ Params: TypeParams }>, reply: FastifyReply) {
-    const result = await this.#module
-      .getQuery(GetRoomTypeQueryHandler)
-      .handle({ establishmentId: req.params.id, roomTypeId: req.params.type }, req.executionContext);
+    const result = await this.#module.getQuery(GetRoomTypeQueryHandler).handle(
+      {
+        establishmentId: req.params.id,
+        roomTypeId: req.params.type,
+        acceptLanguage: (req.headers['accept-language'] as string | undefined) ?? null,
+      },
+      req.executionContext,
+    );
     return answer(result, reply);
   }
 

@@ -39,7 +39,12 @@
   async function load() {
     const box = document.getElementById('room');
     const base = '/establishments/' + encodeURIComponent(establishmentId);
-    const [e, t] = await Promise.all([S.call(base), S.call(base + '/room-types/' + encodeURIComponent(typeId))]);
+    // The texts in the page's language when the hotel has them, else in their own (ADR 126).
+    const language = T.locale;
+    const [e, t] = await Promise.all([
+      S.call(base, { language }),
+      S.call(base + '/room-types/' + encodeURIComponent(typeId), { language }),
+    ]);
     if (e.status === 404 || t.status === 404)
       return ((box.innerHTML = `<p class="alert error">${T.notFound}</p>`), (form.hidden = true));
     if (e.status !== 200 || t.status !== 200)

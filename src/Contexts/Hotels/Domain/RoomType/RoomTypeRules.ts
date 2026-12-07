@@ -1,4 +1,5 @@
 import { IResult, Result } from '@Architecture/Domain';
+import { normaliseLanguageTag } from '@SharedKernel/Domain/LanguageTag';
 
 import {
   InvalidRoomTypeCapacity,
@@ -22,6 +23,19 @@ export function checkRoomType(raw: {
   description: unknown;
   capacity: unknown;
 }): IResult<RoomTypeDetails> {
+  const text = checkRoomTypeText(raw);
+  if (text.isFailure()) return text;
+  if (!Number.isInteger(raw.capacity) || (raw.capacity as number) < 1 || (raw.capacity as number) > 16) {
+    return Result.fail(new InvalidRoomTypeCapacity(raw.capacity));
+  }
+  return Result.ok({ ...text.data, capacity: raw.capacity as number });
+}
+
+/** The name (trimmed, 1 to 100 characters) and the description (0 to 5,000) of a type, in its language or in a translation. */
+export function checkRoomTypeText(raw: {
+  name: unknown;
+  description: unknown;
+}): IResult<{ name: string; description: string }> {
   const name = typeof raw.name === 'string' ? raw.name.trim() : '';
   if (!name || [...name].length > 100) return Result.fail(new InvalidRoomTypeName(raw.name));
   if (typeof raw.description !== 'string' || [...raw.description].length > 5000) {
@@ -29,10 +43,7 @@ export function checkRoomType(raw: {
       new InvalidRoomTypeDescription(typeof raw.description === 'string' ? raw.description.length : 0),
     );
   }
-  if (!Number.isInteger(raw.capacity) || (raw.capacity as number) < 1 || (raw.capacity as number) > 16) {
-    return Result.fail(new InvalidRoomTypeCapacity(raw.capacity));
-  }
-  return Result.ok({ name, description: raw.description, capacity: raw.capacity as number });
+  return Result.ok({ name, description: raw.description });
 }
 
 /** A nightly price: a whole number of the currency's minor unit, 100 or more, the floor a listing and a season have. */
@@ -49,8 +60,6 @@ export function checkUnitCount(raw: unknown): IResult<number> {
     : Result.fail(new InvalidUnitCount(raw));
 }
 
-const LANGUAGE_TAG = /^([A-Za-z]{2,3})(?:-([A-Za-z]{2}))?$/;
-
 /**
  * The language the type's name and description are written in, which each of its units takes as its listing's language: a tag of two or
  * three letters, optionally a dash and a two-letter region, kept with the language in lower case and the region in capitals (`fr`,
@@ -58,8 +67,11 @@ const LANGUAGE_TAG = /^([A-Za-z]{2,3})(?:-([A-Za-z]{2}))?$/;
  */
 export function checkRoomTypeLanguage(raw: unknown): IResult<string | null> {
   if (raw === undefined || raw === null) return Result.ok(null);
-  const match = typeof raw === 'string' ? LANGUAGE_TAG.exec(raw.trim()) : null;
-  if (!match) return Result.fail(new InvalidRoomTypeLanguage(raw));
-  const [, language, region] = match;
-  return Result.ok(region ? `${language.toLowerCase()}-${region.toUpperCase()}` : language.toLowerCase());
+  return checkTranslationLanguage(raw);
+}
+
+/** The language of a translation, which is always given: a tag, as `checkRoomTypeLanguage` keeps it. */
+export function checkTranslationLanguage(raw: unknown): IResult<string> {
+  const tag = normaliseLanguageTag(typeof raw === 'string' ? raw.trim() : raw);
+  return tag === null ? Result.fail(new InvalidRoomTypeLanguage(raw)) : Result.ok(tag);
 }

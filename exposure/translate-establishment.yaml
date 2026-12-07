@@ -1,0 +1,18 @@
+operation: TranslateEstablishment
+context: Hotels
+mcp:
+  name: translate_establishment
+  description: >-
+    Writes the description of one of the organisation's hotels or guest houses in a language (language, a tag such as fr,
+    en or en-GB). In its own language, it becomes its own description; in another, that language's text is replaced, or
+    written if it had none. A traveller whose language matches reads it. The owner or a manager of the organisation may;
+    it answers the establishment's id. Refused by name: InvalidEstablishmentLanguage, InvalidEstablishmentDescription,
+    NotAnEstablishmentManager.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: true

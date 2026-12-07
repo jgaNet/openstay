@@ -13,4 +13,6 @@ export class OpenEstablishmentCommandEvent extends CommandEvent<{
   country: string;
   currency?: string;
   receptionHours?: { from: string; to: string } | null;
+  /** The language its description is written in, a tag (`fr`); left out, none (ADR 126). */
+  language?: string;
 }> {}
