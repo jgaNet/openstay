@@ -97,6 +97,10 @@ export interface ExecutionContextOptions {
     // The client acting for the subject under a delegation (an agent), when there is one: its id, and its name when it gave one
     clientId?: string;
     clientName?: string;
+
+    // The administrator acting as the subject, when one took control of the subject's account (ADR 125): the subject is the
+    // account acted for, and the rules decide as for it; this says who really acts, for the record
+    actingAdministratorId?: string;
   };
 
   /**
@@ -125,6 +129,7 @@ export class ExecutionContext {
     role?: string | undefined;
     clientId?: string | undefined;
     clientName?: string | undefined;
+    actingAdministratorId?: string | undefined;
   };
   readonly #eventBus: EventBus;
   readonly #unitOfWork?: UnitOfWork;
@@ -140,6 +145,7 @@ export class ExecutionContext {
       role: options.auth?.role,
       clientId: options.auth?.clientId,
       clientName: options.auth?.clientName,
+      actingAdministratorId: options.auth?.actingAdministratorId,
     };
     this.#eventBus = options.eventBus;
     this.#unitOfWork = options.unitOfWork;
@@ -293,9 +299,16 @@ export class ExecutionContext {
 
   /**
    * Who is calling: the subject's id and role, both absent for an anonymous request; and the client acting for the subject
-   * under a delegation, when there is one (its id, and its name when it gave one), absent when the person calls themselves.
+   * under a delegation, when there is one (its id, and its name when it gave one), absent when the person calls themselves; and
+   * the administrator acting as the subject (ADR 125), absent unless one took control of the subject's account.
    */
-  get auth(): { subjectId?: string; role?: string; clientId?: string; clientName?: string } {
+  get auth(): {
+    subjectId?: string;
+    role?: string;
+    clientId?: string;
+    clientName?: string;
+    actingAdministratorId?: string;
+  } {
     return this.#auth;
   }
 

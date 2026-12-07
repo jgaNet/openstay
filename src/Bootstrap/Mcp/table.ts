@@ -15,6 +15,11 @@ export interface Operation extends ExposedOperation {
   /** The answer's schema, an object; absent where the route has none (the tool then answers unschematised JSON). */
   output?: JsonSchema;
   run(input: Record<string, unknown>, context: ExecutionContext, application: Application): Promise<IResult<unknown>>;
+  /**
+   * True of an operation about the administrator's own acting session (ADR 125): it runs as the administrator even while their
+   * session is open, when every other call of theirs runs as the account they act as.
+   */
+  asAdministrator?: boolean;
   /** The command the operation publishes, for the transport to ask who may reach it; queries have none. */
   command?(input: Record<string, unknown>): CommandEvent<unknown>;
   /**

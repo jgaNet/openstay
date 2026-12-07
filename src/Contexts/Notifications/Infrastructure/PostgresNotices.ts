@@ -24,6 +24,9 @@ import { INoticeRepository } from '@Contexts/Notifications/Domain/Notice/Ports/I
  * A paid stay's notice also has when its payout is released at the latest (`released_by`, told in `time_zone`); a payment's
  * confirmation has the traveller, the booking, its days, the `amount`, the `currency` and `paid_at` (ADR 121).
  *
+ * An administrator acting on an account has the account (`account_id`), when the session starts and ends (`starts_on`, `ends_on`, two
+ * instants) and the `reason` (ADR 125): once per session, under its id.
+ *
  * A calendar conflict has a host, a booking and a listing, and its calendar, event and nights; it is owed once per conflict, and two
  * events on one booking are two conflicts, so its booking is not unique (feature 97).
  *
@@ -61,6 +64,7 @@ export const NOTICES_SCHEMA = `
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS currency TEXT;
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS paid_at TEXT;
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS released_by TEXT;
+  ALTER TABLE notices ADD COLUMN IF NOT EXISTS reason TEXT;
   ALTER TABLE notices ADD COLUMN IF NOT EXISTS body_json TEXT;
   DROP INDEX IF EXISTS notices_kind_booking_id;
   CREATE UNIQUE INDEX IF NOT EXISTS notices_once_per_booking ON notices (kind, booking_id) WHERE kind <> 'calendar-conflict';
@@ -86,6 +90,7 @@ type NoticeRow = {
   currency: string | null;
   paid_at: string | null;
   released_by: string | null;
+  reason: string | null;
   body_json: string | null;
   lang: string;
   accepted_at: string | null;
@@ -140,10 +145,11 @@ export class PostgresNotices implements INoticeRepository {
           currency,
           paidAt,
           releasedBy,
+          reason,
           bodyJson,
         } = columnsOf(notice.body);
         await this.database.run(
-          'INSERT INTO notices (id, kind, host_id, booking_id, account_id, conversation_id, email, code, listing_id, calendar_url, event_uid, starts_on, ends_on, time_zone, instructions, amount, currency, paid_at, released_by, body_json, lang, accepted_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+          'INSERT INTO notices (id, kind, host_id, booking_id, account_id, conversation_id, email, code, listing_id, calendar_url, event_uid, starts_on, ends_on, time_zone, instructions, amount, currency, paid_at, released_by, reason, body_json, lang, accepted_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           s.id,
           s.kind,
           hostId,
@@ -163,6 +169,7 @@ export class PostgresNotices implements INoticeRepository {
           currency,
           paidAt,
           releasedBy,
+          reason,
           bodyJson,
           notice.body.lang,
           s.acceptedAt,
@@ -192,7 +199,7 @@ export class PostgresNotices implements INoticeRepository {
 /**
  * The columns a body is kept in: the host and booking of a stay, the account and booking of a cancellation, the account and
  * conversation of a message, the account, email and code of an email verification, the host, booking, listing and calendar event
- * of a calendar conflict.
+ * of a calendar conflict, the account, the session's start and end and the reason of an administrator acting on an account.
  */
 function columnsOf(body: NoticeBody) {
   const none = {
@@ -213,8 +220,12 @@ function columnsOf(body: NoticeBody) {
     currency: null as string | null,
     paidAt: null as string | null,
     releasedBy: null as string | null,
+    reason: null as string | null,
     bodyJson: null as string | null,
   };
+  if (body.kind === 'administrator-acting') {
+    return { ...none, accountId: body.accountId, startsOn: body.startedAt, endsOn: body.endsAt, reason: body.reason };
+  }
   if (body.kind === 'setting-proposal-decided') {
     const rest = {
       hostId: body.hostId,
@@ -337,28 +348,37 @@ function toSnapshot(row: NoticeRow): NoticeSnapshot {
               instructions: row.instructions,
               lang,
             }
-          : row.kind === 'message'
-            ? { kind: 'message', accountId: row.account_id!, conversationId: row.conversation_id!, lang }
-            : row.kind === 'booking-cancelled' ||
-                row.kind === 'booking-accepted' ||
-                row.kind === 'booking-declined' ||
-                row.kind === 'booking-expired'
-              ? { kind: row.kind, accountId: row.account_id!, bookingId: row.booking_id!, lang }
-              : row.kind === 'email-verification'
-                ? { kind: 'email-verification', accountId: row.account_id!, email: row.email!, code: row.code!, lang }
-                : row.kind === 'calendar-conflict'
-                  ? {
-                      kind: 'calendar-conflict',
-                      hostId: row.host_id!,
-                      bookingId: row.booking_id!,
-                      listingId: row.listing_id!,
-                      url: row.calendar_url!,
-                      uid: row.event_uid!,
-                      from: row.starts_on!,
-                      to: row.ends_on!,
-                      lang,
-                    }
-                  : { kind: row.kind, hostId: row.host_id!, bookingId: row.booking_id!, lang };
+          : row.kind === 'administrator-acting'
+            ? {
+                kind: 'administrator-acting',
+                accountId: row.account_id!,
+                startedAt: row.starts_on!,
+                endsAt: row.ends_on!,
+                reason: row.reason!,
+                lang,
+              }
+            : row.kind === 'message'
+              ? { kind: 'message', accountId: row.account_id!, conversationId: row.conversation_id!, lang }
+              : row.kind === 'booking-cancelled' ||
+                  row.kind === 'booking-accepted' ||
+                  row.kind === 'booking-declined' ||
+                  row.kind === 'booking-expired'
+                ? { kind: row.kind, accountId: row.account_id!, bookingId: row.booking_id!, lang }
+                : row.kind === 'email-verification'
+                  ? { kind: 'email-verification', accountId: row.account_id!, email: row.email!, code: row.code!, lang }
+                  : row.kind === 'calendar-conflict'
+                    ? {
+                        kind: 'calendar-conflict',
+                        hostId: row.host_id!,
+                        bookingId: row.booking_id!,
+                        listingId: row.listing_id!,
+                        url: row.calendar_url!,
+                        uid: row.event_uid!,
+                        from: row.starts_on!,
+                        to: row.ends_on!,
+                        lang,
+                      }
+                    : { kind: row.kind, hostId: row.host_id!, bookingId: row.booking_id!, lang };
   return {
     id: row.id,
     ...body,

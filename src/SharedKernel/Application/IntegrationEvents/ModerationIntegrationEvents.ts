@@ -49,7 +49,9 @@ export type AdministratorAction =
   | 'city-night-cap-set'
   | 'terms-published'
   | 'payouts-paused'
-  | 'payouts-resumed';
+  | 'payouts-resumed'
+  | 'acting-started'
+  | 'acting-ended';
 
 export interface AdministratorDecidedPayload {
   action: AdministratorAction;

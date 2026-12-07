@@ -1,0 +1,86 @@
+# An administrator takes control of an account, as the owner decided on 7 December 2026 (ADR 125): acting as it, with nothing
+# forbidden, the account told by email each time, under three guards, the administrator's two-factor authentication, a reason
+# and an hour.
+schemaVersion: 1
+feature: acting-as
+intent: >-
+  An administrator with two-factor authentication finds an account by its email and acts as it for an hour, giving a reason:
+  OpenStay answers a session token for the account that names the administrator, every route and tool then answers as for the
+  account, on the site and over MCP, and the administrator stops when done, or the hour ends it. The account is emailed that an
+  administrator of OpenStay acts on it, until when and why; the audit log keeps each start and end.
+done: true
+hotSpots:
+- question: What may an administrator do while acting?
+  decision: >-
+    Everything the account may (the owner, 7 December 2026): the rules decide as for the account; the context names the
+    administrator beside it, for the record only.
+- question: The guards?
+  decision: >-
+    The administrator's two-factor authentication on (ActingNeedsTwoFactor), a reason of 10 to 500 characters (InvalidActingReason),
+    one hour, one session per administrator at a time (AlreadyActing), never as another administrator
+    (CannotActAsAnAdministrator). A token of a closed session is refused 401, ActingSessionEnded.
+- question: Who is told?
+  decision: >-
+    The account, by email, in its language, at each start (AdministratorActingStarted, to Notifications); the audit log at each
+    start and end (AdministratorDecided acting-started and acting-ended, to Backoffice, the reason as the note).
+- question: Over MCP?
+  decision: >-
+    The administrator's assistant starts a session with start_acting_as and stops it with stop_acting_as; while it is open, the
+    administrator's MCP calls run as the account, the token they signed in with unchanged.
+contexts:
+- id: Accounts
+  commands:
+  - name: StartActingAs
+    actor: an administrator
+    route: POST /admin/acting
+    aggregate: ActingSession
+    events:
+    - ActingStarted
+  - name: EndActingAs
+    actor: an administrator
+    route: POST /admin/acting/{id}/end
+    aggregate: ActingSession
+    events:
+    - ActingEnded
+  queries:
+  - name: FindAccountByEmail
+    actor: an administrator
+    route: GET /admin/accounts
+  - name: GetActingSession
+    actor: an administrator
+    route: GET /admin/acting/current
+  events:
+  - ActingStarted
+  - ActingEnded
+  policies:
+  - 'on': ActingStarted
+    kind: domain-event
+    publishes:
+    - AdministratorActingStarted
+    - AdministratorDecided
+    events: []
+  - 'on': ActingEnded
+    kind: domain-event
+    publishes:
+    - AdministratorDecided
+    events: []
+- id: Notifications
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': AdministratorActingStarted
+    kind: integration-event
+    publishes: []
+    events: []
+links:
+- mechanism: integration-event
+  upstream: Accounts
+  downstream: Notifications
+  contracts:
+  - AdministratorActingStarted
+- mechanism: integration-event
+  upstream: Accounts
+  downstream: Backoffice
+  contracts:
+  - AdministratorDecided

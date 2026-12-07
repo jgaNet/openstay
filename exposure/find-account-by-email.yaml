@@ -1,0 +1,16 @@
+operation: FindAccountByEmail
+context: Accounts
+mcp:
+  name: find_account_by_email
+  description: >-
+    For an administrator: finds an account by its email, to act as it with start_acting_as — its id, its roles (traveller,
+    host), whether two-factor authentication is on and whether it is suspended. Changes nothing. Refused NotAllowed to anyone who
+    is not an administrator, NotFound when no account has the email.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [moderation:read]
+execution:
+  idempotent: true

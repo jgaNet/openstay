@@ -4,7 +4,10 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { IOperationRecords } from '@Contexts/Tracker/Application/Ports/IOperationRecords';
 import { OperationRecord } from '@Contexts/Tracker/Application/ReadModel/OperationRecord';
 
-/** The operations a client may follow after its 202, kept in the database so they outlive the process. */
+/**
+ * The operations a client may follow after its 202, kept in the database so they outlive the process; with the administrator
+ * acting as the caller, when one was (ADR 125).
+ */
 export const OPERATION_RECORDS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS tracker_operations (
     id TEXT PRIMARY KEY,
@@ -18,6 +21,7 @@ export const OPERATION_RECORDS_SCHEMA = `
     finished_at TEXT
   );
   CREATE INDEX IF NOT EXISTS tracker_operations_trace ON tracker_operations (trace_id);
+  ALTER TABLE tracker_operations ADD COLUMN IF NOT EXISTS acting_administrator_id TEXT;
 `;
 
 type Row = {
@@ -26,6 +30,7 @@ type Row = {
   status: OperationStatus;
   trace_id: string;
   subject_id: string | null;
+  acting_administrator_id: string | null;
   result: string | null;
   error: string | null;
   created_at: string;
@@ -41,8 +46,8 @@ export class PostgresOperationRecords implements IOperationRecords {
   async save(record: OperationRecord): Promise<void> {
     await this.database.exclusive(() =>
       this.database.run(
-        `INSERT INTO tracker_operations (id, name, status, trace_id, subject_id, result, error, created_at, finished_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO tracker_operations (id, name, status, trace_id, subject_id, acting_administrator_id, result, error, created_at, finished_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET status = excluded.status, result = excluded.result,
            error = excluded.error, finished_at = excluded.finished_at`,
         record.id,
@@ -50,6 +55,7 @@ export class PostgresOperationRecords implements IOperationRecords {
         record.status,
         record.traceId,
         record.subjectId ?? null,
+        record.actingAdministratorId ?? null,
         record.result === undefined ? null : JSON.stringify(record.result),
         record.error === undefined ? null : JSON.stringify(record.error),
         record.createdAt.toISOString(),
@@ -89,6 +95,7 @@ function toRecord(row: Row): OperationRecord {
     status: row.status,
     traceId: row.trace_id,
     subjectId: row.subject_id ?? undefined,
+    ...(row.acting_administrator_id ? { actingAdministratorId: row.acting_administrator_id } : {}),
     result: row.result === null ? undefined : JSON.parse(row.result),
     error: row.error === null ? undefined : errorName(JSON.parse(row.error)),
     createdAt: new Date(row.created_at),

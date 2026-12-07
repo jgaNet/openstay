@@ -4,6 +4,7 @@ import { Email } from '@SharedKernel/Domain';
 import { IAccountQueries } from '@Contexts/Accounts/Domain/Account/Ports/IAccountQueries';
 import {
   AccountCredentials,
+  AccountFoundByEmailView,
   AccountView,
   AdministeredAccountView,
   TermsAcceptanceView,
@@ -51,6 +52,24 @@ export class PostgresAccountQueries implements IAccountQueries {
       email.value,
     );
     return row ? toView(row) : null;
+  }
+
+  async findAccountByEmail(email: Email): Promise<AccountFoundByEmailView | null> {
+    const row = await this.database.get<{
+      id: string;
+      email: string;
+      roles: string;
+      two_factor_secret: string | null;
+      suspended: number;
+    }>('SELECT id, email, roles, two_factor_secret, suspended FROM accounts WHERE email = ?', email.value);
+    if (!row) return null;
+    return {
+      id: row.id,
+      email: row.email,
+      roles: JSON.parse(row.roles) as AccountRole[],
+      twoFactor: row.two_factor_secret !== null,
+      suspended: row.suspended === 1,
+    };
   }
 
   async findAdministeredView(id: string): Promise<AdministeredAccountView | null> {

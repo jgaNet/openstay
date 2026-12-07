@@ -71,6 +71,7 @@ import { travellerOperations } from './travellerOperations';
 import { hotelOperations } from './hotelOperations';
 import { moderationOperations } from './moderationOperations';
 import { approvalOperations } from './approvalOperations';
+import { actingOperations } from './actingOperations';
 
 /**
  * The transport's table (ADR 99): the operations an MCP tool may stand for, each with the module that answers it,
@@ -477,4 +478,5 @@ export const operations: Operation[] = [
   ...hotelOperations,
   ...moderationOperations,
   ...approvalOperations,
+  ...actingOperations,
 ];

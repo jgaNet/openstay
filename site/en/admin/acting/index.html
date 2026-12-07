@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Act as an account — OpenStay</title>
+    <meta name="description" content="The queue of listing verification requests, for OpenStay's administrators." />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="canonical" href="https://openstay.exostic.com/en/admin/acting/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/admin/acting/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/admin/acting/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml" />
+    <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../../../home.css" />
+    <link rel="stylesheet" href="../../../account.css" />
+  </head>
+  <body data-page="admin-verifications">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="../../">Home</a>
+          <a href="../../account/" data-keep>My account</a>
+          <a href="../../../admin/acting/" lang="fr" hreflang="fr">Français</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button">Sign out</button>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="account-col">
+        <h1>Act as an account</h1>
+        <p class="lede">To step in on an account when needed: find it by its email, give the reason, and act on its behalf for an hour. The account is told by email; everything is in the audit log.</p>
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <div id="acting"></div>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "en-GB", "prelaunch": "OpenStay is in pre-launch: administration opens with the first hosts.", "loading": "Loading…", "working": "One moment…", "network": "OpenStay cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; reload in a moment.", "email": "The account's email", "find": "Find", "noAccount": "No account has this email.", "twoFactor": "two-factor on", "suspended": "suspended", "roles": {"traveller": "traveller", "host": "host"}, "reason": "Reason", "reasonHint": "For example: add the settings to the example listings, at the account owner's request.", "warning": "For an hour, you will act exactly as this account, on the whole site and through the assistant: nothing is forbidden. The account gets an email with your reason.", "start": "Act as this account for an hour", "already": "You are already acting as {email}.", "stop": "Stop", "errors": {"ActingNeedsTwoFactor": "Turn on two-factor authentication on your administrator account first.", "InvalidActingReason": "The reason is 10 to 500 characters.", "AlreadyActing": "You are already acting as an account: stop first.", "CannotActAsAnAdministrator": "One does not act as another administrator.", "NotFound": "This account no longer exists.", "NotAllowed": "Only an administrator may do this.", "unknown": "Refused ({name})."}};
+    </script>
+    <script src="../../../api.js"></script>
+    <script src="../../../acting.js"></script>
+  </body>
+</html>

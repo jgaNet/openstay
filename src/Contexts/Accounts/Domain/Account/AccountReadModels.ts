@@ -36,6 +36,18 @@ export interface AdministeredAccountView {
 }
 
 /**
+ * An account as an administrator finds it by its email, to act as it (ADR 125): its id is what a session is opened on, and whether
+ * two-factor authentication is on and whether it is suspended are said beside its roles.
+ */
+export interface AccountFoundByEmailView {
+  id: string;
+  email: string;
+  roles: AccountRole[];
+  twoFactor: boolean;
+  suspended: boolean;
+}
+
+/**
  * A professional host's trader information as its owner reads it, and as a listing shows it (request 78): who the business is.
  */
 export interface TraderInformationView {
