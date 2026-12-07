@@ -34,6 +34,15 @@ import { VerificationRefusalReason } from './VerificationRefusalReason';
 import { SuspendedBy } from './SuspendedBy';
 import { Amenities } from './Amenities';
 import { Settings } from './Settings';
+import { SettingCatalogue } from '@Contexts/Listings/Domain/SettingProposal/SettingCatalogue';
+import {
+  SettingAlreadyListed,
+  SettingAlreadyProposed,
+  SettingRefused,
+  TooManySettingProposals,
+} from '@Contexts/Listings/Domain/SettingProposal/SettingProposalExceptions';
+import { SettingWording } from '@Contexts/Listings/Domain/SettingProposal/SettingWording';
+import { SettingFamily, SETTING_FAMILIES } from '@SharedKernel/Domain/ListingSettings';
 import { BookingMode } from './BookingMode';
 import { BookingWindow } from './BookingWindow';
 import { HouseRules } from './HouseRules';
@@ -45,6 +54,8 @@ import { Rooms } from './Rooms';
 import {
   AmenitiesDeclaredEvent,
   SettingsDeclaredEvent,
+  SettingProposedEvent,
+  ProposedSettingSettledEvent,
   BookingModeSetEvent,
   HouseRulesDeclaredEvent,
   ListingArchivedEvent,
@@ -113,6 +124,8 @@ export interface ListingSnapshot {
   amenities: string[];
   /** The settings the host declared (where the place is, what kind of place it is), in the order given; none until declared. */
   settings: string[];
+  /** The settings the host proposed that wait for an administrator (ADR 124), in the order proposed; three at most. */
+  proposedSettings: { key: string; wording: string; family: string; proposedAt: string }[];
   /** The house rules the host declared: pets, smoking, events, and the times of arrival and departure. */
   houseRules: {
     pets: boolean;
@@ -182,6 +195,17 @@ export interface ListingSnapshot {
  * host changes it, and its state moves only draft → published, published ⇄ suspended, and any state →
  * archived. A refused change is a failed Result; the description it holds was validated when it was made.
  */
+/** A setting the host proposed, waiting for an administrator (ADR 124). */
+export interface ProposedSetting {
+  key: string;
+  wording: string;
+  family: SettingFamily;
+  proposedAt: Date;
+}
+
+/** A listing has three proposed settings waiting at most (ADR 124). */
+const MOST_PROPOSED_SETTINGS = 3;
+
 export class Listing extends AggregateRoot {
   readonly #hostId: Id;
   #description: ListingDescription;
@@ -215,6 +239,7 @@ export class Listing extends AggregateRoot {
   #timeZone: TimeZone | null = null;
   #timeZoneBy: TimeZoneSource | null = null;
   #arrivalInstructions: ArrivalInstructions | null = null;
+  #proposedSettings: ProposedSetting[] = [];
 
   private constructor(
     id: Id,
@@ -375,7 +400,7 @@ export class Listing extends AggregateRoot {
     const amenities = Amenities.create(snapshot.amenities);
     if (amenities.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid amenities`);
 
-    const settings = Settings.create(snapshot.settings);
+    const settings = Settings.restore(snapshot.settings);
     if (settings.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid settings`);
 
     const houseRules = HouseRules.create(snapshot.houseRules);
@@ -489,6 +514,18 @@ export class Listing extends AggregateRoot {
     if (typeof snapshot.houseRulesDeclared !== 'boolean')
       throw new Error(`Listing ${snapshot.id} holds no word on its house rules`);
     listing.#houseRulesDeclared = snapshot.houseRulesDeclared;
+    listing.#proposedSettings = snapshot.proposedSettings.map(each => {
+      const wording = SettingWording.from(each.wording);
+      if (wording.isFailure() || wording.data.key !== each.key || !(each.family in SETTING_FAMILIES)) {
+        throw new Error(`Listing ${snapshot.id} holds an invalid proposed setting`);
+      }
+      return {
+        key: each.key,
+        wording: each.wording,
+        family: each.family as SettingFamily,
+        proposedAt: new Date(each.proposedAt),
+      };
+    });
     listing.#unlisted = snapshot.unlisted;
     if (snapshot.timeZone !== null) {
       const zone = TimeZone.create(snapshot.timeZone);
@@ -873,6 +910,88 @@ export class Listing extends AggregateRoot {
     this.#settings = settings;
     this.record(SettingsDeclaredEvent.set({ listingId: this._id.value }));
     return Result.ok();
+  }
+
+  /** The settings the host proposed that wait for an administrator (ADR 124), in the order proposed. */
+  get proposedSettings(): ProposedSetting[] {
+    return this.#proposedSettings.map(each => ({ ...each }));
+  }
+
+  /**
+   * The host proposes a setting the list lacks, in their words and a family (ADR 124), at any time until the listing is archived. A
+   * wording that reads as a setting of the list, or as one accepted or merged, is that setting, which the host declares; one that
+   * reads as a refused proposal is refused again; the listing proposes the same words once, and three at most wait.
+   */
+  proposeSetting(
+    by: ListingCaller,
+    wording: SettingWording,
+    family: SettingFamily,
+    catalogue: SettingCatalogue,
+    at: Date,
+  ): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+
+    const verdict = catalogue.verdictOf(wording.key);
+    if (verdict && 'listed' in verdict) return Result.fail(new SettingAlreadyListed(verdict.listed));
+    if (verdict && 'refused' in verdict) return Result.fail(new SettingRefused(wording.text));
+    if (this.#proposedSettings.some(each => each.key === wording.key)) {
+      return Result.fail(new SettingAlreadyProposed(wording.text));
+    }
+    if (this.#proposedSettings.length >= MOST_PROPOSED_SETTINGS) {
+      return Result.fail(new TooManySettingProposals(this.#proposedSettings.length));
+    }
+
+    this.#proposedSettings = [
+      ...this.#proposedSettings,
+      { key: wording.key, wording: wording.text, family, proposedAt: at },
+    ];
+    this.record(
+      SettingProposedEvent.set({
+        listingId: this._id.value,
+        key: wording.key,
+        wording: wording.text,
+        family,
+        at: at.toISOString(),
+      }),
+    );
+    return Result.ok();
+  }
+
+  /**
+   * An administrator's decision on the words `key` reaches the listing (ADR 124): the proposal leaves it and, accepted or merged,
+   * `setting` joins its settings. A listing that does not propose those words is not changed: answers whether it was.
+   */
+  settleProposedSetting(
+    key: string,
+    decision: {
+      proposalId: string;
+      outcome: 'accepted' | 'merged' | 'refused';
+      setting: string | null;
+      labels: { fr: string; en: string } | null;
+      reason: string | null;
+    },
+  ): boolean {
+    const proposed = this.#proposedSettings.find(each => each.key === key);
+    if (!proposed) return false;
+
+    this.#proposedSettings = this.#proposedSettings.filter(each => each.key !== key);
+    if (decision.setting !== null) this.#settings = this.#settings.with(decision.setting);
+    this.record(
+      ProposedSettingSettledEvent.set({
+        listingId: this._id.value,
+        hostId: this.#hostId.value,
+        title: this.#description.value.title,
+        proposalId: decision.proposalId,
+        wording: proposed.wording,
+        outcome: decision.outcome,
+        setting: decision.setting,
+        labels: decision.labels,
+        reason: decision.reason,
+      }),
+    );
+    return true;
   }
 
   /**
@@ -1277,6 +1396,7 @@ export class Listing extends AggregateRoot {
       bookingMode: this.#bookingMode.name,
       amenities: this.#amenities.names,
       settings: this.#settings.names,
+      proposedSettings: this.#proposedSettings.map(each => ({ ...each, proposedAt: each.proposedAt.toISOString() })),
       houseRules: { ...this.#houseRules.value },
       location: this.#location ? { ...this.#location.value } : null,
       bookingWindow: {

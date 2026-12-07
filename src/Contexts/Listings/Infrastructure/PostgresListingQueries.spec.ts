@@ -1,3 +1,5 @@
+import { SETTINGS } from '@SharedKernel/Domain/ListingSettings';
+import { SettingCatalogue } from '@Contexts/Listings/Domain/SettingProposal/SettingCatalogue';
 import { Currency, CurrencyCode } from '@SharedKernel/Domain/Money';
 import { Id } from '@Architecture/Domain';
 import { openEphemeralDatabase } from '@Architecture/Infrastructure/Postgres/ephemeral';
@@ -81,7 +83,7 @@ async function save(
     listing.declareAmenities({ id: host, managesOrganisation: false }, amenities.data);
   }
   if (options.settings) {
-    const settings = Settings.create(options.settings);
+    const settings = Settings.create(options.settings, new SettingCatalogue(new Set(SETTINGS), new Map()));
     if (settings.isFailure()) throw new Error('the settings are invalid');
     listing.declareSettings({ id: host, managesOrganisation: false }, settings.data);
   }

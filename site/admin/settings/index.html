@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cadres proposés — administration OpenStay</title>
+    <meta name="description" content="La file des cadres proposés par les hôtes, pour les administrateurs d'OpenStay." />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="canonical" href="https://openstay.exostic.com/admin/settings/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/admin/settings/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/admin/settings/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../../home.css" />
+    <link rel="stylesheet" href="../../account.css" />
+  </head>
+  <body data-page="admin-settings">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Principal">
+          <a href="../../">Accueil</a>
+          <a href="../../account/" data-keep>Mon compte</a>
+          <a href="../../en/admin/settings/" lang="en" hreflang="en">English</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button">Se déconnecter</button>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="account-col">
+        <h1>Cadres proposés</h1>
+        <p class="lede">Les cadres que des hôtes ont proposés et que la liste n'a pas. Une décision vaut pour toutes les annonces qui ont proposé les mêmes mots, et l'hôte reçoit un e-mail.</p>
+        <p class="muted" id="count"></p>
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <div id="queue"></div>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "fr-FR", "prelaunch": "OpenStay est en pré-lancement : l'administration ouvrira avec les premiers hôtes.", "loading": "Chargement…", "working": "Un instant…", "network": "Impossible de joindre OpenStay. Vérifiez votre connexion et réessayez.", "badShape": "La demande est mal formée.", "stillPending": "Toujours en cours ; rechargez dans un instant.", "notAnAdmin": "Votre compte n'est pas administrateur.", "count": "{n} proposition(s) en attente, la plus ancienne en premier.", "empty": "Aucune proposition en attente.", "openedOn": "Proposée le {when}", "family": "Famille proposée", "listings": "Annonces qui la proposent", "seePage": "voir la fiche", "accept": "Accepter", "name": "Nom de recherche (minuscules et tirets)", "namePlaceholder": "bord-de-lac", "labelFr": "Libellé en français", "labelEn": "Libellé en anglais", "acceptBtn": "Accepter", "accepted": "« {wording} » rejoint la liste sous « {setting} ».", "merge": "Rattacher à un cadre existant", "into": "Cadre de la liste", "mergeBtn": "Rattacher", "merged": "« {wording} » est rattaché à « {setting} ».", "refuse": "Refuser", "reason": "Raison, lue par l'hôte", "reasonHint": "Dites pourquoi, et quel cadre de la liste convient s'il y en a un.", "refuseBtn": "Refuser", "refused": "« {wording} » est refusé.", "errors": {"NotAllowed": "Votre compte n'est pas administrateur.", "SettingProposalAlreadyDecided": "Cette proposition est déjà décidée.", "SettingAlreadyListed": "Ce nom est déjà dans la liste.", "InvalidSettingName": "Le nom est en minuscules, en mots reliés par des tirets, de 2 à 40 caractères.", "InvalidSettingLabel": "Un libellé fait de 1 à 40 caractères.", "UnknownSettingFamily": "Choisissez une famille.", "UnknownSetting": "Ce cadre n'est pas dans la liste.", "InvalidSettingRefusalReason": "La raison fait 1 à 500 caractères.", "unknown": "Refusé : {name}."}};
+    </script>
+    <script src="../../api.js"></script>
+    <script src="../../admin-settings.js"></script>
+  </body>
+</html>

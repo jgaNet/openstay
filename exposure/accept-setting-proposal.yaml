@@ -1,0 +1,20 @@
+operation: AcceptSettingProposal
+context: Listings
+mcp:
+  name: accept_setting_proposal
+  description: >-
+    For an administrator: accepts a proposed setting, on the administrator's approval: it joins OpenStay's list under name (lower
+    case words joined by hyphens, new to the list), in family, labelled labels.fr and labels.en; every listing that proposed it has
+    it, and searches find them by it. Show the administrator the name, family and labels first, then ask their approval with
+    request_approval (operation "AcceptSettingProposal", intentionId the proposal's id, digest its digest, the arguments beside it),
+    and call with the approvalId once they granted. Answers the proposal's id, its outcome and the setting. Refused NotAllowed to
+    anyone who is not an administrator, SettingProposalAlreadyDecided, SettingAlreadyListed, InvalidSettingName,
+    InvalidSettingLabel, UnknownSettingFamily, ApprovalMismatch when the proposal changed since.
+  read_only: false
+  risk: L3
+  approval: required
+security:
+  caller: signed-in
+  scopes: [moderation:write]
+execution:
+  idempotent: false

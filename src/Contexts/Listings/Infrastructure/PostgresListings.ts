@@ -108,6 +108,7 @@ export const LISTINGS_SCHEMA = `
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS time_zone TEXT;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS time_zone_by TEXT;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS arrival_instructions TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS proposed_settings_json TEXT NOT NULL DEFAULT '[]';
   UPDATE listings SET house_rules_declared = CASE WHEN status = 'draft' THEN 0 ELSE 1 END WHERE house_rules_declared IS NULL;
   UPDATE listings SET suspended_by = 'host' WHERE status = 'suspended' AND suspended_by IS NULL;
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, seq);
@@ -165,6 +166,7 @@ type Row = {
   booking_mode: string;
   amenities_json: string;
   settings_json: string;
+  proposed_settings_json: string;
   pets: number;
   smoking: number;
   events: number;
@@ -246,6 +248,22 @@ export class PostgresListings implements IListingRepository {
     const translations = await this.translationsOf(rows.map(row => row.id));
     const documents = await this.documentsOf(rows.map(row => row.id));
     const photos = await this.photosOf(rows.map(row => row.id));
+    return rows.map(row =>
+      Listing.fromSnapshot(
+        toSnapshot(row, translations.get(row.id) ?? [], documents.get(row.id) ?? [], photos.get(row.id) ?? []),
+      ),
+    );
+  }
+
+  async findProposing(key: string): Promise<Listing[]> {
+    const rows = await this.database.all<Row>(
+      'SELECT * FROM listings WHERE proposed_settings_json::jsonb @> ?::jsonb ORDER BY seq',
+      JSON.stringify([{ key }]),
+    );
+    const ids = rows.map(row => row.id);
+    const translations = await this.translationsOf(ids);
+    const documents = await this.documentsOf(ids);
+    const photos = await this.photosOf(ids);
     return rows.map(row =>
       Listing.fromSnapshot(
         toSnapshot(row, translations.get(row.id) ?? [], documents.get(row.id) ?? [], photos.get(row.id) ?? []),
@@ -338,6 +356,7 @@ export class PostgresListings implements IListingRepository {
         s.arrivalInstructions,
         1,
       );
+      await this.saveProposedSettings(s.id, s.proposedSettings);
       await this.saveTranslations(s.id, s.translations);
       await this.saveVerificationDocuments(s.id, s.verificationDocuments);
       await this.savePhotos(s.id, s.photos);
@@ -395,10 +414,20 @@ export class PostgresListings implements IListingRepository {
         new ConcurrencyConflictException('Listings', 'The listing changed since it was read', { id: s.id }),
       );
     }
+    await this.saveProposedSettings(s.id, s.proposedSettings);
     await this.saveTranslations(s.id, s.translations);
     await this.saveVerificationDocuments(s.id, s.verificationDocuments);
     await this.savePhotos(s.id, s.photos);
     return Result.ok();
+  }
+
+  /** The settings a listing proposes (ADR 124), kept beside its row, in the same transaction as the rest of it. */
+  private async saveProposedSettings(listingId: string, proposed: ListingSnapshot['proposedSettings']): Promise<void> {
+    await this.database.run(
+      'UPDATE listings SET proposed_settings_json = ? WHERE id = ?',
+      JSON.stringify(proposed),
+      listingId,
+    );
   }
 
   /**
@@ -484,6 +513,7 @@ function toSnapshot(
     bookingMode: row.booking_mode,
     amenities: JSON.parse(row.amenities_json) as string[],
     settings: JSON.parse(row.settings_json) as string[],
+    proposedSettings: JSON.parse(row.proposed_settings_json) as ListingSnapshot['proposedSettings'],
     houseRules: {
       pets: row.pets === 1,
       smoking: row.smoking === 1,

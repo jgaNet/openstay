@@ -7,6 +7,9 @@ import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/Integ
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
 import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
 import { VerifyListingCommandEvent } from '@Contexts/Listings/Application/Commands/VerifyListing/VerifyListingCommandEvent';
+import { AcceptSettingProposalCommandEvent } from '@Contexts/Listings/Application/Commands/AcceptSettingProposal/AcceptSettingProposalCommandEvent';
+import { MergeSettingProposalCommandEvent } from '@Contexts/Listings/Application/Commands/MergeSettingProposal/MergeSettingProposalCommandEvent';
+import { RefuseSettingProposalCommandEvent } from '@Contexts/Listings/Application/Commands/RefuseSettingProposal/RefuseSettingProposalCommandEvent';
 import { RefuseListingVerificationCommandEvent } from '@Contexts/Listings/Application/Commands/RefuseListingVerification/RefuseListingVerificationCommandEvent';
 import { ReinstateListingCommandEvent } from '@Contexts/Listings/Application/Commands/ReinstateListing/ReinstateListingCommandEvent';
 import { IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
@@ -19,11 +22,16 @@ type Build = (intentionId: string, args: Arguments, approvalId: string) => IResu
 /** The command, built when the arguments carry what it needs, each of its type; refused by name otherwise. */
 function needs(
   args: Arguments,
-  wanted: Record<string, 'string' | 'number'>,
+  wanted: Record<string, 'string' | 'number' | 'object'>,
   build: () => CommandEvent<unknown>,
 ): IResult<CommandEvent<unknown>> {
   const missing = Object.entries(wanted)
-    .filter(([name, type]) => typeof args[name] !== type || (type === 'number' && !Number.isFinite(args[name])))
+    .filter(
+      ([name, type]) =>
+        typeof args[name] !== type ||
+        (type === 'number' && !Number.isFinite(args[name])) ||
+        (type === 'object' && args[name] === null),
+    )
     .map(([name]) => name);
   return missing.length ? Result.fail(new ApprovalArgumentsMissing(missing)) : Result.ok(build());
 }
@@ -44,6 +52,24 @@ const COMMANDS: Record<string, Build> = {
   RefuseListingVerification: (listingId, args, approvalId) =>
     needs(args, { reason: 'string' }, () =>
       RefuseListingVerificationCommandEvent.set({ listingId, reason: String(args.reason), approvalId }),
+    ),
+  AcceptSettingProposal: (proposalId, args, approvalId) =>
+    needs(args, { name: 'string', family: 'string', labels: 'object' }, () =>
+      AcceptSettingProposalCommandEvent.set({
+        proposalId,
+        name: String(args.name),
+        family: String(args.family),
+        labels: args.labels as { fr: string; en: string },
+        approvalId,
+      }),
+    ),
+  MergeSettingProposal: (proposalId, args, approvalId) =>
+    needs(args, { into: 'string' }, () =>
+      MergeSettingProposalCommandEvent.set({ proposalId, into: String(args.into), approvalId }),
+    ),
+  RefuseSettingProposal: (proposalId, args, approvalId) =>
+    needs(args, { reason: 'string' }, () =>
+      RefuseSettingProposalCommandEvent.set({ proposalId, reason: String(args.reason), approvalId }),
     ),
   ReinstateListing: (listingId, args, approvalId) =>
     needs(args, { note: 'string' }, () =>

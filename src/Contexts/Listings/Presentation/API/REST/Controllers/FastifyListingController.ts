@@ -5,6 +5,11 @@ import { Module } from '@Architecture/Application';
 import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
 import { DeclareAmenitiesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareAmenities/DeclareAmenitiesCommandEvent';
 import { GetListingSettingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingSettings/GetListingSettingsQueryHandler';
+import { ProposeSettingCommandEvent } from '@Contexts/Listings/Application/Commands/ProposeSetting/ProposeSettingCommandEvent';
+import { AcceptSettingProposalCommandEvent } from '@Contexts/Listings/Application/Commands/AcceptSettingProposal/AcceptSettingProposalCommandEvent';
+import { MergeSettingProposalCommandEvent } from '@Contexts/Listings/Application/Commands/MergeSettingProposal/MergeSettingProposalCommandEvent';
+import { RefuseSettingProposalCommandEvent } from '@Contexts/Listings/Application/Commands/RefuseSettingProposal/RefuseSettingProposalCommandEvent';
+import { ListSettingProposalsQueryHandler } from '@Contexts/Listings/Application/Queries/ListSettingProposals/ListSettingProposalsQueryHandler';
 import { DeclareSettingsCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareSettings/DeclareSettingsCommandEvent';
 import { DeclareHouseRulesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareHouseRules/DeclareHouseRulesCommandEvent';
 import { DescribeListingCommandEvent } from '@Contexts/Listings/Application/Commands/DescribeListing/DescribeListingCommandEvent';
@@ -205,6 +210,55 @@ export class FastifyListingController {
     return reply.acceptCommand(
       DeclareSettingsCommandEvent.set({ listingId: req.params.id, settings: req.body.settings }),
     );
+  }
+
+  /** Accepted at once: the wording and the family are checked by the domain when the operation runs (ADR 124). */
+  async proposeSetting(
+    req: FastifyRequest<{ Params: { id: string }; Body: { wording: string; family: string } }>,
+    reply: FastifyReply,
+  ) {
+    const { wording, family } = req.body;
+    return reply.acceptCommand(ProposeSettingCommandEvent.set({ listingId: req.params.id, wording, family }));
+  }
+
+  /** The proposed settings waiting for an administrator (ADR 124); 403 to anyone else. */
+  async listSettingProposals(req: FastifyRequest, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+    const result = await this.#module.getQuery(ListSettingProposalsQueryHandler).handle({}, req.executionContext);
+    if (result.isFailure()) return reply.code(403).send({ message: result.error.message });
+    return result.data;
+  }
+
+  /** Decided at once, by an administrator (ADR 124). */
+  async acceptSettingProposal(
+    req: FastifyRequest<{
+      Params: { id: string };
+      Body: { name: string; family: string; labels: { fr: string; en: string }; approvalId?: string };
+    }>,
+    reply: FastifyReply,
+  ) {
+    const { name, family, labels, approvalId } = req.body;
+    return reply.awaitCommand(
+      AcceptSettingProposalCommandEvent.set({ proposalId: req.params.id, name, family, labels, approvalId }),
+    );
+  }
+
+  /** Decided at once, by an administrator (ADR 124). */
+  async mergeSettingProposal(
+    req: FastifyRequest<{ Params: { id: string }; Body: { into: string; approvalId?: string } }>,
+    reply: FastifyReply,
+  ) {
+    const { into, approvalId } = req.body;
+    return reply.awaitCommand(MergeSettingProposalCommandEvent.set({ proposalId: req.params.id, into, approvalId }));
+  }
+
+  /** Decided at once, by an administrator (ADR 124). */
+  async refuseSettingProposal(
+    req: FastifyRequest<{ Params: { id: string }; Body: { reason: string; approvalId?: string } }>,
+    reply: FastifyReply,
+  ) {
+    const { reason, approvalId } = req.body;
+    return reply.awaitCommand(RefuseSettingProposalCommandEvent.set({ proposalId: req.params.id, reason, approvalId }));
   }
 
   /** Accepted at once: the times and the flags are checked by the domain when the operation runs; a value it does not hold is its error. */

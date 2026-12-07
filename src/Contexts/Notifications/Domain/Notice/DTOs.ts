@@ -123,6 +123,24 @@ export interface ArrivalInstructionsNoticeBody {
 }
 
 /**
+ * What an administrator decided on a setting a host proposed for a listing (ADR 124), told to that host: accepted (the setting joined
+ * the list as `setting`, labelled `labels`), merged into `setting` of the list, or refused with `reason`. Its id is the decision's for
+ * that listing, so a redelivered decision owes nothing new. It cannot be turned off: it answers what the host asked.
+ */
+export interface SettingProposalNoticeBody {
+  kind: 'setting-proposal-decided';
+  hostId: string;
+  listingId: string;
+  title: string;
+  wording: string;
+  outcome: 'accepted' | 'merged' | 'refused';
+  setting: string | null;
+  labels: { fr: string; en: string } | null;
+  reason: string | null;
+  lang: string;
+}
+
+/**
  * What a notice says, fixed when it is made: every attempt to deliver it sends this body under the notice's own id, so the
  * service recognises a repeat. The kind names which fields the body has.
  */
@@ -135,7 +153,8 @@ export type NoticeBody =
   | CalendarConflictNoticeBody
   | StayPaidNoticeBody
   | StayPaymentConfirmedNoticeBody
-  | ArrivalInstructionsNoticeBody;
+  | ArrivalInstructionsNoticeBody
+  | SettingProposalNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */
 export type WithoutLanguage<T> = T extends unknown ? Omit<T, 'lang'> : never;

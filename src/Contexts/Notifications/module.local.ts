@@ -31,6 +31,9 @@ import { MessageSentIntegrationEventHandler } from '@Contexts/Notifications/Appl
 import { GetNoticePreferencesQueryHandler } from '@Contexts/Notifications/Application/Queries/GetNoticePreferences/GetNoticePreferencesQueryHandler';
 import { NoticeDelivery } from '@Contexts/Notifications/Application/NoticeDelivery';
 import { IRecipientLanguages } from '@Contexts/Notifications/Domain/Notice/Ports/IRecipientLanguages';
+import { SettingProposalDecidedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ListingIntegrationEvents';
+import { SettingProposalDecidedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/SettingProposalDecidedIntegrationEventHandler';
+import { SettingProposalNoticeOwing } from '@Contexts/Notifications/Domain/SettingProposalNotice/SettingProposalNoticeOwing';
 import { CalendarConflictNoticeOwing } from '@Contexts/Notifications/Domain/CalendarConflictNotice/CalendarConflictNoticeOwing';
 import { EmailVerificationNoticeOwing } from '@Contexts/Notifications/Domain/EmailVerificationNotice/EmailVerificationNoticeOwing';
 import { MessageNoticeOwing } from '@Contexts/Notifications/Domain/MessageNotice/MessageNoticeOwing';
@@ -73,6 +76,7 @@ export function notificationsWiring(
   const messageOwing = new MessageNoticeOwing(windows, notices, preferences, languages, messageNoticeWindowSeconds);
   const verificationOwing = new EmailVerificationNoticeOwing(notices, languages);
   const conflictOwing = new CalendarConflictNoticeOwing(notices, languages);
+  const settingProposalOwing = new SettingProposalNoticeOwing(notices, languages);
   const arrivalOwing = new ArrivalNoticeOwing(notices, languages);
 
   const module = new Module({
@@ -132,6 +136,10 @@ export function notificationsWiring(
       {
         event: CalendarConflictFoundIntegrationEvent,
         handlers: [new CalendarConflictFoundIntegrationEventHandler(conflictOwing)],
+      },
+      {
+        event: SettingProposalDecidedIntegrationEvent,
+        handlers: [new SettingProposalDecidedIntegrationEventHandler(settingProposalOwing)],
       },
     ],
   });

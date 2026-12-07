@@ -1,0 +1,19 @@
+operation: RefuseSettingProposal
+context: Listings
+mcp:
+  name: refuse_setting_proposal
+  description: >-
+    For an administrator: refuses a proposed setting with the reason the hosts will read (1 to 500 characters), on the
+    administrator's approval: it leaves every listing that proposed it, and the same words proposed later are refused at once.
+    Ask their approval with request_approval (operation "RefuseSettingProposal", intentionId the proposal's id, digest its digest,
+    reason beside it), and call with the approvalId once they granted. Answers the proposal's id and its outcome. Refused NotAllowed
+    to anyone who is not an administrator, SettingProposalAlreadyDecided, InvalidSettingRefusalReason, ApprovalMismatch when the
+    proposal changed since.
+  read_only: false
+  risk: L3
+  approval: required
+security:
+  caller: signed-in
+  scopes: [moderation:write]
+execution:
+  idempotent: false

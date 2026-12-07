@@ -8,6 +8,24 @@ import { DescribeListingCommandHandler } from '@Contexts/Listings/Application/Co
 import { DeclareAmenitiesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareAmenities/DeclareAmenitiesCommandEvent';
 import { DeclareAmenitiesCommandHandler } from '@Contexts/Listings/Application/Commands/DeclareAmenities/DeclareAmenitiesCommandHandler';
 import { GetListingSettingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingSettings/GetListingSettingsQueryHandler';
+import { PostgresSettingProposals } from '@Contexts/Listings/Infrastructure/PostgresSettingProposals';
+import { ProposeSettingCommandEvent } from '@Contexts/Listings/Application/Commands/ProposeSetting/ProposeSettingCommandEvent';
+import { ProposeSettingCommandHandler } from '@Contexts/Listings/Application/Commands/ProposeSetting/ProposeSettingCommandHandler';
+import { AcceptSettingProposalCommandEvent } from '@Contexts/Listings/Application/Commands/AcceptSettingProposal/AcceptSettingProposalCommandEvent';
+import { AcceptSettingProposalCommandHandler } from '@Contexts/Listings/Application/Commands/AcceptSettingProposal/AcceptSettingProposalCommandHandler';
+import { MergeSettingProposalCommandEvent } from '@Contexts/Listings/Application/Commands/MergeSettingProposal/MergeSettingProposalCommandEvent';
+import { MergeSettingProposalCommandHandler } from '@Contexts/Listings/Application/Commands/MergeSettingProposal/MergeSettingProposalCommandHandler';
+import { RefuseSettingProposalCommandEvent } from '@Contexts/Listings/Application/Commands/RefuseSettingProposal/RefuseSettingProposalCommandEvent';
+import { RefuseSettingProposalCommandHandler } from '@Contexts/Listings/Application/Commands/RefuseSettingProposal/RefuseSettingProposalCommandHandler';
+import { ListSettingProposalsQueryHandler } from '@Contexts/Listings/Application/Queries/ListSettingProposals/ListSettingProposalsQueryHandler';
+import { SettingProposedHandler } from '@Contexts/Listings/Application/Events/SettingProposedHandler';
+import { SettingProposalDecisionHandler } from '@Contexts/Listings/Application/Events/SettingProposalDecisionHandler';
+import { ProposedSettingSettledHandler } from '@Contexts/Listings/Application/Events/ProposedSettingSettledHandler';
+import {
+  SettingProposalAcceptedEvent,
+  SettingProposalMergedEvent,
+  SettingProposalRefusedEvent,
+} from '@Contexts/Listings/Domain/SettingProposal/SettingProposalEvents';
 import { DeclareSettingsCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareSettings/DeclareSettingsCommandEvent';
 import { DeclareSettingsCommandHandler } from '@Contexts/Listings/Application/Commands/DeclareSettings/DeclareSettingsCommandHandler';
 import { FavouriteListingCommandEvent } from '@Contexts/Listings/Application/Commands/FavouriteListing/FavouriteListingCommandEvent';
@@ -85,6 +103,8 @@ import {
   ListingPhotoRemovedEvent,
   ListingReinstatedEvent,
   ListingVerificationRefusedEvent,
+  SettingProposedEvent,
+  ProposedSettingSettledEvent,
   ListingVerifiedEvent,
 } from '@Contexts/Listings/Domain/Listing/ListingEvents';
 import { SendVerificationDocumentCommandEvent } from '@Contexts/Listings/Application/Commands/SendVerificationDocument/SendVerificationDocumentCommandEvent';
@@ -155,6 +175,7 @@ export function listingsWiring(
   const listings = new PostgresListings(database);
   const zones = new BoundariesTimeZoneLocator();
   const listingQueries = new PostgresListingQueries(database);
+  const settingProposals = new PostgresSettingProposals(database);
   const favourites = new PostgresFavourites(database);
   const favouriteQueries = new PostgresFavouriteQueries(database);
   const verificationDocumentFiles = new PostgresVerificationDocumentFiles(database);
@@ -191,7 +212,26 @@ export function listingsWiring(
       },
       { event: SetBookingModeCommandEvent, handlers: [new SetBookingModeCommandHandler(listings, collaborators)] },
       { event: DeclareAmenitiesCommandEvent, handlers: [new DeclareAmenitiesCommandHandler(listings, collaborators)] },
-      { event: DeclareSettingsCommandEvent, handlers: [new DeclareSettingsCommandHandler(listings, collaborators)] },
+      {
+        event: DeclareSettingsCommandEvent,
+        handlers: [new DeclareSettingsCommandHandler(listings, collaborators, settingProposals)],
+      },
+      {
+        event: ProposeSettingCommandEvent,
+        handlers: [new ProposeSettingCommandHandler(listings, collaborators, settingProposals, clock)],
+      },
+      {
+        event: AcceptSettingProposalCommandEvent,
+        handlers: [new AcceptSettingProposalCommandHandler(settingProposals, administrators, clock, approvals)],
+      },
+      {
+        event: MergeSettingProposalCommandEvent,
+        handlers: [new MergeSettingProposalCommandHandler(settingProposals, administrators, clock, approvals)],
+      },
+      {
+        event: RefuseSettingProposalCommandEvent,
+        handlers: [new RefuseSettingProposalCommandHandler(settingProposals, administrators, clock, approvals)],
+      },
       {
         event: DeclareHouseRulesCommandEvent,
         handlers: [new DeclareHouseRulesCommandHandler(listings, collaborators)],
@@ -289,7 +329,7 @@ export function listingsWiring(
       new GetListingQueryHandler(listingQueries, collaborators, pricing, ratings, hosts, cityTouristTaxes, clock),
       new GetMyListingsQueryHandler(listingQueries, collaborators, pricing),
       new GetListingTranslationsQueryHandler(listingQueries, collaborators),
-      new GetListingSettingsQueryHandler(listingQueries),
+      new GetListingSettingsQueryHandler(settingProposals),
       new GetMyFavouritesQueryHandler(favouriteQueries),
       new GetListingVerificationQueryHandler(listingQueries, collaborators),
       new ListVerificationRequestsQueryHandler(listingQueries, administrators, site),
@@ -304,7 +344,9 @@ export function listingsWiring(
         cityTouristTaxes,
         clock,
         site,
+        settingProposals,
       ),
+      new ListSettingProposalsQueryHandler(settingProposals, administrators),
     ],
     integrationEvents: [
       {
@@ -338,6 +380,20 @@ export function listingsWiring(
       { event: ListingReinstatedEvent, handlers: [new ListingReinstatedHandler()] },
       { event: ListingVerifiedEvent, handlers: [new ListingVerifiedHandler()] },
       { event: ListingVerificationRefusedEvent, handlers: [new ListingVerificationRefusedHandler()] },
+      { event: SettingProposedEvent, handlers: [new SettingProposedHandler(settingProposals, listings)] },
+      {
+        event: SettingProposalAcceptedEvent,
+        handlers: [new SettingProposalDecisionHandler(settingProposals, listings, 'setting-proposal-accepted')],
+      },
+      {
+        event: SettingProposalMergedEvent,
+        handlers: [new SettingProposalDecisionHandler(settingProposals, listings, 'setting-proposal-merged')],
+      },
+      {
+        event: SettingProposalRefusedEvent,
+        handlers: [new SettingProposalDecisionHandler(settingProposals, listings, 'setting-proposal-refused')],
+      },
+      { event: ProposedSettingSettledEvent, handlers: [new ProposedSettingSettledHandler()] },
       { event: ListingPhotoRemovedEvent, handlers: [new ListingPhotoRemovedHandler(photoFiles)] },
     ],
   });

@@ -36,6 +36,7 @@ const draft: ListingView = {
   bookingMode: 'instant',
   amenities: [],
   settings: [],
+  proposedSettings: [],
   houseRules: { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' },
   houseRulesDeclared: false,
   timeZone: 'Europe/Paris',

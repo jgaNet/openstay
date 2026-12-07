@@ -117,18 +117,25 @@
   }
 
   // ---- where the home is and what kind of place it is (ADR 122), family by family, labelled by OpenStay ---------------
+  // A setting its host proposed and an administrator has not decided yet is shown too, in the host's words (ADR 124).
   async function settings() {
     const names = listing.settings || [];
-    if (!names.length) return;
+    const proposed = listing.proposedSettings || [];
+    if (!names.length && !proposed.length) return;
     const r = await S.call('/listing-settings', { language: T.locale });
     if (r.status !== 200) return;
     const box = document.getElementById('settings');
     box.innerHTML = r.data
-      .map(f => ({ label: f.label, chosen: f.settings.filter(x => names.includes(x.name)) }))
+      .map(f => ({
+        label: f.label,
+        chosen: [
+          ...f.settings.filter(x => names.includes(x.name)).map(x => x.label),
+          ...proposed.filter(p => p.family === f.family).map(p => p.wording),
+        ],
+      }))
       .filter(f => f.chosen.length)
       .map(
-        f =>
-          `<h3>${esc(f.label)}</h3><ul class="chips-list">${f.chosen.map(x => `<li>${esc(x.label)}</li>`).join('')}</ul>`,
+        f => `<h3>${esc(f.label)}</h3><ul class="chips-list">${f.chosen.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`,
       )
       .join('');
   }

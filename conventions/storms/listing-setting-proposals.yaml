@@ -1,0 +1,128 @@
+# A host proposes a setting the list lacks, and an administrator decides on it once for every listing that proposed it, as the
+# session of 6 December 2026 decided it, after the closed list of ADR 122 (listing-settings).
+schemaVersion: 1
+feature: listing-setting-proposals
+intent: A host proposes a setting the closed list lacks, with the family it belongs to; it shows on their listing at once and is
+  searchable once an administrator accepts it, merges it into a setting of the list, or refuses it, once for every listing that
+  proposed the same words; the host is told by email.
+done: true
+hotSpots:
+- question: What does a host give when they propose a setting?
+  decision: 'Its wording, in their own language (1 to 40 characters), and the family it belongs to (where the place is, the
+    view, what is nearby, the kind of place). The administrator keeps the family or changes it.'
+- question: What may an administrator decide?
+  decision: 'Accept it, with the name it is searched by, its family and its label in French and in English (renaming is accepting
+    under another label): it joins the list and the listing has it. Merge it into a setting already on the list: the listing
+    has that one. Refuse it, with a reason: it leaves the listing. Each decision is an administrator decision of the audit log
+    (AdministratorDecided), and the host is emailed in all three cases.'
+- question: Several hosts propose the same words — one decision or several?
+  decision: 'One. The proposals whose wording reads the same, case, accents, spaces and hyphens aside, are one entry of the
+    queue, and the decision applies to every listing that proposed it, then and later: a wording already accepted or merged is
+    refused at once as a setting already listed (the host declares it), one already refused is refused at once with the same
+    rule. A wording that reads as the label of a listed setting, in French or in English, is refused at once the same way.'
+- question: How many proposals may a listing have waiting?
+  decision: Three at most. A fourth is refused at once (TooManySettingProposals); a proposal leaves the count when it is decided.
+- question: Is a proposal shown before it is decided?
+  decision: Yes, on the host's listing at once, under its wording, but no search finds it until it is accepted or merged (ADR 122).
+- question: Does a setting an administrator accepted read like one of the shared list?
+  decision: 'Yes. The list a host picks from, a traveller searches by and GET /listing-settings answers is the shared list
+    followed by the accepted settings, each in its family, labelled in French and in English. Booking asks Listings for the names
+    of that list through ListingTerms, and refuses a search that names one outside it (UnknownFilterSetting).'
+contexts:
+- id: Listings
+  commands:
+  - name: ProposeSetting
+    actor: a signed-in account
+    route: POST /listings/{param}/setting-proposals
+    aggregate: Listing
+    events:
+    - SettingProposed
+  - name: AcceptSettingProposal
+    actor: a signed-in account
+    route: POST /admin/setting-proposals/{param}/accept
+    aggregate: SettingProposal
+    events:
+    - SettingProposalAccepted
+  - name: MergeSettingProposal
+    actor: a signed-in account
+    route: POST /admin/setting-proposals/{param}/merge
+    aggregate: SettingProposal
+    events:
+    - SettingProposalMerged
+  - name: RefuseSettingProposal
+    actor: a signed-in account
+    route: POST /admin/setting-proposals/{param}/refuse
+    aggregate: SettingProposal
+    events:
+    - SettingProposalRefused
+  queries:
+  - name: ListSettingProposals
+    actor: a signed-in account
+    route: GET /admin/setting-proposals
+  events:
+  - SettingProposed
+  - SettingProposalOpened
+  - SettingProposalAccepted
+  - SettingProposalMerged
+  - SettingProposalRefused
+  - ProposedSettingSettled
+  policies:
+  - 'on': SettingProposed
+    kind: domain-event
+    publishes: []
+    events:
+    - SettingProposalOpened
+  - 'on': SettingProposalAccepted
+    kind: domain-event
+    publishes:
+    - AdministratorDecided
+    events:
+    - ProposedSettingSettled
+  - 'on': SettingProposalMerged
+    kind: domain-event
+    publishes:
+    - AdministratorDecided
+    events:
+    - ProposedSettingSettled
+  - 'on': SettingProposalRefused
+    kind: domain-event
+    publishes:
+    - AdministratorDecided
+    events:
+    - ProposedSettingSettled
+  - 'on': ProposedSettingSettled
+    kind: domain-event
+    publishes:
+    - SettingProposalDecided
+    events: []
+- id: Notifications
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': SettingProposalDecided
+    kind: integration-event
+    publishes: []
+    events:
+    - NoticeOwed
+links:
+- mechanism: owned-port
+  upstream: Accounts
+  downstream: Listings
+  contracts:
+  - Administrators
+- mechanism: owned-port
+  upstream: Listings
+  downstream: Booking
+  contracts:
+  - ListingTerms
+- mechanism: integration-event
+  upstream: Listings
+  downstream: Backoffice
+  contracts:
+  - AdministratorDecided
+- mechanism: integration-event
+  upstream: Listings
+  downstream: Notifications
+  contracts:
+  - SettingProposalDecided

@@ -412,6 +412,101 @@
       }
     },
     {
+      "name": "accept_setting_proposal",
+      "title": "accept setting proposal",
+      "description": "For an administrator: accepts a proposed setting, on the administrator's approval: it joins OpenStay's list under name (lower case words joined by hyphens, new to the list), in family, labelled labels.fr and labels.en; every listing that proposed it has it, and searches find them by it. Show the administrator the name, family and labels first, then ask their approval with request_approval (operation \"AcceptSettingProposal\", intentionId the proposal's id, digest its digest, the arguments beside it), and call with the approvalId once they granted. Answers the proposal's id, its outcome and the setting. Refused NotAllowed to anyone who is not an administrator, SettingProposalAlreadyDecided, SettingAlreadyListed, InvalidSettingName, InvalidSettingLabel, UnknownSettingFamily, ApprovalMismatch when the proposal changed since.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "proposalId",
+          "name",
+          "family",
+          "labels"
+        ],
+        "properties": {
+          "proposalId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name it is searched by: lower case words joined by hyphens"
+          },
+          "family": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "object",
+            "required": [
+              "fr",
+              "en"
+            ],
+            "properties": {
+              "fr": {
+                "type": "string"
+              },
+              "en": {
+                "type": "string"
+              }
+            }
+          },
+          "approvalId": {
+            "type": "string",
+            "description": "The administrator’s approval of this decision (ADR 117), from a channel that requires one"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "outcome",
+          "setting"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "merged",
+              "refused"
+            ]
+          },
+          "setting": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The setting the listings that proposed it now have"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "moderation:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Accept setting proposal…",
+        "openai/toolInvocation/invoked": "Accept setting proposal: done",
+        "openstay/context": "Listings",
+        "openstay/operation": "AcceptSettingProposal",
+        "openstay/risk": "L3",
+        "openstay/approval": "required"
+      }
+    },
+    {
       "name": "add_listing_photo",
       "title": "add listing photo",
       "description": "Adds a photo to one of the signed-in host's accommodations from the public https address of an image the assistant was given — a JPEG, a PNG or a WebP of 10 MB at most, read from its bytes, never from its name. OpenStay fetches the address itself, from a public host only, and refuses by name an address it may not fetch (PhotoUrlNotAllowed), one it cannot reach (PhotoUnreachable), a file that is not a photo (UnsupportedPhotoType), one too large (InvalidPhotoSize) and the twenty-first photo (TooManyPhotos). The photo goes last; it answers the photo as it is kept, with its public address. The host, or a manager of its organisation, may; anyone else is refused. A photo that is not at a public https address (a file sent in the conversation, on the host's device, behind a private link) cannot go through this tool: give the host the upload page instead — links.photos of get_listing_checklist, and the uploadPage a PhotoUrlNotAllowed or PhotoUnreachable refusal carries — where they send one or several photos from their device.",
@@ -903,6 +998,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -1032,7 +1128,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -2737,6 +2852,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -2866,7 +2982,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -4451,6 +4586,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -4580,7 +4716,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -4975,6 +5130,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -5104,7 +5260,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -5624,7 +5799,7 @@
     {
       "name": "declare_settings",
       "title": "declare settings",
-      "description": "Declares where a listing of the host's is and what kind of place it is: a list of settings from OpenStay's closed list, in four families (where it is: seaside, mountains, countryside, city…; its view; what is nearby; the kind of place: cabin, chalet, farm, unusual…). get_listing_settings and get_listing_checklist give them with their labels. Optional: a listing with none is published. The set replaces the one before. An unknown one is refused UnknownSetting, whose message names it and the list. Answers the listing afterwards.",
+      "description": "Declares where a listing of the host's is and what kind of place it is: a list of settings from OpenStay's list, in four families (where it is: seaside, mountains, countryside, city…; its view; what is nearby; the kind of place: cabin, chalet, farm, unusual…). get_listing_settings and get_listing_checklist give them with their labels. Optional: a listing with none is published. The set replaces the one before. An unknown one is refused UnknownSetting, whose message names it; a setting the list lacks is proposed with propose_setting. Answers the listing afterwards.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -5674,6 +5849,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -5803,7 +5979,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -6182,6 +6377,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -6311,7 +6507,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -7127,6 +7342,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -7256,7 +7472,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -7737,6 +7972,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -7866,7 +8102,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -8321,6 +8576,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -8450,7 +8706,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -13222,6 +13497,7 @@
                 "bookingMode",
                 "amenities",
                 "settings",
+                "proposedSettings",
                 "houseRules",
                 "houseRulesDeclared",
                 "timeZone",
@@ -13346,7 +13622,26 @@
                   "items": {
                     "type": "string"
                   },
-                  "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+                  "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+                },
+                "proposedSettings": {
+                  "type": "array",
+                  "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "wording",
+                      "family"
+                    ],
+                    "properties": {
+                      "wording": {
+                        "type": "string"
+                      },
+                      "family": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 },
                 "houseRules": {
                   "type": "object",
@@ -15527,6 +15822,99 @@
       }
     },
     {
+      "name": "list_setting_proposals",
+      "title": "list setting proposals",
+      "description": "For an administrator: the settings hosts proposed that wait for a decision, the oldest first, each with its id, its wording, the family the host gave, the listings that propose it (one decision settles them all), and the digest an approval of a decision on it binds. Changes nothing. Refused NotAllowed to anyone who is not an administrator.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "wording",
+                "family",
+                "openedAt",
+                "listings",
+                "digest"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                },
+                "openedAt": {
+                  "type": "string"
+                },
+                "listings": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "title",
+                      "hostId"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "hostId": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "digest": {
+                  "type": "string",
+                  "description": "What an approval of a decision on the proposal binds (ADR 117)"
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "moderation:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "List setting proposals…",
+        "openai/toolInvocation/invoked": "List setting proposals: done",
+        "openstay/context": "Listings",
+        "openstay/operation": "ListSettingProposals",
+        "openstay/risk": "L1",
+        "openstay/approval": "none"
+      }
+    },
+    {
       "name": "list_verification_requests",
       "title": "list verification requests",
       "description": "For an administrator: the verification requests pending, the oldest first, each with its listing, its host, when it was asked, the documents sent (what they are, never their content), the digest an approval of a decision on it binds, and documentsPage, the administrators' page where the documents are read. Never open or summarise a document: send the administrator to documentsPage, and decide only once they say what they read. Changes nothing. Refused NotAllowed to anyone who is not an administrator.",
@@ -15754,6 +16142,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -15883,7 +16272,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -16345,6 +16753,81 @@
       }
     },
     {
+      "name": "merge_setting_proposal",
+      "title": "merge setting proposal",
+      "description": "For an administrator: merges a proposed setting into into, a setting already on OpenStay's list (get_listing_settings), on the administrator's approval: every listing that proposed it has that setting. Ask their approval with request_approval (operation \"MergeSettingProposal\", intentionId the proposal's id, digest its digest, into beside it), and call with the approvalId once they granted. Answers the proposal's id, its outcome and the setting. Refused NotAllowed to anyone who is not an administrator, SettingProposalAlreadyDecided, UnknownSetting, ApprovalMismatch when the proposal changed since.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "proposalId",
+          "into"
+        ],
+        "properties": {
+          "proposalId": {
+            "type": "string"
+          },
+          "into": {
+            "type": "string",
+            "description": "A setting of the list"
+          },
+          "approvalId": {
+            "type": "string",
+            "description": "The administrator’s approval of this decision (ADR 117), from a channel that requires one"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "outcome",
+          "setting"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "merged",
+              "refused"
+            ]
+          },
+          "setting": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The setting the listings that proposed it now have"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "moderation:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Merge setting proposal…",
+        "openai/toolInvocation/invoked": "Merge setting proposal: done",
+        "openstay/context": "Listings",
+        "openstay/operation": "MergeSettingProposal",
+        "openstay/risk": "L3",
+        "openstay/approval": "required"
+      }
+    },
+    {
       "name": "move_listing_to_organisation",
       "title": "move listing to organisation",
       "description": "Moves a listing of the host's into an organisation they own (organisationId), whose managers then act on it. Answers the listing afterwards.",
@@ -16394,6 +16877,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -16523,7 +17007,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -17577,22 +18080,25 @@
       }
     },
     {
-      "name": "publish_listing",
-      "title": "publish listing",
-      "description": "Publishes a draft or suspended listing of the host's, making it bookable, on the person's approval. Read the listing first (its digest binds the approval to its terms as they are: prices, policy, limits, mode, tax), ask the person's approval with request_approval (operation \"PublishListing\", intentionId the listing's id, its digest, an expiresAt), and call with the approvalId once they granted on OpenStay's page. Answers the listing, published. Refused by name when the approval is not granted yet, spent, or for other terms (ApprovalMismatch: a term changed since, so read and ask again), when the listing is already published or archived, when the terms in force were not accepted, or when the city requires a registration number.",
+      "name": "propose_setting",
+      "title": "propose setting",
+      "description": "Proposes, for a listing of the host's, a setting OpenStay's list lacks (where it is, its view, what is nearby, the kind of place): its wording in the host's words (1 to 40 characters) and its family (surroundings, view, nearby or place). It shows on the listing at once, under proposedSettings, and no search finds it until an administrator accepts it, merges it into a setting of the list or refuses it; the host is emailed the decision. Propose only what the host asked for, in their words. Refused SettingAlreadyListed (its message names the setting: declare it with declare_settings), SettingRefused (an administrator already refused these words), SettingAlreadyProposed, TooManySettingProposals (three wait at most), InvalidSettingWording, UnknownSettingFamily. Answers the listing afterwards.",
       "inputSchema": {
         "type": "object",
         "required": [
-          "listingId"
+          "listingId",
+          "wording",
+          "family"
         ],
         "properties": {
           "listingId": {
-            "type": "string",
-            "description": "The listing to publish"
+            "type": "string"
           },
-          "approvalId": {
-            "type": "string",
-            "description": "The person’s approval of this publication (ADR 100), from request_approval once they granted it"
+          "wording": {
+            "type": "string"
+          },
+          "family": {
+            "type": "string"
           },
           "language": {
             "type": "string",
@@ -17627,6 +18133,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -17756,7 +18263,555 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "houseRules": {
+            "type": "object",
+            "required": [
+              "pets",
+              "smoking",
+              "events",
+              "checkInFrom",
+              "checkOutBefore"
+            ],
+            "properties": {
+              "pets": {
+                "type": "boolean"
+              },
+              "smoking": {
+                "type": "boolean"
+              },
+              "events": {
+                "type": "boolean"
+              },
+              "checkInFrom": {
+                "type": "string"
+              },
+              "checkOutBefore": {
+                "type": "string"
+              }
+            }
+          },
+          "houseRulesDeclared": {
+            "type": "boolean"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
+          },
+          "timeZoneSet": {
+            "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
+          },
+          "arrivalInstructions": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "location": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "latitude",
+              "longitude",
+              "withinMetres"
+            ],
+            "properties": {
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "withinMetres": {
+                "type": "integer"
+              }
+            }
+          },
+          "discounts": {
+            "type": "object",
+            "required": [
+              "weeklyPercent",
+              "monthlyPercent"
+            ],
+            "properties": {
+              "weeklyPercent": {
+                "type": "number"
+              },
+              "monthlyPercent": {
+                "type": "number"
+              }
+            }
+          },
+          "extraGuests": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "fromGuests",
+              "perGuestPerNight"
+            ],
+            "properties": {
+              "fromGuests": {
+                "type": "number"
+              },
+              "perGuestPerNight": {
+                "type": "number"
+              }
+            }
+          },
+          "lastMinute": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "withinDays",
+              "percent"
+            ],
+            "properties": {
+              "withinDays": {
+                "type": "number"
+              },
+              "percent": {
+                "type": "number"
+              }
+            }
+          },
+          "bookingWindow": {
+            "type": "object",
+            "required": [
+              "minNoticeDays",
+              "maxAdvanceDays"
+            ],
+            "properties": {
+              "minNoticeDays": {
+                "type": "number"
+              },
+              "maxAdvanceDays": {
+                "type": "number"
+              }
+            }
+          },
+          "arrivalDays": {
+            "type": "object",
+            "required": [
+              "checkInDays",
+              "checkOutDays"
+            ],
+            "properties": {
+              "checkInDays": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "checkOutDays": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "organisationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "verifiedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "registrationNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "url",
+                "type",
+                "size",
+                "addedAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer"
+                },
+                "addedAt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rating": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "cleanliness",
+              "accuracy",
+              "communication",
+              "overall",
+              "count"
+            ],
+            "properties": {
+              "cleanliness": {
+                "type": "number"
+              },
+              "accuracy": {
+                "type": "number"
+              },
+              "communication": {
+                "type": "number"
+              },
+              "overall": {
+                "type": "number"
+              },
+              "count": {
+                "type": "integer"
+              }
+            }
+          },
+          "trader": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "legalName",
+              "registrationNumber",
+              "address"
+            ],
+            "properties": {
+              "legalName": {
+                "type": "string"
+              },
+              "registrationNumber": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              }
+            }
+          },
+          "cityTouristTax": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "per-guest-night",
+                  "percent"
+                ]
+              },
+              "amount": {
+                "type": "number"
+              },
+              "percent": {
+                "type": "number"
+              },
+              "capPerGuestNight": {
+                "type": "number"
+              },
+              "childrenUnder": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
+          },
+          "digest": {
+            "type": "string",
+            "description": "What binds an approval of the listing’s publication to its terms as they are now (ADR 100): a SHA-256"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "accommodation:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Propose setting…",
+        "openai/toolInvocation/invoked": "Propose setting: done",
+        "openstay/context": "Listings",
+        "openstay/operation": "ProposeSetting",
+        "openstay/risk": "L2",
+        "openstay/approval": "none"
+      }
+    },
+    {
+      "name": "publish_listing",
+      "title": "publish listing",
+      "description": "Publishes a draft or suspended listing of the host's, making it bookable, on the person's approval. Read the listing first (its digest binds the approval to its terms as they are: prices, policy, limits, mode, tax), ask the person's approval with request_approval (operation \"PublishListing\", intentionId the listing's id, its digest, an expiresAt), and call with the approvalId once they granted on OpenStay's page. Answers the listing, published. Refused by name when the approval is not granted yet, spent, or for other terms (ApprovalMismatch: a term changed since, so read and ask again), when the listing is already published or archived, when the terms in force were not accepted, or when the city requires a registration number.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "listingId"
+        ],
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "description": "The listing to publish"
+          },
+          "approvalId": {
+            "type": "string",
+            "description": "The person’s approval of this publication (ADR 100), from request_approval once they granted it"
+          },
+          "language": {
+            "type": "string",
+            "description": "The language the texts are wanted in (an Accept-Language value)"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "hostId",
+          "title",
+          "description",
+          "language",
+          "defaultLanguage",
+          "city",
+          "country",
+          "capacity",
+          "bedrooms",
+          "beds",
+          "bathrooms",
+          "nightlyPrice",
+          "cleaningFee",
+          "currency",
+          "cancellationPolicy",
+          "status",
+          "suspendedBy",
+          "minNights",
+          "maxNights",
+          "touristTax",
+          "bookingMode",
+          "amenities",
+          "settings",
+          "proposedSettings",
+          "houseRules",
+          "houseRulesDeclared",
+          "timeZone",
+          "timeZoneSet",
+          "timeZoneFrom",
+          "arrivalInstructions",
+          "location",
+          "discounts",
+          "extraGuests",
+          "lastMinute",
+          "bookingWindow",
+          "arrivalDays",
+          "organisationId",
+          "verified",
+          "verifiedAt",
+          "registrationNumber",
+          "photos",
+          "rating",
+          "trader",
+          "cityTouristTax",
+          "example",
+          "digest"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "hostId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "defaultLanguage": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "number"
+          },
+          "bedrooms": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "beds": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "bathrooms": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nightlyPrice": {
+            "type": "number"
+          },
+          "cleaningFee": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "cancellationPolicy": {
+            "type": "string",
+            "enum": [
+              "flexible",
+              "moderate",
+              "strict"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published",
+              "suspended",
+              "archived"
+            ]
+          },
+          "suspendedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "host",
+              "moderation",
+              null
+            ]
+          },
+          "minNights": {
+            "type": "number"
+          },
+          "maxNights": {
+            "type": "number"
+          },
+          "touristTax": {
+            "type": "number"
+          },
+          "bookingMode": {
+            "type": "string"
+          },
+          "amenities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -18238,6 +19293,80 @@
         "openai/toolInvocation/invoked": "Refuse listing verification: done",
         "openstay/context": "Listings",
         "openstay/operation": "RefuseListingVerification",
+        "openstay/risk": "L3",
+        "openstay/approval": "required"
+      }
+    },
+    {
+      "name": "refuse_setting_proposal",
+      "title": "refuse setting proposal",
+      "description": "For an administrator: refuses a proposed setting with the reason the hosts will read (1 to 500 characters), on the administrator's approval: it leaves every listing that proposed it, and the same words proposed later are refused at once. Ask their approval with request_approval (operation \"RefuseSettingProposal\", intentionId the proposal's id, digest its digest, reason beside it), and call with the approvalId once they granted. Answers the proposal's id and its outcome. Refused NotAllowed to anyone who is not an administrator, SettingProposalAlreadyDecided, InvalidSettingRefusalReason, ApprovalMismatch when the proposal changed since.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "proposalId",
+          "reason"
+        ],
+        "properties": {
+          "proposalId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "approvalId": {
+            "type": "string",
+            "description": "The administrator’s approval of this decision (ADR 117), from a channel that requires one"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "outcome",
+          "setting"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "merged",
+              "refused"
+            ]
+          },
+          "setting": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The setting the listings that proposed it now have"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "moderation:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Refuse setting proposal…",
+        "openai/toolInvocation/invoked": "Refuse setting proposal: done",
+        "openstay/context": "Listings",
+        "openstay/operation": "RefuseSettingProposal",
         "openstay/risk": "L3",
         "openstay/approval": "required"
       }
@@ -19620,6 +20749,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -19749,7 +20879,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -20129,6 +21278,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -20258,7 +21408,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -20714,6 +21883,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -20843,7 +22013,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -21226,6 +22415,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -21355,7 +22545,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -21738,6 +22947,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -21867,7 +23077,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -22250,6 +23479,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -22379,7 +23609,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -22762,6 +24011,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -22891,7 +24141,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -23270,6 +24539,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -23399,7 +24669,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -23778,6 +25067,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -23907,7 +25197,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -24282,6 +25591,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -24411,7 +25721,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -24791,6 +26120,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -24920,7 +26250,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -25314,6 +26663,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -25443,7 +26793,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -25884,6 +27253,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -26013,7 +27383,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -26528,6 +27917,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -26657,7 +28047,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -27040,6 +28449,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -27169,7 +28579,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -27686,6 +29115,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -27815,7 +29245,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
@@ -28198,6 +29647,7 @@
           "bookingMode",
           "amenities",
           "settings",
+          "proposedSettings",
           "houseRules",
           "houseRulesDeclared",
           "timeZone",
@@ -28327,7 +29777,26 @@
             "items": {
               "type": "string"
             },
-            "description": "Where it is and what kind of place it is, from the closed list of settings (ADR 122)"
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "houseRules": {
             "type": "object",
