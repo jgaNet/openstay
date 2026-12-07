@@ -25,6 +25,11 @@ export interface UnitsAddedPayload {
   unitIds: string[];
   title: string;
   description: string;
+  /**
+   * The language `title` and `description` are written in, a tag (`fr`, `en-GB`), which each unit listing takes as its own; null or
+   * absent when the type was given none, and Listings then writes the units in the language of the account that added them.
+   */
+  language?: string | null;
   capacity: number;
   nightlyPrice: number;
   currency: string;

@@ -66,6 +66,7 @@ export class RoomType extends AggregateRoot {
   readonly #country: string;
   readonly #currency: string;
   readonly #addedAt: string;
+  readonly #language: string | null;
   #details: RoomTypeDetails;
   #nightlyPrice: number;
   #unitIds: string[];
@@ -79,6 +80,7 @@ export class RoomType extends AggregateRoot {
     this.#country = s.country;
     this.#currency = s.currency;
     this.#addedAt = s.addedAt;
+    this.#language = s.language ?? null;
     this.#details = { name: s.name, description: s.description, capacity: s.capacity };
     this.#nightlyPrice = s.nightlyPrice;
     this.#unitIds = [...s.unitIds];
@@ -93,6 +95,8 @@ export class RoomType extends AggregateRoot {
     by: EstablishmentActor;
     details: RoomTypeDetails;
     nightlyPrice: number;
+    /** The language its name and description are written in, checked (`checkRoomTypeLanguage`); left out, none. */
+    language?: string | null;
     at: Date;
   }): IResult<RoomType> {
     if (!mayChange(input.by)) return Result.fail(new NotAnEstablishmentManager());
@@ -104,6 +108,7 @@ export class RoomType extends AggregateRoot {
       organisationId: establishment.organisationId,
       hostId: establishment.hostId,
       ...input.details,
+      language: input.language ?? null,
       nightlyPrice: input.nightlyPrice,
       city: establishment.city,
       country: establishment.country,
@@ -140,6 +145,11 @@ export class RoomType extends AggregateRoot {
 
   get organisationId(): string {
     return this.#organisationId;
+  }
+
+  /** The language its name and description are written in, which its units take; null when none was given. */
+  get language(): string | null {
+    return this.#language;
   }
 
   get capacity(): number {
@@ -215,6 +225,7 @@ export class RoomType extends AggregateRoot {
         unitIds,
         title: this.#details.name,
         description: this.#details.description,
+        language: this.#language,
         capacity: this.#details.capacity,
         nightlyPrice: this.#nightlyPrice,
         currency: this.#currency,
@@ -307,6 +318,7 @@ export class RoomType extends AggregateRoot {
       organisationId: this.#organisationId,
       hostId: this.#hostId,
       ...this.#details,
+      language: this.#language,
       nightlyPrice: this.#nightlyPrice,
       city: this.#city,
       country: this.#country,

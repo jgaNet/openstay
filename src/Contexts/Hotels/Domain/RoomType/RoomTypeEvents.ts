@@ -45,6 +45,7 @@ export class UnitsAddedEvent extends DomainEvent<{
   unitIds: string[];
   title: string;
   description: string;
+  language: string | null;
   capacity: number;
   nightlyPrice: number;
   currency: string;

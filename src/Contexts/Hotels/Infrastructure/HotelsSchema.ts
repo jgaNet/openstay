@@ -3,7 +3,7 @@
  * listing at its place in the type, replaced when the type is saved: the primary key on the listing holds that a listing is a unit of
  * one type at most, whatever the code checks first. An allotment is one row, its units one JSON array in their order. Each row carries
  * the version it was saved at (CONC-OPTIMISTIC). An establishment's place on the map is its two columns, both null until it is placed
- * (the establishment-location storm), added to a database made before it.
+ * (the establishment-location storm), added to a database made before it; so is a room type's language, null when none was given.
  */
 export const HOTELS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS establishments (
@@ -38,6 +38,7 @@ export const HOTELS_SCHEMA = `
     name TEXT NOT NULL,
     description TEXT NOT NULL,
     capacity INTEGER NOT NULL,
+    language TEXT,
     nightly_price INTEGER NOT NULL,
     city TEXT NOT NULL,
     country TEXT NOT NULL,
@@ -45,6 +46,7 @@ export const HOTELS_SCHEMA = `
     added_at TEXT NOT NULL,
     version INTEGER NOT NULL
   );
+  ALTER TABLE room_types ADD COLUMN IF NOT EXISTS language TEXT;
   CREATE INDEX IF NOT EXISTS room_types_by_establishment ON room_types (establishment_id, seq);
   CREATE TABLE IF NOT EXISTS room_type_units (
     listing_id TEXT PRIMARY KEY,

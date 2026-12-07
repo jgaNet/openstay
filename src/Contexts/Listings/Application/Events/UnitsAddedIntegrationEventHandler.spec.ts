@@ -9,6 +9,7 @@ import {
   UnitsAddedPayload,
 } from '@SharedKernel/Application/IntegrationEvents/HotelsIntegrationEvents';
 
+import { IHosts } from '@Contexts/Listings/Application/Ports/IHosts';
 import { CityRegistrationRead } from '@Contexts/Listings/Application/Ports/ICityRegistrations';
 import { TermsStanding } from '@Contexts/Listings/Domain/Listing/AcceptedTerms';
 import { Id } from '@Architecture/Domain';
@@ -74,13 +75,17 @@ const added = (overrides: Partial<UnitsAddedPayload> = {}) =>
     ...overrides,
   });
 
-const handler = (rule = NO_RULE, terms = ACCEPTED, asked: string[] = []) =>
+/** The account that adds the units reads in `language`. */
+const readingIn = (language: string | null) => ({ languageOf: async () => language }) as unknown as IHosts;
+
+const handler = (rule = NO_RULE, terms = ACCEPTED, asked: string[] = [], hosts = readingIn('en')) =>
   new UnitsAddedIntegrationEventHandler(
     listings,
     { registrationOf: async city => (asked.push(city), rule) },
     { of: async accountId => (asked.push(accountId), terms) },
     () => NOW,
     NO_ZONE,
+    hosts,
   );
 
 describe('UnitsAddedIntegrationEventHandler (Hotels → Listings)', () => {
@@ -113,6 +118,25 @@ describe('UnitsAddedIntegrationEventHandler (Hotels → Listings)', () => {
     expect(published.map(each => each.name)).toEqual(
       expect.arrayContaining(['ListingDraftedEvent', 'ListingUnlistedEvent', 'ListingPublishedEvent']),
     );
+  });
+
+  it('writes each unit in the type’s language, or in the language of the account that added it when the type has none', async () => {
+    await handler(NO_RULE, ACCEPTED, [], readingIn('en')).execute(
+      added({ unitIds: ['unit-1'], title: 'Chambre double', description: 'Vue sur la Loire', language: 'fr' }),
+      context().ctx,
+    );
+    expect(await queries.findView('unit-1')).toMatchObject({
+      title: 'Chambre double',
+      description: 'Vue sur la Loire',
+      defaultLanguage: 'fr',
+    });
+    await handler(NO_RULE, ACCEPTED, [], readingIn('pt')).execute(added({ unitIds: ['unit-2'] }), context().ctx);
+    expect((await queries.findView('unit-2'))?.defaultLanguage).toBe('pt');
+    await handler(NO_RULE, ACCEPTED, [], readingIn(null)).execute(
+      added({ unitIds: ['unit-3'], language: null }),
+      context().ctx,
+    );
+    expect((await queries.findView('unit-3'))?.defaultLanguage).toBe('en');
   });
 
   it('changes nothing and records nothing when the same fact is delivered twice', async () => {

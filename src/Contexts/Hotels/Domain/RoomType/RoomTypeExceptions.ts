@@ -119,3 +119,15 @@ export class NotAUnitOfTheType extends Exception {
     });
   }
 }
+
+/** The language a room type is written in is a tag: two or three letters, optionally a dash and a two-letter region (`fr`, `en-GB`). */
+export class InvalidRoomTypeLanguage extends Exception {
+  constructor(language: unknown) {
+    super({
+      service: 'Hotels',
+      type: 'InvalidRoomTypeLanguage',
+      message: 'A room type’s language is a tag such as fr, en or en-GB',
+      context: { language },
+    });
+  }
+}

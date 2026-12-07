@@ -137,6 +137,7 @@ export const hotelOperations: Operation[] = [
         description: String(input.description),
         capacity: num(input.capacity),
         nightlyPrice: num(input.nightlyPrice),
+        ...(input.language === undefined || input.language === null ? {} : { language: String(input.language) }),
       }),
     async run(input, context) {
       return outcomeOf(this.command!(input), context);

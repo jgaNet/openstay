@@ -254,7 +254,7 @@
     add.innerHTML = `<summary><b>${T.types.add}</b></summary>`;
     add.appendChild(
       form(
-        `${field('name', T.types.name, 'required')}${area('description', T.types.description)}<div class="two">${field('capacity', T.types.capacity, 'type="number" min="1" value="2" required')}${field('price', T.types.price.replace('{cur}', e.currency), 'type="number" min="0" step="0.01" required')}</div><button class="pill-btn primary" type="submit">${T.types.addSubmit}</button>`,
+        `${field('name', T.types.name, 'required')}${area('description', T.types.description)}<div class="two">${field('capacity', T.types.capacity, 'type="number" min="1" value="2" required')}${field('price', T.types.price.replace('{cur}', e.currency), 'type="number" min="0" step="0.01" required')}</div><div class="field"><label>${T.types.language}</label><select name="language">${languages()}</select><p class="muted small">${T.types.languageNote}</p></div><button class="pill-btn primary" type="submit">${T.types.addSubmit}</button>`,
         async F => {
           const made = await command(base + '/room-types', {
             body: {
@@ -262,6 +262,7 @@
               description: F.description.value.trim(),
               capacity: Number(F.capacity.value),
               nightlyPrice: cents(F.price.value),
+              language: F.language.value,
             },
             auth,
           });
@@ -274,6 +275,23 @@
     );
     types.appendChild(add);
     return card;
+  }
+
+  // The languages a room type's text may be written in, each named in itself; the page's own language comes first, chosen.
+  function languages() {
+    const all = [
+      ['fr', 'Français'],
+      ['en', 'English'],
+      ['de', 'Deutsch'],
+      ['es', 'Español'],
+      ['it', 'Italiano'],
+      ['pt', 'Português'],
+      ['nl', 'Nederlands'],
+    ];
+    const page = (document.documentElement.lang || 'fr').slice(0, 2);
+    return all
+      .map(([tag, name]) => `<option value="${tag}"${tag === page ? ' selected' : ''}>${name}</option>`)
+      .join('');
   }
 
   // ---- a room type: its price, its units, its blocks, its nights ------------------------------------------------
