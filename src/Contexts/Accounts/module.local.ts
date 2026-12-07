@@ -127,6 +127,17 @@ import { ApprovalRetriedHandler } from '@Contexts/Accounts/Application/Events/Ap
 import { ApprovalGrantedEvent, ApprovalRetriedEvent } from '@Contexts/Accounts/Domain/Approval/ApprovalEvents';
 import { PostgresApprovals } from '@Contexts/Accounts/Infrastructure/PostgresApprovals';
 import { PostgresApprovalQueries } from '@Contexts/Accounts/Infrastructure/PostgresApprovalQueries';
+import { StartActingAsCommandEvent } from '@Contexts/Accounts/Application/Commands/StartActingAs/StartActingAsCommandEvent';
+import { StartActingAsCommandHandler } from '@Contexts/Accounts/Application/Commands/StartActingAs/StartActingAsCommandHandler';
+import { EndActingAsCommandEvent } from '@Contexts/Accounts/Application/Commands/EndActingAs/EndActingAsCommandEvent';
+import { EndActingAsCommandHandler } from '@Contexts/Accounts/Application/Commands/EndActingAs/EndActingAsCommandHandler';
+import { GetActingSessionQueryHandler } from '@Contexts/Accounts/Application/Queries/GetActingSession/GetActingSessionQueryHandler';
+import { FindAccountByEmailQueryHandler } from '@Contexts/Accounts/Application/Queries/FindAccountByEmail/FindAccountByEmailQueryHandler';
+import { ActingStartedHandler } from '@Contexts/Accounts/Application/Events/ActingStartedHandler';
+import { ActingEndedHandler } from '@Contexts/Accounts/Application/Events/ActingEndedHandler';
+import { ActingEndedEvent, ActingStartedEvent } from '@Contexts/Accounts/Domain/ActingSession/ActingSessionEvents';
+import { PostgresActingSessions } from '@Contexts/Accounts/Infrastructure/PostgresActingSessions';
+import { PostgresActingSessionQueries } from '@Contexts/Accounts/Infrastructure/PostgresActingSessionQueries';
 
 /**
  * The Accounts context, wired to the database the application keeps its state in. The signing key
@@ -149,6 +160,8 @@ import { PostgresApprovalQueries } from '@Contexts/Accounts/Infrastructure/Postg
  * `approvalPage` is where the person grants an approval (ADR 100): the front end's page for it, given the approval's id, which the
  * composition root knows from APPROVAL_PAGE_URL; the answer to a request carries it. A grant, and a retry, are announced as the
  * integration event ApprovalGranted, which the context that owns the operation runs it on (ADR 119).
+ * An administrator acts as an account for an hour (ADR 124): `authenticate` checks a session's token against the sessions at each
+ * request, at `clock`; the MCP transport asks GetActingSession, as the administrator, at each call.
  */
 export function accountsWiring(
   database: PostgresDatabase,
@@ -182,6 +195,8 @@ export function accountsWiring(
   const agentAccessQueries = new PostgresAgentAccessQueries(database);
   const approvals = new PostgresApprovals(database);
   const approvalQueries = new PostgresApprovalQueries(database);
+  const actingSessions = new PostgresActingSessions(database);
+  const actingSessionQueries = new PostgresActingSessionQueries(database);
 
   const module = new Module({
     name: 'Accounts',
@@ -262,6 +277,14 @@ export function accountsWiring(
       { event: GrantApprovalCommandEvent, handlers: [new GrantApprovalCommandHandler(approvals, clock)] },
       { event: RefuseApprovalCommandEvent, handlers: [new RefuseApprovalCommandHandler(approvals, clock)] },
       { event: RetryApprovalCommandEvent, handlers: [new RetryApprovalCommandHandler(approvals, clock)] },
+      {
+        event: StartActingAsCommandEvent,
+        handlers: [new StartActingAsCommandHandler(actingSessions, accounts, accountQueries, clock)],
+      },
+      {
+        event: EndActingAsCommandEvent,
+        handlers: [new EndActingAsCommandHandler(actingSessions, accountQueries, clock)],
+      },
     ],
     domainEvents: [
       { event: AccountClosedEvent, handlers: [new AccountClosedHandler()] },
@@ -280,6 +303,8 @@ export function accountsWiring(
       { event: AgentAccessRevokedEvent, handlers: [new AgentAccessRevokedHandler(linkQueries, providerGrants)] },
       { event: ApprovalGrantedEvent, handlers: [new ApprovalGrantedHandler()] },
       { event: ApprovalRetriedEvent, handlers: [new ApprovalRetriedHandler()] },
+      { event: ActingStartedEvent, handlers: [new ActingStartedHandler()] },
+      { event: ActingEndedEvent, handlers: [new ActingEndedHandler()] },
     ],
     queries: [
       new GetAccountQueryHandler(accountQueries),
@@ -294,16 +319,19 @@ export function accountsWiring(
       new GetMyAgentsQueryHandler(agentAccessQueries),
       new GetMyApprovalsQueryHandler(approvalQueries, clock),
       new GetApprovalQueryHandler(approvalQueries, clock),
+      new GetActingSessionQueryHandler(actingSessionQueries, accountQueries, clock),
+      new FindAccountByEmailQueryHandler(accountQueries),
     ],
   });
 
   return {
     module,
-    authenticate: bearerAuthenticator(tokens, accountQueries, {
-      tokens: delegatedTokens,
-      links: linkQueries,
-      agents: agentAccessQueries,
-    }),
+    authenticate: bearerAuthenticator(
+      tokens,
+      accountQueries,
+      { tokens: delegatedTokens, links: linkQueries, agents: agentAccessQueries },
+      { sessions: actingSessionQueries, clock },
+    ),
     accountQueries,
     organisationQueries,
     tokens,

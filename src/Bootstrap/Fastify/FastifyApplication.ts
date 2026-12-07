@@ -170,9 +170,11 @@ export class FastifyApplication extends Application {
     this.fastify.addHook('preHandler', (request, reply, done) => {
       const traceId = (request.headers['x-trace-id'] as string) || uuidv4();
 
+      // The administrator acting as the subject, when the token is an acting session's (ADR 124): named beside the caller, for the record.
       request.executionContext = this.executionContext(traceId, {
         subjectId: request.auth.subjectId,
         role: request.auth.role,
+        ...(request.auth.actingAdministratorId ? { actingAdministratorId: request.auth.actingAdministratorId } : {}),
       });
 
       reply.header('x-trace-id', traceId);
@@ -293,7 +295,7 @@ export class FastifyApplication extends Application {
     );
     if (operation.status === OperationStatus.SUCCESS) {
       const result = operation.result?.isSuccess() ? operation.result.data : undefined;
-      const body = present(result);
+      const body = await present(result);
       return body === undefined ? reply.code(status).send() : reply.code(status).send(body);
     }
     if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) {

@@ -2,6 +2,7 @@ import { FastifyRequest } from 'fastify';
 
 import { Role } from '@SharedKernel/Domain';
 import { CommandEvent, IResult } from '@Architecture/Domain';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { ITokens } from '@Contexts/Accounts/Application/Ports/ITokens';
 import { IDelegatedTokens } from '@Contexts/Accounts/Application/Ports/IDelegatedTokens';
@@ -11,6 +12,8 @@ import { IAgentAccessQueries } from '@Contexts/Accounts/Domain/AgentAccess/Ports
 import { AccessRevoked } from '@Contexts/Accounts/Domain/AgentAccess/AgentAccessExceptions';
 import { LinkSubjectCommandEvent } from '@Contexts/Accounts/Application/Commands/LinkSubject/LinkSubjectCommandEvent';
 import { LinkedSubject } from '@Contexts/Accounts/Application/Commands/LinkSubject/LinkSubjectCommandHandler';
+import { IActingSessionQueries } from '@Contexts/Accounts/Domain/ActingSession/Ports/IActingSessionQueries';
+import { ActingSessionEnded } from '@Contexts/Accounts/Domain/ActingSession/ActingSessionExceptions';
 
 /** What the transport lends the authentication: a way to run a command, as a route would, before anyone is signed in. */
 export type RunCommand = (command: CommandEvent<unknown>) => Promise<IResult<unknown> | undefined>;
@@ -29,6 +32,12 @@ export interface DelegatedSignIn {
   agents: IAgentAccessQueries;
 }
 
+/** The acting sessions a token of one is checked against at each request (ADR 124), and the one clock that says when it is. */
+export interface ActingSignIn {
+  sessions: IActingSessionQueries;
+  clock: Clock;
+}
+
 /**
  * Who is calling, from `Authorization: Bearer <token>`. OpenStay's own token first (ADR 2): one that proves nothing, or that
  * the account no longer stands behind (it is suspended, or its session epoch moved on: request 66), leaves the caller
@@ -40,8 +49,17 @@ export interface DelegatedSignIn {
  * refusal says why when the client asks for the link itself. An account that is suspended or closed leaves the caller
  * anonymous too, as its own tokens would. The caller is then the account, acting through the client the token names
  * (`request.agent`, ADR 104): a client the account revoked is refused at once, by name, whatever the route (AccessRevoked).
+ *
+ * A token of an acting session (ADR 124) is the account's token naming the administrator acting as it: the caller is the account,
+ * and `request.auth.actingAdministratorId` the administrator. The session is asked at each request, through Accounts' read model
+ * and at the one clock: one ended, or past its hour, is refused at once, by name, whatever the route (ActingSessionEnded, 401).
  */
-export function bearerAuthenticator(tokens: ITokens, accounts: IAccountQueries, delegated?: DelegatedSignIn) {
+export function bearerAuthenticator(
+  tokens: ITokens,
+  accounts: IAccountQueries,
+  delegated?: DelegatedSignIn,
+  acting?: ActingSignIn,
+) {
   return async (request: FastifyRequest, run?: RunCommand): Promise<AuthenticationRefusal | void> => {
     const match = /^Bearer (\S+)$/.exec(request.headers.authorization ?? '');
     if (!match) return;
@@ -50,6 +68,18 @@ export function bearerAuthenticator(tokens: ITokens, accounts: IAccountQueries, 
     const claims = await tokens.verify(token);
     if (claims) {
       if (!(await accounts.isCurrentSession(claims.accountId, claims.sessionEpoch))) return;
+      if (claims.acting) {
+        if (!acting || !(await acting.sessions.isOpen(claims.acting.sessionId, acting.clock()))) {
+          const refusal = new ActingSessionEnded();
+          return { status: 401, error: refusal.type, message: refusal.message };
+        }
+        request.auth = {
+          subjectId: claims.accountId,
+          role: Role.USER,
+          actingAdministratorId: claims.acting.administratorId,
+        };
+        return;
+      }
       request.auth = { subjectId: claims.accountId, role: Role.USER };
       return;
     }
