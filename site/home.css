@@ -197,7 +197,9 @@ input:focus-visible {
   background: var(--teal);
   color: var(--on-teal);
   border-radius: 999px;
-  padding: 3px 10px;
+  /* A word with no descender sits high in a line box: line-height 1 and one more pixel above centre its letters. */
+  line-height: 1;
+  padding: 6px 10px 5px;
   font-size: 0.8rem;
 }
 .announce:hover span:first-of-type {
