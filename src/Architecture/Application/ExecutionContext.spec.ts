@@ -49,7 +49,13 @@ function contextWith(unitOfWork?: UnitOfWork): ExecutionContext {
 describe('ExecutionContext.afterCommit', () => {
   it('carries the client acting for the caller, when there is one, and hands it to a reaction', () => {
     const person = new ExecutionContext({ traceId: 'trace', eventBus, auth: { subjectId: 'alice', role: 'USER' } });
-    expect(person.auth).toEqual({ subjectId: 'alice', role: 'USER', clientId: undefined, clientName: undefined });
+    expect(person.auth).toEqual({
+      subjectId: 'alice',
+      role: 'USER',
+      clientId: undefined,
+      clientName: undefined,
+      actingAdministratorId: undefined,
+    });
 
     const agent = new ExecutionContext({
       traceId: 'trace',
@@ -62,6 +68,15 @@ describe('ExecutionContext.afterCommit', () => {
       clientId: 'assistant-1',
       clientName: 'Claude',
     });
+
+    // An administrator acting as the account (ADR 124): the subject is the account, the administrator is named beside it.
+    const acting = new ExecutionContext({
+      traceId: 'trace',
+      eventBus,
+      auth: { subjectId: 'alice', role: 'USER', actingAdministratorId: 'admin-1' },
+    });
+    expect(acting.auth).toMatchObject({ subjectId: 'alice', actingAdministratorId: 'admin-1' });
+    expect(acting.forReaction().auth).toMatchObject({ subjectId: 'alice', actingAdministratorId: 'admin-1' });
   });
 
   it('runs the callback only once the transaction is committed', async () => {
