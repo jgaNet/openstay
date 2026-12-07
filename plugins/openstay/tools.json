@@ -30116,7 +30116,7 @@
     {
       "name": "translate_establishment",
       "title": "translate establishment",
-      "description": "Writes the description of one of the organisation's hotels or guest houses in a language (language, a tag such as fr, en or en-GB). In its own language, it becomes its own description; in another, that language's text is replaced, or written if it had none. A traveller whose language matches reads it. The owner or a manager of the organisation may; it answers the establishment's id. Refused by name: InvalidEstablishmentLanguage, InvalidEstablishmentDescription, NotAnEstablishmentManager.",
+      "description": "Writes the description of one of the organisation's hotels or guest houses in a language (language, a tag such as fr, en or en-GB). In its own language, it becomes its own description; in another, that language's text is replaced, or written if it had none. One with no own language (language null in get_establishment) takes the language its unchanged description is written in as its own. A traveller whose language matches reads it. The owner or a manager of the organisation may; it answers the establishment's id. Refused by name: InvalidEstablishmentLanguage, InvalidEstablishmentDescription, NotAnEstablishmentManager.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -30705,7 +30705,7 @@
     {
       "name": "translate_room_type",
       "title": "translate room type",
-      "description": "Writes the name and the description of one of the organisation's room types in a language (language, a tag such as fr, en or en-GB). In the type's own language, they become its own name and description; in another, that language's text is replaced, or written if it had none. Every room of the type is written the same way, and a room added later takes it too. A traveller whose language matches reads the type, the hotel's page and the search in it. The owner or a manager of the organisation may; it answers the type's id. Refused by name: InvalidRoomTypeLanguage, InvalidRoomTypeName, InvalidRoomTypeDescription, NotAnEstablishmentManager.",
+      "description": "Writes the name and the description of one of the organisation's room types in a language (language, a tag such as fr, en or en-GB). In the type's own language, they become its own name and description; in another, that language's text is replaced, or written if it had none. A type with no own language (language null in get_room_type) takes the language its unchanged name and description are written in as its own. Every room of the type is written the same way, and a room added later takes it too. A traveller whose language matches reads the type, the hotel's page and the search in it. The owner or a manager of the organisation may; it answers the type's id. Refused by name: InvalidRoomTypeLanguage, InvalidRoomTypeName, InvalidRoomTypeDescription, NotAnEstablishmentManager.",
       "inputSchema": {
         "type": "object",
         "required": [

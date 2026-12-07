@@ -42,7 +42,7 @@ export class Establishment extends AggregateRoot {
   #status: EstablishmentStatus;
   #publishedAt: string | null;
   #location: EstablishmentLocation | null;
-  readonly #language: string | null;
+  #language: string | null;
   #translations: EstablishmentTranslation[];
 
   private constructor(
@@ -192,8 +192,13 @@ export class Establishment extends AggregateRoot {
     if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
 
     const { language, description } = translation;
-    if (language === this.#language) {
-      if (description === this.#details.description) return Result.ok(this._id.value);
+    const ownText = description === this.#details.description;
+    if (this.#language === null && ownText) {
+      // An establishment opened before it had a language: its own text written in a language says which language it is in.
+      this.#language = language;
+      this.#translations = this.#translations.filter(each => each.language !== language);
+    } else if (language === this.#language) {
+      if (ownText) return Result.ok(this._id.value);
       this.#details = { ...this.#details, description };
     } else {
       const had = this.#translations.find(each => each.language === language);

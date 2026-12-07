@@ -68,7 +68,7 @@ export class RoomType extends AggregateRoot {
   readonly #country: string;
   readonly #currency: string;
   readonly #addedAt: string;
-  readonly #language: string | null;
+  #language: string | null;
   #details: RoomTypeDetails;
   #nightlyPrice: number;
   #unitIds: string[];
@@ -203,8 +203,13 @@ export class RoomType extends AggregateRoot {
     if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
 
     const { language, name, description } = translation;
-    if (language === this.#language) {
-      if (name === this.#details.name && description === this.#details.description) return Result.ok(this._id.value);
+    const ownText = name === this.#details.name && description === this.#details.description;
+    if (this.#language === null && ownText) {
+      // A type added before it had a language: its own text written in a language says which language it is in.
+      this.#language = language;
+      this.#translations = this.#translations.filter(each => each.language !== language);
+    } else if (language === this.#language) {
+      if (ownText) return Result.ok(this._id.value);
       this.#details = { ...this.#details, name, description };
     } else {
       const had = this.#translations.find(each => each.language === language);

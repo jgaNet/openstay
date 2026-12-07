@@ -305,7 +305,7 @@
     const list = written.length
       ? T.translations.existing.replace('{list}', written.map(w => languageName(w.language)).join(', '))
       : T.translations.none;
-    d.innerHTML = `<summary>${T.translations.title}</summary><p class="muted small">${T.translations.note}${own ? ' ' + esc(T.translations.own.replace('{name}', languageName(own))) : ''} ${esc(list)}</p>`;
+    d.innerHTML = `<summary>${T.translations.title}</summary><p class="muted small">${T.translations.note}${' ' + esc(own ? T.translations.own.replace('{name}', languageName(own)) : T.translations.unknownOwn)} ${esc(list)}</p>`;
     const first = (LANGUAGES.find(([tag]) => tag !== own) || ['en'])[0];
     const textOf = tag => written.find(w => w.language === tag) || {};
     const html =

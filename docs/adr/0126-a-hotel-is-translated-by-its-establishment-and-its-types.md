@@ -28,6 +28,11 @@ the traveller reading in their language on the page, the search and over MCP.
   `SearchRoomTypes`) apply it: a traveller reads the establishment and the types in the language they ask for when one is
   written, in the own language otherwise. The host's own read (`GetMyEstablishments`) answers the own text and every
   translation, to edit them.
+- **A text without a language is given one by writing it in it** (added on 7 December 2026, after the first production
+  translations). A type or an establishment made before it had a language has none, and a reader who asks for its own language
+  (`fr, en` for a French hotel) would be answered the first translation they also accept. Writing its own text, unchanged, in a
+  language says which language it is in: the type or the establishment takes that language as its own, and keeps no translation
+  in it. A different text in that language is a translation, as before.
 
 ## Consequences
 
