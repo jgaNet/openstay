@@ -53,7 +53,92 @@ window.OpenStay = (() => {
     } catch {
       /* no body, or not JSON */
     }
+    // The administrator's session as an account ended (stopped elsewhere, or its hour passed): their own token again.
+    if (response.status === 401 && data && data.error === 'ActingSessionEnded') acting.restore();
     return { status: response.status, data };
+  }
+
+  // An administrator acting as an account (ADR 124): the session's token is the one every page uses, the administrator's own
+  // kept aside; a banner says so on every page, until when, with a way to stop. Stopping, or the hour passing, gives the
+  // administrator's own token back.
+  const ACTING = 'openstay.acting';
+  const ADMIN_TOKEN = 'openstay.adminToken';
+  const kept = {
+    get: key => {
+      try {
+        return localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    set: (key, value) => {
+      try {
+        localStorage.setItem(key, value);
+      } catch {
+        /* a private window keeps nothing */
+      }
+    },
+    remove: key => {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        /* nothing to remove */
+      }
+    },
+  };
+  const acting = {
+    get() {
+      try {
+        const session = JSON.parse(kept.get(ACTING) || 'null');
+        return session && session.token === token.get() ? session : null;
+      } catch {
+        return null;
+      }
+    },
+    start(session, adminToken) {
+      kept.set(ADMIN_TOKEN, adminToken);
+      kept.set(ACTING, JSON.stringify(session));
+      token.set(session.token);
+    },
+    restore() {
+      const admin = kept.get(ADMIN_TOKEN);
+      kept.remove(ACTING);
+      kept.remove(ADMIN_TOKEN);
+      if (admin) token.set(admin);
+    },
+    async stop() {
+      const session = acting.get();
+      const admin = kept.get(ADMIN_TOKEN);
+      if (session && admin)
+        await call('/admin/acting/' + encodeURIComponent(session.id) + '/end', { method: 'POST', auth: admin }).catch(
+          () => null,
+        );
+      acting.restore();
+    },
+  };
+  function actingBanner() {
+    const session = acting.get();
+    if (!session) return;
+    if (new Date(session.endsAt) <= new Date()) return acting.restore();
+    const en = (document.documentElement.lang || 'fr').startsWith('en');
+    const until = new Date(session.endsAt).toLocaleTimeString(en ? 'en-GB' : 'fr-FR', { timeStyle: 'short' });
+    const bar = document.createElement('div');
+    bar.className = 'acting-bar';
+    bar.setAttribute('role', 'status');
+    bar.innerHTML = `<span>${en ? 'You are acting as' : 'Vous agissez en tant que'} <b>${esc(session.email || session.accountId)}</b> ${en ? 'until' : "jusqu'à"} ${until}</span><button type="button">${en ? 'Stop' : 'Arrêter'}</button>`;
+    bar.querySelector('button').addEventListener('click', async () => {
+      await acting.stop();
+      location.reload();
+    });
+    document.body.prepend(bar);
+    // The hour ends while the page is open: the banner goes, and the administrator is themselves again.
+    setTimeout(
+      () => {
+        acting.restore();
+        location.reload();
+      },
+      new Date(session.endsAt) - new Date(),
+    );
   }
   async function settled(operationId, auth, deadlineMs = 20000) {
     const until = Date.now() + deadlineMs;
@@ -123,5 +208,8 @@ window.OpenStay = (() => {
   const esc = s =>
     String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-  return { api, demo, keep, token, call, settled, page, money, day, when, esc, params };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', actingBanner);
+  else actingBanner();
+
+  return { api, demo, keep, token, call, settled, page, money, day, when, esc, params, acting };
 })();

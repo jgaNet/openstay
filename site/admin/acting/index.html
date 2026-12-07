@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agir en tant qu'un compte — OpenStay</title>
+    <meta name="description" content="La file des demandes de vérification d'annonces, pour les administrateurs d'OpenStay." />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="canonical" href="https://openstay.exostic.com/admin/acting/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/admin/acting/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/admin/acting/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../../home.css" />
+    <link rel="stylesheet" href="../../account.css" />
+  </head>
+  <body data-page="admin-verifications">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Principal">
+          <a href="../../">Accueil</a>
+          <a href="../../account/" data-keep>Mon compte</a>
+          <a href="../../en/admin/acting/" lang="en" hreflang="en">English</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button">Se déconnecter</button>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="account-col">
+        <h1>Agir en tant qu'un compte</h1>
+        <p class="lede">Pour intervenir sur un compte quand il le faut : retrouvez-le par son e-mail, donnez la raison, et agissez en son nom pendant une heure. Le compte est prévenu par e-mail ; tout est inscrit au journal d'audit.</p>
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <div id="acting"></div>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "fr-FR", "prelaunch": "OpenStay est en pré-lancement : l'administration ouvrira avec les premiers hôtes.", "loading": "Chargement…", "working": "Un instant…", "network": "Impossible de joindre OpenStay. Vérifiez votre connexion et réessayez.", "badShape": "La demande est mal formée.", "stillPending": "Toujours en cours ; rechargez dans un instant.", "email": "E-mail du compte", "find": "Chercher", "noAccount": "Aucun compte n'a cet e-mail.", "twoFactor": "double authentification active", "suspended": "suspendu", "roles": {"traveller": "voyageur", "host": "hôte"}, "reason": "Raison", "reasonHint": "Par exemple : ajouter les cadres aux annonces d'exemple, à la demande du propriétaire du compte.", "warning": "Pendant une heure, vous agirez exactement comme ce compte, sur tout le site et par l'assistant : rien n'est interdit. Le compte reçoit un e-mail avec votre raison.", "start": "Agir en tant que ce compte pendant une heure", "already": "Vous agissez déjà en tant que {email}.", "stop": "Arrêter", "errors": {"ActingNeedsTwoFactor": "Activez d'abord la double authentification sur votre compte d'administrateur.", "InvalidActingReason": "La raison fait de 10 à 500 caractères.", "AlreadyActing": "Vous agissez déjà en tant qu'un compte : arrêtez d'abord.", "CannotActAsAnAdministrator": "On n'agit pas en tant qu'un autre administrateur.", "NotFound": "Ce compte n'existe plus.", "NotAllowed": "Seul un administrateur peut faire cela.", "unknown": "Refusé ({name})."}};
+    </script>
+    <script src="../../api.js"></script>
+    <script src="../../acting.js"></script>
+  </body>
+</html>

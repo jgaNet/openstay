@@ -1024,3 +1024,29 @@ footer a {
     min-width: 0;
   }
 }
+
+/* An administrator acting as an account (ADR 124): on every page, above everything. */
+.acting-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+  padding: 8px 16px;
+  background: #b45309;
+  color: #fff;
+  font-size: 0.9rem;
+  text-align: center;
+}
+.acting-bar button {
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: transparent;
+  color: #fff;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
