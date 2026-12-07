@@ -149,7 +149,7 @@ test('the home pages lead to /connect, in French and in English', async () => {
     await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.fulfill({ status: 200, body: '' }));
     const page = await context.newPage();
     await page.goto(`${origin}${home}`);
-    await page.getByRole('link', { name: label }).click();
+    await page.locator('footer').getByRole('link', { name: label }).click();
     await page.waitForSelector('.int-card');
     assert.equal(new URL(page.url()).pathname, target);
     await context.close();
@@ -190,7 +190,11 @@ test('ChatGPT has no install link until its app is published: its steps open fro
     await summary.focus();
     await page.keyboard.press('Enter');
     assert.equal(await card.locator('.steps').isVisible(), true);
-    assert.match(await summary.innerText(), /Hide the steps/);
+    // The label and the event follow the details' toggle event, which the browser fires after the click.
+    await page.waitForFunction(() =>
+      /Hide the steps/.test(document.querySelector('[data-integration="chatgpt"] summary').textContent),
+    );
+    await page.waitForFunction(() => window.__events.some(e => e.name === 'integration_manual_setup_opened'));
     assert.equal(await card.locator('.steps > li').count(), 6);
     assert.equal(await card.locator('.steps a').first().getAttribute('href'), 'https://chatgpt.com/plugins');
     assert.equal(await card.locator('.steps code.mcp-url').innerText(), MCP);
@@ -312,5 +316,65 @@ test('the keyboard: the skip link comes first, and every focus is visible', asyn
     }
   } finally {
     await context.close();
+  }
+});
+
+test('on a phone, the header is one line: the logo and the language, sticky as the page scrolls', async () => {
+  for (const [path, lang] of [
+    ['/connect/', 'English'],
+    ['/en/connect/', 'Français'],
+  ]) {
+    const { page, context } = await open(path, { device: PHONE, colorScheme: 'dark' });
+    try {
+      const bar = await page.locator('header.bar').boundingBox();
+      assert.ok(bar.height <= 64, `the header is ${bar.height}px high`);
+      assert.equal(await page.locator('header.bar a.sec:visible').count(), 0);
+      assert.equal(await page.locator('header.bar a.lang').innerText(), lang);
+      await page.mouse.wheel(0, 1500);
+      await page.waitForFunction(() => window.scrollY > 1000);
+      assert.equal((await page.locator('header.bar').boundingBox()).y, 0);
+    } finally {
+      await context.close();
+    }
+  }
+  const { page, context } = await open('/en/connect/');
+  try {
+    assert.equal(await page.locator('header.bar a.sec:visible').count(), 3);
+  } finally {
+    await context.close();
+  }
+});
+
+test('the home pages show the way to /connect above the fold on a phone, and it passes axe', async () => {
+  for (const [home, target, words] of [
+    ['/', '/connect/', /Réservez depuis ChatGPT, Claude ou votre IA/],
+    ['/en/', '/en/connect/', /Book from ChatGPT, Claude or your AI/],
+  ]) {
+    for (const colorScheme of ['light', 'dark']) {
+      const context = await browser.newContext({ ...PHONE, colorScheme });
+      await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.fulfill({ status: 200, body: '' }));
+      const page = await context.newPage();
+      try {
+        await page.goto(`${origin}${home}`);
+        const badge = page.locator('.hero a.announce');
+        assert.match(await badge.innerText(), words);
+        const box = await badge.boundingBox();
+        assert.ok(box.y + box.height <= 812, `the badge ends at ${box.y + box.height}px`);
+        await page.addScriptTag({ content: AXE });
+        const violations = await page.evaluate(async () => {
+          const result = await window.axe.run(
+            { include: [['.hero a.announce'], ['.ai-actions']] },
+            { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] } },
+          );
+          return result.violations.map(v => v.id);
+        });
+        assert.deepEqual(violations, []);
+        await badge.click();
+        await page.waitForSelector('.int-card');
+        assert.equal(new URL(page.url()).pathname, target);
+      } finally {
+        await context.close();
+      }
+    }
   }
 });
