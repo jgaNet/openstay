@@ -149,7 +149,7 @@ test('the home pages lead to /connect, in French and in English', async () => {
     await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.fulfill({ status: 200, body: '' }));
     const page = await context.newPage();
     await page.goto(`${origin}${home}`);
-    await page.getByRole('link', { name: label }).click();
+    await page.locator('footer').getByRole('link', { name: label }).click();
     await page.waitForSelector('.int-card');
     assert.equal(new URL(page.url()).pathname, target);
     await context.close();
@@ -342,5 +342,39 @@ test('on a phone, the header is one line: the logo and the language, sticky as t
     assert.equal(await page.locator('header.bar a.sec:visible').count(), 3);
   } finally {
     await context.close();
+  }
+});
+
+test('the home pages show the way to /connect above the fold on a phone, and it passes axe', async () => {
+  for (const [home, target, words] of [
+    ['/', '/connect/', /Réservez depuis ChatGPT, Claude ou votre IA/],
+    ['/en/', '/en/connect/', /Book from ChatGPT, Claude or your AI/],
+  ]) {
+    for (const colorScheme of ['light', 'dark']) {
+      const context = await browser.newContext({ ...PHONE, colorScheme });
+      await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.fulfill({ status: 200, body: '' }));
+      const page = await context.newPage();
+      try {
+        await page.goto(`${origin}${home}`);
+        const badge = page.locator('.hero a.announce');
+        assert.match(await badge.innerText(), words);
+        const box = await badge.boundingBox();
+        assert.ok(box.y + box.height <= 812, `the badge ends at ${box.y + box.height}px`);
+        await page.addScriptTag({ content: AXE });
+        const violations = await page.evaluate(async () => {
+          const result = await window.axe.run(
+            { include: [['.hero a.announce'], ['.ai-actions']] },
+            { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] } },
+          );
+          return result.violations.map(v => v.id);
+        });
+        assert.deepEqual(violations, []);
+        await badge.click();
+        await page.waitForSelector('.int-card');
+        assert.equal(new URL(page.url()).pathname, target);
+      } finally {
+        await context.close();
+      }
+    }
   }
 });

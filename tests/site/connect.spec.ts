@@ -74,6 +74,17 @@ const docWith = (metas: Record<string, string>) => ({
   },
 });
 
+/** The WCAG contrast ratio of two colours written #rrggbb. */
+function contrast(a: string, b: string): number {
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  };
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+
 const PROD_MCP = 'https://api.openstay.exostic.com/mcp';
 
 describe('the integration registry', () => {
@@ -338,6 +349,31 @@ describe('the pages', () => {
       expect(read(file)).not.toMatch(
         /(client_secret|access_token|refresh_token|api[_-]?key)\s*[:=]|bearer\s+[a-z0-9._-]{12,}|eyJ[a-z0-9_-]{12,}|sk-[a-z0-9]{12,}/i,
       );
+  });
+
+  it.each([
+    ['site/index.html', 'Connecter votre IA'],
+    ['site/en/index.html', 'Connect your AI'],
+  ])('%s puts the way to /connect at the top of its hero, and as a button in its assistant section', (file, button) => {
+    const html = read(file);
+    const hero = html.slice(html.indexOf('<section class="hero">'), html.indexOf('<h1>'));
+    expect(hero).toContain('<a class="announce" href="connect/">');
+    expect(html).toContain(`<a class="pill-btn primary" href="connect/">${button}</a>`);
+  });
+
+  it("the badge's colours meet AA on the home's own tokens, in both schemes", () => {
+    const css = read('site/home.css');
+    const tokens = (re: RegExp) =>
+      Object.fromEntries(
+        [...(re.exec(css)?.[1] ?? '').matchAll(/--([a-z-]+):\s*(#[0-9a-f]{6})/gi)].map(x => [x[1], x[2]]),
+      );
+    const light = tokens(/^:root \{([^}]*)\}/m);
+    const dark = { ...light, ...tokens(/@media \(prefers-color-scheme: dark\) \{\s*:root \{([^}]*)\}/) };
+    for (const palette of [light, dark]) {
+      expect(contrast(palette['teal-ink'], palette['teal-soft'])).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(palette['on-teal'], palette['teal'])).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(palette['teal'], palette['bg'])).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it('the home pages lead to them, and the sitemap lists them', () => {
