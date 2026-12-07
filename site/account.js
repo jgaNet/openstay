@@ -197,6 +197,95 @@
     if (!(await refresh())) return;
     await terms();
     await agents();
+    twoFactor();
+
+    // Two-factor sign-in (request 77): a secret for an authenticator app, shown as a QR code and in text, confirmed with a code
+    // of six digits, which answers ten recovery codes to keep; turned off with a code or a recovery code. An administrator needs
+    // it to act as an account (ADR 124).
+    function twoFactor() {
+      const F = T.tfa;
+      const box = document.getElementById('tfa');
+      document.getElementById('tfa-tag').hidden = !me.twoFactor;
+      if (me.twoFactor) {
+        box.innerHTML = `<p class="lede">${F.on}</p>
+          <form id="tfa-off" class="inline" novalidate><div class="field"><label for="tfa-off-code">${F.codeOrRecovery}</label><input id="tfa-off-code" name="code" type="text" autocomplete="one-time-code" required /></div><button class="pill-btn" type="submit">${F.turnOff}</button></form>`;
+        document.getElementById('tfa-off').addEventListener('submit', e => {
+          e.preventDefault();
+          busy(e.target.querySelector('button'), async () => {
+            hide();
+            const v = e.target.elements.code.value.trim().replace(/\s+/g, '');
+            const body = /^[0-9]{6}$/.test(v) ? { code: v } : { recoveryCode: v };
+            const done = await command('/accounts/me/2fa/disable', { body, auth });
+            if (!done) return;
+            show('ok', F.turnedOff);
+            await refresh();
+            twoFactor();
+          });
+        });
+        return;
+      }
+      box.innerHTML = `<p class="lede">${F.off}</p><button class="pill-btn primary" id="tfa-start" type="button">${F.turnOn}</button>`;
+      document.getElementById('tfa-start').addEventListener('click', e =>
+        busy(e.currentTarget, async () => {
+          hide();
+          const started = await command('/accounts/me/2fa', { body: undefined, auth });
+          if (!started) return;
+          const secret = started.result.secret;
+          const uri =
+            'otpauth://totp/' +
+            encodeURIComponent('OpenStay:' + me.email) +
+            '?secret=' +
+            secret +
+            '&issuer=OpenStay&algorithm=SHA1&digits=6&period=30';
+          box.innerHTML = `<ol class="tfa-steps">
+              <li>${F.step1}<div class="tfa-qr" id="tfa-qr" aria-label="${F.qr}"></div><p class="muted small">${F.manual} <code class="tfa-secret">${S.esc(secret.replace(/(.{4})/g, '$1 ').trim())}</code></p></li>
+              <li>${F.step2}<form id="tfa-confirm" class="inline" novalidate><div class="field"><label for="tfa-code">${F.code}</label><input id="tfa-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required /></div><button class="pill-btn primary" type="submit">${F.confirm}</button></form></li>
+            </ol>`;
+          qr(document.getElementById('tfa-qr'), uri);
+          document.getElementById('tfa-confirm').addEventListener('submit', e2 => {
+            e2.preventDefault();
+            busy(e2.target.querySelector('button'), async () => {
+              hide();
+              const code = e2.target.elements.code.value.trim();
+              const confirmed = await command('/accounts/me/2fa/confirm', { body: { code }, auth });
+              if (!confirmed) return;
+              const codes = (confirmed.result && confirmed.result.recoveryCodes) || [];
+              await refresh();
+              box.innerHTML = `<p class="alert ok">${F.turnedOn}</p>
+                <p><b>${F.recovery}</b></p>
+                <ul class="tfa-codes">${codes.map(c => `<li><code>${S.esc(c)}</code></li>`).join('')}</ul>
+                <div class="actions"><button class="pill-btn" id="tfa-copy" type="button">${F.copy}</button><button class="pill-btn primary" id="tfa-done" type="button">${F.kept}</button></div>`;
+              document.getElementById('tfa-tag').hidden = false;
+              document.getElementById('tfa-copy').addEventListener('click', async () => {
+                try {
+                  await navigator.clipboard.writeText(codes.join('\n'));
+                  show('ok', F.copied);
+                } catch {
+                  show('notice', F.copyByHand);
+                }
+              });
+              document.getElementById('tfa-done').addEventListener('click', () => twoFactor());
+            });
+          });
+        }),
+      );
+    }
+    // The QR code of the secret, drawn by qrcodejs, loaded only when it is needed; the secret in text says the same.
+    function qr(el, text) {
+      const draw = () => {
+        try {
+          new window.QRCode(el, { text, width: 180, height: 180, correctLevel: window.QRCode.CorrectLevel.M });
+        } catch {
+          el.hidden = true;
+        }
+      };
+      if (window.QRCode) return draw();
+      const js = document.createElement('script');
+      js.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+      js.onload = draw;
+      js.onerror = () => (el.hidden = true);
+      document.head.appendChild(js);
+    }
 
     // The account's data as one JSON file (ADR 51), saved by the browser.
     document.getElementById('export').addEventListener('click', e =>
