@@ -7,6 +7,9 @@ import { BlockUnitsCommandEvent } from '@Contexts/Hotels/Application/Commands/Bl
 import { LocateEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/LocateEstablishment/LocateEstablishmentCommandEvent';
 import { OpenEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/OpenEstablishment/OpenEstablishmentCommandEvent';
 import { SetRoomTypePriceCommandEvent } from '@Contexts/Hotels/Application/Commands/SetRoomTypePrice/SetRoomTypePriceCommandEvent';
+import { TranslateEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/TranslateEstablishment/TranslateEstablishmentCommandEvent';
+import { TranslateRoomTypeCommandEvent } from '@Contexts/Hotels/Application/Commands/TranslateRoomType/TranslateRoomTypeCommandEvent';
+import { GetEstablishmentQueryHandler } from '@Contexts/Hotels/Application/Queries/GetEstablishment/GetEstablishmentQueryHandler';
 import { GetRoomTypeQueryHandler } from '@Contexts/Hotels/Application/Queries/GetRoomType/GetRoomTypeQueryHandler';
 import { SearchRoomTypesQueryHandler } from '@Contexts/Hotels/Application/Queries/SearchRoomTypes/SearchRoomTypesQueryHandler';
 import {
@@ -24,9 +27,23 @@ import {
   SearchRoomTypesQuerySchema,
   SearchRoomTypesResSchema,
   SetRoomTypePriceBodySchema,
+  GetEstablishmentResSchema,
+  TranslateEstablishmentBodySchema,
+  TranslateRoomTypeBodySchema,
 } from '@Contexts/Hotels/Presentation/API/REST/Routes/hotels.routes.schema';
 
-import { answer, listed, num, Operation, outcomeOf, underPath, type Answers, type JsonSchema } from './table';
+import {
+  answer,
+  listed,
+  num,
+  Operation,
+  outcomeOf,
+  str,
+  underPath,
+  withLanguage,
+  type Answers,
+  type JsonSchema,
+} from './table';
 
 /**
  * Hotels (the hotels storm, ADR 109): the traveller searches room types, reads one with the units it quotes, and is allotted free
@@ -40,15 +57,18 @@ export const hotelOperations: Operation[] = [
     context: 'Hotels',
     anonymous: true,
     idempotent: true,
-    input: SearchRoomTypesQuerySchema as unknown as JsonSchema,
+    input: withLanguage(SearchRoomTypesQuerySchema as unknown as JsonSchema),
     output: answer(SearchRoomTypesResSchema as unknown as Answers),
     // The guests are read as a number here, as the route's controller reads its query string.
     async run(input, context, application) {
-      const { guests, ...rest } = input;
+      const { guests, language, ...rest } = input;
       const result = await application
         .getModule('Hotels')
         .getQuery(SearchRoomTypesQueryHandler)
-        .handle({ ...rest, guests: guests === undefined ? undefined : Number(guests) }, context);
+        .handle(
+          { ...rest, guests: guests === undefined ? undefined : Number(guests), acceptLanguage: str(language) ?? null },
+          context,
+        );
       return result.isFailure() ? result : Result.ok(listed(result.data));
     },
   },
@@ -58,17 +78,46 @@ export const hotelOperations: Operation[] = [
     context: 'Hotels',
     anonymous: true,
     idempotent: true,
-    input: {
+    input: withLanguage({
       type: 'object',
       required: ['establishmentId', 'roomTypeId'],
       properties: { establishmentId: { type: 'string' }, roomTypeId: { type: 'string' } },
-    },
+    }),
     output: answer(GetRoomTypeResSchema as unknown as Answers),
     async run(input, context, application) {
       return application
         .getModule('Hotels')
         .getQuery(GetRoomTypeQueryHandler)
-        .handle({ establishmentId: String(input.establishmentId), roomTypeId: String(input.roomTypeId) }, context);
+        .handle(
+          {
+            establishmentId: String(input.establishmentId),
+            roomTypeId: String(input.roomTypeId),
+            acceptLanguage: str(input.language) ?? null,
+          },
+          context,
+        );
+    },
+  },
+  {
+    name: 'GetEstablishment',
+    kind: 'query',
+    context: 'Hotels',
+    anonymous: true,
+    idempotent: true,
+    input: withLanguage({
+      type: 'object',
+      required: ['establishmentId'],
+      properties: { establishmentId: { type: 'string' } },
+    }),
+    output: answer(GetEstablishmentResSchema as unknown as Answers),
+    async run(input, context, application) {
+      return application
+        .getModule('Hotels')
+        .getQuery(GetEstablishmentQueryHandler)
+        .handle(
+          { establishmentId: String(input.establishmentId), acceptLanguage: str(input.language) ?? null },
+          context,
+        );
     },
   },
   {
@@ -100,6 +149,47 @@ export const hotelOperations: Operation[] = [
     input: OpenEstablishmentBodySchema as unknown as JsonSchema,
     output: IdResultSchema as unknown as JsonSchema,
     command: input => OpenEstablishmentCommandEvent.set(input as unknown as OpenEstablishmentCommandEvent['payload']),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
+    },
+  },
+  {
+    name: 'TranslateEstablishment',
+    kind: 'command',
+    context: 'Hotels',
+    anonymous: false,
+    idempotent: true,
+    input: underPath(['establishmentId', 'language'], TranslateEstablishmentBodySchema as unknown as JsonSchema),
+    output: IdResultSchema as unknown as JsonSchema,
+    command: input =>
+      TranslateEstablishmentCommandEvent.set({
+        establishmentId: String(input.establishmentId),
+        language: String(input.language),
+        description: String(input.description),
+      }),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
+    },
+  },
+  {
+    name: 'TranslateRoomType',
+    kind: 'command',
+    context: 'Hotels',
+    anonymous: false,
+    idempotent: true,
+    input: underPath(
+      ['establishmentId', 'roomTypeId', 'language'],
+      TranslateRoomTypeBodySchema as unknown as JsonSchema,
+    ),
+    output: IdResultSchema as unknown as JsonSchema,
+    command: input =>
+      TranslateRoomTypeCommandEvent.set({
+        establishmentId: String(input.establishmentId),
+        roomTypeId: String(input.roomTypeId),
+        language: String(input.language),
+        name: String(input.name),
+        description: String(input.description),
+      }),
     async run(input, context) {
       return outcomeOf(this.command!(input), context);
     },

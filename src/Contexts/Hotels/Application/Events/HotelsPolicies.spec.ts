@@ -51,6 +51,7 @@ describe('the Hotels policies (the hotels storm)', () => {
       title: 'Double',
       description: 'River view',
       language: 'pt',
+      translations: [{ language: 'en', name: 'Double', description: 'River view' }],
       capacity: 2,
       nightlyPrice: 9000,
       currency: 'EUR',

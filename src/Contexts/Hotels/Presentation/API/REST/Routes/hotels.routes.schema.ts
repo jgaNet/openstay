@@ -58,6 +58,10 @@ export const OpenEstablishmentBodySchema = {
     country: { type: 'string' },
     currency: { type: 'string' },
     receptionHours: ReceptionHoursSchema,
+    language: {
+      type: 'string',
+      description: 'The language the description is written in, a tag such as fr or en-GB (ADR 126).',
+    },
   },
 } as const;
 
@@ -181,6 +185,29 @@ const LocationSchema = {
   properties: { latitude: { type: 'number' }, longitude: { type: 'number' } },
 } as const;
 
+/** The language a text is answered in: the reader's best match (ADR 126); null when its own is not known. */
+const LanguageSchema = { type: ['string', 'null'] } as const;
+
+/** A room type's name and description in another language. */
+const RoomTypeTranslationsSchema = {
+  type: 'array',
+  items: {
+    type: 'object',
+    required: ['language', 'name', 'description'],
+    properties: { language: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' } },
+  },
+} as const;
+
+/** An establishment's description in another language. */
+const EstablishmentTranslationsSchema = {
+  type: 'array',
+  items: {
+    type: 'object',
+    required: ['language', 'description'],
+    properties: { language: { type: 'string' }, description: { type: 'string' } },
+  },
+} as const;
+
 const RoomTypeSearchProperties = {
   id: { type: 'string' },
   establishmentId: { type: 'string' },
@@ -195,6 +222,7 @@ const RoomTypeSearchProperties = {
   currency: { type: 'string' },
   freeUnits: { type: 'integer' },
   coverPhotoUrl: { type: ['string', 'null'] },
+  language: LanguageSchema,
 } as const;
 
 /** The room types a search finds, in the stated order. */
@@ -213,6 +241,8 @@ const RoomTypeSummaryProperties = {
   nightlyPrice: { type: 'integer' },
   currency: { type: 'string' },
   units: { type: 'integer' },
+  language: LanguageSchema,
+  translations: RoomTypeTranslationsSchema,
 } as const;
 
 const EstablishmentProperties = {
@@ -235,6 +265,8 @@ const EstablishmentProperties = {
     type: 'array',
     items: { type: 'object', required: Object.keys(RoomTypeSummaryProperties), properties: RoomTypeSummaryProperties },
   },
+  language: LanguageSchema,
+  translations: EstablishmentTranslationsSchema,
 } as const;
 
 const EstablishmentSchema = {
@@ -262,6 +294,8 @@ const RoomTypeProperties = {
   nightlyPrice: { type: 'integer' },
   currency: { type: 'string' },
   unitIds: { type: 'array', items: { type: 'string' } },
+  language: LanguageSchema,
+  translations: RoomTypeTranslationsSchema,
 } as const;
 
 /** One room type, with the listing ids of its units, which a traveller quotes. */
@@ -331,4 +365,32 @@ export const AllotRoomsResultSchema = {
   type: 'object',
   required: ['id', 'unitIds'],
   properties: { id: { type: 'string' }, unitIds: { type: 'array', items: { type: 'string' } } },
+} as const;
+
+/** A room type and a language its name and description are written in, a tag (`fr`, `en-GB`), checked by the domain. */
+export const RoomTypeLanguageParamsSchema = {
+  type: 'object',
+  required: ['id', 'type', 'language'],
+  properties: { id: { type: 'string' }, type: { type: 'string' }, language: { type: 'string' } },
+} as const;
+
+/** An establishment and a language its description is written in, a tag, checked by the domain. */
+export const EstablishmentLanguageParamsSchema = {
+  type: 'object',
+  required: ['id', 'language'],
+  properties: { id: { type: 'string' }, language: { type: 'string' } },
+} as const;
+
+/** A room type's name and description in a language (ADR 126). */
+export const TranslateRoomTypeBodySchema = {
+  type: 'object',
+  required: ['name', 'description'],
+  properties: { name: { type: 'string' }, description: { type: 'string' } },
+} as const;
+
+/** An establishment's description in a language (ADR 126). */
+export const TranslateEstablishmentBodySchema = {
+  type: 'object',
+  required: ['description'],
+  properties: { description: { type: 'string' } },
 } as const;

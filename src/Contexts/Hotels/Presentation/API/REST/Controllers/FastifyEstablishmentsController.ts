@@ -5,6 +5,7 @@ import { IResult } from '@Architecture/Domain';
 
 import { DescribeEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/DescribeEstablishment/DescribeEstablishmentCommandEvent';
 import { LocateEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/LocateEstablishment/LocateEstablishmentCommandEvent';
+import { TranslateEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/TranslateEstablishment/TranslateEstablishmentCommandEvent';
 import { OpenEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/OpenEstablishment/OpenEstablishmentCommandEvent';
 import { PublishEstablishmentCommandEvent } from '@Contexts/Hotels/Application/Commands/PublishEstablishment/PublishEstablishmentCommandEvent';
 import { GetEstablishmentQueryHandler } from '@Contexts/Hotels/Application/Queries/GetEstablishment/GetEstablishmentQueryHandler';
@@ -32,6 +33,7 @@ export class FastifyEstablishmentsController {
         country: string;
         currency?: string;
         receptionHours?: ReceptionHoursBody;
+        language?: string;
       };
     }>,
     reply: FastifyReply,
@@ -48,6 +50,20 @@ export class FastifyEstablishmentsController {
     reply: FastifyReply,
   ) {
     return reply.acceptCommand(DescribeEstablishmentCommandEvent.set({ establishmentId: req.params.id, ...req.body }));
+  }
+
+  /** Writes an establishment's description in a language: the operation's result is `{ id }` (ADR 126). */
+  async translateEstablishment(
+    req: FastifyRequest<{ Params: { id: string; language: string }; Body: { description: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      TranslateEstablishmentCommandEvent.set({
+        establishmentId: req.params.id,
+        language: req.params.language,
+        description: req.body.description,
+      }),
+    );
   }
 
   /** Places an establishment on the map, and every unit of it with it: the operation's result is `{ id }`. */
@@ -68,9 +84,13 @@ export class FastifyEstablishmentsController {
 
   /** One establishment, with its room types: anyone reads a published one, a member of its organisation a draft. */
   async readEstablishment(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-    const result = await this.#module
-      .getQuery(GetEstablishmentQueryHandler)
-      .handle({ establishmentId: req.params.id }, req.executionContext);
+    const result = await this.#module.getQuery(GetEstablishmentQueryHandler).handle(
+      {
+        establishmentId: req.params.id,
+        acceptLanguage: (req.headers['accept-language'] as string | undefined) ?? null,
+      },
+      req.executionContext,
+    );
     return answer(result, reply);
   }
 

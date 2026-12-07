@@ -95,3 +95,15 @@ export class InvalidEstablishmentLocation extends Exception {
     });
   }
 }
+
+/** The language an establishment's description is written in is a tag: two or three letters, optionally a region (`fr`, `en-GB`). */
+export class InvalidEstablishmentLanguage extends Exception {
+  constructor(language: unknown) {
+    super({
+      service: 'Hotels',
+      type: 'InvalidEstablishmentLanguage',
+      message: 'An establishment’s language is a tag such as fr, en or en-GB',
+      context: { language },
+    });
+  }
+}

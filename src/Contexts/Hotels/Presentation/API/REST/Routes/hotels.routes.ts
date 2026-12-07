@@ -28,6 +28,10 @@ import {
   SearchRoomTypesQuerySchema,
   SearchRoomTypesResSchema,
   SetRoomTypePriceBodySchema,
+  EstablishmentLanguageParamsSchema,
+  RoomTypeLanguageParamsSchema,
+  TranslateEstablishmentBodySchema,
+  TranslateRoomTypeBodySchema,
   UnitParamsSchema,
 } from '@Contexts/Hotels/Presentation/API/REST/Routes/hotels.routes.schema';
 
@@ -69,6 +73,19 @@ export const hotelRoutes = function (
       },
     },
     establishments.describeEstablishment.bind(establishments),
+  );
+
+  fastify.put(
+    '/establishments/:id/translations/:language',
+    {
+      schema: {
+        tags: ['hotels'],
+        params: EstablishmentLanguageParamsSchema,
+        body: TranslateEstablishmentBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    establishments.translateEstablishment.bind(establishments),
   );
 
   fastify.put(
@@ -120,6 +137,19 @@ export const hotelRoutes = function (
       },
     },
     roomTypes.describeRoomType.bind(roomTypes),
+  );
+
+  fastify.put(
+    '/establishments/:id/room-types/:type/translations/:language',
+    {
+      schema: {
+        tags: ['hotels'],
+        params: RoomTypeLanguageParamsSchema,
+        body: TranslateRoomTypeBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    roomTypes.translateRoomType.bind(roomTypes),
   );
 
   fastify.put(

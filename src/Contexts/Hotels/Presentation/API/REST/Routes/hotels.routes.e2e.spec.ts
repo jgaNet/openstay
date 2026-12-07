@@ -235,8 +235,12 @@ describe('Hotels: establishments and room types', () => {
           nightlyPrice: 6000,
           currency: 'EUR',
           units: 2,
+          language: null,
+          translations: [],
         },
       ],
+      language: null,
+      translations: [],
     });
   });
 
@@ -300,8 +304,109 @@ describe('Hotels: establishments and room types', () => {
       nightlyPrice: 9000,
       currency: 'EUR',
       unitIds: h.unitIds,
+      language: null,
+      translations: [],
     });
     expect((await read(`/establishments/${h.establishmentId}/room-types/no-such-type`)).status).toBe(404);
+  });
+});
+
+describe('Hotels: texts in other languages (the hotel-translations storm)', () => {
+  const readIn = async <T>(path: string, language: string): Promise<T> =>
+    (await (await fetch(`${api}${path}`, { headers: { 'accept-language': language } })).json()) as T;
+
+  /** The listing of a unit as a reader of `language` reads it, once the reactions have written it: polled, at most a few seconds. */
+  async function unitIn(listingId: string, language: string, title: string): Promise<Record<string, unknown>> {
+    for (let attempt = 0; attempt < 400; attempt++) {
+      const view = await readIn<Record<string, unknown>>(`/listings/${listingId}`, language);
+      if (view.title === title) return view;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    throw new Error(`The unit ${listingId} never read ${title} in ${language}`);
+  }
+
+  it('translates a type and its establishment for the owner, answers each reader in their language, and every unit follows', async () => {
+    const owner = await trader();
+    const where = city();
+    const opened = await command(
+      'POST',
+      '/establishments',
+      { ...establishmentBody(owner.organisationId, where), description: 'Un hôtel au bord du fleuve', language: 'fr' },
+      owner.token,
+    );
+    const establishmentId = opened.result!.id as string;
+    await command('POST', `/establishments/${establishmentId}/publish`, undefined, owner.token);
+    const added = await command(
+      'POST',
+      `/establishments/${establishmentId}/room-types`,
+      { name: 'Chambre double', description: 'Vue sur le fleuve', capacity: 2, nightlyPrice: 9000, language: 'fr' },
+      owner.token,
+    );
+    const roomTypeId = added.result!.id as string;
+    const [first] = await addUnits(owner.token, establishmentId, roomTypeId, 1);
+    const type = `/establishments/${establishmentId}/room-types/${roomTypeId}`;
+
+    expect(
+      (await command('PUT', `${type}/translations/en`, { name: 'Double room', description: 'River view' }, owner.token))
+        .status,
+    ).toBe('SUCCESS');
+    expect(
+      (
+        await command(
+          'PUT',
+          `/establishments/${establishmentId}/translations/en`,
+          { description: 'By the river' },
+          owner.token,
+        )
+      ).status,
+    ).toBe('SUCCESS');
+    const [second] = await addUnits(owner.token, establishmentId, roomTypeId, 1);
+
+    expect(await readIn(type, 'en-GB,en;q=0.9')).toMatchObject({
+      language: 'en',
+      name: 'Double room',
+      description: 'River view',
+      translations: [{ language: 'en', name: 'Double room', description: 'River view' }],
+    });
+    expect(await readIn(type, 'de')).toMatchObject({ language: 'fr', name: 'Chambre double' });
+    expect(await readIn(`/establishments/${establishmentId}`, 'en')).toMatchObject({
+      language: 'en',
+      description: 'By the river',
+      roomTypes: [expect.objectContaining({ language: 'en', name: 'Double room' })],
+    });
+    const searched = await readIn<SearchedType[]>(
+      `/room-types?city=${encodeURIComponent(where)}&from=${day(30)}&to=${day(32)}`,
+      'en',
+    );
+    expect(searched).toEqual([expect.objectContaining({ id: roomTypeId, language: 'en', name: 'Double room' })]);
+
+    // The unit made before the translation is written by the reaction; the one made after is drafted with it.
+    for (const unit of [first, second]) {
+      expect(await unitIn(unit, 'en', 'Double room')).toMatchObject({
+        description: 'River view',
+        defaultLanguage: 'fr',
+      });
+      expect(await unitIn(unit, 'fr', 'Chambre double')).toMatchObject({ description: 'Vue sur le fleuve' });
+    }
+  });
+
+  it('refuses a language that is not one by name, a viewer, and a body of the wrong shape with a 400', async () => {
+    const owner = await trader();
+    const h = await hotel(owner, city(), { units: 0 });
+    const type = `/establishments/${h.establishmentId}/room-types/${h.roomTypeId}`;
+    expect(
+      (await command('PUT', `${type}/translations/anglais`, { name: 'Double', description: '' }, owner.token)).error,
+    ).toBe('InvalidRoomTypeLanguage');
+    expect(
+      (await command('PUT', `/establishments/${h.establishmentId}/translations/1x`, { description: '' }, owner.token))
+        .error,
+    ).toBe('InvalidEstablishmentLanguage');
+    const viewer = await member(owner.token, owner.organisationId, 'viewer');
+    expect((await command('PUT', `${type}/translations/en`, { name: 'Double', description: '' }, viewer)).error).toBe(
+      'NotAnEstablishmentManager',
+    );
+    expect((await request('PUT', `${type}/translations/en`, { name: 'Double' }, owner.token)).status).toBe(400);
+    expect((await request('PUT', `${type}/translations/en`, { name: 'Double', description: '' })).status).toBe(401);
   });
 });
 
@@ -919,6 +1024,7 @@ describe('Hotels: the search of room types and the allotments', () => {
         currency: 'EUR',
         freeUnits: 2,
         coverPhotoUrl: null,
+        language: null,
       },
     ]);
     expect((await searchTypes(where, from, to, 3)).body).toEqual([]);

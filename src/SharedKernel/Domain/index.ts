@@ -9,3 +9,4 @@ export * from './Role';
 export * from './ListingCaller';
 export * from './RegistrationPattern';
 export * from './Money';
+export * from './LanguageTag';

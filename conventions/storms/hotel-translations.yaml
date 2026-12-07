@@ -1,0 +1,80 @@
+# A hotel speaks the traveller's language, as the session of 7 December 2026 decided it: a listing already had its
+# translations (request 85), and a hotel's rooms, its types and its establishment had one text each, in one language.
+schemaVersion: 1
+feature: hotel-translations
+intent: >-
+  The owner or a manager of an establishment translates a room type (its name and description in another language) and the
+  establishment (its description in another language); every unit of the type takes the type's translations, those it has
+  now and those it is given later, as its host would translate the listing; a traveller reads the establishment, its room
+  types and the search in the language their Accept-Language matches best, else in the text's own language.
+done: true
+hotSpots:
+- question: Who translates a room of a hotel?
+  decision: >-
+    Its type, as it describes it (the room-type-description storm). TranslateRoomType records RoomTypeTranslated with the
+    type's units; Hotels says it to Listings, and Listings translates each unit as TranslateListing would
+    (ListingTranslated). Units added afterwards are drafted with every translation the type has, carried in UnitsAdded.
+    A unit attached keeps its own texts, as it keeps its own description.
+- question: A translation in the type's own language?
+  decision: >-
+    It is the type's own text: its name and description are replaced, as a listing's translation in its default language
+    replaces its own text, and the units follow. A type whose language is not known (made before it had one) keeps its
+    text as it is, and every translation is one more language.
+- question: The type is described again?
+  decision: >-
+    Its translations stay as they are; the host translates them again when they want. A translation is never derived.
+- question: Which language does a traveller read?
+  decision: >-
+    The one their Accept-Language matches best among the text's languages, by the rule a listing follows (request 85),
+    which moves to the shared kernel so that both contexts choose the same way; none matches, the text's own. The MCP tools
+    take it as a `language` field, as they do for a listing. The answer says which language it is in.
+- question: The establishment's own language?
+  decision: >-
+    Given when it is opened, as a room type's is (ADR 126); an establishment opened before keeps none, and its description
+    is answered as it is when no translation matches.
+contexts:
+- id: Hotels
+  commands:
+  - name: TranslateRoomType
+    actor: a signed-in account
+    route: PUT /establishments/{id}/room-types/{type}/translations/{language}
+    aggregate: RoomType
+    events:
+    - RoomTypeTranslated
+  - name: TranslateEstablishment
+    actor: a signed-in account
+    route: PUT /establishments/{id}/translations/{language}
+    aggregate: Establishment
+    events:
+    - EstablishmentTranslated
+  queries: []
+  events:
+  - RoomTypeTranslated
+  - EstablishmentTranslated
+  policies:
+  - 'on': RoomTypeTranslated
+    kind: domain-event
+    publishes:
+    - RoomTypeTranslated
+    events: []
+- id: Listings
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': RoomTypeTranslated
+    kind: integration-event
+    publishes: []
+    events:
+    - ListingTranslated
+links:
+- mechanism: integration-event
+  upstream: Hotels
+  downstream: Listings
+  contracts:
+  - UnitsAdded
+  - UnitAttached
+  - UnitDetached
+  - EstablishmentLocated
+  - RoomTypeDescribed
+  - RoomTypeTranslated

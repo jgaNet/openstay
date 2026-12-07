@@ -2,6 +2,7 @@ import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
 import { EstablishmentActor, mayChange } from '@Contexts/Hotels/Domain/Actor';
 import { NotAnEstablishmentManager } from '@Contexts/Hotels/Domain/HotelsExceptions';
+import { EstablishmentTranslation, withTranslation } from '@Contexts/Hotels/Domain/Translations';
 
 import { ESTABLISHMENT_STATUSES, EstablishmentSnapshot, EstablishmentStatus, ReceptionHours } from './DTOs';
 import {
@@ -9,6 +10,7 @@ import {
   EstablishmentLocatedEvent,
   EstablishmentOpenedEvent,
   EstablishmentPublishedEvent,
+  EstablishmentTranslatedEvent,
 } from './EstablishmentEvents';
 import { InvalidEstablishmentCountry, TraderInformationRequired } from './EstablishmentExceptions';
 import { EstablishmentLocation, EstablishmentPoint } from './EstablishmentLocation';
@@ -40,6 +42,8 @@ export class Establishment extends AggregateRoot {
   #status: EstablishmentStatus;
   #publishedAt: string | null;
   #location: EstablishmentLocation | null;
+  readonly #language: string | null;
+  #translations: EstablishmentTranslation[];
 
   private constructor(
     id: Id,
@@ -61,6 +65,8 @@ export class Establishment extends AggregateRoot {
     this.#status = s.status;
     this.#publishedAt = s.publishedAt;
     this.#location = location;
+    this.#language = s.language ?? null;
+    this.#translations = (s.translations ?? []).map(each => ({ ...each }));
   }
 
   /**
@@ -75,6 +81,8 @@ export class Establishment extends AggregateRoot {
     details: EstablishmentDetails;
     place: EstablishmentPlace;
     countries: readonly string[];
+    /** The language its description is written in, checked (`checkEstablishmentLanguage`); left out, none. */
+    language?: string | null;
     at: Date;
   }): IResult<Establishment> {
     if (!mayChange(input.by)) return Result.fail(new NotAnEstablishmentManager());
@@ -95,6 +103,8 @@ export class Establishment extends AggregateRoot {
         status: 'draft',
         openedAt: at,
         publishedAt: null,
+        language: input.language ?? null,
+        translations: [],
       },
       null,
     );
@@ -164,6 +174,43 @@ export class Establishment extends AggregateRoot {
     return Result.ok(this._id.value);
   }
 
+  /** The language its description is written in; null when none was given. */
+  get language(): string | null {
+    return this.#language;
+  }
+
+  /** Its description in the languages other than its own, in the order they were first written: a copy. */
+  get translations(): EstablishmentTranslation[] {
+    return this.#translations.map(each => ({ ...each }));
+  }
+
+  /**
+   * Its owner or a manager writes the establishment's description in a language (the hotel-translations storm). In its own language it
+   * is its own description; in another, that language's text is replaced, or written if it had none. The same text records nothing.
+   */
+  translate(by: EstablishmentActor, translation: EstablishmentTranslation, at: Date): IResult<string> {
+    if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
+
+    const { language, description } = translation;
+    if (language === this.#language) {
+      if (description === this.#details.description) return Result.ok(this._id.value);
+      this.#details = { ...this.#details, description };
+    } else {
+      const had = this.#translations.find(each => each.language === language);
+      if (had && had.description === description) return Result.ok(this._id.value);
+      this.#translations = withTranslation(this.#translations, { language, description });
+    }
+    this.record(
+      EstablishmentTranslatedEvent.set({
+        establishmentId: this._id.value,
+        language,
+        by: by.id.value,
+        at: at.toISOString(),
+      }),
+    );
+    return Result.ok(this._id.value);
+  }
+
   /**
    * Its owner or a manager places the establishment on the map, or moves it, at any time: every unit of its room types (`unitIds`, as
    * the command read them) is placed at the same point. Placing it again at the point it has changes nothing and records nothing.
@@ -211,6 +258,8 @@ export class Establishment extends AggregateRoot {
       openedAt: this.#openedAt,
       publishedAt: this.#publishedAt,
       location: this.location,
+      language: this.#language,
+      translations: this.translations,
     };
   }
 }

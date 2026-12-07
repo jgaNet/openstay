@@ -7,7 +7,11 @@ import { actorIn } from '@Contexts/Hotels/Application/Actors';
 import { IEstablishmentActors } from '@Contexts/Hotels/Application/Ports/IEstablishmentActors';
 import { IUnitListings } from '@Contexts/Hotels/Application/Ports/IUnitListings';
 import { Establishment } from '@Contexts/Hotels/Domain/Establishment/Establishment';
-import { checkDetails, checkPlace } from '@Contexts/Hotels/Domain/Establishment/EstablishmentRules';
+import {
+  checkDetails,
+  checkEstablishmentLanguage,
+  checkPlace,
+} from '@Contexts/Hotels/Domain/Establishment/EstablishmentRules';
 import { IEstablishmentRepository } from '@Contexts/Hotels/Domain/Establishment/Ports/IEstablishmentRepository';
 
 import { OpenEstablishmentCommandEvent } from './OpenEstablishmentCommandEvent';
@@ -39,12 +43,16 @@ export class OpenEstablishmentCommandHandler extends CommandHandler<OpenEstablis
     const place = checkPlace({ ...payload, currency: payload.currency ?? 'EUR' });
     if (place.isFailure()) return place;
 
+    const language = checkEstablishmentLanguage(payload.language);
+    if (language.isFailure()) return language;
+
     const opened = Establishment.open({
       organisation,
       by: await actorIn(organisation.id, by.data, this.actors),
       details: details.data,
       place: place.data,
       countries: await this.listings.countries(),
+      language: language.data,
       at: this.clock(),
     });
     if (opened.isFailure()) return opened;

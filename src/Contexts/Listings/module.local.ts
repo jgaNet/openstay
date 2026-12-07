@@ -134,12 +134,14 @@ import { IAddressGeocoder } from '@Contexts/Listings/Application/Ports/IAddressG
 import { GetListingChecklistQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingChecklist/GetListingChecklistQueryHandler';
 import { EstablishmentLocatedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/EstablishmentLocatedIntegrationEventHandler';
 import { RoomTypeDescribedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/RoomTypeDescribedIntegrationEventHandler';
+import { RoomTypeTranslatedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/RoomTypeTranslatedIntegrationEventHandler';
 import { UnitsAddedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/UnitsAddedIntegrationEventHandler';
 import { UnitAttachedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/UnitAttachedIntegrationEventHandler';
 import { UnitDetachedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/UnitDetachedIntegrationEventHandler';
 import {
   EstablishmentLocatedIntegrationEvent,
   RoomTypeDescribedIntegrationEvent,
+  RoomTypeTranslatedIntegrationEvent,
   UnitAttachedIntegrationEvent,
   UnitDetachedIntegrationEvent,
   UnitsAddedIntegrationEvent,
@@ -376,6 +378,10 @@ export function listingsWiring(
       {
         event: RoomTypeDescribedIntegrationEvent,
         handlers: [new RoomTypeDescribedIntegrationEventHandler(listings)],
+      },
+      {
+        event: RoomTypeTranslatedIntegrationEvent,
+        handlers: [new RoomTypeTranslatedIntegrationEventHandler(listings)],
       },
     ],
     domainEvents: [

@@ -28,6 +28,8 @@ const type = (id: string, unitIds: string[]): RoomTypeView => ({
   nightlyPrice: 9000,
   currency: 'EUR',
   unitIds,
+  language: 'en',
+  translations: [{ language: 'fr', name: `Type ${id} (fr)`, description: 'en français' }],
 });
 const unit = (id: string, status = 'published', coverPhotoUrl: string | null = null): UnitListing => ({
   id,
@@ -88,8 +90,15 @@ describe('SearchRoomTypesQueryHandler (the hotels storm)', () => {
         currency: 'EUR',
         freeUnits: 2,
         coverPhotoUrl: 'https://photos/a2.jpg',
+        language: 'en',
       },
     ]);
+    // In the reader's language when the type has it (ADR 126).
+    const french = await instance.handle(
+      { city: 'Porto', from: '2027-03-01', to: '2027-03-03', guests: 2, acceptLanguage: 'fr-FR,fr;q=0.9' },
+      context,
+    );
+    expect(french.data?.[0]).toMatchObject({ language: 'fr', name: 'Type a (fr)', description: 'en français' });
   });
 
   it('asks for the types of an area, as text or numbers, beside or instead of a city (the establishment-location storm)', async () => {

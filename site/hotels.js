@@ -42,8 +42,9 @@
     });
     return f;
   };
+  // A field with no type of its own is a text field, styled as one.
   const field = (name, label, attrs = '') =>
-    `<div class="field"><label>${label}</label><input name="${name}" ${attrs} /></div>`;
+    `<div class="field"><label>${label}</label><input name="${name}" ${/\btype=/.test(attrs) ? '' : 'type="text" '}${attrs} /></div>`;
   const area = (name, label, value = '') =>
     `<div class="field"><label>${label}</label><textarea name="${name}" rows="3">${esc(value)}</textarea></div>`;
   const today = new Date().toISOString().slice(0, 10);
@@ -145,6 +146,7 @@
         ${field('address', T.open.address, 'required')}
         <div class="two">${field('city', T.open.city, 'required')}<div class="field"><label>${T.open.country}</label><select name="country">${countries()}</select></div></div>
         <div class="two">${field('currency', T.open.currency, 'maxlength="3" value="EUR"')}<div class="field"><label>${T.open.reception}</label><div class="inline"><input name="from" type="time" value="07:00" /><input name="to" type="time" value="23:00" /></div></div></div>
+        <div class="field"><label>${T.open.language}</label><select name="language">${languages()}</select></div>
         <button class="pill-btn primary" type="submit">${T.open.submit}</button>`,
         async F => {
           const made = await command('/establishments', {
@@ -157,6 +159,7 @@
               country: F.country.value.trim().toUpperCase(),
               currency: F.currency.value.trim().toUpperCase() || undefined,
               receptionHours: F.from.value && F.to.value ? { from: F.from.value, to: F.to.value } : null,
+              language: F.language.value,
             },
             auth,
           });
@@ -247,6 +250,7 @@
       ),
     );
     actions.appendChild(describe);
+    actions.appendChild(translations(e.language, e.translations || [], ['description'], base, T.translations.saved));
     const types = card.querySelector('.types');
     types.innerHTML = `<h3>${T.types.title}</h3>${e.roomTypes.length ? '' : `<p class="muted small">${T.types.none}</p>`}`;
     for (const t of e.roomTypes) types.appendChild(typeCard(e, t));
@@ -278,20 +282,61 @@
   }
 
   // The languages a room type's text may be written in, each named in itself; the page's own language comes first, chosen.
-  function languages() {
-    const all = [
-      ['fr', 'Français'],
-      ['en', 'English'],
-      ['de', 'Deutsch'],
-      ['es', 'Español'],
-      ['it', 'Italiano'],
-      ['pt', 'Português'],
-      ['nl', 'Nederlands'],
-    ];
-    const page = (document.documentElement.lang || 'fr').slice(0, 2);
-    return all
-      .map(([tag, name]) => `<option value="${tag}"${tag === page ? ' selected' : ''}>${name}</option>`)
+  const LANGUAGES = [
+    ['fr', 'Français'],
+    ['en', 'English'],
+    ['de', 'Deutsch'],
+    ['es', 'Español'],
+    ['it', 'Italiano'],
+    ['pt', 'Português'],
+    ['nl', 'Nederlands'],
+  ];
+  const languageName = tag => (LANGUAGES.find(([t]) => t === tag) || [tag, tag])[1];
+  function languages(selected = (document.documentElement.lang || 'fr').slice(0, 2), except = null) {
+    return LANGUAGES.filter(([tag]) => tag !== except)
+      .map(([tag, name]) => `<option value="${tag}"${tag === selected ? ' selected' : ''}>${name}</option>`)
       .join('');
+  }
+
+  // The translations of a text (ADR 126): those it has, and a form that writes one, prefilled with the language's text when it has one.
+  // `fields` names the texts translated (a type's name and description, an establishment's description alone).
+  function translations(own, written, fields, path, savedMessage) {
+    const d = document.createElement('details');
+    const list = written.length
+      ? T.translations.existing.replace('{list}', written.map(w => languageName(w.language)).join(', '))
+      : T.translations.none;
+    d.innerHTML = `<summary>${T.translations.title}</summary><p class="muted small">${T.translations.note}${own ? ' ' + esc(T.translations.own.replace('{name}', languageName(own))) : ''} ${esc(list)}</p>`;
+    const first = (LANGUAGES.find(([tag]) => tag !== own) || ['en'])[0];
+    const textOf = tag => written.find(w => w.language === tag) || {};
+    const html =
+      `<div class="field"><label>${T.translations.language}</label><select name="language">${languages(first, own)}</select></div>` +
+      (fields.includes('name') ? field('name', T.translations.name, 'required') : '') +
+      area('description', T.translations.description) +
+      `<button class="pill-btn" type="submit">${T.translations.submit}</button>`;
+    const f = form(html, async F => {
+      const body = { description: F.description.value.trim() };
+      if (fields.includes('name')) body.name = F.name.value.trim();
+      const made = await command(path + '/translations/' + encodeURIComponent(F.language.value), {
+        method: 'PUT',
+        body,
+        auth,
+      });
+      if (made) {
+        show('ok', savedMessage);
+        load();
+      }
+    });
+    // A form's own `name` is its attribute: its fields are read through its elements.
+    const E = f.elements;
+    const fill = () => {
+      const text = textOf(E.language.value);
+      if (fields.includes('name')) E.name.value = text.name || '';
+      E.description.value = text.description || '';
+    };
+    E.language.addEventListener('change', fill);
+    fill();
+    d.appendChild(f);
+    return d;
   }
 
   // ---- a room type: its price, its units, its blocks, its nights ------------------------------------------------
@@ -310,6 +355,9 @@
       tools.appendChild(d);
       return d;
     };
+    tools.appendChild(
+      translations(t.language, t.translations || [], ['name', 'description'], base, T.translations.typeSaved),
+    );
     tool(
       T.type.price,
       `<p class="muted small">${T.type.priceNote}</p><div class="inline">${field('price', T.types.price.replace('{cur}', t.currency), `type="number" min="0" step="0.01" value="${t.nightlyPrice / 100}" required`)}<button class="pill-btn" type="submit">${T.save}</button></div>`,

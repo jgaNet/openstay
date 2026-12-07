@@ -23,7 +23,7 @@ import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/ILis
  * drafted on the id Hotels announced (DOMAIN-IDENTITY), hosted by the owner of the establishment's organisation and moved into it as a
  * host would move it (ADR 26), written with the type's title and description, with no cleaning fee and the flexible policy (its host
  * changes them on the listing's own routes), in the type's language, or the language of the account that added the units when the type
- * has none (as a listing that account drafts), kept out of the search on its own (ListingUnlisted), and published as its host would
+ * has none (as a listing that account drafts), with the type's translations in its other languages (ADR 126), kept out of the search on its own (ListingUnlisted), and published as its host would
  * publish it: when the account that added the units accepted the terms in force (request 98) and the city's registration rule is met
  * (feature 79). A unit whose city requires a registration number is left a draft, out of the search: its host gives it a number and
  * publishes it through the listing's own routes, and Hotels offers no draft unit to a traveller. When the fact carries the establishment's
@@ -76,6 +76,19 @@ export class UnitsAddedIntegrationEventHandler extends EventHandler<UnitsAddedIn
     const rule = CityRegistrationRule.create(await this.cityRegistrations.registrationOf(p.city));
     const terms = acceptedTerms(await this.termsAcceptances.of(p.addedBy));
     const at = this.clock();
+    // The type's other languages, each written on every unit as its host would translate it (ADR 126).
+    const others: ListingTranslation[] = [];
+    for (const each of p.translations ?? []) {
+      const tagged = Language.create(each.language);
+      if (tagged.isFailure()) return tagged;
+      const other = ListingTranslation.create({
+        language: tagged.data,
+        title: each.name,
+        description: each.description,
+      });
+      if (other.isFailure()) return other;
+      others.push(other.data);
+    }
 
     for (const unitId of p.unitIds) {
       if (await this.listings.findById(unitId)) continue;
@@ -98,6 +111,10 @@ export class UnitsAddedIntegrationEventHandler extends EventHandler<UnitsAddedIn
         });
         if (text.isFailure()) return text;
         const translated = listing.translate(asHost, text.data);
+        if (translated.isFailure()) return translated;
+      }
+      for (const other of others) {
+        const translated = listing.translate(asHost, other);
         if (translated.isFailure()) return translated;
       }
       listing.unlist();

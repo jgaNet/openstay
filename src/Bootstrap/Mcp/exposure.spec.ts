@@ -77,6 +77,7 @@ describe('the exposure fragments', () => {
       'get_calendar_link',
       'get_claim',
       'get_conversation',
+      'get_establishment',
       'get_exchange_rates',
       'get_guest_reviews',
       'get_host_bookings',
@@ -175,7 +176,9 @@ describe('the exposure fragments', () => {
       'start_conversation',
       'stop_acting_as',
       'suspend_listing',
+      'translate_establishment',
       'translate_listing',
+      'translate_room_type',
       'unblock_nights',
       'unfavourite_listing',
       'uphold_report',
@@ -190,8 +193,17 @@ describe('the exposure fragments', () => {
         execution: { idempotent: false },
       });
     }
+    // A hotel's texts in another language (ADR 126): the same text again changes nothing, so the tools are idempotent.
+    for (const name of ['translate_establishment', 'translate_room_type']) {
+      expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
+        context: 'Hotels',
+        mcp: { read_only: false, risk: 'L2', approval: 'none' },
+        security: { caller: 'signed-in', scopes: ['accommodation:write'] },
+        execution: { idempotent: true },
+      });
+    }
     // The hotels (the hotels storm): the traveller's public reads, and the commands of the host and the traveller at L2.
-    for (const name of ['search_room_types', 'get_room_type']) {
+    for (const name of ['search_room_types', 'get_room_type', 'get_establishment']) {
       expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
         context: 'Hotels',
         mcp: { read_only: true, risk: 'L0' },

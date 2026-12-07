@@ -19,5 +19,7 @@ export interface RoomTypeSnapshot {
   currency: string;
   /** The listing ids of its units, in the order they were added or attached. */
   unitIds: string[];
+  /** Its name and description in the languages other than its own, in the order they were first written (ADR 126). */
+  translations: { language: string; name: string; description: string }[];
   addedAt: string;
 }

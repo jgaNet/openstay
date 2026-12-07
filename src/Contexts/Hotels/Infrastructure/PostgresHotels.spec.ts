@@ -136,6 +136,8 @@ describe('the Hotels PostgreSQL adapters', () => {
       nightlyPrice: 8000,
       currency: 'EUR',
       unitIds: cheap.unitIds,
+      language: null,
+      translations: [],
     });
     expect(await queries.findRoomType(lisbon._id.value, cheap._id.value)).toBeNull();
   });
@@ -190,6 +192,8 @@ describe('the Hotels PostgreSQL adapters', () => {
         nightlyPrice: 9000,
         currency: 'EUR',
         units: 2,
+        language: null,
+        translations: [],
       },
     ]);
     expect((await queries.findView(first._id.value))?.receptionHours).toEqual({ from: '07:00', to: '22:00' });
@@ -198,6 +202,19 @@ describe('the Hotels PostgreSQL adapters', () => {
       first._id.value,
     ]);
     expect(await queries.findByOrganisations([])).toEqual([]);
+
+    // The texts in other languages are kept with the establishment and its types, and read back as they were written (ADR 126).
+    const owner = { id: new Id('owner-1'), permission: 'owner' as const };
+    const stored = (await establishments.findById(first._id.value)) as Establishment;
+    stored.translate(owner, { language: 'en', description: 'By the river' }, AT);
+    expect((await establishments.save(stored)).isSuccess()).toBe(true);
+    const kept = (await roomTypes.findById(type._id.value)) as RoomType;
+    kept.translateType(owner, { language: 'fr', name: 'Double', description: 'Vue' }, AT);
+    expect((await roomTypes.save(kept)).isSuccess()).toBe(true);
+    const read = await queries.findView(first._id.value);
+    expect(read?.translations).toEqual([{ language: 'en', description: 'By the river' }]);
+    expect(read?.roomTypes[0].translations).toEqual([{ language: 'fr', name: 'Double', description: 'Vue' }]);
+    expect((await roomTypes.findById(type._id.value))?.translations).toEqual(kept.translations);
   });
 
   it('keep an allotment and answer it as its traveller reads it', async () => {
