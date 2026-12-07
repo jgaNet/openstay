@@ -112,6 +112,16 @@ transfer to the host stays the person's, at their bank (`get_payment_instruction
 `main`: the facts an assistant or a person can rely on, the MCP tools, and a `llms.txt` beside it. It states what the
 code does and nothing more.
 
+`/connect/` (and `/en/connect/`) is where a person connects OpenStay to their assistant. The page renders what
+[`site/connect-registry.js`](site/connect-registry.js) lists: the MCP endpoint, each assistant with how it is installed
+(Claude by Anthropic's documented install link, ChatGPT by its custom MCP server steps until the app's address is set,
+Gemini as coming soon, any other MCP client by the URL), and the example prompts with the tools that answer them. A new
+assistant is an entry there and its words in [`site/connect-i18n.js`](site/connect-i18n.js). Two meta tags override the
+registry at deploy time: `openstay-mcp` (the endpoint) and `openstay-chatgpt-app` (the app's page in ChatGPT's
+directory, once published). `tests/site/connect.spec.ts` holds the registry, the links, the translations, the SEO and
+the colour contrasts in `yarn test:units`; `yarn test:site` runs the page in Chromium (both languages, phone and
+desktop, light and dark, clipboard, keyboard, axe), every outside host mocked.
+
 ## First steps
 
 ```bash
