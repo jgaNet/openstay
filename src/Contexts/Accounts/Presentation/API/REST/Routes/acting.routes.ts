@@ -24,7 +24,9 @@ export const actingRoutes = function (
 
   fastify.get(
     '/admin/accounts',
-    { schema: { tags: ['accounts'], querystring: FindAccountByEmailQuerySchema, response: FindAccountByEmailResSchema } },
+    {
+      schema: { tags: ['accounts'], querystring: FindAccountByEmailQuerySchema, response: FindAccountByEmailResSchema },
+    },
     controller.findAccountByEmail.bind(controller),
   );
 

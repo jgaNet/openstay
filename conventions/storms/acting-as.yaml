@@ -8,7 +8,7 @@ intent: >-
   OpenStay answers a session token for the account that names the administrator, every route and tool then answers as for the
   account, on the site and over MCP, and the administrator stops when done, or the hour ends it. The account is emailed that an
   administrator of OpenStay acts on it, until when and why; the audit log keeps each start and end.
-done: false
+done: true
 hotSpots:
 - question: What may an administrator do while acting?
   decision: >-

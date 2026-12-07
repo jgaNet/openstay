@@ -42,6 +42,21 @@ describe('toOperationRecord', () => {
     expect(record).not.toHaveProperty('context');
   });
 
+  it('keeps the administrator acting as the caller beside the caller (ADR 124), and nothing when none is', () => {
+    const operation = anOperation('alice');
+    const acting: IOperation<DoSomething> = {
+      ...operation,
+      context: new ExecutionContext({
+        traceId: 'trace-1',
+        eventBus,
+        auth: { subjectId: 'alice', role: Role.USER, actingAdministratorId: 'admin-1' },
+      }),
+    };
+
+    expect(toOperationRecord(acting)).toMatchObject({ subjectId: 'alice', actingAdministratorId: 'admin-1' });
+    expect(toOperationRecord(operation).actingAdministratorId).toBeUndefined();
+  });
+
   it('flattens a success into result', () => {
     const record = toOperationRecord(anOperation('alice').success('note-42'));
 

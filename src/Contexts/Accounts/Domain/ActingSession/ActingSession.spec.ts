@@ -106,9 +106,9 @@ describe('ActingSession', () => {
     const session = start().data!;
 
     expect(typeOf(session.endActing({ by: new Id('admin-2'), at: AT }).error)).toBe('NotYourActingSession');
-    expect(
-      typeOf(session.endActing({ by: new Id('admin-1'), at: new Date('2026-12-07T11:00:00.000Z') }).error),
-    ).toBe('ActingSessionEnded');
+    expect(typeOf(session.endActing({ by: new Id('admin-1'), at: new Date('2026-12-07T11:00:00.000Z') }).error)).toBe(
+      'ActingSessionEnded',
+    );
   });
 
   it('is rebuilt from its snapshot as it was, recording nothing, and throws on corrupted data', () => {

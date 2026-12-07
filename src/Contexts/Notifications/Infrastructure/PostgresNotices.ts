@@ -324,27 +324,27 @@ function toSnapshot(row: NoticeRow): NoticeSnapshot {
                 lang,
               }
             : row.kind === 'message'
-            ? { kind: 'message', accountId: row.account_id!, conversationId: row.conversation_id!, lang }
-            : row.kind === 'booking-cancelled' ||
-                row.kind === 'booking-accepted' ||
-                row.kind === 'booking-declined' ||
-                row.kind === 'booking-expired'
-              ? { kind: row.kind, accountId: row.account_id!, bookingId: row.booking_id!, lang }
-              : row.kind === 'email-verification'
-                ? { kind: 'email-verification', accountId: row.account_id!, email: row.email!, code: row.code!, lang }
-                : row.kind === 'calendar-conflict'
-                  ? {
-                      kind: 'calendar-conflict',
-                      hostId: row.host_id!,
-                      bookingId: row.booking_id!,
-                      listingId: row.listing_id!,
-                      url: row.calendar_url!,
-                      uid: row.event_uid!,
-                      from: row.starts_on!,
-                      to: row.ends_on!,
-                      lang,
-                    }
-                  : { kind: row.kind, hostId: row.host_id!, bookingId: row.booking_id!, lang };
+              ? { kind: 'message', accountId: row.account_id!, conversationId: row.conversation_id!, lang }
+              : row.kind === 'booking-cancelled' ||
+                  row.kind === 'booking-accepted' ||
+                  row.kind === 'booking-declined' ||
+                  row.kind === 'booking-expired'
+                ? { kind: row.kind, accountId: row.account_id!, bookingId: row.booking_id!, lang }
+                : row.kind === 'email-verification'
+                  ? { kind: 'email-verification', accountId: row.account_id!, email: row.email!, code: row.code!, lang }
+                  : row.kind === 'calendar-conflict'
+                    ? {
+                        kind: 'calendar-conflict',
+                        hostId: row.host_id!,
+                        bookingId: row.booking_id!,
+                        listingId: row.listing_id!,
+                        url: row.calendar_url!,
+                        uid: row.event_uid!,
+                        from: row.starts_on!,
+                        to: row.ends_on!,
+                        lang,
+                      }
+                    : { kind: row.kind, hostId: row.host_id!, bookingId: row.booking_id!, lang };
   return {
     id: row.id,
     ...body,

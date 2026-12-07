@@ -447,10 +447,7 @@ export class OpenStayMcpServer {
     if (!caller.auth.subjectId || caller.auth.actingAdministratorId) return undefined;
     // Asked without the logger: a caller who is no administrator, or acts as nobody, is the common case, not a refusal to log.
     const quiet = new ExecutionContext({ traceId: caller.traceId, auth: caller.auth, eventBus: caller.eventBus });
-    const open = await this.#application
-      .getModule('Accounts')
-      .getQuery(GetActingSessionQueryHandler)
-      .handle({}, quiet);
+    const open = await this.#application.getModule('Accounts').getQuery(GetActingSessionQueryHandler).handle({}, quiet);
     return open.isSuccess() ? open.data.accountId : undefined;
   }
 

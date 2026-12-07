@@ -87,7 +87,9 @@ export class PostgresActingSessions implements IActingSessions {
     );
     if (changes === 0) {
       return Result.fail(
-        new ConcurrencyConflictException('Accounts', 'The acting session changed since it was read', { id: snapshot.id }),
+        new ConcurrencyConflictException('Accounts', 'The acting session changed since it was read', {
+          id: snapshot.id,
+        }),
       );
     }
     return Result.ok();
