@@ -5,7 +5,8 @@ mcp:
   description: >-
     Writes the name and the description of one of the organisation's room types in a language (language, a tag such as
     fr, en or en-GB). In the type's own language, they become its own name and description; in another, that language's
-    text is replaced, or written if it had none. Every room of the type is written the same way, and a room added later
+    text is replaced, or written if it had none. A type with no own language (language null in get_room_type) takes the
+    language its unchanged name and description are written in as its own. Every room of the type is written the same way, and a room added later
     takes it too. A traveller whose language matches reads the type, the hotel's page and the search in it. The owner or
     a manager of the organisation may; it answers the type's id. Refused by name: InvalidRoomTypeLanguage,
     InvalidRoomTypeName, InvalidRoomTypeDescription, NotAnEstablishmentManager.

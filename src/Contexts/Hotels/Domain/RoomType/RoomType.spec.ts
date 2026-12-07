@@ -310,6 +310,24 @@ describe('RoomType in other languages (the hotel-translations storm)', () => {
     expect(RoomType.fromSnapshot(roomType.toSnapshot()).translations).toEqual(roomType.translations);
   });
 
+  it('without a language of its own, takes its own text written in a language as saying which language it is in', () => {
+    const roomType = RoomType.addType({
+      establishment: ESTABLISHMENT,
+      by: as('owner'),
+      details: DETAILS,
+      nightlyPrice: 9000,
+      at: AT,
+    }).data as RoomType;
+    roomType.pullDomainEvents();
+    roomType.translateType(as('owner'), { language: 'pt', name: 'Quarto duplo', description: 'Vista rio' }, AT);
+    expect(roomType.language).toBeNull();
+    roomType.translateType(as('owner'), { language: 'en', ...DETAILS }, AT);
+    expect(roomType.language).toBe('en');
+    expect(roomType.translations).toEqual([{ language: 'pt', name: 'Quarto duplo', description: 'Vista rio' }]);
+    expect(roomType.pullDomainEvents()).toHaveLength(2);
+    expect(RoomType.fromSnapshot(roomType.toSnapshot()).language).toBe('en');
+  });
+
   it('holds a translation’s language and text to their rules, each refused by name', () => {
     expect(checkTranslationLanguage(' en-gb ').data).toBe('en-GB');
     expect(typeOf(checkTranslationLanguage('français').error)).toBe('InvalidRoomTypeLanguage');

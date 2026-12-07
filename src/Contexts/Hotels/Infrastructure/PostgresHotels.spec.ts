@@ -215,6 +215,17 @@ describe('the Hotels PostgreSQL adapters', () => {
     expect(read?.translations).toEqual([{ language: 'en', description: 'By the river' }]);
     expect(read?.roomTypes[0].translations).toEqual([{ language: 'fr', name: 'Double', description: 'Vue' }]);
     expect((await roomTypes.findById(type._id.value))?.translations).toEqual(kept.translations);
+
+    // Written without a language, their own text written in a language gives them one, kept on the next read.
+    const unnamed = (await establishments.findById(first._id.value)) as Establishment;
+    unnamed.translate(owner, { language: 'pt', description: unnamed.toSnapshot().description }, AT);
+    expect((await establishments.save(unnamed)).isSuccess()).toBe(true);
+    const own = (await roomTypes.findById(type._id.value)) as RoomType;
+    const { name, description } = own.toSnapshot();
+    own.translateType(owner, { language: 'pt', name, description }, AT);
+    expect((await roomTypes.save(own)).isSuccess()).toBe(true);
+    expect((await establishments.findById(first._id.value))?.language).toBe('pt');
+    expect((await roomTypes.findById(type._id.value))?.language).toBe('pt');
   });
 
   it('keep an allotment and answer it as its traveller reads it', async () => {

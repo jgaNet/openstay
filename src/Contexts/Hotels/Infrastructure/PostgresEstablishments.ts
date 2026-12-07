@@ -97,7 +97,7 @@ export class PostgresEstablishments implements IEstablishmentRepository {
           )
         : await this.database.run(
             `UPDATE establishments SET name = ?, description = ?, address = ?, reception_from = ?, reception_to = ?, status = ?,
-               published_at = ?, latitude = ?, longitude = ?, translations_json = ?, version = ? WHERE id = ? AND version = ?`,
+               published_at = ?, latitude = ?, longitude = ?, language = ?, translations_json = ?, version = ? WHERE id = ? AND version = ?`,
             s.name,
             s.description,
             s.address,
@@ -105,6 +105,7 @@ export class PostgresEstablishments implements IEstablishmentRepository {
             s.status,
             s.publishedAt,
             ...point,
+            s.language,
             JSON.stringify(s.translations),
             s.version + 1,
             s.id,

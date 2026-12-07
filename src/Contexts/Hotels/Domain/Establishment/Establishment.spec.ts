@@ -280,4 +280,18 @@ describe('Establishment in other languages (the hotel-translations storm)', () =
     });
     expect(Establishment.fromSnapshot(snapshot).toSnapshot()).toEqual(snapshot);
   });
+
+  it('without a language of its own, takes its own text written in a language as saying which language it is in', () => {
+    const establishment = opened();
+    establishment.pullDomainEvents();
+    establishment.translate(as('owner'), { language: 'fr', description: 'Au bord du fleuve' }, AT);
+    expect(establishment.language).toBeNull();
+    establishment.translate(as('owner'), { language: 'en', description: DETAILS.description }, AT);
+    expect(establishment.toSnapshot()).toMatchObject({
+      description: DETAILS.description,
+      language: 'en',
+      translations: [{ language: 'fr', description: 'Au bord du fleuve' }],
+    });
+    expect(establishment.pullDomainEvents()).toHaveLength(2);
+  });
 });

@@ -118,12 +118,14 @@ export class PostgresRoomTypes implements IRoomTypeRepository {
             JSON.stringify(s.translations),
           )
         : await this.database.run(
-            `UPDATE room_types SET name = ?, description = ?, capacity = ?, nightly_price = ?, translations_json = ?, version = ?
+            `UPDATE room_types SET name = ?, description = ?, capacity = ?, nightly_price = ?, language = ?, translations_json = ?,
+               version = ?
               WHERE id = ? AND version = ?`,
             s.name,
             s.description,
             s.capacity,
             s.nightlyPrice,
+            s.language,
             JSON.stringify(s.translations),
             s.version + 1,
             s.id,
