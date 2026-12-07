@@ -142,6 +142,9 @@ button {
 
 /* header: the home's bar */
 .bar {
+  position: sticky;
+  top: 0;
+  z-index: 9;
   background: var(--surface);
   border-bottom: 1px solid var(--line-soft);
 }
@@ -150,8 +153,10 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 64px;
-  flex-wrap: wrap;
+  min-height: 60px;
+}
+section[id] {
+  scroll-margin-top: 72px;
 }
 .brand {
   display: inline-flex;
@@ -167,8 +172,8 @@ button {
 }
 .bar nav {
   display: flex;
+  align-items: center;
   gap: 4px;
-  flex-wrap: wrap;
 }
 .bar nav a {
   color: var(--ink-2);
@@ -180,6 +185,18 @@ button {
 .bar nav a:hover {
   color: var(--ink);
   background: var(--bg);
+}
+/* The language is a pill, the one link a phone keeps: the sections are on the page below, and in the footer. */
+.bar nav a.lang {
+  color: var(--ink);
+  border: 1px solid var(--line);
+  margin-left: 6px;
+  padding: 6px 14px;
+}
+@media (max-width: 639px) {
+  .bar nav a.sec {
+    display: none;
+  }
 }
 
 /* hero */
