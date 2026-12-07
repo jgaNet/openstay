@@ -61,7 +61,16 @@ export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpO
     }
 
     const session: McpSession = {
-      auth: request.auth.subjectId ? { subjectId: request.auth.subjectId, role: request.auth.role } : undefined,
+      auth: request.auth.subjectId
+        ? {
+            subjectId: request.auth.subjectId,
+            role: request.auth.role,
+            // The administrator acting as the caller, when the token is an acting session's (ADR 124).
+            ...(request.auth.actingAdministratorId
+              ? { actingAdministratorId: request.auth.actingAdministratorId }
+              : {}),
+          }
+        : undefined,
       agent: request.agent ? { clientId: request.agent.clientId, scopes: request.agent.scopes } : undefined,
       traceId: typeof request.headers['x-trace-id'] === 'string' ? request.headers['x-trace-id'] : undefined,
     };

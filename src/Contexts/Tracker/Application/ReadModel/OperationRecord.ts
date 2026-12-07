@@ -13,6 +13,11 @@ export interface OperationRecord {
   traceId: string;
   /** The account that asked, when the request was authenticated. */
   subjectId?: string;
+  /**
+   * The administrator who really asked, acting as that account (ADR 124), when one was: kept for the record beside the caller, and
+   * never answered to the account, which an administrator of OpenStay acts on, not a person it is told the name of.
+   */
+  actingAdministratorId?: string;
   // No payload: a command may carry a secret (the password at sign-up), and a client who
   // holds the operation id already knows what it asked for. Status, result and error are
   // what the record is for.

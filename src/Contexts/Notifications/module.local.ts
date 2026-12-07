@@ -16,6 +16,7 @@ import { ArrivalNoticeOwing } from '@Contexts/Notifications/Domain/ArrivalNotice
 import { EmailVerificationRequestedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
 import { CalendarConflictFoundIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 import { MessageSentIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/MessagingIntegrationEvents';
+import { AdministratorActingStartedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ActingIntegrationEvents';
 
 import { SetNoticePreferencesCommandEvent } from '@Contexts/Notifications/Application/Commands/SetNoticePreferences/SetNoticePreferencesCommandEvent';
 import { SetNoticePreferencesCommandHandler } from '@Contexts/Notifications/Application/Commands/SetNoticePreferences/SetNoticePreferencesCommandHandler';
@@ -27,6 +28,8 @@ import { CalendarConflictFoundIntegrationEventHandler } from '@Contexts/Notifica
 import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingConfirmedIntegrationEventHandler';
 import { BookingRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingRequestedIntegrationEventHandler';
 import { EmailVerificationRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/EmailVerificationRequestedIntegrationEventHandler';
+import { AdministratorActingStartedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/AdministratorActingStartedIntegrationEventHandler';
+import { ActingNoticeOwing } from '@Contexts/Notifications/Domain/ActingNotice/ActingNoticeOwing';
 import { MessageSentIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/MessageSentIntegrationEventHandler';
 import { GetNoticePreferencesQueryHandler } from '@Contexts/Notifications/Application/Queries/GetNoticePreferences/GetNoticePreferencesQueryHandler';
 import { NoticeDelivery } from '@Contexts/Notifications/Application/NoticeDelivery';
@@ -57,6 +60,9 @@ import { PostgresNotices } from '@Contexts/Notifications/Infrastructure/Postgres
  * A calendar event that shares nights with a confirmed booking owes the listing's host one notice, under the conflict's id, from the
  * fact Booking publishes: once per conflict, and never switched off (feature 97). Without the service nothing is owed.
  *
+ * An administrator of OpenStay acting on an account owes the account one notice per start, under the session's id, whatever its
+ * preferences say: with the audit log, it is the account's protection (ADR 124). Without the service nothing is owed.
+ *
  * `reactions` is a module of its own because a module's name is its key in the application: it is named for the notices it owes.
  */
 export function notificationsWiring(
@@ -74,6 +80,7 @@ export function notificationsWiring(
   const verificationOwing = new EmailVerificationNoticeOwing(notices, languages);
   const conflictOwing = new CalendarConflictNoticeOwing(notices, languages);
   const arrivalOwing = new ArrivalNoticeOwing(notices, languages);
+  const actingOwing = new ActingNoticeOwing(notices, languages);
 
   const module = new Module({
     name: 'Notifications',
@@ -132,6 +139,10 @@ export function notificationsWiring(
       {
         event: CalendarConflictFoundIntegrationEvent,
         handlers: [new CalendarConflictFoundIntegrationEventHandler(conflictOwing)],
+      },
+      {
+        event: AdministratorActingStartedIntegrationEvent,
+        handlers: [new AdministratorActingStartedIntegrationEventHandler(actingOwing)],
       },
     ],
   });

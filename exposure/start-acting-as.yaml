@@ -1,0 +1,20 @@
+operation: StartActingAs
+context: Accounts
+mcp:
+  name: start_acting_as
+  description: >-
+    For an administrator: acts as an account for an hour, with a reason of 10 to 500 characters the account will read. From then on
+    every other tool runs as that account, exactly as if it called it, until stop_acting_as or the end of the hour; the account is
+    emailed that an administrator of OpenStay acts on it, until when and why, and the audit log keeps it. Only on the
+    administrator's explicit request, with their reason. Answers the session's id, the account and when it ends. Refused NotAllowed
+    to anyone who is not an administrator, ActingNeedsTwoFactor when the administrator's own account has no two-factor
+    authentication, InvalidActingReason, AlreadyActing while another session is open, CannotActAsAnAdministrator, NotFound for an
+    unknown account.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [moderation:write]
+execution:
+  idempotent: false

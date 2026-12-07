@@ -1,0 +1,16 @@
+operation: EndActingAs
+context: Accounts
+mcp:
+  name: stop_acting_as
+  description: >-
+    For an administrator acting as an account: stops acting as it now, before the end of its hour; the tools run as the
+    administrator again, and the audit log keeps it. Answers the session's id and when it ended. Refused NotAllowed to anyone who is
+    not an administrator, NotFound when they act as nobody.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [moderation:write]
+execution:
+  idempotent: false

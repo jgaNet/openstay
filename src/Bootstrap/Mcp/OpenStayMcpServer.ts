@@ -29,6 +29,7 @@ import {
   Logger,
 } from '@Architecture/Application';
 import { UseAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/UseAgentAccess/UseAgentAccessCommandEvent';
+import { GetActingSessionQueryHandler } from '@Contexts/Accounts/Application/Queries/GetActingSession/GetActingSessionQueryHandler';
 
 import { Exposure, validateExposures } from './exposure';
 import { Operation, PendingOperation } from './operations';
@@ -47,11 +48,18 @@ import { answerOfExecuted } from './approvalOperations';
  *
  * Who the session's caller is comes from outside (`session.auth`): nobody over STDIO in phase 1; the bearer of a
  * delegated token over the remote transport in phase 2, built by the same function Fastify's authentication uses.
+ * While an administrator acts as an account (ADR 124), their calls run as the account: the transport asks Accounts for the
+ * caller's open session at each call, and builds the context with the account as its subject and the administrator beside it;
+ * a call about the session itself (stopping it, reading it) runs as the administrator.
  * Every call is logged for the audit: tool, trace, caller, outcome, duration; never its arguments, which may carry
  * personal data, and never a token.
  */
 export interface McpSession {
-  auth?: { subjectId?: string; role?: string };
+  /**
+   * The caller; with the administrator acting as them when the session's token is an acting session's (ADR 124). A session opened
+   * by an administrator with their own token acts as the account their open session names, looked up at each call.
+   */
+  auth?: { subjectId?: string; role?: string; actingAdministratorId?: string };
   /**
    * The client acting for the caller, when the session was opened with a token of the authorization server (ADR 104): its
    * id, the scopes the token carries, and its name when the client gave one at initialisation. Every call is then held to
@@ -146,6 +154,8 @@ export const INSTRUCTIONS =
   'summarised here; send the administrator to documentsPage and decide only on what they say they read there; each ' +
   'decision (verify_listing, refuse_listing_verification, reinstate_listing, dismiss_report, uphold_report) runs on ' +
   'their approval, asked with the digest the read answers, after showing them the decision and its note. ' +
+  'An administrator who starts acting as an account (start_acting_as, on their explicit request, with their reason) is that ' +
+  'account in every other tool until stop_acting_as or the end of the hour: say so to them before acting, and stop when done. ' +
   "At a paid stay's arrival, a traveller who says they are in confirms it with confirm_arrival, which pays the host; " +
   'one who reports a problem opens a claim with open_claim instead, which holds the payout; never confirm an arrival ' +
   "the traveller did not confirm. get_arrival_instructions gives the host's instructions to get in, private to that " +
@@ -246,12 +256,15 @@ export class OpenStayMcpServer {
     const started = Date.now();
     const traceId = this.#session.traceId ?? randomUUID();
     const tool = this.#tools.get(name);
-    const audit = (outcome: string, meta: Record<string, unknown> = {}) =>
+    let audit = (outcome: string, meta: Record<string, unknown> = {}) =>
       this.#logger.info('mcp tool call', {
         traceId,
         tool: name,
         caller: this.#session.auth?.subjectId ?? 'anonymous',
         client: this.#session.agent?.clientId ?? null,
+        ...(this.#session.auth?.actingAdministratorId
+          ? { actingAdministrator: this.#session.auth.actingAdministratorId }
+          : {}),
         outcome,
         ms: Date.now() - started,
         ...meta,
@@ -313,15 +326,24 @@ export class OpenStayMcpServer {
     }
     // The caller, and the client acting for them when the session is an agent's (ADR 104): what a handler may record of who asked.
     const agent = this.#session.agent;
-    const context = this.#application.executionContext(traceId, {
-      ...this.#session.auth,
-      ...(agent ? { clientId: agent.clientId, clientName: agent.clientName } : {}),
-    });
-    const delegation = await this.noteAgentCall(context);
+    const client = agent ? { clientId: agent.clientId, clientName: agent.clientName } : {};
+    const caller = this.#application.executionContext(traceId, { ...this.#session.auth, ...client });
+    const delegation = await this.noteAgentCall(caller);
     if (delegation) {
       audit('refused', { error: delegation.error });
       return refused(delegation);
     }
+    // An administrator's open acting session (ADR 124): the call runs as the account, the administrator named beside it.
+    const actingAs = tool.operation.asAdministrator ? undefined : await this.actingAs(caller);
+    const context = actingAs
+      ? this.#application.executionContext(traceId, {
+          subjectId: actingAs,
+          role: this.#session.auth?.role,
+          actingAdministratorId: caller.auth.subjectId,
+          ...client,
+        })
+      : caller;
+    if (actingAs) audit = withActing(audit, actingAs);
     try {
       // A call made with an approval reads it first (ADR 119): executed, it answers the result already produced; being executed,
       // it waits for it; otherwise the operation runs as it always did.
@@ -414,6 +436,22 @@ export class OpenStayMcpServer {
     return Exception.isException(error)
       ? { error: error.type, message: error.message, status: refusalStatus(error.type, 'command') }
       : { error: 'Failed', message: 'The delegation could not be noted', status: 500 };
+  }
+
+  /**
+   * The account the caller acts as, when they are an administrator with a session open now (ADR 124), asked of Accounts at each
+   * call, as the caller: nothing for an anonymous session, for one whose token is a session's already (it is the account's), and
+   * for anyone Accounts does not answer a session for.
+   */
+  private async actingAs(caller: ExecutionContext): Promise<string | undefined> {
+    if (!caller.auth.subjectId || caller.auth.actingAdministratorId) return undefined;
+    // Asked without the logger: a caller who is no administrator, or acts as nobody, is the common case, not a refusal to log.
+    const quiet = new ExecutionContext({ traceId: caller.traceId, auth: caller.auth, eventBus: caller.eventBus });
+    const open = await this.#application
+      .getModule('Accounts')
+      .getQuery(GetActingSessionQueryHandler)
+      .handle({}, quiet);
+    return open.isSuccess() ? open.data.accountId : undefined;
   }
 
   /** The contract's rule at the transport: a signed-in caller, or an operation its handler opens to anyone. */
@@ -534,6 +572,14 @@ export function toolOf(exposure: Exposure, operation: Pick<Operation, 'input' | 
     },
     _meta: toolMeta(exposure),
   };
+}
+
+/** The audit line of a call an administrator makes as the account they act as (ADR 124): the account named beside the caller. */
+function withActing(
+  audit: (outcome: string, meta?: Record<string, unknown>) => void,
+  accountId: string,
+): (outcome: string, meta?: Record<string, unknown>) => void {
+  return (outcome, meta = {}) => audit(outcome, { actingAs: accountId, ...meta });
 }
 
 /** The tool's title: its name in words. */

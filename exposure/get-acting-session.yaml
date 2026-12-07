@@ -1,0 +1,15 @@
+operation: GetActingSession
+context: Accounts
+mcp:
+  name: get_acting_session
+  description: >-
+    For an administrator: the account they act as now, if any — its id and email, the reason given, when the session started and
+    when it ends. Changes nothing. Refused NotAllowed to anyone who is not an administrator, NotFound when they act as nobody.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [moderation:read]
+execution:
+  idempotent: true

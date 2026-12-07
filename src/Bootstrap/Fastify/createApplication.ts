@@ -145,6 +145,7 @@ import { PricingStayPrices } from '@Contexts/Booking/Infrastructure/PricingStayP
 import { PostgresPromotionCodeUses } from '@Contexts/Pricing/Infrastructure/PostgresPromotionCodeUses';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes';
+import { actingRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/acting.routes';
 import { traderRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/trader.routes';
 import { IEmailVerificationCodes } from '@Contexts/Accounts/Application/Ports/IEmailVerificationCodes';
 import { RandomEmailVerificationCodes } from '@Contexts/Accounts/Infrastructure/RandomEmailVerificationCodes';
@@ -732,6 +733,7 @@ export async function createApplication({
     .registerModule(regulations.module)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
     .registerRoutes('/', accountRoutes, { accountsModule: accounts.module, tokens: accounts.tokens })
+    .registerRoutes('/', actingRoutes, { accountsModule: accounts.module, tokens: accounts.tokens })
     .registerRoutes('/', accountLinkRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', agentAccessRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', approvalRoutes, { accountsModule: accounts.module })

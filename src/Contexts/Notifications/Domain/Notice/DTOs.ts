@@ -123,6 +123,21 @@ export interface ArrivalInstructionsNoticeBody {
 }
 
 /**
+ * An administrator of OpenStay acting on an account, told to that account each time one starts (ADR 124): from `startedAt` until
+ * `endsAt`, ISO instants an hour apart, for `reason`, as the administrator gave it. The administrator is not named: OpenStay acts.
+ * Its id is the acting session's, which Accounts announced: a session owes one notice ever. It cannot be turned off: with the audit
+ * log, it is the account's protection.
+ */
+export interface AdministratorActingNoticeBody {
+  kind: 'administrator-acting';
+  accountId: string;
+  startedAt: string;
+  endsAt: string;
+  reason: string;
+  lang: string;
+}
+
+/**
  * What a notice says, fixed when it is made: every attempt to deliver it sends this body under the notice's own id, so the
  * service recognises a repeat. The kind names which fields the body has.
  */
@@ -135,7 +150,8 @@ export type NoticeBody =
   | CalendarConflictNoticeBody
   | StayPaidNoticeBody
   | StayPaymentConfirmedNoticeBody
-  | ArrivalInstructionsNoticeBody;
+  | ArrivalInstructionsNoticeBody
+  | AdministratorActingNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */
 export type WithoutLanguage<T> = T extends unknown ? Omit<T, 'lang'> : never;

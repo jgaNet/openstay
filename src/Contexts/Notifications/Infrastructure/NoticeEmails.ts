@@ -109,6 +109,28 @@ export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
           };
     }
 
+    case 'administrator-acting': {
+      const from = arrivalTime(notice.startedAt, 'UTC', lang);
+      const until = arrivalTime(notice.endsAt, 'UTC', lang);
+      return lang === 'fr'
+        ? {
+            subject: 'Un administrateur d’OpenStay agit sur votre compte',
+            text:
+              `Bonjour,\n\nUn administrateur d’OpenStay agit sur votre compte du ${from} jusqu’au ${until}, pour cette raison :\n\n` +
+              `    ${notice.reason}\n\n` +
+              `Si vous ne vous y attendiez pas, écrivez au support d’OpenStay : ${page('support/')}` +
+              signature,
+          }
+        : {
+            subject: 'An administrator of OpenStay is acting on your account',
+            text:
+              `Hello,\n\nAn administrator of OpenStay is acting on your account from ${from} until ${until}, for this reason:\n\n` +
+              `    ${notice.reason}\n\n` +
+              `If you did not expect it, write to OpenStay's support: ${page('support/')}` +
+              signature,
+          };
+    }
+
     case 'email-verification':
       return lang === 'fr'
         ? {
@@ -254,7 +276,7 @@ export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
   }
 }
 
-/** When the traveller may arrive, told in the listing's time zone: the day and the hour, and the zone's name. */
+/** When the traveller may arrive, told in the listing's time zone, or when a session acting on an account starts and ends, in UTC: the day and the hour, and the zone's name. */
 function arrivalTime(arrivesAt: string, timeZone: string, lang: Lang): string {
   const at = new Date(arrivesAt);
   const parts = new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', {
@@ -286,6 +308,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'stay-paid':
       return { accountId: notice.hostId };
     case 'arrival-instructions':
+    case 'administrator-acting':
     case 'payment-confirmed':
     case 'booking-accepted':
     case 'booking-declined':
