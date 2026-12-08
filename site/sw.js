@@ -1,4 +1,4 @@
-// OpenStay's service worker (ADR 128). It caches nothing: the site is read from the network, as without it. It shows the notices
+// OpenStay's service worker (ADR 129). It caches nothing: the site is read from the network, as without it. It shows the notices
 // OpenStay pushes, and a tap opens the page the push names, in a window of the site that is already open when there is one.
 // A push carries only what the email would: what happened and where to look, never a message's text.
 'use strict';

@@ -126,7 +126,7 @@ desktop, light and dark, clipboard, keyboard, axe), every outside host mocked.
 listing (`?listing=<id>`) or a booking (`&booking=<id>`), attaches files and reports a message; the bar of the account
 pages counts the unread ones. The site is installable (`site/manifest.webmanifest`) and its service worker
 (`site/sw.js`, which caches nothing) shows the notices pushed to the devices an account turns on from its account page,
-under the same settings as the email (ADR 128; the VAPID keys are in the [deployment guide](deployments/k8s/README.md)).
+under the same settings as the email (ADR 129; the VAPID keys are in the [deployment guide](deployments/k8s/README.md)).
 `tests/site/pwa.spec.ts` holds the manifest and the service worker in `yarn test:units`; `yarn test:site` runs the
 messages page and the account's notifications in Chromium too.
 

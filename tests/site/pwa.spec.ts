@@ -3,7 +3,7 @@ import { join, dirname, resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 
 /**
- * The installable site (ADR 128) held without a browser: its manifest and its icons, the pages that point at them, and the service
+ * The installable site (ADR 129) held without a browser: its manifest and its icons, the pages that point at them, and the service
  * worker's two jobs, showing what a push carries and opening the page a tap names, on this site only. The browser suite
  * (messages.browser.mjs, `yarn test:site`) holds the registration and the pages.
  */

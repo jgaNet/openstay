@@ -13,7 +13,14 @@ import {
 import { StayPaidIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/StayPaidIntegrationEventHandler';
 import { ArrivalInstructionsDueIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/ArrivalInstructionsDueIntegrationEventHandler';
 import { ArrivalNoticeOwing } from '@Contexts/Notifications/Domain/ArrivalNotice/ArrivalNoticeOwing';
-import { EmailVerificationRequestedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import {
+  EmailVerificationRequestedIntegrationEvent,
+  PasswordChangedIntegrationEvent,
+  PasswordResetRequestedIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { PasswordResetRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/PasswordResetRequestedIntegrationEventHandler';
+import { PasswordChangedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/PasswordChangedIntegrationEventHandler';
+import { PasswordNoticeOwing } from '@Contexts/Notifications/Domain/PasswordNotice/PasswordNoticeOwing';
 import { CalendarConflictFoundIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 import { MessageSentIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/MessagingIntegrationEvents';
 import { AdministratorActingStartedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ActingIntegrationEvents';
@@ -79,7 +86,7 @@ import { Clock } from '@SharedKernel/Application/Clock';
  * `reactions` is a module of its own because a module's name is its key in the application: it is named for the notices it owes.
  *
  * The devices an account subscribed to its push notices are kept whether or not there is a push channel, like the preferences (ADR
- * 128): `module` holds their two commands and the query of the key a browser subscribes with. With `push` (the composition root
+ * 129): `module` holds their two commands and the query of the key a browser subscribes with. With `push` (the composition root
  * builds one from the VAPID keys), `delivery` pushes each notice it records as accepted to its recipient's devices, once, and the key
  * is the channel's; without it the key is null, and nothing is pushed.
  */
@@ -102,6 +109,7 @@ export function notificationsWiring(
   const settingProposalOwing = new SettingProposalNoticeOwing(notices, languages);
   const arrivalOwing = new ArrivalNoticeOwing(notices, languages);
   const actingOwing = new ActingNoticeOwing(notices, languages);
+  const passwordOwing = new PasswordNoticeOwing(notices, languages);
   const subscriptions = new PostgresPushSubscriptions(database);
 
   const module = new Module({
@@ -168,6 +176,14 @@ export function notificationsWiring(
       {
         event: EmailVerificationRequestedIntegrationEvent,
         handlers: [new EmailVerificationRequestedIntegrationEventHandler(verificationOwing)],
+      },
+      {
+        event: PasswordResetRequestedIntegrationEvent,
+        handlers: [new PasswordResetRequestedIntegrationEventHandler(passwordOwing)],
+      },
+      {
+        event: PasswordChangedIntegrationEvent,
+        handlers: [new PasswordChangedIntegrationEventHandler(passwordOwing)],
       },
       {
         event: CalendarConflictFoundIntegrationEvent,

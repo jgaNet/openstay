@@ -15,7 +15,7 @@ export interface VapidKeys {
   subject: string;
 }
 
-/** What a device shows: a title, a line, the page a tap opens, and a tag under which a repeat replaces the first (ADR 128). */
+/** What a device shows: a title, a line, the page a tap opens, and a tag under which a repeat replaces the first (ADR 129). */
 export interface PushMessage {
   title: string;
   body: string;
@@ -88,7 +88,7 @@ export function pushMessageOf(notice: NoticeToSend, site: string): PushMessage |
 type DeviceRow = { id: string; endpoint: string; p256dh: string; auth: string };
 
 /**
- * The push channel over the Web Push protocol (RFC 8030, VAPID, RFC 8291 encryption), with the `web-push` library (ADR 128). It reads
+ * The push channel over the Web Push protocol (RFC 8030, VAPID, RFC 8291 encryption), with the `web-push` library (ADR 129). It reads
  * the devices that stand for the recipient from the subscriptions' own table, and pushes to each; a device whose push service answers
  * 404 or 410 no longer exists, and its subscription is answered as expired. Any other failure is let go: the email carries the notice.
  */

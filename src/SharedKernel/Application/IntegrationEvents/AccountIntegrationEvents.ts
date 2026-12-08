@@ -33,3 +33,24 @@ export class EmailVerificationRequestedIntegrationEvent extends IntegrationEvent
   email: string;
   code: string;
 }> {}
+
+/**
+ * Someone asked for a new password for an account (ADR 128): Notifications sends the account the link that sets it, as a
+ * security notice that is always sent. Published by Accounts in its own words, from the domain event its aggregate recorded.
+ * `id` is the id of the request, made by the Account aggregate (a new one per request); Notifications builds its notice on it,
+ * so a redelivered event sends no second notice. `accountId` is the account, `token` the secret the link carries, `expiresAt`
+ * the instant the link stops working, an ISO-8601 string, for the email to say.
+ */
+export class PasswordResetRequestedIntegrationEvent extends IntegrationEvent<{
+  id: string;
+  accountId: string;
+  token: string;
+  expiresAt: string;
+}> {}
+
+/**
+ * An account's password was changed through a reset link, and every session before was signed out (ADR 128): Notifications
+ * tells the account, as a security notice that is always sent. `id` is the change's own id, made by the Account aggregate, which
+ * the notice is built on; `at` is when it changed, an ISO-8601 string.
+ */
+export class PasswordChangedIntegrationEvent extends IntegrationEvent<{ id: string; accountId: string; at: string }> {}

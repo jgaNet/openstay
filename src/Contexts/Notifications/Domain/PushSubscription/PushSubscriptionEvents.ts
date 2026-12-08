@@ -1,6 +1,6 @@
 import { DomainEvent } from '@Architecture/Domain';
 
-/** A device of an account was subscribed to its push notices (ADR 128): the notices the account is owed are pushed to it too. */
+/** A device of an account was subscribed to its push notices (ADR 129): the notices the account is owed are pushed to it too. */
 export class PushSubscribedEvent extends DomainEvent<{ subscriptionId: string; accountId: string }> {}
 
 /**

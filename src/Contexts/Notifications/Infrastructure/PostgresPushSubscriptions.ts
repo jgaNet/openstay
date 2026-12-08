@@ -8,7 +8,7 @@ import {
 import { IPushSubscriptionRepository } from '@Contexts/Notifications/Domain/PushSubscription/Ports/IPushSubscriptionRepository';
 
 /**
- * One row per subscription, ended ones kept with the time they ended (ADR 128). An endpoint has at most one standing subscription
+ * One row per subscription, ended ones kept with the time they ended (ADR 129). An endpoint has at most one standing subscription
  * (the partial unique index): two pages that subscribe one device at the same moment both find none, and storage lets only one in;
  * the other is a conflict, re-run on what the first wrote.
  */

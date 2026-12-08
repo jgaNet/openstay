@@ -116,6 +116,30 @@ export const VerifyEmailBodySchema = {
   properties: { code: { type: 'string' } },
 } as const;
 
+/** Anyone asks for a link to set a new password: the email, whose format is the domain's to refuse (ADR 128). */
+export const RequestPasswordResetBodySchema = {
+  type: 'object',
+  required: ['email'],
+  properties: { email: { type: 'string' } },
+} as const;
+
+/** The new password, set through the link: the account and the token the link carries, and the password (ADR 128). */
+export const ResetPasswordBodySchema = {
+  type: 'object',
+  required: ['accountId', 'token', 'password'],
+  properties: { accountId: { type: 'string' }, token: { type: 'string' }, password: { type: 'string' } },
+} as const;
+
+/** Both password commands are accepted at once; their outcome is followed at the operation (ADR 128). */
+export const PasswordCommandResSchema = {
+  202: {
+    description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}',
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+  },
+} as const;
+
 export const ChangeEmailBodySchema = {
   type: 'object',
   required: ['email'],

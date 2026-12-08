@@ -229,7 +229,7 @@ window.OpenStay = (() => {
   }
   window.addEventListener('openstay:unread-changed', unreadBadge);
 
-  // The site is an installable app (ADR 128): its service worker, at the site's root beside this file, receives the pushes
+  // The site is an installable app (ADR 129): its service worker, at the site's root beside this file, receives the pushes
   // and opens the page a tap names. It caches nothing.
   const root = new URL('.', document.currentScript ? document.currentScript.src : location.href);
   const worker = () =>

@@ -6,7 +6,7 @@ import { SubscribeToPushCommandEvent } from '@Contexts/Notifications/Application
 import { UnsubscribeFromPushCommandEvent } from '@Contexts/Notifications/Application/Commands/UnsubscribeFromPush/UnsubscribeFromPushCommandEvent';
 import { GetPushKeyQueryHandler } from '@Contexts/Notifications/Application/Queries/GetPushKey/GetPushKeyQueryHandler';
 
-/** The devices an account subscribes to its push notices, over HTTP (ADR 128). A refusal is named by its rule. */
+/** The devices an account subscribes to its push notices, over HTTP (ADR 129). A refusal is named by its rule. */
 export class FastifyPushSubscriptionController {
   #module: Module;
 

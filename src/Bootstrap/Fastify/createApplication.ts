@@ -341,7 +341,7 @@ export async function createApplication({
   mailFrom?: string;
   /** What sends the notices' emails in place of SMTP_HOST's server: a spec's own, to read what was sent. */
   mailer?: Mailer;
-  /** The VAPID key pair the push notices are signed with (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, ADR 128): without both, nothing is pushed. */
+  /** The VAPID key pair the push notices are signed with (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, ADR 129): without both, nothing is pushed. */
   vapidPublicKey?: string;
   vapidPrivateKey?: string;
   /** Who sends the pushes, as the push services read it (VAPID_SUBJECT): `mailto:` MAIL_FROM when not set. */
@@ -711,7 +711,7 @@ export async function createApplication({
     : notifyUrl
       ? new HttpNoticeService(notifyUrl)
       : undefined;
-  // The notices are pushed too, to the devices their recipient subscribed, when the VAPID keys are set (ADR 128): signed by
+  // The notices are pushed too, to the devices their recipient subscribed, when the VAPID keys are set (ADR 129): signed by
   // VAPID_SUBJECT, or by MAIL_FROM, with the site's pages at the first web origin. The private key is a secret of the deployment.
   if (Boolean(vapidPublicKey) !== Boolean(vapidPrivateKey))
     throw new Error(

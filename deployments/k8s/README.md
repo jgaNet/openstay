@@ -97,7 +97,7 @@ For mail to reach the inbox, `exostic.com` needs DKIM on (OVH manager → Emails
 ## Push notifications
 
 With a VAPID key pair set, the four notices a person acts on at once (a new message, a booking requested, confirmed or
-cancelled) are also pushed to the devices each account turned on from its account page, once their email is sent (ADR 128,
+cancelled) are also pushed to the devices each account turned on from its account page, once their email is sent (ADR 129,
 `src/Contexts/Notifications/Infrastructure/WebPushNoticePush.ts`). Without the pair nothing is pushed and the site offers no
 push. Make the pair once, on any machine, with `npx web-push generate-vapid-keys`, and put both into `openstay-secrets` (the
 private key is a secret: never commit it; changing it later asks every device to be turned on again):

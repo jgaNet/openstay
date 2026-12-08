@@ -11,7 +11,7 @@ import {
   UnsubscribeFromPushResSchema,
 } from '@Contexts/Notifications/Presentation/API/REST/Routes/push-subscriptions.routes.schema';
 
-/** Mounted at the root, with full paths: the key a browser subscribes with, and the devices of the signed-in account (ADR 128). */
+/** Mounted at the root, with full paths: the key a browser subscribes with, and the devices of the signed-in account (ADR 129). */
 export const pushSubscriptionRoutes = function (
   fastify: FastifyInstance,
   { notificationsModule }: { notificationsModule: Module },

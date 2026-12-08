@@ -27,7 +27,7 @@ const MAX_ENDPOINT = 2048;
 const MAX_KEY = 256;
 
 /**
- * One device of one account subscribed to its push notices (ADR 128). The device is its endpoint: the address the browser's push
+ * One device of one account subscribed to its push notices (ADR 129). The device is its endpoint: the address the browser's push
  * service gave it, which no two devices share. A subscription is a second way to tell what a notice tells, never a second set of
  * preferences: the kinds an account turned off are owed nothing, by email or by push. It ends when its account turns it off, when
  * another account subscribes the same device (the device changed hands; the last account signed in on it is told), or when the push

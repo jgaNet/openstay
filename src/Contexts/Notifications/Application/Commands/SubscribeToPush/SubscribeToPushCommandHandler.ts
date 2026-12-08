@@ -9,7 +9,7 @@ import { IPushSubscriptionRepository } from '@Contexts/Notifications/Domain/Push
 import { SubscribeToPushCommandEvent } from './SubscribeToPushCommandEvent';
 
 /**
- * Subscribes the caller's device to its push notices (ADR 128). A device is its endpoint: when it stands for the caller already, the
+ * Subscribes the caller's device to its push notices (ADR 129). A device is its endpoint: when it stands for the caller already, the
  * same subscription answers, so a page that subscribes again changes nothing; when it stands for another account, the device changed
  * hands and that subscription ends, replaced by the caller's. Answers the subscription's id.
  */

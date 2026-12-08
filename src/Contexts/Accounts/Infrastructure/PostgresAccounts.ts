@@ -37,10 +37,11 @@ export const ACCOUNTS_SCHEMA = `
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS language TEXT NOT NULL DEFAULT 'en';
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS terms_accepted TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS demo INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS password_reset_json TEXT;
 `;
 
 const COLUMNS =
-  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, terms_accepted, demo, version';
+  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, terms_accepted, demo, password_reset_json, version';
 
 type Row = {
   id: string;
@@ -64,6 +65,7 @@ type Row = {
   trader_address: string | null;
   language: string;
   terms_accepted: string | null;
+  password_reset_json: string | null;
   version: number;
 };
 
@@ -91,7 +93,7 @@ export class PostgresAccounts implements IAccounts {
 
     if (account.version === 0) {
       await this.database.run(
-        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, terms_accepted, demo, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, terms_accepted, demo, password_reset_json, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         snapshot.id,
         snapshot.email,
         snapshot.passwordHash,
@@ -105,13 +107,14 @@ export class PostgresAccounts implements IAccounts {
         snapshot.language,
         snapshot.termsAccepted,
         flag(snapshot.demo),
+        resetColumn(snapshot),
         1,
       );
       return Result.ok();
     }
 
     const changes = await this.database.run(
-      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, trader_legal_name = ?, trader_registration_number = ?, trader_address = ?, language = ?, terms_accepted = ?, demo = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, trader_legal_name = ?, trader_registration_number = ?, trader_address = ?, language = ?, terms_accepted = ?, demo = ?, password_reset_json = ?, version = ? WHERE id = ? AND version = ?',
       snapshot.email,
       snapshot.passwordHash,
       JSON.stringify(snapshot.roles),
@@ -124,6 +127,7 @@ export class PostgresAccounts implements IAccounts {
       snapshot.language,
       snapshot.termsAccepted,
       flag(snapshot.demo),
+      resetColumn(snapshot),
       account.version + 1,
       snapshot.id,
       account.version,
@@ -136,6 +140,11 @@ export class PostgresAccounts implements IAccounts {
     }
     return Result.ok();
   }
+}
+
+/** The link waiting for a new password, as JSON, or null (ADR 128). */
+function resetColumn(snapshot: AccountSnapshot): string | null {
+  return snapshot.passwordReset ? JSON.stringify(snapshot.passwordReset) : null;
 }
 
 function flag(value: boolean): number {
@@ -172,6 +181,7 @@ function toSnapshot(row: Row): AccountSnapshot {
     roles: JSON.parse(row.roles),
     suspended: row.suspended === 1,
     demo: row.demo === 1,
+    passwordReset: row.password_reset_json === null ? null : JSON.parse(row.password_reset_json),
     sessionEpoch: row.session_epoch,
     emailVerified: row.email_verified === 1,
     emailCode:

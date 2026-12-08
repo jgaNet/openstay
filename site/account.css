@@ -1101,7 +1101,7 @@
   padding: 0;
   list-style: none;
 }
-/* Messages (ADR 128): the conversations beside the one open; on a phone, one or the other. */
+/* Messages (ADR 129): the conversations beside the one open; on a phone, one or the other. */
 .sr-only {
   position: absolute !important;
   width: 1px;
@@ -1340,7 +1340,7 @@
     max-height: none;
   }
 }
-/* Notifications on this device (ADR 128). */
+/* Notifications on this device (ADR 129). */
 .push-card .actions {
   margin-top: 10px;
 }

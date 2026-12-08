@@ -2,7 +2,7 @@ import { Exception } from '@Architecture/Domain';
 
 /**
  * What a browser handed over is not a push subscription OpenStay can write to: its endpoint is not an https address, or one of its
- * keys is missing or is not base64url. The page asks the browser again (ADR 128).
+ * keys is missing or is not base64url. The page asks the browser again (ADR 129).
  */
 export class InvalidPushSubscription extends Exception {
   constructor(reason: string) {

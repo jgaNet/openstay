@@ -1,4 +1,4 @@
-// The account's notifications (request 75, ADR 128): the three kinds an account turns on and off (GET and PUT
+// The account's notifications (request 75, ADR 129): the three kinds an account turns on and off (GET and PUT
 // /accounts/me/notices), which the email and the push both follow, and the push on this device: the browser subscribes with the
 // key OpenStay answers (GET /push-subscriptions/key), the subscription is handed to OpenStay (POST
 // /accounts/me/push-subscriptions) and its id kept on the device to turn it off (DELETE /accounts/me/push-subscriptions/{id}).

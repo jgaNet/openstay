@@ -4,7 +4,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * Notifications' push channel (ADR 128), over HTTP. A browser reads the key, subscribes the device it is on for the signed-in
+ * Notifications' push channel (ADR 129), over HTTP. A browser reads the key, subscribes the device it is on for the signed-in
  * account, and from then on a notice that is owed to that account and pushed (a new message here) is pushed to the device once its
  * email is accepted, worded in the notice's language with the page to open. A device the push service says is gone is ended; an
  * account turns its own device off, and nobody else's.

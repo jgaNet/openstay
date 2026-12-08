@@ -8,7 +8,7 @@ import { IPushSubscriptionRepository } from '@Contexts/Notifications/Domain/Push
 import { INoticePush } from '@Contexts/Notifications/Application/Ports/INoticePush';
 import { INoticeService } from '@Contexts/Notifications/Application/Ports/INoticeService';
 
-/** The push channel beside the email, with the subscriptions it ends when their devices no longer answer (ADR 128). */
+/** The push channel beside the email, with the subscriptions it ends when their devices no longer answer (ADR 129). */
 export interface NoticePushing {
   channel: INoticePush;
   subscriptions: IPushSubscriptionRepository;
@@ -22,7 +22,7 @@ export interface NoticePushing {
  * A notice the service did not accept stays owed and is offered again by the next round. A notice accepted and then
  * not recorded (a crash in between) is offered again too, under the same id, which the service recognises.
  *
- * With `pushing`, the round that records a notice's acceptance also pushes it to its recipient's devices, once (ADR 128): a notice
+ * With `pushing`, the round that records a notice's acceptance also pushes it to its recipient's devices, once (ADR 129): a notice
  * is pushed after its email is accepted, so it is pushed only when it is owed, and a kind its account turned off is owed nothing,
  * by email or by push. The devices the push service says no longer answer have their subscriptions ended.
  */

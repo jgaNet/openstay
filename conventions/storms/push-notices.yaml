@@ -1,4 +1,4 @@
-# The site becomes an installable web app that receives push notifications, as the owner decided on 8 December 2026 (ADR 128):
+# The site becomes an installable web app that receives push notifications, as the owner decided on 8 December 2026 (ADR 129):
 # the four notices a person acts on at once, on the devices they turn on, under the same preferences as the email.
 schemaVersion: 1
 feature: push-notices
