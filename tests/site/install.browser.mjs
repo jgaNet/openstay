@@ -192,3 +192,49 @@ test('once the site runs as the app, the install controls are hidden', async () 
     }
   }
 });
+
+test('the bar keeps to one line, and the menu groups why OpenStay under one button', async () => {
+  for (const { path, more, first } of [
+    { path: '/', more: 'Pourquoi OpenStay', first: '#prix' },
+    { path: '/en/', more: 'Why OpenStay', first: '#price' },
+  ]) {
+    for (const width of [1440, 1280, 1100, 1000, 901]) {
+      const { page, context } = await open(path, { device: { viewport: { width, height: 800 } } });
+      try {
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        assert.ok(overflow <= 0, `${path} at ${width}px scrolls sideways by ${overflow}px`);
+        const lines = await page.$$eval('.nav a, .nav-more-btn, .bar .pill-btn', els =>
+          els.filter(e => e.offsetParent).map(e => e.getBoundingClientRect().height),
+        );
+        assert.ok(Math.max(...lines) < 50, `${path} at ${width}px: a link of the bar wraps (${lines})`);
+      } finally {
+        await context.close();
+      }
+    }
+    const { page, context, errors } = await open(path);
+    try {
+      const button = page.locator('.nav-more-btn');
+      const menu = page.locator('#nav-more');
+      assert.equal((await button.textContent()).trim(), more);
+      assert.equal(await menu.isVisible(), false);
+      await button.click();
+      assert.equal(await button.getAttribute('aria-expanded'), 'true');
+      assert.equal(await menu.locator('a').count(), 3);
+      assert.equal(await menu.locator('a').first().getAttribute('href'), first);
+      assert.deepEqual(await axe(page, ['header.bar']), []);
+      await page.keyboard.press('Escape');
+      assert.equal(await menu.isVisible(), false);
+      assert.equal(await page.evaluate(() => document.activeElement.className), 'nav-more-btn');
+      await button.click();
+      await menu.locator('a').first().click();
+      assert.equal(await menu.isVisible(), false);
+      assert.equal(await button.getAttribute('aria-expanded'), 'false');
+      await button.click();
+      await page.mouse.click(5, 500);
+      assert.equal(await menu.isVisible(), false);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
+});

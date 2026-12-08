@@ -182,14 +182,19 @@
     </a>
     <nav class="nav" aria-label="Principal">
       <a href="#logements">Logements</a>
-      <a href="#prix">Le prix</a>
       <a href="#heberger">Héberger</a>
-      <a href="#transparence">Transparence</a>
-      <a href="#faq">Questions</a>
       <a href="connect/">Assistants IA</a>
+      <div class="nav-more">
+        <button type="button" class="nav-more-btn" aria-expanded="false" aria-controls="nav-more">Pourquoi OpenStay <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="nav-menu" id="nav-more" hidden>
+          <a href="#prix">Le prix</a>
+          <a href="#transparence">Transparence</a>
+          <a href="#faq">Questions</a>
+        </div>
+      </div>
     </nav>
     <div style="display:flex;gap:8px;align-items:center">
-      <button type="button" class="pill-btn install-btn" data-install aria-label="Installer l'app" title="Installer l'app"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="pill-btn install-btn" data-install aria-label="Installer l'app"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Installer l'app</span></button>
       <a class="pill-btn" href="signup/?role=host">Devenir hôte</a>
       <a class="pill-btn primary" href="login/">Se connecter</a>
     </div>
@@ -403,6 +408,7 @@
 <script src="api.js"></script>
 <script>window.OPENSTAY_INSTALL_UI = {"title": "Installer l'app OpenStay", "lede": "L'app s'installe depuis votre navigateur, gratuitement et sans passer par un store. Elle s'ouvre comme une application et reçoit vos notifications : nouveau message, demande, réservation confirmée ou annulée.", "close": "Fermer", "devices": {"ios": "Sur iPhone et iPad", "android": "Sur Android", "mac": "Sur Mac, avec Safari", "computer": "Sur ordinateur, avec Chrome ou Edge"}, "steps": {"ios": ["Ouvrez cette page dans <b>Safari</b>.", "Touchez <b>Partager</b> (le carré avec une flèche vers le haut).", "Choisissez <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>."], "android": ["Ouvrez cette page dans <b>Chrome</b>.", "Touchez le menu <b>⋮</b> en haut à droite.", "Choisissez <b>Installer l'application</b> (ou <b>Ajouter à l'écran d'accueil</b>)."], "mac": ["Dans Safari, ouvrez le menu <b>Fichier</b>.", "Choisissez <b>Ajouter au Dock</b>, puis <b>Ajouter</b>."], "computer": ["Cliquez sur l'icône d'installation dans la barre d'adresse, ou ouvrez le menu <b>⋮</b> du navigateur.", "Choisissez <b>Installer OpenStay</b>."]}};</script>
 <script src="install.js"></script>
+<script src="nav.js"></script>
 <script src="map.js"></script>
 <script src="home-examples.js"></script>
 <script>

@@ -138,8 +138,55 @@ button {
   color: var(--muted);
   font-weight: 500;
 }
-.nav a:hover {
+.nav a,
+.nav-more-btn,
+.bar .pill-btn {
+  white-space: nowrap;
+}
+.nav a:hover,
+.nav-more-btn:hover,
+.nav-more-btn[aria-expanded='true'] {
   background: var(--bg);
+  color: var(--ink);
+}
+.nav-more {
+  position: relative;
+}
+.nav-more-btn {
+  font: inherit;
+  font-weight: 500;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  padding: 8px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.nav-more-btn[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.nav-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 200px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 6px;
+  display: grid;
+  gap: 2px;
+  z-index: 10;
+}
+.nav-menu[hidden] {
+  display: none;
+}
+.nav .nav-menu a {
+  border-radius: 10px;
   color: var(--ink);
 }
 .pill-btn {
@@ -165,6 +212,7 @@ button {
 }
 .pill-btn:focus-visible,
 .nav a:focus-visible,
+.nav-more-btn:focus-visible,
 textarea:focus-visible,
 input:focus-visible {
   outline: 3px solid var(--teal-soft);
@@ -1099,7 +1147,6 @@ footer a {
 }
 .bar .pill-btn.install-btn {
   display: inline-flex;
-  padding: 9px 11px;
 }
 [data-install][hidden] {
   display: none !important;
@@ -1187,5 +1234,18 @@ footer a {
     width: 72px;
     height: 72px;
     border-radius: 18px;
+  }
+}
+@media (max-width: 1180px) {
+  .bar .pill-btn.install-btn {
+    padding: 9px 11px;
+  }
+  .bar .install-btn span {
+    display: none;
+  }
+}
+@media (max-width: 1060px) {
+  .nav:has(.nav-more) {
+    display: none;
   }
 }
