@@ -11,7 +11,7 @@ const admin = Id.generate();
 const refusal = (result: { isFailure(): boolean; error?: unknown }) =>
   result.isFailure() ? (result.error as { type: string }).type : null;
 
-describe('Audience (ADR 132)', () => {
+describe('Audience (ADR 133)', () => {
   it('is chosen accounts, each once, or a group that names none', () => {
     expect(Audience.create({ kind: 'accounts', accountIds: ['a', 'b', 'a'] }).data!.accountIds).toEqual(['a', 'b']);
     for (const kind of ['hosts', 'travellers', 'everyone']) expect(Audience.create({ kind }).data!.kind).toBe(kind);
@@ -28,7 +28,7 @@ describe('Audience (ADR 132)', () => {
   });
 });
 
-describe('Broadcast (ADR 132)', () => {
+describe('Broadcast (ADR 133)', () => {
   it('is sent to the accounts the audience holds, and recorded once with how many it reached', () => {
     const audience = Audience.create({ kind: 'hosts' }).data!;
     const broadcast = Broadcast.toAudience({ by: admin, audience, recipients: ['h1', 'h2', 'h1'], text, sentAt: at });

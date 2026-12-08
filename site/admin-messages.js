@@ -1,4 +1,4 @@
-// The OpenStay team's messages (ADR 132), for an administrator. Writing: an audience — chosen accounts, found by their email
+// The OpenStay team's messages (ADR 133), for an administrator. Writing: an audience — chosen accounts, found by their email
 // (GET /admin/accounts?email=), every host, every traveller or everyone — and a text; how many accounts it reaches is read
 // before it is sent (GET /team-messages/audience), and sending asks to confirm that number (POST /team-messages). The
 // conversations of accounts with the team, the latest first, with what no administrator has read (GET /team-conversations);

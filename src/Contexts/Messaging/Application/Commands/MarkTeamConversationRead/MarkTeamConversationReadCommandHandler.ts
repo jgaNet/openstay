@@ -9,7 +9,7 @@ import { IAccountDirectory } from '@Contexts/Messaging/Application/Ports/IAccoun
 import { MarkTeamConversationReadCommandEvent } from './MarkTeamConversationReadCommandEvent';
 
 /**
- * The account marks its conversation with the team read for itself; an administrator marks any one read for the team (ADR 132). An
+ * The account marks its conversation with the team read for itself; an administrator marks any one read for the team (ADR 133). An
  * administrator's own conversation is read as the account it is. To anyone else the conversation does not exist.
  */
 export class MarkTeamConversationReadCommandHandler extends CommandHandler<MarkTeamConversationReadCommandEvent> {

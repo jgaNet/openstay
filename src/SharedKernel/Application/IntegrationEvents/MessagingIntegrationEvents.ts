@@ -53,7 +53,7 @@ export interface ConversationStartedPayload {
 export class ConversationStartedIntegrationEvent extends IntegrationEvent<ConversationStartedPayload> {}
 
 /**
- * A message was written in an account's conversation with the OpenStay team (ADR 132). `messageId` is the id of the message, the thing it
+ * A message was written in an account's conversation with the OpenStay team (ADR 133). `messageId` is the id of the message, the thing it
  * announces; `conversationId` the team conversation; `accountId` the account the conversation is with; `senderId` who wrote it (the
  * account, or an administrator writing as the team); `fromTeam` whether the team wrote it. A message to a group is one of these per
  * account it reached.

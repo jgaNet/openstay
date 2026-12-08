@@ -1,4 +1,4 @@
-// The conversations with the OpenStay team (ADR 132), in a real browser (Chromium, through Playwright): the administrators'
+// The conversations with the OpenStay team (ADR 133), in a real browser (Chromium, through Playwright): the administrators'
 // page in both languages, on a phone and on a desktop, in the light and the dark scheme — writing to a group after reading how
 // many accounts it reaches and confirming, to accounts chosen by their email, answering a conversation — and the account's side
 // in its messages page: the team's conversation in its list, read as the team's, marked read, answered, or started from the

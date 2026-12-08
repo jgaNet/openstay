@@ -292,7 +292,7 @@ contexts:
     purpose: >-
       What a traveller and the host side of a listing say to each other, inside OpenStay: one conversation per traveller and
       listing, read by its parties only (ADR 54); and what an account and the OpenStay team say to each other, one conversation
-      per account, which the administrators write in to one account or to a group (ADR 132).
+      per account, which the administrators write in to one account or to a group (ADR 133).
     language:
       - term: Conversation
         meaning: the messages between one traveller and the host side of one listing, in the order sent; there is one per traveller and listing, and it may be about one of the traveller's bookings of the listing.
@@ -301,9 +301,9 @@ contexts:
       - term: Host side
         meaning: the listing's host and, when the listing is in an organisation, its owner and managers, who write; its viewers read and write nothing.
       - term: Team conversation
-        meaning: the messages between one account and the OpenStay team, in the order sent; there is one per account, which the account and any administrator write in, the account reading every administrator as "the OpenStay team" (ADR 132).
+        meaning: the messages between one account and the OpenStay team, in the order sent; there is one per account, which the account and any administrator write in, the account reading every administrator as "the OpenStay team" (ADR 133).
       - term: Broadcast
-        meaning: an administrator's one message to an audience — chosen accounts, every host, every traveller or everyone — written in the team conversation of each account the audience held when it was sent, and written down once (ADR 132).
+        meaning: an administrator's one message to an audience — chosen accounts, every host, every traveller or everyone — written in the team conversation of each account the audience held when it was sent, and written down once (ADR 133).
   - id: Reviews
     purpose: >-
       What the two sides of a stay that took place say of each other: the traveller reviews the stay, the host reviews the guest,
@@ -522,7 +522,7 @@ relationships:
     why: >-
       A message to a group of accounts is an administrator's decision that the accounts it reached will ask about. Messaging says
       each one as AdministratorDecided (accounts-messaged), in its own words, with the broadcast, the administrator, the audience
-      and how many accounts it reached; Backoffice writes one audit entry for it, once (ADR 70, ADR 132). Carried by the
+      and how many accounts it reached; Backoffice writes one audit entry for it, once (ADR 70, ADR 133). Carried by the
       integration event AdministratorDecided (SharedKernel), read by Backoffice through an anti-corruption handler.
   - upstream: Messaging
     downstream: Moderation
@@ -1115,4 +1115,4 @@ relationships:
     why: >-
       An administrator's approval is Accounts' fact, a message to a group of accounts is Messaging's decision: when the
       administrator grants it, Accounts says so (ApprovalGranted), and Messaging sends the message with it, settling the approval
-      through the port it owns (ADR 119, ADR 132).
+      through the port it owns (ADR 119, ADR 133).

@@ -189,6 +189,7 @@ describe('the exposure fragments', () => {
       'unblock_nights',
       'unfavourite_listing',
       'uphold_report',
+      'upload_listing_photos',
       'verify_listing',
       'wait_for_approval',
       'write_to_team',
@@ -201,6 +202,15 @@ describe('the exposure fragments', () => {
         execution: { idempotent: false },
       });
     }
+    // The files a host sends in ChatGPT, imported at once (feature import-listing-photos): a file already imported adds nothing, so
+    // the tool is idempotent; its files are read from their provider's addresses, so it reaches an outside system.
+    expect(exposures.find(exposure => exposure.mcp.name === 'upload_listing_photos')).toMatchObject({
+      operation: 'ImportListingPhotos',
+      context: 'Listings',
+      mcp: { read_only: false, risk: 'L2', approval: 'none', file_params: ['photos'], open_world: true },
+      security: { caller: 'signed-in', scopes: ['accommodation:write'] },
+      execution: { idempotent: true },
+    });
     // A hotel's texts in another language (ADR 126): the same text again changes nothing, so the tools are idempotent.
     for (const name of ['translate_establishment', 'translate_room_type']) {
       expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({

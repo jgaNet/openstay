@@ -5,7 +5,7 @@ import { TeamMessageSentIntegrationEvent } from '@SharedKernel/Application/Integ
 import { TeamMessageSentEvent } from '@Contexts/Messaging/Domain/TeamConversation/TeamConversationEvents';
 
 /**
- * Translates the fact a team conversation records when a message is written into Messaging's published language (ADR 132): whom it
+ * Translates the fact a team conversation records when a message is written into Messaging's published language (ADR 133): whom it
  * tells and how is Notifications' rule, as for any message (ADR 57).
  */
 export class TeamMessageSentHandler extends EventHandler<TeamMessageSentEvent> {

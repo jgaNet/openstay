@@ -1,6 +1,6 @@
 import { Exception } from '@Architecture/Domain';
 
-/** The refusals of a message to a group of accounts (ADR 132). */
+/** The refusals of a message to a group of accounts (ADR 133). */
 export class InvalidAudience extends Exception {
   constructor(reason: string) {
     super({

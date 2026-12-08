@@ -1,0 +1,70 @@
+# Several photos a host's assistant passes as files, imported into one listing at once, as the session of 8 December 2026
+# decided it from the specification "OpenStay — Native ChatGPT Photo Upload": after listing-photos (ADR 108) and
+# photo-upload-links (ADR 130), which took one ChatGPT file at a time, with no answer per file and no protection against a retry.
+schemaVersion: 1
+feature: import-listing-photos
+intent: >-
+  The host of a listing, or a manager of its organisation, imports up to twenty photos into it in one request, each given as
+  a file an assistant passes (a stable id from its provider and a temporary address to read it from). Each file is read,
+  checked from its bytes, decoded, turned upright and stripped of its metadata, kept, and added to the listing in the order
+  given; each is answered on its own (uploaded, already imported, or rejected with the rule's name). Sending the same files
+  again adds nothing. The listing's status is not touched.
+done: true
+hotSpots:
+- question: A second system of photos for ChatGPT?
+  decision: >-
+    No. The import ends in the listing's one behaviour, addPhoto, with its checks (who acts, an archived listing, twenty
+    photos) and its fact, ListingPhotoAdded, as the site's upload and the address do. The provider is the transport's
+    business: the command takes a provider's name and a file id as an opaque source, and an address to read the file from,
+    fetched through the same guarded port as any address (IPhotoFetcher, ADR 108). The domain never knows ChatGPT.
+- question: What makes a retry add nothing?
+  decision: >-
+    Each photo the import adds keeps its source (the provider's name and the file's id) and the SHA-256 of the bytes kept. A
+    file whose source is already one of the listing's photos is answered alreadyImported with that photo, before it is read
+    again; a file whose bytes, once normalised, are a photo's of the listing already is answered alreadyImported too, and
+    nothing is stored. The temporary address is never the key and is never kept. A photo removed takes its source and its
+    hash with it, so the same file can be imported again.
+- question: Two imports at once, near the twenty?
+  decision: >-
+    The listing is one consistency boundary: both read it at the same version, the second save is a concurrency conflict, and
+    the command is decided again on what the first saved (CONC-OPTIMISTIC). The objects an attempt kept are removed before it
+    is decided again, so a lost race leaves no object behind.
+- question: One file of five is not a photo. Does the import fail?
+  decision: >-
+    No. Each file is answered on its own, in the order given, and the valid ones are added in that order. A file is rejected
+    by the rule's name — UnsupportedPhotoType, InvalidPhotoSize, InvalidPhotoDimensions, InvalidPhotoContent,
+    PhotoUrlNotAllowed, PhotoUnreachable, TooManyPhotos, PhotoStoreUnavailable — with what the host can do (send it again,
+    choose another file, use the upload link). The whole import is refused only when it cannot start: not signed in, a
+    listing not found, not the listing's side, an archived listing, or no file or more than twenty (InvalidPhotoImport).
+- question: What is checked before a byte is read?
+  decision: >-
+    Who acts and the listing's state: a caller who is not the listing's side, or an archived listing, is refused before any
+    file is fetched or kept. A listing with no room left answers every new file TooManyPhotos without fetching it.
+- question: What does a photo become between its bytes and the bucket?
+  decision: >-
+    It is decoded (a file that does not decode is InvalidPhotoContent), held to 12,000 pixels a side and 50 million pixels
+    (InvalidPhotoDimensions, checked from the header before the pixels are decoded), turned upright when it carries an
+    orientation, and stripped of its metadata (EXIF, GPS, XMP), in its own format. A file with no orientation and no
+    metadata is kept as it was sent, not compressed again. The rules of the file stand: a JPEG, a PNG or a WebP read from its
+    bytes, 10 MB at most. The site's upload, the address and the link keep their behaviour for now; bringing them to the same
+    normalisation is a later change.
+- question: What does the host's assistant see?
+  decision: >-
+    The answer per file, a summary (requested, uploaded, already imported, rejected, the photos the listing has, the room
+    left) and the listing's photos in order, the cover first; the listing's status beside them, unchanged. The listing
+    checklist's photos step names the import first, with the types and the size it takes and the room left, and the upload
+    link and the host's page as the fallback for an assistant that cannot pass files. Publishing still needs the host's
+    approval, and its digest is computed as before, from what the listing holds.
+contexts:
+- id: Listings
+  commands:
+  - name: ImportListingPhotos
+    actor: a signed-in account
+    route: POST /listings/{id}/photos/import
+    aggregate: Listing
+    events:
+    - ListingPhotoAdded
+  queries: []
+  events: []
+  policies: []
+links: []

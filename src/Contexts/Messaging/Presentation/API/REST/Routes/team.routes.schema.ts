@@ -1,5 +1,5 @@
 /**
- * The conversations with the OpenStay team (ADR 132). The bodies are checked for their shape only: a field missing or of the wrong type
+ * The conversations with the OpenStay team (ADR 133). The bodies are checked for their shape only: a field missing or of the wrong type
  * is a 400. Which audiences and texts are allowed (a kind of the list, 1 to 500 accounts, 1 to 2,000 characters) is the domain's to
  * refuse, as the operation's error.
  */

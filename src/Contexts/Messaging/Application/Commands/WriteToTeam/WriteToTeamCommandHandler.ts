@@ -10,7 +10,7 @@ import { ITeamConversationRepository } from '@Contexts/Messaging/Domain/TeamConv
 import { WriteToTeamCommandEvent } from './WriteToTeamCommandEvent';
 
 /**
- * A signed-in account writes to the OpenStay team (ADR 132): in its conversation with the team, started by this message when there
+ * A signed-in account writes to the OpenStay team (ADR 133): in its conversation with the team, started by this message when there
  * is none. An administrator writing here writes as the account it is, not as the team. The result is the conversation's id.
  */
 export class WriteToTeamCommandHandler extends CommandHandler<WriteToTeamCommandEvent> {

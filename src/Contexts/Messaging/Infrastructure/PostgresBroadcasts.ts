@@ -16,7 +16,7 @@ type BroadcastRow = {
   sent_at: string;
 };
 
-/** The broadcasts (ADR 132): each written once, with its id, and never changed. */
+/** The broadcasts (ADR 133): each written once, with its id, and never changed. */
 export class PostgresBroadcasts implements IBroadcastRepository {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('messaging', TEAM_MESSAGING_SCHEMA);

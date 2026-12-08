@@ -61,7 +61,7 @@ export interface IListingQueries {
   findTranslations(listingId: string): Promise<ListingTranslationView[]>;
   /** The host's listings in every state, the most recently created first. */
   findByHost(hostId: string): Promise<ListingView[]>;
-  /** The ids of every account that hosts a listing that is not archived, each once (ADR 132). */
+  /** The ids of every account that hosts a listing that is not archived, each once (ADR 133). */
   findHostIds(): Promise<string[]>;
   /**
    * The host's listings and the listings of the organisations given, each once, in every state, the most recently created

@@ -20,7 +20,7 @@ export interface AudienceCountView {
 }
 
 /**
- * How many accounts a message to an audience would reach if it were sent now (ADR 132), read as the message reads it; a chosen account
+ * How many accounts a message to an audience would reach if it were sent now (ADR 133), read as the message reads it; a chosen account
  * that is not open is named, as the message would refuse it. Only an administrator asks.
  */
 export class CountAudienceQueryHandler extends QueryHandler<

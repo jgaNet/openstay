@@ -6,7 +6,7 @@ import { TeamMessageSentIntegrationEvent } from '@SharedKernel/Application/Integ
 import { MessageNoticeOwing } from '@Contexts/Notifications/Domain/MessageNotice/MessageNoticeOwing';
 
 /**
- * The anti-corruption reaction to Messaging's message in a conversation with the OpenStay team (ADR 132): a message the team wrote is
+ * The anti-corruption reaction to Messaging's message in a conversation with the OpenStay team (ADR 133): a message the team wrote is
  * owed to its account as the notice of a new message, at most once per window, under the account's preference for messages; a message
  * the account wrote tells nobody, as the administrators read their page. Messaging's payload is read here and nowhere else in this
  * context. A conflict on the window is decided again here, as for any message.

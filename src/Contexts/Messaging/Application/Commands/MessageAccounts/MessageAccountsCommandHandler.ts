@@ -25,7 +25,7 @@ export interface MessageAccountsResult {
 }
 
 /**
- * An administrator writes, as the OpenStay team, to an audience (ADR 132). The audience is read now; the broadcast decides whether
+ * An administrator writes, as the OpenStay team, to an audience (ADR 133). The audience is read now; the broadcast decides whether
  * it may be sent (a chosen account that is not open, an audience of nobody), and the message is then written in the team conversation
  * of each recipient, started where there is none, in this one transaction: it reaches all of them or none. A conflict with an
  * account writing at the same moment runs it again, on what that account wrote. Asked by an assistant, it runs on the

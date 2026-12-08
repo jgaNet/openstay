@@ -16,7 +16,7 @@ export interface IBookingQueries {
   /** The conditions of the booking with this id, every version oldest first, or null when there is none. */
   findConditions(id: string): Promise<BookingConditionsView | null>;
   findByTraveller(travellerId: string): Promise<BookingView[]>;
-  /** The ids of every account that made a booking, whatever its status since, each once (ADR 132). */
+  /** The ids of every account that made a booking, whatever its status since, each once (ADR 133). */
   findTravellerIds(): Promise<string[]>;
   findByListing(listingId: string): Promise<BookingView[]>;
   /**

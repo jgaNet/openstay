@@ -18,7 +18,7 @@ export interface BroadcastSnapshot {
 }
 
 /**
- * An administrator's one message to an audience (ADR 132), as the decision it is: whom they chose, the accounts that held when it was
+ * An administrator's one message to an audience (ADR 133), as the decision it is: whom they chose, the accounts that held when it was
  * sent, and the text. It is written once and never changed; the message itself is written in the team conversation of each recipient.
  */
 export class Broadcast extends AggregateRoot {

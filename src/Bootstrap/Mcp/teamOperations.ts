@@ -47,7 +47,7 @@ const SentSchema: JsonSchema = {
 };
 
 /**
- * The conversations with the OpenStay team over MCP (ADR 132): for an administrator, the audience a message would reach, the
+ * The conversations with the OpenStay team over MCP (ADR 133): for an administrator, the audience a message would reach, the
  * conversations with the team and one of them, and a message to accounts on their approval, bound to the digest the count answers;
  * for any account, its own conversation with the team and its answer in it. The handlers decide who is an administrator.
  */

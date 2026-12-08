@@ -1,4 +1,4 @@
-# An administrator writes to any account or group of accounts, as the owner decided on 8 December 2026 (ADR 132): one
+# An administrator writes to any account or group of accounts, as the owner decided on 8 December 2026 (ADR 133): one
 # conversation per account with the OpenStay team, which the account answers; a message to a group is one message in the
 # conversation of each of its accounts, told as a new message is, and written down once in the audit log.
 schemaVersion: 1

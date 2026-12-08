@@ -3,7 +3,7 @@ import { IAccountDirectory } from '@Contexts/Messaging/Application/Ports/IAccoun
 import { IHostAccounts } from '@Contexts/Messaging/Application/Ports/IHostAccounts';
 import { ITravellerAccounts } from '@Contexts/Messaging/Application/Ports/ITravellerAccounts';
 
-/** The ports an audience is read through (ADR 132). */
+/** The ports an audience is read through (ADR 133). */
 export interface TeamAudiencePorts {
   accounts: IAccountDirectory;
   hosts: IHostAccounts;
@@ -11,7 +11,7 @@ export interface TeamAudiencePorts {
 }
 
 /**
- * The accounts an audience holds now (ADR 132): the chosen accounts that are open; or every open account of a group — every host, every
+ * The accounts an audience holds now (ADR 133): the chosen accounts that are open; or every open account of a group — every host, every
  * traveller, everyone — that is no demonstration account and not the administrator who writes. Each once.
  */
 export async function recipientsOf(audience: Audience, ports: TeamAudiencePorts, writer: string): Promise<string[]> {

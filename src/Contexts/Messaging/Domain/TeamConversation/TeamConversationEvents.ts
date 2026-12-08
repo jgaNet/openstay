@@ -1,7 +1,7 @@
 import { DomainEvent } from '@Architecture/Domain';
 
 /**
- * A message was written in an account's conversation with the OpenStay team (ADR 132): by the account, or by an administrator as the
+ * A message was written in an account's conversation with the OpenStay team (ADR 133): by the account, or by an administrator as the
  * team (`fromTeam`). `senderId` is who wrote it; `sentAt` when, as an ISO 8601 instant of OpenStay's clock.
  */
 export class TeamMessageSentEvent extends DomainEvent<{

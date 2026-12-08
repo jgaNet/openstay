@@ -60,7 +60,7 @@ import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/Integ
  * The Messaging context (ADR 54), wired to the database the application keeps its state in. `listings` answers whose listing it is
  * and what the caller is to it, `bookings` which bookings a traveller has of it, `paid` whether a stay of theirs was paid, `clock` what time it is
  * (request 57): the composition root gives the adapters over
- * Listings', Accounts' and Booking's read models. `team` answers, for the conversations with the OpenStay team (ADR 132), who is an
+ * Listings', Accounts' and Booking's read models. `team` answers, for the conversations with the OpenStay team (ADR 133), who is an
  * administrator and which accounts an audience holds: every open account, every host, every traveller. `approvals` uses and gives back
  * an administrator's approval of a message to a group asked by an assistant (ADR 100).
  */

@@ -12,7 +12,7 @@ import { GetTeamConversationQueryHandler } from '@Contexts/Messaging/Application
 import { GetTeamConversationsQueryHandler } from '@Contexts/Messaging/Application/Queries/GetTeamConversations/GetTeamConversationsQueryHandler';
 
 /**
- * The conversations with the OpenStay team (ADR 132): a command is accepted at once and its outcome followed by the operation; a read
+ * The conversations with the OpenStay team (ADR 133): a command is accepted at once and its outcome followed by the operation; a read
  * answers now. A read of the administrators refuses anyone else with 403.
  */
 export class FastifyTeamConversationController {

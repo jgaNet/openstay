@@ -8,7 +8,7 @@ export type AudienceKind = (typeof AUDIENCE_KINDS)[number];
 type AudienceValue = { kind: AudienceKind; accountIds: string[] };
 
 /**
- * Whom an administrator writes to (ADR 132): chosen accounts, by id (1 to 500, each once), every host, every traveller or everyone.
+ * Whom an administrator writes to (ADR 133): chosen accounts, by id (1 to 500, each once), every host, every traveller or everyone.
  * A group names no id: it is read when the message is sent.
  */
 export class Audience extends ValueObject<AudienceValue> {

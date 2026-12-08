@@ -10,7 +10,7 @@ import { ITeamConversationQueries } from '@Contexts/Messaging/Domain/TeamConvers
 
 /**
  * The unread messages of the caller in all the conversations the caller may read: the sum of their unread counts, the team's messages
- * in the caller's conversation with the team among them (ADR 132).
+ * in the caller's conversation with the team among them (ADR 133).
  */
 export class GetUnreadMessagesQueryHandler extends QueryHandler<
   IConversationQueries,

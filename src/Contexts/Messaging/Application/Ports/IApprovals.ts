@@ -1,7 +1,7 @@
 import { IResult } from '@Architecture/Domain';
 
 /**
- * An administrator's approval of a message to a group (ADR 100, ADR 132), asked of Accounts through a port Messaging owns: used
+ * An administrator's approval of a message to a group (ADR 100, ADR 133), asked of Accounts through a port Messaging owns: used
  * once, before the decision's transaction begins, for the operation's name and the message's digest as Messaging computes it now;
  * given back when the decision is then refused. A refusal is one of Messaging's own: ApprovalNotFound, ApprovalNotGranted,
  * ApprovalExpired, ApprovalAlreadyUsed, ApprovalMismatch.

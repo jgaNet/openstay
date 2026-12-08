@@ -10,7 +10,7 @@ import { IAccountDirectory } from '@Contexts/Messaging/Application/Ports/IAccoun
 /** A team conversation in the administrators' list, with the email of its account (null once the account is closed). */
 export type TeamConversationListItem = TeamConversationSummaryView & { email: string | null };
 
-/** Every conversation with the team, the latest message first (ADR 132). Only an administrator reads it. */
+/** Every conversation with the team, the latest message first (ADR 133). Only an administrator reads it. */
 export class GetTeamConversationsQueryHandler extends QueryHandler<
   ITeamConversationQueries,
   Record<string, never>,

@@ -15,7 +15,7 @@ export interface MyTeamConversationView {
   unread: number;
 }
 
-/** The caller's conversation with the OpenStay team (ADR 132): the team's messages say only that the team wrote them. */
+/** The caller's conversation with the OpenStay team (ADR 133): the team's messages say only that the team wrote them. */
 export class GetMyTeamConversationQueryHandler extends QueryHandler<
   ITeamConversationQueries,
   Record<string, never>,

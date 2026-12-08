@@ -45,7 +45,7 @@ export class MessageNoticeOwing {
 
   /**
    * The notice of a new message owed to `told`, the account a message is for, at most once per window of its conversation: a message
-   * of the OpenStay team to an account is one (ADR 132), told as any new message is.
+   * of the OpenStay team to an account is one (ADR 133), told as any new message is.
    */
   async oweTo(
     told: string,

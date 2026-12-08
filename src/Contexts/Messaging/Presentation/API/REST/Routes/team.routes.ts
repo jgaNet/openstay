@@ -14,7 +14,7 @@ import {
   WriteToTeamBodySchema,
 } from '@Contexts/Messaging/Presentation/API/REST/Routes/team.routes.schema';
 
-/** Mounted at the root: the conversations with the OpenStay team, each route writes its full path (ADR 16, ADR 132). */
+/** Mounted at the root: the conversations with the OpenStay team, each route writes its full path (ADR 16, ADR 133). */
 export const teamRoutes = function (
   fastify: FastifyInstance,
   { messagingModule }: { messagingModule: Module },

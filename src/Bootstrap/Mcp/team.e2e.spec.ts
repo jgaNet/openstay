@@ -10,7 +10,7 @@ import { operations } from './operations';
 import { OpenStayMcpServer, refusalOf, type McpSession } from './OpenStayMcpServer';
 
 /**
- * An administrator's message to accounts through an assistant (ADR 132): the audience counted with the digest it binds, the message
+ * An administrator's message to accounts through an assistant (ADR 133): the audience counted with the digest it binds, the message
  * refused without the administrator's approval and sent once with it, to the accounts the approval names; the account reads it in
  * its conversation with the team and answers there, and the administrators read the answer; a host's assistant is refused.
  */
@@ -125,7 +125,7 @@ async function grantOf(token: string, approvalId: string): Promise<void> {
   );
 }
 
-describe('the conversations with the OpenStay team over MCP (ADR 132)', () => {
+describe('the conversations with the OpenStay team over MCP (ADR 133)', () => {
   it('counts the audience, sends on the approval, and reads the answer', async () => {
     const admin = await account(ADMIN, ['traveller']);
     const host = await account(`mcp-team-host-${Date.now()}@example.com`, ['host']);

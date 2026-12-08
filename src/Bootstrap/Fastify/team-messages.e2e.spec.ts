@@ -6,7 +6,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * An administrator writes as the OpenStay team (ADR 132), over HTTP: to one account, which reads it in its conversation with the team,
+ * An administrator writes as the OpenStay team (ADR 133), over HTTP: to one account, which reads it in its conversation with the team,
  * is told of it as of any new message, and answers; to every host, every traveller or everyone, counted before it is sent and written
  * in the conversation of each account it reaches; refused to anyone who is not an administrator, and for a chosen account that is not
  * open. The administrators read every conversation with the team, with what the accounts wrote that none of them read; the audit log
@@ -131,7 +131,7 @@ async function auditEntries(subjectId: string, token: string): Promise<{ action:
   return [];
 }
 
-describe('The OpenStay team writes to accounts (ADR 132)', () => {
+describe('The OpenStay team writes to accounts (ADR 133)', () => {
   let admin: { token: string; id: string };
   let traveller: { token: string; id: string };
   let host: { token: string; id: string };

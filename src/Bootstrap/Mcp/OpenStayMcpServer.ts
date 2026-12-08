@@ -142,8 +142,10 @@ export const INSTRUCTIONS =
   'its options; send the tools only values taken from options[].value, never guessed ones; present a suggested value ' +
   'as a proposal, with its reason, and wait for the host to agree; invent nothing about the home (a detail the host ' +
   'did not give stays out of the description); a step that is not required may be left for later when the host ' +
-  'says so (pass it in skip); add_listing_photo takes a public https address, or the file itself where the client ' +
-  "passes files: a photo it cannot take (on the host's device, behind a private link, sent where files are not " +
+  'says so (pass it in skip); photos the host sends where the client passes files go to upload_listing_photos, all ' +
+  'at once, each answered on its own (tell the host which were rejected and what to do, from error.action); ' +
+  "add_listing_photo takes a public https address; a photo neither can take (on the host's device, behind a private " +
+  'link, sent where files are not ' +
   'passed) goes through open_photo_upload_link, whose url (valid thirty minutes) you give the host to add photos from ' +
   'their device without signing in, and a refusal of add_listing_photo that carries uploadPage is answered with that ' +
   'link, never by trying another address; for a publish blocker resolved by the host or the site, give the link from links ' +
@@ -568,7 +570,7 @@ export function toolOf(exposure: Exposure, operation: Pick<Operation, 'input' | 
       readOnlyHint: exposure.mcp.read_only,
       destructiveHint: exposure.mcp.risk === 'L4',
       idempotentHint: exposure.execution.idempotent,
-      openWorldHint: false,
+      openWorldHint: exposure.mcp.open_world,
     },
     _meta: toolMeta(exposure),
   };

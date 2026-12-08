@@ -11,7 +11,7 @@ import { IAccountDirectory } from '@Contexts/Messaging/Application/Ports/IAccoun
 /** One team conversation as the team reads it: who wrote each message, and the email of its account (null once closed). */
 export type TeamConversationForTeamView = TeamConversationView & { email: string | null };
 
-/** One conversation with the team, by id, as the administrators read it (ADR 132). Only an administrator reads it. */
+/** One conversation with the team, by id, as the administrators read it (ADR 133). Only an administrator reads it. */
 export class GetTeamConversationQueryHandler extends QueryHandler<
   ITeamConversationQueries,
   { id: string },

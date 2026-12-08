@@ -31,7 +31,7 @@ import { VerificationNote } from './VerificationNote';
 import { VerificationDocument } from './VerificationDocument';
 import { VERIFICATION_DOCUMENT_KINDS, VerificationDocumentKind } from './VerificationDocumentKind';
 import { VerificationDocumentFile } from './VerificationDocumentFile';
-import { ListingPhoto, MAX_LISTING_PHOTOS } from './ListingPhoto';
+import { ListingPhoto, ListingPhotoOrigin, MAX_LISTING_PHOTOS } from './ListingPhoto';
 import { ListingPhotoFile } from './ListingPhotoFile';
 import { VerificationRefusalReason } from './VerificationRefusalReason';
 import { SuspendedBy } from './SuspendedBy';
@@ -168,7 +168,16 @@ export interface ListingSnapshot {
    * The photos of the listing, in the host's order, the first the cover; none until the host adds one (feature listing-photos). As
    * stored: the type and the time are validated by `fromSnapshot`.
    */
-  photos: { id: string; key: string; url: string; type: string; size: number; addedAt: string }[];
+  photos: {
+    id: string;
+    key: string;
+    url: string;
+    type: string;
+    size: number;
+    addedAt: string;
+    source?: string;
+    sha256?: string;
+  }[];
   /** The language the listing's own title and description are in; `en` until its host makes another the default. */
   defaultLanguage: string;
   /** The description of the listing in its default language, `''` until written: its title is `title`. */
@@ -1345,17 +1354,19 @@ export class Listing extends AggregateRoot {
    * The host, or a manager of its organisation, adds a photo to the listing, at any time until the listing is archived (feature
    * listing-photos): the file was checked (a JPEG, a PNG or a WebP read from its bytes, 1 byte to 10 MB, a name of 1 to 200
    * characters) and its bytes are in the object store under `object.key`, served at `object.url`, which the listing keeps. Twenty
-   * photos at most (`TooManyPhotos`); the new one is the last. Records `ListingPhotoAdded`, and answers the photo as it is kept.
+   * photos at most (`TooManyPhotos`); the new one is the last. Records `ListingPhotoAdded`, and answers the photo as it is kept. An
+   * import gives the photo's origin (feature import-listing-photos), which the listing keeps with it.
    */
   addPhoto(
     by: ListingCaller,
     file: ListingPhotoFile,
     object: { key: string; url: string },
     at: Date,
+    origin?: ListingPhotoOrigin,
   ): IResult<ListingPhoto> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
-    const taken = this.takePhoto(file, object, at);
+    const taken = this.takePhoto(file, object, at, origin);
     if (taken.isFailure()) return taken;
     this.record(ListingPhotoAddedEvent.set({ listingId: this._id.value, photoId: taken.data.id, key: taken.data.key }));
     return taken;
@@ -1420,8 +1431,38 @@ export class Listing extends AggregateRoot {
     return Result.ok();
   }
 
+  /**
+   * Whether `by` may add photos to the listing now, and how many more it takes (feature import-listing-photos): the listing's side
+   * only (`NotYourListing`), never once archived (`ListingIsArchived`). An import asks before it reads a single file, so that a
+   * caller the listing refuses has nothing fetched or kept; the listing decides again on each photo it is given.
+   */
+  photoRoomFor(by: ListingCaller): IResult<number> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    return Result.ok(Math.max(0, MAX_LISTING_PHOTOS - this.#photos.length));
+  }
+
+  /**
+   * The listing's photo that a file already is (feature import-listing-photos): the one added from the same source, or the one
+   * whose bytes have the same hash; `null` when there is none. A photo removed is no longer one, so the file may come again.
+   */
+  photoAlreadyImported(match: { source?: string; sha256?: string }): ListingPhoto | null {
+    const found = this.#photos.find(
+      each =>
+        (match.source !== undefined && each.source === match.source) ||
+        (match.sha256 !== undefined && each.sha256 === match.sha256),
+    );
+    return found ? { ...found } : null;
+  }
+
   /** The photo taken, whoever adds it: refused on an archived listing and past twenty photos; the caller records the fact. */
-  private takePhoto(file: ListingPhotoFile, object: { key: string; url: string }, at: Date): IResult<ListingPhoto> {
+  private takePhoto(
+    file: ListingPhotoFile,
+    object: { key: string; url: string },
+    at: Date,
+    origin?: ListingPhotoOrigin,
+  ): IResult<ListingPhoto> {
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
     if (this.#photos.length >= MAX_LISTING_PHOTOS) return Result.fail(new TooManyPhotos(MAX_LISTING_PHOTOS));
 
@@ -1432,6 +1473,7 @@ export class Listing extends AggregateRoot {
       type: file.type,
       size: file.size,
       addedAt: at.toISOString(),
+      ...(origin && { source: origin.source, sha256: origin.sha256 }),
     };
     this.#photos = [...this.#photos, photo];
     return Result.ok({ ...photo });

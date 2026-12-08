@@ -467,6 +467,91 @@ export const AddListingPhotoFromUrlBodySchema = {
   properties: { url: { type: 'string' } },
 } as const;
 
+/**
+ * The shape only (API-BODY-SHAPE): a list of files, each with its provider, its id for the file and the address it is read from.
+ * How many files, and whether each is a photo, is the listing's to decide (`InvalidPhotoImport`, then each file's own answer).
+ */
+export const ImportListingPhotosBodySchema = {
+  type: 'object',
+  required: ['photos'],
+  properties: {
+    photos: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['provider', 'fileId', 'url'],
+        properties: {
+          provider: { type: 'string' },
+          fileId: { type: 'string' },
+          url: { type: 'string' },
+          name: { type: 'string' },
+        },
+      },
+    },
+  },
+} as const;
+
+const ImportedPhotoSchema = {
+  type: 'object',
+  required: ['id', 'url', 'type', 'size', 'addedAt'],
+  properties: {
+    id: { type: 'string' },
+    url: { type: 'string' },
+    type: { type: 'string' },
+    size: { type: 'integer' },
+    addedAt: { type: 'string' },
+  },
+} as const;
+
+/** What an import answers (feature import-listing-photos): each file on its own, a summary, the listing's photos in order. */
+export const ImportListingPhotosResSchema = {
+  type: 'object',
+  required: ['listingId', 'listingStatus', 'results', 'summary', 'photos', 'uploadPage'],
+  properties: {
+    listingId: { type: 'string' },
+    listingStatus: { type: 'string' },
+    results: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['fileId', 'status'],
+        properties: {
+          fileId: { type: 'string' },
+          status: { type: 'string', enum: ['uploaded', 'alreadyImported', 'rejected'] },
+          photoId: { type: 'string' },
+          url: { type: 'string' },
+          error: {
+            type: 'object',
+            required: ['code', 'message', 'action'],
+            properties: {
+              code: { type: 'string' },
+              message: { type: 'string' },
+              action: {
+                type: 'string',
+                enum: ['retry', 'send_again', 'choose_another_file', 'use_upload_page', 'remove_photos'],
+              },
+            },
+          },
+        },
+      },
+    },
+    summary: {
+      type: 'object',
+      required: ['requested', 'uploaded', 'alreadyImported', 'rejected', 'totalPhotos', 'remainingSlots'],
+      properties: {
+        requested: { type: 'integer' },
+        uploaded: { type: 'integer' },
+        alreadyImported: { type: 'integer' },
+        rejected: { type: 'integer' },
+        totalPhotos: { type: 'integer' },
+        remainingSlots: { type: 'integer' },
+      },
+    },
+    photos: { type: 'array', items: ImportedPhotoSchema },
+    uploadPage: { type: 'string' },
+  },
+} as const;
+
 /** The shape only: a list of ids. Whether it is the listing's photos, each once, is the listing's to refuse (`InvalidPhotoOrder`). */
 export const ReorderListingPhotosBodySchema = {
   type: 'object',
@@ -860,6 +945,12 @@ const ChecklistQuestionSchema = {
     },
     suggested: { type: 'object', required: ['value', 'reason'], properties: { value: {}, reason: { type: 'string' } } },
     url: { type: 'string' },
+    tool: { type: 'string' },
+    acceptedMimeTypes: { type: 'array', items: { type: 'string' } },
+    maxFileSizeBytes: { type: 'integer' },
+    remainingSlots: { type: 'integer' },
+    fallbackTool: { type: 'string' },
+    fallbackUrl: { type: 'string' },
   },
 } as const;
 

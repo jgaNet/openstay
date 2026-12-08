@@ -13,7 +13,7 @@ const asAccount = { by: account, asTeam: false };
 const asTeam = { by: admin, asTeam: true };
 const names = (conversation: TeamConversation) => conversation.pullDomainEvents().map(each => each.constructor.name);
 
-describe('TeamConversation (ADR 132)', () => {
+describe('TeamConversation (ADR 133)', () => {
   it('is opened by the team, which records the message for the account', () => {
     const conversation = TeamConversation.open({ account, side: asTeam, text: text('Welcome'), sentAt: at }).data!;
 

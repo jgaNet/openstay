@@ -5,7 +5,7 @@ import { TeamConversation } from '@Contexts/Messaging/Domain/TeamConversation/Te
 import { ITeamConversationRepository } from '@Contexts/Messaging/Domain/TeamConversation/Ports/ITeamConversationRepository';
 
 /**
- * The team conversations and the broadcasts in the `messaging` schema (ADR 132). An account has one conversation with the team: the
+ * The team conversations and the broadcasts in the `messaging` schema (ADR 133). An account has one conversation with the team: the
  * unique key on the account is what makes two first messages written at once one conversation. `seq` is the order the messages
  * were written in; a message is never changed. A broadcast is written once.
  */

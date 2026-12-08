@@ -1,5 +1,5 @@
 /**
- * What Messaging asks Accounts about the accounts a team conversation is with (ADR 132), in its own words: who is an administrator,
+ * What Messaging asks Accounts about the accounts a team conversation is with (ADR 133), in its own words: who is an administrator,
  * which accounts are open, everyone an administrator writes to, and the email the administrators read an account by.
  */
 export interface IAccountDirectory {

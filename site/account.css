@@ -1423,7 +1423,7 @@
   display: none;
 }
 
-/* The OpenStay team's messages (ADR 132): the administrators' composer, and the link to write to the team. */
+/* The OpenStay team's messages (ADR 133): the administrators' composer, and the link to write to the team. */
 .team-compose {
   max-width: none;
   margin-bottom: 28px;

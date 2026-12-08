@@ -469,7 +469,7 @@ type QuoteStayPayload = {
 };
 
 /** The whole table: the operations of phases 1 to 3, the host's journey (listings and prices; calendar, bookings, messages; money, reviews, account), the traveller's, the
- * administrators' decisions (ADR 117), the conversations with the OpenStay team (ADR 132), and the reads of an approval (ADR 119). */
+ * administrators' decisions (ADR 117), the conversations with the OpenStay team (ADR 133), and the reads of an approval (ADR 119). */
 export const operations: Operation[] = [
   ...coreOperations,
   ...listingOperations,

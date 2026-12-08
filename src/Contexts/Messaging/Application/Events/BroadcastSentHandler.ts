@@ -5,7 +5,7 @@ import { AdministratorDecidedIntegrationEvent } from '@SharedKernel/Application/
 import { BroadcastSentEvent } from '@Contexts/Messaging/Domain/Broadcast/BroadcastEvents';
 
 /**
- * The policy on a message to a group (ADR 132): the administrator's decision is said to the audit log as AdministratorDecided, once per
+ * The policy on a message to a group (ADR 133): the administrator's decision is said to the audit log as AdministratorDecided, once per
  * broadcast whatever the number of accounts it reached, its subject the broadcast, its note the audience and how many accounts it reached.
  */
 export class BroadcastSentHandler extends EventHandler<BroadcastSentEvent> {

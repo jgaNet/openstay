@@ -17,7 +17,7 @@ const UNREAD = (reader: 'account' | 'team') => `
    WHERE m.conversation_id = c.id AND m.from_team = ${reader === 'account' ? 1 : 0}
      AND m.seq > COALESCE((SELECT r.seq FROM team_messages r WHERE r.id = c.${reader}_read_through), 0))`;
 
-/** The team conversations as read models, from the tables they are written to (ADR 132). Stateless over the database. */
+/** The team conversations as read models, from the tables they are written to (ADR 133). Stateless over the database. */
 export class PostgresTeamConversationQueries implements ITeamConversationQueries {
   constructor(private readonly database: PostgresDatabase) {}
 

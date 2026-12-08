@@ -2,7 +2,7 @@ import { IAccountQueries } from '@Contexts/Accounts/Domain/Account/Ports/IAccoun
 import { IAccountDirectory } from '@Contexts/Messaging/Application/Ports/IAccountDirectory';
 
 /**
- * Answers Messaging's IAccountDirectory from Accounts' read model (ADR 132): who is an administrator (decided from ADMIN_EMAILS),
+ * Answers Messaging's IAccountDirectory from Accounts' read model (ADR 133): who is an administrator (decided from ADMIN_EMAILS),
  * which accounts are open, everyone that is no demonstration account, and their emails. Messaging owns the questions.
  */
 export class AccountsDirectory implements IAccountDirectory {

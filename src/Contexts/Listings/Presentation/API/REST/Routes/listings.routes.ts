@@ -54,6 +54,7 @@ import {
   GetPhotoUploadLinkResSchema,
   OpenPhotoUploadLinkResSchema,
   AddListingPhotoFromUrlBodySchema,
+  ImportListingPhotosBodySchema,
   ReorderListingPhotosBodySchema,
 } from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes.schema';
 
@@ -318,6 +319,12 @@ export const listingRoutes = function (
     '/listings/:id/photos/from-url',
     { schema: { tags: ['listings'], body: AddListingPhotoFromUrlBodySchema, response: ActionResSchema } },
     controller.addPhotoFromUrl.bind(controller),
+  );
+
+  fastify.post(
+    '/listings/:id/photos/import',
+    { schema: { tags: ['listings'], body: ImportListingPhotosBodySchema, response: ActionResSchema } },
+    controller.importPhotos.bind(controller),
   );
 
   fastify.put(

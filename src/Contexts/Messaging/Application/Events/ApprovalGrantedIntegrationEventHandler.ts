@@ -25,7 +25,7 @@ function needs(
 }
 
 /**
- * Messaging's operation that runs on an approval (ADR 132), by the name the approval was asked for: a message to an audience, built on
+ * Messaging's operation that runs on an approval (ADR 133), by the name the approval was asked for: a message to an audience, built on
  * the intention (the audience's kind) with the arguments the approval carries beside it (the chosen accounts and the text), and the
  * approval.
  */
@@ -57,7 +57,7 @@ const STANDING = new Set([
 const OUTCOME_TIMEOUT_MS = 120_000;
 
 /**
- * The anti-corruption reaction to Accounts' word that an approval was granted (ADR 119): when the operation is Messaging's own (an administrator's message to an audience, ADR 132),
+ * The anti-corruption reaction to Accounts' word that an approval was granted (ADR 119): when the operation is Messaging's own (an administrator's message to an audience, ADR 133),
  * Messaging runs its command on the intention, with the arguments the approval carries and the approval, as the account that granted it
  * and the client that asked for it, as the transport would; the command uses the approval as it does when the assistant calls, so
  * the operation runs once, whoever calls first, and settles it with its outcome. Any other operation is another context's.

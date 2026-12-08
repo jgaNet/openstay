@@ -32,7 +32,7 @@ export interface TeamSide {
 type TeamMessage = { id: Id; senderId: Id; fromTeam: boolean; text: MessageText; sentAt: Date };
 
 /**
- * An account's conversation with the OpenStay team (ADR 132): one per account. The account writes in it as itself, and every
+ * An account's conversation with the OpenStay team (ADR 133): one per account. The account writes in it as itself, and every
  * administrator as the team; the account reads the team's messages without knowing which administrator wrote them. Each side marks
  * it read for itself: an administrator for the whole team. Anyone else is refused as for a conversation that is not there.
  */

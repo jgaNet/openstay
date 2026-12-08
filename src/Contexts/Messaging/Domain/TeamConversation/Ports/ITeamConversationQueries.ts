@@ -3,7 +3,7 @@ import {
   TeamConversationView,
 } from '@Contexts/Messaging/Domain/TeamConversation/TeamConversationReadModels';
 
-/** The team conversations as read (ADR 132): an account's own, one by id, and the administrators' list, the latest message first. */
+/** The team conversations as read (ADR 133): an account's own, one by id, and the administrators' list, the latest message first. */
 export interface ITeamConversationQueries {
   /** The account's conversation with the team, with the team's messages it has not read; null when there is none yet. */
   findByAccount(accountId: string): Promise<TeamConversationView | null>;
