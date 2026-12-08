@@ -1,6 +1,6 @@
 import { IResult, Result } from '@Architecture/Domain';
 
-import { InvalidPhotoName, InvalidPhotoSize, UnsupportedPhotoType } from './ListingExceptions';
+import { InvalidPhotoDimensions, InvalidPhotoName, InvalidPhotoSize, UnsupportedPhotoType } from './ListingExceptions';
 
 /** The types a photo may have. The type is read from the file's first bytes, never from its name or from what a sender says. */
 export const LISTING_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
@@ -14,6 +14,9 @@ export type ListingPhotoType = (typeof LISTING_PHOTO_TYPES)[number];
 export class ListingPhotoFile {
   static readonly MAX_NAME = 200;
   static readonly MAX_BYTES = 10_485_760;
+  /** The most pixels a side, and in all, a photo has once decoded (feature import-listing-photos). */
+  static readonly MAX_SIDE = 12_000;
+  static readonly MAX_PIXELS = 50_000_000;
 
   private constructor(
     readonly name: string,
@@ -31,6 +34,19 @@ export class ListingPhotoFile {
     const type = detect(bytes);
     if (type === null) return Result.fail(new UnsupportedPhotoType());
     return Result.ok(new ListingPhotoFile(name, type, bytes.length));
+  }
+
+  /** Whether a photo of `width` × `height` pixels is within the limits, read from its header before its pixels are decoded. */
+  static dimensionsAllowed(width: number, height: number): IResult<undefined> {
+    const within =
+      Number.isInteger(width) &&
+      Number.isInteger(height) &&
+      width >= 1 &&
+      height >= 1 &&
+      width <= ListingPhotoFile.MAX_SIDE &&
+      height <= ListingPhotoFile.MAX_SIDE &&
+      width * height <= ListingPhotoFile.MAX_PIXELS;
+    return within ? Result.ok() : Result.fail(new InvalidPhotoDimensions(width, height));
   }
 
   /** Whether a stored type is one of the types a photo may have. */

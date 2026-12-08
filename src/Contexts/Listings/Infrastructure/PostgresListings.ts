@@ -153,6 +153,8 @@ export const LISTINGS_SCHEMA = `
     added_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS listing_photos_by_listing ON listing_photos (listing_id, seq);
+  ALTER TABLE listing_photos ADD COLUMN IF NOT EXISTS source TEXT;
+  ALTER TABLE listing_photos ADD COLUMN IF NOT EXISTS sha256 TEXT;
 `;
 
 type Row = {
@@ -228,6 +230,8 @@ type PhotoRow = {
   type: string;
   size: number;
   added_at: string;
+  source: string | null;
+  sha256: string | null;
 };
 
 /**
@@ -292,7 +296,7 @@ export class PostgresListings implements IListingRepository {
     const byListing = new Map<string, PhotoRow[]>();
     if (ids.length === 0) return byListing;
     const rows = await this.database.all<PhotoRow>(
-      'SELECT listing_id, id, key, url, type, size, added_at FROM listing_photos WHERE listing_id IN (SELECT value FROM json_array_elements_text(?::json)) ORDER BY seq',
+      'SELECT listing_id, id, key, url, type, size, added_at, source, sha256 FROM listing_photos WHERE listing_id IN (SELECT value FROM json_array_elements_text(?::json)) ORDER BY seq',
       JSON.stringify(ids),
     );
     for (const row of rows) byListing.set(row.listing_id, [...(byListing.get(row.listing_id) ?? []), row]);
@@ -500,7 +504,7 @@ export class PostgresListings implements IListingRepository {
     await this.database.run('DELETE FROM listing_photos WHERE listing_id = ?', listingId);
     for (const photo of photos) {
       await this.database.run(
-        'INSERT INTO listing_photos (id, listing_id, key, url, type, size, added_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO listing_photos (id, listing_id, key, url, type, size, added_at, source, sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         photo.id,
         listingId,
         photo.key,
@@ -508,6 +512,8 @@ export class PostgresListings implements IListingRepository {
         photo.type,
         photo.size,
         photo.addedAt,
+        photo.source ?? null,
+        photo.sha256 ?? null,
       );
     }
   }
@@ -593,6 +599,8 @@ function toSnapshot(
       type: each.type,
       size: each.size,
       addedAt: each.added_at,
+      ...(each.source !== null && { source: each.source }),
+      ...(each.sha256 !== null && { sha256: each.sha256 }),
     })),
     defaultLanguage: row.default_language,
     currency: row.currency,

@@ -759,3 +759,38 @@ export class PhotoUploadLinkExpired extends Exception {
     });
   }
 }
+
+/** An import names one file at least and twenty at most, each with its id (feature import-listing-photos). */
+export class InvalidPhotoImport extends Exception {
+  constructor(reason: string) {
+    super({
+      service: 'Listings',
+      type: 'InvalidPhotoImport',
+      message: 'An import names 1 to 20 files, each with its id and an address to read it from',
+      context: { reason },
+    });
+  }
+}
+
+/** A photo is 12,000 pixels a side and 50 million pixels at most, read before it is decoded (feature import-listing-photos). */
+export class InvalidPhotoDimensions extends Exception {
+  constructor(width: number, height: number) {
+    super({
+      service: 'Listings',
+      type: 'InvalidPhotoDimensions',
+      message: 'A photo is 12,000 pixels a side and 50 million pixels at most',
+      context: { width, height },
+    });
+  }
+}
+
+/** A file whose first bytes say it is a photo, but that does not decode as one: corrupted or truncated (feature import-listing-photos). */
+export class InvalidPhotoContent extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'InvalidPhotoContent',
+      message: 'The file is not a readable image; it may be corrupted or incomplete',
+    });
+  }
+}

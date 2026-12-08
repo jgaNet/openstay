@@ -3,6 +3,7 @@ import { Application, awaitOperation, ExecutionContext, OperationStatus } from '
 
 import { OpenPhotoUploadLinkCommandEvent } from '@Contexts/Listings/Application/Commands/OpenPhotoUploadLink/OpenPhotoUploadLinkCommandEvent';
 import { withUploadPage } from '@Contexts/Listings/Application/PhotoExceptions';
+import { ImportListingPhotosCommandEvent } from '@Contexts/Listings/Application/Commands/ImportListingPhotos/ImportListingPhotosCommandEvent';
 import { AddListingPhotoFromUrlCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandEvent';
 import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
 import { DeclareAmenitiesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareAmenities/DeclareAmenitiesCommandEvent';
@@ -36,6 +37,7 @@ import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Querie
 import { GetListingChecklistQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingChecklist/GetListingChecklistQueryHandler';
 import {
   AddListingPhotoResultSchema,
+  ImportListingPhotosResSchema,
   OpenPhotoUploadLinkResultSchema,
   DeclareAmenitiesBodySchema,
   DeclareSettingsBodySchema,
@@ -161,6 +163,48 @@ function photoAddressOf(input: Record<string, unknown>): string {
   const file = input.file as { download_url?: unknown } | undefined;
   if (file && typeof file.download_url === 'string') return file.download_url;
   return typeof input.url === 'string' ? input.url : '';
+}
+
+/**
+ * upload_listing_photos' input (feature import-listing-photos): the listing, and the files the host sent or chose in ChatGPT, which it
+ * gives as OpenAI's file references (`openai/fileParams`): a stable `file_id`, a temporary `download_url`, and optionally the type it
+ * says and the file's name. Only `file_id` and `download_url` are required; neither the type nor the name is trusted.
+ */
+const UPLOAD_PHOTOS_INPUT: JsonSchema = {
+  type: 'object',
+  $defs: {
+    OpenAIFile: {
+      type: 'object',
+      properties: {
+        download_url: { type: 'string' },
+        file_id: { type: 'string' },
+        mime_type: { type: 'string' },
+        file_name: { type: 'string' },
+      },
+      required: ['download_url', 'file_id'],
+      additionalProperties: false,
+    },
+  },
+  properties: {
+    listingId: { type: 'string' },
+    photos: { type: 'array', minItems: 1, maxItems: 20, items: { $ref: '#/$defs/OpenAIFile' } },
+  },
+  required: ['listingId', 'photos'],
+  additionalProperties: false,
+};
+
+/** The provider's name the files of upload_listing_photos are kept under, with their ids: the photos' source. */
+const OPENAI_FILES = 'openai';
+
+/** OpenAI's file references, as the command takes any provider's files: the provider, the id, the address, the name if given. */
+function importedFilesOf(input: Record<string, unknown>) {
+  const files = Array.isArray(input.photos) ? (input.photos as Record<string, unknown>[]) : [];
+  return files.map(file => ({
+    provider: OPENAI_FILES,
+    fileId: str(file.file_id) ?? '',
+    url: str(file.download_url) ?? '',
+    ...(str(file.file_name) ? { name: str(file.file_name) } : {}),
+  }));
 }
 
 function onListing(
@@ -606,6 +650,22 @@ export const listingOperations: Operation[] = [
         context,
       );
       return link.isSuccess() ? Result.fail(withUploadPage(added.error, (link.data as { url: string }).url)) : added;
+    },
+  },
+  // The files a host sent or chose in ChatGPT, imported at once (feature import-listing-photos); the answer is the import's own,
+  // each file on its own. Idempotent: a file already imported, by its id or by its bytes, adds nothing.
+  {
+    name: 'ImportListingPhotos',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: true,
+    input: UPLOAD_PHOTOS_INPUT,
+    output: ImportListingPhotosResSchema as unknown as JsonSchema,
+    command: input =>
+      ImportListingPhotosCommandEvent.set({ listingId: String(input.listingId), photos: importedFilesOf(input) }),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
     },
   },
   {
