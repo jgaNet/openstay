@@ -32264,8 +32264,7 @@
           "rating",
           "trader",
           "cityTouristTax",
-          "example",
-          "digest"
+          "example"
         ],
         "properties": {
           "id": {
@@ -32700,10 +32699,6 @@
           "example": {
             "type": "boolean",
             "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
-          },
-          "digest": {
-            "type": "string",
-            "description": "What binds an approval of the listing’s publication to its terms as they are now (ADR 100): a SHA-256"
           }
         }
       },

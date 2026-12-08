@@ -44,7 +44,8 @@ export const VIEWS: View[] = [
     description:
       'A listing as travellers will see it: its photos in a gallery, its description, prices, amenities and rules',
     file: join('mcp-apps', 'listing-preview.html'),
-    omit: ['arrivalInstructions'],
+    // The instructions are private to the booked traveller; the digest binds an approval, read by get_listing, never shown.
+    omit: ['arrivalInstructions', 'digest'],
   },
   {
     name: 'listing-gallery',

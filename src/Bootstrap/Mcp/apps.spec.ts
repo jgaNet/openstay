@@ -232,6 +232,10 @@ describe('the MCP Apps views', () => {
     expect(JSON.parse(list.replace(/'/g, '"'))).toEqual([...AMENITIES]);
   });
 
+  it('leave, in the preview, what binds an approval of the listing', () => {
+    expect(asViewed({ id: 'l1', digest: 'sha' }, preview)).toEqual({ id: 'l1' });
+  });
+
   it('never show, in the editor, what is private to the listing, nor what binds an approval', () => {
     const editor = VIEWS.find(view => view.name === 'listing-editor')!;
     expect(asViewed({ id: 'l1', title: 'T', arrivalInstructions: 'code 2468', digest: 'sha' }, editor)).toEqual({

@@ -196,5 +196,9 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
   Enter in a field, and the browser's validity check runs first.
 - **Publishing is never the view's**: **Demander la publication**, on a draft only, sends the request in the conversation; the
   model reads the checklist, shows the preview, and the host approves on OpenStay's page (ADR 100).
+- Found on the way, by a guard over every view: the preview handed its frame the listing's `digest`, which binds an approval of
+  its publication; the preview now leaves it out too (`get_listing`, which renders in no view, still answers it). The guard
+  holds that no tool with a view has, at any depth of its output schema, the arrival instructions, a digest, the other
+  party's contact or a credential.
 - With it, every view planned by this decision is done; what remains is the proof in a host, after a deployment.
 

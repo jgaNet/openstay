@@ -260,6 +260,21 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
       'show_quote',
       'show_search_results',
     ]);
+    // No view is handed what is private to a listing, what binds an approval, the other party's contact or a credential, at any depth.
+    const keys = (schema: unknown): string[] =>
+      schema && typeof schema === 'object'
+        ? Object.entries(schema as Record<string, unknown>).flatMap(([key, value]) =>
+            key === 'properties' && value && typeof value === 'object'
+              ? [...Object.keys(value), ...Object.values(value).flatMap(keys)]
+              : keys(value),
+          )
+        : [];
+    const PRIVATE = ['arrivalInstructions', 'digest', 'contact', 'email', 'phone', 'accessToken', 'token', 'secret'];
+    for (const tool of tools.filter(each => each._meta?.ui))
+      expect({ tool: tool.name, private: keys(tool.outputSchema).filter(key => PRIVATE.includes(key)) }).toEqual({
+        tool: tool.name,
+        private: [],
+      });
   });
 
   it('serves the view as a ui:// resource: self-contained HTML of the MCP Apps type, images from the photos’ origin only, no connection', async () => {
