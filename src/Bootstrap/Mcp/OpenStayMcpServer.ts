@@ -155,6 +155,8 @@ export const INSTRUCTIONS =
   'summarised here; send the administrator to documentsPage and decide only on what they say they read there; each ' +
   'decision (verify_listing, refuse_listing_verification, reinstate_listing, dismiss_report, uphold_report) runs on ' +
   'their approval, asked with the digest the read answers, after showing them the decision and its note. ' +
+  'A message to accounts as the OpenStay team (message_accounts) runs on their approval too: show them the text and how ' +
+  'many accounts count_audience says it reaches, and ask with the digest count_audience answers for that audience and text. ' +
   'An administrator who starts acting as an account (start_acting_as, on their explicit request, with their reason) is that ' +
   'account in every other tool until stop_acting_as or the end of the hour: say so to them before acting, and stop when done. ' +
   "At a paid stay's arrival, a traveller who says they are in confirms it with confirm_arrival, which pays the host; " +

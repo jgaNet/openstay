@@ -235,6 +235,16 @@
           ${x.kind === 'listing' ? `<p><a href="../listing/${S.keep}#${encodeURIComponent(x.subjectId)}" target="_blank" rel="noopener">${T.seeListing}</a></p>` : ''}`;
         return;
       }
+      if (kind === 'audience') {
+        const args = a.arguments || {};
+        const q = new URLSearchParams({ kind: a.intentionId, text: String(args.text || '') });
+        if (Array.isArray(args.accountIds) && args.accountIds.length) q.set('accountIds', args.accountIds.join(','));
+        const r = await S.call('/team-messages/audience?' + q, { auth });
+        if (r.status !== 200) throw new Error();
+        el.innerHTML = `<h2>${esc(T.audiences[a.intentionId] || a.intentionId)}</h2>
+          <p class="muted">${T.reach.replace('{n}', r.data.recipients)}</p>`;
+        return;
+      }
       if (kind === 'moderation') {
         const r = await S.call('/admin/listings/' + id, { auth });
         if (r.status !== 200) throw new Error();

@@ -1,0 +1,59 @@
+import { Exception, IResult, Result } from '@Architecture/Domain';
+
+import { ApprovalOutcome, IApprovals } from '@Contexts/Messaging/Application/Ports/IApprovals';
+import {
+  ApprovalAlreadyUsed,
+  ApprovalExpired,
+  ApprovalMismatch,
+  ApprovalNotFound,
+  ApprovalNotGranted,
+  ApprovalRefused,
+} from '@Contexts/Messaging/Domain/Broadcast/ApprovalExceptions';
+import { IApprovalUses } from '@Contexts/Accounts/Domain/Approval/Ports/IApprovalUses';
+
+/**
+ * Answers Messaging's Approvals port from Accounts (ADR 100): a use, a give-back and a settlement (ADR 119), each in a transaction of Accounts' own through
+ * the port Accounts offers for it. Accounts' refusals reach Messaging as Messaging's own, so that Messaging names what it refused.
+ */
+export class AccountsApprovals implements IApprovals {
+  constructor(private readonly uses: IApprovalUses) {}
+
+  async use(
+    approvalId: string,
+    accountId: string,
+    operation: string,
+    digest: string,
+    at: Date,
+  ): Promise<IResult<undefined>> {
+    const used = await this.uses.use(approvalId, accountId, operation, digest, at);
+    return used.isFailure() ? Result.fail(translate(used.error)) : Result.ok();
+  }
+
+  async giveBack(approvalId: string, accountId: string): Promise<IResult<undefined>> {
+    const given = await this.uses.giveBack(approvalId, accountId);
+    return given.isFailure() ? Result.fail(translate(given.error)) : Result.ok();
+  }
+
+  async settle(approvalId: string, accountId: string, outcome: ApprovalOutcome, at: Date): Promise<IResult<undefined>> {
+    const settled = await this.uses.settle(approvalId, accountId, outcome, at);
+    return settled.isFailure() ? Result.fail(translate(settled.error)) : Result.ok();
+  }
+}
+
+function translate(error: unknown): Exception {
+  const type = Exception.isException(error) ? error.type : '';
+  switch (type) {
+    case 'ApprovalNotGranted':
+      return new ApprovalNotGranted();
+    case 'ApprovalExpired':
+      return new ApprovalExpired();
+    case 'ApprovalAlreadyUsed':
+      return new ApprovalAlreadyUsed();
+    case 'ApprovalMismatch':
+      return new ApprovalMismatch();
+    case 'ApprovalRefused':
+      return new ApprovalRefused();
+    default:
+      return new ApprovalNotFound();
+  }
+}

@@ -1,0 +1,16 @@
+operation: WriteToTeam
+context: Messaging
+mcp:
+  name: write_to_team
+  description: >-
+    Writes a message (text, 1 to 2,000 characters) to the OpenStay team, in the caller's conversation with it, which it starts
+    when there is none: to answer a message of the team, or to ask it something. Answers the conversation's id. The
+    administrators read it on their page; none of them is told at once.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [message:write]
+execution:
+  idempotent: false

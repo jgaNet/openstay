@@ -6,8 +6,12 @@ import { UnreadMessagesView } from '@Contexts/Messaging/Domain/Conversation/Conv
 import { IConversationQueries } from '@Contexts/Messaging/Domain/Conversation/Ports/IConversationQueries';
 import { conversationsReadBy } from '@Contexts/Messaging/Application/ReadableConversations';
 import { IListingHosts } from '@Contexts/Messaging/Application/Ports/IListingHosts';
+import { ITeamConversationQueries } from '@Contexts/Messaging/Domain/TeamConversation/Ports/ITeamConversationQueries';
 
-/** The unread messages of the caller in all the conversations the caller may read: the sum of their unread counts. */
+/**
+ * The unread messages of the caller in all the conversations the caller may read: the sum of their unread counts, the team's messages
+ * in the caller's conversation with the team among them (ADR 132).
+ */
 export class GetUnreadMessagesQueryHandler extends QueryHandler<
   IConversationQueries,
   Record<string, never>,
@@ -16,6 +20,7 @@ export class GetUnreadMessagesQueryHandler extends QueryHandler<
   constructor(
     queries: IConversationQueries,
     private readonly listings: IListingHosts,
+    private readonly team: ITeamConversationQueries,
   ) {
     super(queries);
   }
@@ -25,6 +30,7 @@ export class GetUnreadMessagesQueryHandler extends QueryHandler<
     if (by.isFailure()) return Result.fail(by.error);
 
     const conversations = await conversationsReadBy(by.data.value, this.queries, this.listings);
-    return Result.ok({ total: conversations.reduce((sum, each) => sum + each.unread, 0) });
+    const team = await this.team.findByAccount(by.data.value);
+    return Result.ok({ total: conversations.reduce((sum, each) => sum + each.unread, 0) + (team?.unread ?? 0) });
   }
 }

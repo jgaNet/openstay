@@ -106,6 +106,28 @@ export class PostgresAccountQueries implements IAccountQueries {
     return Boolean(row);
   }
 
+  async findOpenAccountIds(): Promise<string[]> {
+    const rows = await this.database.all<{ id: string }>(
+      'SELECT id FROM accounts WHERE email IS NOT NULL AND demo = 0 ORDER BY id',
+    );
+    return rows.map(each => each.id);
+  }
+
+  async findOpenAmong(ids: string[]): Promise<string[]> {
+    return [...(await this.findEmails(ids)).keys()];
+  }
+
+  async findEmails(ids: string[]): Promise<Map<string, string>> {
+    const emails = new Map<string, string>();
+    if (!ids.length) return emails;
+    const rows = await this.database.all<{ id: string; email: string }>(
+      `SELECT id, email FROM accounts WHERE email IS NOT NULL AND id IN (${ids.map(() => '?').join(', ')})`,
+      ...ids,
+    );
+    for (const row of rows) emails.set(row.id, row.email);
+    return emails;
+  }
+
   async isAdministrator(id: string): Promise<boolean> {
     const view = await this.findView(id);
     return view !== null && this.administrators.includes(view.email);

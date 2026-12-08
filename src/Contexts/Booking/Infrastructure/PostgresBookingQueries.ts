@@ -120,6 +120,13 @@ export class PostgresBookingQueries implements IBookingQueries {
     };
   }
 
+  async findTravellerIds(): Promise<string[]> {
+    const rows = await this.database.all<{ traveller_id: string }>(
+      'SELECT DISTINCT traveller_id FROM bookings ORDER BY traveller_id',
+    );
+    return rows.map(each => each.traveller_id);
+  }
+
   async findByTraveller(travellerId: string): Promise<BookingView[]> {
     return this.list('traveller_id', travellerId);
   }

@@ -48,6 +48,12 @@ export interface IAccountQueries {
    * when there is no such account. Listings asks it through its own port, to show a listing as an example.
    */
   isDemo(id: string): Promise<boolean>;
+  /** The ids of every open account (not closed) that is no demonstration account (ADR 132): everyone an administrator writes to. */
+  findOpenAccountIds(): Promise<string[]>;
+  /** Of the ids given, those of open accounts, demonstration ones included (ADR 132). */
+  findOpenAmong(ids: string[]): Promise<string[]>;
+  /** The email of each open account among the ids given, by id (ADR 132). */
+  findEmails(ids: string[]): Promise<Map<string, string>>;
   /** Whether the account is one of OpenStay's administrators: Accounts decides it, from ADMIN_EMAILS (ADR 41). */
   isAdministrator(id: string): Promise<boolean>;
 }

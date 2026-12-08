@@ -16,6 +16,8 @@ export interface IBookingQueries {
   /** The conditions of the booking with this id, every version oldest first, or null when there is none. */
   findConditions(id: string): Promise<BookingConditionsView | null>;
   findByTraveller(travellerId: string): Promise<BookingView[]>;
+  /** The ids of every account that made a booking, whatever its status since, each once (ADR 132). */
+  findTravellerIds(): Promise<string[]>;
   findByListing(listingId: string): Promise<BookingView[]>;
   /**
    * The bookings of every listing the host has, in any status, whose stay shares a night with the range: from `from`,

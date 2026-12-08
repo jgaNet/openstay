@@ -17,7 +17,9 @@ mcp:
     preview_refund answers, and arguments amount (in cents) and reason. For bank details: "ApplyBankDetailsProposal",
     intentionId the proposal's id and its digest; no arguments. For an administrator's decision: "VerifyListing" or
     "ReinstateListing" with arguments note, "RefuseListingVerification" with arguments reason, "DismissReport" or
-    "UpholdReport" with arguments note; intentionId the listing's or the report's id, and the digest the read answers.
+    "UpholdReport" with arguments note; intentionId the listing's or the report's id, and the digest the read answers. For a
+    message to accounts: "MessageAccounts", intentionId the audience's kind, the digest count_audience answers, and arguments
+    text and, for chosen accounts, accountIds.
     Hand the person the URL, then call wait_for_approval: nothing here grants, and no tool can — the person grants or
     refuses on OpenStay's page, signed in there. An argument the operation needs and the approval lacks fails it
     (ApprovalArgumentsMissing); a thing that changed since is a mismatch, and needs a new approval. Asking needs what

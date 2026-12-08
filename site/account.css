@@ -34,7 +34,8 @@
 }
 .field input[type='email'],
 .field input[type='password'],
-.field input[type='text'] {
+.field input[type='text'],
+.field textarea {
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -43,7 +44,8 @@
   font: 500 1rem var(--body);
   padding: 12px 14px;
 }
-.field input:focus-visible {
+.field input:focus-visible,
+.field textarea:focus-visible {
   outline: 3px solid var(--teal-soft);
   border-color: var(--teal);
 }
@@ -1100,7 +1102,7 @@
 .chip-pick input:checked + span {
   background: var(--teal);
   border-color: var(--teal);
-  color: #fff;
+  color: var(--on-teal);
 }
 .chip-pick input:focus-visible + span {
   outline: 2px solid var(--teal);
@@ -1419,4 +1421,30 @@
 .offline-copy details.report,
 .offline-copy details.transfer {
   display: none;
+}
+
+/* The OpenStay team's messages (ADR 132): the administrators' composer, and the link to write to the team. */
+.team-compose {
+  max-width: none;
+  margin-bottom: 28px;
+}
+.team-compose fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 14px;
+}
+.inline-field {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.inline-field input {
+  flex: 1;
+  min-width: 0;
+}
+.team-convos-title {
+  margin: 8px 0 12px;
+}
+.team-link {
+  margin: 12px 4px 0;
 }

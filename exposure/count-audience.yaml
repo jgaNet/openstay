@@ -1,0 +1,18 @@
+operation: CountAudience
+context: Messaging
+mcp:
+  name: count_audience
+  description: >-
+    For an administrator: how many accounts a message to an audience would reach if it were sent now, and the digest an
+    approval of that message binds. kind is accounts (with accountIds, 1 to 500), hosts, travellers or everyone; a group holds
+    open accounts only, never a demonstration account nor the administrator. Pass the text as it will be sent: the digest binds
+    the audience and the text. Answers recipients, the chosen accounts that are not open accounts (unknown) and the digest.
+    Changes nothing. Refused NotAnAdministrator to anyone else.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [moderation:read]
+execution:
+  idempotent: true

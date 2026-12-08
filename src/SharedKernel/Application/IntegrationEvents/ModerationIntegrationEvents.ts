@@ -51,7 +51,8 @@ export type AdministratorAction =
   | 'payouts-paused'
   | 'payouts-resumed'
   | 'acting-started'
-  | 'acting-ended';
+  | 'acting-ended'
+  | 'accounts-messaged';
 
 export interface AdministratorDecidedPayload {
   action: AdministratorAction;

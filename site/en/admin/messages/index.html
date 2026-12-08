@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Team messages — OpenStay</title>
+    <meta name="description" content="Accounts' conversations with the OpenStay team, and messages to accounts, for OpenStay's administrators." />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="canonical" href="https://openstay.exostic.com/en/admin/messages/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/admin/messages/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/admin/messages/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml" />
+    <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../../../home.css" />
+    <link rel="stylesheet" href="../../../account.css" />
+  </head>
+  <body data-page="admin-messages">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../../../en/" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="../../../en/">Home</a>
+          <a href="../../../en/account/" data-keep>My account</a>
+          <a href="../../../admin/messages/" lang="fr" hreflang="fr">Français</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button">Sign out</button>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="messages-col">
+        <header>
+          <h1>Team messages</h1>
+          <p class="lede muted">Write, as the OpenStay team, to one account, to chosen accounts or to a group. Each account reads the message in its conversation with the team, is told by email and notification under its preferences, and answers there, which you read here.</p>
+        </header>
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <section class="auth-card team-compose" aria-labelledby="compose-title">
+          <h2 id="compose-title">Write</h2>
+          <div id="compose"></div>
+        </section>
+        <h2 class="team-convos-title">Conversations</h2>
+        <div class="messages" id="messages">
+          <section id="list" aria-label="Conversations"><div id="list-body"></div></section>
+          <section id="thread"></section>
+        </div>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "en-GB", "prelaunch": "OpenStay is in pre-launch: administration opens with the first hosts.", "loading": "Loading…", "working": "One moment…", "network": "OpenStay cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; refresh in a moment.", "to": "To", "audiences": {"accounts": "Chosen accounts", "hosts": "Every host", "travellers": "Every traveller", "everyone": "Everyone"}, "email": "An account's email", "add": "Add", "remove": "Remove {email}", "noAccount": "No account has this email.", "already": "This account is in the list already.", "noneChosen": "Add at least one account by its email.", "text": "Message", "textHint": "1 to 2,000 characters. Signed “OpenStay team”; the account does not see which administrator wrote it.", "reach": "This message will reach {n} account(s).", "reachNone": "Nobody is in this group yet.", "unknownIds": "These accounts are closed or no longer exist: {ids}.", "send": "Send to {n} account(s)", "sendNone": "Send", "confirm": "Send this message to {n} account(s)? It cannot be withdrawn.", "sent": "Message sent to {n} account(s).", "noConversations": "No conversation with the team yet.", "pick": "Pick a conversation to read and answer it.", "back": "← Conversations", "notFound": "This conversation does not exist.", "unreadCount": "{n} unread message(s)", "team": "Team", "account": "The account", "reply": "Reply", "replyLabel": "Your reply", "noEmail": "account without email", "errors": {"NotAnAdministrator": "Only an administrator can do this.", "NotAllowed": "Only an administrator can do this.", "InvalidAudience": "The recipient is not valid (1 to 500 chosen accounts, no duplicates).", "UnknownRecipients": "Some chosen accounts are closed or no longer exist.", "NoRecipients": "Nobody is in this group: nothing was sent.", "InvalidMessageText": "A message is 1 to 2,000 characters.", "TeamConversationNotVisible": "This conversation does not exist.", "ConcurrencyConflict": "An account was writing at the same moment: try again.", "unknown": "Refused ({name})."}};
+    </script>
+    <script src="../../../api.js"></script>
+    <script src="../../../admin-messages.js"></script>
+  </body>
+</html>

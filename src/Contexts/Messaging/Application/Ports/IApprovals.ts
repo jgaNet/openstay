@@ -1,0 +1,21 @@
+import { IResult } from '@Architecture/Domain';
+
+/**
+ * An administrator's approval of a message to a group (ADR 100, ADR 132), asked of Accounts through a port Messaging owns: used
+ * once, before the decision's transaction begins, for the operation's name and the message's digest as Messaging computes it now;
+ * given back when the decision is then refused. A refusal is one of Messaging's own: ApprovalNotFound, ApprovalNotGranted,
+ * ApprovalExpired, ApprovalAlreadyUsed, ApprovalMismatch.
+ */
+export interface IApprovals {
+  use(approvalId: string, accountId: string, operation: string, digest: string, at: Date): Promise<IResult<undefined>>;
+  giveBack(approvalId: string, accountId: string): Promise<IResult<undefined>>;
+  /**
+   * Settles the approval with the outcome of the operation that ran on it, at `at` (ADR 119): executed, with the command's answer;
+   * or failed, with the rule's name and status, and given back, to be tried again. An outcome said twice changes nothing.
+   */
+  settle(approvalId: string, accountId: string, outcome: ApprovalOutcome, at: Date): Promise<IResult<undefined>>;
+}
+
+/** What an operation's outcome says of the approval it ran on (ADR 119), in Messaging's words. */
+export type ApprovalOutcome =
+  { status: 'executed'; result: unknown } | { status: 'failed'; error: { name: string; status: number } };
