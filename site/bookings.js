@@ -33,7 +33,7 @@
   const listings = new Map();
   async function listingName(id) {
     if (!listings.has(id)) {
-      const r = await S.call('/listings/' + encodeURIComponent(id));
+      const r = await S.callKept('/listings/' + encodeURIComponent(id)).catch(() => ({ status: 0 }));
       listings.set(id, r.status === 200 && r.data ? r.data : null);
     }
     const l = listings.get(id);
@@ -41,13 +41,26 @@
   }
   const statusPill = (s, cls) => `<span class="pill ${cls || s}">${esc(T.status[s] || s)}</span>`;
 
+  // Offline (ADR 131): the bookings, the listings and the arrival instructions last read on this device are shown, said to be
+  // a copy of when; what acts (paying, confirming, writing) waits for the network. A page never read here says so.
+  function offlineCopy(view, at) {
+    view.classList.toggle('offline-copy', !!at);
+    if (at) show('notice', T.offlineCopy.replace('{when}', when(at)));
+  }
   async function route() {
     hide();
     const id = location.hash.replace(/^#/, '');
-    if (id) await one(id);
-    else await list();
+    try {
+      if (id) await one(id);
+      else await list();
+    } catch {
+      const view = id ? document.getElementById('one-body') : document.getElementById('list-body');
+      view.innerHTML = `<p class="alert error">${navigator.onLine === false ? T.offlineNone : T.network}</p>`;
+    }
   }
   window.addEventListener('hashchange', route);
+  // The network is back: the page is read again, from the API.
+  window.addEventListener('online', route);
   // Back from the provider's page, the browser may show the page from its cache: read the booking again.
   window.addEventListener('pageshow', e => e.persisted && route());
   route();
@@ -58,9 +71,10 @@
     listView.hidden = false;
     const body = document.getElementById('list-body');
     body.innerHTML = `<p class="muted">${T.loading}</p>`;
-    const r = await S.call('/bookings/mine', { auth });
+    const r = await S.callKept('/bookings/mine', { auth });
     if (r.status === 401) return (S.token.clear(), (location.href = '../login/' + S.keep));
     if (r.status !== 200) return void (body.innerHTML = `<p class="alert error">${T.network}</p>`);
+    offlineCopy(listView, r.offline);
     const bookings = r.data.slice().sort((a, b) => (a.checkIn < b.checkIn ? 1 : -1));
     if (!bookings.length)
       return void (body.innerHTML = `<div class="empty"><p>${T.none}</p><a class="pill-btn primary" href="../">${T.findOne}</a></div>`);
@@ -83,10 +97,11 @@
     oneView.hidden = false;
     const box = document.getElementById('one-body');
     box.innerHTML = `<p class="muted">${T.loading}</p>`;
-    const r = await S.call('/bookings/' + encodeURIComponent(id), { auth });
+    const r = await S.callKept('/bookings/' + encodeURIComponent(id), { auth });
     if (r.status === 401) return (S.token.clear(), (location.href = '../login/' + S.keep));
     if (r.status === 404) return void (box.innerHTML = `<p class="alert error">${T.notFound}</p>`);
     if (r.status !== 200) return void (box.innerHTML = `<p class="alert error">${T.network}</p>`);
+    offlineCopy(oneView, r.offline);
     const b = r.data;
     const name = await listingName(b.listingId);
     const p = b.payment;
@@ -133,7 +148,9 @@
       <section class="auth-card" id="receipts" hidden><h3>${T.receipts}</h3><ul id="receipts-list"></ul></section>
       <section class="auth-card trust" id="trust"></section>`;
     protections(b);
-    if (b.status === 'confirmed' && p && (p.status === 'paid' || p.status === 'declared')) arrival(id);
+    if (b.status === 'confirmed' && p && (p.status === 'paid' || p.status === 'declared'))
+      arrival(id).catch(() => null);
+    if (r.offline) return;
     document.getElementById('refresh')?.addEventListener('click', () => one(id));
     document.getElementById('pay')?.addEventListener('click', e =>
       busy(e.currentTarget, async () => {
@@ -148,8 +165,8 @@
         } else show('notice', T.noPayPage);
       }),
     );
-    if (p && p.status === 'due' && !p.transfer) transferBlock(id);
-    receipts(id, b.currency);
+    if (p && p.status === 'due' && !p.transfer) transferBlock(id).catch(() => null);
+    receipts(id, b.currency).catch(() => null);
   }
 
   // ---- the traveller's protections on this booking, and the claim once the stay took place ----------------------
@@ -212,7 +229,7 @@
   // confirmation that pays the host. Before the day before, the API refuses ArrivalInstructionsNotYet (403), told as such.
   async function arrival(id) {
     const box = document.getElementById('arrival');
-    const r = await S.call('/bookings/' + encodeURIComponent(id) + '/arrival-instructions', { auth });
+    const r = await S.callKept('/bookings/' + encodeURIComponent(id) + '/arrival-instructions', { auth });
     if (r.status === 403) {
       box.innerHTML = `<h3>${T.arrival.title}</h3><p class="muted">${T.arrival.notYet}</p>`;
       box.hidden = false;
@@ -231,7 +248,7 @@
       ? `<p class="alert ok">${T.arrival[a.arrival.how].replace('{when}', when(a.arrival.at))}</p>`
       : '';
     const confirm = a.confirmable
-      ? `<p class="muted small">${T.arrival.confirmHint}</p><div class="actions"><button class="pill-btn primary" id="confirm-arrival">${T.arrival.confirm}</button></div>`
+      ? `<p class="muted small confirm-hint">${T.arrival.confirmHint}</p><div class="actions"><button class="pill-btn primary" id="confirm-arrival">${T.arrival.confirm}</button></div>`
       : '';
     box.innerHTML = `<h3>${T.arrival.title}</h3>
       <p>${T.arrival.from.replace('{when}', esc(local)).replace('{zone}', esc(a.timeZone))}</p>

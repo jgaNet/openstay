@@ -1,10 +1,48 @@
-// OpenStay's service worker (ADR 129). It caches nothing: the site is read from the network, as without it. It shows the notices
-// OpenStay pushes, and a tap opens the page the push names, in a window of the site that is already open when there is one.
-// A push carries only what the email would: what happened and where to look, never a message's text.
+// OpenStay's service worker (ADR 129, ADR 131). It shows the notices OpenStay pushes, and a tap opens the page the push names, in
+// a window of the site that is already open when there is one. A push carries only what the email would: what happened and
+// where to look, never a message's text.
+// Offline (ADR 131): the site's own pages and files are read from the network first, as before, and the last copy of each is
+// kept; when the network does not answer, or takes more than three seconds, the copy is shown, and a page never read on this
+// device opens the offline page, which says so. Only the site's files are kept: the API is another origin and is never read
+// here; what a page shows offline from the API, it keeps itself (api.js).
 'use strict';
 
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+const CACHE = 'openstay-site-v1';
+// Kept as soon as the app is installed: the offline page, and my bookings with what they need.
+const SHELL = [
+  'offline/',
+  'en/offline/',
+  'bookings/',
+  'en/bookings/',
+  'home.css',
+  'account.css',
+  'api.js',
+  'bookings.js',
+  'favicon.svg',
+  'manifest.webmanifest',
+  'brand/openstay-icon-256.png',
+];
+const PATIENCE_MS = 3000;
+
+self.addEventListener('install', event => {
+  self.skipWaiting();
+  // One file missing does not keep the others, nor the worker, from being installed.
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then(cache => Promise.all(SHELL.map(path => cache.add(new URL(path, SITE).href).catch(() => null)))),
+  );
+});
+self.addEventListener('activate', event =>
+  event.waitUntil(
+    caches
+      .keys()
+      .then(keys =>
+        Promise.all(keys.filter(k => k.startsWith('openstay-site-') && k !== CACHE).map(k => caches.delete(k))),
+      )
+      .then(() => self.clients.claim()),
+  ),
+);
 
 const ICON = new URL('brand/openstay-icon-256.png', self.registration.scope).href;
 const SITE = new URL(self.registration.scope);
@@ -56,3 +94,43 @@ self.addEventListener('notificationclick', event => {
     })(),
   );
 });
+
+// ---- offline ------------------------------------------------------------------------------------------------------------
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  // Another origin (the API, the fonts, a payment page) is the browser's business, as without this worker.
+  if (url.origin !== SITE.origin || !url.pathname.startsWith(SITE.pathname)) return;
+  event.respondWith(answer(request, url));
+});
+
+/** A page is kept under its path: what it shows comes from its query and its fragment, read by its script. */
+const keyOf = url => url.origin + url.pathname;
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function answer(request, url) {
+  const cache = await caches.open(CACHE);
+  const network = fetch(request).then(response => {
+    if (response.ok && !response.redirected) cache.put(keyOf(url), response.clone()).catch(() => null);
+    return response;
+  });
+  const kept = await cache.match(keyOf(url));
+  if (!kept) return network.catch(() => offline(request, url, cache));
+  // A copy is kept: the network has three seconds, then the copy is shown (and the network still renews it).
+  return Promise.race([network.catch(() => kept), wait(PATIENCE_MS).then(() => kept)]);
+}
+
+/**
+ * A page never read on this device, without a network: the offline page, in the page's language, answered at the page's own
+ * address (a reload tries the page again), its links read from where the offline page lives.
+ */
+async function offline(request, url, cache) {
+  if (request.mode !== 'navigate') return Response.error();
+  const english = url.pathname.startsWith(SITE.pathname + 'en/');
+  const page = new URL(english ? 'en/offline/' : 'offline/', SITE).href;
+  const kept = await cache.match(page);
+  if (!kept) return Response.error();
+  const html = (await kept.text()).replace('<head>', `<head>\n    <base href="${page}" />`);
+  return new Response(html, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } });
+}

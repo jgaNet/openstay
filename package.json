@@ -21,7 +21,7 @@
     "architecture": "clean-ddd",
     "plugin:catalogue": "tsx --tsconfig ./tsconfig.json src/Bootstrap/Mcp/catalogue.ts",
     "plugin:zip": "cd plugins && rm -f openstay.zip && zip -qr openstay.zip openstay -x '*.DS_Store' && echo plugins/openstay.zip",
-    "test:site": "node --test --test-concurrency=1 tests/site/connect.browser.mjs tests/site/messages.browser.mjs tests/site/install.browser.mjs"
+    "test:site": "node --test --test-concurrency=1 tests/site/connect.browser.mjs tests/site/messages.browser.mjs tests/site/install.browser.mjs tests/site/offline.browser.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^11",
