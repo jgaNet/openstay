@@ -1,0 +1,67 @@
+# The photos a host sends from their assistant, as the session of 8 December 2026 decided it, after listing-photos (ADR 108):
+# a short-lived upload link for one listing that works without signing in, for every assistant, and the file a host sends in
+# ChatGPT taken as an address under the same rules.
+schemaVersion: 1
+feature: photo-upload-links
+intent: A host's assistant opens a short-lived upload link for one of their listings; whoever holds it adds photos to that listing
+  from their device without signing in, until it expires or is closed. In ChatGPT, a photo the host sends in the conversation is
+  added to the listing directly.
+done: true
+hotSpots:
+- question: Does the earlier decision stand — the assistant first, the site as the fallback (listing-photos)?
+  decision: 'It stands, and the fallback gets closer: an assistant that cannot pass the photo itself gives the host an upload link
+    for the listing instead of the site''s page, which asked them to sign in.'
+- question: How long is an upload link valid, and how many times may it be used?
+  decision: Thirty minutes from when it is opened, for as many sends as the host likes in that time, up to the twenty photos of a
+    listing (TooManyPhotos). Past it, a send is refused by name (PhotoUploadLinkExpired).
+- question: What may whoever holds the link do?
+  decision: Add photos to that one listing, nothing else. Ordering and removing stay with the host signed in, through their assistant
+    or the site.
+- question: Is the link a fact of the listing, or a signed token that expires alone?
+  decision: 'A fact of the listing: it holds one link at a time. Opening a new one closes the one before; the host may close it
+    (ClosePhotoUploadLink). A send through a link that was closed or replaced is refused by name (PhotoUploadLinkClosed), as one
+    through a link that never existed (PhotoUploadLinkNotFound). The link carries its own proof (an unguessable secret); who opened
+    it is the host, or a manager of its organisation, as for every change of a listing.'
+- question: Is a photo added through a link different from one the host adds?
+  decision: No. It ends in the same behaviour of the listing and the same fact (ListingPhotoAdded), under the same rules (a JPEG, a
+    PNG or a WebP read from its bytes, 10 MB at most, twenty per listing), and refuses an archived listing.
+- question: In ChatGPT, which rules hold for a file the host sent in the conversation?
+  decision: 'The same as an address: ChatGPT gives the tool a temporary https address of the file, and OpenStay fetches it as it
+    fetches any address (AddListingPhotoFromUrl), with the same guards. When the fetch fails, the refusal carries the upload link,
+    as it carried the site''s page. Nothing changes in the model: only the tool says it takes a file.'
+contexts:
+- id: Listings
+  commands:
+  - name: OpenPhotoUploadLink
+    actor: a signed-in account
+    route: POST /listings/{param}/photo-upload-link/open
+    aggregate: Listing
+    events:
+    - PhotoUploadLinkClosed
+    - PhotoUploadLinkOpened
+  - name: ClosePhotoUploadLink
+    actor: a signed-in account
+    route: POST /listings/{param}/photo-upload-link/close
+    aggregate: Listing
+    events:
+    - PhotoUploadLinkClosed
+  - name: AddListingPhotoByLink
+    actor: anyone
+    route: POST /photo-upload-links/{param}/photos
+    aggregate: Listing
+    events:
+    - ListingPhotoAdded
+  queries:
+  - name: GetPhotoUploadLink
+    actor: anyone
+    route: GET /photo-upload-links/{param}
+  events:
+  - PhotoUploadLinkOpened
+  - PhotoUploadLinkClosed
+  policies: []
+links:
+- mechanism: owned-port
+  upstream: Accounts
+  downstream: Listings
+  contracts:
+  - Collaborators

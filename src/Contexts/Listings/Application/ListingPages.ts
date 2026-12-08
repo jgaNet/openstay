@@ -22,6 +22,13 @@ export function listingPages(site: string, listingId: string | null): ListingPag
 }
 
 /**
+ * The page an upload link opens (ADR 130): the secret is in the fragment, so that it reaches the page and never a server's log.
+ */
+export function photoUploadPage(site: string, secret: string): string {
+  return `${site}/photos/#${secret}`;
+}
+
+/**
  * The administrators' page where a verification request's documents are read (ADR 117): the assistant that lists a request never
  * reads them, and sends the administrator there.
  */

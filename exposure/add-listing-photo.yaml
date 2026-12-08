@@ -3,16 +3,16 @@ context: Listings
 mcp:
   name: add_listing_photo
   description: >-
-    Adds a photo to one of the signed-in host's accommodations from the public https address of an image the assistant
-    was given — a JPEG, a PNG or a WebP of 10 MB at most, read from its bytes, never from its name. OpenStay fetches the
-    address itself, from a public host only, and refuses by name an address it may not fetch (PhotoUrlNotAllowed), one
-    it cannot reach (PhotoUnreachable), a file that is not a photo (UnsupportedPhotoType), one too large
-    (InvalidPhotoSize) and the twenty-first photo (TooManyPhotos). The photo goes last; it answers the photo as it is
-    kept, with its public address. The host, or a manager of its organisation, may; anyone else is refused. A photo
-    that is not at a public https address (a file sent in the conversation, on the host's device, behind a private
-    link) cannot go through this tool: give the host the upload page instead — links.photos of get_listing_checklist,
-    and the uploadPage a PhotoUrlNotAllowed or PhotoUnreachable refusal carries — where they send one or several
-    photos from their device.
+    Adds a photo to one of the signed-in host's accommodations, from the public https address of an image (url) or, in a
+    client that passes files (ChatGPT), from a photo the host sent in the conversation (file) — a JPEG, a PNG or a WebP of
+    10 MB at most, read from its bytes, never from its name. OpenStay fetches it itself, from a public host only, and
+    refuses by name an address it may not fetch (PhotoUrlNotAllowed), one it cannot reach (PhotoUnreachable), a file that
+    is not a photo (UnsupportedPhotoType), one too large (InvalidPhotoSize) and the twenty-first photo (TooManyPhotos). The
+    photo goes last; it answers the photo as it is kept, with its public address. The host, or a manager of its
+    organisation, may; anyone else is refused. A photo this tool cannot take (a file in a client that does not pass files,
+    on the host's device, behind a private link) goes through an upload link instead: open_photo_upload_link, whose url the
+    host opens on their device — a PhotoUrlNotAllowed or PhotoUnreachable refusal already carries one, as uploadPage.
+  file_params: [file]
   read_only: false
   risk: L2
   approval: none

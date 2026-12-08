@@ -130,6 +130,7 @@ describe('the exposure fragments', () => {
       'open_claim',
       'open_establishment',
       'open_payout_account',
+      'open_photo_upload_link',
       'pay_booking',
       'preview_date_change',
       'preview_refund',

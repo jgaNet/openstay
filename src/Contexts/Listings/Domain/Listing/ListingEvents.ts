@@ -174,3 +174,12 @@ export class ListingUnlistedEvent extends DomainEvent<{ listingId: string }> {}
 
 /** A listing is searched on its own again: it is a unit of no room type any more (ADR 109). */
 export class ListingRelistedEvent extends DomainEvent<{ listingId: string }> {}
+
+/**
+ * The host, or a manager of its organisation, opened an upload link for the listing (ADR 130): whoever holds it adds photos until
+ * `expiresAt`. The secret is never part of the fact.
+ */
+export class PhotoUploadLinkOpenedEvent extends DomainEvent<{ listingId: string; expiresAt: string }> {}
+
+/** The listing's upload link was closed by its host, or replaced by a newer one (ADR 130). */
+export class PhotoUploadLinkClosedEvent extends DomainEvent<{ listingId: string }> {}

@@ -22,6 +22,9 @@ import {
   VerificationDocumentMissing,
   VerificationRequestNotPending,
   VerificationRequestPending,
+  InvalidPhotoUploadLink,
+  PhotoUploadLinkClosed,
+  PhotoUploadLinkExpired,
 } from './ListingExceptions';
 import { ReinstatementNote } from './ReinstatementNote';
 import { VerificationNote } from './VerificationNote';
@@ -90,6 +93,8 @@ import {
   RegistrationNumberSetEvent,
   StayLimitsSetEvent,
   TouristTaxDeclaredEvent,
+  PhotoUploadLinkClosedEvent,
+  PhotoUploadLinkOpenedEvent,
 } from './ListingEvents';
 import { ListingStatus } from './ListingStatus';
 import { RegistrationNumber } from './RegistrationNumber';
@@ -128,6 +133,8 @@ export interface ListingSnapshot {
   settings: string[];
   /** The settings the host proposed that wait for an administrator (ADR 124), in the order proposed; three at most. */
   proposedSettings: { key: string; wording: string; family: string; proposedAt: string }[];
+  /** The upload link open on the listing (ADR 130): its secret and when it expires; none while closed. */
+  photoUploadLink?: { secret: string; expiresAt: string } | null;
   /** The house rules the host declared: pets, smoking, events, and the times of arrival and departure. */
   houseRules: {
     pets: boolean;
@@ -202,6 +209,14 @@ export interface ListingSnapshot {
  * host changes it, and its state moves only draft → published, published ⇄ suspended, and any state →
  * archived. A refused change is a failed Result; the description it holds was validated when it was made.
  */
+/** How long an upload link is valid from when it is opened (ADR 130): thirty minutes. */
+export const PHOTO_UPLOAD_LINK_MINUTES = 30;
+
+/** An upload link's secret: a run of at least 32 letters and digits, drawn at random (ADR 130). */
+export function isValidPhotoUploadSecret(secret: unknown): secret is string {
+  return typeof secret === 'string' && /^[A-Za-z0-9]{32,}$/.test(secret);
+}
+
 /** A setting the host proposed, waiting for an administrator (ADR 124). */
 export interface ProposedSetting {
   key: string;
@@ -248,6 +263,7 @@ export class Listing extends AggregateRoot {
   #timeZoneBy: TimeZoneSource | null = null;
   #arrivalInstructions: ArrivalInstructions | null = null;
   #proposedSettings: ProposedSetting[] = [];
+  #photoUploadLink: { secret: string; expiresAt: Date } | null = null;
 
   private constructor(
     id: Id,
@@ -535,6 +551,13 @@ export class Listing extends AggregateRoot {
       };
     });
     listing.#unlisted = snapshot.unlisted;
+    const link = snapshot.photoUploadLink ?? null;
+    if (link !== null) {
+      if (!isValidPhotoUploadSecret(link.secret) || Number.isNaN(Date.parse(link.expiresAt))) {
+        throw new Error(`Listing ${snapshot.id} holds an invalid upload link`);
+      }
+      listing.#photoUploadLink = { secret: link.secret, expiresAt: new Date(link.expiresAt) };
+    }
     if (snapshot.visibility !== null) {
       const visibility = SearchVisibility.create(snapshot.visibility);
       if (visibility.isFailure()) throw new Error(`Listing ${snapshot.id} holds an unknown visibility`);
@@ -1332,6 +1355,73 @@ export class Listing extends AggregateRoot {
   ): IResult<ListingPhoto> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
+    const taken = this.takePhoto(file, object, at);
+    if (taken.isFailure()) return taken;
+    this.record(ListingPhotoAddedEvent.set({ listingId: this._id.value, photoId: taken.data.id, key: taken.data.key }));
+    return taken;
+  }
+
+  /**
+   * Whoever holds the listing's upload link adds a photo, without signing in (ADR 130): the link carries the proof, and the photo
+   * is taken as the host's would be. A link that is no longer the listing's (closed, or replaced by a newer one) is
+   * `PhotoUploadLinkClosed`; one past its thirty minutes, `PhotoUploadLinkExpired`.
+   */
+  addPhotoByLink(
+    secret: string,
+    file: ListingPhotoFile,
+    object: { key: string; url: string },
+    at: Date,
+  ): IResult<ListingPhoto> {
+    const open = this.photoUploadLinkOpen(secret, at);
+    if (open.isFailure()) return open;
+    const taken = this.takePhoto(file, object, at);
+    if (taken.isFailure()) return taken;
+    this.record(ListingPhotoAddedEvent.set({ listingId: this._id.value, photoId: taken.data.id, key: taken.data.key }));
+    return taken;
+  }
+
+  /** Whether `secret` is the listing's upload link and still open at `at`: refused by name otherwise (ADR 130). */
+  photoUploadLinkOpen(secret: string, at: Date): IResult<{ expiresAt: Date }> {
+    const link = this.#photoUploadLink;
+    if (!link || link.secret !== secret) return Result.fail(new PhotoUploadLinkClosed());
+    if (at.getTime() >= link.expiresAt.getTime())
+      return Result.fail(new PhotoUploadLinkExpired(link.expiresAt.toISOString()));
+    return Result.ok({ expiresAt: link.expiresAt });
+  }
+
+  /**
+   * The host, or a manager of its organisation, opens an upload link for the listing (ADR 130): `secret`, drawn at random, valid
+   * thirty minutes from `at`, to add photos without signing in. A link already open is closed by it. Refused on an archived
+   * listing. Records `PhotoUploadLinkOpened`, never the secret.
+   */
+  openPhotoUploadLink(by: ListingCaller, secret: string, at: Date): IResult<{ secret: string; expiresAt: Date }> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    if (!isValidPhotoUploadSecret(secret) || secret.includes(this._id.value)) {
+      return Result.fail(new InvalidPhotoUploadLink());
+    }
+
+    if (this.#photoUploadLink) this.record(PhotoUploadLinkClosedEvent.set({ listingId: this._id.value }));
+    const expiresAt = new Date(at.getTime() + PHOTO_UPLOAD_LINK_MINUTES * 60_000);
+    this.#photoUploadLink = { secret, expiresAt };
+    this.record(PhotoUploadLinkOpenedEvent.set({ listingId: this._id.value, expiresAt: expiresAt.toISOString() }));
+    return Result.ok({ secret, expiresAt });
+  }
+
+  /** The host, or a manager of its organisation, closes the listing's upload link (ADR 130); with none open, nothing changes. */
+  closePhotoUploadLink(by: ListingCaller): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (!this.#photoUploadLink) return Result.ok();
+
+    this.#photoUploadLink = null;
+    this.record(PhotoUploadLinkClosedEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /** The photo taken, whoever adds it: refused on an archived listing and past twenty photos; the caller records the fact. */
+  private takePhoto(file: ListingPhotoFile, object: { key: string; url: string }, at: Date): IResult<ListingPhoto> {
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
     if (this.#photos.length >= MAX_LISTING_PHOTOS) return Result.fail(new TooManyPhotos(MAX_LISTING_PHOTOS));
 
@@ -1344,7 +1434,6 @@ export class Listing extends AggregateRoot {
       addedAt: at.toISOString(),
     };
     this.#photos = [...this.#photos, photo];
-    this.record(ListingPhotoAddedEvent.set({ listingId: this._id.value, photoId: photo.id, key: photo.key }));
     return Result.ok({ ...photo });
   }
 
@@ -1436,6 +1525,9 @@ export class Listing extends AggregateRoot {
       amenities: this.#amenities.names,
       settings: this.#settings.names,
       proposedSettings: this.#proposedSettings.map(each => ({ ...each, proposedAt: each.proposedAt.toISOString() })),
+      photoUploadLink: this.#photoUploadLink
+        ? { secret: this.#photoUploadLink.secret, expiresAt: this.#photoUploadLink.expiresAt.toISOString() }
+        : null,
       houseRules: { ...this.#houseRules.value },
       location: this.#location ? { ...this.#location.value } : null,
       bookingWindow: {

@@ -48,6 +48,11 @@ export async function preparePhoto(
   return Result.ok({ listing, caller, file: file.data, object: { key, url: kept.data.url } });
 }
 
+/** The file a photo is sent as, checked by the domain (its name, its size, its type read from the bytes), whoever sends it. */
+export function photoFileOf(name: unknown, bytes: Uint8Array): IResult<ListingPhotoFile> {
+  return ListingPhotoFile.create(name, bytes);
+}
+
 /** A listing that refused the photo once its bytes were in the store: the object is removed again, and the refusal passed on. */
 export async function removeOnRefusal<T>(
   refusal: IResult<T>,

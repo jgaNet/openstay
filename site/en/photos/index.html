@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Add photos — OpenStay</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="canonical" href="https://openstay.exostic.com/en/photos/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/photos/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/photos/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="../../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../../brand/openstay-icon-256.png" />
+    <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../../home.css" />
+    <link rel="stylesheet" href="../../account.css" />
+  </head>
+  <body data-page="photo-upload">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../../en/" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="../../en/">Home</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="account-col">
+        <h1>Add photos</h1>
+        <p class="lede">Choose the photos of your home from this device: they are added to the listing, without signing in.</p>
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <div id="upload"></div>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "en-GB", "prelaunch": "OpenStay is in pre-launch: sending photos opens with the first hosts.", "loading": "Loading…", "working": "One moment…", "network": "OpenStay cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; reload in a moment.", "count": "{n} photo(s) on the listing; you may add {left} more.", "until": "This link is valid until {when}.", "choose": "Choose photos", "hint": "JPEG, PNG or WebP, 10 MB at most each. You may choose several at once; the listing's first photo is its cover, and the order is changed afterwards with your assistant or on the site.", "full": "The listing already has its 20 photos.", "sending": "Sending photo {i} of {n}…", "added": "The photo was added to the listing.", "addedMany": "{n} photos were added to the listing.", "addedSome": "{n} photo(s) added. These did not go through:", "errors": {"PhotoUploadLinkNotFound": "This upload link does not exist. Ask your assistant for a new link.", "PhotoUploadLinkExpired": "This upload link has expired (it lasts 30 minutes). Ask your assistant for a new link.", "PhotoUploadLinkClosed": "This upload link was closed, or replaced by a newer one. Ask your assistant for a new link.", "UnsupportedPhotoType": "This file is not a JPEG, PNG or WebP photo (an iPhone HEIC photo must first be exported as JPEG).", "InvalidPhotoSize": "A photo is 10 MB at most.", "TooManyPhotos": "The listing already has its 20 photos.", "ListingIsArchived": "The listing is archived.", "PhotosNotConfigured": "Sending photos is not open on this server yet.", "InvalidPhotoName": "The file's name is 1 to 200 characters.", "unknown": "Refused: {name}."}};
+    </script>
+    <script src="../../api.js"></script>
+    <script src="../../photo-upload.js"></script>
+  </body>
+</html>

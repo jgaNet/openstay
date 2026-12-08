@@ -142,10 +142,11 @@ export const INSTRUCTIONS =
   'its options; send the tools only values taken from options[].value, never guessed ones; present a suggested value ' +
   'as a proposal, with its reason, and wait for the host to agree; invent nothing about the home (a detail the host ' +
   'did not give stays out of the description); a step that is not required may be left for later when the host ' +
-  'says so (pass it in skip); add_listing_photo only takes a public https address: a photo the host has as a file ' +
-  '(sent in the conversation, on their device, behind a private link) is uploaded by the host on the page of ' +
-  'links.photos, which you give them, and a refusal of add_listing_photo that carries uploadPage is answered the same ' +
-  'way, never by trying another address; for a publish blocker resolved by the host or the site, give the link from links ' +
+  'says so (pass it in skip); add_listing_photo takes a public https address, or the file itself where the client ' +
+  "passes files: a photo it cannot take (on the host's device, behind a private link, sent where files are not " +
+  'passed) goes through open_photo_upload_link, whose url (valid thirty minutes) you give the host to add photos from ' +
+  'their device without signing in, and a refusal of add_listing_photo that carries uploadPage is answered with that ' +
+  'link, never by trying another address; for a publish blocker resolved by the host or the site, give the link from links ' +
   'instead of looking for a way around it; before asking for the approval to publish, once publishBlockers is ' +
   'empty and next is the review step, show the host preview.summary as it is, with preview.url (the page as ' +
   'travellers will see it), and wait for them to say it is right: a change they ask for is made with its tool and ' +
@@ -599,6 +600,7 @@ export function toolMeta(exposure: Exposure): Record<string, unknown> {
         ? [{ type: 'noauth' }]
         : [{ type: 'oauth2', scopes: [...exposure.security.scopes] }],
     ...(exposure.mcp.profile && { 'openai/profile': true }),
+    ...(exposure.mcp.file_params.length > 0 && { 'openai/fileParams': [...exposure.mcp.file_params] }),
     'openai/toolInvocation/invoking': `${sentence}…`,
     'openai/toolInvocation/invoked': `${sentence}: done`,
     'openstay/context': exposure.context,

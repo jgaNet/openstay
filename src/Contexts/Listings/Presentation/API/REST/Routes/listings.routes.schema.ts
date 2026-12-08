@@ -426,6 +426,40 @@ export const AddListingPhotoQuerySchema = {
   properties: { name: { type: 'string' } },
 } as const;
 
+/** What opening an upload link answers (ADR 130): the page the host opens, and when the link expires. */
+export const OpenPhotoUploadLinkResultSchema = {
+  type: 'object',
+  required: ['url', 'expiresAt'],
+  properties: {
+    url: { type: 'string', description: 'The page where photos are added from the device, without signing in' },
+    expiresAt: { type: 'string', description: 'When the link stops taking photos: thirty minutes after it was opened' },
+  },
+} as const;
+
+export const OpenPhotoUploadLinkResSchema = {
+  200: OpenPhotoUploadLinkResultSchema,
+  401: NamedRefusalSchema,
+  403: NamedRefusalSchema,
+  404: NamedRefusalSchema,
+  422: NamedRefusalSchema,
+} as const;
+
+/** An upload link as its page reads it (ADR 130). */
+export const GetPhotoUploadLinkResSchema = {
+  200: {
+    type: 'object',
+    required: ['title', 'status', 'photos', 'maxPhotos', 'expiresAt'],
+    properties: {
+      title: { type: 'string' },
+      status: { type: 'string', enum: ['open', 'closed', 'expired'] },
+      photos: { type: 'integer' },
+      maxPhotos: { type: 'integer' },
+      expiresAt: { type: ['string', 'null'] },
+    },
+  },
+  404: NamedRefusalSchema,
+} as const;
+
 /** The shape only: the address is text. Whether OpenStay may fetch it, and what it holds, are the fetcher's and the listing's to refuse. */
 export const AddListingPhotoFromUrlBodySchema = {
   type: 'object',

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ajouter des photos — OpenStay</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="canonical" href="https://openstay.exostic.com/photos/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/photos/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/photos/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../brand/openstay-icon-256.png" />
+    <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../home.css" />
+    <link rel="stylesheet" href="../account.css" />
+  </head>
+  <body data-page="photo-upload">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Principal">
+          <a href="../">Accueil</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="account-col">
+        <h1>Ajouter des photos</h1>
+        <p class="lede">Choisissez les photos de votre logement depuis cet appareil : elles s'ajoutent à l'annonce, sans vous connecter.</p>
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <div id="upload"></div>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "fr-FR", "prelaunch": "OpenStay est en pré-lancement : l'envoi de photos ouvrira avec les premiers hôtes.", "loading": "Chargement…", "working": "Un instant…", "network": "Impossible de joindre OpenStay. Vérifiez votre connexion et réessayez.", "badShape": "La demande est mal formée.", "stillPending": "Toujours en cours ; rechargez dans un instant.", "count": "{n} photo(s) sur l'annonce ; vous pouvez encore en ajouter {left}.", "until": "Ce lien est valable jusqu'au {when}.", "choose": "Choisir des photos", "hint": "JPEG, PNG ou WebP, 10 Mo au plus chacune. Vous pouvez en choisir plusieurs à la fois ; la première photo de l'annonce est sa couverture, l'ordre se change ensuite avec votre assistant ou sur le site.", "full": "L'annonce a déjà ses 20 photos.", "sending": "Envoi de la photo {i} sur {n}…", "added": "La photo est ajoutée à l'annonce.", "addedMany": "{n} photos sont ajoutées à l'annonce.", "addedSome": "{n} photo(s) ajoutée(s). Celles-ci ne sont pas passées :", "errors": {"PhotoUploadLinkNotFound": "Ce lien d'envoi n'existe pas. Demandez un nouveau lien à votre assistant.", "PhotoUploadLinkExpired": "Ce lien d'envoi a expiré (il vaut 30 minutes). Demandez un nouveau lien à votre assistant.", "PhotoUploadLinkClosed": "Ce lien d'envoi a été fermé, ou remplacé par un plus récent. Demandez un nouveau lien à votre assistant.", "UnsupportedPhotoType": "Ce fichier n'est pas une photo JPEG, PNG ou WebP (une photo HEIC d'iPhone doit d'abord être exportée en JPEG).", "InvalidPhotoSize": "Une photo fait 10 Mo au plus.", "TooManyPhotos": "L'annonce a déjà ses 20 photos.", "ListingIsArchived": "L'annonce est archivée.", "PhotosNotConfigured": "L'envoi de photos n'est pas encore ouvert sur ce serveur.", "InvalidPhotoName": "Le nom du fichier fait de 1 à 200 caractères.", "unknown": "Refusé : {name}."}};
+    </script>
+    <script src="../api.js"></script>
+    <script src="../photo-upload.js"></script>
+  </body>
+</html>

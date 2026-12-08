@@ -1,6 +1,8 @@
 import { CommandEvent, IResult, Result } from '@Architecture/Domain';
 import { Application, awaitOperation, ExecutionContext, OperationStatus } from '@Architecture/Application';
 
+import { OpenPhotoUploadLinkCommandEvent } from '@Contexts/Listings/Application/Commands/OpenPhotoUploadLink/OpenPhotoUploadLinkCommandEvent';
+import { withUploadPage } from '@Contexts/Listings/Application/PhotoExceptions';
 import { AddListingPhotoFromUrlCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandEvent';
 import { ArchiveListingCommandEvent } from '@Contexts/Listings/Application/Commands/ArchiveListing/ArchiveListingCommandEvent';
 import { DeclareAmenitiesCommandEvent } from '@Contexts/Listings/Application/Commands/DeclareAmenities/DeclareAmenitiesCommandEvent';
@@ -33,8 +35,8 @@ import { GetListingSettingsQueryHandler } from '@Contexts/Listings/Application/Q
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
 import { GetListingChecklistQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingChecklist/GetListingChecklistQueryHandler';
 import {
-  AddListingPhotoFromUrlBodySchema,
   AddListingPhotoResultSchema,
+  OpenPhotoUploadLinkResultSchema,
   DeclareAmenitiesBodySchema,
   DeclareSettingsBodySchema,
   ProposeSettingBodySchema,
@@ -131,6 +133,36 @@ const readListing = (application: Application, context: ExecutionContext, listin
     .handle({ listingId, acceptLanguage: str(language) ?? null }, context);
 
 /** A command on one listing, its id in the input, answering the listing as the host reads it afterwards. */
+/**
+ * add_listing_photo's input (ADR 130): the listing, and the photo either as a public https address (`url`) or as a file the host sent
+ * in the conversation (`file`), which ChatGPT gives as an object with a temporary download address (`openai/fileParams`).
+ */
+const PHOTO_INPUT: JsonSchema = {
+  type: 'object',
+  required: ['listingId'],
+  properties: {
+    listingId: { type: 'string' },
+    url: { type: 'string', description: 'The public https address of the image' },
+    file: {
+      type: 'object',
+      description: 'A photo the host sent in the conversation, as the client gives it: its temporary download address',
+      properties: {
+        download_url: { type: 'string' },
+        file_id: { type: 'string' },
+        mime_type: { type: 'string' },
+        file_name: { type: 'string' },
+      },
+    },
+  },
+};
+
+/** The address the photo is fetched from: the file's temporary one when the host sent a file, the url given otherwise. */
+function photoAddressOf(input: Record<string, unknown>): string {
+  const file = input.file as { download_url?: unknown } | undefined;
+  if (file && typeof file.download_url === 'string') return file.download_url;
+  return typeof input.url === 'string' ? input.url : '';
+}
+
 function onListing(
   name: string,
   context: 'Listings' | 'Pricing',
@@ -557,10 +589,34 @@ export const listingOperations: Operation[] = [
     context: 'Listings',
     anonymous: false,
     idempotent: false,
-    input: underPath(['listingId'], AddListingPhotoFromUrlBodySchema as unknown as JsonSchema),
+    input: PHOTO_INPUT,
     output: AddListingPhotoResultSchema as unknown as JsonSchema,
     command: input =>
-      AddListingPhotoFromUrlCommandEvent.set({ listingId: String(input.listingId), url: String(input.url) }),
+      AddListingPhotoFromUrlCommandEvent.set({ listingId: String(input.listingId), url: photoAddressOf(input) }),
+    // An address OpenStay may not fetch or cannot reach is answered with an upload link for the listing, opened then (ADR 130):
+    // the host adds the photo from their device, without signing in. Should the link be refused too, the site's page stays.
+    async run(input, context) {
+      const added = await outcomeOf(this.command!(input), context);
+      const page = added.isFailure()
+        ? (added.error as { context?: { uploadPage?: unknown } }).context?.uploadPage
+        : undefined;
+      if (!added.isFailure() || typeof page !== 'string') return added;
+      const link = await outcomeOf(
+        OpenPhotoUploadLinkCommandEvent.set({ listingId: String(input.listingId) }),
+        context,
+      );
+      return link.isSuccess() ? Result.fail(withUploadPage(added.error, (link.data as { url: string }).url)) : added;
+    },
+  },
+  {
+    name: 'OpenPhotoUploadLink',
+    kind: 'command',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: false,
+    input: withId('listingId', { type: 'object', properties: {} }),
+    output: OpenPhotoUploadLinkResultSchema as unknown as JsonSchema,
+    command: input => OpenPhotoUploadLinkCommandEvent.set({ listingId: String(input.listingId) }),
     async run(input, context) {
       return outcomeOf(this.command!(input), context);
     },

@@ -123,6 +123,14 @@ import { GetVerificationDocumentQueryHandler } from '@Contexts/Listings/Applicat
 import { PostgresVerificationDocumentFiles } from '@Contexts/Listings/Infrastructure/PostgresVerificationDocumentFiles';
 import { AddListingPhotoCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhoto/AddListingPhotoCommandEvent';
 import { AddListingPhotoCommandHandler } from '@Contexts/Listings/Application/Commands/AddListingPhoto/AddListingPhotoCommandHandler';
+import { OpenPhotoUploadLinkCommandEvent } from '@Contexts/Listings/Application/Commands/OpenPhotoUploadLink/OpenPhotoUploadLinkCommandEvent';
+import { OpenPhotoUploadLinkCommandHandler } from '@Contexts/Listings/Application/Commands/OpenPhotoUploadLink/OpenPhotoUploadLinkCommandHandler';
+import { ClosePhotoUploadLinkCommandEvent } from '@Contexts/Listings/Application/Commands/ClosePhotoUploadLink/ClosePhotoUploadLinkCommandEvent';
+import { ClosePhotoUploadLinkCommandHandler } from '@Contexts/Listings/Application/Commands/ClosePhotoUploadLink/ClosePhotoUploadLinkCommandHandler';
+import { AddListingPhotoByLinkCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoByLink/AddListingPhotoByLinkCommandEvent';
+import { AddListingPhotoByLinkCommandHandler } from '@Contexts/Listings/Application/Commands/AddListingPhotoByLink/AddListingPhotoByLinkCommandHandler';
+import { GetPhotoUploadLinkQueryHandler } from '@Contexts/Listings/Application/Queries/GetPhotoUploadLink/GetPhotoUploadLinkQueryHandler';
+import { RandomPhotoUploadSecrets } from '@Contexts/Listings/Infrastructure/RandomPhotoUploadSecrets';
 import { AddListingPhotoFromUrlCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandEvent';
 import { AddListingPhotoFromUrlCommandHandler } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandHandler';
 import { ReorderListingPhotosCommandEvent } from '@Contexts/Listings/Application/Commands/ReorderListingPhotos/ReorderListingPhotosCommandEvent';
@@ -319,6 +327,20 @@ export function listingsWiring(
         handlers: [new AddListingPhotoCommandHandler(listings, collaborators, photoFiles, clock)],
       },
       {
+        event: OpenPhotoUploadLinkCommandEvent,
+        handlers: [
+          new OpenPhotoUploadLinkCommandHandler(listings, collaborators, new RandomPhotoUploadSecrets(), clock, site),
+        ],
+      },
+      {
+        event: ClosePhotoUploadLinkCommandEvent,
+        handlers: [new ClosePhotoUploadLinkCommandHandler(listings, collaborators)],
+      },
+      {
+        event: AddListingPhotoByLinkCommandEvent,
+        handlers: [new AddListingPhotoByLinkCommandHandler(listings, photoFiles, clock)],
+      },
+      {
         event: AddListingPhotoFromUrlCommandEvent,
         handlers: [
           new AddListingPhotoFromUrlCommandHandler(listings, collaborators, photoFiles, photoFetcher, clock, site),
@@ -338,6 +360,7 @@ export function listingsWiring(
       new GetMyListingsQueryHandler(listingQueries, collaborators, pricing),
       new GetListingTranslationsQueryHandler(listingQueries, collaborators),
       new GetListingSettingsQueryHandler(settingProposals),
+      new GetPhotoUploadLinkQueryHandler(listings, clock),
       new GetMyFavouritesQueryHandler(favouriteQueries),
       new GetListingVerificationQueryHandler(listingQueries, collaborators),
       new ListVerificationRequestsQueryHandler(listingQueries, administrators, site),
