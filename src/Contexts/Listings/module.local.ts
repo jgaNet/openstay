@@ -47,6 +47,8 @@ import { IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
 import { PublishListingCommandHandler } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandHandler';
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
 import { SetBookingModeCommandHandler } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandHandler';
+import { SetListingVisibilityCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingVisibility/SetListingVisibilityCommandEvent';
+import { SetListingVisibilityCommandHandler } from '@Contexts/Listings/Application/Commands/SetListingVisibility/SetListingVisibilityCommandHandler';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
 import { LocateListingCommandHandler } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandHandler';
 import { SetListingTimeZoneCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingTimeZone/SetListingTimeZoneCommandEvent';
@@ -221,6 +223,10 @@ export function listingsWiring(
         handlers: [new DeclareTouristTaxCommandHandler(listings, collaborators)],
       },
       { event: SetBookingModeCommandEvent, handlers: [new SetBookingModeCommandHandler(listings, collaborators)] },
+      {
+        event: SetListingVisibilityCommandEvent,
+        handlers: [new SetListingVisibilityCommandHandler(listings, collaborators)],
+      },
       { event: DeclareAmenitiesCommandEvent, handlers: [new DeclareAmenitiesCommandHandler(listings, collaborators)] },
       {
         event: DeclareSettingsCommandEvent,

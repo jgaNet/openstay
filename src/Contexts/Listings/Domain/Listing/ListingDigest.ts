@@ -15,13 +15,16 @@ export interface ListingBindingContent {
   maxNights: number;
   bookingMode: string;
   touristTax: number;
+  /** Whether the search shows it; `null` to a reader who is not its host side, read as listed. */
+  visibility: string | null;
 }
 
 /**
  * The digest of a listing's terms: a SHA-256, in hex, of its binding content in a fixed order. The title and the description
  * are not in it, since the reader's language varies them; a price, a policy, a limit or a mode changed between the approval and
- * the publication is another digest, and the approval is void (ADR 100). Answered with the listing, and recomputed by the
- * handler that uses the approval.
+ * the publication is another digest, and the approval is void (ADR 100). An unlisted listing's digest says so, so that the host
+ * approves its publication knowing it will not show in the search; a listed one's is the digest it had before the choice existed
+ * (the unlisted-listing storm). Answered with the listing, and recomputed by the handler that uses the approval.
  */
 export function digestOfListing(content: ListingBindingContent): string {
   const text = [
@@ -38,6 +41,7 @@ export function digestOfListing(content: ListingBindingContent): string {
     String(content.maxNights),
     content.bookingMode,
     String(content.touristTax),
+    ...(content.visibility === 'unlisted' ? ['unlisted'] : []),
   ].join('\n');
   return createHash('sha256').update(text, 'utf8').digest('hex');
 }

@@ -1,0 +1,63 @@
+# A host keeps a listing out of the search without making it unavailable, as the session of 8 December 2026 decided it,
+# from the specification "OpenStay — Spécification : annonce non listée": two test listings published in
+# Charente-Maritime came out of the public search, and suspending them would have stopped their quotes and bookings too.
+schemaVersion: 1
+feature: unlisted-listing
+intent: >-
+  The host of a listing, or a member of its organisation who may change it, sets whether the listing shows in the search:
+  listed (every listing, by default) or unlisted. An unlisted listing is left out of every search and of the traveller's
+  favourites, while its page, its availability, its quotes and its bookings work as before for anyone who has its id.
+  Setting it again needs no approval and touches neither prices nor bookings.
+done: true
+hotSpots:
+- question: The listing already has an `unlisted` state, for a unit of a room type (ADR 109). Is the host's choice the same?
+  decision: >-
+    No: a separate value, the listing's visibility (listed or unlisted), set by its host and recorded as
+    ListingVisibilitySet. A unit of a room type stays out of the search for its own reason, as before, with its exact place;
+    the search leaves out a listing that is a unit or that its host unlisted. Detaching a unit searches it again only if
+    its host left it listed.
+- question: Does unlisted mean private? A share link with a revocable token?
+  decision: >-
+    Not now. Unlisted is out of the search, not private: anyone who has the listing's id reads it, quotes it and books it.
+    A share link with a token is a feature of its own, if the need comes.
+- question: A traveller who saved the listing as a favourite before it was unlisted?
+  decision: >-
+    Loses it while it is unlisted: their favourites leave out an unlisted listing, as the search does. The favourite is
+    kept, and shows again once the listing is listed again.
+- question: Do the reviews of an unlisted listing count in the host's public rating?
+  decision: >-
+    Yes. They are real stays; the visibility changes nothing in Reviews.
+- question: Which states may the visibility be set in, and what does it change?
+  decision: >-
+    Every state but archived (ListingIsArchived, as every other change). It changes the search only while the listing is
+    published; a draft set to unlisted is published straight out of the search, and suspending then publishing again keeps
+    the visibility. A suspension by moderation is not lifted by it, and a verification is not withdrawn by it. Until its
+    host chooses, a listing is listed; choosing listed is a choice, recorded once, and the value already chosen records
+    nothing.
+- question: Who may set it, and with what refusals?
+  decision: >-
+    The listing's host, or a member of its organisation who may change it, as for its booking mode. A value other than
+    listed or unlisted is the domain's refusal, UnknownVisibility, behind the 202 (API-BODY-SHAPE), not a 400 of the body.
+- question: The hotels' room types and establishments?
+  decision: >-
+    Out of this feature: the visibility is a listing's. A unit is never searched on its own already, and SearchRoomTypes is
+    unchanged.
+- question: What do the host and the assistants see?
+  decision: >-
+    The host's reads of a listing answer its visibility; a traveller's never do. The listing checklist has an optional
+    step, visibility, defaulted to listed until the host chooses, and its preview says whether the listing will be listed; publishing's approval
+    binds the visibility, so that the host approves knowing whether the listing will show in the search.
+contexts:
+- id: Listings
+  commands:
+  - name: SetListingVisibility
+    actor: a signed-in account
+    route: PUT /listings/{id}/visibility
+    aggregate: Listing
+    events:
+    - ListingVisibilitySet
+  queries: []
+  events:
+  - ListingVisibilitySet
+  policies: []
+links: []

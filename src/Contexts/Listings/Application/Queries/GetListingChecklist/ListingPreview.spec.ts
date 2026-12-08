@@ -38,6 +38,8 @@ const listing: ListingView = {
   timeZoneSet: false,
   timeZoneFrom: 'country',
   arrivalInstructions: null,
+  visibility: 'listed',
+  visibilitySet: false,
   location: null,
   bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
   arrivalDays: { checkInDays: [], checkOutDays: [] },
@@ -75,6 +77,7 @@ describe('the preview of a listing before its publication (get_listing_checklist
       '- Équipements : Wifi, Jardin',
       '- Photos : 2 (couverture : https://photos.example/p1.jpg)',
       "- Numéro d'enregistrement : 17093000123AB",
+      '- Recherche : listée dans la recherche',
       '',
       `La fiche telle que les voyageurs la verront : ${URL}`,
     ]);
@@ -100,7 +103,12 @@ describe('the preview of a listing before its publication (get_listing_checklist
     expect(summary).toContain('**Maison face à la mer** · Châtelaillon-Plage\n6 guests\n\n(no description yet)');
     expect(summary).toContain('- Price: JP¥12,000 per night, cleaning JP¥0');
     expect(summary).toContain('- Tourist tax: JP¥200 per guest and night');
-    expect(summary).toContain('- Amenities: none declared\n- Photos: none\n\nThe page as travellers will see it');
+    expect(summary).toContain(
+      '- Amenities: none declared\n- Photos: none\n- Search: listed in search\n\nThe page as travellers will see it',
+    );
+    expect(space(previewOf({ ...bare, visibility: 'unlisted' }, null, textsFor('en').texts, URL).summary)).toContain(
+      '- Search: unlisted: left out of search',
+    );
     expect(previewOf(bare, null, textsFor('en').texts, URL).coverPhoto).toBeNull();
 
     const percent = previewOf(

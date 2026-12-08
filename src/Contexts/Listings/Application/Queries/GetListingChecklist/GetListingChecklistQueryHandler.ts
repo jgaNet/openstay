@@ -39,6 +39,7 @@ export const CHECKLIST_STEPS = [
   'photos',
   'registration',
   'arrival',
+  'visibility',
   'review',
 ] as const;
 export type ChecklistStepKey = (typeof CHECKLIST_STEPS)[number];
@@ -256,6 +257,7 @@ const TOOLS: Record<ChecklistStepKey, string> = {
   photos: 'open_photo_upload_link',
   registration: 'set_registration_number',
   arrival: 'set_arrival_instructions',
+  visibility: 'set_listing_visibility',
   review: 'request_approval',
 };
 
@@ -346,6 +348,10 @@ export function checklistOf(
       timeZoneSet: listing.timeZoneSet,
       timeZoneFrom: listing.timeZoneFrom,
       checkInFrom: listing.houseRules.checkInFrom,
+    }),
+    // Never required: a listing is listed until its host unlists it (the unlisted-listing storm).
+    step('visibility', listing.visibilitySet || published ? 'done' : 'defaulted', {
+      visibility: listing.visibility,
     }),
     step(
       'review',
@@ -446,6 +452,14 @@ function questionOf(
       return { step: key, question, kind: 'text' };
     case 'arrival':
       return { step: key, question, kind: 'text' };
+    case 'visibility':
+      return {
+        step: key,
+        question,
+        kind: 'choice',
+        options: (['listed', 'unlisted'] as const).map(value => ({ value, label: texts.visibilities[value] })),
+        suggested: { value: 'listed', reason: texts.reasons.visibility },
+      };
     case 'review':
       return { step: key, question, kind: 'confirm', url: links.preview };
   }

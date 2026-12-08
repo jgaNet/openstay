@@ -47,6 +47,7 @@ import {
 import { SettingWording } from '@Contexts/Listings/Domain/SettingProposal/SettingWording';
 import { SettingFamily, SETTING_FAMILIES } from '@SharedKernel/Domain/ListingSettings';
 import { BookingMode } from './BookingMode';
+import { SearchVisibility } from './SearchVisibility';
 import { BookingWindow } from './BookingWindow';
 import { HouseRules } from './HouseRules';
 import { Location } from './Location';
@@ -60,6 +61,7 @@ import {
   SettingProposedEvent,
   ProposedSettingSettledEvent,
   BookingModeSetEvent,
+  ListingVisibilitySetEvent,
   HouseRulesDeclaredEvent,
   ListingArchivedEvent,
   ListingCountrySetEvent,
@@ -185,6 +187,11 @@ export interface ListingSnapshot {
    */
   unlisted: boolean;
   /**
+   * Whether its host shows it in the search, `listed` or `unlisted`; `null` until its host chooses, when it is listed, and for every
+   * listing made before the choice.
+   */
+  visibility: string | null;
+  /**
    * The time zone its times are read in, as its host side set it or as found where the listing was placed; `null` until then, when its
    * country's main zone is read.
    */
@@ -251,6 +258,7 @@ export class Listing extends AggregateRoot {
   #rooms: Rooms;
   #houseRulesDeclared = false;
   #unlisted = false;
+  #visibility: SearchVisibility | null = null;
   #timeZone: TimeZone | null = null;
   #timeZoneBy: TimeZoneSource | null = null;
   #arrivalInstructions: ArrivalInstructions | null = null;
@@ -549,6 +557,11 @@ export class Listing extends AggregateRoot {
         throw new Error(`Listing ${snapshot.id} holds an invalid upload link`);
       }
       listing.#photoUploadLink = { secret: link.secret, expiresAt: new Date(link.expiresAt) };
+    }
+    if (snapshot.visibility !== null) {
+      const visibility = SearchVisibility.create(snapshot.visibility);
+      if (visibility.isFailure()) throw new Error(`Listing ${snapshot.id} holds an unknown visibility`);
+      listing.#visibility = visibility.data;
     }
     if (snapshot.timeZone !== null) {
       const zone = TimeZone.create(snapshot.timeZone);
@@ -907,6 +920,32 @@ export class Listing extends AggregateRoot {
 
     this.#bookingMode = mode;
     this.record(BookingModeSetEvent.set({ listingId: this._id.value, mode: mode.name }));
+    return Result.ok();
+  }
+
+  /** Whether its host shows the listing in the search (the unlisted-listing storm). */
+  get visibility(): SearchVisibility {
+    return this.#visibility ?? SearchVisibility.listed();
+  }
+
+  /** Whether its host chose the visibility, rather than leaving the listed one every listing has. */
+  get visibilityChosen(): boolean {
+    return this.#visibility !== null;
+  }
+
+  /**
+   * The host sets whether the listing shows in the search, in every state until it is archived; it changes the search only while the
+   * listing is published, and nothing else of it: its state, its verification, its prices and its bookings stay as they are. The
+   * visibility it already chose records nothing; choosing the listed one it had by default is a choice, recorded once.
+   */
+  setVisibility(by: ListingCaller, visibility: SearchVisibility): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    if (this.#visibility?.equals(visibility)) return Result.ok();
+
+    this.#visibility = visibility;
+    this.record(ListingVisibilitySetEvent.set({ listingId: this._id.value, visibility: visibility.name }));
     return Result.ok();
   }
 
@@ -1519,6 +1558,7 @@ export class Listing extends AggregateRoot {
       rooms: { ...this.#rooms.value },
       houseRulesDeclared: this.#houseRulesDeclared,
       unlisted: this.#unlisted,
+      visibility: this.#visibility?.name ?? null,
       timeZone: this.#timeZone?.name ?? null,
       timeZoneBy: this.#timeZoneBy,
       arrivalInstructions: this.#arrivalInstructions?.text ?? null,

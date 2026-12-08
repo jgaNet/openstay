@@ -8,7 +8,8 @@ mcp:
     currency, amenities (a comma-separated list), settings (a comma-separated list from get_listing_settings: countryside, city,
     seaside, sea-view, cabin…; a listing is kept when it has every one), pets allowed, and a sort (default, or rating). Example listings, which
     show what OpenStay looks like and cannot be booked, are left out unless `example` is `only`, which finds them alone;
-    each listing says whether it is one (`example`). Answers the listings in the stated order, with stable ids to pass to
+    each listing says whether it is one (`example`). Listings their host unlisted are never in it: read one by its id.
+    Answers the listings in the stated order, with stable ids to pass to
     the other tools. Prices are in the minor unit of the currency.
   read_only: true
   risk: L0

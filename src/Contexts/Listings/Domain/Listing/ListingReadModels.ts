@@ -63,6 +63,13 @@ export interface ListingView {
    */
   arrivalInstructions: string | null;
   /**
+   * Whether its host shows it in the search, `listed` or `unlisted` (the unlisted-listing storm), to its host side's own reads only;
+   * `null` to anyone else, who reads the listing the same either way.
+   */
+  visibility: string | null;
+  /** Whether its host chose the visibility, to its host side's own reads; `false` to anyone else. */
+  visibilitySet: boolean;
+  /**
    * Where the listing is on the map, in degrees, as its reader is answered it (ADR 115): a home moved from the point its host set by
    * at most `withinMetres` (100), a unit of a room type exactly (`withinMetres` 0); exactly to its host's own reads. `null` until its
    * host places it.
