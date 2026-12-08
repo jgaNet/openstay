@@ -44,7 +44,7 @@
       const active = l.status === 'published' || l.status === 'archived';
       card.className = 'auth-card listing-card' + (active ? '' : ' inactive');
       card.id = 'l-' + l.id;
-      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span>${pill(l.status)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="settings-tool"></div><div class="arrival-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
+      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span class="summary-pills">${pills(l)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="settings-tool"></div><div class="arrival-tool"></div><div class="visibility-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
       unfold(card, !active);
       card.querySelector('.listing-summary').addEventListener('click', () => {
         const open = !card.classList.contains('open');
@@ -65,6 +65,7 @@
       else place(l, card.querySelector('.place-tool'));
       settings(l, card.querySelector('.settings-tool'));
       arrival(l, card.querySelector('.arrival-tool'));
+      visibility(l, card, card.querySelector('.visibility-tool'));
       verification(l, card.querySelector('.verification'));
     }
     toNamedListing();
@@ -284,6 +285,40 @@
     });
   }
   const pill = (s, cls) => `<span class="pill ${cls || s}">${esc(T.status[s] || s)}</span>`;
+  // Its status, and beside it whether its host left it out of the search (the unlisted-listing storm); an archived one shows no more.
+  const pills = l =>
+    pill(l.status) + (l.visibility === 'unlisted' && l.status !== 'archived' ? ' ' + pill('unlisted') : '');
+
+  // ---- whether the search shows it: listed, or unlisted and still bookable by anyone with its link; no approval --------------
+  function visibility(l, card, box) {
+    if (l.status === 'archived') return;
+    const V = T.visibility;
+    const render = () => {
+      const unlisted = l.visibility === 'unlisted';
+      box.innerHTML = `<details><summary>${V.title} <span class="muted small">${esc(unlisted ? T.status.unlisted : V.listedShort)}</span></summary>
+        <p class="muted small">${unlisted ? V.unlisted : V.listed}</p>
+        <button class="pill-btn" type="button">${unlisted ? V.list : V.unlist}</button></details>`;
+      box.querySelector('details').open = box.dataset.open === '1';
+      box.querySelector('button').addEventListener('click', e =>
+        busy(e.currentTarget, async () => {
+          hide();
+          const next = unlisted ? 'listed' : 'unlisted';
+          const made = await command('/listings/' + encodeURIComponent(l.id) + '/visibility', {
+            method: 'PUT',
+            body: { visibility: next },
+            auth,
+          });
+          if (!made) return;
+          l.visibility = next;
+          box.dataset.open = '1';
+          card.querySelector('.summary-pills').innerHTML = pills(l);
+          render();
+          show('ok', next === 'unlisted' ? V.unlistedDone : V.listedDone);
+        }),
+      );
+    };
+    render();
+  }
 
   // ---- the photos: in order, the first is the cover; added from a file or from an address, moved, removed ---------
   function photos(l, box) {
