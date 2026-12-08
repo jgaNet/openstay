@@ -95,7 +95,7 @@ ChatGPT keeps its own copy of the tools: a tool the server adds or changes is no
 
 ## The listing preview, a view (ADR 135)
 
-`show_listing_preview`, `show_listing_photos` and `show_search_results` are rendered by a host that renders MCP Apps views (ChatGPT, and any host that implements the
+`show_listing_preview`, `show_listing_photos`, `show_search_results`, `show_quote` and `show_booking` are rendered by a host that renders MCP Apps views (ChatGPT, and any host that implements the
 extension) as a card with the listing's photos in a gallery; a host that renders none reads the same answer as text. The view
 is the resource `ui://openstay/listing-preview-v1.html` (`text/html;profile=mcp-app`), one HTML file in `mcp-apps/`, whose
 frame may load images from the photos' origin only and connect nowhere.
@@ -112,6 +112,10 @@ frame may load images from the photos' origin only and connect nowhere.
 3. « Trouve-moi un logement à La Rochelle du 1er au 8 juillet pour 4 » shows the results as cards (`show_search_results`):
    cover, place, capacity, rating, price a night. **Voir l'aperçu** on a card sends the request in the conversation, and
    ChatGPT shows that listing's preview; **Relancer la recherche** runs the same search again.
+4. Signed in as a traveller: « Fais-moi un devis pour … » then « Montre-moi le devis » shows the summary (`show_quote`): the
+   lines, the total, until when the price holds. **Réserver ce séjour** sends the request in the conversation, and ChatGPT
+   hands the approval page: nothing is booked from the card. « Montre-moi ma réservation » (`show_booking`) shows its status,
+   its payment and what cancelling now would refund; **Payer** and **Annuler** go through the approval page the same way.
 
 ## Antigravity
 

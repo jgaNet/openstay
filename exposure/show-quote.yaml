@@ -1,0 +1,19 @@
+operation: GetQuote
+context: Booking
+mcp:
+  name: show_quote
+  description: >-
+    Shows the signed-in traveller one of their quotes, by its id, as a summary where the client renders views: the stay,
+    the price of each night, the lines and the total in the minor unit of the listing's currency, the cancellation
+    policy, the house rules and until when the price is held; the total shown indicatively in another currency when
+    display names one (CHF, EUR, GBP, JPY). Answers the quote as get_quote does, less its digest: booking it is asked
+    for with request_approval, from get_quote's digest. Someone else's quote is refused by name.
+  read_only: true
+  risk: L1
+  approval: none
+  ui: booking-summary
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

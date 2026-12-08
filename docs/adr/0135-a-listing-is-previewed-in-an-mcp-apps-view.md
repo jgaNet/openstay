@@ -67,7 +67,7 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
   without the arrival instructions; `tests/site/mcp-app.browser.mjs` holds the view in a real browser, inside a host that speaks
   the bridge under the policy a host builds: the photos, the missing ones, the gallery, the refresh, a refusal, light and dark,
   phone and desktop, axe.
-- Not done here, and planned in this order, each a slice of its own with its view and its tests: `BookingSummary` over a quote and a booking; `BookingCalendar`
+- Not done here, and planned in this order, each a slice of its own with its view and its tests: `BookingSummary` over a quote and a booking (done, see below); `BookingCalendar`
   over the nights; `HostDashboard` over the host's listings and bookings; `PhotoManager` and `ListingEditor`, the first views
   that act, through the existing tools and, for what engages the person, the approval page of ADR 100, never around it.
 - `_meta.ui.domain`, which OpenAI asks for when a plugin with views is submitted to its directory, is set at submission, once
@@ -108,4 +108,24 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
   connection, as for anything else they ask. The view calls no tool to open a listing, and says whether the host passed the
   request on.
 - No map: tiles come from another origin, which the policy would have to name; a map is a decision of its own.
+
+## Amendment: the booking summary (8 December 2026)
+
+- **`show_quote` and `show_booking`**, second exposures of `GetQuote` and `GetBooking`, render in one view, `booking-summary`
+  (`ui://openstay/booking-summary-v1.html`), which tells them apart by what they answered (a booking has a status) and reads
+  again with the tool that answered it. They keep the reads' caller (signed in), scope (`booking:read`) and risk (L1): a quote
+  is its traveller's only, a booking its traveller's, its host's or its organisation's, refused by name to anyone else.
+- **What the summary shows is what OpenStay answered**: the stay, the house rules' times, each line (its label in the person's
+  language, a line for a third party marked so), each night's price, the total in the listing's currency and the indicative
+  total in another; for a quote, until when its price is held; for a booking, its status, its payment (due by, verified or
+  not, disputed, a transfer's proof, what was refunded), its cancellation, and what cancelling it now would refund the reader
+  (`cancellationNow`). The view computes no price, judges no deadline against its own clock and decides no rule.
+- **The summary leaves out the digest and the other party's contact** (`omit`), from the schema and the answer alike: the
+  digest binds an approval (ADR 100), which the model asks for from `get_quote` or `get_booking`, never from a view; an email
+  is not a summary's to show.
+- **The summary books, pays and cancels nothing.** **Réserver ce séjour**, **Payer la réservation** and **Annuler la
+  réservation** send the person's request in the conversation (`ui/message`); the model then reads the digest and asks for
+  their approval on OpenStay's page, where the operation runs. Paying is offered to the traveller of a confirmed booking whose
+  payment is due, cancelling while the booking is requested or confirmed, nothing once it is over; the view says that each is
+  confirmed on the approval page.
 

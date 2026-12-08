@@ -61,6 +61,17 @@ export const VIEWS: View[] = [
     file: join('mcp-apps', 'search-results.html'),
     omit: [],
   },
+  {
+    name: 'booking-summary',
+    uri: 'ui://openstay/booking-summary-v1.html',
+    title: 'Booking summary',
+    description:
+      'A quote or a booking as its reader may read it: the stay, each night, the lines and the total, its status and payment, what cancelling now would refund',
+    file: join('mcp-apps', 'booking-summary.html'),
+    // The digest binds an approval (ADR 100), which the model asks for with the read tool, never from a view; the other party's
+    // contact is not a summary's to show.
+    omit: ['digest', 'contact'],
+  },
 ];
 
 export const viewNamed = (name: string): View | undefined => VIEWS.find(view => view.name === name);

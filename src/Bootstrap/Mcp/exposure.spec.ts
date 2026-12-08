@@ -179,8 +179,10 @@ describe('the exposure fragments', () => {
       'set_seasonal_price',
       'set_seasonal_price_in_listings',
       'set_stay_limits',
+      'show_booking',
       'show_listing_photos',
       'show_listing_preview',
+      'show_quote',
       'show_search_results',
       'start_acting_as',
       'start_conversation',
@@ -451,8 +453,10 @@ describe('the exposure fragments', () => {
     });
     expect(validateExposures([command], operations)).toEqual([expect.stringMatching(/a view renders a read/)]);
     expect(exposures.filter(exposure => exposure.mcp.ui).map(exposure => exposure.mcp.name)).toEqual([
+      'show_booking',
       'show_listing_photos',
       'show_listing_preview',
+      'show_quote',
       'show_search_results',
     ]);
   });

@@ -134,4 +134,35 @@ describe('the MCP Apps views', () => {
       ),
     ).toEqual({ id: 'l1', title: 'T', status: 'draft', photos: [] });
   });
+
+  it('leave, in a booking’s summary, the digest that binds an approval and the other party’s contact', () => {
+    const summary = VIEWS.find(view => view.name === 'booking-summary')!;
+    const output = {
+      type: 'object',
+      required: ['id', 'lines', 'total', 'digest'],
+      properties: {
+        id: { type: 'string' },
+        lines: { type: 'array' },
+        total: { type: 'number' },
+        digest: { type: 'string' },
+        contact: { type: 'object' },
+      },
+    };
+    expect(viewOutput(output, summary)).toEqual({
+      type: 'object',
+      required: ['id', 'lines', 'total'],
+      properties: { id: { type: 'string' }, lines: { type: 'array' }, total: { type: 'number' } },
+    });
+    expect(
+      asViewed({ id: 'b1', lines: [], total: 100, digest: 'sha', contact: { email: 'host@example.com' } }, summary),
+    ).toEqual({ id: 'b1', lines: [], total: 100 });
+  });
+
+  it('book, pay and cancel nothing from the summary: the person’s request goes in the conversation', () => {
+    const html = loadViewHtml(VIEWS.find(view => view.name === 'booking-summary')!);
+    const script = html.slice(html.indexOf('<script>'));
+    expect(script).toContain("'ui/message'");
+    // The only tools the view calls are its own reads.
+    expect(script).not.toMatch(/(create_booking|pay_booking|cancel_booking|confirm_booking|request_approval)\b/);
+  });
 });

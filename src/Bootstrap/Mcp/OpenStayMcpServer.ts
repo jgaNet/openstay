@@ -180,7 +180,9 @@ export const INSTRUCTIONS =
   'traveller. show_listing_preview shows a listing as travellers will see it, and show_listing_photos its photos in a ' +
   'gallery, where the client renders views; after a photo is added, removed or reordered, call show_listing_photos so ' +
   'that the host sees the photos as they are. To show a traveller what a search finds, call show_search_results with the ' +
-  'criteria of search_accommodations: it answers the same listings, as cards where the client renders views.';
+  'criteria of search_accommodations: it answers the same listings, as cards where the client renders views. ' +
+  'show_quote and show_booking show a quote or a booking as a summary; a view books, pays and cancels nothing: when the ' +
+  'person asks for it from a view, read the digest with get_quote or get_booking and ask for their approval as usual.';
 
 export class OpenStayMcpServer {
   readonly server: Server;

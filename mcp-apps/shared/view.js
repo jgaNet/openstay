@@ -5,6 +5,7 @@
  * the host, the frame's height, elements built from text only, amounts in their currency, and the photo gallery.
  *
  * A view calls openstayView({ appName, tool, texts, argsOf, render }) once; `render(data, kit)` draws what the tool answered.
+ * `tool` is the tool a refresh asks again: its name, or a function of the answer and the input when one view renders several tools.
  * Nothing here holds a credential or reaches the network: the host forwards a tools/call on the person's connection.
  */
 'use strict';
@@ -121,7 +122,8 @@ globalThis.openstayView = function openstayView({
     }
     app.setAttribute('aria-busy', 'true');
     try {
-      receive(await request('tools/call', { name: tool, arguments: args }), { refreshed: true });
+      const name = typeof tool === 'function' ? tool(data, toolInput) : tool;
+      receive(await request('tools/call', { name, arguments: args }), { refreshed: true });
     } catch (error) {
       renderNotice('error', `${t.failed} ${(error && error.message) || ''}`);
     }

@@ -729,3 +729,224 @@ for (const theme of ['light', 'dark']) {
     await context.close();
   });
 }
+
+// ---- The booking summary (show_quote, show_booking): what OpenStay answered, and requests sent in the conversation. ----
+const STAY = {
+  listingId: 'listing-1',
+  checkIn: '2027-07-10',
+  checkOut: '2027-07-13',
+  guests: 3,
+  children: 1,
+  lines: [
+    { label: 'Nights', for: 'host', amount: 60000 },
+    { label: 'Weekly discount', for: 'host', amount: 0 },
+    { label: 'Cleaning fee', for: 'host', amount: 2000 },
+    { label: 'Tourist tax', for: 'external', amount: 1350 },
+    { label: 'Platform share', for: 'platform', amount: 0 },
+  ],
+  nightlyPrices: [
+    { date: '2027-07-10', price: 20000 },
+    { date: '2027-07-11', price: 20000 },
+    { date: '2027-07-12', price: 20000 },
+  ],
+  total: 63350,
+  currency: 'EUR',
+  cancellationPolicy: 'moderate',
+  houseRules: { pets: false, smoking: false, events: false, checkInFrom: '16:00', checkOutBefore: '11:00' },
+};
+const quote = (overrides = {}) => ({
+  id: 'quote-1',
+  ...STAY,
+  nights: 3,
+  validUntil: '2026-12-09T10:00:00Z',
+  code: null,
+  ...overrides,
+});
+const booking = (overrides = {}) => ({
+  id: 'booking-1',
+  ...STAY,
+  travellerId: 'traveller-1',
+  hostId: 'host-1',
+  status: 'confirmed',
+  termsVersion: null,
+  payment: {
+    status: 'due',
+    verified: false,
+    disputed: false,
+    amount: 63350,
+    fee: 0,
+    dueBy: '2026-12-15T10:00:00Z',
+    refunded: 0,
+    transfer: null,
+  },
+  cancellationNow: { by: 'traveller', refundable: 63350 },
+  ...overrides,
+});
+
+test('the summary of a quote: the stay, each line in words, the total, until when it holds; booking is asked in the conversation', async () => {
+  const { page, frame, view, context } = await open({
+    view: 'booking-summary',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(quote({ indicative: { currency: 'CHF', total: 59000, rate: 0.93 } })),
+    input: { quoteId: 'quote-1', display: 'CHF' },
+  });
+  await frame.locator('h1', { hasText: 'Devis' }).waitFor();
+  const text = (await frame.locator('main').textContent()).replace(/\s+/g, ' ');
+  assert.match(text, /3 nuits/);
+  assert.match(text, /3 voyageurs, dont 1 enfant/);
+  assert.match(text, /à partir de 16:00/);
+  assert.deepEqual(
+    (await frame.locator('tbody tr[data-for] td:first-child').allInnerTexts()).map(each => each.replace(/\s+/g, ' ')),
+    ['Nuits', 'Réduction à la semaine', 'Ménage', 'Taxe de séjour pour un tiers', 'Part d’OpenStay'],
+  );
+  assert.equal((await frame.locator('#total').textContent()).replace(/\s/g, ' '), '633,50 €');
+  assert.match(text, /environ 590,00 CHF/);
+  assert.match(text, /Prix garanti jusqu’au/);
+  assert.match(text, /Modérée/);
+  assert.equal(await frame.locator('[data-action="pay"]').count(), 0);
+  await frame.getByRole('button', { name: 'Réserver ce séjour' }).click();
+  await frame.locator('#status', { hasText: 'Demande envoyée' }).waitFor();
+  const log = await page.evaluate(() => window.__log);
+  assert.deepEqual(log.find(message => message.method === 'ui/message').params, {
+    role: 'user',
+    content: { type: 'text', text: 'Je veux réserver ce séjour (devis quote-1).' },
+  });
+  // The view books nothing itself: no tool is called to book.
+  assert.equal(log.filter(message => message.method === 'tools/call').length, 0);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'quote-desktop-light');
+  await context.close();
+});
+
+test('the summary of a booking: its status, its payment, what cancelling now refunds; paying and cancelling are asked in the conversation', async () => {
+  const { page, frame, context } = await open({
+    view: 'booking-summary',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(booking()),
+    input: { bookingId: 'booking-1' },
+  });
+  await frame.locator('h1', { hasText: 'Booking' }).waitFor();
+  assert.deepEqual(await frame.locator('.badge').allTextContents(), ['Confirmed', 'Due']);
+  assert.match(await frame.locator('#refund-now').textContent(), /you would be refunded €633\.50/);
+  await frame.getByRole('button', { name: 'Pay the booking' }).click();
+  await frame.locator('#status', { hasText: 'Request sent' }).waitFor();
+  await frame.getByRole('button', { name: 'Cancel the booking' }).click();
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 2);
+  const log = await page.evaluate(() => window.__log);
+  assert.deepEqual(
+    log.filter(message => message.method === 'ui/message').map(message => message.params.content.text),
+    ['I want to pay the booking booking-1.', 'I want to cancel the booking booking-1.'],
+  );
+  assert.equal(log.filter(message => message.method === 'tools/call').length, 0);
+  assert.match(await frame.locator('main').textContent(), /always confirmed on OpenStay’s approval page/);
+  await context.close();
+});
+
+test('the summary, read by the host, offers no payment, and a cancelled booking offers nothing to do', async () => {
+  const asHost = await open({
+    view: 'booking-summary',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(booking({ cancellationNow: { by: 'host', refundable: 63350 } })),
+    input: { bookingId: 'booking-1' },
+  });
+  await asHost.frame.locator('#refund-now').waitFor();
+  assert.match(await asHost.frame.locator('#refund-now').textContent(), /the traveller would be refunded/);
+  assert.equal(await asHost.frame.locator('[data-action="pay"]').count(), 0);
+  assert.equal(await asHost.frame.locator('[data-action="cancel"]').count(), 1);
+  await asHost.context.close();
+
+  const cancelled = await open({
+    view: 'booking-summary',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(
+      booking({
+        status: 'cancelled',
+        cancellation: { by: 'traveller', at: '2026-12-01T09:00:00Z', refundable: 31675 },
+        payment: { ...booking().payment, status: 'paid', verified: true, refunded: 31675 },
+      }),
+    ),
+    input: { bookingId: 'booking-1' },
+  });
+  await cancelled.frame.locator('h1').waitFor();
+  const text = (await cancelled.frame.locator('main').textContent()).replace(/\s+/g, ' ');
+  assert.match(text, /Annulée par le voyageur le/);
+  assert.match(text, /Déjà remboursé : 316,75/);
+  assert.match(text, /Confirmé par le prestataire de paiement/);
+  assert.equal(
+    await cancelled.frame.locator('[data-action="pay"], [data-action="cancel"], [data-action="book"]').count(),
+    0,
+  );
+  assert.equal(await cancelled.frame.locator('#refund-now').count(), 0);
+  await cancelled.context.close();
+});
+
+test('the summary reads again through the host with the tool that answered it', async () => {
+  const forBooking = await open({
+    view: 'booking-summary',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(booking()),
+    refreshed: answered(booking({ payment: { ...booking().payment, status: 'paid', verified: true } })),
+    input: { bookingId: 'booking-1' },
+  });
+  await forBooking.frame.getByRole('button', { name: 'Refresh' }).click();
+  await forBooking.frame.locator('.badge', { hasText: 'Paid' }).waitFor();
+  const call = (await forBooking.page.evaluate(() => window.__log)).find(message => message.method === 'tools/call');
+  assert.deepEqual(call.params, { name: 'show_booking', arguments: { bookingId: 'booking-1' } });
+  assert.equal(await forBooking.frame.locator('[data-action="pay"]').count(), 0);
+  await forBooking.context.close();
+
+  const forQuote = await open({
+    view: 'booking-summary',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(quote()),
+    input: { quoteId: 'quote-1', display: 'GBP' },
+  });
+  await forQuote.frame.getByRole('button', { name: 'Refresh' }).click();
+  await forQuote.frame.locator('#status', { hasText: 'Summary refreshed' }).waitFor();
+  const asked = (await forQuote.page.evaluate(() => window.__log)).find(message => message.method === 'tools/call');
+  assert.deepEqual(asked.params, { name: 'show_quote', arguments: { quoteId: 'quote-1', display: 'GBP' } });
+  await forQuote.context.close();
+});
+
+test('the summary shows a refused read by the name of the rule, and offers to read again the tool it was given', async () => {
+  const refusal = {
+    isError: true,
+    content: [{ type: 'text', text: JSON.stringify({ error: 'NotFound', message: 'No booking', status: 404 }) }],
+  };
+  const { page, frame, context } = await open({
+    view: 'booking-summary',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: refusal,
+    refreshed: answered(booking()),
+    input: { bookingId: 'booking-1' },
+  });
+  await frame.getByRole('alert').waitFor();
+  assert.match(await frame.getByRole('alert').textContent(), /NotFound/);
+  await frame.getByRole('button', { name: 'Actualiser' }).click();
+  await frame.locator('h1', { hasText: 'Réservation' }).waitFor();
+  const call = (await page.evaluate(() => window.__log)).find(message => message.method === 'tools/call');
+  assert.equal(call.params.name, 'show_booking');
+  await context.close();
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`the summary on a phone, ${theme}: fits the width, and passes axe`, async () => {
+    const { page, frame, view, context } = await open(
+      {
+        view: 'booking-summary',
+        context: { theme, locale: 'fr-FR' },
+        result: answered(booking()),
+        input: { bookingId: 'booking-1' },
+      },
+      { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+    );
+    await frame.locator('h1').waitFor();
+    const overflow = await view.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+    assert.deepEqual(await axe(view), []);
+    await shot(page, `booking-phone-${theme}`);
+    await context.close();
+  });
+}

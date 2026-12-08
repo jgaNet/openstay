@@ -119,10 +119,10 @@ async function command(path: string, body: unknown, token: string) {
   return record;
 }
 
-/** A host with a verified email, as the delegation needs, a draft listing, and the token ChatGPT holds for them. */
-async function host(city = 'Châtelaillon-Plage'): Promise<{ listingId: string; token: string; chatgpt: string }> {
+/** An account with a verified email, as the delegation needs, and its token on the API. */
+async function account(roles: string[]): Promise<{ token: string; email: string }> {
   const email = `preview-${++serial}-${Date.now()}@example.com`;
-  const created = await request('POST', '/accounts', { email, password: 'a-long-password', roles: ['host'] });
+  const created = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
   const { operationId } = (await created.json()) as { operationId: string };
   for (let attempt = 0; attempt < 400; attempt++) {
     const record = (await (await fetch(`${api}/operations/${operationId}`)).json()) as { status: string };
@@ -135,6 +135,14 @@ async function host(city = 'Châtelaillon-Plage'): Promise<{ listingId: string; 
   codes.push('424242');
   await command('/accounts/me/email/verify-request', {}, token);
   await command('/accounts/me/email/verify', { code: '424242' }, token);
+  return { token, email };
+}
+
+/** A host with a verified email, a draft listing, and the token ChatGPT holds for them. */
+async function host(
+  city = 'Châtelaillon-Plage',
+): Promise<{ listingId: string; token: string; chatgpt: string; email: string }> {
+  const { token, email } = await account(['host']);
   const drafted = await command(
     '/listings',
     {
@@ -151,6 +159,7 @@ async function host(city = 'Châtelaillon-Plage'): Promise<{ listingId: string; 
     listingId: drafted.result!.id,
     token,
     chatgpt: `delegated:auth0|chatgpt-${serial}:${email}:chatgpt:accommodation:read,accommodation:write`,
+    email,
   };
 }
 
@@ -240,7 +249,7 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
         .filter(tool => tool._meta?.ui)
         .map(tool => tool.name)
         .sort(),
-    ).toEqual(['show_listing_photos', 'show_listing_preview', 'show_search_results']);
+    ).toEqual(['show_booking', 'show_listing_photos', 'show_listing_preview', 'show_quote', 'show_search_results']);
   });
 
   it('serves the view as a ui:// resource: self-contained HTML of the MCP Apps type, images from the photos’ origin only, no connection', async () => {
@@ -444,5 +453,114 @@ describe('the search results, an MCP Apps view, over POST /mcp', () => {
     expect(content.mimeType).toBe(UI_MIME_TYPE);
     expect(content.text).toContain("'ui/message'");
     expect(content._meta.ui.csp).toEqual({ connectDomains: [], resourceDomains: [new URL(app.address).origin] });
+  });
+});
+
+describe('the booking summary, an MCP Apps view, over POST /mcp', () => {
+  const SUMMARY = 'ui://openstay/booking-summary-v1.html';
+  type Summary = Record<string, unknown> & { id: string; lines: unknown[]; total: number };
+  type Answered = { isError?: boolean; structuredContent: Summary; content: { text: string }[] };
+  const reader = (email: string, scopes = 'booking:read') =>
+    `delegated:auth0|reader-${++serial}:${email}:chatgpt:${scopes}`;
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const shown = async (name: string, args: Record<string, unknown>, token?: string) =>
+    (await rpc('tools/call', { name, arguments: args }, token)).result as Answered;
+
+  /** A published listing, and a traveller who quoted a stay in it and asked to book it. */
+  async function stay(): Promise<{
+    owner: Awaited<ReturnType<typeof host>>;
+    traveller: Awaited<ReturnType<typeof account>>;
+    quoteId: string;
+    bookingId: string;
+  }> {
+    const owner = await host(`Résumé-${Date.now()}`);
+    await command(`/listings/${owner.listingId}/publish`, undefined, owner.token);
+    const traveller = await account(['traveller']);
+    const quoteId = (
+      await command(
+        '/quotes',
+        { listingId: owner.listingId, checkIn: day(20), checkOut: day(23), guests: 2 },
+        traveller.token,
+      )
+    ).result!.id;
+    const bookingId = (await command('/bookings', { quoteId }, traveller.token)).result!.id;
+    return { owner, traveller, quoteId, bookingId };
+  }
+
+  it('lists show_quote and show_booking with the summary, for a signed-in reader with booking:read, less the digest', async () => {
+    const tools = ((await rpc('tools/list', {})).result as { tools: (Tool & { inputSchema: unknown })[] }).tools;
+    const byName = (name: string) => tools.find(tool => tool.name === name)!;
+    for (const [name, read] of [
+      ['show_quote', 'get_quote'],
+      ['show_booking', 'get_booking'],
+    ] as const) {
+      const tool = byName(name);
+      expect(tool._meta).toMatchObject({
+        ui: { resourceUri: SUMMARY, visibility: ['model', 'app'] },
+        'openai/outputTemplate': SUMMARY,
+        securitySchemes: [{ type: 'oauth2', scopes: ['booking:read'] }],
+      });
+      expect(tool.inputSchema).toEqual(byName(read).inputSchema);
+      expect(tool.outputSchema!.properties).not.toHaveProperty('digest');
+      expect(tool.outputSchema!.required).not.toContain('digest');
+      expect(byName(read).outputSchema!.properties).toHaveProperty('digest');
+    }
+    expect(byName('show_booking').outputSchema!.properties).not.toHaveProperty('contact');
+  });
+
+  it('answers a quote to the traveller who has it, as get_quote does, less its digest; to no one else', async () => {
+    const { traveller, quoteId } = await stay();
+    const token = reader(traveller.email);
+    const summary = await shown('show_quote', { quoteId }, token);
+    const read = await shown('get_quote', { quoteId }, token);
+    expect(summary.isError).toBeFalsy();
+    const { digest, ...rest } = read.structuredContent;
+    expect(typeof digest).toBe('string');
+    expect(summary.structuredContent).toEqual(rest);
+    expect(JSON.parse(summary.content[0].text)).toEqual(summary.structuredContent);
+
+    const someoneElse = await account(['traveller']);
+    const refused = await shown('show_quote', { quoteId }, reader(someoneElse.email));
+    expect(refused.isError).toBe(true);
+    const anonymous = await shown('show_quote', { quoteId });
+    expect(anonymous.isError).toBe(true);
+  });
+
+  it('answers a booking to its traveller and to its host, each with what cancelling now would refund them, never the contact', async () => {
+    const { owner, traveller, bookingId } = await stay();
+    const asTraveller = await shown('show_booking', { bookingId }, reader(traveller.email));
+    expect(asTraveller.isError).toBeFalsy();
+    expect(asTraveller.structuredContent).toMatchObject({
+      id: bookingId,
+      status: 'confirmed',
+      payment: { status: 'due' },
+      cancellationNow: { by: 'traveller' },
+    });
+    expect(asTraveller.structuredContent).not.toHaveProperty('digest');
+    expect(asTraveller.structuredContent).not.toHaveProperty('contact');
+    const read = await shown('get_booking', { bookingId }, reader(traveller.email));
+    const rest = { ...read.structuredContent };
+    delete rest.digest;
+    delete rest.contact;
+    expect(typeof read.structuredContent.digest).toBe('string');
+    expect(asTraveller.structuredContent).toEqual(rest);
+
+    const asHost = await shown('show_booking', { bookingId }, reader(owner.email));
+    expect(asHost.isError).toBeFalsy();
+    expect(asHost.structuredContent).toMatchObject({ id: bookingId, cancellationNow: { by: 'host' } });
+
+    const withoutScope = await shown('show_booking', { bookingId }, reader(traveller.email, 'accommodation:read'));
+    expect(withoutScope.isError).toBe(true);
+  });
+
+  it('serves the summary under the same policy, and the view calls no command', async () => {
+    const [content] = (
+      (await rpc('resources/read', { uri: SUMMARY })).result as {
+        contents: { mimeType: string; text: string; _meta: { ui: { csp: Record<string, string[]> } } }[];
+      }
+    ).contents;
+    expect(content.mimeType).toBe(UI_MIME_TYPE);
+    expect(content._meta.ui.csp).toEqual({ connectDomains: [], resourceDomains: [new URL(app.address).origin] });
+    expect(content.text).not.toMatch(/pay_booking|cancel_booking|request_approval/);
   });
 });
