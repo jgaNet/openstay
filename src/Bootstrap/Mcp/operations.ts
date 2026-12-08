@@ -70,6 +70,7 @@ import { moneyOperations } from './moneyOperations';
 import { travellerOperations } from './travellerOperations';
 import { hotelOperations } from './hotelOperations';
 import { moderationOperations } from './moderationOperations';
+import { teamOperations } from './teamOperations';
 import { approvalOperations } from './approvalOperations';
 import { actingOperations } from './actingOperations';
 
@@ -468,7 +469,7 @@ type QuoteStayPayload = {
 };
 
 /** The whole table: the operations of phases 1 to 3, the host's journey (listings and prices; calendar, bookings, messages; money, reviews, account), the traveller's, the
- * administrators' decisions (ADR 117), and the reads of an approval (ADR 119). */
+ * administrators' decisions (ADR 117), the conversations with the OpenStay team (ADR 133), and the reads of an approval (ADR 119). */
 export const operations: Operation[] = [
   ...coreOperations,
   ...listingOperations,
@@ -477,6 +478,7 @@ export const operations: Operation[] = [
   ...travellerOperations,
   ...hotelOperations,
   ...moderationOperations,
+  ...teamOperations,
   ...approvalOperations,
   ...actingOperations,
 ];

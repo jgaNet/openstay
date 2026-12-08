@@ -122,8 +122,11 @@ export async function answerOfExecuted(
     WAIT_MAX_SECONDS,
   );
   if (read.isFailure() || read.data.status !== 'executed' || read.data.operation !== operation.name) return undefined;
-  // The call names the thing the approval was granted on (its listing, booking, quote, proposal or report): another thing runs as
-  // it always did, and the command refuses the approval for it.
-  if (!Object.values(input).includes(read.data.intentionId)) return undefined;
+  // The call names the thing the approval was granted on (its listing, booking, quote, proposal or report, or an audience's kind
+  // inside the audience it carries): another thing runs as it always did, and the command refuses the approval for it.
+  const named = Object.values(input).flatMap(value =>
+    value && typeof value === 'object' && !Array.isArray(value) ? Object.values(value) : [value],
+  );
+  if (!named.includes(read.data.intentionId)) return undefined;
   return operation.answer(input, read.data.result, context, application);
 }

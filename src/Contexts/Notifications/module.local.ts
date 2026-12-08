@@ -22,7 +22,10 @@ import { PasswordResetRequestedIntegrationEventHandler } from '@Contexts/Notific
 import { PasswordChangedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/PasswordChangedIntegrationEventHandler';
 import { PasswordNoticeOwing } from '@Contexts/Notifications/Domain/PasswordNotice/PasswordNoticeOwing';
 import { CalendarConflictFoundIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
-import { MessageSentIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/MessagingIntegrationEvents';
+import {
+  MessageSentIntegrationEvent,
+  TeamMessageSentIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/MessagingIntegrationEvents';
 import { AdministratorActingStartedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ActingIntegrationEvents';
 
 import { SetNoticePreferencesCommandEvent } from '@Contexts/Notifications/Application/Commands/SetNoticePreferences/SetNoticePreferencesCommandEvent';
@@ -38,6 +41,7 @@ import { EmailVerificationRequestedIntegrationEventHandler } from '@Contexts/Not
 import { AdministratorActingStartedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/AdministratorActingStartedIntegrationEventHandler';
 import { ActingNoticeOwing } from '@Contexts/Notifications/Domain/ActingNotice/ActingNoticeOwing';
 import { MessageSentIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/MessageSentIntegrationEventHandler';
+import { TeamMessageSentIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/TeamMessageSentIntegrationEventHandler';
 import { GetNoticePreferencesQueryHandler } from '@Contexts/Notifications/Application/Queries/GetNoticePreferences/GetNoticePreferencesQueryHandler';
 import { NoticeDelivery } from '@Contexts/Notifications/Application/NoticeDelivery';
 import { IRecipientLanguages } from '@Contexts/Notifications/Domain/Notice/Ports/IRecipientLanguages';
@@ -172,6 +176,10 @@ export function notificationsWiring(
       {
         event: MessageSentIntegrationEvent,
         handlers: [new MessageSentIntegrationEventHandler(messageOwing)],
+      },
+      {
+        event: TeamMessageSentIntegrationEvent,
+        handlers: [new TeamMessageSentIntegrationEventHandler(messageOwing, clock)],
       },
       {
         event: EmailVerificationRequestedIntegrationEvent,

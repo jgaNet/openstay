@@ -40,7 +40,18 @@ export class MessageNoticeOwing {
   async owe(message: SentMessage, at: Date = new Date()): Promise<IResult<Notice | null>> {
     const told = otherSide(message);
     if (told === null) return Result.ok(null);
+    return this.oweTo(told, message, at);
+  }
 
+  /**
+   * The notice of a new message owed to `told`, the account a message is for, at most once per window of its conversation: a message
+   * of the OpenStay team to an account is one (ADR 133), told as any new message is.
+   */
+  async oweTo(
+    told: string,
+    message: { messageId: string; conversationId: string },
+    at: Date,
+  ): Promise<IResult<Notice | null>> {
     const preferences = (await this.preferences.findByAccount(told)) ?? NoticePreferences.defaultsFor(told);
     if (!preferences.allows('message')) return Result.ok(null);
 

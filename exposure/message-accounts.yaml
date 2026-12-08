@@ -1,0 +1,23 @@
+operation: MessageAccounts
+context: Messaging
+mcp:
+  name: message_accounts
+  description: >-
+    For an administrator: writes a message (1 to 2,000 characters) as the OpenStay team to an audience — chosen accounts
+    (audience.kind accounts with audience.accountIds, 1 to 500), every host, every traveller or everyone — on the
+    administrator's approval. It is written in each account's conversation with the team, which the account answers, and each is
+    told by email and push under its preferences; it cannot be withdrawn. To answer one account, write to it as chosen accounts.
+    Show the administrator the text and how many accounts count_audience says it reaches, ask the approval with
+    request_approval (operation "MessageAccounts", intentionId the audience's kind, digest the one count_audience answers for
+    this audience and text, arguments text and, for chosen accounts, accountIds), and call with the approvalId once they granted
+    on OpenStay's page. Answers the broadcast, how many accounts it reached and, for one account, its conversation. Refused
+    NotAnAdministrator to anyone else, InvalidAudience, UnknownRecipients (with the ids that are not open accounts),
+    NoRecipients for a group nobody is in, ApprovalMismatch when the audience or the text changed since.
+  read_only: false
+  risk: L3
+  approval: required
+security:
+  caller: signed-in
+  scopes: [moderation:write]
+execution:
+  idempotent: false

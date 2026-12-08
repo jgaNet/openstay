@@ -46,6 +46,7 @@ import { AccountsAdministrators as ModerationAccountsAdministrators } from '@Con
 import { ListingsHosts as ModerationListingsHosts } from '@Contexts/Moderation/Infrastructure/ListingsHosts';
 import { moderationWiring } from '@Contexts/Moderation/module.local';
 import { AccountsApprovals as ModerationAccountsApprovals } from '@Contexts/Moderation/Infrastructure/AccountsApprovals';
+import { AccountsApprovals as MessagingAccountsApprovals } from '@Contexts/Messaging/Infrastructure/AccountsApprovals';
 import { backofficeWiring } from '@Contexts/Backoffice/module.local';
 import { AccountsAdministrators as BackofficeAccountsAdministrators } from '@Contexts/Backoffice/Infrastructure/AccountsAdministrators';
 import { auditRoutes } from '@Contexts/Backoffice/Presentation/API/REST/Routes/audit.routes';
@@ -137,7 +138,11 @@ import { PostgresListingCalendars } from '@Contexts/Booking/Infrastructure/Postg
 import { ListingsHosts as MessagingListingsHosts } from '@Contexts/Messaging/Infrastructure/ListingsHosts';
 import { PaidBookings as MessagingPaidBookings } from '@Contexts/Messaging/Infrastructure/PaidBookings';
 import { BookingsOfTravellers as MessagingBookingsOfTravellers } from '@Contexts/Messaging/Infrastructure/BookingsOfTravellers';
+import { AccountsDirectory as MessagingAccountsDirectory } from '@Contexts/Messaging/Infrastructure/AccountsDirectory';
+import { ListingsHostAccounts as MessagingListingsHostAccounts } from '@Contexts/Messaging/Infrastructure/ListingsHostAccounts';
+import { BookingsTravellerAccounts as MessagingBookingsTravellerAccounts } from '@Contexts/Messaging/Infrastructure/BookingsTravellerAccounts';
 import { conversationRoutes } from '@Contexts/Messaging/Presentation/API/REST/Routes/conversation.routes';
+import { teamRoutes } from '@Contexts/Messaging/Presentation/API/REST/Routes/team.routes';
 import { ListingsHosts } from '@Contexts/Pricing/Infrastructure/ListingsHosts';
 import { PostgresListingPriceQueries } from '@Contexts/Pricing/Infrastructure/PostgresListingPriceQueries';
 import { pricingRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes/pricing.routes';
@@ -553,7 +558,13 @@ export async function createApplication({
     new MessagingListingsHosts(listings.listingQueries, accounts.organisationQueries),
     new MessagingBookingsOfTravellers(new PostgresBookingQueries(database, clock)),
     new MessagingPaidBookings(new PostgresBookingQueries(database, clock)),
+    {
+      accounts: new MessagingAccountsDirectory(accounts.accountQueries),
+      hosts: new MessagingListingsHostAccounts(listings.listingQueries),
+      travellers: new MessagingBookingsTravellerAccounts(new PostgresBookingQueries(database, clock)),
+    },
     clock,
+    new MessagingAccountsApprovals(new PostgresApprovalUses(database)),
   );
   const booking = bookingWiring(
     database,
@@ -777,6 +788,7 @@ export async function createApplication({
     .registerRoutes('/', pricingRoutes, { pricingModule: pricing })
     .registerRoutes('/', ratesRoutes, { pricingModule: pricing })
     .registerRoutes('/', conversationRoutes, { messagingModule: messaging })
+    .registerRoutes('/', teamRoutes, { messagingModule: messaging })
     .registerRoutes('/', reportRoutes, { moderationModule: moderation.module })
     .registerRoutes('/', flagRoutes, { moderationModule: moderation.module })
     .registerRoutes('/', auditRoutes, { backofficeModule: backoffice.module })

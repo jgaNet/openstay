@@ -1,0 +1,106 @@
+# An administrator writes to any account or group of accounts, as the owner decided on 8 December 2026 (ADR 133): one
+# conversation per account with the OpenStay team, which the account answers; a message to a group is one message in the
+# conversation of each of its accounts, told as a new message is, and written down once in the audit log.
+schemaVersion: 1
+feature: team-messages
+intent: >-
+  An administrator writes, as the OpenStay team, to one account, to several chosen accounts, to every host, to every traveller or
+  to everyone. Each account reads it in its conversation with the team, beside its other conversations, is told of it by email
+  and push as of any new message, and answers in the same conversation, or writes to the team first. The administrators read
+  every conversation with the team, the latest first, with what the accounts wrote that no administrator has read.
+done: true
+hotSpots:
+- question: May the account answer?
+  decision: >-
+    Yes (the owner, 8 December 2026): one conversation per account with the team, which the account answers and may start. Any
+    administrator writes in it as the team; the account reads "OpenStay team", never which administrator, which the
+    administrators read.
+- question: How does it reach the account?
+  decision: >-
+    As a new message does (the owner, 8 December 2026): in the messages page with the unread count, and the notice of a new
+    message by email and push, under the account's preferences and the window of its conversation. An account's answer tells
+    no administrator: they read the conversations with the team on their page.
+- question: Which groups?
+  decision: >-
+    Chosen accounts (1 to 500), every host (an account that hosts a listing that is not archived), every traveller (an account
+    with a booking) and everyone (the owner, 8 December 2026). A group is read when the message is sent, and holds open accounts
+    only, never a demonstration account nor the administrator who writes; chosen accounts that are closed are refused by name, and a group nobody is in too.
+- question: One message to many, one decision?
+  decision: >-
+    One decision: the message to a group is a Broadcast, written once (BroadcastSent) and said once to the audit log, with the
+    group and the number of accounts reached; it is written in each recipient's conversation in the same transaction, so that
+    it reaches all of them or none.
+- question: What may the team's messages carry?
+  decision: >-
+    A text of 1 to 2,000 characters, as any message; no file, and no report: the account's way to object is to answer.
+contexts:
+- id: Messaging
+  commands:
+  - name: MessageAccounts
+    actor: a signed-in account
+    route: POST /team-messages
+    aggregate: Broadcast
+    events:
+    - BroadcastSent
+    - TeamMessageSent
+  - name: WriteToTeam
+    actor: a signed-in account
+    route: POST /team-conversation/messages
+    aggregate: TeamConversation
+    events:
+    - TeamMessageSent
+  - name: MarkTeamConversationRead
+    actor: a signed-in account
+    route: POST /team-conversations/{id}/read
+    aggregate: TeamConversation
+    events:
+    - TeamConversationRead
+  queries:
+  - name: GetMyTeamConversation
+    actor: a signed-in account
+    route: GET /team-conversation
+  - name: GetTeamConversations
+    actor: a signed-in account
+    route: GET /team-conversations
+  - name: GetTeamConversation
+    actor: a signed-in account
+    route: GET /team-conversations/{id}
+  - name: CountAudience
+    actor: a signed-in account
+    route: GET /team-messages/audience
+  events:
+  - BroadcastSent
+  - TeamMessageSent
+  - TeamConversationRead
+  policies:
+  - 'on': TeamMessageSent
+    kind: domain-event
+    publishes:
+    - TeamMessageSent
+    events: []
+  - 'on': BroadcastSent
+    kind: domain-event
+    publishes:
+    - AdministratorDecided
+    events: []
+- id: Notifications
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': TeamMessageSent
+    kind: integration-event
+    publishes: []
+    events:
+    - NoticeOwed
+links:
+- mechanism: integration-event
+  upstream: Messaging
+  downstream: Notifications
+  contracts:
+  - TeamMessageSent
+- mechanism: integration-event
+  upstream: Messaging
+  downstream: Backoffice
+  contracts:
+  - AdministratorDecided

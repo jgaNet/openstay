@@ -157,6 +157,13 @@ export class PostgresListingQueries implements IListingQueries {
     return rows.map(row => row.id);
   }
 
+  async findHostIds(): Promise<string[]> {
+    const rows = await this.database.all<{ host_id: string }>(
+      "SELECT DISTINCT host_id FROM listings WHERE status <> 'archived' ORDER BY host_id",
+    );
+    return rows.map(each => each.host_id);
+  }
+
   async findByHost(hostId: string): Promise<ListingView[]> {
     const rows = await this.database.all<Row>('SELECT * FROM listings WHERE host_id = ? ORDER BY seq DESC', hostId);
     return this.toViews(rows, null);

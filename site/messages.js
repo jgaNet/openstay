@@ -3,7 +3,9 @@
 // a message (POST /conversations/{id}/messages) with the files uploaded first (POST /conversations/{id}/attachments); a first
 // message about a listing, from its page or a booking, comes as ?listing=<id>[&booking=<id>] and starts the conversation
 // (POST /conversations), or adds to the one that exists. A message of the other side can be reported (POST
-// /messages/{id}/report). The page decides nothing: what is masked, refused or unread is the API's, shown in the page's words.
+// /messages/{id}/report). The conversation with the OpenStay team (ADR 133) is one of them (GET /team-conversation), answered
+// there (POST /team-conversation/messages) and marked read (POST /team-conversations/{id}/read); #team writes to it first.
+// The page decides nothing: what is masked, refused or unread is the API's, shown in the page's words.
 (() => {
   const T = window.OPENSTAY_UI;
   const S = window.OpenStay;
@@ -40,6 +42,7 @@
   let shownCount = 0;
   let poll = null;
   const listings = new Map();
+  let team = null;
 
   async function whoAmI() {
     if (me) return me;
@@ -67,7 +70,8 @@
     const about = S.params.get('listing');
     if (!(await whoAmI())) return void (listBody.innerHTML = `<p class="alert error">${esc(T.network)}</p>`);
     await list(id);
-    if (id) await open(id);
+    if (id === 'team' || (id && team && team.id === id)) await openTeam();
+    else if (id) await open(id);
     else if (about) await compose(about, S.params.get('booking'));
     else closePane();
   }
@@ -85,7 +89,10 @@
   }
   function startPolling() {
     stopPolling();
-    poll = setInterval(() => openId && !document.hidden && refresh(openId), POLL_MS);
+    poll = setInterval(
+      () => openId && !document.hidden && (openId === 'team' ? refreshTeam() : refresh(openId)),
+      POLL_MS,
+    );
   }
   function stopPolling() {
     if (poll) clearInterval(poll);
@@ -94,18 +101,24 @@
 
   // ---- the list -----------------------------------------------------------------------------------------------------
   async function list(selected) {
-    const r = await S.call('/conversations/mine', { auth });
+    const [r, t] = await Promise.all([S.call('/conversations/mine', { auth }), S.call('/team-conversation', { auth })]);
     if (r.status === 401) return (S.token.clear(), toLogin());
     if (r.status !== 200) return void (listBody.innerHTML = `<p class="alert error">${esc(T.network)}</p>`);
-    const conversations = r.data.slice().sort((a, b) => (a.lastMessageAt < b.lastMessageAt ? 1 : -1));
+    team = t.status === 200 && t.data && t.data.id ? t.data : null;
+    const rows = r.data.slice();
+    if (team)
+      rows.push({ team: true, id: team.id, unread: team.unread, lastMessageAt: team.messages.at(-1)?.sentAt || '' });
+    const conversations = rows.sort((a, b) => (a.lastMessageAt < b.lastMessageAt ? 1 : -1));
+    const toTeam = `<p class="small team-link"><a href="#team">${esc(T.writeTeam)}</a></p>`;
     if (!conversations.length) {
-      listBody.innerHTML = `<div class="empty"><p>${esc(T.none)}</p><p class="muted small">${esc(T.noneHint)}</p><a class="pill-btn primary" href="../">${esc(T.findOne)}</a></div>`;
+      listBody.innerHTML = `<div class="empty"><p>${esc(T.none)}</p><p class="muted small">${esc(T.noneHint)}</p><a class="pill-btn primary" href="../">${esc(T.findOne)}</a></div>${toTeam}`;
       return;
     }
+    if (team && (selected === 'team' || selected === team.id)) selected = team.id;
     const ul = document.createElement('ul');
     ul.className = 'convo-list';
     for (const c of conversations) {
-      const l = await listing(c.listingId);
+      const l = c.team ? null : await listing(c.listingId);
       const li = document.createElement('li');
       const a = document.createElement('a');
       a.className = 'convo-row' + (c.unread ? ' unread' : '') + (c.id === selected ? ' current' : '');
@@ -114,11 +127,14 @@
       const unread = c.unread
         ? `<span class="count-badge" aria-label="${esc(T.unreadCount.replace('{n}', c.unread))}">${c.unread}</span>`
         : '';
-      a.innerHTML = `<span class="convo-main"><b>${esc(listingName(l))}</b><span class="muted small">${esc(otherSide(c))} · ${esc(when(c.lastMessageAt))}</span></span>${unread}`;
+      a.innerHTML = c.team
+        ? `<span class="convo-main"><b>${esc(T.team)}</b><span class="muted small">${esc(when(c.lastMessageAt))}</span></span>${unread}`
+        : `<span class="convo-main"><b>${esc(listingName(l))}</b><span class="muted small">${esc(otherSide(c))} · ${esc(when(c.lastMessageAt))}</span></span>${unread}`;
       li.appendChild(a);
       ul.appendChild(li);
     }
     listBody.replaceChildren(ul);
+    if (!team) listBody.insertAdjacentHTML('beforeend', toTeam);
   }
 
   // ---- one conversation ---------------------------------------------------------------------------------------------
@@ -146,6 +162,71 @@
     bindComposer(text => send(c.id, text), c.id);
     markRead(c.id);
     startPolling();
+  }
+
+  // ---- the conversation with the OpenStay team -------------------------------------------------------------------------
+  async function openTeam() {
+    openId = 'team';
+    shownCount = 0;
+    layout.classList.add('has-thread');
+    pane.innerHTML = `
+      ${back()}
+      <div class="thread-head">
+        <h2 id="thread-title">${esc(T.team)}</h2>
+        <p class="muted small">${esc(team ? T.teamHint : T.teamFirst)}</p>
+      </div>
+      <ol class="thread-messages" id="thread-messages" aria-labelledby="thread-title" aria-live="polite"></ol>
+      ${composer(false)}`;
+    renderTeam(team);
+    bindComposer(async text => {
+      const done = await command('/team-conversation/messages', { body: { text }, auth });
+      if (!done) return false;
+      await list('team');
+      await refreshTeam();
+      return true;
+    });
+    markTeamRead();
+    startPolling();
+  }
+
+  async function refreshTeam() {
+    const r = await S.call('/team-conversation', { auth });
+    if (r.status !== 200 || openId !== 'team') return;
+    team = r.data.id ? r.data : null;
+    if (team && team.messages.length !== shownCount) {
+      renderTeam(team);
+      markTeamRead();
+    }
+  }
+
+  function markTeamRead() {
+    if (!team || !team.unread) return;
+    S.call('/team-conversations/' + encodeURIComponent(team.id) + '/read', { method: 'POST', body: {}, auth })
+      .then(r => (r.status === 202 ? S.settled(r.data.operationId, auth) : null))
+      .then(() => list('team'))
+      .then(() => window.dispatchEvent(new CustomEvent('openstay:unread-changed')))
+      .catch(() => null);
+  }
+
+  function renderTeam(c) {
+    const box = document.getElementById('thread-messages');
+    if (!box) return;
+    const messages = c ? c.messages : [];
+    shownCount = messages.length;
+    box.innerHTML = messages.length ? '' : `<li class="muted">${esc(T.noMessages)}</li>`;
+    for (const m of messages) {
+      const li = document.createElement('li');
+      li.className = 'msg ' + (m.fromTeam ? 'theirs team' : 'mine');
+      li.innerHTML = `
+        <div class="bubble">
+          <span class="sr-only">${esc(m.fromTeam ? T.team : T.you)} :</span>
+          <p class="msg-text"></p>
+        </div>
+        <div class="msg-meta small muted">${m.fromTeam ? `${esc(T.team)} · ` : ''}<time datetime="${esc(m.sentAt)}">${esc(when(m.sentAt))}</time></div>`;
+      li.querySelector('.msg-text').textContent = m.text;
+      box.appendChild(li);
+    }
+    box.lastElementChild?.scrollIntoView({ block: 'nearest' });
   }
 
   async function refresh(id) {
@@ -227,7 +308,7 @@
         <textarea id="composer-text" rows="2" maxlength="2000" placeholder="${esc(T.write)}" required></textarea>
         ${files ? `<label class="attach"><input type="file" id="composer-files" accept="application/pdf,image/jpeg,image/png" multiple aria-describedby="composer-hint" /><span aria-hidden="true">📎</span><span>${esc(T.attach)}</span></label>` : ''}
         <button class="pill-btn primary" type="submit">${esc(T.send)}</button>
-        <p class="muted small composer-hint" id="composer-hint">${esc(T.hint)}</p>
+        <p class="muted small composer-hint" id="composer-hint">${esc(files ? T.hint : T.hintText)}</p>
       </form>`;
   }
 
@@ -236,9 +317,10 @@
     const area = document.getElementById('composer-text');
     const input = document.getElementById('composer-files');
     const hint = document.getElementById('composer-hint');
+    const said = hint.textContent;
     input?.addEventListener('change', () => {
       const names = Array.from(input.files || []).map(f => f.name);
-      hint.textContent = names.length ? T.attached.replace('{files}', names.join(', ')) : T.hint;
+      hint.textContent = names.length ? T.attached.replace('{files}', names.join(', ')) : said;
     });
     area.addEventListener('keydown', e => {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) form.requestSubmit();
@@ -254,7 +336,7 @@
         if (ok) {
           area.value = '';
           if (input) input.value = '';
-          hint.textContent = T.hint;
+          hint.textContent = said;
           area.focus();
         }
       });
