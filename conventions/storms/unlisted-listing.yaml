@@ -31,8 +31,9 @@ hotSpots:
   decision: >-
     Every state but archived (ListingIsArchived, as every other change). It changes the search only while the listing is
     published; a draft set to unlisted is published straight out of the search, and suspending then publishing again keeps
-    the visibility. A suspension by moderation is not lifted by it, and a verification is not withdrawn by it. Setting the
-    value it already has records nothing.
+    the visibility. A suspension by moderation is not lifted by it, and a verification is not withdrawn by it. Until its
+    host chooses, a listing is listed; choosing listed is a choice, recorded once, and the value already chosen records
+    nothing.
 - question: Who may set it, and with what refusals?
   decision: >-
     The listing's host, or a member of its organisation who may change it, as for its booking mode. A value other than
@@ -44,7 +45,7 @@ hotSpots:
 - question: What do the host and the assistants see?
   decision: >-
     The host's reads of a listing answer its visibility; a traveller's never do. The listing checklist has an optional
-    step, visibility, defaulted to listed, and its preview says whether the listing will be listed; publishing's approval
+    step, visibility, defaulted to listed until the host chooses, and its preview says whether the listing will be listed; publishing's approval
     binds the visibility, so that the host approves knowing whether the listing will show in the search.
 contexts:
 - id: Listings

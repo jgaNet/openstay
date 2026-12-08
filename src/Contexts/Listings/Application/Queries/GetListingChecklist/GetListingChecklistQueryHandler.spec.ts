@@ -44,6 +44,7 @@ const draft: ListingView = {
   timeZoneFrom: 'country',
   arrivalInstructions: null,
   visibility: 'listed',
+  visibilitySet: false,
   location: null,
   bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
   arrivalDays: { checkInDays: [], checkOutDays: [] },
@@ -93,7 +94,7 @@ describe('the checklist of a listing (get_listing_checklist)', () => {
     expect(all.next?.step).toBe('review');
   });
 
-  it('asks whether the listing shows in the search, listed by default, and counts an unlisted one as answered', () => {
+  it('asks whether the listing shows in the search, listed by default, and counts the host’s choice, even of the default, as answered', () => {
     const almost = checklistOf(draft, facts, 'en', textsFor('en').texts, SITE, [
       'location',
       'layout',
@@ -119,9 +120,12 @@ describe('the checklist of a listing (get_listing_checklist)', () => {
       tool: 'set_listing_visibility',
       current: { visibility: 'listed' },
     });
-    expect(stateOf(checklistOf({ ...draft, visibility: 'unlisted' }, facts, 'en', texts, SITE), 'visibility')).toBe(
-      'done',
-    );
+    expect(
+      stateOf(
+        checklistOf({ ...draft, visibility: 'listed', visibilitySet: true }, facts, 'en', texts, SITE),
+        'visibility',
+      ),
+    ).toBe('done');
   });
 
   it('names what blocks the publication and who resolves it: the registration by the assistant, the terms and moderation on the site', () => {

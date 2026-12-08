@@ -73,7 +73,7 @@ type Row = {
   verification_refusal_reason: string | null;
   verification_refused_at: string | null;
   unlisted: number;
-  visibility: string;
+  visibility: string | null;
 };
 
 type TranslationRow = { listing_id: string; language: string; title: string; description: string };
@@ -264,7 +264,7 @@ export class PostgresListingQueries implements IListingQueries {
     if (place.area) params.push(place.area.south, place.area.north, place.area.west, place.area.east);
     const rows = await this.database.all<Row>(
       `SELECT * FROM listings
-        WHERE status = 'published' AND unlisted = 0 AND visibility = 'listed' AND capacity >= ? ${currencyClause} ${priceClause} ${petsClause} ${areaClause}
+        WHERE status = 'published' AND unlisted = 0 AND visibility IS DISTINCT FROM 'unlisted' AND capacity >= ? ${currencyClause} ${priceClause} ${petsClause} ${areaClause}
         ORDER BY currency COLLATE "C" ASC, nightly_price ASC, first_published_at COLLATE "C" ASC NULLS FIRST, id COLLATE "C" ASC`,
       ...params,
     );
@@ -334,7 +334,8 @@ function toView(
     timeZoneFrom: row.time_zone === null ? 'country' : row.time_zone_by === 'location' ? 'location' : 'host',
     // Private: to the host side's own reads only (feature arrival-held-payout).
     arrivalInstructions: reader === 'host' ? row.arrival_instructions : null,
-    visibility: reader === 'host' ? row.visibility : null,
+    visibility: reader === 'host' ? (row.visibility ?? 'listed') : null,
+    visibilitySet: reader === 'host' && row.visibility !== null,
     location: locationOf(row, reader),
     bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
     arrivalDays: {

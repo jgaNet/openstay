@@ -39,6 +39,7 @@ const listing: ListingView = {
   timeZoneFrom: 'country',
   arrivalInstructions: null,
   visibility: 'listed',
+  visibilitySet: false,
   location: null,
   bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
   arrivalDays: { checkInDays: [], checkOutDays: [] },

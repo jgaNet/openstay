@@ -339,6 +339,7 @@ const ListingProperties = {
     enum: ['listed', 'unlisted', null],
     description: 'Whether the search shows it, listed or unlisted: to the host side only, null to anyone else',
   },
+  visibilitySet: { type: 'boolean', description: 'Whether its host chose the visibility: to the host side only' },
   location: LocationSchema,
   discounts: DiscountsSchema,
   extraGuests: ExtraGuestsSchema,

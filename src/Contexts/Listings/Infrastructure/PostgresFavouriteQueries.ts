@@ -19,7 +19,7 @@ export class PostgresFavouriteQueries implements IFavouriteQueries {
       `SELECT l.id, l.title, l.city, l.nightly_price, l.currency, l.status
          FROM favourite_listings f
          JOIN listings l ON l.id = f.listing_id
-        WHERE f.traveller_id = ? AND l.visibility = 'listed'
+        WHERE f.traveller_id = ? AND l.visibility IS DISTINCT FROM 'unlisted'
         ORDER BY f.seq DESC`,
       travellerId,
     );

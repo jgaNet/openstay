@@ -28,8 +28,18 @@ describe('A listing’s visibility in the search (the unlisted-listing storm)', 
     expect(SearchVisibility.create(undefined).error).toBeInstanceOf(UnknownVisibility);
   });
 
-  it('is listed until its host says otherwise', () => {
-    expect(Listing.create({ hostId: host, description }).toSnapshot().visibility).toBe('listed');
+  it('is listed until its host chooses, and choosing the listed one is a choice, recorded once', () => {
+    const listing = Listing.create({ hostId: host, description });
+    listing.pullDomainEvents();
+    expect(listing.toSnapshot().visibility).toBeNull();
+    expect([listing.visibility.name, listing.visibilityChosen]).toEqual(['listed', false]);
+
+    expect(listing.setVisibility(asHost, SearchVisibility.listed()).isSuccess()).toBe(true);
+    expect(listing.setVisibility(asHost, SearchVisibility.listed()).isSuccess()).toBe(true);
+    expect([listing.toSnapshot().visibility, listing.visibilityChosen]).toEqual(['listed', true]);
+    expect(listing.pullDomainEvents()).toEqual([
+      ListingVisibilitySetEvent.set({ listingId: listing._id.value, visibility: 'listed' }),
+    ]);
   });
 
   it('is set by the host, recorded once, and the value it already has records nothing', () => {
@@ -75,5 +85,6 @@ describe('A listing’s visibility in the search (the unlisted-listing storm)', 
     expect(again.visibility.name).toBe('unlisted');
     expect(again.pullDomainEvents()).toEqual([]);
     expect(() => Listing.fromSnapshot({ ...listing.toSnapshot(), visibility: 'hidden' })).toThrow();
+    expect(Listing.fromSnapshot({ ...listing.toSnapshot(), visibility: null }).visibilityChosen).toBe(false);
   });
 });

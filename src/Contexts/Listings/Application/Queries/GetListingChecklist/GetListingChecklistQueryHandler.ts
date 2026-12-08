@@ -350,7 +350,7 @@ export function checklistOf(
       checkInFrom: listing.houseRules.checkInFrom,
     }),
     // Never required: a listing is listed until its host unlists it (the unlisted-listing storm).
-    step('visibility', listing.visibility === 'unlisted' || published ? 'done' : 'defaulted', {
+    step('visibility', listing.visibilitySet || published ? 'done' : 'defaulted', {
       visibility: listing.visibility,
     }),
     step(

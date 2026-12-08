@@ -109,7 +109,7 @@ export const LISTINGS_SCHEMA = `
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS time_zone_by TEXT;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS arrival_instructions TEXT;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS proposed_settings_json TEXT NOT NULL DEFAULT '[]';
-  ALTER TABLE listings ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'listed';
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS visibility TEXT;
   UPDATE listings SET house_rules_declared = CASE WHEN status = 'draft' THEN 0 ELSE 1 END WHERE house_rules_declared IS NULL;
   UPDATE listings SET suspended_by = 'host' WHERE status = 'suspended' AND suspended_by IS NULL;
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, seq);
@@ -198,7 +198,7 @@ type Row = {
   verification_refusal_reason: string | null;
   verification_refused_at: string | null;
   unlisted: number;
-  visibility: string;
+  visibility: string | null;
   version: number;
 };
 
