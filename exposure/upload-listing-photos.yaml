@@ -1,0 +1,25 @@
+operation: ImportListingPhotos
+context: Listings
+mcp:
+  name: upload_listing_photos
+  description: >-
+    Adds photos the host sent or chose in ChatGPT to one of their OpenStay listings, up to twenty at once, in the order given; the
+    first photo of a listing is its cover. Pass each file as ChatGPT gives it (file_id and download_url; mime_type and file_name
+    are optional and never trusted). OpenStay reads each file itself, from its bytes: a JPEG, a PNG or a WebP of 10 MB at most,
+    12,000 pixels a side at most, that decodes as an image; it turns it upright and removes its metadata (GPS included). Each file
+    is answered on its own, in results: uploaded, alreadyImported (the same file or the same image is already on the listing:
+    calling again after a timeout adds nothing) or rejected with the rule's name in error.code and what the host can do in
+    error.action (retry, send_again, choose_another_file, use_upload_page, remove_photos); the other files are still added. The
+    answer also gives a summary (remainingSlots among it), the listing's photos in order and its status, which this tool never
+    changes: it does not publish. The host, or a manager of its organisation, may; anyone else, an archived listing or no file is
+    refused whole. In a client that does not pass files, use open_photo_upload_link instead.
+  file_params: [photos]
+  open_world: true
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: true

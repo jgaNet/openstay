@@ -1,4 +1,6 @@
 import { ExecutionContext, QueryHandler } from '@Architecture/Application';
+import { LISTING_PHOTO_TYPES, ListingPhotoFile } from '@Contexts/Listings/Domain/Listing/ListingPhotoFile';
+import { MAX_LISTING_PHOTOS } from '@Contexts/Listings/Domain/Listing/ListingPhoto';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { Clock, dayOf } from '@SharedKernel/Application/Clock';
@@ -86,6 +88,17 @@ export interface ChecklistQuestionView {
   suggested?: { value: unknown; reason: string };
   /** The page the answer is given on, for a step the assistant cannot record (the photos). */
   url?: string;
+  /**
+   * For the photos (feature import-listing-photos): the tool that imports the files the host sends, in a client that passes files;
+   * the types and the size it takes; how many more the listing takes; and the way left to a client that does not pass files, the
+   * upload link's tool and the host's page.
+   */
+  tool?: string;
+  acceptedMimeTypes?: string[];
+  maxFileSizeBytes?: number;
+  remainingSlots?: number;
+  fallbackTool?: string;
+  fallbackUrl?: string;
 }
 
 /** The journey of a listing towards its publication, as the assistant reads it: what is done, what is missing, what to ask next. */
@@ -254,7 +267,7 @@ const TOOLS: Record<ChecklistStepKey, string> = {
   pricing: 'describe_listing',
   rules: 'declare_house_rules',
   texts: 'describe_listing',
-  photos: 'open_photo_upload_link',
+  photos: 'upload_listing_photos',
   registration: 'set_registration_number',
   arrival: 'set_arrival_instructions',
   visibility: 'set_listing_visibility',
@@ -447,7 +460,18 @@ function questionOf(
     case 'texts':
       return { step: key, question, kind: 'confirm' };
     case 'photos':
-      return { step: key, question, kind: 'upload', url: links.photos };
+      return {
+        step: key,
+        question,
+        kind: 'upload',
+        url: links.photos,
+        tool: TOOLS.photos,
+        acceptedMimeTypes: [...LISTING_PHOTO_TYPES],
+        maxFileSizeBytes: ListingPhotoFile.MAX_BYTES,
+        remainingSlots: Math.max(0, MAX_LISTING_PHOTOS - listing.photos.length),
+        fallbackTool: 'open_photo_upload_link',
+        fallbackUrl: links.photos,
+      };
     case 'registration':
       return { step: key, question, kind: 'text' };
     case 'arrival':

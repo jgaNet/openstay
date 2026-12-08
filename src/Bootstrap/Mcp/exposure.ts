@@ -37,6 +37,11 @@ export interface Exposure {
      * temporary download address (`openai/fileParams`). None by default.
      */
     file_params: string[];
+    /**
+     * True of a tool that reaches an outside system the caller names (feature import-listing-photos: the files it is given are read
+     * from their provider's addresses), published as `openWorldHint`. False by default.
+     */
+    open_world: boolean;
   };
   /**
    * `scopes_of`, when set, names the argument that names the operation this one serves (ADR 116): the token is then held to the
@@ -92,6 +97,8 @@ export function parseExposure(text: string, source: string): Exposure {
     (!Array.isArray(mcp.file_params) || mcp.file_params.some(name => typeof name !== 'string' || !name))
   )
     throw new Error(`${source}: "mcp.file_params" is a list of argument names`);
+  if (mcp.open_world !== undefined && typeof mcp.open_world !== 'boolean')
+    throw new Error(`${source}: "mcp.open_world" is true or false`);
   if (!isObject(security) || (security.caller !== 'anyone' && security.caller !== 'signed-in'))
     throw new Error(`${source}: "security.caller" is anyone or signed-in`);
   if (!Array.isArray(security.scopes) || security.scopes.some(scope => typeof scope !== 'string'))
@@ -111,6 +118,7 @@ export function parseExposure(text: string, source: string): Exposure {
       approval: mcp.approval,
       profile: mcp.profile === true,
       file_params: Array.isArray(mcp.file_params) ? [...(mcp.file_params as string[])] : [],
+      open_world: mcp.open_world === true,
     },
     security: {
       caller: security.caller,

@@ -77,7 +77,8 @@ const FR: ChecklistTexts = {
     pricing: 'Quel prix par nuit et quels frais de ménage ?',
     rules: 'Annulation, animaux, horaires, mode de réservation, durée minimale : on garde les valeurs par défaut ?',
     texts: 'Ce titre et cette description vous conviennent-ils ?',
-    photos: 'Ajoutez vos photos depuis votre appareil par ce lien, plusieurs à la fois si vous voulez.',
+    photos:
+      'Ajoutez les photos de votre logement : envoyez-les ici, plusieurs à la fois si vous voulez, ou depuis votre appareil par le lien.',
     registration: "Quel est votre numéro d'enregistrement ?",
     arrival:
       'Que doit savoir le voyageur pour entrer (clés, boîte à code, digicode, qui appeler) ? Il le recevra la veille de son arrivée, et pas avant.',
@@ -162,7 +163,8 @@ const EN: ChecklistTexts = {
     pricing: 'What nightly price and what cleaning fee?',
     rules: 'Cancellation, pets, times, booking mode, minimum stay: keep the defaults?',
     texts: 'Are this title and this description right?',
-    photos: 'Add your photos from your device through this link, several at once if you like.',
+    photos:
+      'Add the photos of your home: send them here, several at once if you like, or from your device through the link.',
     registration: 'What is your registration number?',
     arrival:
       'What does the traveller need to get in (keys, key box, door code, whom to call)? They get it the day before they arrive, and not before.',

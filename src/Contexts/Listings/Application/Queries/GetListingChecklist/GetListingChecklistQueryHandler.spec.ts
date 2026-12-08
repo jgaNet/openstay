@@ -75,6 +75,19 @@ describe('the checklist of a listing (get_listing_checklist)', () => {
       'texts',
     ]);
     expect(later.next?.step).toBe('photos');
+    // The photos are imported first, from the files the host sends, where the client passes files; the upload link and the host's
+    // page are the way left to a client that does not (feature import-listing-photos).
+    expect(later.next).toMatchObject({
+      kind: 'upload',
+      tool: 'upload_listing_photos',
+      acceptedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+      maxFileSizeBytes: 10_485_760,
+      remainingSlots: 20,
+      fallbackTool: 'open_photo_upload_link',
+      fallbackUrl: later.links.photos,
+      url: later.links.photos,
+    });
+    expect(later.steps.find(step => step.key === 'photos')?.tool).toBe('upload_listing_photos');
     const settingsNext = checklistOf(draft, facts, 'fr', texts, SITE, ['location', 'layout', 'amenities']);
     expect(settingsNext.next).toMatchObject({ step: 'settings', kind: 'multi_choice' });
     expect(settingsNext.next?.options).toContainEqual({ value: 'countryside', label: 'Campagne' });

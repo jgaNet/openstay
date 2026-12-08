@@ -130,6 +130,9 @@ import { ClosePhotoUploadLinkCommandHandler } from '@Contexts/Listings/Applicati
 import { AddListingPhotoByLinkCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoByLink/AddListingPhotoByLinkCommandEvent';
 import { AddListingPhotoByLinkCommandHandler } from '@Contexts/Listings/Application/Commands/AddListingPhotoByLink/AddListingPhotoByLinkCommandHandler';
 import { GetPhotoUploadLinkQueryHandler } from '@Contexts/Listings/Application/Queries/GetPhotoUploadLink/GetPhotoUploadLinkQueryHandler';
+import { ImportListingPhotosCommandEvent } from '@Contexts/Listings/Application/Commands/ImportListingPhotos/ImportListingPhotosCommandEvent';
+import { ImportListingPhotosCommandHandler } from '@Contexts/Listings/Application/Commands/ImportListingPhotos/ImportListingPhotosCommandHandler';
+import { SharpPhotoNormaliser } from '@Contexts/Listings/Infrastructure/SharpPhotoNormaliser';
 import { RandomPhotoUploadSecrets } from '@Contexts/Listings/Infrastructure/RandomPhotoUploadSecrets';
 import { AddListingPhotoFromUrlCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandEvent';
 import { AddListingPhotoFromUrlCommandHandler } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandHandler';
@@ -344,6 +347,20 @@ export function listingsWiring(
         event: AddListingPhotoFromUrlCommandEvent,
         handlers: [
           new AddListingPhotoFromUrlCommandHandler(listings, collaborators, photoFiles, photoFetcher, clock, site),
+        ],
+      },
+      {
+        event: ImportListingPhotosCommandEvent,
+        handlers: [
+          new ImportListingPhotosCommandHandler(
+            listings,
+            collaborators,
+            photoFiles,
+            photoFetcher,
+            new SharpPhotoNormaliser(),
+            clock,
+            site,
+          ),
         ],
       },
       {

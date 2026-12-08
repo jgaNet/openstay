@@ -52,6 +52,10 @@ import { ClosePhotoUploadLinkCommandEvent } from '@Contexts/Listings/Application
 import { AddListingPhotoByLinkCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoByLink/AddListingPhotoByLinkCommandEvent';
 import { GetPhotoUploadLinkQueryHandler } from '@Contexts/Listings/Application/Queries/GetPhotoUploadLink/GetPhotoUploadLinkQueryHandler';
 import { AddListingPhotoFromUrlCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandEvent';
+import {
+  ImportListingPhotosCommandEvent,
+  PhotoImportFile,
+} from '@Contexts/Listings/Application/Commands/ImportListingPhotos/ImportListingPhotosCommandEvent';
 import { ReorderListingPhotosCommandEvent } from '@Contexts/Listings/Application/Commands/ReorderListingPhotos/ReorderListingPhotosCommandEvent';
 import { RemoveListingPhotoCommandEvent } from '@Contexts/Listings/Application/Commands/RemoveListingPhoto/RemoveListingPhotoCommandEvent';
 
@@ -422,6 +426,19 @@ export class FastifyListingController {
   /** Accepted at once: whether the address may be fetched, and what it holds, are decided when the operation runs; its result is the photo as it is kept. */
   async addPhotoFromUrl(req: FastifyRequest<{ Params: { id: string }; Body: { url: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(AddListingPhotoFromUrlCommandEvent.set({ listingId: req.params.id, url: req.body.url }));
+  }
+
+  /**
+   * Accepted at once (feature import-listing-photos): how many files, and whether each is a photo, is decided when the operation runs;
+   * its result answers each file on its own.
+   */
+  async importPhotos(
+    req: FastifyRequest<{ Params: { id: string }; Body: { photos: PhotoImportFile[] } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      ImportListingPhotosCommandEvent.set({ listingId: req.params.id, photos: req.body.photos }),
+    );
   }
 
   /** Accepted at once: whether the order is the listing's photos, each once, is decided when the operation runs; its result is the photos in their new order. */
