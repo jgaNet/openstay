@@ -1244,3 +1244,141 @@ for (const theme of ['light', 'dark']) {
     await context.close();
   });
 }
+
+// ---- The photo manager (manage_listing_photos): actions run through the host, the photos as each answer gives them. ----
+const managed = urls => {
+  const { id, title, status, photos } = listing(urls);
+  return { id, title, status, photos };
+};
+// A function: the photos' origin is known once the servers listen.
+const three = () => [`${photoOrigin}/p1.png`, `${photoOrigin}/p2.png`, `${photoOrigin}/p3.png`];
+const reordered = (data, order) => ({ photos: order.map(i => data.photos[i]) });
+
+test('the manager moves a photo through the host and shows the order the listing answered', async () => {
+  const data = managed(three());
+  const { page, frame, view, context } = await open({
+    view: 'photo-manager',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(data),
+    tools: { reorder_listing_photos: answered(reordered(data, [1, 0, 2])) },
+  });
+  await frame.locator('li.photo').nth(2).waitFor();
+  assert.equal(await frame.locator('#count').textContent(), '3 photos, dans l’ordre où les voyageurs les voient');
+  assert.equal(await frame.locator('li.photo').first().locator('[data-action="before"]').isDisabled(), true);
+  assert.equal(await frame.locator('li.photo').last().locator('[data-action="after"]').isDisabled(), true);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'photos-manager-desktop-light');
+  await frame.getByRole('button', { name: 'Déplacer la photo 1 après la suivante' }).click();
+  await frame.locator('#status', { hasText: 'Photo 1 placée en position 2.' }).waitFor();
+  const call = (await page.evaluate(() => window.__log)).find(message => message.method === 'tools/call');
+  assert.deepEqual(call.params, {
+    name: 'reorder_listing_photos',
+    arguments: { listingId: 'listing-1', photoIds: ['photo-2', 'photo-1', 'photo-3'] },
+  });
+  assert.deepEqual(await frame.locator('li.photo').evaluateAll(items => items.map(item => item.dataset.photo)), [
+    'photo-2',
+    'photo-1',
+    'photo-3',
+  ]);
+  assert.equal(await frame.locator('li.photo').first().locator('.cover').textContent(), 'Couverture');
+  await context.close();
+});
+
+test('the manager makes a photo the cover, and removes one only after a second tap', async () => {
+  const data = managed(three());
+  const { page, frame, context } = await open({
+    view: 'photo-manager',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(data),
+    tools: {
+      reorder_listing_photos: answered(reordered(data, [2, 0, 1])),
+      remove_listing_photo: answered(reordered(data, [2, 1])),
+    },
+  });
+  await frame.getByRole('button', { name: 'Make photo 3 the cover' }).click();
+  await frame.locator('#status', { hasText: 'Photo made the cover.' }).waitFor();
+  const calls = () =>
+    page.evaluate(() => window.__log.filter(message => message.method === 'tools/call').map(message => message.params));
+  assert.deepEqual((await calls())[0].arguments.photoIds, ['photo-3', 'photo-1', 'photo-2']);
+
+  await frame.getByRole('button', { name: 'Remove photo 2' }).click();
+  assert.match(await frame.locator('.confirm').textContent(), /Remove photo 2\? Travellers will no longer see it/);
+  assert.equal((await calls()).length, 1, 'nothing is removed on the first tap');
+  await frame.getByRole('button', { name: 'Keep' }).click();
+  assert.equal(await frame.locator('.confirm').count(), 0);
+  await frame.getByRole('button', { name: 'Remove photo 2' }).click();
+  await frame.getByRole('button', { name: 'Remove the photo' }).click();
+  await frame.locator('#status', { hasText: 'Photo removed.' }).waitFor();
+  assert.deepEqual((await calls())[1], {
+    name: 'remove_listing_photo',
+    arguments: { listingId: 'listing-1', photoId: 'photo-1' },
+  });
+  assert.equal(await frame.locator('li.photo').count(), 2);
+  await context.close();
+});
+
+test('the manager shows a refusal by its rule’s name and keeps the photos it had; adding is asked in the conversation', async () => {
+  const data = managed(three());
+  const refusal = {
+    isError: true,
+    content: [
+      { type: 'text', text: JSON.stringify({ error: 'InvalidPhotoOrder', message: 'Not the photos', status: 422 }) },
+    ],
+  };
+  const { page, frame, context } = await open({
+    view: 'photo-manager',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(data),
+    tools: { reorder_listing_photos: refusal },
+  });
+  await frame.getByRole('button', { name: 'Move photo 2 before the previous one' }).click();
+  await frame.getByRole('alert').waitFor();
+  assert.match(
+    await frame.getByRole('alert').textContent(),
+    /InvalidPhotoOrder.*Refresh to see the photos as they are/,
+  );
+  assert.deepEqual(await frame.locator('li.photo').evaluateAll(items => items.map(item => item.dataset.photo)), [
+    'photo-1',
+    'photo-2',
+    'photo-3',
+  ]);
+  await frame.getByRole('button', { name: 'Add photos' }).click();
+  await frame.locator('#status', { hasText: 'Request sent' }).waitFor();
+  const asked = (await page.evaluate(() => window.__log)).find(message => message.method === 'ui/message');
+  assert.equal(asked.params.content.text, 'I want to add photos to my listing “Maison face à la mer” (listing-1).');
+  await context.close();
+});
+
+test('the manager marks a photo it cannot load and still lets the host remove it', async () => {
+  const data = managed([`${photoOrigin}/p1.png`, `${photoOrigin}/expired.png`]);
+  const { frame, context } = await open({
+    view: 'photo-manager',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(data),
+  });
+  await frame.locator('[data-missing="photo-2"]').waitFor();
+  assert.equal(await frame.locator('[data-photo="photo-2"] [data-action="remove"]').isEnabled(), true);
+  await context.close();
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`the manager on a phone, ${theme}: fits the width, and passes axe`, async () => {
+    const { page, frame, view, context } = await open(
+      { view: 'photo-manager', context: { theme, locale: 'fr-FR' }, result: answered(managed(three())) },
+      { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+    );
+    await frame.locator('li.photo').nth(2).waitFor();
+    await frame
+      .locator('li.photo')
+      .nth(1)
+      .getByRole('button', { name: /Retirer la photo 2/ })
+      .click();
+    const overflow = await view.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+    assert.deepEqual(await axe(view), []);
+    await shot(page, `photos-manager-phone-${theme}`);
+    await context.close();
+  });
+}

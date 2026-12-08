@@ -1,0 +1,237 @@
+<!doctype html>
+<!--
+  OpenStay's photo manager, an MCP Apps view (ADR 135), the first that acts: the photos manage_listing_photos answers for a listing of
+  the host's, in their order, each with what can be done to it — moved before or after another, made the cover, removed (asked twice).
+  Each action is a tool of the server run through the host on the person's gesture (reorder_listing_photos, remove_listing_photo):
+  the same caller, scopes and rules as the model's call, none that runs on an approval (ADR 100). The listing decides: an order it
+  refuses, a photo it no longer has, an account that is not its host are refused by name, and the view shows the refusal. The view
+  keeps the photos the last answer gave and nothing else. Adding photos is the person's request in the conversation (ui/message),
+  where the client takes files or the model opens an upload link. It never sees a token and fetches nothing itself.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>OpenStay</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      main { max-width: 960px; }
+      .grid { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+      .photo { border: 1px solid var(--os-border); border-radius: var(--os-radius); overflow: hidden; }
+      .frame { position: relative; aspect-ratio: 4 / 3; background: var(--os-bg-2); }
+      .frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .frame .missing { height: 100%; display: grid; place-items: center; padding: 8px; font-size: 0.85rem; }
+      .position { position: absolute; top: 6px; left: 6px; min-width: 24px; text-align: center; background: color-mix(in srgb, var(--os-bg) 88%, transparent); border-radius: 999px; padding: 1px 8px; font-size: 0.8rem; font-weight: 700; }
+      .cover { position: absolute; top: 6px; right: 6px; background: var(--os-accent); color: var(--os-bg); border-radius: 999px; padding: 1px 8px; font-size: 0.75rem; font-weight: 700; }
+      .actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; }
+      .actions button { font-size: 0.85rem; padding: 4px 10px; }
+      .confirm { padding: 8px; background: var(--os-warn-bg); color: var(--os-warn-text); }
+      .confirm p { margin: 0 0 6px; }
+      button.danger { border-color: currentColor; }
+      button[disabled] { opacity: 0.5; cursor: not-allowed; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 260px"></div>
+      <p class="muted">Chargement des photos…</p>
+    </main>
+    <script data-include="shared/view.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const TEXTS = {
+          fr: {
+            loading: 'Chargement des photos…',
+            refreshing: 'Actualisation…',
+            refresh: 'Actualiser',
+            refreshed: 'Photos actualisées.',
+            fullscreen: 'Plein écran',
+            exitFullscreen: 'Quitter le plein écran',
+            refused: 'OpenStay a refusé',
+            failed: 'L’opération n’a pas abouti.',
+            cancelled: 'La lecture a été annulée.',
+            colon: ' : ',
+            title: 'Gérer les photos',
+            count: n => (n > 1 ? `${n} photos, dans l’ordre où les voyageurs les voient` : n === 1 ? '1 photo' : 'Aucune photo'),
+            none: 'Cette annonce n’a pas encore de photo.',
+            photo: (i, n) => `Photo ${i} sur ${n}`,
+            coverBadge: 'Couverture',
+            photoMissing: 'Photo indisponible',
+            before: 'Avant',
+            after: 'Après',
+            makeCover: 'Couverture',
+            remove: 'Retirer',
+            beforeLabel: i => `Déplacer la photo ${i} avant la précédente`,
+            afterLabel: i => `Déplacer la photo ${i} après la suivante`,
+            coverLabel: i => `Mettre la photo ${i} en couverture`,
+            removeLabel: i => `Retirer la photo ${i}`,
+            confirm: i => `Retirer la photo ${i} ? Les voyageurs ne la verront plus.`,
+            confirmRemove: 'Retirer la photo',
+            keep: 'Garder',
+            moved: (i, to) => `Photo ${i} placée en position ${to}.`,
+            covered: 'Photo mise en couverture.',
+            removed: 'Photo retirée.',
+            working: 'Enregistrement…',
+            add: 'Ajouter des photos',
+            ask: (title, id) => `Je veux ajouter des photos à mon annonce « ${title} » (${id}).`,
+            asked: 'Demande envoyée dans la conversation.',
+            notAsked: 'L’hôte de la conversation n’a pas transmis la demande.',
+            stale: 'Actualisez pour voir les photos telles qu’elles sont.',
+            status: { draft: 'Brouillon', published: 'Publiée', suspended: 'Suspendue', archived: 'Archivée' },
+          },
+          en: {
+            loading: 'Loading the photos…',
+            refreshing: 'Refreshing…',
+            refresh: 'Refresh',
+            refreshed: 'Photos refreshed.',
+            fullscreen: 'Full screen',
+            exitFullscreen: 'Exit full screen',
+            refused: 'OpenStay refused',
+            failed: 'The operation did not complete.',
+            cancelled: 'The read was cancelled.',
+            colon: ': ',
+            title: 'Manage photos',
+            count: n => (n > 1 ? `${n} photos, in the order travellers see them` : n === 1 ? '1 photo' : 'No photo'),
+            none: 'This listing has no photo yet.',
+            photo: (i, n) => `Photo ${i} of ${n}`,
+            coverBadge: 'Cover',
+            photoMissing: 'Photo unavailable',
+            before: 'Before',
+            after: 'After',
+            makeCover: 'Cover',
+            remove: 'Remove',
+            beforeLabel: i => `Move photo ${i} before the previous one`,
+            afterLabel: i => `Move photo ${i} after the next one`,
+            coverLabel: i => `Make photo ${i} the cover`,
+            removeLabel: i => `Remove photo ${i}`,
+            confirm: i => `Remove photo ${i}? Travellers will no longer see it.`,
+            confirmRemove: 'Remove the photo',
+            keep: 'Keep',
+            moved: (i, to) => `Photo ${i} moved to position ${to}.`,
+            covered: 'Photo made the cover.',
+            removed: 'Photo removed.',
+            working: 'Saving…',
+            add: 'Add photos',
+            ask: (title, id) => `I want to add photos to my listing “${title}” (${id}).`,
+            asked: 'Request sent in the conversation.',
+            notAsked: 'The conversation’s host did not pass the request on.',
+            stale: 'Refresh to see the photos as they are.',
+            status: { draft: 'Draft', published: 'Published', suspended: 'Suspended', archived: 'Archived' },
+          },
+        };
+
+        let photos = []; // as the last answer gave them, the read's or an action's
+        let busy = false;
+        let confirming = null; // the id of the photo whose removal waits for the second tap
+        let refusal = null;
+
+        function render(listing, kit, { refreshed }) {
+          const { el, fill, toolbar, status, message, command, t } = kit;
+          photos = Array.isArray(listing.photos) ? listing.photos : [];
+          confirming = null;
+          refusal = null;
+
+          // An action, run through the host: what it answers replaces the photos; a refusal is shown by its rule's name.
+          async function act(name, args, said, focus) {
+            if (busy) return;
+            busy = true;
+            refusal = null;
+            draw();
+            status(t.working);
+            const outcome = await command(name, { listingId: listing.id, ...args });
+            busy = false;
+            confirming = null;
+            if (outcome.refusal) {
+              refusal = outcome.refusal;
+              draw();
+              status(`${t.refused}${t.colon}${refusal.error}`);
+              return;
+            }
+            if (Array.isArray(outcome.data.photos)) photos = outcome.data.photos;
+            draw();
+            status(said);
+            if (focus) document.querySelector(focus)?.focus();
+          }
+          const order = (from, to) => {
+            const ids = photos.map(photo => photo.id);
+            const [moved] = ids.splice(from, 1);
+            ids.splice(to, 0, moved);
+            return ids;
+          };
+
+          function tile(photo, index) {
+            const n = index + 1;
+            const frame = el('div', { class: 'frame' });
+            const img = el('img', {
+              src: photo.url,
+              alt: `${t.photo(n, photos.length)}${index === 0 ? ` (${t.coverBadge})` : ''} – ${listing.title}`,
+              loading: index < 4 ? 'eager' : 'lazy',
+              decoding: 'async',
+              referrerpolicy: 'no-referrer',
+            });
+            img.addEventListener('error', () =>
+              img.replaceWith(el('div', { class: 'missing', role: 'img', 'aria-label': `${t.photoMissing} (${n})`, 'data-missing': photo.id, text: t.photoMissing })),
+            );
+            fill(frame, img, el('span', { class: 'position', text: String(n) }), index === 0 ? el('span', { class: 'cover', text: t.coverBadge }) : null);
+            const id = CSS.escape(photo.id);
+            return el(
+              'li',
+              { class: 'photo', 'data-photo': photo.id },
+              frame,
+              confirming === photo.id
+                ? el('div', { class: 'confirm', role: 'group', 'aria-label': t.removeLabel(n) },
+                    el('p', { text: t.confirm(n) }),
+                    el('div', { class: 'row' },
+                      el('button', { type: 'button', class: 'danger', 'data-action': 'confirm-remove', disabled: busy,
+                        onclick: () => act('remove_listing_photo', { photoId: photo.id }, t.removed), text: t.confirmRemove }),
+                      el('button', { type: 'button', 'data-action': 'keep', disabled: busy,
+                        onclick: () => { confirming = null; draw(); document.querySelector(`[data-photo="${id}"] [data-action="remove"]`)?.focus(); }, text: t.keep })))
+                : el('div', { class: 'actions' },
+                    el('button', { type: 'button', 'data-action': 'before', 'aria-label': t.beforeLabel(n), disabled: busy || index === 0,
+                      onclick: () => act('reorder_listing_photos', { photoIds: order(index, index - 1) }, t.moved(n, n - 1), `[data-photo="${id}"] [data-action="before"]`), text: `‹ ${t.before}` }),
+                    el('button', { type: 'button', 'data-action': 'after', 'aria-label': t.afterLabel(n), disabled: busy || index === photos.length - 1,
+                      onclick: () => act('reorder_listing_photos', { photoIds: order(index, index + 1) }, t.moved(n, n + 1), `[data-photo="${id}"] [data-action="after"]`), text: `${t.after} ›` }),
+                    index > 0
+                      ? el('button', { type: 'button', 'data-action': 'cover', 'aria-label': t.coverLabel(n), disabled: busy,
+                          onclick: () => act('reorder_listing_photos', { photoIds: order(index, 0) }, t.covered), text: t.makeCover })
+                      : null,
+                    el('button', { type: 'button', 'data-action': 'remove', 'aria-label': t.removeLabel(n), disabled: busy,
+                      onclick: () => { confirming = photo.id; draw(); document.querySelector(`[data-photo="${id}"] [data-action="keep"]`)?.focus(); }, text: t.remove })),
+            );
+          }
+
+          function draw() {
+            fill(
+              document.getElementById('app'),
+              el('h1', { text: t.title }),
+              el('div', { class: 'row' },
+                el('strong', { text: listing.title }),
+                listing.status ? el('span', { class: 'badge', 'data-status': listing.status, text: t.status[listing.status] || listing.status }) : null),
+              el('p', { class: 'muted', id: 'count', text: t.count(photos.length) }),
+              refusal ? el('p', { class: 'notice error', role: 'alert', text: `${t.refused}${t.colon}${refusal.error}. ${refusal.message || ''} ${t.stale}` }) : null,
+              photos.length
+                ? el('ol', { class: 'grid', 'aria-label': t.count(photos.length), 'aria-busy': String(busy) }, photos.map(tile))
+                : el('p', { class: 'notice warn', role: 'status', text: t.none }),
+              el('div', { class: 'row', style: 'margin-top: 12px' },
+                el('button', { type: 'button', 'data-action': 'add', disabled: busy,
+                  onclick: async () => status((await message(t.ask(listing.title, listing.id))) ? t.asked : t.notAsked), text: t.add })),
+              toolbar(),
+            );
+          }
+          draw();
+          if (refreshed) status(t.refreshed);
+        }
+
+        openstayView({
+          appName: 'openstay-photo-manager',
+          tool: 'manage_listing_photos',
+          texts: TEXTS,
+          argsOf: (listing, input) => (listing ? { listingId: listing.id } : input.listingId ? { listingId: input.listingId } : null),
+          render,
+        });
+      })();
+    </script>
+  </body>
+</html>

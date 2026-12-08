@@ -68,7 +68,7 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
   the bridge under the policy a host builds: the photos, the missing ones, the gallery, the refresh, a refusal, light and dark,
   phone and desktop, axe.
 - Not done here, and planned in this order, each a slice of its own with its view and its tests: `BookingSummary` over a quote and a booking (done, see below); `BookingCalendar`
-  over the nights (done, see below); `HostDashboard` over the host's listings and bookings (done, see below); `PhotoManager` and `ListingEditor`, the first views
+  over the nights (done, see below); `HostDashboard` over the host's listings and bookings (done, see below); `PhotoManager` (done, see below) and `ListingEditor`, the first views
   that act, through the existing tools and, for what engages the person, the approval page of ADR 100, never around it.
 - `_meta.ui.domain`, which OpenAI asks for when a plugin with views is submitted to its directory, is set at submission, once
   its meaning for the sandbox's origin is confirmed against OpenAI's migration note; it is not needed in developer mode.
@@ -160,4 +160,22 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
   on their approval (ADR 100), as from any channel.
 - Found on the way: an account that is not a host reading what a host reads was answered 400 over MCP and 403 over REST; the
   server now answers a query's `NotAHost` with 403, as every controller does.
+
+## Amendment: the photo manager, the first view that acts (8 December 2026)
+
+- **`manage_listing_photos`**, a fourth exposure of `GetListing` (signed in, `accommodation:read`, L1), renders in the view
+  `photo-manager` (`ui://openstay/photo-manager-v1.html`), which keeps the listing's id, title, status and photos (`pick`): the
+  photos in their order, the first the cover, each with **Avant**, **Après**, **Couverture** and **Retirer**.
+- **A view acts by running a tool of the server through the host, on the person's gesture** (the shared kit's
+  `command(name, args)`): **Avant**, **Après** and **Couverture** run `reorder_listing_photos` with the whole order, **Retirer**
+  runs `remove_listing_photo` after a second tap in the view. The call is the host's, on the person's connection, held to the
+  same caller, scopes and rules as the model's: the listing decides, and refuses by name an order that is not its photos, a
+  photo it no longer has, an account that is not its host. The view shows what each answer gives — the photos in their new
+  order, or the refusal with « Actualisez » — and keeps nothing else.
+- **What a view may run is bounded**: only a tool whose fragment needs no approval (`approval: none`); a tool that engages the
+  person (publishing, booking, paying, accepting) is the person's request in the conversation, approved on OpenStay's page
+  (ADR 100). `apps.spec.ts` holds it: every tool a view's script names is a tool of the server, and none needs an approval.
+- **Adding photos stays the model's**: **Ajouter des photos** sends the request in the conversation, where the client takes
+  the files (`upload_listing_photos`) or the model opens an upload link (`open_photo_upload_link`).
+- `ListingEditor` remains: the texts and the settings of a listing, edited in a view, each through its tool, publishing never.
 

@@ -95,7 +95,7 @@ ChatGPT keeps its own copy of the tools: a tool the server adds or changes is no
 
 ## The listing preview, a view (ADR 135)
 
-`show_listing_preview`, `show_listing_photos`, `show_search_results`, `show_quote`, `show_booking`, `show_availability` and `show_host_dashboard` are rendered by a host that renders MCP Apps views (ChatGPT, and any host that implements the
+`show_listing_preview`, `show_listing_photos`, `show_search_results`, `show_quote`, `show_booking`, `show_availability`, `show_host_dashboard` and `manage_listing_photos` are rendered by a host that renders MCP Apps views (ChatGPT, and any host that implements the
 extension) as a card with the listing's photos in a gallery; a host that renders none reads the same answer as text. The view
 is the resource `ui://openstay/listing-preview-v1.html` (`text/html;profile=mcp-app`), one HTML file in `mcp-apps/`, whose
 frame may load images from the photos' origin only and connect nowhere.
@@ -122,6 +122,9 @@ frame may load images from the photos' origin only and connect nowhere.
 6. Signed in as a host: « Où en sont mes réservations cette semaine ? » shows the dashboard (`show_host_dashboard`): the
    requests waiting, arrivals, departures, payments due, and each listing's occupancy. **Accepter** sends the request, and
    ChatGPT hands the approval page; **Période suivante** reads the next week.
+7. « Je veux réorganiser les photos de mon annonce » shows the photo manager (`manage_listing_photos`): **Après** on the
+   cover moves it, and the order is saved at once (ChatGPT may ask to confirm the tool call); **Retirer** asks a second
+   time before removing; **Ajouter des photos** asks ChatGPT, which takes the files or gives an upload link.
 
 ## Antigravity
 

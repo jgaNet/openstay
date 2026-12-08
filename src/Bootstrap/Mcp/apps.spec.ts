@@ -8,6 +8,7 @@ import {
   viewOutput,
   asViewed,
 } from './apps';
+import { loadExposures } from './exposure';
 
 /**
  * The views of the MCP Apps extension (ADR 135), without a server: the preview's resource and its policy, the origins its frame may
@@ -199,5 +200,28 @@ describe('the MCP Apps views', () => {
     expect(
       asViewed({ items: [{ id: 'b1', status: 'confirmed', contact: { email: 'traveller@example.com' } }] }, dashboard),
     ).toEqual({ items: [{ id: 'b1', status: 'confirmed' }] });
+  });
+
+  it('call, from a view, only tools of the server, and never one that runs on an approval (ADR 100)', () => {
+    const exposures = loadExposures(process.cwd());
+    for (const view of VIEWS) {
+      const html = loadViewHtml(view);
+      const script = html.slice(html.lastIndexOf('<script>'));
+      // Every tool name the view's own script names, in quotes: the ones it renders, reads beside, or runs.
+      const named = new Set([...script.matchAll(/'([a-z]+(?:_[a-z]+)+)'/g)].map(match => match[1]));
+      const called = exposures.filter(each => named.has(each.mcp.name)).map(each => each.mcp.name);
+      if (view.name === 'photo-manager')
+        expect(called).toEqual(expect.arrayContaining(['reorder_listing_photos', 'remove_listing_photo']));
+      if (view.name === 'host-dashboard')
+        expect(called).toEqual(expect.arrayContaining(['get_my_listings', 'get_host_occupancy']));
+      for (const name of called) {
+        const exposure = exposures.find(each => each.mcp.name === name);
+        expect({ view: view.name, name, approval: exposure!.mcp.approval }).toEqual({
+          view: view.name,
+          name,
+          approval: 'none',
+        });
+      }
+    }
   });
 });

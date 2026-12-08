@@ -1,0 +1,20 @@
+operation: GetListing
+context: Listings
+mcp:
+  name: manage_listing_photos
+  description: >-
+    Shows the signed-in host the photos of one of their listings to manage, where the client renders views: in their
+    order, the first the cover, each one moved, made the cover or removed (after a second tap) by the host in the view,
+    which runs reorder_listing_photos and remove_listing_photo itself, as the host's gesture. Answers the listing's id,
+    title, status and photos, as get_accommodation_details does; a client that renders no view reads them as text, and
+    the photo tools are called as usual. Adding photos goes through upload_listing_photos, add_listing_photo or
+    open_photo_upload_link.
+  read_only: true
+  risk: L1
+  approval: none
+  ui: photo-manager
+security:
+  caller: signed-in
+  scopes: [accommodation:read]
+execution:
+  idempotent: true

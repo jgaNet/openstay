@@ -250,6 +250,7 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
         .map(tool => tool.name)
         .sort(),
     ).toEqual([
+      'manage_listing_photos',
       'show_availability',
       'show_booking',
       'show_host_dashboard',
@@ -719,5 +720,89 @@ describe('the host dashboard, an MCP Apps view, over POST /mcp', () => {
     expect(content.mimeType).toBe(UI_MIME_TYPE);
     expect(content._meta.ui.csp).toEqual({ connectDomains: [], resourceDomains: [new URL(app.address).origin] });
     expect(content.text).not.toMatch(/accept_booking_request|decline_booking_request|request_approval/);
+  });
+});
+
+describe('the photo manager, an MCP Apps view that acts, over POST /mcp', () => {
+  const MANAGER = 'ui://openstay/photo-manager-v1.html';
+  type Photos = { id: string; url: string }[];
+
+  it('lists manage_listing_photos with its view, for a signed-in host, answering the photos and what names them', async () => {
+    const tools = ((await rpc('tools/list', {})).result as { tools: Tool[] }).tools;
+    const manager = tools.find(tool => tool.name === 'manage_listing_photos')!;
+    expect(manager._meta).toMatchObject({
+      ui: { resourceUri: MANAGER, visibility: ['model', 'app'] },
+      'openai/outputTemplate': MANAGER,
+      securitySchemes: [{ type: 'oauth2', scopes: ['accommodation:read'] }],
+    });
+    expect(Object.keys(manager.outputSchema!.properties).sort()).toEqual(['id', 'photos', 'status', 'title']);
+    // The tools the view runs stay commands without a view of their own.
+    for (const name of ['reorder_listing_photos', 'remove_listing_photo'])
+      expect(tools.find(tool => tool.name === name)!._meta?.ui).toBeUndefined();
+  });
+
+  it('answers the host’s photos; what the view runs on the host’s gesture reorders and removes them, with the same connection', async () => {
+    const { listingId, chatgpt } = await listingWithPhotos();
+    const managed = await call('manage_listing_photos', { listingId }, chatgpt);
+    expect(managed.isError).toBeFalsy();
+    expect(Object.keys(managed.structuredContent).sort()).toEqual(['id', 'photos', 'status', 'title']);
+    const [first, second] = managed.structuredContent.photos;
+
+    const reordered = (
+      await rpc(
+        'tools/call',
+        { name: 'reorder_listing_photos', arguments: { listingId, photoIds: [second.id, first.id] } },
+        chatgpt,
+      )
+    ).result as { isError?: boolean; structuredContent: { photos: Photos } };
+    expect(reordered.isError).toBeFalsy();
+    expect(reordered.structuredContent.photos.map(photo => photo.id)).toEqual([second.id, first.id]);
+    expect(
+      (await call('manage_listing_photos', { listingId }, chatgpt)).structuredContent.photos.map(photo => photo.id),
+    ).toEqual([second.id, first.id]);
+
+    const removed = (
+      await rpc('tools/call', { name: 'remove_listing_photo', arguments: { listingId, photoId: first.id } }, chatgpt)
+    ).result as { isError?: boolean; structuredContent: { photos: Photos } };
+    expect(removed.isError).toBeFalsy();
+    expect(removed.structuredContent.photos.map(photo => photo.id)).toEqual([second.id]);
+
+    // An order that is not the listing's photos is refused by name, as the view shows it.
+    const stale = (
+      await rpc(
+        'tools/call',
+        { name: 'reorder_listing_photos', arguments: { listingId, photoIds: [first.id, second.id] } },
+        chatgpt,
+      )
+    ).result as { isError?: boolean; content: { text: string }[] };
+    expect(stale.isError).toBe(true);
+    expect(JSON.parse(stale.content[0].text)).toMatchObject({ error: 'InvalidPhotoOrder' });
+  });
+
+  it('is the host’s only: another host’s gesture is refused, and so is a caller not signed in', async () => {
+    const { listingId } = await listingWithPhotos();
+    expect((await call('manage_listing_photos', { listingId })).isError).toBe(true);
+    const other = await host();
+    const managed = await call('manage_listing_photos', { listingId }, other.chatgpt);
+    expect(managed.isError).toBe(true);
+    const photoId = 'any';
+    const refused = (
+      await rpc('tools/call', { name: 'remove_listing_photo', arguments: { listingId, photoId } }, other.chatgpt)
+    ).result as { isError?: boolean };
+    expect(refused.isError).toBe(true);
+  });
+
+  it('serves the manager under the same policy', async () => {
+    const [content] = (
+      (await rpc('resources/read', { uri: MANAGER })).result as {
+        contents: { mimeType: string; text: string; _meta: { ui: { csp: Record<string, string[]> } } }[];
+      }
+    ).contents;
+    expect(content.mimeType).toBe(UI_MIME_TYPE);
+    expect(content._meta.ui.csp).toEqual({ connectDomains: [], resourceDomains: [new URL(app.address).origin] });
+    // The view runs the photo tools and nothing that runs on an approval.
+    expect(content.text).toContain("'reorder_listing_photos'");
+    expect(content.text).toContain("'remove_listing_photo'");
+    expect(content.text).not.toMatch(/publish_listing|request_approval|add_listing_photo|open_photo_upload_link/);
   });
 });

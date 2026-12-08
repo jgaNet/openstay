@@ -153,6 +153,22 @@ globalThis.openstayView = function openstayView({
     }
   }
 
+  /**
+   * Runs a tool of the server that changes something (a photo's place, a photo removed), through the host, on the person's
+   * gesture in the view: held to the same caller, scopes and rules as the model's call, and never one that runs on an approval
+   * (ADR 100). Answers { data } with what the tool answered, or { refusal } with the rule that refused it, by its name.
+   */
+  async function command(name, args) {
+    try {
+      const answer = await request('tools/call', { name, arguments: args });
+      if (answer && answer.isError)
+        return { refusal: parsed(textOf(answer)) || { error: 'Failed', message: t.failed } };
+      return { data: (answer && (answer.structuredContent || parsed(textOf(answer)))) || {} };
+    } catch (error) {
+      return { refusal: { error: 'Failed', message: (error && error.message) || t.failed } };
+    }
+  }
+
   async function fullscreen() {
     try {
       const answer = await request('ui/request-display-mode', {
@@ -477,6 +493,7 @@ globalThis.openstayView = function openstayView({
     message,
     read,
     call,
+    command,
     toolbar,
     status,
     get t() {

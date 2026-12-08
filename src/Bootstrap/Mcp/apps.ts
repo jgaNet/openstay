@@ -93,6 +93,16 @@ export const VIEWS: View[] = [
     // The traveller's contact is not a dashboard's to show.
     omitEach: ['contact'],
   },
+  {
+    name: 'photo-manager',
+    uri: 'ui://openstay/photo-manager-v1.html',
+    title: 'Photo manager',
+    description:
+      "A listing's photos in their order, each moved, made the cover or removed by the host, through the photo tools",
+    file: join('mcp-apps', 'photo-manager.html'),
+    omit: [],
+    pick: ['id', 'title', 'status', 'photos'],
+  },
 ];
 
 export const viewNamed = (name: string): View | undefined => VIEWS.find(view => view.name === name);

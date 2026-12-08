@@ -128,6 +128,7 @@ describe('the exposure fragments', () => {
       'list_verification_requests',
       'locate_establishment',
       'locate_listing',
+      'manage_listing_photos',
       'mark_conversation_read',
       'merge_setting_proposal',
       'message_accounts',
@@ -455,6 +456,7 @@ describe('the exposure fragments', () => {
     });
     expect(validateExposures([command], operations)).toEqual([expect.stringMatching(/a view renders a read/)]);
     expect(exposures.filter(exposure => exposure.mcp.ui).map(exposure => exposure.mcp.name)).toEqual([
+      'manage_listing_photos',
       'show_availability',
       'show_booking',
       'show_host_dashboard',
