@@ -1101,3 +1101,283 @@
   padding: 0;
   list-style: none;
 }
+/* Messages (ADR 128): the conversations beside the one open; on a phone, one or the other. */
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.messages-col {
+  width: 100%;
+  max-width: 1040px;
+  display: grid;
+  gap: 16px;
+}
+.messages-col > header h1 {
+  margin-bottom: 4px;
+}
+.messages {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) 1fr;
+  gap: 16px;
+  align-items: start;
+}
+.messages > section {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 14px;
+  min-width: 0;
+}
+.convo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.convo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.convo-row:hover,
+.convo-row.current {
+  background: var(--teal-soft);
+}
+.convo-row:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+.convo-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.convo-main b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.convo-row.unread .convo-main b {
+  font-weight: 800;
+}
+.count-badge {
+  position: static;
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--teal);
+  color: var(--on-teal);
+  font: 700 0.78rem/1 var(--body);
+}
+.nav .count-badge {
+  margin-left: 6px;
+  min-width: 20px;
+  height: 20px;
+}
+.thread-empty {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  text-align: center;
+}
+.thread-back {
+  display: none;
+}
+.thread-head h2 {
+  font-size: 1.2rem;
+  margin: 0 0 2px;
+}
+.thread-head {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.thread-messages {
+  list-style: none;
+  margin: 0;
+  padding: 14px 2px;
+  display: grid;
+  gap: 12px;
+  max-height: min(60vh, 560px);
+  overflow-y: auto;
+}
+.msg {
+  display: grid;
+  gap: 4px;
+  max-width: 82%;
+}
+.msg.mine {
+  justify-self: end;
+  justify-items: end;
+}
+.msg.theirs {
+  justify-self: start;
+}
+.bubble {
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.msg.mine .bubble {
+  background: var(--teal-soft);
+  border-color: transparent;
+  color: var(--ink);
+}
+.msg-text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.bubble .files {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+.bubble .masked {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-style: italic;
+}
+.linkbtn.file,
+.linkbtn.report {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.msg .report-form {
+  width: 100%;
+  min-width: 260px;
+}
+.composer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.composer textarea {
+  flex: 1 0 100%;
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 500 1rem var(--body);
+  padding: 11px 12px;
+}
+.composer textarea:focus-visible {
+  outline: 3px solid var(--teal-soft);
+  border-color: var(--teal);
+}
+.composer .attach {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-weight: 600;
+  color: var(--teal-ink);
+  cursor: pointer;
+}
+.composer .attach:focus-within {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+.composer .attach input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.composer-hint {
+  flex: 1 0 100%;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .messages {
+    grid-template-columns: 1fr;
+  }
+  .messages.has-thread > #list {
+    display: none;
+  }
+  .messages:not(.has-thread) > #thread {
+    display: none;
+  }
+  .thread-back {
+    display: inline-block;
+  }
+  .msg {
+    max-width: 92%;
+  }
+  .thread-messages {
+    max-height: none;
+  }
+}
+/* Notifications on this device (ADR 128). */
+.push-card .actions {
+  margin-top: 10px;
+}
+.notice-kinds {
+  border: 0;
+  margin: 0 0 4px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+.check input {
+  margin-top: 4px;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--teal);
+}
+.check:has(input:disabled) {
+  cursor: default;
+}
+.push-card {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.push-card h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+.contact-host {
+  margin-top: 14px;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}

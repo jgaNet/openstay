@@ -69,7 +69,7 @@ describe('a booking owes its host one notice, offered until the service accepts 
 
   it('offers a refused notice again under the same id, and never offers an accepted one', async () => {
     const service = new ScriptedService([false, false, true]);
-    const delivery = new NoticeDelivery(notices, service);
+    const delivery = new NoticeDelivery(notices, service, () => new Date('2026-12-08T10:00:00Z'));
     await owing.owe(booking);
 
     await delivery.deliverOwed(context());
@@ -93,7 +93,7 @@ describe('a booking owes its host one notice, offered until the service accepts 
     const service = new ScriptedService([true]);
     await owing.owe(booking);
 
-    await new NoticeDelivery(notices, service).deliverOwed(context());
+    await new NoticeDelivery(notices, service, () => new Date('2026-12-08T10:00:00Z')).deliverOwed(context());
 
     const notice = await notices.findById(service.offers[0].id);
     expect(notice?.isAccepted).toBe(true);

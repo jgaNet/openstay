@@ -12,6 +12,9 @@
     <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/account/" />
     <meta name="theme-color" content="#0f766e" />
     <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../brand/openstay-icon-256.png" />
+    <meta name="apple-mobile-web-app-title" content="OpenStay" />
     <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
     <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
@@ -27,6 +30,7 @@
         </a>
         <nav class="nav" aria-label="Principal">
           <a href="../">Accueil</a>
+          <a href="../messages/" data-keep data-unread>Messages</a>
           <a href="../en/account/" lang="en" hreflang="en">English</a>
         </nav>
         <button class="linkbtn" id="signout" type="button">Se déconnecter</button>
@@ -98,6 +102,13 @@
           <div id="agents"></div>
         </section>
 
+        <section class="auth-card" aria-labelledby="notices-title">
+          <h2 id="notices-title">Notifications</h2>
+          <p class="lede">Ce qu'OpenStay vous envoie par e-mail, et en notification sur les appareils où vous l'activez. Les mêmes réglages valent pour les deux.</p>
+          <div id="notices-alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+          <div id="notices"></div>
+        </section>
+
         <section class="auth-card" aria-labelledby="data-title">
           <h2 id="data-title">Vos données</h2>
           <p class="lede">Tout ce qu'OpenStay garde sur vous, dans un fichier JSON : compte, réservations, paiements, messages, avis. Voir la <a href="../privacy/">politique de confidentialité</a>.</p>
@@ -119,5 +130,9 @@
     </script>
     <script src="../api.js"></script>
     <script src="../account.js"></script>
+    <script>
+      window.OPENSTAY_NOTICES_UI = {"working": "Un instant…", "network": "Impossible de joindre OpenStay. Vérifiez votre connexion et réessayez.", "badShape": "La demande est mal formée.", "stillPending": "Toujours en cours ; rechargez la page dans un instant.", "legend": "Les avis que vous recevez", "kinds": {"message": "Un nouveau message", "booking-requested": "Une demande de réservation sur votre logement", "booking-confirmed": "Une réservation confirmée sur votre logement", "booking-cancelled": "Un séjour annulé par OpenStay", "email-verification": "Les codes de vérification de votre e-mail"}, "alwaysOn": ["booking-cancelled", "email-verification"], "always": "(toujours envoyé)", "save": "Enregistrer", "saved": "Vos réglages sont enregistrés.", "deviceTitle": "Sur cet appareil", "checking": "Vérification…", "on": "Les notifications sont activées sur cet appareil : un nouveau message, une demande, une réservation confirmée ou annulée s'y affichent, en plus de l'e-mail.", "off": "Recevez aussi sur cet appareil, en notification, un nouveau message, une demande, une réservation confirmée ou annulée, selon les réglages ci-dessus.", "turnOn": "Activer les notifications", "turnOff": "Désactiver sur cet appareil", "turnedOn": "Notifications activées sur cet appareil.", "turnedOff": "Notifications désactivées sur cet appareil.", "denied": "Les notifications d'OpenStay sont bloquées dans ce navigateur : autorisez-les dans les réglages du site, puis rechargez la page.", "unsupported": "Ce navigateur ne reçoit pas les notifications : les avis vous arrivent par e-mail.", "notOffered": "Les notifications sur appareil ne sont pas encore ouvertes : les avis vous arrivent par e-mail.", "iosHomeScreen": "Sur iPhone et iPad, ajoutez d'abord OpenStay à l'écran d'accueil (bouton Partager, puis « Sur l'écran d'accueil »), ouvrez-le depuis là, puis revenez ici pour activer les notifications (iOS 16.4 ou plus récent).", "iosNote": "Sur iPhone et iPad, cela fonctionne depuis OpenStay ajouté à l'écran d'accueil.", "errors": {"InvalidPushSubscription": "Le navigateur n'a pas donné d'abonnement valide ; réessayez.", "NotYourPushSubscription": "Cet appareil a été activé par un autre compte.", "UnknownNoticeKind": "Type d'avis inconnu.", "NoticeKindAlwaysOn": "Cet avis est toujours envoyé.", "unknown": "Refusé : {name}."}};
+    </script>
+    <script src="../notices.js"></script>
   </body>
 </html>

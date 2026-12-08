@@ -46,6 +46,16 @@ import { PostgresNoticePreferenceQueries } from '@Contexts/Notifications/Infrast
 import { PostgresNoticePreferences } from '@Contexts/Notifications/Infrastructure/PostgresNoticePreferences';
 import { PostgresNoticeWindows } from '@Contexts/Notifications/Infrastructure/PostgresNoticeWindows';
 import { PostgresNotices } from '@Contexts/Notifications/Infrastructure/PostgresNotices';
+import { PostgresPushSubscriptions } from '@Contexts/Notifications/Infrastructure/PostgresPushSubscriptions';
+import { INoticePush } from '@Contexts/Notifications/Application/Ports/INoticePush';
+import { IPushKeyQueries } from '@Contexts/Notifications/Domain/PushSubscription/Ports/IPushKeyQueries';
+import { NoPushKey } from '@Contexts/Notifications/Infrastructure/WebPushNoticePush';
+import { SubscribeToPushCommandEvent } from '@Contexts/Notifications/Application/Commands/SubscribeToPush/SubscribeToPushCommandEvent';
+import { SubscribeToPushCommandHandler } from '@Contexts/Notifications/Application/Commands/SubscribeToPush/SubscribeToPushCommandHandler';
+import { UnsubscribeFromPushCommandEvent } from '@Contexts/Notifications/Application/Commands/UnsubscribeFromPush/UnsubscribeFromPushCommandEvent';
+import { UnsubscribeFromPushCommandHandler } from '@Contexts/Notifications/Application/Commands/UnsubscribeFromPush/UnsubscribeFromPushCommandHandler';
+import { GetPushKeyQueryHandler } from '@Contexts/Notifications/Application/Queries/GetPushKey/GetPushKeyQueryHandler';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 /**
  * The Notifications context, wired to the database. Its notice preferences (request 75) are kept and read whether or not there is a
@@ -67,12 +77,19 @@ import { PostgresNotices } from '@Contexts/Notifications/Infrastructure/Postgres
  * preferences say: with the audit log, it is the account's protection (ADR 125). Without the service nothing is owed.
  *
  * `reactions` is a module of its own because a module's name is its key in the application: it is named for the notices it owes.
+ *
+ * The devices an account subscribed to its push notices are kept whether or not there is a push channel, like the preferences (ADR
+ * 128): `module` holds their two commands and the query of the key a browser subscribes with. With `push` (the composition root
+ * builds one from the VAPID keys), `delivery` pushes each notice it records as accepted to its recipient's devices, once, and the key
+ * is the channel's; without it the key is null, and nothing is pushed.
  */
 export function notificationsWiring(
   database: PostgresDatabase,
   languages: IRecipientLanguages,
   noticeService: INoticeService | undefined,
+  clock: Clock,
   messageNoticeWindowSeconds = 900,
+  push?: INoticePush & IPushKeyQueries,
 ) {
   const preferences = new PostgresNoticePreferences(database);
   const preferenceQueries = new PostgresNoticePreferenceQueries(database);
@@ -85,6 +102,7 @@ export function notificationsWiring(
   const settingProposalOwing = new SettingProposalNoticeOwing(notices, languages);
   const arrivalOwing = new ArrivalNoticeOwing(notices, languages);
   const actingOwing = new ActingNoticeOwing(notices, languages);
+  const subscriptions = new PostgresPushSubscriptions(database);
 
   const module = new Module({
     name: 'Notifications',
@@ -93,8 +111,19 @@ export function notificationsWiring(
         event: SetNoticePreferencesCommandEvent,
         handlers: [new SetNoticePreferencesCommandHandler(preferences)],
       },
+      {
+        event: SubscribeToPushCommandEvent,
+        handlers: [new SubscribeToPushCommandHandler(subscriptions, clock)],
+      },
+      {
+        event: UnsubscribeFromPushCommandEvent,
+        handlers: [new UnsubscribeFromPushCommandHandler(subscriptions, clock)],
+      },
     ],
-    queries: [new GetNoticePreferencesQueryHandler(preferenceQueries)],
+    queries: [
+      new GetNoticePreferencesQueryHandler(preferenceQueries),
+      new GetPushKeyQueryHandler(push ?? new NoPushKey()),
+    ],
   });
 
   const reactions = new Module({
@@ -156,5 +185,6 @@ export function notificationsWiring(
   });
 
   if (!noticeService) return { module, reactions: undefined, delivery: undefined };
-  return { module, reactions, delivery: new NoticeDelivery(notices, noticeService) };
+  const pushing = push ? { channel: push, subscriptions } : undefined;
+  return { module, reactions, delivery: new NoticeDelivery(notices, noticeService, clock, pushing) };
 }

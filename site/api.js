@@ -208,8 +208,42 @@ window.OpenStay = (() => {
   const esc = s =>
     String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', actingBanner);
-  else actingBanner();
+  // The messages link of a page's bar carries how many messages are unread (GET /conversations/unread), read again when the
+  // messages page marks a conversation read.
+  async function unreadBadge() {
+    const links = document.querySelectorAll('a[data-unread]');
+    const auth = token.get();
+    if (!links.length || !auth || !api) return;
+    const { status, data } = await call('/conversations/unread', { auth }).catch(() => ({ status: 0 }));
+    const total = status === 200 && data ? data.total : 0;
+    const en = (document.documentElement.lang || 'fr').startsWith('en');
+    links.forEach(link => {
+      link.querySelector('.count-badge')?.remove();
+      if (!total) return;
+      const badge = document.createElement('span');
+      badge.className = 'count-badge';
+      badge.textContent = total > 99 ? '99+' : String(total);
+      badge.setAttribute('aria-label', en ? `${total} unread` : `${total} non lus`);
+      link.appendChild(badge);
+    });
+  }
+  window.addEventListener('openstay:unread-changed', unreadBadge);
 
-  return { api, demo, keep, token, call, settled, page, money, day, when, esc, params, acting };
+  // The site is an installable app (ADR 128): its service worker, at the site's root beside this file, receives the pushes
+  // and opens the page a tap names. It caches nothing.
+  const root = new URL('.', document.currentScript ? document.currentScript.src : location.href);
+  const worker = () =>
+    'serviceWorker' in navigator
+      ? navigator.serviceWorker.register(new URL('sw.js', root).href, { scope: root.pathname })
+      : Promise.resolve(null);
+  if ('serviceWorker' in navigator && !demo) worker().catch(() => null);
+
+  const start = () => {
+    actingBanner();
+    unreadBadge();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+
+  return { api, demo, keep, token, call, settled, page, money, day, when, esc, params, acting, worker, root };
 })();

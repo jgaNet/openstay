@@ -63,6 +63,7 @@ import { supportWiring } from '@Contexts/Support/module.local';
 import { claimRoutes } from '@Contexts/Support/Presentation/API/REST/Routes/claims.routes';
 import { ticketRoutes } from '@Contexts/Support/Presentation/API/REST/Routes/tickets.routes';
 import { noticePreferenceRoutes } from '@Contexts/Notifications/Presentation/API/REST/Routes/notice-preferences.routes';
+import { pushSubscriptionRoutes } from '@Contexts/Notifications/Presentation/API/REST/Routes/push-subscriptions.routes';
 import { BookingStays as SupportBookingStays } from '@Contexts/Support/Infrastructure/BookingStays';
 import { AccountsAdministrators as SupportAccountsAdministrators } from '@Contexts/Support/Infrastructure/AccountsAdministrators';
 import { ListingsHosts as ReviewsListingHosts } from '@Contexts/Reviews/Infrastructure/ListingsHosts';
@@ -81,6 +82,7 @@ import { AccountsRecipientLanguages } from '@Contexts/Notifications/Infrastructu
 import { AccountsRecipientAddresses } from '@Contexts/Notifications/Infrastructure/AccountsRecipientAddresses';
 import { HttpNoticeService } from '@Contexts/Notifications/Infrastructure/HttpNoticeService';
 import { Mailer, smtpMailer, SmtpNoticeService } from '@Contexts/Notifications/Infrastructure/SmtpNoticeService';
+import { PushSender, WebPushNoticePush } from '@Contexts/Notifications/Infrastructure/WebPushNoticePush';
 import { payoutPauseRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payout-pause.routes';
 import { paymentsWiring } from '@Contexts/Payments/module.local';
 import { PostgresDonationPaymentQueries } from '@Contexts/Payments/Infrastructure/PostgresDonationPaymentQueries';
@@ -275,6 +277,10 @@ export async function createApplication({
   smtpPassword = process.env.SMTP_PASSWORD || '',
   mailFrom = process.env.MAIL_FROM || undefined,
   mailer = undefined,
+  vapidPublicKey = process.env.VAPID_PUBLIC_KEY || undefined,
+  vapidPrivateKey = process.env.VAPID_PRIVATE_KEY || undefined,
+  vapidSubject = process.env.VAPID_SUBJECT || undefined,
+  pushSender = undefined,
   messageNoticeWindowSeconds = Number(process.env.MESSAGE_NOTICE_WINDOW_SECONDS || 900),
   paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
   paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || '',
@@ -335,6 +341,13 @@ export async function createApplication({
   mailFrom?: string;
   /** What sends the notices' emails in place of SMTP_HOST's server: a spec's own, to read what was sent. */
   mailer?: Mailer;
+  /** The VAPID key pair the push notices are signed with (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, ADR 128): without both, nothing is pushed. */
+  vapidPublicKey?: string;
+  vapidPrivateKey?: string;
+  /** Who sends the pushes, as the push services read it (VAPID_SUBJECT): `mailto:` MAIL_FROM when not set. */
+  vapidSubject?: string;
+  /** What sends each push in place of the Web Push protocol: a spec's own, to read what was pushed. */
+  pushSender?: PushSender;
   messageNoticeWindowSeconds?: number;
   paymentProviderUrl?: string;
   paymentProviderKey?: string;
@@ -698,11 +711,31 @@ export async function createApplication({
     : notifyUrl
       ? new HttpNoticeService(notifyUrl)
       : undefined;
+  // The notices are pushed too, to the devices their recipient subscribed, when the VAPID keys are set (ADR 128): signed by
+  // VAPID_SUBJECT, or by MAIL_FROM, with the site's pages at the first web origin. The private key is a secret of the deployment.
+  if (Boolean(vapidPublicKey) !== Boolean(vapidPrivateKey))
+    throw new Error(
+      'VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY go together: the key pair the push notices are signed with',
+    );
+  const pushSubject = vapidSubject ?? (mailFrom ? `mailto:${mailFrom.replace(/^.*<([^>]+)>.*$/, '$1')}` : undefined);
+  if (vapidPublicKey && !pushSubject)
+    throw new Error('VAPID_SUBJECT (or MAIL_FROM) is required with the VAPID keys: who the push services may write to');
+  const push =
+    vapidPublicKey && vapidPrivateKey && pushSubject
+      ? new WebPushNoticePush(
+          database,
+          { publicKey: vapidPublicKey, privateKey: vapidPrivateKey, subject: pushSubject },
+          webOrigins[0] ?? publicUrl ?? `http://localhost:${port}`,
+          pushSender,
+        )
+      : undefined;
   const notifications = notificationsWiring(
     database,
     new AccountsRecipientLanguages(accounts.accountQueries),
     noticeService,
+    clock,
     messageNoticeWindowSeconds,
+    push,
   );
 
   const app = new FastifyApplication({
@@ -757,6 +790,7 @@ export async function createApplication({
     .registerRoutes('/', donationRoutes, { sustainabilityModule: sustainability })
     .registerRoutes('/', transparencyRoutes, { sustainabilityModule: sustainability })
     .registerRoutes('/', noticePreferenceRoutes, { notificationsModule: notifications.module })
+    .registerRoutes('/', pushSubscriptionRoutes, { notificationsModule: notifications.module })
     .registerRoutes('/', searchRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarLinkRoutes, { bookingModule: booking })
