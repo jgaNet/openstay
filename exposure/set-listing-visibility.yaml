@@ -1,0 +1,17 @@
+operation: SetListingVisibility
+context: Listings
+mcp:
+  name: set_listing_visibility
+  description: >-
+    Sets whether a listing of the host's shows in search: listed (the default) or unlisted, which leaves it out of every
+    search and of travellers' favourites while its page, quotes and bookings work as before for anyone who has its id.
+    Unlisted is not private. Reversible, no approval. Not a way to stop bookings: use suspend_listing for that. Answers
+    the listing afterwards. Refused ListingIsArchived for an archived listing, UnknownVisibility for another value.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

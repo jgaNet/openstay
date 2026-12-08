@@ -63,6 +63,9 @@ export function previewOf(
     ...(settings.length ? [`- ${fill(P.settings, { list: settings.join(', ') })}`] : []),
     `- ${cover ? fill(P.photos, { n: String(listing.photos.length), cover }) : P.noPhotos}`,
     ...(listing.registrationNumber ? [`- ${fill(P.registration, { number: listing.registrationNumber })}`] : []),
+    ...(listing.visibility === 'listed' || listing.visibility === 'unlisted'
+      ? [`- ${fill(P.visibility, { visibility: texts.visibilities[listing.visibility] })}`]
+      : []),
     '',
     fill(P.link, { url }),
   ];

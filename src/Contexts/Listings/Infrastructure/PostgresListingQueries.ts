@@ -73,6 +73,7 @@ type Row = {
   verification_refusal_reason: string | null;
   verification_refused_at: string | null;
   unlisted: number;
+  visibility: string;
 };
 
 type TranslationRow = { listing_id: string; language: string; title: string; description: string };
@@ -250,6 +251,7 @@ export class PostgresListingQueries implements IListingQueries {
     // A currency asked keeps only the listings priced in it; a highest price is in the search's currency, the euro when
     // none is asked, and keeps only the listings priced in that currency: two currencies are never compared (ADR 86).
     // A listing kept out of the search on its own, a unit of a room type, is never found here: its type is searched (ADR 109).
+    // Nor is one its host unlisted (the unlisted-listing storm): its page, its quotes and its bookings work as before.
     // The area is matched against the point the host set, and each point is answered as anyone reads it (ADR 115).
     const params: (number | string)[] = [guests];
     const currency = filters.currency ?? (filters.maxNightlyPrice === null ? null : 'EUR');
@@ -262,7 +264,7 @@ export class PostgresListingQueries implements IListingQueries {
     if (place.area) params.push(place.area.south, place.area.north, place.area.west, place.area.east);
     const rows = await this.database.all<Row>(
       `SELECT * FROM listings
-        WHERE status = 'published' AND unlisted = 0 AND capacity >= ? ${currencyClause} ${priceClause} ${petsClause} ${areaClause}
+        WHERE status = 'published' AND unlisted = 0 AND visibility = 'listed' AND capacity >= ? ${currencyClause} ${priceClause} ${petsClause} ${areaClause}
         ORDER BY currency COLLATE "C" ASC, nightly_price ASC, first_published_at COLLATE "C" ASC NULLS FIRST, id COLLATE "C" ASC`,
       ...params,
     );
@@ -332,6 +334,7 @@ function toView(
     timeZoneFrom: row.time_zone === null ? 'country' : row.time_zone_by === 'location' ? 'location' : 'host',
     // Private: to the host side's own reads only (feature arrival-held-payout).
     arrivalInstructions: reader === 'host' ? row.arrival_instructions : null,
+    visibility: reader === 'host' ? row.visibility : null,
     location: locationOf(row, reader),
     bookingWindow: { minNoticeDays: row.min_notice_days, maxAdvanceDays: row.max_advance_days },
     arrivalDays: {

@@ -43,6 +43,7 @@ const draft: ListingView = {
   timeZoneSet: false,
   timeZoneFrom: 'country',
   arrivalInstructions: null,
+  visibility: 'listed',
   location: null,
   bookingWindow: { minNoticeDays: 0, maxAdvanceDays: 365 },
   arrivalDays: { checkInDays: [], checkOutDays: [] },
@@ -86,9 +87,41 @@ describe('the checklist of a listing (get_listing_checklist)', () => {
       'texts',
       'photos',
       'arrival',
+      'visibility',
       'review',
     ]);
     expect(all.next?.step).toBe('review');
+  });
+
+  it('asks whether the listing shows in the search, listed by default, and counts an unlisted one as answered', () => {
+    const almost = checklistOf(draft, facts, 'en', textsFor('en').texts, SITE, [
+      'location',
+      'layout',
+      'amenities',
+      'settings',
+      'rules',
+      'texts',
+      'photos',
+      'arrival',
+    ]);
+    expect(almost.next).toMatchObject({
+      step: 'visibility',
+      kind: 'choice',
+      options: [
+        { value: 'listed', label: 'listed in search' },
+        { value: 'unlisted', label: 'unlisted: left out of search' },
+      ],
+      suggested: { value: 'listed' },
+    });
+    expect(almost.steps.find(step => step.key === 'visibility')).toMatchObject({
+      state: 'defaulted',
+      required: false,
+      tool: 'set_listing_visibility',
+      current: { visibility: 'listed' },
+    });
+    expect(stateOf(checklistOf({ ...draft, visibility: 'unlisted' }, facts, 'en', texts, SITE), 'visibility')).toBe(
+      'done',
+    );
   });
 
   it('names what blocks the publication and who resolves it: the registration by the assistant, the terms and moderation on the site', () => {
@@ -132,6 +165,10 @@ describe('the checklist of a listing (get_listing_checklist)', () => {
       SITE,
     );
     expect(published.publishBlockers).toEqual([]);
-    expect([stateOf(published, 'rules'), stateOf(published, 'review')]).toEqual(['done', 'done']);
+    expect([stateOf(published, 'rules'), stateOf(published, 'visibility'), stateOf(published, 'review')]).toEqual([
+      'done',
+      'done',
+      'done',
+    ]);
   });
 });

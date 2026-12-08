@@ -18,6 +18,7 @@ import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Command
 import { FavouriteListingCommandEvent } from '@Contexts/Listings/Application/Commands/FavouriteListing/FavouriteListingCommandEvent';
 import { UnfavouriteListingCommandEvent } from '@Contexts/Listings/Application/Commands/UnfavouriteListing/UnfavouriteListingCommandEvent';
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
+import { SetListingVisibilityCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingVisibility/SetListingVisibilityCommandEvent';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
 import { SetListingTimeZoneCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingTimeZone/SetListingTimeZoneCommandEvent';
@@ -275,6 +276,16 @@ export class FastifyListingController {
   /** Accepted at once: the mode is checked by the domain when the operation runs; a mode it does not hold is its error. */
   async setBookingMode(req: FastifyRequest<{ Params: { id: string }; Body: { mode: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(SetBookingModeCommandEvent.set({ listingId: req.params.id, mode: req.body.mode }));
+  }
+
+  /** Accepted at once: the visibility is checked by the domain when the operation runs; a value it does not hold is its error. */
+  async setVisibility(
+    req: FastifyRequest<{ Params: { id: string }; Body: { visibility: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      SetListingVisibilityCommandEvent.set({ listingId: req.params.id, visibility: req.body.visibility }),
+    );
   }
 
   /** Accepted at once: the tax is checked by the domain when the operation runs, and a caller who is not the host is its error. */

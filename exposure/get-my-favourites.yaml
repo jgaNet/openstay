@@ -4,6 +4,7 @@ mcp:
   name: get_my_favourites
   description: >-
     The listings the signed-in traveller marked as favourites, each with its title, city, nightly price, currency and status.
+    A listing its host unlisted is left out while it stays unlisted.
   read_only: true
   risk: L1
   approval: none
