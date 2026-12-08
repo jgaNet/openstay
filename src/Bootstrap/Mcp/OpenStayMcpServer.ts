@@ -40,7 +40,7 @@ import {
   viewNamed,
   viewOutput,
   viewResource,
-  withoutOmitted,
+  asViewed,
 } from './apps';
 import { Exposure, validateExposures } from './exposure';
 import { Operation, PendingOperation } from './operations';
@@ -177,8 +177,9 @@ export const INSTRUCTIONS =
   "At a paid stay's arrival, a traveller who says they are in confirms it with confirm_arrival, which pays the host; " +
   'one who reports a problem opens a claim with open_claim instead, which holds the payout; never confirm an arrival ' +
   "the traveller did not confirm. get_arrival_instructions gives the host's instructions to get in, private to that " +
-  'traveller. show_listing_preview shows a listing as travellers will see it, its photos in a gallery, where the client ' +
-  'renders views; call it again after a photo is added, removed or reordered, so that the gallery shows the photos as they are.';
+  'traveller. show_listing_preview shows a listing as travellers will see it, and show_listing_photos its photos in a ' +
+  'gallery, where the client renders views; after a photo is added, removed or reordered, call show_listing_photos so ' +
+  'that the host sees the photos as they are.';
 
 export class OpenStayMcpServer {
   readonly server: Server;
@@ -409,7 +410,7 @@ export class OpenStayMcpServer {
       audit('ok');
       const data = structuredClone(result.data) as Record<string, unknown>;
       tool.project?.(data);
-      if (tool.view) withoutOmitted(data, tool.view);
+      if (tool.view) asViewed(data, tool.view);
       return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data };
     } catch (error) {
       // A stray throw is a programming error, not a refusal (DOMAIN-RESULT): the server failed, and says so.

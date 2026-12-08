@@ -222,7 +222,7 @@ async function listingWithPhotos() {
 }
 
 describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
-  it('lists show_listing_preview with its view, and only the tool that renders in one', async () => {
+  it('lists show_listing_preview with its view, and only the tools that render in one', async () => {
     const tools = ((await rpc('tools/list', {})).result as { tools: Tool[] }).tools;
     const preview = tools.find(tool => tool.name === 'show_listing_preview')!;
     expect(preview._meta).toMatchObject({
@@ -235,7 +235,12 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
     expect(preview.outputSchema!.required).not.toContain('arrivalInstructions');
     expect(preview.outputSchema!.properties).toHaveProperty('photos');
     // Every other tool renders in no view.
-    expect(tools.filter(tool => tool._meta?.ui).map(tool => tool.name)).toEqual(['show_listing_preview']);
+    expect(
+      tools
+        .filter(tool => tool._meta?.ui)
+        .map(tool => tool.name)
+        .sort(),
+    ).toEqual(['show_listing_photos', 'show_listing_preview']);
   });
 
   it('serves the view as a ui:// resource: self-contained HTML of the MCP Apps type, images from the photos’ origin only, no connection', async () => {
@@ -317,5 +322,67 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
   it('refuses a resource no view is served at', async () => {
     const answer = await rpc('resources/read', { uri: 'ui://openstay/nothing.html' });
     expect(answer.error).toBeDefined();
+  });
+});
+
+describe('the listing gallery, an MCP Apps view, over POST /mcp', () => {
+  const GALLERY = 'ui://openstay/listing-gallery-v1.html';
+  const photosOf = async (listingId: string, token: string) =>
+    (await call('show_listing_photos', { listingId }, token)).structuredContent.photos.map(photo => photo.id);
+
+  it('lists show_listing_photos with its view, its output the photos and what names them', async () => {
+    const tools = ((await rpc('tools/list', {})).result as { tools: Tool[] }).tools;
+    const gallery = tools.find(tool => tool.name === 'show_listing_photos')!;
+    expect(gallery._meta).toMatchObject({ ui: { resourceUri: GALLERY }, 'openai/outputTemplate': GALLERY });
+    expect(Object.keys(gallery.outputSchema!.properties).sort()).toEqual(['id', 'photos', 'status', 'title']);
+  });
+
+  it('serves the gallery as one document under the same policy, what every view shares inlined', async () => {
+    const listed = ((await rpc('resources/list', {})).result as { resources: { uri: string }[] }).resources;
+    expect(listed.map(resource => resource.uri)).toEqual(
+      expect.arrayContaining(['ui://openstay/listing-preview-v1.html', GALLERY]),
+    );
+    const [content] = (
+      (await rpc('resources/read', { uri: GALLERY })).result as {
+        contents: { mimeType: string; text: string; _meta: { ui: { csp: Record<string, string[]> } } }[];
+      }
+    ).contents;
+    expect(content.mimeType).toBe(UI_MIME_TYPE);
+    expect(content.text).not.toContain('data-include');
+    expect(content.text).toContain('globalThis.openstayView = function openstayView(');
+    expect(content._meta.ui.csp).toEqual({ connectDomains: [], resourceDomains: [new URL(app.address).origin] });
+  });
+
+  it('answers the photos as they are after each change: imported, reordered, removed; and nothing else of the listing', async () => {
+    const { listingId, chatgpt } = await listingWithPhotos();
+    const shown = await call('show_listing_photos', { listingId }, chatgpt);
+    expect(shown.isError).toBeFalsy();
+    expect(Object.keys(shown.structuredContent).sort()).toEqual(['id', 'photos', 'status', 'title']);
+    expect(JSON.stringify(shown)).not.toContain(INSTRUCTIONS);
+    const [first, second] = await photosOf(listingId, chatgpt);
+
+    const reordered = await call('reorder_listing_photos', { listingId, photoIds: [second, first] }, chatgpt);
+    expect(reordered.isError).toBeFalsy();
+    expect(await photosOf(listingId, chatgpt)).toEqual([second, first]);
+
+    const removed = await call('remove_listing_photo', { listingId, photoId: second }, chatgpt);
+    expect(removed.isError).toBeFalsy();
+    expect(await photosOf(listingId, chatgpt)).toEqual([first]);
+
+    await call(
+      'upload_listing_photos',
+      { listingId, photos: [attached(await image(5, 'webp'), 'image/webp', 'jardin.webp')] },
+      chatgpt,
+    );
+    const after = await photosOf(listingId, chatgpt);
+    expect(after).toHaveLength(2);
+    expect(after[0]).toBe(first);
+  });
+
+  it('shows a draft’s photos to no one but its host', async () => {
+    const { listingId } = await listingWithPhotos();
+    const anonymous = await call('show_listing_photos', { listingId });
+    expect(anonymous.isError).toBe(true);
+    expect(JSON.parse(anonymous.content[0].text)).toMatchObject({ error: 'NotFound', status: 404 });
   });
 });

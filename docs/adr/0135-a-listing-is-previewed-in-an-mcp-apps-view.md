@@ -67,12 +67,28 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
   without the arrival instructions; `tests/site/mcp-app.browser.mjs` holds the view in a real browser, inside a host that speaks
   the bridge under the policy a host builds: the photos, the missing ones, the gallery, the refresh, a refusal, light and dark,
   phone and desktop, axe.
-- Not done here, and planned in this order, each a slice of its own with its view and its tests: `ListingGallery` as a view
-  of its own for the photo tools (refreshed after `upload_listing_photos`, `remove_listing_photo`, `reorder_listing_photos`);
-  `ListingCard` and `SearchResults` over `search_accommodations`; `BookingSummary` over a quote and a booking; `BookingCalendar`
+- Not done here, and planned in this order, each a slice of its own with its view and its tests: `ListingCard` and `SearchResults` over `search_accommodations`; `BookingSummary` over a quote and a booking; `BookingCalendar`
   over the nights; `HostDashboard` over the host's listings and bookings; `PhotoManager` and `ListingEditor`, the first views
   that act, through the existing tools and, for what engages the person, the approval page of ADR 100, never around it.
 - `_meta.ui.domain`, which OpenAI asks for when a plugin with views is submitted to its directory, is set at submission, once
   its meaning for the sandbox's origin is confirmed against OpenAI's migration note; it is not needed in developer mode.
 - Proven by suites, not yet in a host: the MCP Inspector and ChatGPT, on the desktop and on a phone, after a deployment
   (`plugins/openstay/README.md`).
+
+## Amendment: the gallery, and what the views share (8 December 2026)
+
+- **`show_listing_photos`**, a third exposure of `GetListing`, renders in the view `listing-gallery`
+  (`ui://openstay/listing-gallery-v1.html`): the photos in their order, the first marked as the cover, each with its format and
+  size, opened in the same viewer as the preview's, and **Full screen** asked of the host (`ui/request-display-mode`) where it
+  offers it. A view may keep only some fields (`pick`): the gallery keeps `id`, `title`, `status` and `photos`, in its output
+  schema and its answer alike.
+- **Refreshed after a change, never in place of it.** The photo tools (`upload_listing_photos`, `add_listing_photo`,
+  `reorder_listing_photos`, `remove_listing_photo`) stay commands without a view, as OpenAI advises (the render tool alone carries
+  `_meta.ui`): the instructions ask the model to call `show_listing_photos` after one of them, and the view's **Refresh** asks
+  it again through the host. A refresh says what changed since the photos the view showed, by their ids: added, removed, order
+  changed, or nothing.
+- **What every view shares is written once**, in `mcp-apps/shared/` (`view.css`, `view.js`: the bridge, the host's context, a
+  result or a refusal, the refresh, the frame's height, elements from text, amounts, sizes, the gallery), and inlined by the
+  server where a view names it (`<script data-include="shared/view.js">`), so that the host is still served one document that
+  loads nothing. `yarn plugin:views` prints the views as served; the browser suite renders those.
+

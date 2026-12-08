@@ -95,19 +95,20 @@ ChatGPT keeps its own copy of the tools: a tool the server adds or changes is no
 
 ## The listing preview, a view (ADR 135)
 
-`show_listing_preview` is rendered by a host that renders MCP Apps views (ChatGPT, and any host that implements the
+`show_listing_preview` and `show_listing_photos` are rendered by a host that renders MCP Apps views (ChatGPT, and any host that implements the
 extension) as a card with the listing's photos in a gallery; a host that renders none reads the same answer as text. The view
 is the resource `ui://openstay/listing-preview-v1.html` (`text/html;profile=mcp-app`), one HTML file in `mcp-apps/`, whose
 frame may load images from the photos' origin only and connect nowhere.
 
 1. With the MCP Inspector (`npx @modelcontextprotocol/inspector`), connected to `https://api.openstay.exostic.com/mcp`:
    **Resources** lists the view, **Read** answers its HTML with `_meta.ui.csp.resourceDomains` naming the bucket's origin;
-   **Tools** shows `show_listing_preview` with `_meta.ui.resourceUri`; calling it for a published listing answers it without
+   **Tools** shows `show_listing_preview` and `show_listing_photos` with `_meta.ui.resourceUri`; calling it for a published listing answers it without
    `arrivalInstructions`. The Inspector's **Apps** tab, where the installed version has one, renders the view.
 2. In ChatGPT, after the refresh above, on the desktop and on a phone: « Montre-moi l'aperçu de mon annonce ». The card shows
    the photos (swipe or arrows), the description, prices, amenities and rules, in ChatGPT's theme; a draft says it is not
-   published. Add, remove or reorder a photo in the same conversation: ChatGPT calls the preview again, or **Actualiser** in
-   the card shows the photos as they are.
+   published. « Montre-moi les photos de mon annonce » shows the gallery (`show_listing_photos`): the cover first, each photo
+   opened on a tap, **Plein écran** where ChatGPT offers it. Add, remove or reorder a photo in the same conversation: ChatGPT
+   shows the gallery again, or **Actualiser** in the card shows the photos as they are and says what changed.
 
 ## Antigravity
 

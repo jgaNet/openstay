@@ -16,7 +16,7 @@ call without `approvalId` before anything is published, and the handler uses the
 one read of the signed-in account (ADR 113), a personal read under `profile:read`; a second one is refused.
 `ui: <view>` names the view a host that renders MCP Apps shows the answer in (ADR 135): a view the server has
 (`src/Bootstrap/Mcp/apps.ts`), over a read only. The tool's `_meta.ui.resourceUri` then points at the view's `ui://`
-resource, and what the view leaves out is left out of the tool's output schema and of its answer alike.
+resource, and what the view shows of the answer (the fields it keeps, less those it leaves out) is what the tool's output schema and its answer say, alike.
 
 The description is in the person's words: what the tool does, when to call it, what it refuses, by name. It names no
 decision, no risk level, no scope: the transport serves those as the tool's `_meta`, read from the same fragment (ADR 113).

@@ -1,0 +1,18 @@
+operation: GetListing
+context: Listings
+mcp:
+  name: show_listing_photos
+  description: >-
+    Shows the photos of one listing in a gallery, where the client renders one: in the order travellers see them, the
+    first the cover, each with its format and size. Call it again after a photo is added, removed or reordered, so the
+    host sees the photos as they are now. A listing not yet published is shown to its host and their organisation only.
+    A client that renders no gallery reads the same answer as text: the listing's id, title, status and photos.
+  read_only: true
+  risk: L0
+  approval: none
+  ui: listing-gallery
+security:
+  caller: anyone
+  scopes: []
+execution:
+  idempotent: true

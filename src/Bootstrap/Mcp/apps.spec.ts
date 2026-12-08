@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-
 import {
   VIEWS,
   loadViewHtml,
@@ -8,7 +6,7 @@ import {
   viewContent,
   viewMeta,
   viewOutput,
-  withoutOmitted,
+  asViewed,
 } from './apps';
 
 /**
@@ -37,7 +35,7 @@ describe('the MCP Apps views', () => {
       required: ['id'],
       properties: { id: { type: 'string' } },
     });
-    expect(withoutOmitted({ id: 'l1', arrivalInstructions: 'code 2468' }, preview)).toEqual({ id: 'l1' });
+    expect(asViewed({ id: 'l1', arrivalInstructions: 'code 2468' }, preview)).toEqual({ id: 'l1' });
     expect(viewOutput(undefined, preview)).toBeUndefined();
   });
 
@@ -73,23 +71,67 @@ describe('the MCP Apps views', () => {
     expect(photoOriginsOf(['https://a.example/x', 'https://a.example/y'])).toEqual(['https://a.example']);
   });
 
-  it('build the preview from text only: no markup from the answer, no address of its own, the bridge’s methods', () => {
-    const html = readFileSync(preview.file, 'utf8');
-    expect(html).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
-    expect(html).not.toMatch(/<script[^>]+src=|<link[^>]+href=|@import|https?:\/\/(?!www\.w3\.org)/);
-    for (const method of [
-      'ui/initialize',
-      'ui/notifications/initialized',
-      'ui/notifications/tool-input',
-      'ui/notifications/tool-result',
-      'ui/notifications/host-context-changed',
-      'ui/notifications/size-changed',
-      'ui/resource-teardown',
-      'tools/call',
-    ])
-      expect(html).toContain(`'${method}'`);
-    // The script itself handles no credential and keeps nothing of its own.
-    const script = html.slice(html.indexOf('<script>'));
-    expect(script).not.toMatch(/token|authorization|localStorage|sessionStorage|document\.cookie/i);
+  it('are each served as one document: what they share is inlined, and nothing is loaded by address', () => {
+    for (const view of VIEWS) {
+      const html = loadViewHtml(view);
+      expect(html).not.toMatch(/data-include/);
+      expect(html).toContain('globalThis.openstayView = function openstayView(');
+      expect(html).toContain('--os-accent');
+      expect(html).not.toMatch(/<script[^>]+src=|<link[^>]+href=|@import|https?:\/\/(?!www\.w3\.org)/);
+    }
+  });
+
+  it('build every view from text only: no markup from the answer, the bridge’s methods, no credential kept', () => {
+    for (const view of VIEWS) {
+      const html = loadViewHtml(view);
+      expect(html).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
+      for (const method of [
+        'ui/initialize',
+        'ui/notifications/initialized',
+        'ui/notifications/tool-input',
+        'ui/notifications/tool-result',
+        'ui/notifications/host-context-changed',
+        'ui/notifications/size-changed',
+        'ui/request-display-mode',
+        'ui/resource-teardown',
+        'tools/call',
+      ])
+        expect(html).toContain(`'${method}'`);
+      // The script itself handles no credential and keeps nothing of its own.
+      const script = html.slice(html.indexOf('<script>'));
+      expect(script).not.toMatch(/token|authorization|localStorage|sessionStorage|document\.cookie/i);
+    }
+  });
+
+  it('keep, in the gallery, the photos and what names them, and nothing else', () => {
+    const gallery = VIEWS.find(view => view.name === 'listing-gallery')!;
+    const output = {
+      type: 'object',
+      required: ['id', 'title', 'status', 'photos', 'description', 'arrivalInstructions'],
+      properties: {
+        id: { type: 'string' },
+        title: { type: 'string' },
+        status: { type: 'string' },
+        photos: { type: 'array' },
+        description: { type: 'string' },
+        arrivalInstructions: { type: ['string', 'null'] },
+      },
+    };
+    expect(viewOutput(output, gallery)).toEqual({
+      type: 'object',
+      required: ['id', 'title', 'status', 'photos'],
+      properties: {
+        id: { type: 'string' },
+        title: { type: 'string' },
+        status: { type: 'string' },
+        photos: { type: 'array' },
+      },
+    });
+    expect(
+      asViewed(
+        { id: 'l1', title: 'T', status: 'draft', photos: [], description: 'd', arrivalInstructions: 'code' },
+        gallery,
+      ),
+    ).toEqual({ id: 'l1', title: 'T', status: 'draft', photos: [] });
   });
 });

@@ -10,12 +10,19 @@ import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 
 const require = createRequire(import.meta.url);
 const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
-const VIEW = await readFile(join(process.cwd(), 'mcp-apps', 'listing-preview.html'), 'utf8');
+// The views as the server serves them, what they share inlined (`yarn plugin:views`).
+const VIEWS = JSON.parse(
+  execFileSync('npx', ['tsx', '--tsconfig', './tsconfig.json', 'src/Bootstrap/Mcp/views.ts'], {
+    encoding: 'utf8',
+    maxBuffer: 1 << 24,
+  }),
+);
 const SHOTS = process.env.SCREENSHOTS || '';
 
 const png = (r, g, b) =>
@@ -43,13 +50,14 @@ const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', ()
 before(async () => {
   app = createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
-    if (url.pathname === '/view.html') {
+    const view = url.pathname.match(/^\/views\/([a-z-]+)\.html$/);
+    if (view && VIEWS[view[1]]) {
       // The policy a host builds from the resource's metadata: resourceDomains → img-src, connectDomains [] → connect-src 'none'.
       res.writeHead(200, {
         'content-type': 'text/html; charset=utf-8',
         'content-security-policy': `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src ${photoOrigin}; connect-src 'none'; frame-src 'none'; base-uri 'self'`,
       });
-      return res.end(VIEW);
+      return res.end(VIEWS[view[1]].html);
     }
     if (url.pathname === '/host.html') {
       const config = cases.get(url.searchParams.get('case'));
@@ -79,10 +87,10 @@ after(async () => {
 });
 
 /** The host page: a frame for the view, and the bridge's other end, keeping every message on window.__log. */
-function host({ context, result, refreshed }) {
+function host({ view = 'listing-preview', context, result, refreshed }) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Host</title>
 <style>body{margin:0}iframe{border:0;width:100%;height:1400px;display:block}</style></head><body>
-<iframe id="view" title="OpenStay" src="${viewOrigin}/view.html" sandbox="allow-scripts"></iframe>
+<iframe id="view" title="OpenStay" src="${viewOrigin}/views/${view}.html" sandbox="allow-scripts"></iframe>
 <script>
 window.__log = [];
 const frame = document.getElementById('view');
@@ -99,6 +107,7 @@ window.addEventListener('message', event => {
     post({ method: 'ui/notifications/tool-result', params: ${JSON.stringify(result)} });
   }
   if (message.method === 'tools/call') post({ id: message.id, result: ${JSON.stringify(refreshed ?? result)} });
+  if (message.method === 'ui/request-display-mode') post({ id: message.id, result: { mode: message.params.mode } });
 });
 </script></body></html>`;
 }
@@ -146,7 +155,7 @@ async function open(config, { device = { viewport: { width: 1280, height: 900 } 
   const page = await context.newPage();
   await page.goto(`${hostOrigin}/host.html?case=${id}`);
   const frame = page.frameLocator('#view');
-  const view = page.frames().find(each => each.url().startsWith(`${viewOrigin}/view.html`));
+  const view = page.frames().find(each => each.url().startsWith(`${viewOrigin}/views/`));
   return { page, frame, view, context, requests };
 }
 
@@ -201,7 +210,7 @@ test('initialises over the bridge, shows the listing with its real photos, and t
   // Nothing but the frame and the photos was asked for: the view fetches nothing of its own.
   const asked = requests.filter(url => !url.startsWith(`${hostOrigin}/host.html`));
   assert.ok(
-    asked.every(url => url === `${viewOrigin}/view.html` || url.startsWith(`${photoOrigin}/`)),
+    asked.every(url => url.startsWith(`${viewOrigin}/views/`) || url.startsWith(`${photoOrigin}/`)),
     asked.join('\n'),
   );
   assert.deepEqual(await axe(view), []);
@@ -336,3 +345,174 @@ test('changes theme when the host says its context changed, without loading agai
   assert.equal(requests.length, loaded);
   await context.close();
 });
+
+// ---- The gallery (show_listing_photos): the photos in their order, the cover first, each opened; a refresh says what changed. ----
+
+const photosOf = (urls, overrides = {}) => {
+  const { id, title, status, photos } = listing(urls, overrides);
+  return { id, title, status, photos };
+};
+
+test('the gallery shows the photos in their order, the cover marked, each with its format and size, and opens one', async () => {
+  const data = photosOf([`${photoOrigin}/p1.png`, `${photoOrigin}/p2.png`, `${photoOrigin}/p3.png`]);
+  const { page, frame, view, context, requests } = await open({
+    view: 'listing-gallery',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(data),
+  });
+  await frame.locator('h1').waitFor();
+  assert.equal(await frame.locator('h1').textContent(), 'Maison face à la mer');
+  assert.match(await frame.locator('main').textContent(), /3 photos/);
+  assert.equal(await frame.locator('ol.grid li').count(), 3);
+  assert.deepEqual(await frame.locator('ol.grid .position').allTextContents(), ['1', '2', '3']);
+  assert.equal(await frame.locator('ol.grid li').first().locator('.cover').textContent(), 'Couverture');
+  assert.equal(await frame.locator('ol.grid .cover').count(), 1);
+  assert.match(await frame.locator('ol.grid .meta').first().textContent(), /^PNG · 1 Ko$/);
+  await frame.getByRole('button', { name: 'Ouvrir la photo 3 sur 3' }).click();
+  assert.equal(await frame.locator('.counter').textContent(), 'Photo 3 sur 3');
+  assert.equal(await frame.locator('.stage img').getAttribute('src'), `${photoOrigin}/p3.png`);
+  for (const index of [0, 1, 2]) {
+    const tile = frame.locator('ol.grid img').nth(index);
+    await tile.scrollIntoViewIfNeeded();
+    assert.equal(await tile.evaluate(async img => (await img.decode(), img.naturalWidth)), 600);
+  }
+  const asked = requests.filter(url => !url.startsWith(`${hostOrigin}/host.html`));
+  assert.ok(
+    asked.every(url => url.startsWith(`${viewOrigin}/views/`) || url.startsWith(`${photoOrigin}/`)),
+    asked.join('\n'),
+  );
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'gallery-desktop-light');
+  await context.close();
+});
+
+test('the gallery, refreshed after photos were imported, removed and reordered, shows them as they are and says what changed', async () => {
+  const before = photosOf([`${photoOrigin}/p1.png`, `${photoOrigin}/p2.png`, `${photoOrigin}/p3.png`]);
+  const after = {
+    ...before,
+    photos: [
+      before.photos[2],
+      before.photos[0],
+      { ...before.photos[1], id: 'photo-new', url: `${photoOrigin}/p2.png` },
+    ],
+  };
+  const { page, frame, context } = await open({
+    view: 'listing-gallery',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(before),
+    refreshed: answered(after),
+  });
+  await frame.locator('ol.grid li').nth(2).waitFor();
+  await frame.getByRole('button', { name: 'Actualiser' }).click();
+  const notice = frame.locator('.notice.changes');
+  await notice.waitFor();
+  assert.equal(await notice.textContent(), 'Galerie actualisée : 1 photo ajoutée, 1 photo retirée, ordre modifié.');
+  assert.deepEqual(await frame.locator('ol.grid img').evaluateAll(images => images.map(img => img.dataset.photo)), [
+    'photo-3',
+    'photo-1',
+    'photo-new',
+  ]);
+  const call = (await page.evaluate(() => window.__log)).find(message => message.method === 'tools/call');
+  assert.deepEqual(call.params, { name: 'show_listing_photos', arguments: { listingId: 'listing-1' } });
+  await shot(page, 'gallery-refreshed');
+  await context.close();
+});
+
+test('the gallery, refreshed with nothing changed, says so', async () => {
+  const data = photosOf([`${photoOrigin}/p1.png`]);
+  const { frame, context } = await open({
+    view: 'listing-gallery',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(data),
+  });
+  await frame.locator('ol.grid li').waitFor();
+  await frame.getByRole('button', { name: 'Refresh' }).click();
+  await frame.locator('.notice.changes').waitFor();
+  assert.equal(await frame.locator('.notice.changes').textContent(), 'Gallery refreshed: nothing changed.');
+  await context.close();
+});
+
+test('the gallery marks a photo it cannot load in the grid and in the viewer, and puts nothing in its place', async () => {
+  const data = photosOf([`${photoOrigin}/p1.png`, `${photoOrigin}/expired.png`]);
+  const { frame, context } = await open({
+    view: 'listing-gallery',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(data),
+  });
+  await frame.locator('ol.grid li').nth(1).scrollIntoViewIfNeeded();
+  await frame.locator('ol.grid [data-missing="photo-2"]').waitFor();
+  assert.equal(await frame.locator('ol.grid [data-missing="photo-2"]').textContent(), 'Photo indisponible');
+  assert.deepEqual(
+    await frame.locator('ol.grid img').evaluateAll(images => images.map(img => img.getAttribute('src'))),
+    [`${photoOrigin}/p1.png`],
+  );
+  await context.close();
+});
+
+test('the gallery asks the host for the full screen where the host offers it, and not where it does not', async () => {
+  const data = photosOf([`${photoOrigin}/p1.png`]);
+  const offered = await open({
+    view: 'listing-gallery',
+    context: {
+      theme: 'light',
+      locale: 'fr-FR',
+      availableDisplayModes: ['inline', 'fullscreen'],
+      displayMode: 'inline',
+    },
+    result: answered(data),
+  });
+  await offered.frame.locator('h1').waitFor();
+  await offered.frame.getByRole('button', { name: 'Plein écran' }).click();
+  await offered.frame.getByRole('button', { name: 'Quitter le plein écran' }).waitFor();
+  const asked = (await offered.page.evaluate(() => window.__log)).find(
+    message => message.method === 'ui/request-display-mode',
+  );
+  assert.deepEqual(asked.params, { mode: 'fullscreen' });
+  await offered.context.close();
+
+  const notOffered = await open({
+    view: 'listing-gallery',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(data),
+  });
+  await notOffered.frame.locator('h1').waitFor();
+  assert.equal(await notOffered.frame.getByRole('button', { name: 'Plein écran' }).count(), 0);
+  await notOffered.context.close();
+});
+
+test('the gallery says so when the listing has no photo', async () => {
+  const { frame, context } = await open({
+    view: 'listing-gallery',
+    context: { theme: 'dark', locale: 'fr-FR' },
+    result: answered(photosOf([])),
+  });
+  await frame.locator('h1').waitFor();
+  assert.match(await frame.locator('main').textContent(), /Aucune photo pour l’instant/);
+  assert.equal(await frame.locator('img').count(), 0);
+  assert.equal(await frame.locator('ol.grid').count(), 0);
+  await context.close();
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`the gallery on a phone, ${theme}: fits the width, follows the host, and passes axe`, async () => {
+    const data = photosOf([`${photoOrigin}/p1.png`, `${photoOrigin}/p2.png`, `${photoOrigin}/p3.png`], {
+      status: 'published',
+    });
+    const { page, frame, view, context } = await open(
+      { view: 'listing-gallery', context: { theme, locale: 'en-GB' }, result: answered(data) },
+      { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+    );
+    await frame.locator('h1').waitFor();
+    assert.equal(
+      await frame.locator('body').evaluate(body => getComputedStyle(body).backgroundColor),
+      theme === 'dark' ? 'rgb(23, 23, 23)' : 'rgb(255, 255, 255)',
+    );
+    const overflow = await view.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+    assert.deepEqual(await axe(view), []);
+    await shot(page, `gallery-phone-${theme}`);
+    await context.close();
+  });
+}

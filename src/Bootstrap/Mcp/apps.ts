@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { JsonSchema } from './table';
+import type { JsonSchema } from './table';
 
 /**
  * The views of the MCP Apps extension (ADR 135): a tool whose fragment names a view (`mcp.ui`) is rendered by the host, when the
@@ -10,8 +10,9 @@ import { JsonSchema } from './table';
  * answered, and asks for more only through the host, by calling a tool of this server, which is held to the same fragment, the
  * same caller and the same scopes as a call of the model; it never sees a token, reads no database and decides no rule.
  *
- * What a view leaves out of the answer (`omit`) is left out of the tool's output schema and of its result alike, so that what the
- * model reads and what the frame shows are the same thing: a preview never carries what is private to the host side.
+ * What a view shows of the answer — the fields it keeps (`pick`), less those it leaves out (`omit`) — is what the tool's output schema
+ * and its result say, alike, so that what the model reads and what the frame shows are the same thing: a preview never carries what
+ * is private to the host side, and a gallery carries the photos and what names them.
  */
 export const UI_MIME_TYPE = 'text/html;profile=mcp-app';
 
@@ -26,7 +27,12 @@ export interface View {
   file: string;
   /** The fields of the tool's answer the view leaves out, for the model as for the frame. */
   omit: string[];
+  /** The only fields of the tool's answer the view keeps, when it keeps a few: all of them otherwise. */
+  pick?: string[];
 }
+
+/** Whether the view shows a field of the answer. */
+const shows = (view: View, key: string): boolean => !view.omit.includes(key) && (!view.pick || view.pick.includes(key));
 
 export const VIEWS: View[] = [
   {
@@ -37,6 +43,15 @@ export const VIEWS: View[] = [
       'A listing as travellers will see it: its photos in a gallery, its description, prices, amenities and rules',
     file: join('mcp-apps', 'listing-preview.html'),
     omit: ['arrivalInstructions'],
+  },
+  {
+    name: 'listing-gallery',
+    uri: 'ui://openstay/listing-gallery-v1.html',
+    title: 'Listing photos',
+    description: 'The photos of a listing in its order, the first the cover, in a gallery that opens each one',
+    file: join('mcp-apps', 'listing-gallery.html'),
+    omit: [],
+    pick: ['id', 'title', 'status', 'photos'],
   },
 ];
 
@@ -55,17 +70,17 @@ export function viewOutput(output: JsonSchema | undefined, view: View): JsonSche
   if (!output) return output;
   const schema = output as { properties?: Record<string, unknown>; required?: string[] };
   if (!schema.properties) return output;
-  const properties = Object.fromEntries(Object.entries(schema.properties).filter(([key]) => !view.omit.includes(key)));
+  const properties = Object.fromEntries(Object.entries(schema.properties).filter(([key]) => shows(view, key)));
   return {
     ...output,
     properties,
-    ...(schema.required && { required: schema.required.filter(key => !view.omit.includes(key)) }),
+    ...(schema.required && { required: schema.required.filter(key => shows(view, key)) }),
   } as JsonSchema;
 }
 
-/** The answer as the view's tool gives it: the operation's, less what the view leaves out. */
-export function withoutOmitted(data: Record<string, unknown>, view: View): Record<string, unknown> {
-  for (const key of view.omit) delete data[key];
+/** The answer as the view's tool gives it: the operation's, as much of it as the view shows. */
+export function asViewed(data: Record<string, unknown>, view: View): Record<string, unknown> {
+  for (const key of Object.keys(data)) if (!shows(view, key)) delete data[key];
   return data;
 }
 
@@ -144,7 +159,17 @@ export function viewContent(
   };
 }
 
-/** The HTML of a view, read once at start: a view that is not there is a server that cannot start. */
+/** What every view shares, named in a view by `<style data-include="shared/…">` or `<script data-include="shared/…">`. */
+const INCLUDE = /<(style|script) data-include="shared\/([a-z-]+\.(?:css|js))"><\/\1>/g;
+
+/**
+ * The HTML of a view, read once at start, with what every view shares inlined where it names it (`mcp-apps/shared/`): the host is
+ * served one document that loads nothing. A view or a shared file that is not there is a server that cannot start.
+ */
 export function loadViewHtml(view: View, root = process.cwd()): string {
-  return readFileSync(join(root, view.file), 'utf8');
+  const html = readFileSync(join(root, view.file), 'utf8');
+  return html.replace(INCLUDE, (_, tag: string, name: string) => {
+    const shared = readFileSync(join(root, 'mcp-apps', 'shared', name), 'utf8');
+    return `<${tag}>\n${shared}\n</${tag}>`;
+  });
 }
