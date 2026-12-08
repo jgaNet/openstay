@@ -1,0 +1,19 @@
+operation: GetCalendar
+context: Booking
+mcp:
+  name: show_availability
+  description: >-
+    Shows the nights of an accommodation between two dates (from inclusive, to exclusive, YYYY-MM-DD; a month reads
+    best) as a calendar where the client renders views, each night free, taken or blocked by an outside calendar; the
+    person may move from month to month and pick dates, which are sent as their request for a quote. Answers the same
+    nights as check_availability, which a client that renders no view reads as text. A range that makes no sense is
+    refused by name.
+  read_only: true
+  risk: L0
+  approval: none
+  ui: availability-calendar
+security:
+  caller: anyone
+  scopes: []
+execution:
+  idempotent: true

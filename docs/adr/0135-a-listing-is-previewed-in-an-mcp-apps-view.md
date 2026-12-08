@@ -68,7 +68,7 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
   the bridge under the policy a host builds: the photos, the missing ones, the gallery, the refresh, a refusal, light and dark,
   phone and desktop, axe.
 - Not done here, and planned in this order, each a slice of its own with its view and its tests: `BookingSummary` over a quote and a booking (done, see below); `BookingCalendar`
-  over the nights; `HostDashboard` over the host's listings and bookings; `PhotoManager` and `ListingEditor`, the first views
+  over the nights (done, see below); `HostDashboard` over the host's listings and bookings; `PhotoManager` and `ListingEditor`, the first views
   that act, through the existing tools and, for what engages the person, the approval page of ADR 100, never around it.
 - `_meta.ui.domain`, which OpenAI asks for when a plugin with views is submitted to its directory, is set at submission, once
   its meaning for the sandbox's origin is confirmed against OpenAI's migration note; it is not needed in developer mode.
@@ -128,4 +128,18 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
   their approval on OpenStay's page, where the operation runs. Paying is offered to the traveller of a confirmed booking whose
   payment is due, cancelling while the booking is requested or confirmed, nothing once it is over; the view says that each is
   confirmed on the approval page.
+
+## Amendment: the availability calendar (8 December 2026)
+
+- **`show_availability`**, a second exposure of `GetCalendar`, renders in the view `availability-calendar`
+  (`ui://openstay/availability-calendar-v1.html`): the same input and the same nights as `check_availability` (anyone, L0),
+  month by month, Monday first, each night free, taken, or blocked by an outside calendar, as OpenStay answered it, with a
+  legend and the count of free nights. The view reads no clock: it marks no day as past and decides nothing about a night.
+- **Another month is a read through the host**: **Mois précédent** and **Mois suivant** call the same tool with the next range
+  (`tools/call`), which becomes the view's input; the shared kit gains `read(args)` for it, a refresh with other arguments.
+- **Dates are a request, not a quote.** The person picks a free night to arrive and the day they leave (which may be a taken
+  night: they leave that morning); dates that include a night that is not free are said so and offer nothing. **Demander un
+  devis pour ces dates** sends the request in the conversation (`ui/message`); the model asks for the quote, which decides
+  whether the stay can be had and at what price. Prices per night stay with the quote (`GetNightlyPrices` is another context's
+  read, and a view renders one tool's answer).
 

@@ -1,0 +1,266 @@
+<!doctype html>
+<!--
+  OpenStay's availability calendar, an MCP Apps view (ADR 135): the nights show_availability answers for a listing, month by month,
+  each free, taken, or blocked by an outside calendar, as OpenStay says. Presentation only: the view decides no availability and
+  holds nothing; another month is read through the host (tools/call, the same tool with another range), and dates the person picks
+  are sent as their request in the conversation (ui/message), so that the model asks for a quote, which decides whether the stay
+  can be had. It never sees a token and fetches nothing itself. What every view shares is inlined when served.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>OpenStay</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      main { max-width: 760px; }
+      .months { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+      .month h2 { font-size: 1rem; margin: 0 0 6px; text-transform: capitalize; }
+      .month table { width: 100%; border-collapse: separate; border-spacing: 3px; table-layout: fixed; }
+      .month th { font-size: 0.75rem; color: var(--os-muted); font-weight: 600; text-align: center; }
+      .month td { padding: 0; }
+      .day {
+        width: 100%; min-height: 40px; padding: 0; border-radius: 8px; font-variant-numeric: tabular-nums;
+        border: 1px solid var(--os-border); background: var(--os-bg); color: var(--os-text);
+      }
+      .day[data-night='free'] { border-color: var(--os-accent); }
+      .day[data-night='taken'] { background: var(--os-bg-2); color: var(--os-muted); text-decoration: line-through; }
+      .day[data-night='import'] { background: var(--os-warn-bg); color: var(--os-warn-text); }
+      .day[aria-pressed='true'], .day[data-picked='between'] { background: var(--os-accent); color: var(--os-bg); border-color: var(--os-accent); text-decoration: none; }
+      .legend { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.85rem; }
+      .legend .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px; border: 1px solid var(--os-border); }
+      .swatch.free { border-color: var(--os-accent); }
+      .swatch.taken { background: var(--os-bg-2); }
+      .swatch.import { background: var(--os-warn-bg); }
+      .nav-months { display: flex; justify-content: space-between; gap: 8px; margin: 10px 0; }
+      .pick { margin-top: 12px; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 260px"></div>
+      <p class="muted">Chargement du calendrier…</p>
+    </main>
+    <script data-include="shared/view.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const TEXTS = {
+          fr: {
+            loading: 'Chargement du calendrier…',
+            refreshing: 'Lecture…',
+            refresh: 'Actualiser',
+            refreshed: 'Calendrier actualisé.',
+            fullscreen: 'Plein écran',
+            exitFullscreen: 'Quitter le plein écran',
+            refused: 'OpenStay a refusé cette lecture',
+            failed: 'La lecture n’a pas abouti.',
+            cancelled: 'La lecture a été annulée.',
+            colon: ' : ',
+            title: 'Disponibilités',
+            summary: (free, all) => `${free} nuit${free > 1 ? 's' : ''} libre${free > 1 ? 's' : ''} sur ${all}`,
+            free: 'Libre',
+            taken: 'Indisponible',
+            imported: 'Bloquée par un calendrier extérieur',
+            legend: 'Légende',
+            previous: 'Mois précédent',
+            next: 'Mois suivant',
+            day: (date, state) => `${date}, ${state}`,
+            checkIn: 'arrivée',
+            checkOut: 'départ',
+            pickIn: 'Choisissez une nuit libre pour l’arrivée.',
+            pickOut: 'Choisissez le jour du départ.',
+            notFree: 'Cette nuit n’est pas libre : choisissez-en une autre pour l’arrivée.',
+            picked: (from, to, nights) => `Du ${from} au ${to}, ${nights} nuit${nights > 1 ? 's' : ''}.`,
+            blocked: 'Ces dates comprennent une nuit qui n’est pas libre.',
+            ask: 'Demander un devis pour ces dates',
+            clear: 'Effacer',
+            request: (listingId, from, to) => `Fais-moi un devis pour l’annonce ${listingId} du ${from} au ${to}.`,
+            asked: 'Demande envoyée dans la conversation.',
+            notAsked: 'L’hôte de la conversation n’a pas transmis la demande.',
+            note: 'Le devis dit si le séjour peut être réservé, et à quel prix.',
+            empty: 'Aucune nuit dans cette période.',
+          },
+          en: {
+            loading: 'Loading the calendar…',
+            refreshing: 'Reading…',
+            refresh: 'Refresh',
+            refreshed: 'Calendar refreshed.',
+            fullscreen: 'Full screen',
+            exitFullscreen: 'Exit full screen',
+            refused: 'OpenStay refused this read',
+            failed: 'The read did not complete.',
+            cancelled: 'The read was cancelled.',
+            colon: ': ',
+            title: 'Availability',
+            summary: (free, all) => `${free} free night${free > 1 ? 's' : ''} of ${all}`,
+            free: 'Free',
+            taken: 'Unavailable',
+            imported: 'Blocked by an outside calendar',
+            legend: 'Legend',
+            previous: 'Previous month',
+            next: 'Next month',
+            day: (date, state) => `${date}, ${state}`,
+            checkIn: 'check-in',
+            checkOut: 'check-out',
+            pickIn: 'Pick a free night to arrive.',
+            pickOut: 'Pick the day you leave.',
+            notFree: 'This night is not free: pick another one to arrive.',
+            picked: (from, to, nights) => `${from} to ${to}, ${nights} night${nights > 1 ? 's' : ''}.`,
+            blocked: 'These dates include a night that is not free.',
+            ask: 'Ask for a quote for these dates',
+            clear: 'Clear',
+            request: (listingId, from, to) => `Give me a quote for the listing ${listingId} from ${from} to ${to}.`,
+            asked: 'Request sent in the conversation.',
+            notAsked: 'The conversation’s host did not pass the request on.',
+            note: 'The quote says whether the stay can be booked, and at what price.',
+            empty: 'No night in this period.',
+          },
+        };
+
+        // ---- Calendar dates as text (YYYY-MM-DD), counted in UTC: days, not instants; no clock is read. ----
+        const at = date => new Date(`${date}T00:00:00Z`);
+        const iso = time => time.toISOString().slice(0, 10);
+        const plusDays = (date, days) => iso(new Date(at(date).getTime() + days * 86_400_000));
+        const firstOf = (date, months = 0) => {
+          const time = at(date);
+          return iso(new Date(Date.UTC(time.getUTCFullYear(), time.getUTCMonth() + months, 1)));
+        };
+        const between = (from, to) => Math.round((at(to) - at(from)) / 86_400_000);
+
+        let checkIn = null;
+        let checkOut = null;
+
+        function render(answer, kit, { refreshed }) {
+          const { el, fill, toolbar, status, message, read, t } = kit;
+          const lang = document.documentElement.lang || 'fr';
+          const nights = Array.isArray(answer.items) ? answer.items : [];
+          const byDate = new Map(nights.map(night => [night.date, night]));
+          const stateOf = night => (!night ? null : night.available ? 'free' : night.source === 'import' ? 'import' : 'taken');
+          const words = { free: t.free, taken: t.taken, import: t.imported };
+          const long = date => new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' }).format(at(date));
+          const listingId = kit.input.listingId;
+          if (checkIn && !byDate.has(checkIn)) checkIn = checkOut = null;
+
+          const pickedState = date => {
+            if (date === checkIn || date === checkOut) return 'end';
+            if (checkIn && checkOut && date > checkIn && date < checkOut) return 'between';
+            return null;
+          };
+          const choose = date => {
+            const night = byDate.get(date);
+            if (!checkIn || checkOut || date <= checkIn) {
+              if (stateOf(night) !== 'free') {
+                status(t.notFree);
+                return;
+              }
+              checkIn = date;
+              checkOut = null;
+            } else {
+              checkOut = date;
+            }
+            draw();
+          };
+
+          function month(first) {
+            const days = between(first, firstOf(first, 1));
+            const offset = (at(first).getUTCDay() + 6) % 7; // Monday first
+            const cells = [...Array(offset).fill(null), ...Array.from({ length: days }, (_, i) => plusDays(first, i))];
+            const weeks = [];
+            for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+            const monday = '2024-01-01';
+            const weekday = new Intl.DateTimeFormat(lang, { weekday: 'short', timeZone: 'UTC' });
+            const name = new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(at(first));
+            return el(
+              'section',
+              { class: 'month', 'aria-label': name },
+              el('h2', { text: name }),
+              el(
+                'table',
+                { 'aria-label': name },
+                el('thead', {}, el('tr', {}, Array.from({ length: 7 }, (_, i) =>
+                  el('th', { scope: 'col', abbr: new Intl.DateTimeFormat(lang, { weekday: 'long', timeZone: 'UTC' }).format(at(plusDays(monday, i))), text: weekday.format(at(plusDays(monday, i))) })))),
+                el('tbody', {}, weeks.map(week =>
+                  el('tr', {}, Array.from({ length: 7 }, (_, i) => {
+                    const date = week[i];
+                    const night = date && byDate.get(date);
+                    // A day the answer does not cover is shown, unmarked, only as the day a stay may end on.
+                    if (!date) return el('td', {});
+                    const state = stateOf(night);
+                    const picked = pickedState(date);
+                    const label = [state ? words[state] : null, date === checkIn ? t.checkIn : null, date === checkOut ? t.checkOut : null].filter(Boolean).join(', ');
+                    if (!night && !(checkIn && !checkOut && date > checkIn)) return el('td', {}, el('span', { class: 'muted', 'aria-hidden': 'true' }));
+                    return el('td', {}, el('button', {
+                      type: 'button',
+                      class: 'day',
+                      'data-date': date,
+                      'data-night': state,
+                      'data-picked': picked === 'between' ? 'between' : null,
+                      'aria-pressed': String(picked === 'end'),
+                      'aria-label': t.day(long(date), label),
+                      onclick: () => choose(date),
+                      text: String(at(date).getUTCDate()),
+                    }));
+                  })))),
+              ),
+            );
+          }
+
+          const firsts = [];
+          if (nights.length) for (let first = firstOf(nights[0].date); first <= nights[nights.length - 1].date; first = firstOf(first, 1)) firsts.push(first);
+          const free = nights.filter(night => night.available).length;
+          const ask = async () => status((await message(t.request(listingId, checkIn, checkOut))) ? t.asked : t.notAsked);
+          const go = months => () => {
+            const first = firstOf(months < 0 ? nights[0].date : nights[nights.length - 1].date, months);
+            read({ ...kit.input, from: first, to: firstOf(first, 1) });
+          };
+
+          function draw() {
+            const stay = checkIn && checkOut ? between(checkIn, checkOut) : 0;
+            const unfree = stay && Array.from({ length: stay }, (_, i) => byDate.get(plusDays(checkIn, i))).some(night => stateOf(night) !== 'free');
+            fill(
+              document.getElementById('app'),
+              el('h1', { text: t.title }),
+              nights.length ? el('p', { class: 'muted', id: 'summary', text: t.summary(free, nights.length) }) : null,
+              nights.length
+                ? el('div', { class: 'nav-months' },
+                    el('button', { type: 'button', id: 'previous', onclick: go(-1), text: `‹ ${t.previous}` }),
+                    el('button', { type: 'button', id: 'next', onclick: go(1), text: `${t.next} ›` }))
+                : null,
+              nights.length ? el('div', { class: 'months' }, firsts.map(month)) : el('p', { class: 'notice warn', role: 'status', text: t.empty }),
+              el('ul', { class: 'legend', 'aria-label': t.legend },
+                el('li', {}, el('span', { class: 'swatch free', 'aria-hidden': 'true' }), t.free),
+                el('li', {}, el('span', { class: 'swatch taken', 'aria-hidden': 'true' }), t.taken),
+                el('li', {}, el('span', { class: 'swatch import', 'aria-hidden': 'true' }), t.imported)),
+              listingId && nights.length
+                ? el('div', { class: 'pick' },
+                    el('p', { id: 'picked', text: checkIn && checkOut ? t.picked(long(checkIn), long(checkOut), stay) : checkIn ? t.pickOut : t.pickIn }),
+                    unfree ? el('p', { class: 'notice warn', role: 'status', text: t.blocked }) : null,
+                    checkIn && checkOut && !unfree
+                      ? el('div', { class: 'row' },
+                          el('button', { type: 'button', 'data-action': 'quote', onclick: ask, text: t.ask }),
+                          el('button', { type: 'button', onclick: () => { checkIn = checkOut = null; draw(); }, text: t.clear }))
+                      : checkIn ? el('button', { type: 'button', onclick: () => { checkIn = checkOut = null; draw(); }, text: t.clear }) : null,
+                    el('p', { class: 'muted', text: t.note }))
+                : null,
+              toolbar(),
+            );
+          }
+          draw();
+          if (refreshed) status(t.refreshed);
+        }
+
+        openstayView({
+          appName: 'openstay-availability-calendar',
+          tool: 'show_availability',
+          texts: TEXTS,
+          // The same nights again: the listing and the range the view shows.
+          argsOf: (_answer, input) => (input.listingId && input.from && input.to ? { ...input } : null),
+          isAnswer: answer => answer && Array.isArray(answer.items),
+          render,
+        });
+      })();
+    </script>
+  </body>
+</html>

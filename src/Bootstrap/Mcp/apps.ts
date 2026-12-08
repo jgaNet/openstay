@@ -72,6 +72,14 @@ export const VIEWS: View[] = [
     // contact is not a summary's to show.
     omit: ['digest', 'contact'],
   },
+  {
+    name: 'availability-calendar',
+    uri: 'ui://openstay/availability-calendar-v1.html',
+    title: 'Availability calendar',
+    description: 'The nights of a listing month by month, each free, taken or blocked by an outside calendar',
+    file: join('mcp-apps', 'availability-calendar.html'),
+    omit: [],
+  },
 ];
 
 export const viewNamed = (name: string): View | undefined => VIEWS.find(view => view.name === name);

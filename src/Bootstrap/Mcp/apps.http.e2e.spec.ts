@@ -249,7 +249,14 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
         .filter(tool => tool._meta?.ui)
         .map(tool => tool.name)
         .sort(),
-    ).toEqual(['show_booking', 'show_listing_photos', 'show_listing_preview', 'show_quote', 'show_search_results']);
+    ).toEqual([
+      'show_availability',
+      'show_booking',
+      'show_listing_photos',
+      'show_listing_preview',
+      'show_quote',
+      'show_search_results',
+    ]);
   });
 
   it('serves the view as a ui:// resource: self-contained HTML of the MCP Apps type, images from the photos’ origin only, no connection', async () => {
@@ -562,5 +569,67 @@ describe('the booking summary, an MCP Apps view, over POST /mcp', () => {
     expect(content.mimeType).toBe(UI_MIME_TYPE);
     expect(content._meta.ui.csp).toEqual({ connectDomains: [], resourceDomains: [new URL(app.address).origin] });
     expect(content.text).not.toMatch(/pay_booking|cancel_booking|request_approval/);
+  });
+});
+
+describe('the availability calendar, an MCP Apps view, over POST /mcp', () => {
+  const CALENDAR = 'ui://openstay/availability-calendar-v1.html';
+  type Nights = { items: { date: string; available: boolean; source: string | null }[] };
+  type Answered = { isError?: boolean; structuredContent: Nights; content: { text: string }[] };
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+
+  it('lists show_availability with its view, taking and answering what check_availability does', async () => {
+    const tools = ((await rpc('tools/list', {})).result as { tools: (Tool & { inputSchema: unknown })[] }).tools;
+    const shown = tools.find(tool => tool.name === 'show_availability')!;
+    const read = tools.find(tool => tool.name === 'check_availability')!;
+    expect(shown._meta).toMatchObject({
+      ui: { resourceUri: CALENDAR, visibility: ['model', 'app'] },
+      'openai/outputTemplate': CALENDAR,
+      securitySchemes: [{ type: 'noauth' }],
+    });
+    expect(read._meta?.ui).toBeUndefined();
+    expect(shown.inputSchema).toEqual(read.inputSchema);
+    expect(shown.outputSchema).toEqual(read.outputSchema);
+  });
+
+  it('answers the nights of a published listing, the ones its host blocked taken, as check_availability does', async () => {
+    const { listingId, token } = await host(`Calendrier-${Date.now()}`);
+    await command(`/listings/${listingId}/publish`, undefined, token);
+    await command(`/listings/${listingId}/block`, { from: day(12), to: day(14) }, token);
+    const range = { listingId, from: day(10), to: day(17) };
+    const shown = (await rpc('tools/call', { name: 'show_availability', arguments: range })).result as Answered;
+    const read = (await rpc('tools/call', { name: 'check_availability', arguments: range })).result as Answered;
+    expect(shown.isError).toBeFalsy();
+    expect(shown.structuredContent).toEqual(read.structuredContent);
+    expect(JSON.parse(shown.content[0].text)).toEqual(shown.structuredContent);
+    expect(shown.structuredContent.items.map(night => night.available)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  it('refuses a range that makes no sense by name, which the view shows', async () => {
+    const { listingId, token } = await host();
+    await command(`/listings/${listingId}/publish`, undefined, token);
+    const refused = (
+      await rpc('tools/call', { name: 'show_availability', arguments: { listingId, from: day(10), to: day(5) } })
+    ).result as Answered;
+    expect(refused.isError).toBe(true);
+    expect(JSON.parse(refused.content[0].text)).toMatchObject({ status: 400 });
+  });
+
+  it('serves the calendar under the same policy', async () => {
+    const [content] = (
+      (await rpc('resources/read', { uri: CALENDAR })).result as {
+        contents: { mimeType: string; text: string; _meta: { ui: { csp: Record<string, string[]> } } }[];
+      }
+    ).contents;
+    expect(content.mimeType).toBe(UI_MIME_TYPE);
+    expect(content._meta.ui.csp).toEqual({ connectDomains: [], resourceDomains: [new URL(app.address).origin] });
   });
 });

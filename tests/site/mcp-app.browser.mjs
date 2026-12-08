@@ -950,3 +950,120 @@ for (const theme of ['light', 'dark']) {
     await context.close();
   });
 }
+
+// ---- The availability calendar (show_availability): the nights as OpenStay says, a month read through the host. ----
+const nightsOf = (from, to, { taken = [], imported = [] } = {}) => {
+  const items = [];
+  for (let time = Date.parse(`${from}T00:00:00Z`); time < Date.parse(`${to}T00:00:00Z`); time += 86_400_000) {
+    const date = new Date(time).toISOString().slice(0, 10);
+    const outside = imported.includes(date);
+    items.push({ date, available: !outside && !taken.includes(date), source: outside ? 'import' : null });
+  }
+  return { items };
+};
+const JULY = { listingId: 'listing-1', from: '2027-07-01', to: '2027-08-01' };
+
+test('the calendar shows a month, each night free, taken or blocked by an outside calendar; picked dates are asked as a quote', async () => {
+  const { page, frame, view, context } = await open({
+    view: 'availability-calendar',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(
+      nightsOf('2027-07-01', '2027-08-01', { taken: ['2027-07-14', '2027-07-15'], imported: ['2027-07-20'] }),
+    ),
+    input: JULY,
+  });
+  await frame.locator('.month h2').waitFor();
+  assert.equal(await frame.locator('.month h2').textContent(), 'juillet 2027');
+  assert.equal(await frame.locator('#summary').textContent(), '28 nuits libres sur 31');
+  assert.equal(await frame.locator('.day[data-night="taken"]').count(), 2);
+  assert.equal(await frame.locator('.day[data-night="import"]').count(), 1);
+  assert.match(
+    await frame.locator('[data-date="2027-07-20"]').getAttribute('aria-label'),
+    /20 juillet 2027, Bloquée par un calendrier extérieur/,
+  );
+  // July 1st 2027 is a Thursday: three empty cells before it, Monday first.
+  assert.equal(
+    await frame.locator('tbody tr').first().locator('td').nth(3).locator('button').getAttribute('data-date'),
+    '2027-07-01',
+  );
+
+  await frame.locator('[data-date="2027-07-14"]').click();
+  await frame.locator('#status', { hasText: 'n’est pas libre' }).waitFor();
+  await frame.locator('[data-date="2027-07-05"]').click();
+  assert.equal(await frame.locator('#picked').textContent(), 'Choisissez le jour du départ.');
+  await frame.locator('[data-date="2027-07-09"]').click();
+  assert.equal(await frame.locator('#picked').textContent(), 'Du 5 juillet 2027 au 9 juillet 2027, 4 nuits.');
+  assert.equal(await frame.locator('.day[data-picked="between"]').count(), 3);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'calendar-desktop-light');
+  await frame.getByRole('button', { name: 'Demander un devis pour ces dates' }).click();
+  await frame.locator('#status', { hasText: 'Demande envoyée' }).waitFor();
+  const log = await page.evaluate(() => window.__log);
+  assert.deepEqual(log.find(message => message.method === 'ui/message').params.content, {
+    type: 'text',
+    text: 'Fais-moi un devis pour l’annonce listing-1 du 2027-07-05 au 2027-07-09.',
+  });
+  assert.equal(log.filter(message => message.method === 'tools/call').length, 0);
+  await context.close();
+});
+
+test('the calendar says when picked dates include a night that is not free, and offers no quote for them', async () => {
+  const { frame, context } = await open({
+    view: 'availability-calendar',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(nightsOf('2027-07-01', '2027-08-01', { taken: ['2027-07-14'] })),
+    input: JULY,
+  });
+  await frame.locator('[data-date="2027-07-12"]').click();
+  // The day a stay ends on may be a taken night: the traveller leaves that morning.
+  await frame.locator('[data-date="2027-07-14"]').click();
+  assert.equal(await frame.locator('.notice.warn').count(), 0);
+  await frame.locator('[data-date="2027-07-12"]').click();
+  await frame.locator('[data-date="2027-07-16"]').click();
+  assert.equal(await frame.locator('.notice.warn').textContent(), 'These dates include a night that is not free.');
+  assert.equal(await frame.locator('[data-action="quote"]').count(), 0);
+  await context.close();
+});
+
+test('the calendar reads the next month through the host, with the same tool and the listing', async () => {
+  const { page, frame, context } = await open({
+    view: 'availability-calendar',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(nightsOf('2027-07-01', '2027-08-01')),
+    refreshed: answered(nightsOf('2027-08-01', '2027-09-01', { taken: ['2027-08-15'] })),
+    input: JULY,
+  });
+  await frame.getByRole('button', { name: /Next month/ }).click();
+  await frame.locator('.month h2', { hasText: 'August 2027' }).waitFor();
+  const call = (await page.evaluate(() => window.__log)).find(message => message.method === 'tools/call');
+  assert.deepEqual(call.params, {
+    name: 'show_availability',
+    arguments: { listingId: 'listing-1', from: '2027-08-01', to: '2027-09-01' },
+  });
+  assert.equal(await frame.locator('#summary').textContent(), '30 free nights of 31');
+  await context.close();
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`the calendar on a phone, ${theme}: fits the width, and passes axe`, async () => {
+    const { page, frame, view, context } = await open(
+      {
+        view: 'availability-calendar',
+        context: { theme, locale: 'fr-FR' },
+        result: answered(nightsOf('2027-07-01', '2027-08-01', { taken: ['2027-07-14'], imported: ['2027-07-20'] })),
+        input: JULY,
+      },
+      { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+    );
+    await frame.locator('.month').waitFor();
+    await frame.locator('[data-date="2027-07-05"]').click();
+    await frame.locator('[data-date="2027-07-08"]').click();
+    const overflow = await view.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+    assert.deepEqual(await axe(view), []);
+    await shot(page, `calendar-phone-${theme}`);
+    await context.close();
+  });
+}

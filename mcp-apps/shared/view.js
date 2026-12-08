@@ -113,7 +113,14 @@ globalThis.openstayView = function openstayView({
 
   // ---- Asking again, through the host: the same tool, held to the same caller and the same scopes as the model's call. ----
   async function refresh() {
-    const args = argsOf(data, toolInput);
+    return read(argsOf(data, toolInput));
+  }
+
+  /**
+   * Reads the view's tool with other arguments (another month of a calendar), through the host, as a refresh does: what it
+   * answers replaces what the view shows, and the arguments become the input the view reads from.
+   */
+  async function read(args) {
     if (!args) return;
     const button = document.getElementById('refresh');
     if (button) {
@@ -123,7 +130,9 @@ globalThis.openstayView = function openstayView({
     app.setAttribute('aria-busy', 'true');
     try {
       const name = typeof tool === 'function' ? tool(data, toolInput) : tool;
-      receive(await request('tools/call', { name, arguments: args }), { refreshed: true });
+      const answer = await request('tools/call', { name, arguments: args });
+      if (!(answer && answer.isError)) toolInput = args;
+      receive(answer, { refreshed: true });
     } catch (error) {
       renderNotice('error', `${t.failed} ${(error && error.message) || ''}`);
     }
@@ -451,6 +460,7 @@ globalThis.openstayView = function openstayView({
     gallery,
     card,
     message,
+    read,
     toolbar,
     status,
     get t() {
