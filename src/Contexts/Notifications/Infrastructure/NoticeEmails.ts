@@ -358,6 +358,67 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
       };
     }
 
+    case 'password-reset': {
+      // The token is in the fragment: it never reaches a server's logs, nor a page's referrer (ADR 128).
+      const link = `${page('reset/')}#account=${encodeURIComponent(notice.accountId)}&token=${encodeURIComponent(notice.token)}`;
+      return lang === 'fr'
+        ? {
+            subject: 'Choisir un nouveau mot de passe',
+            blocks: [
+              paragraph(`Un nouveau mot de passe a été demandé pour votre compte OpenStay.`),
+              action('Choisir un nouveau mot de passe', link),
+              paragraph(
+                `Ce lien est valable une demi-heure et ne sert qu'une fois. Si vous n'avez rien demandé, ignorez cet e-mail : ` +
+                  `votre mot de passe reste inchangé.`,
+              ),
+            ],
+          }
+        : {
+            subject: 'Choose a new password',
+            blocks: [
+              paragraph(`A new password was asked for your OpenStay account.`),
+              action('Choose a new password', link),
+              paragraph(
+                `This link works for half an hour, and once. If you did not ask for it, ignore this email: ` +
+                  `your password is unchanged.`,
+              ),
+            ],
+          };
+    }
+
+    case 'password-changed': {
+      const at = arrivalTime(notice.at, 'UTC', lang);
+      return lang === 'fr'
+        ? {
+            subject: 'Votre mot de passe a été changé',
+            blocks: [
+              paragraph(
+                `Le mot de passe de votre compte OpenStay a été changé le ${at}. ` +
+                  `Toutes les sessions ouvertes avant ont été déconnectées.`,
+              ),
+              action(
+                'Écrire au support',
+                page('support/'),
+                `Si ce n'est pas vous, demandez tout de suite un nouveau mot de passe, puis écrivez au support d’OpenStay`,
+              ),
+            ],
+          }
+        : {
+            subject: 'Your password was changed',
+            blocks: [
+              paragraph(
+                `The password of your OpenStay account was changed on ${at}. ` +
+                  `Every session opened before was signed out.`,
+              ),
+              action(
+                'Write to support',
+                page('support/'),
+                `If it was not you, ask for a new password at once, then write to OpenStay's support`,
+              ),
+            ],
+          };
+    }
+
     case 'calendar-conflict':
       return lang === 'fr'
         ? {
@@ -539,6 +600,9 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
   switch (notice.kind) {
     case 'email-verification':
       return { accountId: notice.accountId, address: notice.email };
+    case 'password-reset':
+    case 'password-changed':
+      return { accountId: notice.accountId };
     case 'booking-confirmed':
     case 'booking-requested':
     case 'calendar-conflict':

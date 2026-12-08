@@ -19,6 +19,18 @@ import {
   ReasonLength,
 } from './AccountSuspension';
 import {
+  InvalidPasswordResetLink,
+  isStoredReset,
+  MalformedPasswordResetToken,
+  PasswordResetEvent,
+  PasswordResetLinkExpired,
+  PasswordResetRequestedEvent,
+  PendingPasswordReset,
+  RESET_REQUEST_INTERVAL_SECONDS,
+  RESET_TOKEN_FORMAT,
+  sameToken,
+} from './PasswordReset';
+import {
   EMAIL_CODE_FORMAT,
   EmailChangedEvent,
   EmailVerificationRequestedEvent,
@@ -90,6 +102,8 @@ export interface AccountSnapshot {
   termsAccepted: string | null;
   /** Whether an administrator marked it as a demo account: every listing of the host is an example, booked by nobody. */
   demo: boolean;
+  /** The link asked for to set a new password, null (or absent, before ADR 128) when none is waiting. */
+  passwordReset?: PendingPasswordReset | null;
   version: number;
 }
 
@@ -124,6 +138,7 @@ export class Account extends AggregateRoot {
   #language: AccountLanguage;
   #termsAccepted: string | null;
   #demo = false;
+  #passwordReset: PendingPasswordReset | null = null;
 
   private constructor(
     id: Id,
@@ -236,6 +251,10 @@ export class Account extends AggregateRoot {
     }
     const language = AccountLanguage.create(snapshot.language);
     if (language.isFailure()) throw new Error(`Account ${snapshot.id} holds an invalid language`);
+    const passwordReset = snapshot.passwordReset ?? null;
+    if (passwordReset !== null && (email === null || !isStoredReset(passwordReset))) {
+      throw new Error(`Account ${snapshot.id} holds an invalid password reset`);
+    }
     if (typeof snapshot.demo !== 'boolean')
       throw new Error(`Account ${snapshot.id} holds no word on being a demo account`);
 
@@ -256,6 +275,7 @@ export class Account extends AggregateRoot {
       snapshot.version,
     );
     account.#demo = snapshot.demo;
+    account.#passwordReset = passwordReset;
     return account;
   }
 
@@ -307,6 +327,7 @@ export class Account extends AggregateRoot {
     this.#passwordHash = null;
     this.#emailVerified = false;
     this.#emailCode = null;
+    this.#passwordReset = null;
     this.#pendingTwoFactorSecret = null;
     this.#twoFactor = null;
     this.record(AccountClosedEvent.set({ accountId: this._id.value }));
@@ -428,6 +449,58 @@ export class Account extends AggregateRoot {
   }
 
   /**
+   * Someone asks for a new password for the account (ADR 128). The port proposed `token`; the aggregate checks its shape and keeps
+   * it with the request's id, the instant it was asked for and the one `validForSeconds` after `at` at which it stops being
+   * valid, and records the request for Accounts to announce. A link asked for before is replaced, so it no longer works. A
+   * request within a minute of the last one changes nothing and answers null: the inbox is not flooded. Refused when the account
+   * is closed or suspended, which the caller answers as it answers an unknown email, and when the token is malformed.
+   */
+  requestPasswordReset({
+    token,
+    at,
+    validForSeconds,
+  }: {
+    token: string;
+    at: Date;
+    validForSeconds: number;
+  }): IResult<string | null> {
+    if (this.#email === null) return Result.fail(new AccountIsClosed());
+    if (this.#suspended) return Result.fail(new AccountIsSuspended());
+    if (!RESET_TOKEN_FORMAT.test(token)) return Result.fail(new MalformedPasswordResetToken());
+
+    const last = this.#passwordReset;
+    if (last !== null && at.getTime() - Date.parse(last.requestedAt) < RESET_REQUEST_INTERVAL_SECONDS * 1000) {
+      return Result.ok(null);
+    }
+
+    const id = Id.generate().value;
+    const expiresAt = new Date(at.getTime() + validForSeconds * 1000).toISOString();
+    this.#passwordReset = { id, token, requestedAt: at.toISOString(), expiresAt };
+    this.record(PasswordResetRequestedEvent.set({ id, accountId: this._id.value, token, expiresAt }));
+    return Result.ok(id);
+  }
+
+  /**
+   * The account's new password, set through the link it was sent (ADR 128). The token must be the one kept, and the link still
+   * valid: then the hash is replaced, the link is spent, and the session epoch moves on, so every token issued before is refused.
+   * A wrong token, a link used or replaced, or none, is `InvalidPasswordResetLink`; a link past its time is
+   * `PasswordResetLinkExpired`. The password itself is the value object's, checked and hashed by the caller before.
+   */
+  resetPassword({ token, passwordHash, at }: { token: string; passwordHash: string; at: Date }): IResult<undefined> {
+    const pending = this.#passwordReset;
+    if (this.#email === null || pending === null || !sameToken(token, pending.token)) {
+      return Result.fail(new InvalidPasswordResetLink());
+    }
+    if (at.getTime() >= Date.parse(pending.expiresAt)) return Result.fail(new PasswordResetLinkExpired());
+
+    this.#passwordHash = passwordHash;
+    this.#passwordReset = null;
+    this.#sessionEpoch += 1;
+    this.record(PasswordResetEvent.set({ id: Id.generate().value, accountId: this._id.value, at: at.toISOString() }));
+    return Result.ok();
+  }
+
+  /**
    * The account changes its email (request 76). The address is the value object's, already checked; the one another account
    * uses is the handler's to refuse. A new address is not verified, and a code asked for before no longer works. The same address
    * again changes nothing, so a verified email stays verified.
@@ -439,6 +512,7 @@ export class Account extends AggregateRoot {
     this.#email = email;
     this.#emailVerified = false;
     this.#emailCode = null;
+    this.#passwordReset = null;
     this.record(EmailChangedEvent.set({ accountId: this._id.value, email: email.value }));
     return Result.ok();
   }
@@ -657,6 +731,7 @@ export class Account extends AggregateRoot {
       language: this.#language.value,
       termsAccepted: this.#termsAccepted,
       demo: this.#demo,
+      passwordReset: this.#passwordReset === null ? null : { ...this.#passwordReset },
       version: this.version,
     };
   }

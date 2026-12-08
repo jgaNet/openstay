@@ -18,6 +18,8 @@ import { UnmarkAccountAsDemoCommandEvent } from '@Contexts/Accounts/Application/
 import { RequestEmailVerificationCommandEvent } from '@Contexts/Accounts/Application/Commands/RequestEmailVerification/RequestEmailVerificationCommandEvent';
 import { VerifyEmailCommandEvent } from '@Contexts/Accounts/Application/Commands/VerifyEmail/VerifyEmailCommandEvent';
 import { ChangeEmailCommandEvent } from '@Contexts/Accounts/Application/Commands/ChangeEmail/ChangeEmailCommandEvent';
+import { RequestPasswordResetCommandEvent } from '@Contexts/Accounts/Application/Commands/RequestPasswordReset/RequestPasswordResetCommandEvent';
+import { ResetPasswordCommandEvent } from '@Contexts/Accounts/Application/Commands/ResetPassword/ResetPasswordCommandEvent';
 import { SetLanguageCommandEvent } from '@Contexts/Accounts/Application/Commands/SetLanguage/SetLanguageCommandEvent';
 import { ReinstateAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/ReinstateAccount/ReinstateAccountCommandEvent';
 import { PublishTermsCommandEvent } from '@Contexts/Accounts/Application/Commands/PublishTerms/PublishTermsCommandEvent';
@@ -116,6 +118,23 @@ export class FastifyAccountController {
   /** Accepted at once: the signed-in account gives back the code sent to its email (request 76). */
   async verifyEmail(req: FastifyRequest<{ Body: { code: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(VerifyEmailCommandEvent.set({ code: req.body.code }));
+  }
+
+  /**
+   * Accepted at once, from anyone: a link to set a new password is sent to the email's account, if there is one that can sign in
+   * (ADR 128). The operation succeeds the same way whether there is one or not.
+   */
+  async requestPasswordReset(req: FastifyRequest<{ Body: { email: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(RequestPasswordResetCommandEvent.set({ email: req.body.email }));
+  }
+
+  /** Accepted at once, from anyone: the new password, set through the link sent by email (ADR 128). */
+  async resetPassword(
+    req: FastifyRequest<{ Body: { accountId: string; token: string; password: string } }>,
+    reply: FastifyReply,
+  ) {
+    const { accountId, token, password } = req.body;
+    return reply.acceptCommand(ResetPasswordCommandEvent.set({ accountId, token, password }));
   }
 
   /** Accepted at once: the signed-in account sets the language it reads its notices in (feature 86). */

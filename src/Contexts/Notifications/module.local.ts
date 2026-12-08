@@ -13,7 +13,14 @@ import {
 import { StayPaidIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/StayPaidIntegrationEventHandler';
 import { ArrivalInstructionsDueIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/ArrivalInstructionsDueIntegrationEventHandler';
 import { ArrivalNoticeOwing } from '@Contexts/Notifications/Domain/ArrivalNotice/ArrivalNoticeOwing';
-import { EmailVerificationRequestedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import {
+  EmailVerificationRequestedIntegrationEvent,
+  PasswordChangedIntegrationEvent,
+  PasswordResetRequestedIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { PasswordResetRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/PasswordResetRequestedIntegrationEventHandler';
+import { PasswordChangedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/PasswordChangedIntegrationEventHandler';
+import { PasswordNoticeOwing } from '@Contexts/Notifications/Domain/PasswordNotice/PasswordNoticeOwing';
 import { CalendarConflictFoundIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 import { MessageSentIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/MessagingIntegrationEvents';
 import { AdministratorActingStartedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ActingIntegrationEvents';
@@ -85,6 +92,7 @@ export function notificationsWiring(
   const settingProposalOwing = new SettingProposalNoticeOwing(notices, languages);
   const arrivalOwing = new ArrivalNoticeOwing(notices, languages);
   const actingOwing = new ActingNoticeOwing(notices, languages);
+  const passwordOwing = new PasswordNoticeOwing(notices, languages);
 
   const module = new Module({
     name: 'Notifications',
@@ -139,6 +147,14 @@ export function notificationsWiring(
       {
         event: EmailVerificationRequestedIntegrationEvent,
         handlers: [new EmailVerificationRequestedIntegrationEventHandler(verificationOwing)],
+      },
+      {
+        event: PasswordResetRequestedIntegrationEvent,
+        handlers: [new PasswordResetRequestedIntegrationEventHandler(passwordOwing)],
+      },
+      {
+        event: PasswordChangedIntegrationEvent,
+        handlers: [new PasswordChangedIntegrationEventHandler(passwordOwing)],
       },
       {
         event: CalendarConflictFoundIntegrationEvent,

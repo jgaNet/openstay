@@ -226,6 +226,15 @@ function columnsOf(body: NoticeBody) {
   if (body.kind === 'administrator-acting') {
     return { ...none, accountId: body.accountId, startsOn: body.startedAt, endsOn: body.endsAt, reason: body.reason };
   }
+  // A password notice keeps its fields as JSON, as the newer kinds do (ADR 128).
+  if (body.kind === 'password-reset') {
+    const rest = { accountId: body.accountId, token: body.token, expiresAt: body.expiresAt };
+    return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
+  }
+  if (body.kind === 'password-changed') {
+    const rest = { accountId: body.accountId, at: body.at };
+    return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
+  }
   if (body.kind === 'setting-proposal-decided') {
     const rest = {
       hostId: body.hostId,
@@ -301,6 +310,17 @@ function columnsOf(body: NoticeBody) {
 /** The body is rebuilt in the field order it is sent in, so the service receives the same JSON every time. */
 function toSnapshot(row: NoticeRow): NoticeSnapshot {
   const lang = row.lang;
+  if (row.kind === 'password-reset' || row.kind === 'password-changed') {
+    const fields = JSON.parse(row.body_json!) as Record<string, string>;
+    return {
+      id: row.id,
+      kind: row.kind,
+      ...fields,
+      lang,
+      acceptedAt: row.accepted_at,
+      version: row.version,
+    } as NoticeSnapshot;
+  }
   if (row.kind === 'setting-proposal-decided') {
     const fields = JSON.parse(row.body_json!) as Omit<SettingProposalNoticeBody, 'kind' | 'lang'>;
     return {
