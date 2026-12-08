@@ -34,6 +34,35 @@ export function publishedContract(exposures: Exposure[], table: Operation[]): Pu
   };
 }
 
+/**
+ * What OpenAI's scan refuses in a tool's files (`openai/fileParams`, ADR 134): each field it names is a top-level input, one file or
+ * an array of files, and a file declares `download_url`, `file_id`, `mime_type` and `file_name`, requires the first two and no
+ * other. A tool its scan refuses is not served to ChatGPT in its new form. Answers what is wrong, nothing when the tool is sound.
+ */
+export function fileParamProblems(tool: Tool): string[] {
+  const fields = (tool._meta?.['openai/fileParams'] as string[] | undefined) ?? [];
+  type Schema = Record<string, unknown> & { $ref?: string };
+  const defs = ((tool.inputSchema as Record<string, unknown>).$defs ?? {}) as Record<string, Schema>;
+  const resolve = (schema: Schema | undefined): Schema | undefined =>
+    schema?.$ref ? defs[schema.$ref.replace('#/$defs/', '')] : schema;
+  return fields.flatMap(field => {
+    const declared = resolve((tool.inputSchema.properties as Record<string, Schema> | undefined)?.[field]);
+    if (!declared) return [`${tool.name}: ${field} is not a top-level input`];
+    const file = declared.type === 'array' ? resolve(declared.items as Schema) : declared;
+    const properties = Object.keys((file?.properties as object | undefined) ?? {}).sort();
+    const required = [...((file?.required as string[] | undefined) ?? [])].sort();
+    const problems: string[] = [];
+    if (file?.type !== 'object') problems.push(`${tool.name}: ${field} is not a file or an array of files`);
+    for (const name of ['download_url', 'file_id', 'file_name', 'mime_type'])
+      if (!properties.includes(name)) problems.push(`${tool.name}: ${field} does not declare ${name}`);
+    if (required.join(',') !== 'download_url,file_id')
+      problems.push(
+        `${tool.name}: ${field} must require download_url and file_id and nothing else (it requires ${required.join(', ') || 'nothing'})`,
+      );
+    return problems;
+  });
+}
+
 export function renderContract(contract: PublishedContract): string {
   return `${JSON.stringify(contract, null, 2)}\n`;
 }

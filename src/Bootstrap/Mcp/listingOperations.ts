@@ -136,25 +136,34 @@ const readListing = (application: Application, context: ExecutionContext, listin
 
 /** A command on one listing, its id in the input, answering the listing as the host reads it afterwards. */
 /**
- * add_listing_photo's input (ADR 130): the listing, and the photo either as a public https address (`url`) or as a file the host sent
- * in the conversation (`file`), which ChatGPT gives as an object with a temporary download address (`openai/fileParams`).
+ * A file the host sent or chose in ChatGPT, as OpenAI's file references are declared (`openai/fileParams`, ADR 130): a stable
+ * `file_id` and a temporary `download_url`, both required, and optionally the type it says and the file's name, never trusted.
+ * The four properties, those two required and no other: OpenAI's scan refuses a tool whose file schema says otherwise.
+ */
+const OPENAI_FILE: JsonSchema = {
+  type: 'object',
+  properties: {
+    download_url: { type: 'string' },
+    file_id: { type: 'string' },
+    mime_type: { type: 'string' },
+    file_name: { type: 'string' },
+  },
+  required: ['download_url', 'file_id'],
+  additionalProperties: false,
+};
+
+/**
+ * add_listing_photo's input (ADR 130): the listing, and the photo either as a public https address (`url`) or as one file the host
+ * sent in the conversation (`file`), an OpenAI file reference.
  */
 const PHOTO_INPUT: JsonSchema = {
   type: 'object',
+  $defs: { OpenAIFile: OPENAI_FILE },
   required: ['listingId'],
   properties: {
     listingId: { type: 'string' },
     url: { type: 'string', description: 'The public https address of the image' },
-    file: {
-      type: 'object',
-      description: 'A photo the host sent in the conversation, as the client gives it: its temporary download address',
-      properties: {
-        download_url: { type: 'string' },
-        file_id: { type: 'string' },
-        mime_type: { type: 'string' },
-        file_name: { type: 'string' },
-      },
-    },
+    file: { $ref: '#/$defs/OpenAIFile' },
   },
 };
 
@@ -168,23 +177,11 @@ function photoAddressOf(input: Record<string, unknown>): string {
 /**
  * upload_listing_photos' input (feature import-listing-photos): the listing, and the files the host sent or chose in ChatGPT, which it
  * gives as OpenAI's file references (`openai/fileParams`): a stable `file_id`, a temporary `download_url`, and optionally the type it
- * says and the file's name. Only `file_id` and `download_url` are required; neither the type nor the name is trusted.
+ * says and the file's name (OPENAI_FILE), one array at the top level of the input, as OpenAI's documentation declares it.
  */
 const UPLOAD_PHOTOS_INPUT: JsonSchema = {
   type: 'object',
-  $defs: {
-    OpenAIFile: {
-      type: 'object',
-      properties: {
-        download_url: { type: 'string' },
-        file_id: { type: 'string' },
-        mime_type: { type: 'string' },
-        file_name: { type: 'string' },
-      },
-      required: ['download_url', 'file_id'],
-      additionalProperties: false,
-    },
-  },
+  $defs: { OpenAIFile: OPENAI_FILE },
   properties: {
     listingId: { type: 'string' },
     photos: { type: 'array', minItems: 1, maxItems: 20, items: { $ref: '#/$defs/OpenAIFile' } },

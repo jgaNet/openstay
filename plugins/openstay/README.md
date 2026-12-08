@@ -71,6 +71,28 @@ After publication the directory re-reads the server daily: a tool's description 
 again, a tool removed goes at once, a tool added is reviewed on its own. A change to the listing or the skills is a new
 zip and a new version.
 
+## After a deployment (ADR 134)
+
+ChatGPT keeps its own copy of the tools: a tool the server adds or changes is not seen until that copy is renewed.
+
+1. Check what the server publishes, as ChatGPT reads it:
+
+   ```bash
+   yarn plugin:discover https://api.openstay.exostic.com/mcp
+   ```
+
+   It must end with `the server publishes this contract`. Otherwise it names the tool missing, in another form, or with a
+   file OpenAI's scan would refuse (`openai/fileParams`: the four properties, `download_url` and `file_id` required).
+2. Renew ChatGPT's copy. For a connection added in developer mode: open it at [ChatGPT Plugins](https://chatgpt.com/plugins),
+   select **Refresh**, check that the tools listed changed (for the photos: `upload_listing_photos`, and `add_listing_photo`
+   taking a file), then start a **new conversation**: one already open keeps the tools it began with. For the published
+   plugin: the directory reviews a changed or added tool on its own (continuous review); until it passes, users keep the
+   version reviewed last.
+3. Prove it in a real conversation, as a host with a draft listing: attach two or three photos (JPEG, PNG or WebP) and ask
+   « Ajoute ces photos à mon annonce OpenStay ». ChatGPT must call `upload_listing_photos` with the files and answer the
+   photos kept, without a link to another page; the listing's page then shows them. Attach a GIF and a file past 10 MB in
+   another message: each must be answered by its rule (`UnsupportedPhotoType`, `InvalidPhotoSize`), the others added.
+
 ## Antigravity
 
 The same folder is an Antigravity plugin: Antigravity reads `plugin.json` (the fields it knows: `name`, `description`,
