@@ -1,0 +1,78 @@
+# 135. A listing is previewed in an MCP Apps view, a presentation adapter over the same read
+
+## Context
+
+On 8 December 2026 the owner asked for a native presentation layer on the MCP channel, compatible with ChatGPT and with any
+other host: views rendered in the conversation, built on the MCP Apps extension rather than on a host's own API, starting with
+a read-only `show_listing_preview` that shows a listing with its real photos, description, amenities, prices, rules and status,
+and a gallery. The views are presentation: no business rule, no database, the use cases, the checks and the contracts reused;
+OAuth unchanged, no token handed to a view, the approvals of ADR 100 untouched, the content security policy kept to what is
+needed, the private arrival instructions never in a preview; a client that renders no view served as before.
+
+What the server had (audit): one tool per exposure fragment (ADR 101) over the transport's table of operations, each answering
+the route's shape (`structuredContent` and the same JSON as text); `resources` listing JSON only (the rates, and templates over
+`GetListing`, `GetCalendar`, `GetStayPrice`, `GetTransparency`); `_meta` read from the fragment (ADR 113), with ChatGPT's keys
+where they exist (`openai/fileParams`, `openai/toolInvocation/*`). `GetListing` is the read every channel uses: published to
+anyone, any state to the host and their organisation, `NotFound` otherwise; it answers `arrivalInstructions` to the host side.
+The photos are addresses of the bucket (`https://storage.googleapis.com/<bucket>`, or `GCS_PHOTOS_PUBLIC_URL`), or of this
+server for the local stand-in.
+
+What the extension says (the specification, stable since 2026-01-26; OpenAI's Apps SDK pages, read on 8 December 2026):
+
+- A tool is linked to its view by `_meta.ui.resourceUri`, a `ui://` resource whose content is `text/html;profile=mcp-app`;
+  ChatGPT "implements the open MCP Apps standard" and reads `_meta["openai/outputTemplate"]` as an optional alias.
+  `_meta.ui.visibility` (`["model", "app"]` by default) says who may call the tool: the model, the view, or both.
+- The content's `_meta.ui.csp` (`connectDomains`, `resourceDomains`, `frameDomains`, `baseUriDomains`) is what the host builds
+  the frame's policy from; what it does not name is refused (`default-src 'none'`). `resourceDomains` is `img-src` among others.
+- The view and the host speak JSON-RPC 2.0 over `postMessage`: `ui/initialize` (the host answers its context: theme, locale,
+  style variables, display mode), `ui/notifications/initialized`, then the host's `tool-input` and `tool-result`; the view may
+  call `tools/call`, which the host forwards to the server on the same connection, with the person's credentials, which the view
+  never sees. `host-context-changed`, `size-changed` and `resource-teardown` complete it.
+- A tool rendered in a view "MUST return meaningful content" for a host that renders none. ChatGPT treats a resource's URI as
+  a cache key: a breaking change is published at a new URI.
+- Not settled by the sources: whether ChatGPT sends the `io.modelcontextprotocol/ui` capability at `initialize`, and whether
+  ChatGPT's model reads `structuredContent` (the specification says no, OpenAI's reference says yes).
+
+## Decision
+
+- **A view is named by the fragment.** `mcp.ui: listing-preview` in an exposure fragment says the tool's answer is rendered in
+  that view; `validateExposures()` refuses a view the server does not have, and a view over a command (a view over a command
+  would show what the person has not approved yet; ADR 100). The views are data in `src/Bootstrap/Mcp/apps.ts` (name, `ui://`
+  URI with a version, HTML file, what it leaves out); their HTML is in `mcp-apps/`, one self-contained document each.
+- **`show_listing_preview` is a second exposure of `GetListing`**, not a new operation: the same handler, the same caller, the
+  same refusals, the same scopes (none: anyone may read a published listing). It is the one tool with `_meta.ui`; the others,
+  and the listing resource (`openstay://accommodations/{id}`, served by `get_accommodation_details`), are unchanged.
+- **What a view leaves out is left out everywhere.** The preview leaves out `arrivalInstructions`: from the tool's output
+  schema and from its answer, so the model and the frame read the same thing, to the host as to anyone. `get_accommodation_details`
+  still answers them to the host side.
+- **Standard keys first.** The tool carries `_meta.ui = { resourceUri, visibility: ["model", "app"] }` and ChatGPT's alias
+  `openai/outputTemplate`; no `window.openai`. The content carries `_meta.ui.csp = { connectDomains: [], resourceDomains: <the
+  photos' origins> }` and `prefersBorder`. The origins are those the composition root stores the photos at (the bucket's, its
+  CDN's, or this server's for the stand-in on a loopback host), https only otherwise; nothing else may be loaded.
+- **The view fetches nothing.** It shows the result it is handed, puts the host's text in as text, never as markup, loads the
+  photos lazily from their addresses, says which could not be loaded (gone, expired, an origin not named) and puts no image in
+  their place, says when there is none. It asks for the listing again only through the host (`tools/call` of
+  `show_listing_preview`, its **Refresh**), so the call is held to the same fragment and the same caller as the model's. It
+  follows the host's theme and locale (French and English), fits a phone, and reports its height.
+- **No capability gate.** The tool answers the same `content` and `structuredContent` to every client; a host that renders
+  no view reads the JSON as before. The instructions tell the model to call the preview again after a photo is added, removed or
+  reordered.
+
+## Consequences
+
+- One HTTP API, one rule set: the preview adds no route, no query, no rule; the inventory is unchanged.
+- The view's HTML is served from the repository's `mcp-apps/` at start; a missing file is a server that does not start.
+- `exposure.spec.ts` and `apps.spec.ts` hold the fragment and the view; `apps.http.e2e.spec.ts` holds, over `POST /mcp`, the
+  discovery, the resource, the policy, the photos loading from the origin it names, the draft refused to others and the answer
+  without the arrival instructions; `tests/site/mcp-app.browser.mjs` holds the view in a real browser, inside a host that speaks
+  the bridge under the policy a host builds: the photos, the missing ones, the gallery, the refresh, a refusal, light and dark,
+  phone and desktop, axe.
+- Not done here, and planned in this order, each a slice of its own with its view and its tests: `ListingGallery` as a view
+  of its own for the photo tools (refreshed after `upload_listing_photos`, `remove_listing_photo`, `reorder_listing_photos`);
+  `ListingCard` and `SearchResults` over `search_accommodations`; `BookingSummary` over a quote and a booking; `BookingCalendar`
+  over the nights; `HostDashboard` over the host's listings and bookings; `PhotoManager` and `ListingEditor`, the first views
+  that act, through the existing tools and, for what engages the person, the approval page of ADR 100, never around it.
+- `_meta.ui.domain`, which OpenAI asks for when a plugin with views is submitted to its directory, is set at submission, once
+  its meaning for the sandbox's origin is confirmed against OpenAI's migration note; it is not needed in developer mode.
+- Proven by suites, not yet in a host: the MCP Inspector and ChatGPT, on the desktop and on a phone, after a deployment
+  (`plugins/openstay/README.md`).

@@ -1,0 +1,338 @@
+// The listing preview, an MCP Apps view (ADR 135), in a real browser (Chromium, through Playwright), inside a host that speaks the
+// standard bridge as ChatGPT or any MCP Apps host does: the view is loaded in a frame of another origin, under the Content Security
+// Policy a host builds from the resource's `_meta.ui.csp` (images from the photos' origin only, no connection, no frame), handed the
+// tool's input and result, and asked to refresh through `tools/call`. Real photos load from the declared origin; one gone and one
+// from an origin the policy does not name are shown as unavailable, and nothing replaces them. Light and dark, French and English,
+// on a phone and a desktop, and axe's WCAG 2.2 AA rules. `yarn test:site`; SCREENSHOTS=<dir> also writes a screenshot of each.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile, mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import sharp from 'sharp';
+
+const require = createRequire(import.meta.url);
+const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
+const VIEW = await readFile(join(process.cwd(), 'mcp-apps', 'listing-preview.html'), 'utf8');
+const SHOTS = process.env.SCREENSHOTS || '';
+
+const png = (r, g, b) =>
+  sharp({ create: { width: 600, height: 400, channels: 3, background: { r, g, b } } })
+    .png()
+    .toBuffer();
+const PHOTOS = {
+  '/p1.png': await png(20, 120, 110),
+  '/p2.png': await png(200, 120, 40),
+  '/p3.png': await png(60, 60, 160),
+};
+
+let app; // the host and the view, on two names of the loopback, so two origins
+let photos; // the photos' origin, the one the policy names
+let elsewhere; // an origin the policy does not name
+let hostOrigin;
+let viewOrigin;
+let photoOrigin;
+let otherOrigin;
+let browser;
+const cases = new Map();
+
+const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
+
+before(async () => {
+  app = createServer((req, res) => {
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/view.html') {
+      // The policy a host builds from the resource's metadata: resourceDomains → img-src, connectDomains [] → connect-src 'none'.
+      res.writeHead(200, {
+        'content-type': 'text/html; charset=utf-8',
+        'content-security-policy': `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src ${photoOrigin}; connect-src 'none'; frame-src 'none'; base-uri 'self'`,
+      });
+      return res.end(VIEW);
+    }
+    if (url.pathname === '/host.html') {
+      const config = cases.get(url.searchParams.get('case'));
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      return res.end(host(config));
+    }
+    res.writeHead(404).end();
+  });
+  const port = await listen(app);
+  hostOrigin = `http://localhost:${port}`;
+  viewOrigin = `http://127.0.0.1:${port}`;
+  photos = createServer((req, res) => {
+    const body = PHOTOS[new URL(req.url, 'http://x').pathname];
+    if (!body) return res.writeHead(404).end();
+    res.writeHead(200, { 'content-type': 'image/png' });
+    res.end(body);
+  });
+  photoOrigin = `http://127.0.0.1:${await listen(photos)}`;
+  elsewhere = createServer((req, res) => res.writeHead(200, { 'content-type': 'image/png' }).end(PHOTOS['/p1.png']));
+  otherOrigin = `http://127.0.0.1:${await listen(elsewhere)}`;
+  browser = await chromium.launch();
+});
+
+after(async () => {
+  await browser?.close();
+  for (const server of [app, photos, elsewhere]) await new Promise(resolve => server?.close(resolve));
+});
+
+/** The host page: a frame for the view, and the bridge's other end, keeping every message on window.__log. */
+function host({ context, result, refreshed }) {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Host</title>
+<style>body{margin:0}iframe{border:0;width:100%;height:1400px;display:block}</style></head><body>
+<iframe id="view" title="OpenStay" src="${viewOrigin}/view.html" sandbox="allow-scripts"></iframe>
+<script>
+window.__log = [];
+const frame = document.getElementById('view');
+const post = message => frame.contentWindow.postMessage({ jsonrpc: '2.0', ...message }, '*');
+window.__post = post;
+window.addEventListener('message', event => {
+  if (event.source !== frame.contentWindow) return;
+  const message = event.data;
+  window.__log.push(message);
+  if (message.method === 'ui/initialize')
+    post({ id: message.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test-host', version: '1' }, hostCapabilities: {}, hostContext: ${JSON.stringify(context)} } });
+  if (message.method === 'ui/notifications/initialized') {
+    post({ method: 'ui/notifications/tool-input', params: { arguments: { listingId: 'listing-1' } } });
+    post({ method: 'ui/notifications/tool-result', params: ${JSON.stringify(result)} });
+  }
+  if (message.method === 'tools/call') post({ id: message.id, result: ${JSON.stringify(refreshed ?? result)} });
+});
+</script></body></html>`;
+}
+
+/** A listing as show_listing_preview answers it: no arrival instructions, the photos at their addresses. */
+const listing = (photoUrls, overrides = {}) => ({
+  id: 'listing-1',
+  title: 'Maison face à la mer',
+  description: 'Une maison lumineuse.\nÀ deux pas de la plage. <b>pas de balise</b>',
+  city: 'Châtelaillon-Plage',
+  country: 'FR',
+  capacity: 4,
+  bedrooms: 2,
+  beds: 3,
+  bathrooms: 1,
+  nightlyPrice: 20000,
+  cleaningFee: 2000,
+  currency: 'EUR',
+  cancellationPolicy: 'flexible',
+  status: 'draft',
+  minNights: 2,
+  maxNights: 14,
+  amenities: ['wifi', 'washing-machine'],
+  houseRules: { pets: false, smoking: false, events: false, checkInFrom: '16:00', checkOutBefore: '11:00' },
+  rating: null,
+  example: false,
+  photos: photoUrls.map((url, index) => ({
+    id: `photo-${index + 1}`,
+    url,
+    type: 'image/png',
+    size: 1000,
+    addedAt: '2026-12-08T10:00:00Z',
+  })),
+  ...overrides,
+});
+const answered = data => ({ content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data });
+
+let serial = 0;
+async function open(config, { device = { viewport: { width: 1280, height: 900 } }, colorScheme = 'light' } = {}) {
+  const id = String(++serial);
+  cases.set(id, config);
+  const context = await browser.newContext({ ...device, colorScheme });
+  const requests = [];
+  context.on('request', request => requests.push(request.url()));
+  const page = await context.newPage();
+  await page.goto(`${hostOrigin}/host.html?case=${id}`);
+  const frame = page.frameLocator('#view');
+  const view = page.frames().find(each => each.url().startsWith(`${viewOrigin}/view.html`));
+  return { page, frame, view, context, requests };
+}
+
+async function axe(view) {
+  await view.addScriptTag({ content: AXE });
+  return view.evaluate(async () => {
+    const result = await window.axe.run(document, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] },
+    });
+    return result.violations.map(
+      violation => `${violation.id}: ${violation.nodes.map(node => node.target.join(' ')).join(', ')}`,
+    );
+  });
+}
+
+const shot = async (page, name) => {
+  if (!SHOTS) return;
+  await mkdir(SHOTS, { recursive: true });
+  await page.screenshot({ path: join(SHOTS, `mcp-app-${name}.png`), fullPage: true });
+};
+
+test('initialises over the bridge, shows the listing with its real photos, and tells the host its height', async () => {
+  const data = listing([`${photoOrigin}/p1.png`, `${photoOrigin}/p2.png`, `${photoOrigin}/p3.png`]);
+  const { page, frame, view, context, requests } = await open({
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(data),
+  });
+  await frame.locator('h1').waitFor();
+  assert.equal(await frame.locator('h1').textContent(), 'Maison face à la mer');
+  // Host text is text: the tag it carries is shown, never made an element.
+  assert.match(await frame.locator('.description').textContent(), /<b>pas de balise<\/b>/);
+  assert.equal(await frame.locator('.description b').count(), 0);
+  assert.match(await frame.locator('.notice.warn').first().textContent(), /n’est pas publiée/);
+  assert.match(await frame.locator('.price').textContent(), /200,00\s€/);
+  assert.equal(await frame.locator('.counter').textContent(), 'Photo 1 sur 3');
+  assert.equal(await frame.locator('.thumb').count(), 3);
+  // The photos load, from the declared origin: their real size, not a placeholder's.
+  await frame.locator('.stage img').evaluate(img => img.decode());
+  assert.equal(await frame.locator('.stage img').evaluate(img => img.naturalWidth), 600);
+  assert.equal(await frame.locator('.stage img').getAttribute('src'), `${photoOrigin}/p1.png`);
+  // The lazy thumbnails load as they come into view.
+  await frame.locator('.thumb img').nth(2).scrollIntoViewIfNeeded();
+  await frame
+    .locator('.thumb img')
+    .nth(2)
+    .evaluate(img => img.decode());
+  const log = await page.evaluate(() => window.__log);
+  const init = log.find(message => message.method === 'ui/initialize');
+  assert.equal(init.params.protocolVersion, '2026-01-26');
+  assert.ok(log.some(message => message.method === 'ui/notifications/initialized'));
+  assert.ok(log.some(message => message.method === 'ui/notifications/size-changed' && message.params.height > 300));
+  // Nothing but the frame and the photos was asked for: the view fetches nothing of its own.
+  const asked = requests.filter(url => !url.startsWith(`${hostOrigin}/host.html`));
+  assert.ok(
+    asked.every(url => url === `${viewOrigin}/view.html` || url.startsWith(`${photoOrigin}/`)),
+    asked.join('\n'),
+  );
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'desktop-light');
+  await context.close();
+});
+
+test('moves through the gallery with its buttons, its thumbnails and the arrow keys', async () => {
+  const data = listing([`${photoOrigin}/p1.png`, `${photoOrigin}/p2.png`, `${photoOrigin}/p3.png`]);
+  const { frame, context } = await open({ context: { theme: 'light', locale: 'fr-FR' }, result: answered(data) });
+  await frame.locator('.stage img').waitFor();
+  await frame.getByRole('button', { name: 'Photo suivante' }).click();
+  assert.equal(await frame.locator('.counter').textContent(), 'Photo 2 sur 3');
+  await frame.locator('.gallery').press('ArrowRight');
+  assert.equal(await frame.locator('.counter').textContent(), 'Photo 3 sur 3');
+  await frame.locator('.gallery').press('ArrowRight');
+  assert.equal(await frame.locator('.counter').textContent(), 'Photo 1 sur 3');
+  await frame.locator('.thumb').nth(1).click();
+  assert.equal(await frame.locator('.stage img').getAttribute('src'), `${photoOrigin}/p2.png`);
+  assert.equal(await frame.locator('.thumb').nth(1).getAttribute('aria-current'), 'true');
+  await context.close();
+});
+
+test('says which photos could not be loaded, gone or from an origin the policy does not name, and puts nothing in their place', async () => {
+  const data = listing([`${photoOrigin}/p1.png`, `${photoOrigin}/expired.png`, `${otherOrigin}/p1.png`]);
+  const { page, frame, context } = await open({ context: { theme: 'light', locale: 'fr-FR' }, result: answered(data) });
+  await frame.locator('h1').waitFor();
+  for (const index of [1, 2]) await frame.locator('.thumb').nth(index).scrollIntoViewIfNeeded();
+  await frame.locator('[data-missing="photo-2"]').first().waitFor();
+  await frame.locator('[data-missing="photo-3"]').first().waitFor();
+  assert.match(await frame.locator('.gallery .notice.warn').textContent(), /^2 photos n’ont pas pu être chargées/);
+  await frame.locator('.thumb').nth(1).click();
+  assert.equal(await frame.locator('.stage [data-missing="photo-2"]').textContent(), 'Photo indisponible');
+  assert.equal(await frame.locator('.stage img').count(), 0);
+  // The one image that loads is the listing's own.
+  assert.deepEqual(await frame.locator('img').evaluateAll(images => images.map(img => img.getAttribute('src'))), [
+    `${photoOrigin}/p1.png`,
+  ]);
+  await shot(page, 'missing-photos');
+  await context.close();
+});
+
+test('says so when the listing has no photo, without a stand-in image', async () => {
+  const { frame, context } = await open({
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(listing([])),
+  });
+  await frame.locator('h1').waitFor();
+  assert.match(await frame.locator('.notice.warn').nth(1).textContent(), /Aucune photo pour l’instant/);
+  assert.equal(await frame.locator('img').count(), 0);
+  await context.close();
+});
+
+test('refreshes through the host with the same tool, and shows the photos in their new order', async () => {
+  const before = listing([`${photoOrigin}/p1.png`, `${photoOrigin}/p2.png`]);
+  const after = listing([`${photoOrigin}/p2.png`, `${photoOrigin}/p1.png`, `${photoOrigin}/p3.png`]);
+  const { page, frame, context } = await open({
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(before),
+    refreshed: answered(after),
+  });
+  await frame.locator('.stage img').waitFor();
+  await frame.getByRole('button', { name: 'Actualiser' }).click();
+  await frame.locator('.thumb').nth(2).waitFor();
+  const call = (await page.evaluate(() => window.__log)).find(message => message.method === 'tools/call');
+  assert.deepEqual(call.params, { name: 'show_listing_preview', arguments: { listingId: 'listing-1' } });
+  assert.equal(await frame.locator('.stage img').getAttribute('src'), `${photoOrigin}/p2.png`);
+  assert.equal(await frame.locator('.counter').textContent(), 'Photo 1 sur 3');
+  assert.equal(await frame.locator('#status').textContent(), 'Annonce actualisée.');
+  await context.close();
+});
+
+test('shows a refusal by the name of the rule that refused it', async () => {
+  const refusal = {
+    isError: true,
+    content: [{ type: 'text', text: JSON.stringify({ error: 'NotFound', message: 'Listing not found', status: 404 }) }],
+  };
+  const { frame, context } = await open({ context: { theme: 'light', locale: 'fr-FR' }, result: refusal });
+  const alert = frame.getByRole('alert');
+  await alert.waitFor();
+  assert.match(await alert.textContent(), /NotFound/);
+  assert.equal(await frame.getByRole('button', { name: 'Actualiser' }).count(), 1);
+  await context.close();
+});
+
+for (const [name, device] of [
+  ['phone', { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true }],
+  ['desktop', { viewport: { width: 1280, height: 900 } }],
+]) {
+  for (const theme of ['light', 'dark']) {
+    test(`follows the host's ${theme} theme and English locale on a ${name}, fits the width, and passes axe`, async () => {
+      const data = listing([`${photoOrigin}/p1.png`, `${photoOrigin}/p2.png`], {
+        status: 'published',
+        rating: { overall: 4.6, count: 12, cleanliness: 5, accuracy: 4, communication: 5 },
+      });
+      const { page, frame, view, context } = await open(
+        { context: { theme, locale: 'en-GB' }, result: answered(data) },
+        { device, colorScheme: theme === 'dark' ? 'light' : 'dark' }, // the host's theme wins over the device's scheme
+      );
+      await frame.locator('h1').waitFor();
+      assert.equal(await frame.locator('.counter').textContent(), 'Photo 1 of 2');
+      assert.equal(await frame.locator('html').getAttribute('lang'), 'en');
+      const background = await frame.locator('body').evaluate(body => getComputedStyle(body).backgroundColor);
+      assert.equal(background, theme === 'dark' ? 'rgb(23, 23, 23)' : 'rgb(255, 255, 255)');
+      assert.equal(await frame.locator('.notice.warn:visible').count(), 0);
+      // Nothing but what the listing says: no stray text where a part is absent.
+      assert.doesNotMatch(await frame.locator('main').textContent(), /null|undefined/);
+      assert.match(await frame.locator('main').textContent(), /4\.6 \/ 5 · 12 reviews/);
+      const overflow = await view.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+      assert.deepEqual(await axe(view), []);
+      await shot(page, `${name}-${theme}`);
+      await context.close();
+    });
+  }
+}
+
+test('changes theme when the host says its context changed, without loading again', async () => {
+  const { page, frame, context, requests } = await open({
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(listing([`${photoOrigin}/p1.png`])),
+  });
+  await frame.locator('h1').waitFor();
+  const loaded = requests.length;
+  await page.evaluate(() =>
+    window.__post({ method: 'ui/notifications/host-context-changed', params: { theme: 'dark' } }),
+  );
+  await frame.locator('html[data-theme="dark"]').waitFor();
+  assert.equal(await frame.locator('body').evaluate(body => getComputedStyle(body).backgroundColor), 'rgb(23, 23, 23)');
+  assert.equal(requests.length, loaded);
+  await context.close();
+});

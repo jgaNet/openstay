@@ -5,6 +5,8 @@ import { load } from 'js-yaml';
 
 import { isDelegationScope } from '@Contexts/Accounts/Domain/AgentAccess/Scopes';
 
+import { viewNamed } from './apps';
+
 /**
  * The exposure of an operation on the MCP channel (ADR 101): what the code cannot say about a tool — its public
  * name and description, whether it only reads, its risk level, whether it needs an approval (ADR 100), the caller
@@ -42,6 +44,11 @@ export interface Exposure {
      * from their provider's addresses), published as `openWorldHint`. False by default.
      */
     open_world: boolean;
+    /**
+     * The view the host renders the tool's answer in, where it renders views (MCP Apps, ADR 135): a name of `VIEWS`. None by default:
+     * the tool then answers as every tool does, and a host that renders no view reads the same answer either way.
+     */
+    ui?: string;
   };
   /**
    * `scopes_of`, when set, names the argument that names the operation this one serves (ADR 116): the token is then held to the
@@ -99,6 +106,8 @@ export function parseExposure(text: string, source: string): Exposure {
     throw new Error(`${source}: "mcp.file_params" is a list of argument names`);
   if (mcp.open_world !== undefined && typeof mcp.open_world !== 'boolean')
     throw new Error(`${source}: "mcp.open_world" is true or false`);
+  if (mcp.ui !== undefined && (typeof mcp.ui !== 'string' || !mcp.ui))
+    throw new Error(`${source}: "mcp.ui" names a view`);
   if (!isObject(security) || (security.caller !== 'anyone' && security.caller !== 'signed-in'))
     throw new Error(`${source}: "security.caller" is anyone or signed-in`);
   if (!Array.isArray(security.scopes) || security.scopes.some(scope => typeof scope !== 'string'))
@@ -119,6 +128,7 @@ export function parseExposure(text: string, source: string): Exposure {
       profile: mcp.profile === true,
       file_params: Array.isArray(mcp.file_params) ? [...(mcp.file_params as string[])] : [],
       open_world: mcp.open_world === true,
+      ...(typeof mcp.ui === 'string' ? { ui: mcp.ui } : {}),
     },
     security: {
       caller: security.caller,
@@ -178,6 +188,11 @@ export function validateExposures(exposures: Exposure[], operations: ExposedOper
       problems.push(`${where}: the handler says anyone may ask for it; the fragment says otherwise`);
     if (operation.kind === 'command' && !operation.anonymous && exposure.security.caller !== 'signed-in')
       problems.push(`${where}: the handler needs a signed-in caller; the fragment says anyone`);
+    if (exposure.mcp.ui !== undefined && !viewNamed(exposure.mcp.ui))
+      problems.push(`${where}: ${exposure.mcp.ui} is not a view of the server (ADR 135)`);
+    // A view renders an answer: a read, for now; a view over a command would show what the person has not approved yet (ADR 135).
+    if (exposure.mcp.ui !== undefined && operation.kind !== 'query')
+      problems.push(`${where}: a view renders a read, and this operation is a command (ADR 135)`);
     if (exposure.execution.idempotent && !operation.idempotent)
       problems.push(`${where}: the command takes no idempotency key, so it is not idempotent`);
     for (const scope of exposure.security.scopes)

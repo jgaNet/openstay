@@ -6,6 +6,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
+import { photoAddresses, photoOriginsOf } from './apps';
 import { loadExposures } from './exposure';
 import { operations } from './operations';
 import { OpenStayMcpServer } from './OpenStayMcpServer';
@@ -27,6 +28,17 @@ try {
     operations,
     logger,
     info: { name: 'openstay', title: 'OpenStay', version: process.env.npm_package_version ?? '0.1.0' },
+    // The photos as the application stores them: the bucket's address, or the stand-in's at the public address (ADR 135).
+    apps: {
+      photoOrigins: () =>
+        photoOriginsOf(
+          photoAddresses({
+            gcsBucket: process.env.GCS_PHOTOS_BUCKET || undefined,
+            gcsPublicUrl: process.env.GCS_PHOTOS_PUBLIC_URL || undefined,
+            localBaseUrl: process.env.PUBLIC_URL || undefined,
+          }),
+        ),
+    },
   });
   await server.connect(new StdioServerTransport());
   logger.info('MCP server ready over STDIO', { tools: server.tools().length });

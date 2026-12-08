@@ -179,6 +179,7 @@ describe('the exposure fragments', () => {
       'set_seasonal_price',
       'set_seasonal_price_in_listings',
       'set_stay_limits',
+      'show_listing_preview',
       'start_acting_as',
       'start_conversation',
       'stop_acting_as',
@@ -418,5 +419,37 @@ describe('the exposure fragments', () => {
     expect(
       validateExposures([parsed({}), parsed({ operation: 'GetListing', context: 'Listings' })], operations),
     ).toEqual([expect.stringMatching(/already used/)]);
+  });
+
+  it('render a read in a view the server has, and only a read (ADR 135)', () => {
+    const parsed = (overrides: Record<string, unknown>) => parseExposure(fragment(overrides), 'x.yaml');
+    const preview = (ui: string) =>
+      parsed({
+        operation: 'GetListing',
+        context: 'Listings',
+        mcp: { name: 'show_listing_preview', description: 'd', read_only: true, risk: 'L0', approval: 'none', ui },
+      });
+    expect(preview('listing-preview').mcp.ui).toBe('listing-preview');
+    expect(validateExposures([preview('listing-preview')], operations)).toEqual([]);
+    expect(validateExposures([preview('nowhere')], operations)).toEqual([expect.stringMatching(/not a view/)]);
+    expect(() => preview('')).toThrow(/mcp\.ui/);
+    const command = parsed({
+      operation: 'QuoteStay',
+      context: 'Booking',
+      mcp: {
+        name: 'create_booking_quote',
+        description: 'd',
+        read_only: false,
+        risk: 'L2',
+        approval: 'none',
+        ui: 'listing-preview',
+      },
+      security: { caller: 'signed-in', scopes: ['booking:write'] },
+      execution: { idempotent: false },
+    });
+    expect(validateExposures([command], operations)).toEqual([expect.stringMatching(/a view renders a read/)]);
+    expect(exposures.filter(exposure => exposure.mcp.ui).map(exposure => exposure.mcp.name)).toEqual([
+      'show_listing_preview',
+    ]);
   });
 });

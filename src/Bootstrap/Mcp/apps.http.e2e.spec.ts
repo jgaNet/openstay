@@ -1,0 +1,321 @@
+import sharp from 'sharp';
+
+import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { createApplication } from '@Bootstrap/Fastify/createApplication';
+
+import { UI_MIME_TYPE } from './apps';
+
+/**
+ * The listing preview as an MCP Apps host reads it (ADR 135), over POST /mcp in raw JSON-RPC: show_listing_preview is discovered with
+ * its view (`_meta.ui.resourceUri`, ChatGPT's alias beside it), the view is listed and read as a `ui://` resource of type
+ * `text/html;profile=mcp-app` with a policy that lets its frame load images from the photos' origin and connect nowhere, and the tool
+ * answers the listing with its real photos, which load from that origin, and without the host's private arrival instructions, to the
+ * host as to anyone; a draft is the host's only, and a client that renders no view reads the same answer as text. The photos are
+ * added as ChatGPT adds them (upload_listing_photos, a fake network for their temporary addresses); the authorization server is
+ * stood in for: `delegated:<subject>:<email>:<client>:<scopes>`.
+ */
+const ISSUER = 'https://tenant.example.auth0.com/';
+const authorizationServer = {
+  async verify(token: string) {
+    const [kind, subject, email, client, ...scopes] = token.split(':');
+    if (kind !== 'delegated' || !subject) return null;
+    return {
+      issuer: ISSUER,
+      subject,
+      email: email || null,
+      emailVerified: true,
+      clientId: client || 'chatgpt',
+      scopes: scopes.join(':').split(',').filter(Boolean),
+      expiresAt: new Date(Date.now() + 3600_000),
+      tokenId: null,
+    };
+  },
+};
+
+/** The files ChatGPT would hand over, by their temporary address; `fetched` lists every address read. */
+const FILES = new Map<string, () => Response>();
+const fetched: string[] = [];
+const photoNetwork = {
+  fetch: (async (input: string | URL | Request) => {
+    fetched.push(String(input));
+    const answer = FILES.get(String(input));
+    if (!answer) throw new Error(`ENOTFOUND ${String(input)}`);
+    return answer();
+  }) as typeof fetch,
+  resolve: async (hostname: string) => {
+    if (hostname === 'files.oaiusercontent.example') return ['93.184.216.41'];
+    throw new Error('ENOTFOUND');
+  },
+};
+
+let serial = 0;
+/** A file as ChatGPT passes it, with the type and the name it says (neither trusted). */
+function attached(bytes: Uint8Array, mime_type: string, file_name: string) {
+  const file_id = `file-${Date.now()}-${++serial}`;
+  const download_url = `https://files.oaiusercontent.example/${file_id}?se=2026-12-08T12%3A00Z&sig=secret${serial}`;
+  FILES.set(download_url, () => new Response(new Blob([bytes as Uint8Array<ArrayBuffer>]), { status: 200 }));
+  return { download_url, file_id, mime_type, file_name };
+}
+
+const codes: string[] = [];
+let app: FastifyApplication;
+let api: string;
+let endpoint: string;
+const image = async (n: number, format: 'jpeg' | 'png' | 'webp' | 'gif') =>
+  new Uint8Array(
+    await sharp({
+      create: {
+        width: 40 + n,
+        height: 30,
+        channels: 3,
+        background: { r: (n * 37) % 256, g: (n * 91) % 256, b: (n * 53) % 256 },
+      },
+    })
+      [format]()
+      .toBuffer(),
+  );
+
+beforeAll(async () => {
+  app = await createApplication({
+    photosLocal: true,
+    photoNetwork,
+    delegatedTokens: authorizationServer,
+    authorizationServerDomain: 'tenant.example.auth0.com',
+    mcpResource: 'https://api.openstay.example/mcp',
+    emailVerificationCodes: { propose: () => codes.shift() ?? '000000' },
+  });
+  await app.start(0);
+  api = `${app.address}/${app.apiPrefix}`;
+  endpoint = `${app.address}/mcp`;
+});
+afterAll(() => app.stop());
+
+const request = (method: string, path: string, body?: unknown, token?: string) =>
+  fetch(`${api}${path}`, {
+    method,
+    headers: {
+      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+async function settled(operationId: string, token: string): Promise<{ status: string; result?: { id: string } }> {
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const record = (await (
+      await fetch(`${api}/operations/${operationId}`, { headers: { authorization: `Bearer ${token}` } })
+    ).json()) as { status: string; result?: { id: string } };
+    if (record.status && record.status !== 'PENDING' && record.status !== 'SENT') return record;
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  throw new Error('The operation never ended');
+}
+
+async function command(path: string, body: unknown, token: string) {
+  const accepted = await request('POST', path, body, token);
+  expect(accepted.status).toBe(202);
+  const record = await settled(((await accepted.json()) as { operationId: string }).operationId, token);
+  expect(record.status).toBe('SUCCESS');
+  return record;
+}
+
+/** A host with a verified email, as the delegation needs, a draft listing, and the token ChatGPT holds for them. */
+async function host(): Promise<{ listingId: string; token: string; chatgpt: string }> {
+  const email = `preview-${++serial}-${Date.now()}@example.com`;
+  const created = await request('POST', '/accounts', { email, password: 'a-long-password', roles: ['host'] });
+  const { operationId } = (await created.json()) as { operationId: string };
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const record = (await (await fetch(`${api}/operations/${operationId}`)).json()) as { status: string };
+    if (record.status === 'SUCCESS') break;
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  const { token } = (await (
+    await request('POST', '/accounts/login', { email, password: 'a-long-password' })
+  ).json()) as { token: string };
+  codes.push('424242');
+  await command('/accounts/me/email/verify-request', {}, token);
+  await command('/accounts/me/email/verify', { code: '424242' }, token);
+  const drafted = await command(
+    '/listings',
+    {
+      title: 'Maison face à la mer',
+      city: 'Châtelaillon-Plage',
+      capacity: 4,
+      nightlyPrice: 20000,
+      cleaningFee: 2000,
+      cancellationPolicy: 'flexible',
+    },
+    token,
+  );
+  return {
+    listingId: drafted.result!.id,
+    token,
+    chatgpt: `delegated:auth0|chatgpt-${serial}:${email}:chatgpt:accommodation:read,accommodation:write`,
+  };
+}
+
+/** One JSON-RPC message to the endpoint, as ChatGPT posts it. */
+async function rpc(method: string, params: unknown, token?: string): Promise<Record<string, unknown>> {
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      'mcp-protocol-version': '2025-06-18',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: ++serial, method, params }),
+  });
+  expect(response.status).toBe(200);
+  return (await response.json()) as Record<string, unknown>;
+}
+
+type Tool = {
+  name: string;
+  outputSchema?: { properties: Record<string, unknown>; required?: string[] };
+  _meta?: Record<string, unknown>;
+};
+type Listing = {
+  id: string;
+  status: string;
+  title: string;
+  photos: { id: string; url: string }[];
+  arrivalInstructions?: unknown;
+};
+type Called = { isError?: boolean; structuredContent: Listing; content: { type: string; text: string }[] };
+
+const INSTRUCTIONS = 'La boîte à clés est à gauche de la porte, code 2468.';
+const call = async (name: string, args: Record<string, unknown>, token?: string) =>
+  (await rpc('tools/call', { name, arguments: args }, token)).result as Called;
+
+/** A draft with two photos, added as ChatGPT adds them, and private arrival instructions. */
+async function listingWithPhotos() {
+  const made = await host();
+  const added = (
+    await rpc(
+      'tools/call',
+      {
+        name: 'upload_listing_photos',
+        arguments: {
+          listingId: made.listingId,
+          photos: [
+            attached(await image(1, 'jpeg'), 'image/jpeg', 'facade.jpg'),
+            attached(await image(2, 'png'), 'image/png', 'salon.png'),
+          ],
+        },
+      },
+      made.chatgpt,
+    )
+  ).result as { isError?: boolean };
+  expect(added.isError).toBeFalsy();
+  const accepted = await request(
+    'PUT',
+    `/listings/${made.listingId}/arrival-instructions`,
+    { instructions: INSTRUCTIONS },
+    made.token,
+  );
+  expect(accepted.status).toBe(202);
+  expect((await settled(((await accepted.json()) as { operationId: string }).operationId, made.token)).status).toBe(
+    'SUCCESS',
+  );
+  return made;
+}
+
+describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
+  it('lists show_listing_preview with its view, and only the tool that renders in one', async () => {
+    const tools = ((await rpc('tools/list', {})).result as { tools: Tool[] }).tools;
+    const preview = tools.find(tool => tool.name === 'show_listing_preview')!;
+    expect(preview._meta).toMatchObject({
+      ui: { resourceUri: 'ui://openstay/listing-preview-v1.html', visibility: ['model', 'app'] },
+      'openai/outputTemplate': 'ui://openstay/listing-preview-v1.html',
+      securitySchemes: [{ type: 'noauth' }],
+    });
+    // What the view leaves out, the output schema leaves out: a client holds the answer to it.
+    expect(preview.outputSchema!.properties).not.toHaveProperty('arrivalInstructions');
+    expect(preview.outputSchema!.required).not.toContain('arrivalInstructions');
+    expect(preview.outputSchema!.properties).toHaveProperty('photos');
+    // Every other tool renders in no view.
+    expect(tools.filter(tool => tool._meta?.ui).map(tool => tool.name)).toEqual(['show_listing_preview']);
+  });
+
+  it('serves the view as a ui:// resource: self-contained HTML of the MCP Apps type, images from the photos’ origin only, no connection', async () => {
+    const listed = ((await rpc('resources/list', {})).result as { resources: { uri: string; mimeType: string }[] })
+      .resources;
+    expect(listed).toContainEqual(
+      expect.objectContaining({ uri: 'ui://openstay/listing-preview-v1.html', mimeType: UI_MIME_TYPE }),
+    );
+    const read = (await rpc('resources/read', { uri: 'ui://openstay/listing-preview-v1.html' })).result as {
+      contents: {
+        uri: string;
+        mimeType: string;
+        text: string;
+        _meta: { ui: { csp: Record<string, string[]>; prefersBorder: boolean } };
+      }[];
+    };
+    const [content] = read.contents;
+    expect(content.mimeType).toBe('text/html;profile=mcp-app');
+    expect(content.text).toMatch(/^<!doctype html>/i);
+    // Nothing is loaded from elsewhere: no script, style or font by address, no fetch of its own.
+    expect(content.text).not.toMatch(/<script[^>]+src=|<link[^>]+href=|@import|fetch\(|XMLHttpRequest|innerHTML/);
+    expect(content._meta.ui.csp).toEqual({ connectDomains: [], resourceDomains: [new URL(app.address).origin] });
+    expect(content._meta.ui.prefersBorder).toBe(true);
+  });
+
+  it('answers the host their draft with its real photos, which load from the declared origin, and never the arrival instructions', async () => {
+    const { listingId, chatgpt } = await listingWithPhotos();
+    const shown = await call('show_listing_preview', { listingId }, chatgpt);
+    expect(shown.isError).toBeFalsy();
+    expect(shown.structuredContent).toMatchObject({ id: listingId, status: 'draft', title: 'Maison face à la mer' });
+    expect(shown.structuredContent.photos).toHaveLength(2);
+    expect(shown.structuredContent).not.toHaveProperty('arrivalInstructions');
+    expect(shown.content[0].text).not.toContain(INSTRUCTIONS);
+    expect(JSON.stringify(shown)).not.toContain(INSTRUCTIONS);
+
+    const { contents } = (await rpc('resources/read', { uri: 'ui://openstay/listing-preview-v1.html' })).result as {
+      contents: { _meta: { ui: { csp: { resourceDomains: string[] } } } }[];
+    };
+    for (const photo of shown.structuredContent.photos) {
+      expect(contents[0]._meta.ui.csp.resourceDomains).toContain(new URL(photo.url).origin);
+      const served = await fetch(photo.url);
+      expect(served.status).toBe(200);
+      expect(served.headers.get('content-type')).toMatch(/^image\//);
+    }
+
+    // The host's own read through the other tool still carries them: the view is what leaves them out.
+    const details = await call('get_accommodation_details', { listingId }, chatgpt);
+    expect(details.structuredContent.arrivalInstructions).toBe(INSTRUCTIONS);
+  });
+
+  it('shows a draft to no one but its host: anonymous and another host are refused by name, as the read refuses them', async () => {
+    const { listingId } = await listingWithPhotos();
+    const anonymous = await call('show_listing_preview', { listingId });
+    expect(anonymous.isError).toBe(true);
+    expect(JSON.parse(anonymous.content[0].text)).toMatchObject({ error: 'NotFound', status: 404 });
+    const other = await host();
+    const stranger = await call('show_listing_preview', { listingId }, other.chatgpt);
+    expect(stranger.isError).toBe(true);
+    expect(JSON.parse(stranger.content[0].text)).toMatchObject({ error: 'NotFound' });
+  });
+
+  it('answers a client that renders no view the same listing, as JSON text beside the structured content', async () => {
+    const { listingId, chatgpt } = await listingWithPhotos();
+    const shown = await call('show_listing_preview', { listingId }, chatgpt);
+    expect(shown.content).toHaveLength(1);
+    expect(shown.content[0].type).toBe('text');
+    expect(JSON.parse(shown.content[0].text)).toEqual(shown.structuredContent);
+  });
+
+  it('keeps the listing resource on the tool without a view, which answers the host side in full', async () => {
+    const { listingId, chatgpt } = await listingWithPhotos();
+    const read = (await rpc('resources/read', { uri: `openstay://accommodations/${listingId}` }, chatgpt)).result as {
+      contents: { mimeType: string; text: string }[];
+    };
+    expect(read.contents[0].mimeType).toBe('application/json');
+    expect(JSON.parse(read.contents[0].text)).toMatchObject({ id: listingId, arrivalInstructions: INSTRUCTIONS });
+  });
+
+  it('refuses a resource no view is served at', async () => {
+    const answer = await rpc('resources/read', { uri: 'ui://openstay/nothing.html' });
+    expect(answer.error).toBeDefined();
+  });
+});

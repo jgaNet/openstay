@@ -1,0 +1,486 @@
+<!doctype html>
+<!--
+  OpenStay's listing preview, an MCP Apps view (ADR 135): the answer of show_listing_preview as travellers will see it, its photos in
+  a gallery. Presentation only: it shows what the tool answered, and asks for more only through the host, by the standard bridge
+  (JSON-RPC 2.0 over postMessage, ui/initialize then tools/call). It never sees a token, fetches nothing itself (the frame's policy
+  allows no connection) and loads images only from the photos' origins. Text written by the host is put in the page as text, never
+  as markup. One self-contained document: no build, no dependency, nothing loaded from elsewhere.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>OpenStay</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --os-bg: var(--color-background-primary, light-dark(#ffffff, #171717));
+        --os-bg-2: var(--color-background-secondary, light-dark(#f4f4f5, #232326));
+        --os-text: var(--color-text-primary, light-dark(#18181b, #f4f4f5));
+        --os-muted: var(--color-text-secondary, light-dark(#52525b, #a1a1aa));
+        --os-border: var(--color-border-primary, light-dark(#e4e4e7, #3f3f46));
+        --os-accent: light-dark(#0f766e, #5eead4);
+        --os-warn-bg: light-dark(#fef3c7, #422006);
+        --os-warn-text: light-dark(#78350f, #fde68a);
+        --os-error-bg: light-dark(#fee2e2, #450a0a);
+        --os-error-text: light-dark(#7f1d1d, #fecaca);
+        --os-radius: var(--border-radius-md, 12px);
+        --os-font: var(--font-sans, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+      }
+      :root[data-theme='light'] { color-scheme: light; }
+      :root[data-theme='dark'] { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; background: var(--os-bg); color: var(--os-text); font: 15px/1.5 var(--os-font); }
+      main { padding: 12px; max-width: 880px; margin: 0 auto; }
+      h1 { font-size: 1.25rem; line-height: 1.3; margin: 12px 0 2px; overflow-wrap: anywhere; }
+      h2 { font-size: 1rem; margin: 18px 0 6px; }
+      p { margin: 0 0 8px; }
+      .muted { color: var(--os-muted); }
+      .row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+      .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; border: 1px solid var(--os-border); }
+      .badge[data-status='published'] { color: var(--os-accent); border-color: currentColor; }
+      .badge[data-status='draft'], .badge[data-status='suspended'] { background: var(--os-warn-bg); color: var(--os-warn-text); border-color: transparent; }
+      .notice { padding: 10px 12px; border-radius: var(--os-radius); margin: 10px 0; }
+      .notice.warn { background: var(--os-warn-bg); color: var(--os-warn-text); }
+      .notice.error { background: var(--os-error-bg); color: var(--os-error-text); }
+      .price { font-size: 1.1rem; font-weight: 700; }
+      .description { white-space: pre-line; overflow-wrap: anywhere; }
+      .chips { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+      .chips li { background: var(--os-bg-2); border-radius: 999px; padding: 3px 10px; font-size: 0.875rem; }
+      dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+      dt { color: var(--os-muted); }
+      dd { margin: 0; }
+      button { font: inherit; color: inherit; background: var(--os-bg-2); border: 1px solid var(--os-border); border-radius: 999px; padding: 6px 14px; cursor: pointer; min-height: 36px; }
+      button:focus-visible, .thumb:focus-visible { outline: 3px solid var(--os-accent); outline-offset: 2px; }
+      button[disabled] { opacity: 0.6; cursor: progress; }
+      /* The gallery: the photo shown, the counter, the thumbnails in the host's order, the first the cover. */
+      .gallery { position: relative; }
+      .stage { position: relative; aspect-ratio: 3 / 2; background: var(--os-bg-2); border-radius: var(--os-radius); overflow: hidden; display: grid; place-items: center; }
+      .stage img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .stage .nav { position: absolute; top: 50%; transform: translateY(-50%); padding: 0; width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, var(--os-bg) 85%, transparent); }
+      .stage .prev { left: 8px; }
+      .stage .next { right: 8px; }
+      .counter { position: absolute; bottom: 8px; right: 8px; background: color-mix(in srgb, var(--os-bg) 85%, transparent); border-radius: 999px; padding: 2px 10px; font-size: 0.8rem; }
+      .missing { padding: 16px; text-align: center; color: var(--os-muted); }
+      .thumbs { display: flex; gap: 6px; overflow-x: auto; padding: 6px 2px; scroll-snap-type: x mandatory; }
+      .thumb { flex: 0 0 auto; width: 72px; height: 54px; padding: 0; border-radius: 8px; overflow: hidden; scroll-snap-align: start; border: 2px solid transparent; }
+      .thumb[aria-current='true'] { border-color: var(--os-accent); }
+      .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .thumb .missing { padding: 0; font-size: 0.7rem; line-height: 50px; }
+      .skeleton { background: linear-gradient(90deg, var(--os-bg-2), var(--os-border), var(--os-bg-2)); background-size: 200% 100%; animation: shimmer 1.2s infinite; border-radius: var(--os-radius); }
+      @keyframes shimmer { to { background-position: -200% 0; } }
+      @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+      .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+      footer { margin-top: 16px; }
+      @media (min-width: 640px) {
+        main { padding: 16px; }
+        .columns { display: grid; grid-template-columns: 3fr 2fr; gap: 20px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="aspect-ratio: 3 / 2"></div>
+      <p class="muted" id="loading">Chargement de l’annonce…</p>
+    </main>
+    <script>
+      (() => {
+        'use strict';
+        const PROTOCOL_VERSION = '2026-01-26';
+        const TOOL = 'show_listing_preview';
+        const TEXTS = {
+          fr: {
+            loading: 'Chargement de l’annonce…',
+            refreshing: 'Actualisation…',
+            refresh: 'Actualiser',
+            refreshed: 'Annonce actualisée.',
+            refused: 'OpenStay a refusé de montrer cette annonce',
+            failed: 'L’annonce n’a pas pu être chargée.',
+            cancelled: 'L’affichage a été annulé.',
+            noPhotos: 'Aucune photo pour l’instant : l’annonce n’en montre aucune, et aucune image n’est mise à leur place.',
+            photoMissing: 'Photo indisponible',
+            photosMissing: n =>
+              n > 1
+                ? `${n} photos n’ont pas pu être chargées : leur adresse a peut-être expiré ou n’est plus accessible. Aucune image n’est mise à leur place.`
+                : '1 photo n’a pas pu être chargée : son adresse a peut-être expiré ou n’est plus accessible. Aucune image n’est mise à sa place.',
+            photo: (i, n) => `Photo ${i} sur ${n}`,
+            previous: 'Photo précédente',
+            next: 'Photo suivante',
+            gallery: 'Photos de l’annonce',
+            cover: 'couverture',
+            perNight: 'par nuit',
+            price: 'Prix',
+            colon: ' : ',
+            cleaning: 'Ménage',
+            guests: n => `${n} voyageur${n > 1 ? 's' : ''}`,
+            bedrooms: n => `${n} chambre${n > 1 ? 's' : ''}`,
+            beds: n => `${n} lit${n > 1 ? 's' : ''}`,
+            bathrooms: n => `${n} salle${n > 1 ? 's' : ''} de bain`,
+            description: 'Description',
+            noDescription: 'Pas encore de description.',
+            amenities: 'Équipements',
+            noAmenities: 'Aucun équipement déclaré.',
+            rules: 'Règlement',
+            pets: 'Animaux',
+            smoking: 'Fumer',
+            events: 'Fêtes et événements',
+            allowed: 'autorisés',
+            notAllowed: 'interdits',
+            arrival: 'Arrivée à partir de',
+            departure: 'Départ avant',
+            stay: 'Séjour',
+            nights: (min, max) => `de ${min} à ${max} nuits`,
+            cancellation: 'Annulation',
+            policy: { flexible: 'flexible', moderate: 'modérée', strict: 'stricte' },
+            status: { draft: 'Brouillon', published: 'Publiée', suspended: 'Suspendue', archived: 'Archivée' },
+            draftNotice: 'Cette annonce n’est pas publiée : seuls son hôte et son organisation la voient.',
+            rating: (score, count) => `${score.toFixed(1)} / 5 · ${count} avis`,
+            noRating: 'Pas encore d’avis',
+            example: 'Annonce de démonstration : elle ne peut pas être réservée.',
+          },
+          en: {
+            loading: 'Loading the listing…',
+            refreshing: 'Refreshing…',
+            refresh: 'Refresh',
+            refreshed: 'Listing refreshed.',
+            refused: 'OpenStay refused to show this listing',
+            failed: 'The listing could not be loaded.',
+            cancelled: 'The display was cancelled.',
+            noPhotos: 'No photos yet: the listing shows none, and no image is put in their place.',
+            photoMissing: 'Photo unavailable',
+            photosMissing: n =>
+              n > 1
+                ? `${n} photos could not be loaded: their addresses may have expired or may no longer be reachable. No image is put in their place.`
+                : '1 photo could not be loaded: its address may have expired or may no longer be reachable. No image is put in its place.',
+            photo: (i, n) => `Photo ${i} of ${n}`,
+            previous: 'Previous photo',
+            next: 'Next photo',
+            gallery: 'Photos of the listing',
+            cover: 'cover',
+            perNight: 'per night',
+            price: 'Price',
+            colon: ': ',
+            cleaning: 'Cleaning',
+            guests: n => `${n} guest${n > 1 ? 's' : ''}`,
+            bedrooms: n => `${n} bedroom${n > 1 ? 's' : ''}`,
+            beds: n => `${n} bed${n > 1 ? 's' : ''}`,
+            bathrooms: n => `${n} bathroom${n > 1 ? 's' : ''}`,
+            description: 'Description',
+            noDescription: 'No description yet.',
+            amenities: 'Amenities',
+            noAmenities: 'No amenity declared.',
+            rules: 'House rules',
+            pets: 'Pets',
+            smoking: 'Smoking',
+            events: 'Parties and events',
+            allowed: 'allowed',
+            notAllowed: 'not allowed',
+            arrival: 'Check-in from',
+            departure: 'Check-out before',
+            stay: 'Stay',
+            nights: (min, max) => `${min} to ${max} nights`,
+            cancellation: 'Cancellation',
+            policy: { flexible: 'flexible', moderate: 'moderate', strict: 'strict' },
+            status: { draft: 'Draft', published: 'Published', suspended: 'Suspended', archived: 'Archived' },
+            draftNotice: 'This listing is not published: only its host and their organisation see it.',
+            rating: (score, count) => `${score.toFixed(1)} / 5 · ${count} review${count > 1 ? 's' : ''}`,
+            noRating: 'No reviews yet',
+            example: 'Demo listing: it cannot be booked.',
+          },
+        };
+
+        const root = document.documentElement;
+        const app = document.getElementById('app');
+        let locale = navigator.language || 'fr';
+        let t = TEXTS[locale.startsWith('en') ? 'en' : 'fr'];
+        let listing = null;
+        let toolInput = {};
+        let shown = 0;
+        let nextId = 1;
+        const pending = new Map();
+
+        // ---- The bridge: JSON-RPC 2.0 with the host, over postMessage, from the parent frame only. ----
+        const send = message => window.parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
+        const request = (method, params) =>
+          new Promise((resolve, reject) => {
+            const id = nextId++;
+            pending.set(id, { resolve, reject });
+            send({ id, method, params });
+          });
+        const notify = (method, params = {}) => send({ method, params });
+
+        window.addEventListener('message', event => {
+          if (event.source !== window.parent) return;
+          const message = event.data;
+          if (!message || message.jsonrpc !== '2.0') return;
+          if (message.id !== undefined && !message.method) {
+            const waiting = pending.get(message.id);
+            if (!waiting) return;
+            pending.delete(message.id);
+            if (message.error) waiting.reject(message.error);
+            else waiting.resolve(message.result);
+            return;
+          }
+          switch (message.method) {
+            case 'ui/notifications/tool-input':
+              toolInput = (message.params && message.params.arguments) || {};
+              if (!listing) renderLoading();
+              break;
+            case 'ui/notifications/tool-result':
+              receive(message.params);
+              break;
+            case 'ui/notifications/tool-cancelled':
+              renderNotice('warn', t.cancelled);
+              break;
+            case 'ui/notifications/host-context-changed':
+              applyContext(message.params || {});
+              break;
+            case 'ui/resource-teardown':
+              send({ id: message.id, result: {} });
+              break;
+            default:
+              if (message.id !== undefined) send({ id: message.id, error: { code: -32601, message: 'Method not found' } });
+          }
+        });
+
+        function applyContext(context) {
+          if (context.theme === 'light' || context.theme === 'dark') root.dataset.theme = context.theme;
+          const variables = context.styles && context.styles.variables;
+          if (variables) for (const [name, value] of Object.entries(variables)) if (name.startsWith('--') && typeof value === 'string') root.style.setProperty(name, value);
+          if (typeof context.locale === 'string') {
+            locale = context.locale;
+            root.lang = locale.slice(0, 2);
+            t = TEXTS[locale.startsWith('en') ? 'en' : 'fr'];
+            if (listing) render();
+          }
+        }
+
+        // ---- What the tool answered: the listing, or the rule that refused it. ----
+        function refusalOf(result) {
+          if (!result || !result.isError) return undefined;
+          const text = result.content && result.content[0] && result.content[0].text;
+          try { return JSON.parse(text); } catch { return { error: 'Failed', message: t.failed }; }
+        }
+
+        function receive(result) {
+          const refusal = refusalOf(result);
+          if (refusal) return renderNotice('error', `${t.refused}${t.colon}${refusal.error}. ${refusal.message || ''}`);
+          const data = result && (result.structuredContent || parseText(result));
+          if (!data || typeof data.id !== 'string') return renderNotice('error', t.failed);
+          listing = data;
+          shown = 0;
+          render();
+        }
+
+        function parseText(result) {
+          const text = result.content && result.content[0] && result.content[0].text;
+          try { return JSON.parse(text); } catch { return undefined; }
+        }
+
+        // ---- Asking for the listing again, through the host: the same tool, held to the same caller and scopes. ----
+        async function refresh() {
+          const id = (listing && listing.id) || toolInput.listingId;
+          if (!id) return;
+          const button = document.getElementById('refresh');
+          if (button) { button.disabled = true; button.textContent = t.refreshing; }
+          app.setAttribute('aria-busy', 'true');
+          try {
+            const args = { listingId: id, ...(toolInput.language ? { language: toolInput.language } : {}) };
+            const result = await request('tools/call', { name: TOOL, arguments: args });
+            receive(result);
+            status(t.refreshed);
+          } catch (error) {
+            renderNotice('error', `${t.failed} ${(error && error.message) || ''}`);
+          }
+        }
+
+        // ---- Rendering: elements built with textContent, never markup from the answer. ----
+        const el = (tag, attributes = {}, ...children) => {
+          const node = document.createElement(tag);
+          for (const [key, value] of Object.entries(attributes)) {
+            if (value === undefined || value === null || value === false) continue;
+            if (key === 'text') node.textContent = value;
+            else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+            else node.setAttribute(key, value === true ? '' : String(value));
+          }
+          for (const child of children.flat()) if (child) node.append(child);
+          return node;
+        };
+
+        /** The children given, less the empty ones: replaceChildren would write `null` as text. */
+        const fill = (node, ...children) => node.replaceChildren(...children.flat().filter(Boolean));
+
+        function money(minor) {
+          const currency = listing.currency || 'EUR';
+          try {
+            const format = new Intl.NumberFormat(locale, { style: 'currency', currency });
+            const digits = format.resolvedOptions().maximumFractionDigits;
+            return format.format(minor / 10 ** digits);
+          } catch {
+            return `${minor} ${currency}`;
+          }
+        }
+
+        function renderLoading() {
+          app.setAttribute('aria-busy', 'true');
+          app.replaceChildren(el('div', { class: 'skeleton', style: 'aspect-ratio: 3 / 2' }), el('p', { class: 'muted', text: t.loading }));
+        }
+
+        function renderNotice(kind, text) {
+          app.setAttribute('aria-busy', 'false');
+          const notice = el('p', { class: `notice ${kind}`, role: kind === 'error' ? 'alert' : 'status', text });
+          if (listing) {
+            app.querySelector('.notice.error, .notice.transient')?.remove();
+            app.prepend(notice);
+            const button = document.getElementById('refresh');
+            if (button) { button.disabled = false; button.textContent = t.refresh; }
+          } else {
+            fill(app, notice, toolInput.listingId ? el('button', { type: 'button', onclick: refresh, text: t.refresh }) : null);
+          }
+          resized();
+        }
+
+        function status(text) {
+          const live = document.getElementById('status');
+          if (live) live.textContent = text;
+        }
+
+        function render() {
+          app.setAttribute('aria-busy', 'false');
+          const l = listing;
+          const photos = Array.isArray(l.photos) ? l.photos : [];
+          const details = [
+            t.guests(l.capacity),
+            l.bedrooms != null && t.bedrooms(l.bedrooms),
+            l.beds != null && t.beds(l.beds),
+            l.bathrooms != null && t.bathrooms(l.bathrooms),
+          ].filter(Boolean);
+          const rules = l.houseRules;
+          fill(
+            app,
+            l.status !== 'published' ? el('p', { class: 'notice warn', role: 'status', text: t.draftNotice }) : null,
+            l.example ? el('p', { class: 'notice warn', role: 'status', text: t.example }) : null,
+            gallery(photos),
+            el('div', { class: 'columns' },
+              el('section', {},
+                el('h1', { text: l.title }),
+                el('div', { class: 'row' },
+                  el('span', { class: 'muted', text: [l.city, l.country].filter(Boolean).join(', ') }),
+                  el('span', { class: 'badge', 'data-status': l.status, text: t.status[l.status] || l.status }),
+                ),
+                el('p', { class: 'muted', text: details.join(' · ') }),
+                el('p', { class: 'muted', text: l.rating ? t.rating(l.rating.overall, l.rating.count) : t.noRating }),
+                el('h2', { text: t.description }),
+                el('p', { class: 'description', text: l.description || t.noDescription }),
+                el('h2', { text: t.amenities }),
+                Array.isArray(l.amenities) && l.amenities.length
+                  ? el('ul', { class: 'chips' }, l.amenities.map(amenity => el('li', { text: amenity.replaceAll('-', ' ') })))
+                  : el('p', { class: 'muted', text: t.noAmenities }),
+              ),
+              el('section', {},
+                el('h2', { text: t.price }),
+                el('p', {}, el('span', { class: 'price', text: money(l.nightlyPrice) }), ' ', el('span', { class: 'muted', text: t.perNight })),
+                l.cleaningFee ? el('p', { class: 'muted', text: `${t.cleaning}${t.colon}${money(l.cleaningFee)}` }) : null,
+                el('h2', { text: t.rules }),
+                el('dl', {},
+                  rules ? [
+                    el('dt', { text: t.pets }), el('dd', { text: rules.pets ? t.allowed : t.notAllowed }),
+                    el('dt', { text: t.smoking }), el('dd', { text: rules.smoking ? t.allowed : t.notAllowed }),
+                    el('dt', { text: t.events }), el('dd', { text: rules.events ? t.allowed : t.notAllowed }),
+                    el('dt', { text: t.arrival }), el('dd', { text: rules.checkInFrom }),
+                    el('dt', { text: t.departure }), el('dd', { text: rules.checkOutBefore }),
+                  ] : [],
+                  el('dt', { text: t.stay }), el('dd', { text: t.nights(l.minNights, l.maxNights) }),
+                  el('dt', { text: t.cancellation }), el('dd', { text: t.policy[l.cancellationPolicy] || l.cancellationPolicy }),
+                ),
+              ),
+            ),
+            el('footer', { class: 'row' },
+              el('button', { type: 'button', id: 'refresh', onclick: refresh, text: t.refresh }),
+              el('span', { id: 'status', class: 'sr-only', role: 'status' }),
+            ),
+          );
+          resized();
+        }
+
+        // ---- The gallery: the photos OpenStay answered, lazily loaded; one that fails says so, and nothing replaces it. ----
+        function gallery(photos) {
+          if (!photos.length) return el('p', { class: 'notice warn', role: 'status', text: t.noPhotos });
+          const failed = new Set();
+          const stage = el('div', { class: 'stage' });
+          const counter = el('span', { class: 'counter', 'aria-live': 'polite' });
+          const warning = el('p', { class: 'notice warn', role: 'status', hidden: true });
+          const thumbs = el('div', { class: 'thumbs', role: 'list', 'aria-label': t.gallery });
+          const image = (photo, index, eager) => {
+            const img = el('img', {
+              src: photo.url,
+              alt: `${t.photo(index + 1, photos.length)}${index === 0 ? ` (${t.cover})` : ''} – ${listing.title}`,
+              loading: eager ? 'eager' : 'lazy',
+              decoding: 'async',
+              referrerpolicy: 'no-referrer',
+              'data-photo': photo.id,
+            });
+            img.addEventListener('error', () => {
+              failed.add(photo.id);
+              img.replaceWith(el('div', { class: 'missing', role: 'img', 'aria-label': `${t.photoMissing} (${index + 1})`, 'data-missing': photo.id, text: t.photoMissing }));
+              warning.hidden = false;
+              warning.textContent = t.photosMissing(failed.size);
+              resized();
+            });
+            img.addEventListener('load', resized, { once: true });
+            return img;
+          };
+          const show = index => {
+            shown = (index + photos.length) % photos.length;
+            const photo = photos[shown];
+            fill(
+              stage,
+              failed.has(photo.id)
+                ? el('div', { class: 'missing', role: 'img', 'aria-label': t.photoMissing, 'data-missing': photo.id, text: t.photoMissing })
+                : image(photo, shown, true),
+              counter,
+              photos.length > 1 ? el('button', { type: 'button', class: 'nav prev', 'aria-label': t.previous, onclick: () => show(shown - 1), text: '‹' }) : null,
+              photos.length > 1 ? el('button', { type: 'button', class: 'nav next', 'aria-label': t.next, onclick: () => show(shown + 1), text: '›' }) : null,
+            );
+            counter.textContent = t.photo(shown + 1, photos.length);
+            for (const [i, thumb] of [...thumbs.children].entries()) thumb.firstChild.setAttribute('aria-current', String(i === shown));
+          };
+          photos.forEach((photo, index) =>
+            thumbs.append(el('div', { role: 'listitem' }, el('button', { type: 'button', class: 'thumb', 'aria-label': t.photo(index + 1, photos.length), onclick: () => show(index) }, image(photo, index, false)))),
+          );
+          const section = el('section', { class: 'gallery', 'aria-label': t.gallery, tabindex: '0' }, stage, photos.length > 1 ? thumbs : null, warning);
+          section.addEventListener('keydown', event => {
+            if (event.key === 'ArrowLeft') { event.preventDefault(); show(shown - 1); }
+            if (event.key === 'ArrowRight') { event.preventDefault(); show(shown + 1); }
+          });
+          show(Math.min(shown, photos.length - 1));
+          return section;
+        }
+
+        // ---- The frame's height, told to the host as it changes. ----
+        let lastHeight = 0;
+        function resized() {
+          const height = Math.ceil(document.documentElement.scrollHeight);
+          if (height === lastHeight) return;
+          lastHeight = height;
+          notify('ui/notifications/size-changed', { width: Math.ceil(document.documentElement.scrollWidth), height });
+        }
+        if ('ResizeObserver' in window) new ResizeObserver(resized).observe(document.body);
+
+        // ---- Initialisation: the view says who it is, the host answers its context, then the view is ready. ----
+        request('ui/initialize', {
+          protocolVersion: PROTOCOL_VERSION,
+          appInfo: { name: 'openstay-listing-preview', version: '1.0.0' },
+          appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] },
+        })
+          .then(result => {
+            if (result && result.hostContext) applyContext(result.hostContext);
+            notify('ui/notifications/initialized');
+          })
+          .catch(() => notify('ui/notifications/initialized'));
+        renderLoading();
+      })();
+    </script>
+  </body>
+</html>
