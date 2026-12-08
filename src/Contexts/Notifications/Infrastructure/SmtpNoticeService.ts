@@ -4,12 +4,13 @@ import { INoticeService, NoticeToSend } from '@Contexts/Notifications/Applicatio
 import { IRecipientAddresses } from '@Contexts/Notifications/Application/Ports/IRecipientAddresses';
 import { noticeEmail, recipientOf } from '@Contexts/Notifications/Infrastructure/NoticeEmails';
 
-/** An email as it leaves: who from and to, what it says, and the id it is known by. */
+/** An email as it leaves: who from and to, what it says in plain text and laid out in HTML, and the id it is known by. */
 export interface OutgoingEmail {
   from: string;
   to: string;
   subject: string;
   text: string;
+  html: string;
   messageId: string;
 }
 
@@ -42,7 +43,8 @@ export function smtpMailer({ host, port, user, password }: SmtpSettings, timeout
 }
 
 /**
- * The notices sent by email over SMTP: each written in the language it was owed in (NoticeEmails), from `from`, to the address
+ * The notices sent by email over SMTP: each written in the language it was owed in (NoticeEmails), in plain text and in the
+ * site's design (one email, both parts: a client that reads no HTML shows the text), from `from`, to the address
  * of the account it is for, asked of Accounts as it is sent. A notice counts as accepted once the SMTP server took the email;
  * a refusal or a server that cannot be reached is not accepted, and the notice is offered again under the same id, which the
  * email carries as its Message-ID. An account with no address (closed, or unknown) has nothing to receive: its notice is
@@ -61,14 +63,14 @@ export class SmtpNoticeService implements INoticeService {
     const to = recipient.address ?? (await this.addresses.addressOf(recipient.accountId));
     if (!to) return true;
 
-    const { subject, text } = noticeEmail(notice, this.site);
+    const { subject, text, html } = noticeEmail(notice, this.site);
     const domain =
       this.from
         .split('@')
         .pop()
         ?.replace(/[<>\s]/g, '') || 'openstay';
     try {
-      await this.mailer({ from: this.from, to, subject, text, messageId: `<${notice.id}@${domain}>` });
+      await this.mailer({ from: this.from, to, subject, text, html, messageId: `<${notice.id}@${domain}>` });
       return true;
     } catch {
       return false;

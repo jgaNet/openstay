@@ -1,9 +1,10 @@
 import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
 
-/** A notice as an email reads it: its subject and its plain text. */
+/** A notice as an email reads it: its subject, its plain text, and the same text laid out in the site's design. */
 export interface NoticeEmail {
   subject: string;
   text: string;
+  html: string;
 }
 
 type Lang = 'fr' | 'en';
@@ -12,49 +13,74 @@ type Lang = 'fr' | 'en';
 const languageOf = (lang: string): Lang => (lang.toLowerCase().startsWith('fr') ? 'fr' : 'en');
 
 /**
+ * What an email says, once, as blocks both of its forms are rendered from, so that the text and the HTML never say two
+ * things: a paragraph; a code to type, set apart; a quote of what someone wrote (a host's instructions, an administrator's
+ * reason), set apart and never read as markup; the page where the person acts, as a link in the text and a button in the
+ * HTML, with the sentence that leads to it and a reference line beside it when there is one.
+ */
+type Block =
+  | { kind: 'paragraph'; text: string }
+  | { kind: 'code'; code: string }
+  | { kind: 'quote'; text: string; indented?: boolean }
+  | { kind: 'action'; label: string; url: string; sentence?: string; reference?: { label: string; url: string } };
+
+interface NoticeContent {
+  subject: string;
+  blocks: Block[];
+}
+
+const paragraph = (text: string): Block => ({ kind: 'paragraph', text });
+const action = (label: string, url: string, sentence?: string): Block => ({ kind: 'action', label, url, sentence });
+
+/**
  * Each notice worded as an email, in the language it was owed in, with the page of the site where the person acts on it. The
  * site serves French at its root and English under `/en` (`site/`). The text says what happened and where to look; it never
  * carries more than the notice does, so nothing the site would hide (an address, an amount) leaves by email: the arrival
- * instructions are told to the traveller the site shows them to, the day they become theirs (ADR 118).
+ * instructions are told to the traveller the site shows them to, the day they become theirs (ADR 118). The HTML says the same,
+ * in the site's colours and type (`site/home.css`), with the site's logo served from the site itself.
  */
 export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
   const lang = languageOf(notice.lang);
   const root = site.replace(/\/+$/, '');
   const page = (path: string) => `${root}${lang === 'en' ? '/en' : ''}/${path}`;
-  const signature =
-    lang === 'fr'
-      ? '\n\n—\nOpenStay\nCet e-mail vous est envoyé par OpenStay.'
-      : '\n\n—\nOpenStay\nThis email was sent by OpenStay.';
+  const content = contentOf(notice, lang, page);
+  return { subject: content.subject, text: textOf(content, lang), html: htmlOf(content, lang, root, page('')) };
+}
 
+function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => string): NoticeContent {
   switch (notice.kind) {
     case 'stay-paid': {
       const releasedBy = notice.releasedBy ? arrivalTime(notice.releasedBy, notice.timeZone ?? 'UTC', lang) : null;
       return lang === 'fr'
         ? {
             subject: 'Paiement reçu pour un séjour',
-            text:
-              `Bonjour,\n\nLe voyageur a payé par carte son séjour du ${notice.checkIn} au ${notice.checkOut}. ` +
-              `Le paiement est reçu par OpenStay ; il vous sera versé une fois l'arrivée confirmée par le voyageur, ` +
-              `ou 24 heures après l'heure d'arrivée s'il ne signale rien. ` +
-              (releasedBy
-                ? `Sans signalement, le versement est libéré au plus tard le ${releasedBy}, puis viré selon votre rythme de versement. `
-                : '') +
-              `Vous n'avez rien à faire.\n\n` +
-              `Voir la réservation : ${page('host/')}` +
-              signature,
+            blocks: [
+              paragraph(
+                `Le voyageur a payé par carte son séjour du ${notice.checkIn} au ${notice.checkOut}. ` +
+                  `Le paiement est reçu par OpenStay ; il vous sera versé une fois l'arrivée confirmée par le voyageur, ` +
+                  `ou 24 heures après l'heure d'arrivée s'il ne signale rien. ` +
+                  (releasedBy
+                    ? `Sans signalement, le versement est libéré au plus tard le ${releasedBy}, puis viré selon votre rythme de versement. `
+                    : '') +
+                  `Vous n'avez rien à faire.`,
+              ),
+              action('Voir la réservation', page('host/')),
+            ],
           }
         : {
             subject: 'Payment received for a stay',
-            text:
-              `Hello,\n\nThe traveller paid by card for their stay from ${notice.checkIn} to ${notice.checkOut}. ` +
-              `OpenStay has received the payment; it will be paid out to you once the traveller confirms their arrival, ` +
-              `or 24 hours after the arrival time if they report nothing. ` +
-              (releasedBy
-                ? `If nothing is reported, the payout is released by ${releasedBy} at the latest, then transferred on your payout schedule. `
-                : '') +
-              `There is nothing for you to do.\n\n` +
-              `See the booking: ${page('host/')}` +
-              signature,
+            blocks: [
+              paragraph(
+                `The traveller paid by card for their stay from ${notice.checkIn} to ${notice.checkOut}. ` +
+                  `OpenStay has received the payment; it will be paid out to you once the traveller confirms their arrival, ` +
+                  `or 24 hours after the arrival time if they report nothing. ` +
+                  (releasedBy
+                    ? `If nothing is reported, the payout is released by ${releasedBy} at the latest, then transferred on your payout schedule. `
+                    : '') +
+                  `There is nothing for you to do.`,
+              ),
+              action('See the booking', page('host/')),
+            ],
           };
     }
 
@@ -65,21 +91,25 @@ export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
       return lang === 'fr'
         ? {
             subject: 'Votre paiement est confirmé',
-            text:
-              `Bonjour,\n\nVotre paiement de ${amount} pour votre séjour du ${notice.checkIn} au ${notice.checkOut} ` +
-              `a bien été reçu le ${paidAt}. Votre réservation est payée.\n\n` +
-              `Vos instructions d'arrivée vous seront envoyées la veille de votre arrivée.\n\n` +
-              `Voir la réservation et le reçu : ${booking}` +
-              signature,
+            blocks: [
+              paragraph(
+                `Votre paiement de ${amount} pour votre séjour du ${notice.checkIn} au ${notice.checkOut} ` +
+                  `a bien été reçu le ${paidAt}. Votre réservation est payée.`,
+              ),
+              paragraph(`Vos instructions d'arrivée vous seront envoyées la veille de votre arrivée.`),
+              action('Voir la réservation et le reçu', booking),
+            ],
           }
         : {
             subject: 'Your payment is confirmed',
-            text:
-              `Hello,\n\nYour payment of ${amount} for your stay from ${notice.checkIn} to ${notice.checkOut} ` +
-              `was received on ${paidAt}. Your booking is paid.\n\n` +
-              `Your arrival instructions will be sent to you the day before you arrive.\n\n` +
-              `See the booking and the receipt: ${booking}` +
-              signature,
+            blocks: [
+              paragraph(
+                `Your payment of ${amount} for your stay from ${notice.checkIn} to ${notice.checkOut} ` +
+                  `was received on ${paidAt}. Your booking is paid.`,
+              ),
+              paragraph(`Your arrival instructions will be sent to you the day before you arrive.`),
+              action('See the booking and the receipt', booking),
+            ],
           };
     }
 
@@ -89,45 +119,66 @@ export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
       return lang === 'fr'
         ? {
             subject: "Vos instructions d'arrivée",
-            text:
-              `Bonjour,\n\nVotre séjour commence demain : vous pouvez arriver à partir du ${when}.\n\n` +
-              (instructions
-                ? `Les instructions de votre hôte :\n\n${instructions}\n\n`
-                : `Votre hôte n'a pas laissé d'instructions : écrivez-lui dans la conversation de la réservation.\n\n`) +
-              `Une fois arrivé, confirmez votre arrivée ; en cas de problème, ouvrez une réclamation : ${page('bookings/')}` +
-              signature,
+            blocks: [
+              paragraph(`Votre séjour commence demain : vous pouvez arriver à partir du ${when}.`),
+              ...(instructions
+                ? [paragraph(`Les instructions de votre hôte :`), { kind: 'quote', text: instructions } as Block]
+                : [
+                    paragraph(
+                      `Votre hôte n'a pas laissé d'instructions : écrivez-lui dans la conversation de la réservation.`,
+                    ),
+                  ]),
+              action(
+                'Mes réservations',
+                page('bookings/'),
+                `Une fois arrivé, confirmez votre arrivée ; en cas de problème, ouvrez une réclamation`,
+              ),
+            ],
           }
         : {
             subject: 'Your arrival instructions',
-            text:
-              `Hello,\n\nYour stay begins tomorrow: you may arrive from ${when}.\n\n` +
-              (instructions
-                ? `Your host's instructions:\n\n${instructions}\n\n`
-                : `Your host left no instructions: write to them in the booking's conversation.\n\n`) +
-              `Once there, confirm your arrival; if something is wrong, open a claim: ${page('bookings/')}` +
-              signature,
+            blocks: [
+              paragraph(`Your stay begins tomorrow: you may arrive from ${when}.`),
+              ...(instructions
+                ? [paragraph(`Your host's instructions:`), { kind: 'quote', text: instructions } as Block]
+                : [paragraph(`Your host left no instructions: write to them in the booking's conversation.`)]),
+              action(
+                'My bookings',
+                page('bookings/'),
+                `Once there, confirm your arrival; if something is wrong, open a claim`,
+              ),
+            ],
           };
     }
 
     case 'administrator-acting': {
       const from = arrivalTime(notice.startedAt, 'UTC', lang);
       const until = arrivalTime(notice.endsAt, 'UTC', lang);
+      const reason: Block = { kind: 'quote', text: notice.reason, indented: true };
       return lang === 'fr'
         ? {
             subject: 'Un administrateur d’OpenStay agit sur votre compte',
-            text:
-              `Bonjour,\n\nUn administrateur d’OpenStay agit sur votre compte du ${from} jusqu’au ${until}, pour cette raison :\n\n` +
-              `    ${notice.reason}\n\n` +
-              `Si vous ne vous y attendiez pas, écrivez au support d’OpenStay : ${page('support/')}` +
-              signature,
+            blocks: [
+              paragraph(
+                `Un administrateur d’OpenStay agit sur votre compte du ${from} jusqu’au ${until}, pour cette raison :`,
+              ),
+              reason,
+              action(
+                'Écrire au support',
+                page('support/'),
+                `Si vous ne vous y attendiez pas, écrivez au support d’OpenStay`,
+              ),
+            ],
           }
         : {
             subject: 'An administrator of OpenStay is acting on your account',
-            text:
-              `Hello,\n\nAn administrator of OpenStay is acting on your account from ${from} until ${until}, for this reason:\n\n` +
-              `    ${notice.reason}\n\n` +
-              `If you did not expect it, write to OpenStay's support: ${page('support/')}` +
-              signature,
+            blocks: [
+              paragraph(
+                `An administrator of OpenStay is acting on your account from ${from} until ${until}, for this reason:`,
+              ),
+              reason,
+              action('Write to support', page('support/'), `If you did not expect it, write to OpenStay's support`),
+            ],
           };
     }
 
@@ -135,67 +186,84 @@ export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
       return lang === 'fr'
         ? {
             subject: `Votre code OpenStay : ${notice.code}`,
-            text:
-              `Bonjour,\n\nVoici le code pour confirmer votre adresse e-mail sur OpenStay :\n\n    ${notice.code}\n\n` +
-              `Il est valable quelques minutes. Si vous n'avez rien demandé, ignorez cet e-mail : votre compte reste inchangé.` +
-              signature,
+            blocks: [
+              paragraph(`Voici le code pour confirmer votre adresse e-mail sur OpenStay :`),
+              { kind: 'code', code: notice.code },
+              paragraph(
+                `Il est valable quelques minutes. Si vous n'avez rien demandé, ignorez cet e-mail : votre compte reste inchangé.`,
+              ),
+            ],
           }
         : {
             subject: `Your OpenStay code: ${notice.code}`,
-            text:
-              `Hello,\n\nHere is the code to confirm your email address on OpenStay:\n\n    ${notice.code}\n\n` +
-              `It is valid for a few minutes. If you did not ask for it, ignore this email: your account is unchanged.` +
-              signature,
+            blocks: [
+              paragraph(`Here is the code to confirm your email address on OpenStay:`),
+              { kind: 'code', code: notice.code },
+              paragraph(
+                `It is valid for a few minutes. If you did not ask for it, ignore this email: your account is unchanged.`,
+              ),
+            ],
           };
 
     case 'booking-confirmed':
       return lang === 'fr'
         ? {
             subject: 'Nouvelle réservation confirmée',
-            text:
-              `Bonjour,\n\nUn séjour vient d'être réservé dans votre logement.\n\nVoir la réservation : ${page('host/')}` +
-              signature,
+            blocks: [
+              paragraph(`Un séjour vient d'être réservé dans votre logement.`),
+              action('Voir la réservation', page('host/')),
+            ],
           }
         : {
             subject: 'New booking confirmed',
-            text: `Hello,\n\nA stay was just booked at your place.\n\nSee the booking: ${page('host/')}` + signature,
+            blocks: [paragraph(`A stay was just booked at your place.`), action('See the booking', page('host/'))],
           };
 
-    case 'booking-requested':
+    case 'booking-requested': {
+      const request = page(`request/#${encodeURIComponent(notice.bookingId)}`);
       return lang === 'fr'
         ? {
             subject: 'Une demande de réservation attend votre réponse',
-            text:
-              `Bonjour,\n\nUn voyageur demande à réserver votre logement. Acceptez ou refusez la demande avant qu'elle n'expire.\n\n` +
-              `Accepter ou refuser : ${page(`request/#${encodeURIComponent(notice.bookingId)}`)}` +
-              signature,
+            blocks: [
+              paragraph(
+                `Un voyageur demande à réserver votre logement. Acceptez ou refusez la demande avant qu'elle n'expire.`,
+              ),
+              action('Accepter ou refuser', request),
+            ],
           }
         : {
             subject: 'A booking request is waiting for you',
-            text:
-              `Hello,\n\nA traveller asks to book your place. Accept or decline the request before it expires.\n\n` +
-              `Accept or decline: ${page(`request/#${encodeURIComponent(notice.bookingId)}`)}` +
-              signature,
+            blocks: [
+              paragraph(`A traveller asks to book your place. Accept or decline the request before it expires.`),
+              action('Accept or decline', request),
+            ],
           };
+    }
 
-    case 'booking-accepted':
+    case 'booking-accepted': {
+      const booking = page(`bookings/#${encodeURIComponent(notice.bookingId)}`);
       return lang === 'fr'
         ? {
             subject: 'Votre demande de réservation est acceptée',
-            text:
-              `Bonjour,\n\nL'hôte a accepté votre demande de réservation. Payez votre séjour pour le confirmer : ` +
-              `sans paiement avant l'échéance indiquée sur votre réservation, elle expire et les nuits sont libérées.\n\n` +
-              `Payer le séjour : ${page(`bookings/#${encodeURIComponent(notice.bookingId)}`)}` +
-              signature,
+            blocks: [
+              paragraph(
+                `L'hôte a accepté votre demande de réservation. Payez votre séjour pour le confirmer : ` +
+                  `sans paiement avant l'échéance indiquée sur votre réservation, elle expire et les nuits sont libérées.`,
+              ),
+              action('Payer le séjour', booking),
+            ],
           }
         : {
             subject: 'Your booking request was accepted',
-            text:
-              `Hello,\n\nThe host accepted your booking request. Pay for your stay to confirm it: ` +
-              `if it is not paid by the time shown on your booking, it lapses and the nights are released.\n\n` +
-              `Pay for the stay: ${page(`bookings/#${encodeURIComponent(notice.bookingId)}`)}` +
-              signature,
+            blocks: [
+              paragraph(
+                `The host accepted your booking request. Pay for your stay to confirm it: ` +
+                  `if it is not paid by the time shown on your booking, it lapses and the nights are released.`,
+              ),
+              action('Pay for the stay', booking),
+            ],
           };
+    }
 
     case 'booking-declined':
     case 'booking-expired': {
@@ -205,25 +273,27 @@ export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
             subject: declined
               ? "Votre demande de réservation n'a pas été acceptée"
               : 'Votre demande de réservation a expiré',
-            text:
-              `Bonjour,\n\n` +
-              (declined
-                ? `L'hôte n'a pas pu accepter votre demande de réservation.`
-                : `L'hôte n'a pas répondu à votre demande de réservation à temps.`) +
-              ` Vous n'avez rien payé, et ces nuits ne vous sont plus réservées.\n\n` +
-              `Chercher un autre logement : ${page('')}` +
-              signature,
+            blocks: [
+              paragraph(
+                (declined
+                  ? `L'hôte n'a pas pu accepter votre demande de réservation.`
+                  : `L'hôte n'a pas répondu à votre demande de réservation à temps.`) +
+                  ` Vous n'avez rien payé, et ces nuits ne vous sont plus réservées.`,
+              ),
+              action('Chercher un autre logement', page('')),
+            ],
           }
         : {
             subject: declined ? 'Your booking request was not accepted' : 'Your booking request expired',
-            text:
-              `Hello,\n\n` +
-              (declined
-                ? `The host could not accept your booking request.`
-                : `The host did not answer your booking request in time.`) +
-              ` You paid nothing, and these nights are no longer held for you.\n\n` +
-              `Find another place: ${page('')}` +
-              signature,
+            blocks: [
+              paragraph(
+                (declined
+                  ? `The host could not accept your booking request.`
+                  : `The host did not answer your booking request in time.`) +
+                  ` You paid nothing, and these nights are no longer held for you.`,
+              ),
+              action('Find another place', page('')),
+            ],
           };
     }
 
@@ -231,28 +301,28 @@ export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
       return lang === 'fr'
         ? {
             subject: 'Votre séjour a été annulé',
-            text:
-              `Bonjour,\n\nVotre séjour a été annulé par OpenStay. Ce qui vous est dû vous sera remboursé.\n\n` +
-              `Voir vos réservations : ${page('bookings/')}` +
-              signature,
+            blocks: [
+              paragraph(`Votre séjour a été annulé par OpenStay. Ce qui vous est dû vous sera remboursé.`),
+              action('Voir vos réservations', page('bookings/')),
+            ],
           }
         : {
             subject: 'Your stay was cancelled',
-            text:
-              `Hello,\n\nYour stay was cancelled by OpenStay. What you are owed will be refunded.\n\n` +
-              `See your bookings: ${page('bookings/')}` +
-              signature,
+            blocks: [
+              paragraph(`Your stay was cancelled by OpenStay. What you are owed will be refunded.`),
+              action('See your bookings', page('bookings/')),
+            ],
           };
 
     case 'message':
       return lang === 'fr'
         ? {
             subject: 'Nouveau message sur OpenStay',
-            text: `Bonjour,\n\nVous avez reçu un nouveau message.\n\nLe lire : ${page('bookings/')}` + signature,
+            blocks: [paragraph(`Vous avez reçu un nouveau message.`), action('Le lire', page('bookings/'))],
           }
         : {
             subject: 'New message on OpenStay',
-            text: `Hello,\n\nYou have a new message.\n\nRead it: ${page('bookings/')}` + signature,
+            blocks: [paragraph(`You have a new message.`), action('Read it', page('bookings/'))],
           };
 
     case 'setting-proposal-decided': {
@@ -267,10 +337,10 @@ export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
               : `n'a pas été retenu. Motif : ${notice.reason ?? ''}`;
         return {
           subject: `Votre proposition de cadre « ${notice.wording} »`,
-          text:
-            `Bonjour,\n\nLe cadre « ${notice.wording} » que vous avez proposé pour « ${notice.title} » ${said}\n\n` +
-            `Voir le logement : ${listing}` +
-            signature,
+          blocks: [
+            paragraph(`Le cadre « ${notice.wording} » que vous avez proposé pour « ${notice.title} » ${said}`),
+            action('Voir le logement', listing),
+          ],
         };
       }
       const said =
@@ -281,31 +351,166 @@ export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
             : `was not kept. Reason: ${notice.reason ?? ''}`;
       return {
         subject: `Your proposed setting "${notice.wording}"`,
-        text:
-          `Hello,\n\nThe setting "${notice.wording}" you proposed for "${notice.title}" ${said}\n\n` +
-          `See the place: ${listing}` +
-          signature,
+        blocks: [
+          paragraph(`The setting "${notice.wording}" you proposed for "${notice.title}" ${said}`),
+          action('See the place', listing),
+        ],
       };
     }
+
     case 'calendar-conflict':
       return lang === 'fr'
         ? {
             subject: 'Conflit de calendrier sur une réservation',
-            text:
-              `Bonjour,\n\nUn calendrier lié à votre logement bloque des nuits déjà réservées sur OpenStay, ` +
-              `du ${notice.from} au ${notice.to}. Vérifiez votre calendrier pour éviter une double réservation.\n\n` +
-              `Calendrier en cause : ${notice.url}\nVoir la réservation : ${page('host/')}` +
-              signature,
+            blocks: [
+              paragraph(
+                `Un calendrier lié à votre logement bloque des nuits déjà réservées sur OpenStay, ` +
+                  `du ${notice.from} au ${notice.to}. Vérifiez votre calendrier pour éviter une double réservation.`,
+              ),
+              {
+                kind: 'action',
+                label: 'Voir la réservation',
+                url: page('host/'),
+                reference: { label: 'Calendrier en cause', url: notice.url },
+              },
+            ],
           }
         : {
             subject: 'Calendar conflict with a booking',
-            text:
-              `Hello,\n\nA calendar linked to your place blocks nights already booked on OpenStay, ` +
-              `from ${notice.from} to ${notice.to}. Check your calendar to avoid a double booking.\n\n` +
-              `Calendar involved: ${notice.url}\nSee the booking: ${page('host/')}` +
-              signature,
+            blocks: [
+              paragraph(
+                `A calendar linked to your place blocks nights already booked on OpenStay, ` +
+                  `from ${notice.from} to ${notice.to}. Check your calendar to avoid a double booking.`,
+              ),
+              {
+                kind: 'action',
+                label: 'See the booking',
+                url: page('host/'),
+                reference: { label: 'Calendar involved', url: notice.url },
+              },
+            ],
           };
   }
+}
+
+/** The plain text: a greeting, each block a paragraph, a link as its label and its address, and the signature. */
+function textOf({ blocks }: NoticeContent, lang: Lang): string {
+  const colon = lang === 'fr' ? ' : ' : ': ';
+  const said = blocks.map(block => {
+    switch (block.kind) {
+      case 'paragraph':
+        return block.text;
+      case 'code':
+        return `    ${block.code}`;
+      case 'quote':
+        return block.indented ? `    ${block.text}` : block.text;
+      case 'action':
+        return (
+          (block.reference ? `${block.reference.label}${colon}${block.reference.url}\n` : '') +
+          `${block.sentence ?? block.label}${colon}${block.url}`
+        );
+    }
+  });
+  const signature =
+    lang === 'fr'
+      ? '\n\n—\nOpenStay\nCet e-mail vous est envoyé par OpenStay.'
+      : '\n\n—\nOpenStay\nThis email was sent by OpenStay.';
+  return `${lang === 'fr' ? 'Bonjour,' : 'Hello,'}\n\n${said.join('\n\n')}${signature}`;
+}
+
+/** Text written by a person or carried by a notice, made safe to stand in HTML: never read as markup. */
+const escape = (text: string): string =>
+  text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+/** The site's colours and type (`site/home.css`), written inline: an email client keeps no stylesheet of its own. */
+const COLOURS = {
+  background: '#f6f7f6',
+  surface: '#ffffff',
+  ink: '#17201f',
+  muted: '#5e6a68',
+  line: '#e3e7e5',
+  teal: '#0f766e',
+  tealInk: '#0a4f4a',
+  tealSoft: '#dcf1ed',
+} as const;
+const BODY_FONT = "Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const DISPLAY_FONT = "'Plus Jakarta Sans', Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+
+/**
+ * The HTML: one card on the site's background, the logo and the name above it, the subject as its title, the blocks, and the
+ * signature below it — tables and inline styles, which every client reads; the first paragraph is the preview a mailbox shows.
+ */
+function htmlOf({ subject, blocks }: NoticeContent, lang: Lang, root: string, home: string): string {
+  const c = COLOURS;
+  const text = `margin:0 0 16px;font-family:${BODY_FONT};font-size:15px;line-height:1.6;color:${c.ink};`;
+  const first = blocks.find(block => block.kind === 'paragraph');
+  const preview = first && first.kind === 'paragraph' ? first.text : subject;
+  const body = blocks
+    .map(block => {
+      switch (block.kind) {
+        case 'paragraph':
+          return `<p style="${text}">${escape(block.text)}</p>`;
+        case 'code':
+          return (
+            `<p style="margin:4px 0 20px;padding:18px 4px 18px 12px;background:${c.tealSoft};border-radius:14px;text-align:center;` +
+            `font-family:${DISPLAY_FONT};font-size:30px;font-weight:800;letter-spacing:8px;color:${c.tealInk};">${escape(block.code)}</p>`
+          );
+        case 'quote':
+          return (
+            `<p style="margin:0 0 20px;padding:14px 16px;background:${c.background};border-left:4px solid ${c.teal};` +
+            `border-radius:4px 12px 12px 4px;font-family:${BODY_FONT};font-size:15px;line-height:1.6;color:${c.ink};` +
+            `white-space:pre-wrap;">${escape(block.text)}</p>`
+          );
+        case 'action':
+          return (
+            (block.sentence ? `<p style="${text}">${escape(block.sentence)}.</p>` : '') +
+            `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px;"><tr>` +
+            `<td style="border-radius:999px;background:${c.teal};">` +
+            `<a href="${escape(block.url)}" style="display:inline-block;padding:13px 26px;font-family:${DISPLAY_FONT};` +
+            `font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px;">${escape(block.label)}</a>` +
+            `</td></tr></table>` +
+            (block.reference
+              ? `<p style="margin:0 0 16px;font-family:${BODY_FONT};font-size:13px;line-height:1.5;color:${c.muted};">` +
+                `${escape(block.reference.label)}${lang === 'fr' ? ' : ' : ': '}` +
+                `<a href="${escape(block.reference.url)}" style="color:${c.teal};word-break:break-all;">${escape(block.reference.url)}</a></p>`
+              : '')
+          );
+      }
+    })
+    .join('');
+  const greeting = lang === 'fr' ? 'Bonjour,' : 'Hello,';
+  const footer =
+    lang === 'fr'
+      ? 'Cet e-mail vous est envoyé par OpenStay, la plateforme de location sans commission.'
+      : 'This email was sent by OpenStay, the rental platform that takes no commission.';
+  return (
+    `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">` +
+    `<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">` +
+    `<title>${escape(subject)}</title></head>` +
+    `<body style="margin:0;padding:0;background:${c.background};">` +
+    `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escape(preview)}</div>` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${c.background};">` +
+    `<tr><td align="center" style="padding:32px 16px;">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">` +
+    `<tr><td style="padding:0 4px 20px;">` +
+    `<a href="${escape(home)}" style="text-decoration:none;">` +
+    `<img src="${escape(root)}/brand/openstay-icon-150.png" width="32" height="32" alt="" style="vertical-align:middle;border:0;border-radius:7px;">` +
+    `<span style="vertical-align:middle;padding-left:10px;font-family:${DISPLAY_FONT};font-size:20px;font-weight:800;color:${c.ink};">OpenStay</span>` +
+    `</a></td></tr>` +
+    `<tr><td style="background:${c.surface};border:1px solid ${c.line};border-radius:18px;padding:32px 28px 16px;">` +
+    `<h1 style="margin:0 0 20px;font-family:${DISPLAY_FONT};font-size:22px;line-height:1.3;font-weight:800;color:${c.ink};">${escape(subject)}</h1>` +
+    `<p style="${text}">${greeting}</p>` +
+    body +
+    `</td></tr>` +
+    `<tr><td style="padding:20px 4px 0;font-family:${BODY_FONT};font-size:12px;line-height:1.5;color:${c.muted};">` +
+    `${footer}<br><a href="${escape(home)}" style="color:${c.muted};">${escape(home.replace(/^https?:\/\//, ''))}</a>` +
+    `</td></tr></table></td></tr></table></body></html>`
+  );
 }
 
 /** When the traveller may arrive, told in the listing's time zone, or when a session acting on an account starts and ends, in UTC: the day and the hour, and the zone's name. */
