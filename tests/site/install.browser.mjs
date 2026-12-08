@@ -238,3 +238,30 @@ test('the bar keeps to one line, and the menu groups why OpenStay under one butt
     }
   }
 });
+
+test('the logo and the menu’s anchors land below the sticky bar, never under it', async () => {
+  for (const [path, anchors] of [
+    ['/', ['#logements', '#heberger', '#prix', '#faq']],
+    ['/en/', ['#homes', '#host', '#price', '#faq']],
+  ]) {
+    for (const device of [DESKTOP, PHONE]) {
+      const { page, context } = await open(path, { device });
+      try {
+        const bar = await page.$eval('header.bar', e => e.getBoundingClientRect().bottom);
+        for (const anchor of anchors) {
+          await page.evaluate(a => (location.hash = a), anchor);
+          await page.waitForTimeout(50);
+          const top = await page.$eval(anchor, e => e.getBoundingClientRect().top);
+          assert.ok(top >= bar - 1, `${path}${anchor}: the section starts at ${top}px, under the bar (${bar}px)`);
+        }
+        await page.locator('a.brand').click();
+        await page.waitForTimeout(50);
+        assert.equal(await page.evaluate(() => window.scrollY), 0, 'the logo goes back to the very top');
+        const h1 = await page.$eval('h1', e => e.getBoundingClientRect().top);
+        assert.ok(h1 >= bar, `the title starts at ${h1}px, under the bar (${bar}px)`);
+      } finally {
+        await context.close();
+      }
+    }
+  }
+});

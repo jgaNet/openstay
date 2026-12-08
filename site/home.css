@@ -100,6 +100,11 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+/* An anchor (the logo's #top, the menu's sections) lands below the sticky bar, not under it. */
+html {
+  scroll-padding-top: calc(80px + env(safe-area-inset-top, 0px));
+}
+
 /* header */
 .bar {
   position: sticky;
