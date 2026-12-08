@@ -883,7 +883,12 @@
 .listing-more {
   margin-top: 14px;
 }
-/* A listing's status in its summary: a draft in orange, a published one in green, a suspended one in purple, an archived one in red. */
+/* A listing's status in its summary: a draft in orange, a published one in green, a suspended one in purple, an archived one in red;
+   one its host left out of the search says so beside it, in grey. */
+.listing-summary .pill.unlisted {
+  background: #e5e7eb;
+  color: #374151;
+}
 .listing-summary .pill.draft {
   background: #fed7aa;
   color: #9a3412;
@@ -917,6 +922,10 @@
     background: #991b1b;
     color: #fee2e2;
   }
+  :root:not([data-theme='light']) .listing-summary .pill.unlisted {
+    background: #374151;
+    color: #f3f4f6;
+  }
 }
 :root[data-theme='dark'] .listing-summary .pill.draft {
   background: #9a3412;
@@ -933,6 +942,10 @@
 :root[data-theme='dark'] .listing-summary .pill.archived {
   background: #991b1b;
   color: #fee2e2;
+}
+:root[data-theme='dark'] .listing-summary .pill.unlisted {
+  background: #374151;
+  color: #f3f4f6;
 }
 /* Nothing in a card may widen the page past a phone's screen. */
 .account-col,
