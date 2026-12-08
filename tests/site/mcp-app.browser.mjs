@@ -1382,3 +1382,190 @@ for (const theme of ['light', 'dark']) {
     await context.close();
   });
 }
+
+// ---- The listing editor (edit_listing): each form saved by its tool through the host, refusals shown beside it. ----
+const editable = (overrides = {}) => {
+  const all = listing([], { language: 'fr', defaultLanguage: 'fr', ...overrides });
+  const keep = [
+    'id',
+    'title',
+    'status',
+    'description',
+    'language',
+    'defaultLanguage',
+    'city',
+    'capacity',
+    'bedrooms',
+    'beds',
+    'bathrooms',
+    'nightlyPrice',
+    'cleaningFee',
+    'currency',
+    'cancellationPolicy',
+    'minNights',
+    'maxNights',
+    'houseRules',
+    'amenities',
+  ];
+  return Object.fromEntries(keep.map(key => [key, all[key]]));
+};
+const callsOf = page =>
+  page.evaluate(() => window.__log.filter(message => message.method === 'tools/call').map(message => message.params));
+
+test('the editor shows the listing in its forms and saves the description through describe_listing, in the minor unit', async () => {
+  const data = editable();
+  const { page, frame, view, context } = await open({
+    view: 'listing-editor',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(data),
+    tools: { describe_listing: answered({ ...data, title: 'Maison face à l’océan', nightlyPrice: 21050 }) },
+  });
+  await frame.locator('form[data-form="describe_listing"]').waitFor();
+  assert.equal(await frame.getByLabel('Titre').inputValue(), 'Maison face à la mer');
+  assert.equal(await frame.getByLabel('Prix par nuit (EUR)').inputValue(), '200');
+  assert.equal(await frame.getByLabel('Annulation').inputValue(), 'flexible');
+  assert.equal(await frame.getByLabel('Arrivée à partir de').inputValue(), '16:00');
+  assert.equal(await frame.getByLabel('Wi-Fi').isChecked(), true);
+  assert.equal(await frame.getByLabel('Piscine').isChecked(), false);
+  // An amenity the fixed list lacks is shown as it is, never dropped in silence.
+  assert.equal(await frame.getByLabel('washing-machine').isChecked(), true);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'editor-desktop-light');
+
+  await frame.getByLabel('Titre').fill('Maison face à l’océan');
+  await frame.getByLabel('Prix par nuit (EUR)').fill('210.5');
+  await frame.locator('[data-action="save-describe_listing"]').click();
+  await frame.locator('form[data-form="describe_listing"] .saved', { hasText: 'enregistré' }).waitFor();
+  assert.deepEqual((await callsOf(page))[0], {
+    name: 'describe_listing',
+    arguments: {
+      listingId: 'listing-1',
+      title: 'Maison face à l’océan',
+      city: 'Châtelaillon-Plage',
+      capacity: 4,
+      nightlyPrice: 21050,
+      cleaningFee: 2000,
+      cancellationPolicy: 'flexible',
+      description: data.description,
+      bedrooms: 2,
+      beds: 3,
+      bathrooms: 1,
+    },
+  });
+  assert.equal(await frame.getByLabel('Prix par nuit (EUR)').inputValue(), '210.5');
+  await context.close();
+});
+
+test('the editor saves the rules, the stay and the amenities each through its tool, and shows a refusal by name beside its form', async () => {
+  const data = editable();
+  const refusal = {
+    isError: true,
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify({ error: 'UnknownAmenity', message: 'washing-machine is not on the list', status: 422 }),
+      },
+    ],
+  };
+  const { page, frame, context } = await open({
+    view: 'listing-editor',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(data),
+    tools: {
+      declare_house_rules: answered({ ...data, houseRules: { ...data.houseRules, pets: true, checkInFrom: '15:00' } }),
+      set_stay_limits: answered({ ...data, minNights: 3 }),
+      declare_amenities: refusal,
+    },
+  });
+  await frame.getByLabel('Pets allowed').check();
+  await frame.getByLabel('Check-in from').fill('15:00');
+  await frame.locator('[data-action="save-declare_house_rules"]').click();
+  await frame.locator('form[data-form="declare_house_rules"] .saved', { hasText: 'saved' }).waitFor();
+  await frame.getByLabel('Fewest nights').fill('3');
+  await frame.locator('[data-action="save-set_stay_limits"]').click();
+  await frame.locator('form[data-form="set_stay_limits"] .saved', { hasText: 'saved' }).waitFor();
+  await frame.getByLabel('Pool').check();
+  await frame.locator('[data-action="save-declare_amenities"]').click();
+  await frame.locator('form[data-form="declare_amenities"] [role="alert"]:not([hidden])').waitFor();
+  assert.match(
+    await frame.locator('form[data-form="declare_amenities"] [role="alert"]').textContent(),
+    /UnknownAmenity\. washing-machine is not on the list/,
+  );
+  assert.deepEqual(
+    (await callsOf(page)).map(({ name, arguments: args }) => [name, args]),
+    [
+      [
+        'declare_house_rules',
+        {
+          listingId: 'listing-1',
+          pets: true,
+          smoking: false,
+          events: false,
+          checkInFrom: '15:00',
+          checkOutBefore: '11:00',
+        },
+      ],
+      ['set_stay_limits', { listingId: 'listing-1', minNights: 3, maxNights: 14 }],
+      ['declare_amenities', { listingId: 'listing-1', amenities: ['wifi', 'pool', 'washing-machine'] }],
+    ],
+  );
+  await context.close();
+});
+
+test('the editor sends nothing for a form whose required field is empty, and asks to publish in the conversation', async () => {
+  const { page, frame, context } = await open({
+    view: 'listing-editor',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(editable()),
+  });
+  await frame.getByLabel('Title').fill('');
+  await frame.locator('[data-action="save-describe_listing"]').click();
+  assert.equal((await callsOf(page)).length, 0);
+  await frame.getByRole('button', { name: 'Ask to publish' }).click();
+  await frame.locator('#status', { hasText: 'Request sent' }).waitFor();
+  const asked = (await page.evaluate(() => window.__log)).find(message => message.method === 'ui/message');
+  assert.equal(asked.params.content.text, 'I want to publish my listing “Maison face à la mer” (listing-1).');
+  assert.equal((await callsOf(page)).length, 0);
+  await context.close();
+});
+
+test('the editor never writes a translation over the listing’s own text, and reads it in its language', async () => {
+  const translated = editable({ language: 'en', description: 'A bright house.' });
+  const { page, frame, context } = await open({
+    view: 'listing-editor',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(translated),
+    refreshed: answered(editable()),
+    tools: { describe_listing: answered(translated) },
+    input: { listingId: 'listing-1', language: 'en' },
+  });
+  await frame.locator('[data-action="read-default"]').waitFor();
+  assert.equal(await frame.locator('#f-description').count(), 0);
+  await frame.locator('[data-action="save-describe_listing"]').click();
+  await frame.locator('form[data-form="describe_listing"] .saved').filter({ hasText: 'saved' }).waitFor();
+  assert.equal('description' in (await callsOf(page))[0].arguments, false);
+  await frame.locator('[data-action="read-default"]').click();
+  await frame.locator('#f-description').waitFor();
+  assert.deepEqual((await callsOf(page))[1], {
+    name: 'edit_listing',
+    arguments: { listingId: 'listing-1', language: 'fr' },
+  });
+  await context.close();
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`the editor on a phone, ${theme}: fits the width, and passes axe`, async () => {
+    const { page, frame, view, context } = await open(
+      { view: 'listing-editor', context: { theme, locale: 'fr-FR' }, result: answered(editable()) },
+      { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+    );
+    await frame.locator('form[data-form="declare_amenities"]').waitFor();
+    const overflow = await view.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+    assert.deepEqual(await axe(view), []);
+    await shot(page, `editor-phone-${theme}`);
+    await context.close();
+  });
+}

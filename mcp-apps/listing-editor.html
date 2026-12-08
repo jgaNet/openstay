@@ -1,0 +1,383 @@
+<!doctype html>
+<!--
+  OpenStay's listing editor, an MCP Apps view (ADR 135) that acts: what edit_listing answers of a listing of the host's, in four
+  forms — its description and price, the length of a stay, the house rules, the amenities — each saved by its own tool through the
+  host on the host's gesture (describe_listing, set_stay_limits, declare_house_rules, declare_amenities): the same caller, scopes and
+  rules as the model's call, none that runs on an approval. The form checks a value's shape only (a field required, a number); which
+  values are allowed is the listing's to refuse, by name, and the view shows the refusal beside the form. Publishing is never done
+  here: it is the person's request in the conversation, approved on OpenStay's page (ADR 100). The arrival instructions are not shown.
+  It never sees a token and fetches nothing itself. What every view shares is inlined when served.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>OpenStay</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      main { max-width: 760px; }
+      form { border: 1px solid var(--os-border); border-radius: var(--os-radius); padding: 12px; margin: 12px 0; }
+      fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+      legend { font-weight: 700; font-size: 1.05rem; padding: 0; margin-bottom: 8px; }
+      .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+      .field { display: grid; gap: 4px; }
+      .field.wide { grid-column: 1 / -1; }
+      label { font-size: 0.875rem; color: var(--os-muted); }
+      input, select, textarea {
+        font: inherit; color: var(--os-text); background: var(--os-bg); border: 1px solid var(--os-border);
+        border-radius: 8px; padding: 6px 8px; width: 100%; box-sizing: border-box;
+      }
+      textarea { min-height: 120px; resize: vertical; }
+      .checks { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+      .checks label { color: var(--os-text); font-size: 0.95rem; display: inline-flex; gap: 6px; align-items: center; }
+      .checks input { width: auto; }
+      .save { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .saved { color: var(--os-accent); font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 320px"></div>
+      <p class="muted">Chargement de l’annonce…</p>
+    </main>
+    <script data-include="shared/view.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        // The amenities of OpenStay's fixed list, in its order; apps.spec holds it equal to the shared kernel's.
+        const AMENITIES = ['wifi', 'kitchen', 'parking', 'washer', 'air-conditioning', 'heating', 'pool', 'garden', 'workspace'];
+        const POLICIES = ['flexible', 'moderate', 'strict'];
+        const TEXTS = {
+          fr: {
+            loading: 'Chargement de l’annonce…',
+            refreshing: 'Actualisation…',
+            refresh: 'Actualiser',
+            refreshed: 'Annonce actualisée.',
+            fullscreen: 'Plein écran',
+            exitFullscreen: 'Quitter le plein écran',
+            refused: 'OpenStay a refusé',
+            failed: 'L’opération n’a pas abouti.',
+            cancelled: 'La lecture a été annulée.',
+            colon: ' : ',
+            title: 'Modifier l’annonce',
+            status: { draft: 'Brouillon', published: 'Publiée', suspended: 'Suspendue', archived: 'Archivée' },
+            describe: 'Description et prix',
+            fields: {
+              title: 'Titre',
+              city: 'Ville',
+              description: 'Description',
+              capacity: 'Voyageurs',
+              bedrooms: 'Chambres',
+              beds: 'Lits',
+              bathrooms: 'Salles de bain',
+              nightlyPrice: currency => `Prix par nuit (${currency})`,
+              cleaningFee: currency => `Ménage (${currency})`,
+              cancellationPolicy: 'Annulation',
+              minNights: 'Nuits au minimum',
+              maxNights: 'Nuits au maximum',
+              checkInFrom: 'Arrivée à partir de',
+              checkOutBefore: 'Départ avant',
+            },
+            policy: { flexible: 'Flexible', moderate: 'Modérée', strict: 'Stricte' },
+            stay: 'Durée du séjour',
+            rules: 'Règlement intérieur',
+            pets: 'Animaux acceptés',
+            smoking: 'Fumeurs acceptés',
+            events: 'Fêtes autorisées',
+            amenities: 'Équipements',
+            amenity: {
+              wifi: 'Wi-Fi',
+              kitchen: 'Cuisine',
+              parking: 'Parking',
+              washer: 'Lave-linge',
+              'air-conditioning': 'Climatisation',
+              heating: 'Chauffage',
+              pool: 'Piscine',
+              garden: 'Jardin',
+              workspace: 'Espace de travail',
+            },
+            save: 'Enregistrer',
+            saving: 'Enregistrement…',
+            saved: section => `${section} : enregistré.`,
+            otherLanguage: lang => `La description est montrée en ${lang}, une traduction : elle se modifie dans la langue de l’annonce.`,
+            readDefault: 'Lire dans la langue de l’annonce',
+            publish: 'Demander la publication',
+            publishNote: 'Publier se confirme sur la page d’approbation d’OpenStay, après l’aperçu.',
+            ask: (title, id) => `Je veux publier mon annonce « ${title} » (${id}).`,
+            asked: 'Demande envoyée dans la conversation.',
+            notAsked: 'L’hôte de la conversation n’a pas transmis la demande.',
+          },
+          en: {
+            loading: 'Loading the listing…',
+            refreshing: 'Refreshing…',
+            refresh: 'Refresh',
+            refreshed: 'Listing refreshed.',
+            fullscreen: 'Full screen',
+            exitFullscreen: 'Exit full screen',
+            refused: 'OpenStay refused',
+            failed: 'The operation did not complete.',
+            cancelled: 'The read was cancelled.',
+            colon: ': ',
+            title: 'Edit the listing',
+            status: { draft: 'Draft', published: 'Published', suspended: 'Suspended', archived: 'Archived' },
+            describe: 'Description and price',
+            fields: {
+              title: 'Title',
+              city: 'City',
+              description: 'Description',
+              capacity: 'Guests',
+              bedrooms: 'Bedrooms',
+              beds: 'Beds',
+              bathrooms: 'Bathrooms',
+              nightlyPrice: currency => `Price a night (${currency})`,
+              cleaningFee: currency => `Cleaning (${currency})`,
+              cancellationPolicy: 'Cancellation',
+              minNights: 'Fewest nights',
+              maxNights: 'Most nights',
+              checkInFrom: 'Check-in from',
+              checkOutBefore: 'Check-out before',
+            },
+            policy: { flexible: 'Flexible', moderate: 'Moderate', strict: 'Strict' },
+            stay: 'Length of stay',
+            rules: 'House rules',
+            pets: 'Pets allowed',
+            smoking: 'Smoking allowed',
+            events: 'Events allowed',
+            amenities: 'Amenities',
+            amenity: {
+              wifi: 'Wi-Fi',
+              kitchen: 'Kitchen',
+              parking: 'Parking',
+              washer: 'Washer',
+              'air-conditioning': 'Air conditioning',
+              heating: 'Heating',
+              pool: 'Pool',
+              garden: 'Garden',
+              workspace: 'Workspace',
+            },
+            save: 'Save',
+            saving: 'Saving…',
+            saved: section => `${section}: saved.`,
+            otherLanguage: lang => `The description is shown in ${lang}, a translation: it is edited in the listing’s language.`,
+            readDefault: 'Read it in the listing’s language',
+            publish: 'Ask to publish',
+            publishNote: 'Publishing is confirmed on OpenStay’s approval page, after the preview.',
+            ask: (title, id) => `I want to publish my listing “${title}” (${id}).`,
+            asked: 'Request sent in the conversation.',
+            notAsked: 'The conversation’s host did not pass the request on.',
+          },
+        };
+
+        function render(listing, kit, { refreshed }) {
+          const { el, fill, toolbar, status, message, command, read, t } = kit;
+          const lang = document.documentElement.lang || 'fr';
+          const currency = listing.currency || 'EUR';
+          let digits = 2;
+          try {
+            digits = new Intl.NumberFormat(lang, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
+          } catch {
+            // An unknown currency is shown in its minor unit's hundredths.
+          }
+          const major = minor => (typeof minor === 'number' ? String(minor / 10 ** digits) : '');
+          const minor = text => Math.round(Number(String(text).replace(',', '.')) * 10 ** digits);
+          const translated = listing.language && listing.defaultLanguage && listing.language !== listing.defaultLanguage;
+          const languageName = code => {
+            try {
+              return new Intl.DisplayNames([lang], { type: 'language' }).of(code) || code;
+            } catch {
+              return code;
+            }
+          };
+
+          const input = (name, label, attributes = {}, wide = false) =>
+            el('div', { class: wide ? 'field wide' : 'field' },
+              el('label', { for: `f-${name}`, text: label }),
+              attributes.tag === 'textarea'
+                ? el('textarea', { id: `f-${name}`, name, ...attributes, tag: undefined })
+                : attributes.tag === 'select'
+                  ? el('select', { id: `f-${name}`, name, required: true }, attributes.options)
+                  : el('input', { id: `f-${name}`, name, ...attributes }));
+          const check = (name, label, checked) =>
+            el('label', {}, el('input', { type: 'checkbox', name, value: name, checked }), label);
+
+          /** One form, saved by one tool: its fields as the tool takes them, what it answers shown, or its refusal by name. */
+          function form(name, legend, body, args, fillFrom, extra) {
+            const note = el('p', { class: 'notice error', role: 'alert', hidden: true });
+            const done = el('span', { class: 'saved', role: 'status' });
+            // A button, not a submission: a sandboxed frame may not submit a form (no allow-forms), so the view never relies on one.
+            const button = el('button', { type: 'button', 'data-action': `save-${name}`, text: t.save });
+            const node = el('form', { 'data-form': name, novalidate: false },
+              el('fieldset', {}, el('legend', { text: legend }), body, note,
+                el('div', { class: 'save' }, button, extra, done)));
+            const save = async () => {
+              if (!node.reportValidity()) return;
+              button.disabled = true;
+              button.textContent = t.saving;
+              note.hidden = true;
+              done.textContent = '';
+              const outcome = await command(name, { listingId: listing.id, ...args(node) });
+              button.disabled = false;
+              button.textContent = t.save;
+              if (outcome.refusal) {
+                note.hidden = false;
+                note.textContent = `${t.refused}${t.colon}${outcome.refusal.error}. ${outcome.refusal.message || ''}`;
+                note.setAttribute('data-error', outcome.refusal.error);
+                status(note.textContent);
+                return;
+              }
+              fillFrom(node, outcome.data);
+              done.textContent = t.saved(legend);
+            };
+            button.addEventListener('click', save);
+            // Enter in a field saves its form, as a submission would.
+            node.addEventListener('keydown', event => {
+              if (event.key === 'Enter' && event.target.tagName === 'INPUT') {
+                event.preventDefault();
+                save();
+              }
+            });
+            fillFrom(node, listing);
+            return node;
+          }
+          const value = (node, name) => node.elements.namedItem(name).value;
+          const number = (node, name) => Number(value(node, name));
+          const set = (node, name, to) => {
+            const field = node.elements.namedItem(name);
+            if (field && to !== undefined && to !== null) field.value = to;
+          };
+
+          const describe = form(
+            'describe_listing',
+            t.describe,
+            el('div', { class: 'fields' },
+              input('title', t.fields.title, { type: 'text', required: true }, true),
+              input('city', t.fields.city, { type: 'text', required: true }),
+              input('cancellationPolicy', t.fields.cancellationPolicy, {
+                tag: 'select',
+                options: [...new Set([...POLICIES, listing.cancellationPolicy].filter(Boolean))].map(policy =>
+                  el('option', { value: policy, text: t.policy[policy] || policy })),
+              }),
+              translated
+                ? el('div', { class: 'field wide' },
+                    el('p', { class: 'notice warn', role: 'status', text: t.otherLanguage(languageName(listing.language)) }),
+                    el('button', { type: 'button', 'data-action': 'read-default',
+                      onclick: () => read({ listingId: listing.id, language: listing.defaultLanguage }), text: t.readDefault }))
+                : input('description', t.fields.description, { tag: 'textarea' }, true),
+              input('capacity', t.fields.capacity, { type: 'number', required: true }),
+              input('bedrooms', t.fields.bedrooms, { type: 'number' }),
+              input('beds', t.fields.beds, { type: 'number' }),
+              input('bathrooms', t.fields.bathrooms, { type: 'number' }),
+              input('nightlyPrice', t.fields.nightlyPrice(currency), { type: 'number', step: 'any', required: true }),
+              input('cleaningFee', t.fields.cleaningFee(currency), { type: 'number', step: 'any', required: true })),
+            node => {
+              const args = {
+                title: value(node, 'title'),
+                city: value(node, 'city'),
+                capacity: number(node, 'capacity'),
+                nightlyPrice: minor(value(node, 'nightlyPrice')),
+                cleaningFee: minor(value(node, 'cleaningFee')),
+                cancellationPolicy: value(node, 'cancellationPolicy'),
+              };
+              // A translation is never written over the listing's own text: the description is left out, and kept.
+              if (!translated) args.description = value(node, 'description');
+              for (const count of ['bedrooms', 'beds', 'bathrooms']) if (value(node, count) !== '') args[count] = number(node, count);
+              return args;
+            },
+            (node, from) => {
+              for (const name of ['title', 'city', 'cancellationPolicy', 'capacity', 'bedrooms', 'beds', 'bathrooms']) set(node, name, from[name]);
+              if (!translated) set(node, 'description', from.description);
+              set(node, 'nightlyPrice', major(from.nightlyPrice));
+              set(node, 'cleaningFee', major(from.cleaningFee));
+            },
+          );
+
+          const limits = form(
+            'set_stay_limits',
+            t.stay,
+            el('div', { class: 'fields' },
+              input('minNights', t.fields.minNights, { type: 'number', required: true }),
+              input('maxNights', t.fields.maxNights, { type: 'number', required: true })),
+            node => ({ minNights: number(node, 'minNights'), maxNights: number(node, 'maxNights') }),
+            (node, from) => {
+              set(node, 'minNights', from.minNights);
+              set(node, 'maxNights', from.maxNights);
+            },
+          );
+
+          const rules = listing.houseRules || {};
+          const houseRules = form(
+            'declare_house_rules',
+            t.rules,
+            [
+              el('div', { class: 'checks' }, check('pets', t.pets, rules.pets), check('smoking', t.smoking, rules.smoking), check('events', t.events, rules.events)),
+              el('div', { class: 'fields', style: 'margin-top: 10px' },
+                input('checkInFrom', t.fields.checkInFrom, { type: 'time', required: true }),
+                input('checkOutBefore', t.fields.checkOutBefore, { type: 'time', required: true })),
+            ],
+            node => ({
+              pets: node.elements.namedItem('pets').checked,
+              smoking: node.elements.namedItem('smoking').checked,
+              events: node.elements.namedItem('events').checked,
+              checkInFrom: value(node, 'checkInFrom'),
+              checkOutBefore: value(node, 'checkOutBefore'),
+            }),
+            (node, from) => {
+              const answered = from.houseRules || {};
+              for (const name of ['pets', 'smoking', 'events']) node.elements.namedItem(name).checked = Boolean(answered[name]);
+              set(node, 'checkInFrom', answered.checkInFrom);
+              set(node, 'checkOutBefore', answered.checkOutBefore);
+            },
+          );
+
+          // The fixed list, and any the listing has beside it: shown as it is, and refused by name if saved.
+          const declared = Array.isArray(listing.amenities) ? listing.amenities : [];
+          const names = [...AMENITIES, ...declared.filter(name => !AMENITIES.includes(name))];
+          const amenities = form(
+            'declare_amenities',
+            t.amenities,
+            el('div', { class: 'checks' }, names.map(name => check(`amenity:${name}`, t.amenity[name] || name, declared.includes(name)))),
+            node => ({ amenities: names.filter(name => node.elements.namedItem(`amenity:${name}`).checked) }),
+            (node, from) => {
+              const now = Array.isArray(from.amenities) ? from.amenities : [];
+              for (const name of names) node.elements.namedItem(`amenity:${name}`).checked = now.includes(name);
+            },
+          );
+
+          fill(
+            document.getElementById('app'),
+            el('h1', { text: t.title }),
+            el('div', { class: 'row' },
+              el('strong', { text: listing.title }),
+              listing.status ? el('span', { class: 'badge', 'data-status': listing.status, text: t.status[listing.status] || listing.status }) : null),
+            describe,
+            limits,
+            houseRules,
+            amenities,
+            listing.status === 'draft'
+              ? el('div', {},
+                  el('button', { type: 'button', 'data-action': 'publish',
+                    onclick: async () => status((await message(t.ask(listing.title, listing.id))) ? t.asked : t.notAsked), text: t.publish }),
+                  el('p', { class: 'muted', text: t.publishNote }))
+              : null,
+            toolbar(),
+          );
+          if (refreshed) status(t.refreshed);
+        }
+
+        openstayView({
+          appName: 'openstay-listing-editor',
+          tool: 'edit_listing',
+          texts: TEXTS,
+          argsOf: (listing, input) =>
+            listing
+              ? { listingId: listing.id, ...(input.language && { language: input.language }) }
+              : input.listingId
+                ? { ...input }
+                : null,
+          render,
+        });
+      })();
+    </script>
+  </body>
+</html>

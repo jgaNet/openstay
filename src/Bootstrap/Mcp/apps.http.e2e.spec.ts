@@ -250,6 +250,7 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
         .map(tool => tool.name)
         .sort(),
     ).toEqual([
+      'edit_listing',
       'manage_listing_photos',
       'show_availability',
       'show_booking',
@@ -804,5 +805,91 @@ describe('the photo manager, an MCP Apps view that acts, over POST /mcp', () => 
     expect(content.text).toContain("'reorder_listing_photos'");
     expect(content.text).toContain("'remove_listing_photo'");
     expect(content.text).not.toMatch(/publish_listing|request_approval|add_listing_photo|open_photo_upload_link/);
+  });
+});
+
+describe('the listing editor, an MCP Apps view that acts, over POST /mcp', () => {
+  const EDITOR = 'ui://openstay/listing-editor-v1.html';
+  type Edited = { isError?: boolean; structuredContent: Record<string, unknown>; content: { text: string }[] };
+  const run = async (name: string, args: Record<string, unknown>, token?: string) =>
+    (await rpc('tools/call', { name, arguments: args }, token)).result as Edited;
+
+  it('lists edit_listing with its view, answering what the forms edit and nothing private', async () => {
+    const tools = ((await rpc('tools/list', {})).result as { tools: Tool[] }).tools;
+    const editor = tools.find(tool => tool.name === 'edit_listing')!;
+    expect(editor._meta).toMatchObject({
+      ui: { resourceUri: EDITOR, visibility: ['model', 'app'] },
+      securitySchemes: [{ type: 'oauth2', scopes: ['accommodation:read'] }],
+    });
+    expect(editor.outputSchema!.properties).not.toHaveProperty('arrivalInstructions');
+    expect(editor.outputSchema!.properties).not.toHaveProperty('digest');
+    expect(editor.outputSchema!.properties).toHaveProperty('houseRules');
+  });
+
+  it('saves each form through its tool with the host’s connection, and reads back what it saved', async () => {
+    const { listingId, chatgpt } = await listingWithPhotos();
+    const read = await run('edit_listing', { listingId }, chatgpt);
+    expect(read.isError).toBeFalsy();
+    expect(read.structuredContent).not.toHaveProperty('arrivalInstructions');
+    expect(read.structuredContent).toMatchObject({ id: listingId, title: 'Maison face à la mer', nightlyPrice: 20000 });
+
+    const described = await run(
+      'describe_listing',
+      {
+        listingId,
+        title: 'Maison face à l’océan',
+        city: 'Châtelaillon-Plage',
+        capacity: 5,
+        nightlyPrice: 21050,
+        cleaningFee: 2500,
+        cancellationPolicy: 'moderate',
+        description: 'Une maison lumineuse, à deux pas de la plage.',
+        bedrooms: 2,
+      },
+      chatgpt,
+    );
+    expect(described.isError).toBeFalsy();
+    expect((await run('set_stay_limits', { listingId, minNights: 2, maxNights: 21 }, chatgpt)).isError).toBeFalsy();
+    const rules = { pets: true, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '10:30' };
+    expect((await run('declare_house_rules', { listingId, ...rules }, chatgpt)).isError).toBeFalsy();
+    expect((await run('declare_amenities', { listingId, amenities: ['wifi', 'garden'] }, chatgpt)).isError).toBeFalsy();
+
+    expect((await run('edit_listing', { listingId }, chatgpt)).structuredContent).toMatchObject({
+      title: 'Maison face à l’océan',
+      capacity: 5,
+      nightlyPrice: 21050,
+      cleaningFee: 2500,
+      cancellationPolicy: 'moderate',
+      description: 'Une maison lumineuse, à deux pas de la plage.',
+      bedrooms: 2,
+      minNights: 2,
+      maxNights: 21,
+      houseRules: rules,
+      amenities: ['wifi', 'garden'],
+    });
+
+    // A value the listing does not allow is refused by its rule's name, which the view shows beside the form.
+    const refused = await run('declare_amenities', { listingId, amenities: ['jacuzzi'] }, chatgpt);
+    expect(refused.isError).toBe(true);
+    expect(JSON.parse(refused.content[0].text)).toMatchObject({ error: 'UnknownAmenity' });
+  });
+
+  it('is the host’s only', async () => {
+    const { listingId } = await listingWithPhotos();
+    expect((await run('edit_listing', { listingId })).isError).toBe(true);
+    const other = await host();
+    expect((await run('edit_listing', { listingId }, other.chatgpt)).isError).toBe(true);
+    expect((await run('set_stay_limits', { listingId, minNights: 1, maxNights: 3 }, other.chatgpt)).isError).toBe(true);
+  });
+
+  it('serves the editor under the same policy, running no tool that needs an approval', async () => {
+    const [content] = (
+      (await rpc('resources/read', { uri: EDITOR })).result as {
+        contents: { mimeType: string; text: string; _meta: { ui: { csp: Record<string, string[]> } } }[];
+      }
+    ).contents;
+    expect(content.mimeType).toBe(UI_MIME_TYPE);
+    expect(content._meta.ui.csp).toEqual({ connectDomains: [], resourceDomains: [new URL(app.address).origin] });
+    expect(content.text).not.toMatch(/publish_listing|request_approval|set_arrival_instructions/);
   });
 });

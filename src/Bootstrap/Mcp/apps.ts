@@ -103,6 +103,36 @@ export const VIEWS: View[] = [
     omit: [],
     pick: ['id', 'title', 'status', 'photos'],
   },
+  {
+    name: 'listing-editor',
+    uri: 'ui://openstay/listing-editor-v1.html',
+    title: 'Listing editor',
+    description:
+      "A listing's description and price, length of stay, house rules and amenities, each saved by the host through its tool",
+    file: join('mcp-apps', 'listing-editor.html'),
+    omit: [],
+    pick: [
+      'id',
+      'title',
+      'status',
+      'description',
+      'language',
+      'defaultLanguage',
+      'city',
+      'capacity',
+      'bedrooms',
+      'beds',
+      'bathrooms',
+      'nightlyPrice',
+      'cleaningFee',
+      'currency',
+      'cancellationPolicy',
+      'minNights',
+      'maxNights',
+      'houseRules',
+      'amenities',
+    ],
+  },
 ];
 
 export const viewNamed = (name: string): View | undefined => VIEWS.find(view => view.name === name);

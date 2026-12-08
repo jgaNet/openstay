@@ -59,6 +59,7 @@ describe('the exposure fragments', () => {
       'describe_listing',
       'dismiss_report',
       'draft_listing',
+      'edit_listing',
       'favourite_listing',
       'find_account_by_email',
       'get_accommodation_details',
@@ -456,6 +457,7 @@ describe('the exposure fragments', () => {
     });
     expect(validateExposures([command], operations)).toEqual([expect.stringMatching(/a view renders a read/)]);
     expect(exposures.filter(exposure => exposure.mcp.ui).map(exposure => exposure.mcp.name)).toEqual([
+      'edit_listing',
       'manage_listing_photos',
       'show_availability',
       'show_booking',

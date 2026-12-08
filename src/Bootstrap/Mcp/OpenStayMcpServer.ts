@@ -188,7 +188,9 @@ export const INSTRUCTIONS =
   'show_availability shows the nights of a listing as a calendar, with the range of check_availability (a month reads best). ' +
   "show_host_dashboard shows a host's requests, arrivals, departures, payments due and occupancy over a range: call it " +
   'when the host asks how things stand, with a range that starts today. manage_listing_photos lets the host reorder, make ' +
-  'the cover and remove photos in a view, which runs the photo tools itself on their gesture; adding photos stays yours.';
+  'the cover and remove photos in a view, which runs the photo tools itself on their gesture; adding photos stays yours. ' +
+  "edit_listing lets the host edit a listing's description and price, length of stay, house rules and amenities in a " +
+  'view, each saved by its tool on their gesture; call get_listing_checklist afterwards, and publishing stays yours.';
 
 export class OpenStayMcpServer {
   readonly server: Server;
