@@ -68,7 +68,7 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
   the bridge under the policy a host builds: the photos, the missing ones, the gallery, the refresh, a refusal, light and dark,
   phone and desktop, axe.
 - Not done here, and planned in this order, each a slice of its own with its view and its tests: `BookingSummary` over a quote and a booking (done, see below); `BookingCalendar`
-  over the nights (done, see below); `HostDashboard` over the host's listings and bookings; `PhotoManager` and `ListingEditor`, the first views
+  over the nights (done, see below); `HostDashboard` over the host's listings and bookings (done, see below); `PhotoManager` and `ListingEditor`, the first views
   that act, through the existing tools and, for what engages the person, the approval page of ADR 100, never around it.
 - `_meta.ui.domain`, which OpenAI asks for when a plugin with views is submitted to its directory, is set at submission, once
   its meaning for the sandbox's origin is confirmed against OpenAI's migration note; it is not needed in developer mode.
@@ -142,4 +142,22 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
   devis pour ces dates** sends the request in the conversation (`ui/message`); the model asks for the quote, which decides
   whether the stay can be had and at what price. Prices per night stay with the quote (`GetNightlyPrices` is another context's
   read, and a view renders one tool's answer).
+
+## Amendment: the host dashboard (8 December 2026)
+
+- **`show_host_dashboard`**, a second exposure of `GetHostBookings` (signed in, `booking:read`, L1), renders in the view
+  `host-dashboard` (`ui://openstay/host-dashboard-v1.html`): over the range the model gives, the requests waiting, the arrivals
+  and departures, the payments still due, counted from what was answered, and each listing with its status and occupancy. The
+  view reads no clock: the range is the model's, and **Période précédente** and **Période suivante** read one of the same length.
+- **A view may read beside the tool it renders**, through the host, with the person's connection, and is held to the same
+  caller and scopes as the model: the dashboard names the listings with `get_my_listings` and shows their occupancy with
+  `get_host_occupancy` (the shared kit's `call(name, args)`). Two reads in the frame join nothing on the server: no composite
+  query is added, and when either is refused or not passed on, the view says so and shows the bookings by listing id. It
+  shows only a listing's title and status of what `get_my_listings` answers.
+- **A list's entries may leave fields out too** (`omitEach`): the dashboard leaves the traveller's contact out of each
+  booking, from the output schema and the answer alike.
+- **Accepting, declining and opening a booking are the person's request** in the conversation (`ui/message`); accepting runs
+  on their approval (ADR 100), as from any channel.
+- Found on the way: an account that is not a host reading what a host reads was answered 400 over MCP and 403 over REST; the
+  server now answers a query's `NotAHost` with 403, as every controller does.
 

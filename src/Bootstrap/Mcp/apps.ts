@@ -29,6 +29,8 @@ export interface View {
   omit: string[];
   /** The only fields of the tool's answer the view keeps, when it keeps a few: all of them otherwise. */
   pick?: string[];
+  /** For an answer that is a list (`items`), the fields of each entry the view leaves out. */
+  omitEach?: string[];
 }
 
 /** Whether the view shows a field of the answer. */
@@ -80,6 +82,17 @@ export const VIEWS: View[] = [
     file: join('mcp-apps', 'availability-calendar.html'),
     omit: [],
   },
+  {
+    name: 'host-dashboard',
+    uri: 'ui://openstay/host-dashboard-v1.html',
+    title: 'Host dashboard',
+    description:
+      "A host's bookings over a range: the requests waiting, the arrivals and departures, the payments due, and each listing's occupancy",
+    file: join('mcp-apps', 'host-dashboard.html'),
+    omit: [],
+    // The traveller's contact is not a dashboard's to show.
+    omitEach: ['contact'],
+  },
 ];
 
 export const viewNamed = (name: string): View | undefined => VIEWS.find(view => view.name === name);
@@ -98,6 +111,12 @@ export function viewOutput(output: JsonSchema | undefined, view: View): JsonSche
   const schema = output as { properties?: Record<string, unknown>; required?: string[] };
   if (!schema.properties) return output;
   const properties = Object.fromEntries(Object.entries(schema.properties).filter(([key]) => shows(view, key)));
+  const list = properties.items as { type?: string; items?: JsonSchema } | undefined;
+  if (view.omitEach?.length && list?.type === 'array' && list.items)
+    properties.items = {
+      ...list,
+      items: viewOutput(list.items, { ...view, omit: view.omitEach, pick: undefined, omitEach: [] }),
+    };
   return {
     ...output,
     properties,
@@ -108,6 +127,10 @@ export function viewOutput(output: JsonSchema | undefined, view: View): JsonSche
 /** The answer as the view's tool gives it: the operation's, as much of it as the view shows. */
 export function asViewed(data: Record<string, unknown>, view: View): Record<string, unknown> {
   for (const key of Object.keys(data)) if (!shows(view, key)) delete data[key];
+  if (view.omitEach?.length && Array.isArray(data.items))
+    for (const entry of data.items)
+      if (entry && typeof entry === 'object')
+        for (const key of view.omitEach) delete (entry as Record<string, unknown>)[key];
   return data;
 }
 

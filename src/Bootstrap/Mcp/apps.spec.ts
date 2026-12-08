@@ -165,4 +165,39 @@ describe('the MCP Apps views', () => {
     // The only tools the view calls are its own reads.
     expect(script).not.toMatch(/(create_booking|pay_booking|cancel_booking|confirm_booking|request_approval)\b/);
   });
+
+  it('leave, in the host dashboard, the traveller’s contact out of each booking, from the schema and the answer', () => {
+    const dashboard = VIEWS.find(view => view.name === 'host-dashboard')!;
+    const output = {
+      type: 'object',
+      required: ['items'],
+      properties: {
+        items: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['id', 'status'],
+            properties: { id: { type: 'string' }, status: { type: 'string' }, contact: { type: 'object' } },
+          },
+        },
+      },
+    };
+    expect(viewOutput(output, dashboard)).toEqual({
+      type: 'object',
+      required: ['items'],
+      properties: {
+        items: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['id', 'status'],
+            properties: { id: { type: 'string' }, status: { type: 'string' } },
+          },
+        },
+      },
+    });
+    expect(
+      asViewed({ items: [{ id: 'b1', status: 'confirmed', contact: { email: 'traveller@example.com' } }] }, dashboard),
+    ).toEqual({ items: [{ id: 'b1', status: 'confirmed' }] });
+  });
 });

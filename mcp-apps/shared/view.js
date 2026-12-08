@@ -138,6 +138,21 @@ globalThis.openstayView = function openstayView({
     }
   }
 
+  /**
+   * Reads another tool of the server through the host, beside the one the view renders (the names of the listings a dashboard
+   * counts): the same caller, the same scopes as the model's call. Answers what it answered, or null when it was refused or the
+   * host did not pass the call on; the view then shows what it has without it.
+   */
+  async function call(name, args = {}) {
+    try {
+      const answer = await request('tools/call', { name, arguments: args });
+      if (!answer || answer.isError) return null;
+      return answer.structuredContent || parsed(textOf(answer)) || null;
+    } catch {
+      return null;
+    }
+  }
+
   async function fullscreen() {
     try {
       const answer = await request('ui/request-display-mode', {
@@ -461,6 +476,7 @@ globalThis.openstayView = function openstayView({
     card,
     message,
     read,
+    call,
     toolbar,
     status,
     get t() {

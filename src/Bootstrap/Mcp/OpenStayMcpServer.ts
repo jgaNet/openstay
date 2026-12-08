@@ -132,8 +132,10 @@ const REFUSAL_STATUS: Record<string, number> = {
   // A client the account revoked proves nothing from then on (ADR 104).
   AccessRevoked: 401,
 };
+/** What a query's controller answers with another status than 400: an account that is not a host reading what a host reads. */
+const QUERY_REFUSAL_STATUS: Record<string, number> = { NotAHost: 403 };
 const refusalStatus = (type: string, kind: 'query' | 'command'): number =>
-  REFUSAL_STATUS[type] ?? (kind === 'query' ? 400 : 422);
+  REFUSAL_STATUS[type] ?? (kind === 'query' ? (QUERY_REFUSAL_STATUS[type] ?? 400) : 422);
 
 export const RESOURCE_SCHEME = 'openstay://';
 
@@ -183,7 +185,9 @@ export const INSTRUCTIONS =
   'criteria of search_accommodations: it answers the same listings, as cards where the client renders views. ' +
   'show_quote and show_booking show a quote or a booking as a summary; a view books, pays and cancels nothing: when the ' +
   'person asks for it from a view, read the digest with get_quote or get_booking and ask for their approval as usual. ' +
-  'show_availability shows the nights of a listing as a calendar, with the range of check_availability (a month reads best).';
+  'show_availability shows the nights of a listing as a calendar, with the range of check_availability (a month reads best). ' +
+  "show_host_dashboard shows a host's requests, arrivals, departures, payments due and occupancy over a range: call it " +
+  'when the host asks how things stand, with a range that starts today.';
 
 export class OpenStayMcpServer {
   readonly server: Server;

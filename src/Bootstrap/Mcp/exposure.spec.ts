@@ -181,6 +181,7 @@ describe('the exposure fragments', () => {
       'set_stay_limits',
       'show_availability',
       'show_booking',
+      'show_host_dashboard',
       'show_listing_photos',
       'show_listing_preview',
       'show_quote',
@@ -456,6 +457,7 @@ describe('the exposure fragments', () => {
     expect(exposures.filter(exposure => exposure.mcp.ui).map(exposure => exposure.mcp.name)).toEqual([
       'show_availability',
       'show_booking',
+      'show_host_dashboard',
       'show_listing_photos',
       'show_listing_preview',
       'show_quote',

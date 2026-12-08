@@ -97,6 +97,7 @@ function host({
   refreshed,
   input = { listingId: 'listing-1' },
   messages = true,
+  tools = {},
 }) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Host</title>
 <style>body{margin:0}iframe{border:0;width:100%;height:1400px;display:block}</style></head><body>
@@ -116,7 +117,10 @@ window.addEventListener('message', event => {
     post({ method: 'ui/notifications/tool-input', params: { arguments: ${inline(input)} } });
     post({ method: 'ui/notifications/tool-result', params: ${inline(result)} });
   }
-  if (message.method === 'tools/call') post({ id: message.id, result: ${inline(refreshed ?? result)} });
+  if (message.method === 'tools/call') {
+    const others = ${inline(tools)};
+    post({ id: message.id, result: others[message.params.name] ?? ${inline(refreshed ?? result)} });
+  }
   if (message.method === 'ui/message')
     post(${messages} ? { id: message.id, result: {} } : { id: message.id, error: { code: -32000, message: 'Not allowed' } });
   if (message.method === 'ui/request-display-mode') post({ id: message.id, result: { mode: message.params.mode } });
@@ -1064,6 +1068,179 @@ for (const theme of ['light', 'dark']) {
     assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
     assert.deepEqual(await axe(view), []);
     await shot(page, `calendar-phone-${theme}`);
+    await context.close();
+  });
+}
+
+// ---- The host dashboard (show_host_dashboard): the bookings over a range, the listings and their occupancy read beside. ----
+const hostBooking = (id, listingId, overrides = {}) => ({
+  ...booking({ id, listingId, cancellationNow: undefined }),
+  ...overrides,
+});
+const WEEK = { from: '2027-07-05', to: '2027-07-12' };
+const DASHBOARD = [
+  hostBooking('b-request', 'l-1', {
+    status: 'requested',
+    payment: null,
+    checkIn: '2027-07-20',
+    checkOut: '2027-07-24',
+    expiresAt: '2027-07-06T12:00:00Z',
+  }),
+  hostBooking('b-arrival', 'l-1', { checkIn: '2027-07-06', checkOut: '2027-07-09' }),
+  hostBooking('b-leaving', 'l-2', {
+    checkIn: '2027-07-01',
+    checkOut: '2027-07-07',
+    payment: { ...booking().payment, status: 'paid', verified: true },
+  }),
+];
+const MY_LISTINGS = answered({
+  items: [
+    { id: 'l-1', title: 'Maison face à la mer', status: 'published', arrivalInstructions: 'code 2468' },
+    { id: 'l-2', title: 'Studio du port', status: 'published' },
+    { id: 'l-3', title: 'Cabane', status: 'draft' },
+  ],
+});
+const OCCUPANCY = answered({
+  items: [
+    { listingId: 'l-1', availableNights: 7, bookedNights: 3, occupancy: 42 },
+    { listingId: 'l-2', availableNights: 7, bookedNights: 2, occupancy: 28 },
+    { listingId: 'l-3', availableNights: 0, bookedNights: 0, occupancy: 0 },
+  ],
+});
+
+test('the dashboard counts requests, arrivals, departures and payments due, names the listings and shows their occupancy', async () => {
+  const { page, frame, view, context } = await open({
+    view: 'host-dashboard',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered({ items: DASHBOARD }),
+    input: WEEK,
+    tools: { get_my_listings: MY_LISTINGS, get_host_occupancy: OCCUPANCY },
+  });
+  await frame.locator('tr[data-listing="l-3"]').waitFor();
+  const counts = Object.fromEntries(
+    await frame
+      .locator('[data-count]')
+      .evaluateAll(tiles => tiles.map(tile => [tile.dataset.count, tile.querySelector('strong').textContent])),
+  );
+  // b-arrival leaves on the 9th and b-leaving on the 7th: both inside the week.
+  assert.deepEqual(counts, { requests: '1', arrivals: '1', departures: '2', due: '1' });
+  assert.equal(await frame.locator('[data-booking="b-request"] h3').textContent(), 'Maison face à la mer');
+  assert.equal(await frame.locator('tr[data-listing="l-2"] th .name').textContent(), 'Studio du port');
+  assert.match(await frame.locator('tr[data-listing="l-1"]').textContent(), /3 \/ 7.*42 %/);
+  assert.equal(await frame.locator('tr[data-listing="l-3"] .badge').textContent(), 'Brouillon');
+  // Nothing private to a listing is shown, even where a read answers it.
+  assert.doesNotMatch(await frame.locator('main').textContent(), /2468/);
+  const log = await page.evaluate(() => window.__log);
+  assert.deepEqual(
+    log
+      .filter(message => message.method === 'tools/call')
+      .map(message => [message.params.name, message.params.arguments])
+      .sort(),
+    [
+      ['get_host_occupancy', WEEK],
+      ['get_my_listings', {}],
+    ],
+  );
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'dashboard-desktop-light');
+  await context.close();
+});
+
+test('the dashboard sends accepting, declining and opening as the person’s request, and accepts nothing itself', async () => {
+  const { page, frame, context } = await open({
+    view: 'host-dashboard',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered({ items: DASHBOARD }),
+    input: WEEK,
+    tools: { get_my_listings: MY_LISTINGS, get_host_occupancy: OCCUPANCY },
+  });
+  await frame.locator('tr[data-listing="l-1"]').waitFor();
+  const card = frame.locator('[data-booking="b-request"]');
+  await card.getByRole('button', { name: 'Accept' }).click();
+  await card.getByRole('button', { name: 'Decline' }).click();
+  await frame.locator('[data-booking="b-arrival"]').getByRole('button', { name: 'Open' }).click();
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 3);
+  const log = await page.evaluate(() => window.__log);
+  assert.deepEqual(
+    log.filter(message => message.method === 'ui/message').map(message => message.params.content.text),
+    [
+      'I want to accept the booking request b-request for “Maison face à la mer”.',
+      'I want to decline the booking request b-request for “Maison face à la mer”.',
+      'Show me the booking b-arrival.',
+    ],
+  );
+  const called = log.filter(message => message.method === 'tools/call').map(message => message.params.name);
+  assert.ok(
+    called.every(name => name === 'get_my_listings' || name === 'get_host_occupancy'),
+    called.join(),
+  );
+  await context.close();
+});
+
+test('the dashboard shows the bookings by listing id when the listings cannot be read, and says the occupancy could not be', async () => {
+  const refusal = {
+    isError: true,
+    content: [{ type: 'text', text: JSON.stringify({ error: 'InsufficientScope', message: 'no', status: 403 }) }],
+  };
+  const { frame, context } = await open({
+    view: 'host-dashboard',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered({ items: DASHBOARD }),
+    input: WEEK,
+    tools: { get_my_listings: refusal, get_host_occupancy: refusal },
+  });
+  await frame.locator('.notice.warn').waitFor();
+  assert.equal(await frame.locator('.notice.warn').textContent(), 'The listings’ occupancy could not be read.');
+  assert.equal(await frame.locator('[data-booking="b-request"] h3').textContent(), 'Listing l-1');
+  await context.close();
+});
+
+test('the dashboard reads the next period through the host, of the same length', async () => {
+  const { page, frame, context } = await open({
+    view: 'host-dashboard',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered({ items: DASHBOARD }),
+    refreshed: answered({ items: [] }),
+    input: WEEK,
+    tools: { get_my_listings: MY_LISTINGS, get_host_occupancy: OCCUPANCY },
+  });
+  await frame.locator('tr[data-listing="l-1"]').waitFor();
+  await frame.getByRole('button', { name: /Next period/ }).click();
+  await frame.getByText('No request waiting.').waitFor();
+  const calls = (await page.evaluate(() => window.__log))
+    .filter(message => message.method === 'tools/call')
+    .map(message => [message.params.name, message.params.arguments]);
+  assert.deepEqual(
+    calls.find(([name]) => name === 'show_host_dashboard'),
+    ['show_host_dashboard', { from: '2027-07-12', to: '2027-07-19' }],
+  );
+  assert.deepEqual(calls.filter(([name]) => name === 'get_host_occupancy').at(-1), [
+    'get_host_occupancy',
+    { from: '2027-07-12', to: '2027-07-19' },
+  ]);
+  assert.match(await frame.locator('#range').textContent(), /Jul 12 to Jul 18/);
+  await context.close();
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`the dashboard on a phone, ${theme}: fits the width, and passes axe`, async () => {
+    const { page, frame, view, context } = await open(
+      {
+        view: 'host-dashboard',
+        context: { theme, locale: 'fr-FR' },
+        result: answered({ items: DASHBOARD }),
+        input: WEEK,
+        tools: { get_my_listings: MY_LISTINGS, get_host_occupancy: OCCUPANCY },
+      },
+      { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+    );
+    await frame.locator('tr[data-listing="l-3"]').waitFor();
+    const overflow = await view.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+    assert.deepEqual(await axe(view), []);
+    await shot(page, `dashboard-phone-${theme}`);
     await context.close();
   });
 }

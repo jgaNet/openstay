@@ -1,0 +1,19 @@
+operation: GetHostBookings
+context: Booking
+mcp:
+  name: show_host_dashboard
+  description: >-
+    Shows the host their dashboard over a range (from included, to excluded, YYYY-MM-DD; a week or a month reads best)
+    where the client renders views: the requests waiting for them, the arrivals and departures, the payments still due,
+    and each listing's occupancy over the range. Answers the requested and confirmed bookings of every listing the host
+    has whose stay shares a night with the range, as get_host_bookings does, less the traveller's contact; a client that
+    renders no view reads them as text. Accepting or declining a request is asked for as usual, on the person's request.
+  read_only: true
+  risk: L1
+  approval: none
+  ui: host-dashboard
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true
