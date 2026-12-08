@@ -71,16 +71,27 @@ jobs:
           ref: ${{ needs.image.outputs.sha }}
 
       # Two pushes close together run two pipelines, and the older one's deploy can start after the newer one's has
-      # finished: it would put the older image back. A deploy goes on only while its commit is still main's head.
+      # finished: it would put the older image back. A deploy goes on while its commit is still main's head, or while
+      # every commit since touches only the product page (the paths ci-site-only.yml answers for): such a push runs no
+      # deploy of its own, so the code it carries is this one's, and standing down would leave it undeployed.
       - name: Still main's head
         id: latest
         run: |
-          head=$(git ls-remote origin refs/heads/main | cut -f1)
-          if [ "$head" = "${{ needs.image.outputs.sha }}" ]; then
+          sha=${{ needs.image.outputs.sha }}
+          git fetch --quiet --no-tags --depth=1 origin refs/heads/main
+          head=$(git rev-parse FETCH_HEAD)
+          if [ "$head" = "$sha" ]; then
             echo "current=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          code=$(git diff --name-only "$sha" "$head" \
+            | grep -vE '^(site/|\.github/workflows/(pages|ci-site-only)\.yml$)' || true)
+          if [ -z "$code" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Deployed although main's head is $head: every commit since $sha touches only the product page."
           else
             echo "current=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Not deployed: ${{ needs.image.outputs.sha }} is no longer main's head ($head); its own pipeline deploys it."
+            echo "::notice::Not deployed: $sha is no longer main's head ($head); its own pipeline deploys it."
           fi
 
       - name: Set up kubectl
