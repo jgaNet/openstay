@@ -1411,3 +1411,12 @@
   gap: 8px;
   justify-items: start;
 }
+
+/* A copy of a page shown offline (ADR 131): what acts (paying, confirming, writing, claiming) waits for the network. */
+.offline-copy .actions,
+.offline-copy .confirm-hint,
+.offline-copy form,
+.offline-copy details.report,
+.offline-copy details.transfer {
+  display: none;
+}

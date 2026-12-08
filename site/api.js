@@ -20,6 +20,8 @@ window.OpenStay = (() => {
       }
     },
     set: v => {
+      // Another account, or an administrator acting as one: what the one before kept for offline goes.
+      if (v !== token.get()) offline.clear();
       try {
         localStorage.setItem(TOKEN, v);
       } catch {
@@ -27,6 +29,7 @@ window.OpenStay = (() => {
       }
     },
     clear: () => {
+      offline.clear();
       try {
         localStorage.removeItem(TOKEN);
       } catch {
@@ -140,6 +143,49 @@ window.OpenStay = (() => {
       new Date(session.endsAt) - new Date(),
     );
   }
+  // What a page read from the API while online, kept on this device to be shown offline (ADR 131): my bookings, the listings
+  // they are for, and the arrival instructions of a paid stay. It is the account's own and goes with it: signing out, another
+  // account signing in or an administrator starting or stopping acting as an account clears it, and nothing is kept while an
+  // administrator acts as one.
+  const OFFLINE = 'openstay.offline.';
+  const offline = {
+    save(path, data) {
+      if (acting.get()) return;
+      kept.set(OFFLINE + path, JSON.stringify({ at: new Date().toISOString(), data }));
+    },
+    read(path) {
+      try {
+        return JSON.parse(kept.get(OFFLINE + path) || 'null');
+      } catch {
+        return null;
+      }
+    },
+    forget: path => kept.remove(OFFLINE + path),
+    clear() {
+      try {
+        for (const key of Object.keys(localStorage)) if (key.startsWith(OFFLINE)) localStorage.removeItem(key);
+      } catch {
+        /* nothing kept */
+      }
+    },
+  };
+  // A read whose answer is kept for offline: online, as `call`, and the answer kept (or forgotten, once the API says it is gone
+  // or no longer the caller's); without a network, the copy kept, as { status: 200, data, offline: <when it was read> }.
+  async function callKept(path, options = {}) {
+    if (demo) return call(path, options);
+    let answer;
+    try {
+      answer = await call(path, options);
+    } catch (error) {
+      const copy = offline.read(path);
+      if (copy) return { status: 200, data: copy.data, offline: copy.at };
+      throw error;
+    }
+    if (answer.status === 200) offline.save(path, answer.data);
+    else if (answer.status === 403 || answer.status === 404) offline.forget(path);
+    return answer;
+  }
+
   async function settled(operationId, auth, deadlineMs = 20000) {
     const until = Date.now() + deadlineMs;
     while (Date.now() < until) {
@@ -229,8 +275,8 @@ window.OpenStay = (() => {
   }
   window.addEventListener('openstay:unread-changed', unreadBadge);
 
-  // The site is an installable app (ADR 129): its service worker, at the site's root beside this file, receives the pushes
-  // and opens the page a tap names. It caches nothing.
+  // The site is an installable app (ADR 129): its service worker, at the site's root beside this file, receives the pushes,
+  // opens the page a tap names, and keeps the site's own pages and files for offline (ADR 131).
   const root = new URL('.', document.currentScript ? document.currentScript.src : location.href);
   const worker = () =>
     'serviceWorker' in navigator
@@ -245,5 +291,23 @@ window.OpenStay = (() => {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 
-  return { api, demo, keep, token, call, settled, page, money, day, when, esc, params, acting, worker, root };
+  return {
+    api,
+    demo,
+    keep,
+    token,
+    call,
+    callKept,
+    offline,
+    settled,
+    page,
+    money,
+    day,
+    when,
+    esc,
+    params,
+    acting,
+    worker,
+    root,
+  };
 })();
