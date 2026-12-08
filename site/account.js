@@ -220,9 +220,20 @@
         row.className = 'agent-row';
         const granted = a.status === 'granted';
         const scopes = a.scopes.map(x => L.scopeNames[x] || x).join(', ');
-        row.innerHTML = `<div><strong></strong><p class="muted small"></p><p class="small"></p></div>`;
-        row.querySelector('strong').textContent = a.clientName || a.clientId;
-        row.querySelector('.muted').textContent = granted
+        row.innerHTML = `<div class="agent-what"><strong></strong><p class="muted small agent-id"></p><p class="muted small agent-when"></p><p class="small"></p></div>`;
+        // An assistant known only by the address of its description (a URL as its client id) is named by its site; the
+        // address stays below it, small.
+        let site = null;
+        try {
+          site = /^https?:/.test(a.clientId) ? new URL(a.clientId).hostname : null;
+        } catch {
+          /* not an address */
+        }
+        row.querySelector('strong').textContent = a.clientName || site || a.clientId;
+        const id = row.querySelector('.agent-id');
+        if (!a.clientName && site) id.textContent = a.clientId;
+        else id.remove();
+        row.querySelector('.agent-when').textContent = granted
           ? fill(L.agentGranted, { granted: day(a.grantedAt), used: day(a.lastUsedAt) })
           : L.agentRevoked;
         row.querySelector('p.small:not(.muted)').textContent = scopes;

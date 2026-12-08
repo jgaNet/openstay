@@ -800,6 +800,23 @@
 .agent-row p {
   margin: 4px 0 0;
 }
+/* A long name or address wraps inside the card; the button keeps its size beside it. */
+.agent-what {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.agent-row .pill-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+/* On a phone the text takes the card's width, and the button goes under it. */
+@media (max-width: 560px) {
+  .agent-row {
+    flex-direction: column;
+    gap: 10px;
+  }
+}
 
 /* An approval's page: the arguments the operation runs with. */
 .approval-args {
