@@ -19,6 +19,7 @@ export interface ChecklistTexts {
     | 'photos'
     | 'registration'
     | 'arrival'
+    | 'visibility'
     | 'review',
     string
   >;
@@ -32,7 +33,9 @@ export interface ChecklistTexts {
   /** Each setting of the list, by name, in the order of the list (ADR 122, ADR 124). */
   settingLabels: Record<string, string>;
   blockers: Record<string, string>;
-  reasons: { policy: string; cityTax: string };
+  reasons: { policy: string; cityTax: string; visibility: string };
+  /** How each visibility reads, by value (the unlisted-listing storm). */
+  visibilities: Record<'listed' | 'unlisted', string>;
   /** The lines of the preview shown to the host before the approval to publish; `{name}` is filled in. */
   preview: PreviewTexts;
 }
@@ -56,6 +59,8 @@ export interface PreviewTexts {
   photos: string;
   noPhotos: string;
   registration: string;
+  /** Whether the search will show it; `{visibility}` is its label. */
+  visibility: string;
   noDescription: string;
   link: string;
 }
@@ -76,6 +81,8 @@ const FR: ChecklistTexts = {
     registration: "Quel est votre numéro d'enregistrement ?",
     arrival:
       'Que doit savoir le voyageur pour entrer (clés, boîte à code, digicode, qui appeler) ? Il le recevra la veille de son arrivée, et pas avant.',
+    visibility:
+      "L'annonce doit-elle apparaître dans la recherche ? Non listée, elle reste réservable par qui a son lien, mais n'est proposée à personne.",
     review: 'Voici le récapitulatif : on publie ?',
   },
   fields: {
@@ -110,7 +117,9 @@ const FR: ChecklistTexts = {
   reasons: {
     policy: 'La plus courante ; elle se change à tout moment avant la publication.',
     cityTax: 'La commune fixe la taxe de séjour ; OpenStay l’applique à chaque nuit.',
+    visibility: 'Les voyageurs la trouvent ; elle se change à tout moment, sans approbation.',
   },
+  visibilities: { listed: 'listée dans la recherche', unlisted: 'non listée : absente de la recherche' },
   preview: {
     locale: 'fr-FR',
     counts: {
@@ -135,6 +144,7 @@ const FR: ChecklistTexts = {
     photos: 'Photos : {n} (couverture : {cover})',
     noPhotos: 'Photos : aucune',
     registration: "Numéro d'enregistrement : {number}",
+    visibility: 'Recherche : {visibility}',
     noDescription: '(pas encore de description)',
     link: 'La fiche telle que les voyageurs la verront : {url}',
   },
@@ -156,6 +166,8 @@ const EN: ChecklistTexts = {
     registration: 'What is your registration number?',
     arrival:
       'What does the traveller need to get in (keys, key box, door code, whom to call)? They get it the day before they arrive, and not before.',
+    visibility:
+      'Should the listing show in search? Unlisted, it can still be booked by anyone with its link, but it is offered to no one.',
     review: 'Here is the summary: shall we publish?',
   },
   fields: {
@@ -190,7 +202,9 @@ const EN: ChecklistTexts = {
   reasons: {
     policy: 'The most common one; it can be changed at any time before publishing.',
     cityTax: 'The town sets the tourist tax; OpenStay applies it to every night.',
+    visibility: 'Travellers find it; it can be changed at any time, with no approval.',
   },
+  visibilities: { listed: 'listed in search', unlisted: 'unlisted: left out of search' },
   preview: {
     locale: 'en-GB',
     counts: {
@@ -215,6 +229,7 @@ const EN: ChecklistTexts = {
     photos: 'Photos: {n} (cover: {cover})',
     noPhotos: 'Photos: none',
     registration: 'Registration number: {number}',
+    visibility: 'Search: {visibility}',
     noDescription: '(no description yet)',
     link: 'The page as travellers will see it: {url}',
   },

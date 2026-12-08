@@ -134,6 +134,13 @@ export const SetBookingModeBodySchema = {
   properties: { mode: { type: 'string' } },
 } as const;
 
+/** The shape only: a visibility is `listed` or `unlisted`, which is the domain's to refuse. */
+export const SetListingVisibilityBodySchema = {
+  type: 'object',
+  required: ['visibility'],
+  properties: { visibility: { type: 'string' } },
+} as const;
+
 /** The shape only: each amenity is a name from the list, which is the domain's to refuse. */
 export const DeclareAmenitiesBodySchema = {
   type: 'object',
@@ -327,6 +334,12 @@ const ListingProperties = {
     type: ['string', 'null'],
     description: 'What a traveller needs to get in: to the host side only, null to anyone else',
   },
+  visibility: {
+    type: ['string', 'null'],
+    enum: ['listed', 'unlisted', null],
+    description: 'Whether the search shows it, listed or unlisted: to the host side only, null to anyone else',
+  },
+  visibilitySet: { type: 'boolean', description: 'Whether its host chose the visibility: to the host side only' },
   location: LocationSchema,
   discounts: DiscountsSchema,
   extraGuests: ExtraGuestsSchema,

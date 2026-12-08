@@ -165,6 +165,7 @@ describe('the exposure fragments', () => {
       'set_listing_currency',
       'set_listing_default_language',
       'set_listing_time_zone',
+      'set_listing_visibility',
       'set_nightly_prices',
       'set_payout_schedule',
       'set_registration_number',

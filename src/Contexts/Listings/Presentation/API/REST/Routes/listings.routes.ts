@@ -19,6 +19,7 @@ import {
   DeclareTouristTaxBodySchema,
   DescribeListingBodySchema,
   SetBookingModeBodySchema,
+  SetListingVisibilityBodySchema,
   LocateListingBodySchema,
   SetStayLimitsBodySchema,
   SetRegistrationNumberBodySchema,
@@ -203,6 +204,12 @@ export const listingRoutes = function (
     '/listings/:id/booking-mode',
     { schema: { tags: ['listings'], body: SetBookingModeBodySchema, response: ActionResSchema } },
     controller.setBookingMode.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/visibility',
+    { schema: { tags: ['listings'], body: SetListingVisibilityBodySchema, response: ActionResSchema } },
+    controller.setVisibility.bind(controller),
   );
 
   fastify.put(

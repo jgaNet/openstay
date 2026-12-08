@@ -8,7 +8,8 @@ type Row = { id: string; title: string; city: string; nightly_price: number; cur
 
 /**
  * The favourites as read models: each saved listing joined to the listings table, as it is now. A listing suspended or
- * archived since it was saved is still read, with its state. Created by PostgresFavourites' schema and PostgresListings'.
+ * archived since it was saved is still read, with its state; one its host unlisted is left out while it stays unlisted, and shows again
+ * once it is listed (the unlisted-listing storm). Created by PostgresFavourites' schema and PostgresListings'.
  */
 export class PostgresFavouriteQueries implements IFavouriteQueries {
   constructor(private readonly database: PostgresDatabase) {}
@@ -18,7 +19,7 @@ export class PostgresFavouriteQueries implements IFavouriteQueries {
       `SELECT l.id, l.title, l.city, l.nightly_price, l.currency, l.status
          FROM favourite_listings f
          JOIN listings l ON l.id = f.listing_id
-        WHERE f.traveller_id = ?
+        WHERE f.traveller_id = ? AND l.visibility IS DISTINCT FROM 'unlisted'
         ORDER BY f.seq DESC`,
       travellerId,
     );

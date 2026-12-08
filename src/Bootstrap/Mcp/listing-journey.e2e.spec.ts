@@ -152,6 +152,7 @@ describe('a listing created through an assistant (get_listing_checklist)', () =>
       'photos',
       'registration',
       'arrival',
+      'visibility',
       'review',
     ]);
 
@@ -274,8 +275,12 @@ describe('a listing created through an assistant (get_listing_checklist)', () =>
     now = await checklist({ listingId, skip: ['photos'] });
     expect(now.next).toMatchObject({ step: 'arrival', kind: 'text' });
     now = await checklist({ listingId, skip: ['photos', 'arrival'] });
+    expect(now.next).toMatchObject({ step: 'visibility', kind: 'choice', suggested: { value: 'listed' } });
+    // The host keeps it listed: the default, confirmed, is the step answered.
+    await client.callTool({ name: 'set_listing_visibility', arguments: { listingId, visibility: 'listed' } });
+    now = await checklist({ listingId, skip: ['photos', 'arrival'] });
     expect(now.next).toMatchObject({ step: 'review', kind: 'confirm' });
-    expect(now.progress).toEqual({ done: 8, total: 11 });
+    expect(now.progress).toEqual({ done: 9, total: 12 });
     // The preview the host is shown before approving: the listing in their words, and its page as travellers will see it.
     expect(now.links.preview).toMatch(new RegExp(`/listing/#${listingId}$`));
     expect(now.next).toMatchObject({ url: now.links.preview });
@@ -287,6 +292,7 @@ describe('a listing created through an assistant (get_listing_checklist)', () =>
     expect(summary).toContain('Une maison sur le front de mer, à deux pas de la plage.');
     expect(summary).toContain('- Prix : 140,00 € par nuit, ménage 50,00 €');
     expect(summary).toContain('- Équipements : Wifi, Jardin');
+    expect(summary).toContain('- Recherche : listée dans la recherche');
     expect(summary).toContain(`La fiche telle que les voyageurs la verront : ${now.links.preview}`);
 
     // REST answers the same checklist (parity).

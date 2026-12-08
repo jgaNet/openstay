@@ -167,6 +167,17 @@ export class InvalidTouristTax extends Exception {
 }
 
 /** A listing is booked instantly or on request, and no other way. */
+export class UnknownVisibility extends Exception {
+  constructor(visibility: unknown) {
+    super({
+      service: 'Listings',
+      type: 'UnknownVisibility',
+      message: 'A listing is listed or unlisted',
+      context: { visibility },
+    });
+  }
+}
+
 export class InvalidBookingMode extends Exception {
   constructor(mode: unknown) {
     super({
