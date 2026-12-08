@@ -1,0 +1,167 @@
+<!doctype html>
+<!--
+  OpenStay's search results, an MCP Apps view (ADR 135): the published accommodations show_search_results finds, as cards
+  (ListingCard), in the order the search states, with what was searched for. Presentation only: the search is the one every channel
+  runs; the view shows what it answered, runs it again only through the host (tools/call), and asks for a listing's preview by
+  sending the person's request in the conversation (ui/message), so that the model calls the tool, as for anything else. It never
+  sees a token, fetches nothing itself and loads images only from the photos' origins. What every view shares is inlined when served.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>OpenStay</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      .criteria { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+      .criteria li { background: var(--os-bg-2); border-radius: 999px; padding: 2px 10px; font-size: 0.85rem; }
+      main { max-width: 1100px; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 220px"></div>
+      <p class="muted">Recherche des logements…</p>
+    </main>
+    <script data-include="shared/view.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const TEXTS = {
+          fr: {
+            loading: 'Recherche des logements…',
+            refreshing: 'Recherche…',
+            refresh: 'Relancer la recherche',
+            refreshed: 'Résultats actualisés.',
+            fullscreen: 'Plein écran',
+            exitFullscreen: 'Quitter le plein écran',
+            refused: 'OpenStay a refusé cette recherche',
+            failed: 'La recherche n’a pas abouti.',
+            cancelled: 'La recherche a été annulée.',
+            colon: ' : ',
+            title: 'Logements',
+            found: n => (n > 1 ? `${n} logements trouvés` : n === 1 ? '1 logement trouvé' : 'Aucun logement trouvé'),
+            none: 'Aucun logement publié ne correspond à ces critères. Élargissez les dates, le budget ou la zone.',
+            byRating: 'Les mieux notés d’abord',
+            byDefault: 'Dans l’ordre de la recherche',
+            criteria: 'Critères',
+            city: city => city,
+            dates: (from, to) => `du ${from} au ${to}`,
+            guestsCriterion: n => `${n} voyageur${n > 1 ? 's' : ''}`,
+            maxPrice: price => `jusqu’à ${price} la nuit`,
+            pets: 'animaux acceptés',
+            area: 'dans la zone de la carte',
+            examples: 'annonces de démonstration',
+            photoMissing: 'Photo indisponible',
+            noCover: 'Pas encore de photo',
+            coverOf: 'Photo de couverture',
+            photoCount: n => `${n} photos`,
+            exampleBadge: 'Démonstration, non réservable',
+            verified: 'Vérifiée',
+            guests: n => `${n} voyageur${n > 1 ? 's' : ''}`,
+            rating: (score, count) => `★ ${score} (${count})`,
+            noRating: 'Pas encore d’avis',
+            perNight: 'par nuit',
+            about: 'environ',
+            plusCleaning: fee => `+ ménage ${fee}`,
+            open: 'Voir l’aperçu',
+            asked: title => `Demande envoyée : aperçu de « ${title} ».`,
+            notAsked: 'L’hôte de la conversation n’a pas transmis la demande.',
+            ask: (title, id) => `Montre-moi l’aperçu de l’annonce « ${title} » (${id}).`,
+          },
+          en: {
+            loading: 'Searching for accommodations…',
+            refreshing: 'Searching…',
+            refresh: 'Search again',
+            refreshed: 'Results refreshed.',
+            fullscreen: 'Full screen',
+            exitFullscreen: 'Exit full screen',
+            refused: 'OpenStay refused this search',
+            failed: 'The search did not complete.',
+            cancelled: 'The search was cancelled.',
+            colon: ': ',
+            title: 'Accommodations',
+            found: n => (n > 1 ? `${n} accommodations found` : n === 1 ? '1 accommodation found' : 'No accommodation found'),
+            none: 'No published accommodation matches these criteria. Widen the dates, the budget or the area.',
+            byRating: 'Best rated first',
+            byDefault: 'In the order of the search',
+            criteria: 'Criteria',
+            city: city => city,
+            dates: (from, to) => `${from} to ${to}`,
+            guestsCriterion: n => `${n} guest${n > 1 ? 's' : ''}`,
+            maxPrice: price => `up to ${price} a night`,
+            pets: 'pets allowed',
+            area: 'in the map area',
+            examples: 'demo listings',
+            photoMissing: 'Photo unavailable',
+            noCover: 'No photo yet',
+            coverOf: 'Cover photo',
+            photoCount: n => `${n} photos`,
+            exampleBadge: 'Demo, cannot be booked',
+            verified: 'Verified',
+            guests: n => `${n} guest${n > 1 ? 's' : ''}`,
+            rating: (score, count) => `★ ${score} (${count})`,
+            noRating: 'No reviews yet',
+            perNight: 'per night',
+            about: 'about',
+            plusCleaning: fee => `+ cleaning ${fee}`,
+            open: 'See the preview',
+            asked: title => `Request sent: preview of “${title}”.`,
+            notAsked: 'The conversation’s host did not pass the request on.',
+            ask: (title, id) => `Show me the preview of the listing “${title}” (${id}).`,
+          },
+        };
+
+        /** What was searched for, in words, from the tool's input: the view decides nothing about it. */
+        function criteria(input, t, money) {
+          const currency = typeof input.currency === 'string' && input.currency ? input.currency : null;
+          return [
+            typeof input.city === 'string' && input.city ? t.city(input.city) : null,
+            input.south && input.north ? t.area : null,
+            input.checkIn && input.checkOut ? t.dates(input.checkIn, input.checkOut) : null,
+            input.guests ? t.guestsCriterion(Number(input.guests)) : null,
+            input.maxPrice ? t.maxPrice(currency ? money(Number(input.maxPrice), currency) : String(input.maxPrice)) : null,
+            input.pets === 'true' ? t.pets : null,
+            input.example === 'only' ? t.examples : null,
+          ].filter(Boolean);
+        }
+
+        function render(found, kit, { refreshed }) {
+          const { el, fill, card, toolbar, status, message, money, t } = kit;
+          const listings = Array.isArray(found.listings) ? found.listings : [];
+          const asked = criteria(kit.input, t, money);
+          const open = async listing => {
+            status((await message(t.ask(listing.title, listing.id))) ? t.asked(listing.title) : t.notAsked);
+          };
+          fill(
+            document.getElementById('app'),
+            el('h1', { text: t.title }),
+            el(
+              'div',
+              { class: 'row' },
+              el('span', { class: 'muted', text: t.found(listings.length) }),
+              listings.length > 1 ? el('span', { class: 'muted', text: found.order === 'rating' ? t.byRating : t.byDefault }) : null,
+            ),
+            asked.length ? el('ul', { class: 'criteria', 'aria-label': t.criteria }, asked.map(text => el('li', { text }))) : null,
+            listings.length
+              ? el('ol', { class: 'cards', 'aria-label': t.found(listings.length) }, listings.map(listing => el('li', {}, card(listing, { onOpen: open }))))
+              : el('p', { class: 'notice warn', role: 'status', text: t.none }),
+            toolbar(),
+          );
+          if (refreshed) status(t.refreshed);
+        }
+
+        openstayView({
+          appName: 'openstay-search-results',
+          tool: 'show_search_results',
+          texts: TEXTS,
+          // The same search again: the criteria the model gave, as it gave them.
+          argsOf: (_found, input) => ({ ...input }),
+          isAnswer: found => found && Array.isArray(found.listings),
+          render,
+        });
+      })();
+    </script>
+  </body>
+</html>

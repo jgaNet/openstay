@@ -1,0 +1,227 @@
+import {
+  VIEWS,
+  loadViewHtml,
+  photoAddresses,
+  photoOriginsOf,
+  viewContent,
+  viewMeta,
+  viewOutput,
+  asViewed,
+} from './apps';
+import { loadExposures } from './exposure';
+
+/**
+ * The views of the MCP Apps extension (ADR 135), without a server: the preview's resource and its policy, the origins its frame may
+ * load images from, and what it leaves out of the answer and of the output schema alike.
+ */
+describe('the MCP Apps views', () => {
+  const preview = VIEWS.find(view => view.name === 'listing-preview')!;
+
+  it('are served under ui:// at a versioned address, each with an HTML file that is there', () => {
+    for (const view of VIEWS) {
+      expect(view.uri).toMatch(/^ui:\/\/openstay\/[a-z-]+-v\d+\.html$/);
+      expect(loadViewHtml(view)).toMatch(/^<!doctype html>/i);
+    }
+    expect(new Set(VIEWS.map(view => view.uri)).size).toBe(VIEWS.length);
+  });
+
+  it('leave the host’s private arrival instructions out of the preview, from the schema and from the answer', () => {
+    const output = {
+      type: 'object',
+      required: ['id', 'arrivalInstructions'],
+      properties: { id: { type: 'string' }, arrivalInstructions: { type: ['string', 'null'] } },
+    };
+    expect(viewOutput(output, preview)).toEqual({
+      type: 'object',
+      required: ['id'],
+      properties: { id: { type: 'string' } },
+    });
+    expect(asViewed({ id: 'l1', arrivalInstructions: 'code 2468' }, preview)).toEqual({ id: 'l1' });
+    expect(viewOutput(undefined, preview)).toBeUndefined();
+  });
+
+  it('link a tool to its view with the standard key, ChatGPT’s alias beside it, callable by the model and the view', () => {
+    expect(viewMeta(preview)).toEqual({
+      ui: { resourceUri: preview.uri, visibility: ['model', 'app'] },
+      'openai/outputTemplate': preview.uri,
+    });
+  });
+
+  it('let a frame load images from the photos’ origins and nowhere else, connect nowhere, frame nothing', () => {
+    const content = viewContent(preview, '<!doctype html>', ['https://storage.googleapis.com']);
+    expect(content).toMatchObject({ uri: preview.uri, mimeType: 'text/html;profile=mcp-app', text: '<!doctype html>' });
+    expect(content._meta).toEqual({
+      ui: { csp: { connectDomains: [], resourceDomains: ['https://storage.googleapis.com'] }, prefersBorder: true },
+    });
+  });
+
+  it('take the photos’ origins from where they are stored: the bucket, its CDN, or the stand-in on a loopback host', () => {
+    expect(photoOriginsOf(photoAddresses({ gcsBucket: 'openstay-photos' }))).toEqual([
+      'https://storage.googleapis.com',
+    ]);
+    expect(
+      photoOriginsOf(
+        photoAddresses({ gcsBucket: 'openstay-photos', gcsPublicUrl: 'https://photos.openstay.example/p' }),
+      ),
+    ).toEqual(['https://photos.openstay.example']);
+    expect(photoOriginsOf(photoAddresses({ localBaseUrl: 'http://127.0.0.1:4000' }))).toEqual([
+      'http://127.0.0.1:4000',
+    ]);
+    // Plain http elsewhere than on the machine, a scheme that is not the web's, or no address at all: no origin.
+    expect(photoOriginsOf(['http://photos.example', 'javascript:alert(1)', 'not a url', undefined, ''])).toEqual([]);
+    expect(photoOriginsOf(['https://a.example/x', 'https://a.example/y'])).toEqual(['https://a.example']);
+  });
+
+  it('are each served as one document: what they share is inlined, and nothing is loaded by address', () => {
+    for (const view of VIEWS) {
+      const html = loadViewHtml(view);
+      expect(html).not.toMatch(/data-include/);
+      expect(html).toContain('globalThis.openstayView = function openstayView(');
+      expect(html).toContain('--os-accent');
+      expect(html).not.toMatch(/<script[^>]+src=|<link[^>]+href=|@import|https?:\/\/(?!www\.w3\.org)/);
+    }
+  });
+
+  it('build every view from text only: no markup from the answer, the bridge’s methods, no credential kept', () => {
+    for (const view of VIEWS) {
+      const html = loadViewHtml(view);
+      expect(html).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
+      for (const method of [
+        'ui/initialize',
+        'ui/notifications/initialized',
+        'ui/notifications/tool-input',
+        'ui/notifications/tool-result',
+        'ui/notifications/host-context-changed',
+        'ui/notifications/size-changed',
+        'ui/request-display-mode',
+        'ui/resource-teardown',
+        'tools/call',
+      ])
+        expect(html).toContain(`'${method}'`);
+      // The script itself handles no credential and keeps nothing of its own.
+      const script = html.slice(html.indexOf('<script>'));
+      expect(script).not.toMatch(/token|authorization|localStorage|sessionStorage|document\.cookie/i);
+    }
+  });
+
+  it('keep, in the gallery, the photos and what names them, and nothing else', () => {
+    const gallery = VIEWS.find(view => view.name === 'listing-gallery')!;
+    const output = {
+      type: 'object',
+      required: ['id', 'title', 'status', 'photos', 'description', 'arrivalInstructions'],
+      properties: {
+        id: { type: 'string' },
+        title: { type: 'string' },
+        status: { type: 'string' },
+        photos: { type: 'array' },
+        description: { type: 'string' },
+        arrivalInstructions: { type: ['string', 'null'] },
+      },
+    };
+    expect(viewOutput(output, gallery)).toEqual({
+      type: 'object',
+      required: ['id', 'title', 'status', 'photos'],
+      properties: {
+        id: { type: 'string' },
+        title: { type: 'string' },
+        status: { type: 'string' },
+        photos: { type: 'array' },
+      },
+    });
+    expect(
+      asViewed(
+        { id: 'l1', title: 'T', status: 'draft', photos: [], description: 'd', arrivalInstructions: 'code' },
+        gallery,
+      ),
+    ).toEqual({ id: 'l1', title: 'T', status: 'draft', photos: [] });
+  });
+
+  it('leave, in a booking’s summary, the digest that binds an approval and the other party’s contact', () => {
+    const summary = VIEWS.find(view => view.name === 'booking-summary')!;
+    const output = {
+      type: 'object',
+      required: ['id', 'lines', 'total', 'digest'],
+      properties: {
+        id: { type: 'string' },
+        lines: { type: 'array' },
+        total: { type: 'number' },
+        digest: { type: 'string' },
+        contact: { type: 'object' },
+      },
+    };
+    expect(viewOutput(output, summary)).toEqual({
+      type: 'object',
+      required: ['id', 'lines', 'total'],
+      properties: { id: { type: 'string' }, lines: { type: 'array' }, total: { type: 'number' } },
+    });
+    expect(
+      asViewed({ id: 'b1', lines: [], total: 100, digest: 'sha', contact: { email: 'host@example.com' } }, summary),
+    ).toEqual({ id: 'b1', lines: [], total: 100 });
+  });
+
+  it('book, pay and cancel nothing from the summary: the person’s request goes in the conversation', () => {
+    const html = loadViewHtml(VIEWS.find(view => view.name === 'booking-summary')!);
+    const script = html.slice(html.indexOf('<script>'));
+    expect(script).toContain("'ui/message'");
+    // The only tools the view calls are its own reads.
+    expect(script).not.toMatch(/(create_booking|pay_booking|cancel_booking|confirm_booking|request_approval)\b/);
+  });
+
+  it('leave, in the host dashboard, the traveller’s contact out of each booking, from the schema and the answer', () => {
+    const dashboard = VIEWS.find(view => view.name === 'host-dashboard')!;
+    const output = {
+      type: 'object',
+      required: ['items'],
+      properties: {
+        items: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['id', 'status'],
+            properties: { id: { type: 'string' }, status: { type: 'string' }, contact: { type: 'object' } },
+          },
+        },
+      },
+    };
+    expect(viewOutput(output, dashboard)).toEqual({
+      type: 'object',
+      required: ['items'],
+      properties: {
+        items: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['id', 'status'],
+            properties: { id: { type: 'string' }, status: { type: 'string' } },
+          },
+        },
+      },
+    });
+    expect(
+      asViewed({ items: [{ id: 'b1', status: 'confirmed', contact: { email: 'traveller@example.com' } }] }, dashboard),
+    ).toEqual({ items: [{ id: 'b1', status: 'confirmed' }] });
+  });
+
+  it('call, from a view, only tools of the server, and never one that runs on an approval (ADR 100)', () => {
+    const exposures = loadExposures(process.cwd());
+    for (const view of VIEWS) {
+      const html = loadViewHtml(view);
+      const script = html.slice(html.lastIndexOf('<script>'));
+      // Every tool name the view's own script names, in quotes: the ones it renders, reads beside, or runs.
+      const named = new Set([...script.matchAll(/'([a-z]+(?:_[a-z]+)+)'/g)].map(match => match[1]));
+      const called = exposures.filter(each => named.has(each.mcp.name)).map(each => each.mcp.name);
+      if (view.name === 'photo-manager')
+        expect(called).toEqual(expect.arrayContaining(['reorder_listing_photos', 'remove_listing_photo']));
+      if (view.name === 'host-dashboard')
+        expect(called).toEqual(expect.arrayContaining(['get_my_listings', 'get_host_occupancy']));
+      for (const name of called) {
+        const exposure = exposures.find(each => each.mcp.name === name);
+        expect({ view: view.name, name, approval: exposure!.mcp.approval }).toEqual({
+          view: view.name,
+          name,
+          approval: 'none',
+        });
+      }
+    }
+  });
+});

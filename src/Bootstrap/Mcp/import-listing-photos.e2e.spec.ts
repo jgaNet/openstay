@@ -346,7 +346,7 @@ describe('Feature: native ChatGPT photo upload', () => {
       'uploaded',
       ['UnsupportedPhotoType', 'choose_another_file'],
       ['InvalidPhotoContent', 'choose_another_file'],
-      ['PhotoUnreachable', 'send_again'],
+      ['InvalidPhotoSize', 'choose_another_file'],
       ['PhotoUrlNotAllowed', 'use_upload_page'],
       ['PhotoUnreachable', 'send_again'],
       'uploaded',

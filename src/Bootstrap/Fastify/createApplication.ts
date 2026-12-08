@@ -35,6 +35,7 @@ import { NoDelegatedTokens } from '@Contexts/Accounts/Infrastructure/NoDelegated
 import { ProtectedResource } from '@Bootstrap/Fastify/protectedResource';
 import { loadExposures } from '@Bootstrap/Mcp/exposure';
 import { serveMcpOverHttp } from '@Bootstrap/Mcp/http';
+import { photoAddresses, photoOriginsOf } from '@Bootstrap/Mcp/apps';
 import { serveOpenAiAppsChallenge } from '@Bootstrap/Fastify/openaiAppsChallenge';
 import { operations as mcpOperations } from '@Bootstrap/Mcp/operations';
 import { listingsWiring } from '@Contexts/Listings/module.local';
@@ -312,6 +313,7 @@ export async function createApplication({
   photosLocal = process.env.PHOTOS_LOCAL === 'true',
   publicUrl = process.env.PUBLIC_URL || undefined,
   listingPhotoFiles,
+  mcpPhotoOrigins = [],
   photoNetwork = {},
   photoFetcher = new HttpPhotoFetcher(photoNetwork),
   geocoder = new BanAddressGeocoder(),
@@ -378,6 +380,8 @@ export async function createApplication({
   publicUrl?: string;
   /** The object store itself, for a suite that gives its own; otherwise the bucket, the stand-in, or none, as the options say. */
   listingPhotoFiles?: IListingPhotoFiles;
+  /** Where a suite's own object store serves the photos from: the origins the MCP views may load them from (ADR 135). */
+  mcpPhotoOrigins?: string[];
   /** The network the guarded fetcher of a photo's address uses: the suites give a fake `fetch` and resolver, the machine's otherwise. */
   photoNetwork?: { fetch?: typeof fetch; resolve?: HostResolver };
   /** What an address holds, for a suite that gives its own: the guarded HTTP fetcher over `photoNetwork` otherwise. */
@@ -836,6 +840,20 @@ export async function createApplication({
     info: { name: 'openstay', title: 'OpenStay', version: process.env.npm_package_version ?? '0.1.0' },
     webOrigins,
     protectedResource,
+    // The views' frames load the photos from where they are stored and from nowhere else (ADR 135): the bucket, or this server.
+    apps: {
+      photoOrigins: () =>
+        photoOriginsOf([
+          ...mcpPhotoOrigins,
+          ...(listingPhotoFiles
+            ? []
+            : photoAddresses({
+                gcsBucket: gcsPhotosBucket,
+                gcsPublicUrl: gcsPhotosPublicUrl,
+                localBaseUrl: localPhotoFiles ? (publicUrl ?? app.address) : undefined,
+              })),
+        ]),
+    },
   });
   serveOpenAiAppsChallenge(app.fastify, openaiAppsChallenge);
 

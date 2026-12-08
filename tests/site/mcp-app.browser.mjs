@@ -1,0 +1,1384 @@
+// The listing preview, an MCP Apps view (ADR 135), in a real browser (Chromium, through Playwright), inside a host that speaks the
+// standard bridge as ChatGPT or any MCP Apps host does: the view is loaded in a frame of another origin, under the Content Security
+// Policy a host builds from the resource's `_meta.ui.csp` (images from the photos' origin only, no connection, no frame), handed the
+// tool's input and result, and asked to refresh through `tools/call`. Real photos load from the declared origin; one gone and one
+// from an origin the policy does not name are shown as unavailable, and nothing replaces them. Light and dark, French and English,
+// on a phone and a desktop, and axe's WCAG 2.2 AA rules. `yarn test:site`; SCREENSHOTS=<dir> also writes a screenshot of each.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile, mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { chromium } from 'playwright';
+import sharp from 'sharp';
+
+const require = createRequire(import.meta.url);
+const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
+// The views as the server serves them, what they share inlined (`yarn plugin:views`).
+const VIEWS = JSON.parse(
+  execFileSync('npx', ['tsx', '--tsconfig', './tsconfig.json', 'src/Bootstrap/Mcp/views.ts'], {
+    encoding: 'utf8',
+    maxBuffer: 1 << 24,
+  }),
+);
+const SHOTS = process.env.SCREENSHOTS || '';
+
+const png = (r, g, b) =>
+  sharp({ create: { width: 600, height: 400, channels: 3, background: { r, g, b } } })
+    .png()
+    .toBuffer();
+const PHOTOS = {
+  '/p1.png': await png(20, 120, 110),
+  '/p2.png': await png(200, 120, 40),
+  '/p3.png': await png(60, 60, 160),
+};
+
+let app; // the host and the view, on two names of the loopback, so two origins
+let photos; // the photos' origin, the one the policy names
+let elsewhere; // an origin the policy does not name
+let hostOrigin;
+let viewOrigin;
+let photoOrigin;
+let otherOrigin;
+let browser;
+const cases = new Map();
+
+const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
+
+before(async () => {
+  app = createServer((req, res) => {
+    const url = new URL(req.url, 'http://x');
+    const view = url.pathname.match(/^\/views\/([a-z-]+)\.html$/);
+    if (view && VIEWS[view[1]]) {
+      // The policy a host builds from the resource's metadata: resourceDomains → img-src, connectDomains [] → connect-src 'none'.
+      res.writeHead(200, {
+        'content-type': 'text/html; charset=utf-8',
+        'content-security-policy': `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src ${photoOrigin}; connect-src 'none'; frame-src 'none'; base-uri 'self'`,
+      });
+      return res.end(VIEWS[view[1]].html);
+    }
+    if (url.pathname === '/host.html') {
+      const config = cases.get(url.searchParams.get('case'));
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      return res.end(host(config));
+    }
+    res.writeHead(404).end();
+  });
+  const port = await listen(app);
+  hostOrigin = `http://localhost:${port}`;
+  viewOrigin = `http://127.0.0.1:${port}`;
+  photos = createServer((req, res) => {
+    const body = PHOTOS[new URL(req.url, 'http://x').pathname];
+    if (!body) return res.writeHead(404).end();
+    res.writeHead(200, { 'content-type': 'image/png' });
+    res.end(body);
+  });
+  photoOrigin = `http://127.0.0.1:${await listen(photos)}`;
+  elsewhere = createServer((req, res) => res.writeHead(200, { 'content-type': 'image/png' }).end(PHOTOS['/p1.png']));
+  otherOrigin = `http://127.0.0.1:${await listen(elsewhere)}`;
+  browser = await chromium.launch();
+});
+
+after(async () => {
+  await browser?.close();
+  for (const server of [app, photos, elsewhere]) await new Promise(resolve => server?.close(resolve));
+});
+
+/** A value written into the host page's script: `<` escaped, so that a `</script>` in a title stays in the string. */
+const inline = value => JSON.stringify(value).replace(/</g, '\\u003c');
+
+/** The host page: a frame for the view, and the bridge's other end, keeping every message on window.__log. */
+function host({
+  view = 'listing-preview',
+  context,
+  result,
+  refreshed,
+  input = { listingId: 'listing-1' },
+  messages = true,
+  tools = {},
+}) {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Host</title>
+<style>body{margin:0}iframe{border:0;width:100%;height:1400px;display:block}</style></head><body>
+<iframe id="view" title="OpenStay" src="${viewOrigin}/views/${view}.html" sandbox="allow-scripts"></iframe>
+<script>
+window.__log = [];
+const frame = document.getElementById('view');
+const post = message => frame.contentWindow.postMessage({ jsonrpc: '2.0', ...message }, '*');
+window.__post = post;
+window.addEventListener('message', event => {
+  if (event.source !== frame.contentWindow) return;
+  const message = event.data;
+  window.__log.push(message);
+  if (message.method === 'ui/initialize')
+    post({ id: message.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test-host', version: '1' }, hostCapabilities: {}, hostContext: ${inline(context)} } });
+  if (message.method === 'ui/notifications/initialized') {
+    post({ method: 'ui/notifications/tool-input', params: { arguments: ${inline(input)} } });
+    post({ method: 'ui/notifications/tool-result', params: ${inline(result)} });
+  }
+  if (message.method === 'tools/call') {
+    const others = ${inline(tools)};
+    post({ id: message.id, result: others[message.params.name] ?? ${inline(refreshed ?? result)} });
+  }
+  if (message.method === 'ui/message')
+    post(${messages} ? { id: message.id, result: {} } : { id: message.id, error: { code: -32000, message: 'Not allowed' } });
+  if (message.method === 'ui/request-display-mode') post({ id: message.id, result: { mode: message.params.mode } });
+});
+</script></body></html>`;
+}
+
+/** A listing as show_listing_preview answers it: no arrival instructions, the photos at their addresses. */
+const listing = (photoUrls, overrides = {}) => ({
+  id: 'listing-1',
+  title: 'Maison face à la mer',
+  description: 'Une maison lumineuse.\nÀ deux pas de la plage. <b>pas de balise</b>',
+  city: 'Châtelaillon-Plage',
+  country: 'FR',
+  capacity: 4,
+  bedrooms: 2,
+  beds: 3,
+  bathrooms: 1,
+  nightlyPrice: 20000,
+  cleaningFee: 2000,
+  currency: 'EUR',
+  cancellationPolicy: 'flexible',
+  status: 'draft',
+  minNights: 2,
+  maxNights: 14,
+  amenities: ['wifi', 'washing-machine'],
+  houseRules: { pets: false, smoking: false, events: false, checkInFrom: '16:00', checkOutBefore: '11:00' },
+  rating: null,
+  example: false,
+  photos: photoUrls.map((url, index) => ({
+    id: `photo-${index + 1}`,
+    url,
+    type: 'image/png',
+    size: 1000,
+    addedAt: '2026-12-08T10:00:00Z',
+  })),
+  ...overrides,
+});
+const answered = data => ({ content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data });
+
+let serial = 0;
+async function open(config, { device = { viewport: { width: 1280, height: 900 } }, colorScheme = 'light' } = {}) {
+  const id = String(++serial);
+  cases.set(id, config);
+  const context = await browser.newContext({ ...device, colorScheme });
+  const requests = [];
+  context.on('request', request => requests.push(request.url()));
+  const page = await context.newPage();
+  await page.goto(`${hostOrigin}/host.html?case=${id}`);
+  const frame = page.frameLocator('#view');
+  const view = page.frames().find(each => each.url().startsWith(`${viewOrigin}/views/`));
+  return { page, frame, view, context, requests };
+}
+
+async function axe(view) {
+  await view.addScriptTag({ content: AXE });
+  return view.evaluate(async () => {
+    const result = await window.axe.run(document, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] },
+    });
+    return result.violations.map(
+      violation => `${violation.id}: ${violation.nodes.map(node => node.target.join(' ')).join(', ')}`,
+    );
+  });
+}
+
+const shot = async (page, name) => {
+  if (!SHOTS) return;
+  await mkdir(SHOTS, { recursive: true });
+  await page.screenshot({ path: join(SHOTS, `mcp-app-${name}.png`), fullPage: true });
+};
+
+test('initialises over the bridge, shows the listing with its real photos, and tells the host its height', async () => {
+  const data = listing([`${photoOrigin}/p1.png`, `${photoOrigin}/p2.png`, `${photoOrigin}/p3.png`]);
+  const { page, frame, view, context, requests } = await open({
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(data),
+  });
+  await frame.locator('h1').waitFor();
+  assert.equal(await frame.locator('h1').textContent(), 'Maison face à la mer');
+  // Host text is text: the tag it carries is shown, never made an element.
+  assert.match(await frame.locator('.description').textContent(), /<b>pas de balise<\/b>/);
+  assert.equal(await frame.locator('.description b').count(), 0);
+  assert.match(await frame.locator('.notice.warn').first().textContent(), /n’est pas publiée/);
+  assert.match(await frame.locator('.price').textContent(), /200,00\s€/);
+  assert.equal(await frame.locator('.counter').textContent(), 'Photo 1 sur 3');
+  assert.equal(await frame.locator('.thumb').count(), 3);
+  // The photos load, from the declared origin: their real size, not a placeholder's.
+  await frame.locator('.stage img').evaluate(img => img.decode());
+  assert.equal(await frame.locator('.stage img').evaluate(img => img.naturalWidth), 600);
+  assert.equal(await frame.locator('.stage img').getAttribute('src'), `${photoOrigin}/p1.png`);
+  // The lazy thumbnails load as they come into view.
+  await frame.locator('.thumb img').nth(2).scrollIntoViewIfNeeded();
+  await frame
+    .locator('.thumb img')
+    .nth(2)
+    .evaluate(img => img.decode());
+  const log = await page.evaluate(() => window.__log);
+  const init = log.find(message => message.method === 'ui/initialize');
+  assert.equal(init.params.protocolVersion, '2026-01-26');
+  assert.ok(log.some(message => message.method === 'ui/notifications/initialized'));
+  assert.ok(log.some(message => message.method === 'ui/notifications/size-changed' && message.params.height > 300));
+  // Nothing but the frame and the photos was asked for: the view fetches nothing of its own.
+  const asked = requests.filter(url => !url.startsWith(`${hostOrigin}/host.html`));
+  assert.ok(
+    asked.every(url => url.startsWith(`${viewOrigin}/views/`) || url.startsWith(`${photoOrigin}/`)),
+    asked.join('\n'),
+  );
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'desktop-light');
+  await context.close();
+});
+
+test('moves through the gallery with its buttons, its thumbnails and the arrow keys', async () => {
+  const data = listing([`${photoOrigin}/p1.png`, `${photoOrigin}/p2.png`, `${photoOrigin}/p3.png`]);
+  const { frame, context } = await open({ context: { theme: 'light', locale: 'fr-FR' }, result: answered(data) });
+  await frame.locator('.stage img').waitFor();
+  await frame.getByRole('button', { name: 'Photo suivante' }).click();
+  assert.equal(await frame.locator('.counter').textContent(), 'Photo 2 sur 3');
+  await frame.locator('.gallery').press('ArrowRight');
+  assert.equal(await frame.locator('.counter').textContent(), 'Photo 3 sur 3');
+  await frame.locator('.gallery').press('ArrowRight');
+  assert.equal(await frame.locator('.counter').textContent(), 'Photo 1 sur 3');
+  await frame.locator('.thumb').nth(1).click();
+  assert.equal(await frame.locator('.stage img').getAttribute('src'), `${photoOrigin}/p2.png`);
+  assert.equal(await frame.locator('.thumb').nth(1).getAttribute('aria-current'), 'true');
+  await context.close();
+});
+
+test('says which photos could not be loaded, gone or from an origin the policy does not name, and puts nothing in their place', async () => {
+  const data = listing([`${photoOrigin}/p1.png`, `${photoOrigin}/expired.png`, `${otherOrigin}/p1.png`]);
+  const { page, frame, context } = await open({ context: { theme: 'light', locale: 'fr-FR' }, result: answered(data) });
+  await frame.locator('h1').waitFor();
+  for (const index of [1, 2]) await frame.locator('.thumb').nth(index).scrollIntoViewIfNeeded();
+  await frame.locator('[data-missing="photo-2"]').first().waitFor();
+  await frame.locator('[data-missing="photo-3"]').first().waitFor();
+  assert.match(await frame.locator('.gallery .notice.warn').textContent(), /^2 photos n’ont pas pu être chargées/);
+  await frame.locator('.thumb').nth(1).click();
+  assert.equal(await frame.locator('.stage [data-missing="photo-2"]').textContent(), 'Photo indisponible');
+  assert.equal(await frame.locator('.stage img').count(), 0);
+  // The one image that loads is the listing's own.
+  assert.deepEqual(await frame.locator('img').evaluateAll(images => images.map(img => img.getAttribute('src'))), [
+    `${photoOrigin}/p1.png`,
+  ]);
+  await shot(page, 'missing-photos');
+  await context.close();
+});
+
+test('says so when the listing has no photo, without a stand-in image', async () => {
+  const { frame, context } = await open({
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(listing([])),
+  });
+  await frame.locator('h1').waitFor();
+  assert.match(await frame.locator('.notice.warn').nth(1).textContent(), /Aucune photo pour l’instant/);
+  assert.equal(await frame.locator('img').count(), 0);
+  await context.close();
+});
+
+test('refreshes through the host with the same tool, and shows the photos in their new order', async () => {
+  const before = listing([`${photoOrigin}/p1.png`, `${photoOrigin}/p2.png`]);
+  const after = listing([`${photoOrigin}/p2.png`, `${photoOrigin}/p1.png`, `${photoOrigin}/p3.png`]);
+  const { page, frame, context } = await open({
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(before),
+    refreshed: answered(after),
+  });
+  await frame.locator('.stage img').waitFor();
+  await frame.getByRole('button', { name: 'Actualiser' }).click();
+  await frame.locator('.thumb').nth(2).waitFor();
+  const call = (await page.evaluate(() => window.__log)).find(message => message.method === 'tools/call');
+  assert.deepEqual(call.params, { name: 'show_listing_preview', arguments: { listingId: 'listing-1' } });
+  assert.equal(await frame.locator('.stage img').getAttribute('src'), `${photoOrigin}/p2.png`);
+  assert.equal(await frame.locator('.counter').textContent(), 'Photo 1 sur 3');
+  assert.equal(await frame.locator('#status').textContent(), 'Annonce actualisée.');
+  await context.close();
+});
+
+test('shows a refusal by the name of the rule that refused it', async () => {
+  const refusal = {
+    isError: true,
+    content: [{ type: 'text', text: JSON.stringify({ error: 'NotFound', message: 'Listing not found', status: 404 }) }],
+  };
+  const { frame, context } = await open({ context: { theme: 'light', locale: 'fr-FR' }, result: refusal });
+  const alert = frame.getByRole('alert');
+  await alert.waitFor();
+  assert.match(await alert.textContent(), /NotFound/);
+  assert.equal(await frame.getByRole('button', { name: 'Actualiser' }).count(), 1);
+  await context.close();
+});
+
+for (const [name, device] of [
+  ['phone', { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true }],
+  ['desktop', { viewport: { width: 1280, height: 900 } }],
+]) {
+  for (const theme of ['light', 'dark']) {
+    test(`follows the host's ${theme} theme and English locale on a ${name}, fits the width, and passes axe`, async () => {
+      const data = listing([`${photoOrigin}/p1.png`, `${photoOrigin}/p2.png`], {
+        status: 'published',
+        rating: { overall: 4.6, count: 12, cleanliness: 5, accuracy: 4, communication: 5 },
+      });
+      const { page, frame, view, context } = await open(
+        { context: { theme, locale: 'en-GB' }, result: answered(data) },
+        { device, colorScheme: theme === 'dark' ? 'light' : 'dark' }, // the host's theme wins over the device's scheme
+      );
+      await frame.locator('h1').waitFor();
+      assert.equal(await frame.locator('.counter').textContent(), 'Photo 1 of 2');
+      assert.equal(await frame.locator('html').getAttribute('lang'), 'en');
+      const background = await frame.locator('body').evaluate(body => getComputedStyle(body).backgroundColor);
+      assert.equal(background, theme === 'dark' ? 'rgb(23, 23, 23)' : 'rgb(255, 255, 255)');
+      assert.equal(await frame.locator('.notice.warn:visible').count(), 0);
+      // Nothing but what the listing says: no stray text where a part is absent.
+      assert.doesNotMatch(await frame.locator('main').textContent(), /null|undefined/);
+      assert.match(await frame.locator('main').textContent(), /4\.6 \/ 5 · 12 reviews/);
+      const overflow = await view.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+      assert.deepEqual(await axe(view), []);
+      await shot(page, `${name}-${theme}`);
+      await context.close();
+    });
+  }
+}
+
+test('changes theme when the host says its context changed, without loading again', async () => {
+  const { page, frame, context, requests } = await open({
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(listing([`${photoOrigin}/p1.png`])),
+  });
+  await frame.locator('h1').waitFor();
+  const loaded = requests.length;
+  await page.evaluate(() =>
+    window.__post({ method: 'ui/notifications/host-context-changed', params: { theme: 'dark' } }),
+  );
+  await frame.locator('html[data-theme="dark"]').waitFor();
+  assert.equal(await frame.locator('body').evaluate(body => getComputedStyle(body).backgroundColor), 'rgb(23, 23, 23)');
+  assert.equal(requests.length, loaded);
+  await context.close();
+});
+
+// ---- The gallery (show_listing_photos): the photos in their order, the cover first, each opened; a refresh says what changed. ----
+
+const photosOf = (urls, overrides = {}) => {
+  const { id, title, status, photos } = listing(urls, overrides);
+  return { id, title, status, photos };
+};
+
+test('the gallery shows the photos in their order, the cover marked, each with its format and size, and opens one', async () => {
+  const data = photosOf([`${photoOrigin}/p1.png`, `${photoOrigin}/p2.png`, `${photoOrigin}/p3.png`]);
+  const { page, frame, view, context, requests } = await open({
+    view: 'listing-gallery',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(data),
+  });
+  await frame.locator('h1').waitFor();
+  assert.equal(await frame.locator('h1').textContent(), 'Maison face à la mer');
+  assert.match(await frame.locator('main').textContent(), /3 photos/);
+  assert.equal(await frame.locator('ol.grid li').count(), 3);
+  assert.deepEqual(await frame.locator('ol.grid .position').allTextContents(), ['1', '2', '3']);
+  assert.equal(await frame.locator('ol.grid li').first().locator('.cover').textContent(), 'Couverture');
+  assert.equal(await frame.locator('ol.grid .cover').count(), 1);
+  assert.match(await frame.locator('ol.grid .meta').first().textContent(), /^PNG · 1 Ko$/);
+  await frame.getByRole('button', { name: 'Ouvrir la photo 3 sur 3' }).click();
+  assert.equal(await frame.locator('.counter').textContent(), 'Photo 3 sur 3');
+  assert.equal(await frame.locator('.stage img').getAttribute('src'), `${photoOrigin}/p3.png`);
+  for (const index of [0, 1, 2]) {
+    const tile = frame.locator('ol.grid img').nth(index);
+    await tile.scrollIntoViewIfNeeded();
+    assert.equal(await tile.evaluate(async img => (await img.decode(), img.naturalWidth)), 600);
+  }
+  const asked = requests.filter(url => !url.startsWith(`${hostOrigin}/host.html`));
+  assert.ok(
+    asked.every(url => url.startsWith(`${viewOrigin}/views/`) || url.startsWith(`${photoOrigin}/`)),
+    asked.join('\n'),
+  );
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'gallery-desktop-light');
+  await context.close();
+});
+
+test('the gallery, refreshed after photos were imported, removed and reordered, shows them as they are and says what changed', async () => {
+  const before = photosOf([`${photoOrigin}/p1.png`, `${photoOrigin}/p2.png`, `${photoOrigin}/p3.png`]);
+  const after = {
+    ...before,
+    photos: [
+      before.photos[2],
+      before.photos[0],
+      { ...before.photos[1], id: 'photo-new', url: `${photoOrigin}/p2.png` },
+    ],
+  };
+  const { page, frame, context } = await open({
+    view: 'listing-gallery',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(before),
+    refreshed: answered(after),
+  });
+  await frame.locator('ol.grid li').nth(2).waitFor();
+  await frame.getByRole('button', { name: 'Actualiser' }).click();
+  const notice = frame.locator('.notice.changes');
+  await notice.waitFor();
+  assert.equal(await notice.textContent(), 'Galerie actualisée : 1 photo ajoutée, 1 photo retirée, ordre modifié.');
+  assert.deepEqual(await frame.locator('ol.grid img').evaluateAll(images => images.map(img => img.dataset.photo)), [
+    'photo-3',
+    'photo-1',
+    'photo-new',
+  ]);
+  const call = (await page.evaluate(() => window.__log)).find(message => message.method === 'tools/call');
+  assert.deepEqual(call.params, { name: 'show_listing_photos', arguments: { listingId: 'listing-1' } });
+  await shot(page, 'gallery-refreshed');
+  await context.close();
+});
+
+test('the gallery, refreshed with nothing changed, says so', async () => {
+  const data = photosOf([`${photoOrigin}/p1.png`]);
+  const { frame, context } = await open({
+    view: 'listing-gallery',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(data),
+  });
+  await frame.locator('ol.grid li').waitFor();
+  await frame.getByRole('button', { name: 'Refresh' }).click();
+  await frame.locator('.notice.changes').waitFor();
+  assert.equal(await frame.locator('.notice.changes').textContent(), 'Gallery refreshed: nothing changed.');
+  await context.close();
+});
+
+test('the gallery marks a photo it cannot load in the grid and in the viewer, and puts nothing in its place', async () => {
+  const data = photosOf([`${photoOrigin}/p1.png`, `${photoOrigin}/expired.png`]);
+  const { frame, context } = await open({
+    view: 'listing-gallery',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(data),
+  });
+  await frame.locator('ol.grid li').nth(1).scrollIntoViewIfNeeded();
+  await frame.locator('ol.grid [data-missing="photo-2"]').waitFor();
+  assert.equal(await frame.locator('ol.grid [data-missing="photo-2"]').textContent(), 'Photo indisponible');
+  assert.deepEqual(
+    await frame.locator('ol.grid img').evaluateAll(images => images.map(img => img.getAttribute('src'))),
+    [`${photoOrigin}/p1.png`],
+  );
+  await context.close();
+});
+
+test('the gallery asks the host for the full screen where the host offers it, and not where it does not', async () => {
+  const data = photosOf([`${photoOrigin}/p1.png`]);
+  const offered = await open({
+    view: 'listing-gallery',
+    context: {
+      theme: 'light',
+      locale: 'fr-FR',
+      availableDisplayModes: ['inline', 'fullscreen'],
+      displayMode: 'inline',
+    },
+    result: answered(data),
+  });
+  await offered.frame.locator('h1').waitFor();
+  await offered.frame.getByRole('button', { name: 'Plein écran' }).click();
+  await offered.frame.getByRole('button', { name: 'Quitter le plein écran' }).waitFor();
+  const asked = (await offered.page.evaluate(() => window.__log)).find(
+    message => message.method === 'ui/request-display-mode',
+  );
+  assert.deepEqual(asked.params, { mode: 'fullscreen' });
+  await offered.context.close();
+
+  const notOffered = await open({
+    view: 'listing-gallery',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(data),
+  });
+  await notOffered.frame.locator('h1').waitFor();
+  assert.equal(await notOffered.frame.getByRole('button', { name: 'Plein écran' }).count(), 0);
+  await notOffered.context.close();
+});
+
+test('the gallery says so when the listing has no photo', async () => {
+  const { frame, context } = await open({
+    view: 'listing-gallery',
+    context: { theme: 'dark', locale: 'fr-FR' },
+    result: answered(photosOf([])),
+  });
+  await frame.locator('h1').waitFor();
+  assert.match(await frame.locator('main').textContent(), /Aucune photo pour l’instant/);
+  assert.equal(await frame.locator('img').count(), 0);
+  assert.equal(await frame.locator('ol.grid').count(), 0);
+  await context.close();
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`the gallery on a phone, ${theme}: fits the width, follows the host, and passes axe`, async () => {
+    const data = photosOf([`${photoOrigin}/p1.png`, `${photoOrigin}/p2.png`, `${photoOrigin}/p3.png`], {
+      status: 'published',
+    });
+    const { page, frame, view, context } = await open(
+      { view: 'listing-gallery', context: { theme, locale: 'en-GB' }, result: answered(data) },
+      { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+    );
+    await frame.locator('h1').waitFor();
+    assert.equal(
+      await frame.locator('body').evaluate(body => getComputedStyle(body).backgroundColor),
+      theme === 'dark' ? 'rgb(23, 23, 23)' : 'rgb(255, 255, 255)',
+    );
+    const overflow = await view.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+    assert.deepEqual(await axe(view), []);
+    await shot(page, `gallery-phone-${theme}`);
+    await context.close();
+  });
+}
+
+// ---- The search results (show_search_results): the listings as cards, what was searched for, a preview asked in the conversation. ----
+
+const found = (listings, order = 'default') => ({ order, listings });
+const result = (id, title, photoUrls, overrides = {}) => ({
+  ...listing(photoUrls, {
+    id,
+    title,
+    status: 'published',
+    verified: false,
+    verifiedAt: null,
+    location: null,
+    ...overrides,
+  }),
+});
+const SEARCH = {
+  city: 'La Rochelle',
+  checkIn: '2027-07-01',
+  checkOut: '2027-07-08',
+  guests: '4',
+  maxPrice: '25000',
+  currency: 'EUR',
+};
+
+test('the results show each listing as a card: its cover, place, capacity, rating, price; and what was searched for', async () => {
+  const data = found(
+    [
+      result('l-1', 'Maison face à la mer', [`${photoOrigin}/p1.png`, `${photoOrigin}/p2.png`], {
+        rating: { overall: 4.8, count: 21, cleanliness: 5, accuracy: 5, communication: 5 },
+        verified: true,
+      }),
+      result('l-2', 'Studio du port', [`${photoOrigin}/p3.png`], {
+        nightlyPrice: 9000,
+        cleaningFee: 0,
+        currency: 'GBP',
+        indicative: { currency: 'EUR', nightlyPrice: 10500, rate: 1.1667 },
+      }),
+      result('l-3', 'Cabane <script>alert(1)</script>', [], { example: true }),
+    ],
+    'rating',
+  );
+  const { page, frame, view, context, requests } = await open({
+    view: 'search-results',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(data),
+    input: SEARCH,
+  });
+  await frame.locator('article.card').nth(2).waitFor();
+  assert.match(await frame.locator('main').textContent(), /3 logements trouvés/);
+  assert.match(await frame.locator('main').textContent(), /Les mieux notés d’abord/);
+  assert.deepEqual(
+    (await frame.locator('.criteria li').allTextContents()).map(text => text.replace(/\s/g, ' ')),
+    ['La Rochelle', 'du 2027-07-01 au 2027-07-08', '4 voyageurs', 'jusqu’à 250,00 € la nuit'],
+  );
+  const first = frame.locator('article.card').nth(0);
+  assert.equal(await first.locator('h3').textContent(), 'Maison face à la mer');
+  assert.match(await first.textContent(), /4 voyageurs · ★ 4,8 \(21\)/);
+  assert.match(await first.textContent(), /Vérifiée/);
+  assert.match(await first.locator('.card-price').textContent(), /200,00\s€ par nuit/);
+  assert.match(await first.textContent(), /\+ ménage 20,00\s€/);
+  assert.equal(await first.locator('.counter').textContent(), '2 photos');
+  await first.locator('img').evaluate(img => img.decode());
+  assert.equal(await first.locator('img').evaluate(img => img.naturalWidth), 600);
+  const second = frame.locator('article.card').nth(1);
+  assert.match(await second.locator('.card-price').textContent(), /90,00\s£GB par nuit \(environ 105,00\s€\)/);
+  const third = frame.locator('article.card').nth(2);
+  // Host text is text: a tag in a title is shown, never run.
+  assert.equal(await third.locator('h3').textContent(), 'Cabane <script>alert(1)</script>');
+  assert.equal(await third.locator('script').count(), 0);
+  assert.match(await third.textContent(), /Démonstration, non réservable/);
+  assert.equal(await third.locator('.card-cover .missing').textContent(), 'Pas encore de photo');
+  const asked = requests.filter(url => !url.startsWith(`${hostOrigin}/host.html`));
+  assert.ok(
+    asked.every(url => url.startsWith(`${viewOrigin}/views/`) || url.startsWith(`${photoOrigin}/`)),
+    asked.join('\n'),
+  );
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'search-desktop-light');
+  await context.close();
+});
+
+test('the results ask for a preview by sending the person’s request in the conversation, and say whether the host passed it on', async () => {
+  const data = found([result('l-1', 'Maison face à la mer', [`${photoOrigin}/p1.png`])]);
+  const sent = await open({
+    view: 'search-results',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(data),
+    input: SEARCH,
+  });
+  await sent.frame.locator('article.card').waitFor();
+  await sent.frame.getByRole('button', { name: 'Voir l’aperçu' }).click();
+  await sent.frame.locator('#status', { hasText: 'Demande envoyée' }).waitFor();
+  const request = (await sent.page.evaluate(() => window.__log)).find(message => message.method === 'ui/message');
+  assert.deepEqual(request.params, {
+    role: 'user',
+    content: { type: 'text', text: 'Montre-moi l’aperçu de l’annonce « Maison face à la mer » (l-1).' },
+  });
+  // The view calls no tool to open a listing: the model does, on the person's request.
+  assert.equal(
+    (await sent.page.evaluate(() => window.__log)).filter(message => message.method === 'tools/call').length,
+    0,
+  );
+  await sent.context.close();
+
+  const refused = await open({
+    view: 'search-results',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(data),
+    input: SEARCH,
+    messages: false,
+  });
+  await refused.frame.locator('article.card').waitFor();
+  await refused.frame.getByRole('button', { name: 'Voir l’aperçu' }).click();
+  await refused.frame.locator('#status', { hasText: 'n’a pas transmis' }).waitFor();
+  await refused.context.close();
+});
+
+test('the results run the same search again through the host, with the criteria the model gave', async () => {
+  const before = found([result('l-1', 'Maison face à la mer', [`${photoOrigin}/p1.png`])]);
+  const after = found([
+    result('l-2', 'Studio du port', [`${photoOrigin}/p3.png`]),
+    result('l-1', 'Maison face à la mer', [`${photoOrigin}/p1.png`]),
+  ]);
+  const { page, frame, context } = await open({
+    view: 'search-results',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(before),
+    refreshed: answered(after),
+    input: SEARCH,
+  });
+  await frame.locator('article.card').waitFor();
+  await frame.getByRole('button', { name: 'Search again' }).click();
+  await frame.locator('article.card').nth(1).waitFor();
+  const call = (await page.evaluate(() => window.__log)).find(message => message.method === 'tools/call');
+  assert.deepEqual(call.params, { name: 'show_search_results', arguments: SEARCH });
+  assert.deepEqual(await frame.locator('article.card h3').allTextContents(), [
+    'Studio du port',
+    'Maison face à la mer',
+  ]);
+  assert.equal(await frame.locator('#status').textContent(), 'Results refreshed.');
+  await context.close();
+});
+
+test('the results say so when nothing is found, and a refused search by its rule', async () => {
+  const empty = await open({
+    view: 'search-results',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(found([])),
+    input: SEARCH,
+  });
+  await empty.frame.locator('.notice.warn').waitFor();
+  assert.match(await empty.frame.locator('.notice.warn').textContent(), /Aucun logement publié ne correspond/);
+  assert.equal(await empty.frame.locator('article.card').count(), 0);
+  await empty.context.close();
+
+  const refusal = {
+    isError: true,
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify({ error: 'InvalidSearch', message: 'checkIn and checkOut go together', status: 400 }),
+      },
+    ],
+  };
+  const refused = await open({
+    view: 'search-results',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: refusal,
+    input: { checkIn: '2027-07-01' },
+  });
+  await refused.frame.getByRole('alert').waitFor();
+  assert.match(await refused.frame.getByRole('alert').textContent(), /InvalidSearch/);
+  await refused.context.close();
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`the results on a phone, ${theme}: one card a row, fit the width, and pass axe`, async () => {
+    const data = found([
+      result('l-1', 'Maison face à la mer', [`${photoOrigin}/p1.png`]),
+      result('l-2', 'Studio du port', [`${photoOrigin}/expired.png`]),
+    ]);
+    const { page, frame, view, context } = await open(
+      { view: 'search-results', context: { theme, locale: 'en-GB' }, result: answered(data), input: SEARCH },
+      { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+    );
+    await frame.locator('article.card').nth(1).waitFor();
+    await frame.locator('article.card').nth(1).scrollIntoViewIfNeeded();
+    await frame.locator('[data-missing]').waitFor();
+    const [a, b] = await frame
+      .locator('article.card')
+      .evaluateAll(cards => cards.map(card => card.getBoundingClientRect().top));
+    assert.ok(b > a, 'the second card is under the first');
+    const overflow = await view.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+    assert.deepEqual(await axe(view), []);
+    await shot(page, `search-phone-${theme}`);
+    await context.close();
+  });
+}
+
+// ---- The booking summary (show_quote, show_booking): what OpenStay answered, and requests sent in the conversation. ----
+const STAY = {
+  listingId: 'listing-1',
+  checkIn: '2027-07-10',
+  checkOut: '2027-07-13',
+  guests: 3,
+  children: 1,
+  lines: [
+    { label: 'Nights', for: 'host', amount: 60000 },
+    { label: 'Weekly discount', for: 'host', amount: 0 },
+    { label: 'Cleaning fee', for: 'host', amount: 2000 },
+    { label: 'Tourist tax', for: 'external', amount: 1350 },
+    { label: 'Platform share', for: 'platform', amount: 0 },
+  ],
+  nightlyPrices: [
+    { date: '2027-07-10', price: 20000 },
+    { date: '2027-07-11', price: 20000 },
+    { date: '2027-07-12', price: 20000 },
+  ],
+  total: 63350,
+  currency: 'EUR',
+  cancellationPolicy: 'moderate',
+  houseRules: { pets: false, smoking: false, events: false, checkInFrom: '16:00', checkOutBefore: '11:00' },
+};
+const quote = (overrides = {}) => ({
+  id: 'quote-1',
+  ...STAY,
+  nights: 3,
+  validUntil: '2026-12-09T10:00:00Z',
+  code: null,
+  ...overrides,
+});
+const booking = (overrides = {}) => ({
+  id: 'booking-1',
+  ...STAY,
+  travellerId: 'traveller-1',
+  hostId: 'host-1',
+  status: 'confirmed',
+  termsVersion: null,
+  payment: {
+    status: 'due',
+    verified: false,
+    disputed: false,
+    amount: 63350,
+    fee: 0,
+    dueBy: '2026-12-15T10:00:00Z',
+    refunded: 0,
+    transfer: null,
+  },
+  cancellationNow: { by: 'traveller', refundable: 63350 },
+  ...overrides,
+});
+
+test('the summary of a quote: the stay, each line in words, the total, until when it holds; booking is asked in the conversation', async () => {
+  const { page, frame, view, context } = await open({
+    view: 'booking-summary',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(quote({ indicative: { currency: 'CHF', total: 59000, rate: 0.93 } })),
+    input: { quoteId: 'quote-1', display: 'CHF' },
+  });
+  await frame.locator('h1', { hasText: 'Devis' }).waitFor();
+  const text = (await frame.locator('main').textContent()).replace(/\s+/g, ' ');
+  assert.match(text, /3 nuits/);
+  assert.match(text, /3 voyageurs, dont 1 enfant/);
+  assert.match(text, /à partir de 16:00/);
+  assert.deepEqual(
+    (await frame.locator('tbody tr[data-for] td:first-child').allInnerTexts()).map(each => each.replace(/\s+/g, ' ')),
+    ['Nuits', 'Réduction à la semaine', 'Ménage', 'Taxe de séjour pour un tiers', 'Part d’OpenStay'],
+  );
+  assert.equal((await frame.locator('#total').textContent()).replace(/\s/g, ' '), '633,50 €');
+  assert.match(text, /environ 590,00 CHF/);
+  assert.match(text, /Prix garanti jusqu’au/);
+  assert.match(text, /Modérée/);
+  assert.equal(await frame.locator('[data-action="pay"]').count(), 0);
+  await frame.getByRole('button', { name: 'Réserver ce séjour' }).click();
+  await frame.locator('#status', { hasText: 'Demande envoyée' }).waitFor();
+  const log = await page.evaluate(() => window.__log);
+  assert.deepEqual(log.find(message => message.method === 'ui/message').params, {
+    role: 'user',
+    content: { type: 'text', text: 'Je veux réserver ce séjour (devis quote-1).' },
+  });
+  // The view books nothing itself: no tool is called to book.
+  assert.equal(log.filter(message => message.method === 'tools/call').length, 0);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'quote-desktop-light');
+  await context.close();
+});
+
+test('the summary of a booking: its status, its payment, what cancelling now refunds; paying and cancelling are asked in the conversation', async () => {
+  const { page, frame, context } = await open({
+    view: 'booking-summary',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(booking()),
+    input: { bookingId: 'booking-1' },
+  });
+  await frame.locator('h1', { hasText: 'Booking' }).waitFor();
+  assert.deepEqual(await frame.locator('.badge').allTextContents(), ['Confirmed', 'Due']);
+  assert.match(await frame.locator('#refund-now').textContent(), /you would be refunded €633\.50/);
+  await frame.getByRole('button', { name: 'Pay the booking' }).click();
+  await frame.locator('#status', { hasText: 'Request sent' }).waitFor();
+  await frame.getByRole('button', { name: 'Cancel the booking' }).click();
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 2);
+  const log = await page.evaluate(() => window.__log);
+  assert.deepEqual(
+    log.filter(message => message.method === 'ui/message').map(message => message.params.content.text),
+    ['I want to pay the booking booking-1.', 'I want to cancel the booking booking-1.'],
+  );
+  assert.equal(log.filter(message => message.method === 'tools/call').length, 0);
+  assert.match(await frame.locator('main').textContent(), /always confirmed on OpenStay’s approval page/);
+  await context.close();
+});
+
+test('the summary, read by the host, offers no payment, and a cancelled booking offers nothing to do', async () => {
+  const asHost = await open({
+    view: 'booking-summary',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(booking({ cancellationNow: { by: 'host', refundable: 63350 } })),
+    input: { bookingId: 'booking-1' },
+  });
+  await asHost.frame.locator('#refund-now').waitFor();
+  assert.match(await asHost.frame.locator('#refund-now').textContent(), /the traveller would be refunded/);
+  assert.equal(await asHost.frame.locator('[data-action="pay"]').count(), 0);
+  assert.equal(await asHost.frame.locator('[data-action="cancel"]').count(), 1);
+  await asHost.context.close();
+
+  const cancelled = await open({
+    view: 'booking-summary',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(
+      booking({
+        status: 'cancelled',
+        cancellation: { by: 'traveller', at: '2026-12-01T09:00:00Z', refundable: 31675 },
+        payment: { ...booking().payment, status: 'paid', verified: true, refunded: 31675 },
+      }),
+    ),
+    input: { bookingId: 'booking-1' },
+  });
+  await cancelled.frame.locator('h1').waitFor();
+  const text = (await cancelled.frame.locator('main').textContent()).replace(/\s+/g, ' ');
+  assert.match(text, /Annulée par le voyageur le/);
+  assert.match(text, /Déjà remboursé : 316,75/);
+  assert.match(text, /Confirmé par le prestataire de paiement/);
+  assert.equal(
+    await cancelled.frame.locator('[data-action="pay"], [data-action="cancel"], [data-action="book"]').count(),
+    0,
+  );
+  assert.equal(await cancelled.frame.locator('#refund-now').count(), 0);
+  await cancelled.context.close();
+});
+
+test('the summary reads again through the host with the tool that answered it', async () => {
+  const forBooking = await open({
+    view: 'booking-summary',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(booking()),
+    refreshed: answered(booking({ payment: { ...booking().payment, status: 'paid', verified: true } })),
+    input: { bookingId: 'booking-1' },
+  });
+  await forBooking.frame.getByRole('button', { name: 'Refresh' }).click();
+  await forBooking.frame.locator('.badge', { hasText: 'Paid' }).waitFor();
+  const call = (await forBooking.page.evaluate(() => window.__log)).find(message => message.method === 'tools/call');
+  assert.deepEqual(call.params, { name: 'show_booking', arguments: { bookingId: 'booking-1' } });
+  assert.equal(await forBooking.frame.locator('[data-action="pay"]').count(), 0);
+  await forBooking.context.close();
+
+  const forQuote = await open({
+    view: 'booking-summary',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(quote()),
+    input: { quoteId: 'quote-1', display: 'GBP' },
+  });
+  await forQuote.frame.getByRole('button', { name: 'Refresh' }).click();
+  await forQuote.frame.locator('#status', { hasText: 'Summary refreshed' }).waitFor();
+  const asked = (await forQuote.page.evaluate(() => window.__log)).find(message => message.method === 'tools/call');
+  assert.deepEqual(asked.params, { name: 'show_quote', arguments: { quoteId: 'quote-1', display: 'GBP' } });
+  await forQuote.context.close();
+});
+
+test('the summary shows a refused read by the name of the rule, and offers to read again the tool it was given', async () => {
+  const refusal = {
+    isError: true,
+    content: [{ type: 'text', text: JSON.stringify({ error: 'NotFound', message: 'No booking', status: 404 }) }],
+  };
+  const { page, frame, context } = await open({
+    view: 'booking-summary',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: refusal,
+    refreshed: answered(booking()),
+    input: { bookingId: 'booking-1' },
+  });
+  await frame.getByRole('alert').waitFor();
+  assert.match(await frame.getByRole('alert').textContent(), /NotFound/);
+  await frame.getByRole('button', { name: 'Actualiser' }).click();
+  await frame.locator('h1', { hasText: 'Réservation' }).waitFor();
+  const call = (await page.evaluate(() => window.__log)).find(message => message.method === 'tools/call');
+  assert.equal(call.params.name, 'show_booking');
+  await context.close();
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`the summary on a phone, ${theme}: fits the width, and passes axe`, async () => {
+    const { page, frame, view, context } = await open(
+      {
+        view: 'booking-summary',
+        context: { theme, locale: 'fr-FR' },
+        result: answered(booking()),
+        input: { bookingId: 'booking-1' },
+      },
+      { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+    );
+    await frame.locator('h1').waitFor();
+    const overflow = await view.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+    assert.deepEqual(await axe(view), []);
+    await shot(page, `booking-phone-${theme}`);
+    await context.close();
+  });
+}
+
+// ---- The availability calendar (show_availability): the nights as OpenStay says, a month read through the host. ----
+const nightsOf = (from, to, { taken = [], imported = [] } = {}) => {
+  const items = [];
+  for (let time = Date.parse(`${from}T00:00:00Z`); time < Date.parse(`${to}T00:00:00Z`); time += 86_400_000) {
+    const date = new Date(time).toISOString().slice(0, 10);
+    const outside = imported.includes(date);
+    items.push({ date, available: !outside && !taken.includes(date), source: outside ? 'import' : null });
+  }
+  return { items };
+};
+const JULY = { listingId: 'listing-1', from: '2027-07-01', to: '2027-08-01' };
+
+test('the calendar shows a month, each night free, taken or blocked by an outside calendar; picked dates are asked as a quote', async () => {
+  const { page, frame, view, context } = await open({
+    view: 'availability-calendar',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(
+      nightsOf('2027-07-01', '2027-08-01', { taken: ['2027-07-14', '2027-07-15'], imported: ['2027-07-20'] }),
+    ),
+    input: JULY,
+  });
+  await frame.locator('.month h2').waitFor();
+  assert.equal(await frame.locator('.month h2').textContent(), 'juillet 2027');
+  assert.equal(await frame.locator('#summary').textContent(), '28 nuits libres sur 31');
+  assert.equal(await frame.locator('.day[data-night="taken"]').count(), 2);
+  assert.equal(await frame.locator('.day[data-night="import"]').count(), 1);
+  assert.match(
+    await frame.locator('[data-date="2027-07-20"]').getAttribute('aria-label'),
+    /20 juillet 2027, Bloquée par un calendrier extérieur/,
+  );
+  // July 1st 2027 is a Thursday: three empty cells before it, Monday first.
+  assert.equal(
+    await frame.locator('tbody tr').first().locator('td').nth(3).locator('button').getAttribute('data-date'),
+    '2027-07-01',
+  );
+
+  await frame.locator('[data-date="2027-07-14"]').click();
+  await frame.locator('#status', { hasText: 'n’est pas libre' }).waitFor();
+  await frame.locator('[data-date="2027-07-05"]').click();
+  assert.equal(await frame.locator('#picked').textContent(), 'Choisissez le jour du départ.');
+  await frame.locator('[data-date="2027-07-09"]').click();
+  assert.equal(await frame.locator('#picked').textContent(), 'Du 5 juillet 2027 au 9 juillet 2027, 4 nuits.');
+  assert.equal(await frame.locator('.day[data-picked="between"]').count(), 3);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'calendar-desktop-light');
+  await frame.getByRole('button', { name: 'Demander un devis pour ces dates' }).click();
+  await frame.locator('#status', { hasText: 'Demande envoyée' }).waitFor();
+  const log = await page.evaluate(() => window.__log);
+  assert.deepEqual(log.find(message => message.method === 'ui/message').params.content, {
+    type: 'text',
+    text: 'Fais-moi un devis pour l’annonce listing-1 du 2027-07-05 au 2027-07-09.',
+  });
+  assert.equal(log.filter(message => message.method === 'tools/call').length, 0);
+  await context.close();
+});
+
+test('the calendar says when picked dates include a night that is not free, and offers no quote for them', async () => {
+  const { frame, context } = await open({
+    view: 'availability-calendar',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(nightsOf('2027-07-01', '2027-08-01', { taken: ['2027-07-14'] })),
+    input: JULY,
+  });
+  await frame.locator('[data-date="2027-07-12"]').click();
+  // The day a stay ends on may be a taken night: the traveller leaves that morning.
+  await frame.locator('[data-date="2027-07-14"]').click();
+  assert.equal(await frame.locator('.notice.warn').count(), 0);
+  await frame.locator('[data-date="2027-07-12"]').click();
+  await frame.locator('[data-date="2027-07-16"]').click();
+  assert.equal(await frame.locator('.notice.warn').textContent(), 'These dates include a night that is not free.');
+  assert.equal(await frame.locator('[data-action="quote"]').count(), 0);
+  await context.close();
+});
+
+test('the calendar reads the next month through the host, with the same tool and the listing', async () => {
+  const { page, frame, context } = await open({
+    view: 'availability-calendar',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(nightsOf('2027-07-01', '2027-08-01')),
+    refreshed: answered(nightsOf('2027-08-01', '2027-09-01', { taken: ['2027-08-15'] })),
+    input: JULY,
+  });
+  await frame.getByRole('button', { name: /Next month/ }).click();
+  await frame.locator('.month h2', { hasText: 'August 2027' }).waitFor();
+  const call = (await page.evaluate(() => window.__log)).find(message => message.method === 'tools/call');
+  assert.deepEqual(call.params, {
+    name: 'show_availability',
+    arguments: { listingId: 'listing-1', from: '2027-08-01', to: '2027-09-01' },
+  });
+  assert.equal(await frame.locator('#summary').textContent(), '30 free nights of 31');
+  await context.close();
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`the calendar on a phone, ${theme}: fits the width, and passes axe`, async () => {
+    const { page, frame, view, context } = await open(
+      {
+        view: 'availability-calendar',
+        context: { theme, locale: 'fr-FR' },
+        result: answered(nightsOf('2027-07-01', '2027-08-01', { taken: ['2027-07-14'], imported: ['2027-07-20'] })),
+        input: JULY,
+      },
+      { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+    );
+    await frame.locator('.month').waitFor();
+    await frame.locator('[data-date="2027-07-05"]').click();
+    await frame.locator('[data-date="2027-07-08"]').click();
+    const overflow = await view.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+    assert.deepEqual(await axe(view), []);
+    await shot(page, `calendar-phone-${theme}`);
+    await context.close();
+  });
+}
+
+// ---- The host dashboard (show_host_dashboard): the bookings over a range, the listings and their occupancy read beside. ----
+const hostBooking = (id, listingId, overrides = {}) => ({
+  ...booking({ id, listingId, cancellationNow: undefined }),
+  ...overrides,
+});
+const WEEK = { from: '2027-07-05', to: '2027-07-12' };
+const DASHBOARD = [
+  hostBooking('b-request', 'l-1', {
+    status: 'requested',
+    payment: null,
+    checkIn: '2027-07-20',
+    checkOut: '2027-07-24',
+    expiresAt: '2027-07-06T12:00:00Z',
+  }),
+  hostBooking('b-arrival', 'l-1', { checkIn: '2027-07-06', checkOut: '2027-07-09' }),
+  hostBooking('b-leaving', 'l-2', {
+    checkIn: '2027-07-01',
+    checkOut: '2027-07-07',
+    payment: { ...booking().payment, status: 'paid', verified: true },
+  }),
+];
+const MY_LISTINGS = answered({
+  items: [
+    { id: 'l-1', title: 'Maison face à la mer', status: 'published', arrivalInstructions: 'code 2468' },
+    { id: 'l-2', title: 'Studio du port', status: 'published' },
+    { id: 'l-3', title: 'Cabane', status: 'draft' },
+  ],
+});
+const OCCUPANCY = answered({
+  items: [
+    { listingId: 'l-1', availableNights: 7, bookedNights: 3, occupancy: 42 },
+    { listingId: 'l-2', availableNights: 7, bookedNights: 2, occupancy: 28 },
+    { listingId: 'l-3', availableNights: 0, bookedNights: 0, occupancy: 0 },
+  ],
+});
+
+test('the dashboard counts requests, arrivals, departures and payments due, names the listings and shows their occupancy', async () => {
+  const { page, frame, view, context } = await open({
+    view: 'host-dashboard',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered({ items: DASHBOARD }),
+    input: WEEK,
+    tools: { get_my_listings: MY_LISTINGS, get_host_occupancy: OCCUPANCY },
+  });
+  await frame.locator('tr[data-listing="l-3"]').waitFor();
+  const counts = Object.fromEntries(
+    await frame
+      .locator('[data-count]')
+      .evaluateAll(tiles => tiles.map(tile => [tile.dataset.count, tile.querySelector('strong').textContent])),
+  );
+  // b-arrival leaves on the 9th and b-leaving on the 7th: both inside the week.
+  assert.deepEqual(counts, { requests: '1', arrivals: '1', departures: '2', due: '1' });
+  assert.equal(await frame.locator('[data-booking="b-request"] h3').textContent(), 'Maison face à la mer');
+  assert.equal(await frame.locator('tr[data-listing="l-2"] th .name').textContent(), 'Studio du port');
+  assert.match(await frame.locator('tr[data-listing="l-1"]').textContent(), /3 \/ 7.*42 %/);
+  assert.equal(await frame.locator('tr[data-listing="l-3"] .badge').textContent(), 'Brouillon');
+  // Nothing private to a listing is shown, even where a read answers it.
+  assert.doesNotMatch(await frame.locator('main').textContent(), /2468/);
+  const log = await page.evaluate(() => window.__log);
+  assert.deepEqual(
+    log
+      .filter(message => message.method === 'tools/call')
+      .map(message => [message.params.name, message.params.arguments])
+      .sort(),
+    [
+      ['get_host_occupancy', WEEK],
+      ['get_my_listings', {}],
+    ],
+  );
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'dashboard-desktop-light');
+  await context.close();
+});
+
+test('the dashboard sends accepting, declining and opening as the person’s request, and accepts nothing itself', async () => {
+  const { page, frame, context } = await open({
+    view: 'host-dashboard',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered({ items: DASHBOARD }),
+    input: WEEK,
+    tools: { get_my_listings: MY_LISTINGS, get_host_occupancy: OCCUPANCY },
+  });
+  await frame.locator('tr[data-listing="l-1"]').waitFor();
+  const card = frame.locator('[data-booking="b-request"]');
+  await card.getByRole('button', { name: 'Accept' }).click();
+  await card.getByRole('button', { name: 'Decline' }).click();
+  await frame.locator('[data-booking="b-arrival"]').getByRole('button', { name: 'Open' }).click();
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 3);
+  const log = await page.evaluate(() => window.__log);
+  assert.deepEqual(
+    log.filter(message => message.method === 'ui/message').map(message => message.params.content.text),
+    [
+      'I want to accept the booking request b-request for “Maison face à la mer”.',
+      'I want to decline the booking request b-request for “Maison face à la mer”.',
+      'Show me the booking b-arrival.',
+    ],
+  );
+  const called = log.filter(message => message.method === 'tools/call').map(message => message.params.name);
+  assert.ok(
+    called.every(name => name === 'get_my_listings' || name === 'get_host_occupancy'),
+    called.join(),
+  );
+  await context.close();
+});
+
+test('the dashboard shows the bookings by listing id when the listings cannot be read, and says the occupancy could not be', async () => {
+  const refusal = {
+    isError: true,
+    content: [{ type: 'text', text: JSON.stringify({ error: 'InsufficientScope', message: 'no', status: 403 }) }],
+  };
+  const { frame, context } = await open({
+    view: 'host-dashboard',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered({ items: DASHBOARD }),
+    input: WEEK,
+    tools: { get_my_listings: refusal, get_host_occupancy: refusal },
+  });
+  await frame.locator('.notice.warn').waitFor();
+  assert.equal(await frame.locator('.notice.warn').textContent(), 'The listings’ occupancy could not be read.');
+  assert.equal(await frame.locator('[data-booking="b-request"] h3').textContent(), 'Listing l-1');
+  await context.close();
+});
+
+test('the dashboard reads the next period through the host, of the same length', async () => {
+  const { page, frame, context } = await open({
+    view: 'host-dashboard',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered({ items: DASHBOARD }),
+    refreshed: answered({ items: [] }),
+    input: WEEK,
+    tools: { get_my_listings: MY_LISTINGS, get_host_occupancy: OCCUPANCY },
+  });
+  await frame.locator('tr[data-listing="l-1"]').waitFor();
+  await frame.getByRole('button', { name: /Next period/ }).click();
+  await frame.getByText('No request waiting.').waitFor();
+  const calls = (await page.evaluate(() => window.__log))
+    .filter(message => message.method === 'tools/call')
+    .map(message => [message.params.name, message.params.arguments]);
+  assert.deepEqual(
+    calls.find(([name]) => name === 'show_host_dashboard'),
+    ['show_host_dashboard', { from: '2027-07-12', to: '2027-07-19' }],
+  );
+  assert.deepEqual(calls.filter(([name]) => name === 'get_host_occupancy').at(-1), [
+    'get_host_occupancy',
+    { from: '2027-07-12', to: '2027-07-19' },
+  ]);
+  assert.match(await frame.locator('#range').textContent(), /Jul 12 to Jul 18/);
+  await context.close();
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`the dashboard on a phone, ${theme}: fits the width, and passes axe`, async () => {
+    const { page, frame, view, context } = await open(
+      {
+        view: 'host-dashboard',
+        context: { theme, locale: 'fr-FR' },
+        result: answered({ items: DASHBOARD }),
+        input: WEEK,
+        tools: { get_my_listings: MY_LISTINGS, get_host_occupancy: OCCUPANCY },
+      },
+      { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+    );
+    await frame.locator('tr[data-listing="l-3"]').waitFor();
+    const overflow = await view.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+    assert.deepEqual(await axe(view), []);
+    await shot(page, `dashboard-phone-${theme}`);
+    await context.close();
+  });
+}
+
+// ---- The photo manager (manage_listing_photos): actions run through the host, the photos as each answer gives them. ----
+const managed = urls => {
+  const { id, title, status, photos } = listing(urls);
+  return { id, title, status, photos };
+};
+// A function: the photos' origin is known once the servers listen.
+const three = () => [`${photoOrigin}/p1.png`, `${photoOrigin}/p2.png`, `${photoOrigin}/p3.png`];
+const reordered = (data, order) => ({ photos: order.map(i => data.photos[i]) });
+
+test('the manager moves a photo through the host and shows the order the listing answered', async () => {
+  const data = managed(three());
+  const { page, frame, view, context } = await open({
+    view: 'photo-manager',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(data),
+    tools: { reorder_listing_photos: answered(reordered(data, [1, 0, 2])) },
+  });
+  await frame.locator('li.photo').nth(2).waitFor();
+  assert.equal(await frame.locator('#count').textContent(), '3 photos, dans l’ordre où les voyageurs les voient');
+  assert.equal(await frame.locator('li.photo').first().locator('[data-action="before"]').isDisabled(), true);
+  assert.equal(await frame.locator('li.photo').last().locator('[data-action="after"]').isDisabled(), true);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'photos-manager-desktop-light');
+  await frame.getByRole('button', { name: 'Déplacer la photo 1 après la suivante' }).click();
+  await frame.locator('#status', { hasText: 'Photo 1 placée en position 2.' }).waitFor();
+  const call = (await page.evaluate(() => window.__log)).find(message => message.method === 'tools/call');
+  assert.deepEqual(call.params, {
+    name: 'reorder_listing_photos',
+    arguments: { listingId: 'listing-1', photoIds: ['photo-2', 'photo-1', 'photo-3'] },
+  });
+  assert.deepEqual(await frame.locator('li.photo').evaluateAll(items => items.map(item => item.dataset.photo)), [
+    'photo-2',
+    'photo-1',
+    'photo-3',
+  ]);
+  assert.equal(await frame.locator('li.photo').first().locator('.cover').textContent(), 'Couverture');
+  await context.close();
+});
+
+test('the manager makes a photo the cover, and removes one only after a second tap', async () => {
+  const data = managed(three());
+  const { page, frame, context } = await open({
+    view: 'photo-manager',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(data),
+    tools: {
+      reorder_listing_photos: answered(reordered(data, [2, 0, 1])),
+      remove_listing_photo: answered(reordered(data, [2, 1])),
+    },
+  });
+  await frame.getByRole('button', { name: 'Make photo 3 the cover' }).click();
+  await frame.locator('#status', { hasText: 'Photo made the cover.' }).waitFor();
+  const calls = () =>
+    page.evaluate(() => window.__log.filter(message => message.method === 'tools/call').map(message => message.params));
+  assert.deepEqual((await calls())[0].arguments.photoIds, ['photo-3', 'photo-1', 'photo-2']);
+
+  await frame.getByRole('button', { name: 'Remove photo 2' }).click();
+  assert.match(await frame.locator('.confirm').textContent(), /Remove photo 2\? Travellers will no longer see it/);
+  assert.equal((await calls()).length, 1, 'nothing is removed on the first tap');
+  await frame.getByRole('button', { name: 'Keep' }).click();
+  assert.equal(await frame.locator('.confirm').count(), 0);
+  await frame.getByRole('button', { name: 'Remove photo 2' }).click();
+  await frame.getByRole('button', { name: 'Remove the photo' }).click();
+  await frame.locator('#status', { hasText: 'Photo removed.' }).waitFor();
+  assert.deepEqual((await calls())[1], {
+    name: 'remove_listing_photo',
+    arguments: { listingId: 'listing-1', photoId: 'photo-1' },
+  });
+  assert.equal(await frame.locator('li.photo').count(), 2);
+  await context.close();
+});
+
+test('the manager shows a refusal by its rule’s name and keeps the photos it had; adding is asked in the conversation', async () => {
+  const data = managed(three());
+  const refusal = {
+    isError: true,
+    content: [
+      { type: 'text', text: JSON.stringify({ error: 'InvalidPhotoOrder', message: 'Not the photos', status: 422 }) },
+    ],
+  };
+  const { page, frame, context } = await open({
+    view: 'photo-manager',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(data),
+    tools: { reorder_listing_photos: refusal },
+  });
+  await frame.getByRole('button', { name: 'Move photo 2 before the previous one' }).click();
+  await frame.getByRole('alert').waitFor();
+  assert.match(
+    await frame.getByRole('alert').textContent(),
+    /InvalidPhotoOrder.*Refresh to see the photos as they are/,
+  );
+  assert.deepEqual(await frame.locator('li.photo').evaluateAll(items => items.map(item => item.dataset.photo)), [
+    'photo-1',
+    'photo-2',
+    'photo-3',
+  ]);
+  await frame.getByRole('button', { name: 'Add photos' }).click();
+  await frame.locator('#status', { hasText: 'Request sent' }).waitFor();
+  const asked = (await page.evaluate(() => window.__log)).find(message => message.method === 'ui/message');
+  assert.equal(asked.params.content.text, 'I want to add photos to my listing “Maison face à la mer” (listing-1).');
+  await context.close();
+});
+
+test('the manager marks a photo it cannot load and still lets the host remove it', async () => {
+  const data = managed([`${photoOrigin}/p1.png`, `${photoOrigin}/expired.png`]);
+  const { frame, context } = await open({
+    view: 'photo-manager',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(data),
+  });
+  await frame.locator('[data-missing="photo-2"]').waitFor();
+  assert.equal(await frame.locator('[data-photo="photo-2"] [data-action="remove"]').isEnabled(), true);
+  await context.close();
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`the manager on a phone, ${theme}: fits the width, and passes axe`, async () => {
+    const { page, frame, view, context } = await open(
+      { view: 'photo-manager', context: { theme, locale: 'fr-FR' }, result: answered(managed(three())) },
+      { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+    );
+    await frame.locator('li.photo').nth(2).waitFor();
+    await frame
+      .locator('li.photo')
+      .nth(1)
+      .getByRole('button', { name: /Retirer la photo 2/ })
+      .click();
+    const overflow = await view.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+    assert.deepEqual(await axe(view), []);
+    await shot(page, `photos-manager-phone-${theme}`);
+    await context.close();
+  });
+}

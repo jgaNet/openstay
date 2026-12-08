@@ -31,6 +31,17 @@ import {
 import { UseAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/UseAgentAccess/UseAgentAccessCommandEvent';
 import { GetActingSessionQueryHandler } from '@Contexts/Accounts/Application/Queries/GetActingSession/GetActingSessionQueryHandler';
 
+import {
+  AppsOptions,
+  View,
+  loadViewHtml,
+  viewContent,
+  viewMeta,
+  viewNamed,
+  viewOutput,
+  viewResource,
+  asViewed,
+} from './apps';
 import { Exposure, validateExposures } from './exposure';
 import { Operation, PendingOperation } from './operations';
 import { answerOfExecuted } from './approvalOperations';
@@ -83,6 +94,8 @@ export interface OpenStayMcpServerOptions {
   info?: { name: string; title?: string; version: string };
   /** Where the protected resource metadata is (ADR 103), named in the refusal of an anonymous session so a client learns where to get a token. */
   resourceMetadataUrl?: string;
+  /** What the views need (ADR 135): the photos' origins, where their HTML is. Without it, a view's frame may load no image. */
+  apps?: AppsOptions;
 }
 
 /**
@@ -119,8 +132,10 @@ const REFUSAL_STATUS: Record<string, number> = {
   // A client the account revoked proves nothing from then on (ADR 104).
   AccessRevoked: 401,
 };
+/** What a query's controller answers with another status than 400: an account that is not a host reading what a host reads. */
+const QUERY_REFUSAL_STATUS: Record<string, number> = { NotAHost: 403 };
 const refusalStatus = (type: string, kind: 'query' | 'command'): number =>
-  REFUSAL_STATUS[type] ?? (kind === 'query' ? 400 : 422);
+  REFUSAL_STATUS[type] ?? (kind === 'query' ? (QUERY_REFUSAL_STATUS[type] ?? 400) : 422);
 
 export const RESOURCE_SCHEME = 'openstay://';
 
@@ -164,7 +179,16 @@ export const INSTRUCTIONS =
   "At a paid stay's arrival, a traveller who says they are in confirms it with confirm_arrival, which pays the host; " +
   'one who reports a problem opens a claim with open_claim instead, which holds the payout; never confirm an arrival ' +
   "the traveller did not confirm. get_arrival_instructions gives the host's instructions to get in, private to that " +
-  'traveller.';
+  'traveller. show_listing_preview shows a listing as travellers will see it, and show_listing_photos its photos in a ' +
+  'gallery, where the client renders views; after a photo is added, removed or reordered, call show_listing_photos so ' +
+  'that the host sees the photos as they are. To show a traveller what a search finds, call show_search_results with the ' +
+  'criteria of search_accommodations: it answers the same listings, as cards where the client renders views. ' +
+  'show_quote and show_booking show a quote or a booking as a summary; a view books, pays and cancels nothing: when the ' +
+  'person asks for it from a view, read the digest with get_quote or get_booking and ask for their approval as usual. ' +
+  'show_availability shows the nights of a listing as a calendar, with the range of check_availability (a month reads best). ' +
+  "show_host_dashboard shows a host's requests, arrivals, departures, payments due and occupancy over a range: call it " +
+  'when the host asks how things stand, with a range that starts today. manage_listing_photos lets the host reorder, make ' +
+  'the cover and remove photos in a view, which runs the photo tools itself on their gesture; adding photos stays yours.';
 
 export class OpenStayMcpServer {
   readonly server: Server;
@@ -179,8 +203,12 @@ export class OpenStayMcpServer {
       operation: Operation;
       validate: (input: unknown) => boolean;
       project?: (data: unknown) => boolean;
+      view?: View;
     }
   >;
+  /** The views the catalogue's tools render in, with their HTML, read once at start (ADR 135). */
+  readonly #views: Map<string, { view: View; html: string }>;
+  readonly #apps?: AppsOptions;
   readonly #byOperation: Map<string, string>;
   readonly #ajv = new Ajv({ allErrors: true, coerceTypes: false, strict: false });
   // The answer is projected through the route's schema, as Fastify serialises only the fields a response schema lists
@@ -195,6 +223,7 @@ export class OpenStayMcpServer {
     session = {},
     info,
     resourceMetadataUrl,
+    apps,
   }: OpenStayMcpServerOptions) {
     const problems = validateExposures(exposures, operations);
     if (problems.length)
@@ -214,11 +243,21 @@ export class OpenStayMcpServer {
             operation,
             validate: this.#ajv.compile(operation.input),
             ...(operation.output && { project: this.#projector.compile(operation.output) }),
+            ...(exposure.mcp.ui && { view: viewNamed(exposure.mcp.ui) }),
           },
         ];
       }),
     );
-    this.#byOperation = new Map(exposures.map(exposure => [exposure.operation, exposure.mcp.name]));
+    // An operation's resource and its approvals are served by its tool without a view: the view's tool is a second way to read it.
+    this.#byOperation = new Map(
+      exposures.filter(exposure => !exposure.mcp.ui).map(exposure => [exposure.operation, exposure.mcp.name]),
+    );
+    this.#apps = apps;
+    this.#views = new Map(
+      [...this.#tools.values()]
+        .flatMap(tool => (tool.view ? [tool.view] : []))
+        .map(view => [view.uri, { view, html: loadViewHtml(view, apps?.root) }]),
+    );
 
     this.server = new Server(info ?? { name: 'openstay', title: 'OpenStay', version: '0.1.0' }, {
       capabilities: { tools: {}, resources: {}, prompts: {} },
@@ -380,6 +419,7 @@ export class OpenStayMcpServer {
       audit('ok');
       const data = structuredClone(result.data) as Record<string, unknown>;
       tool.project?.(data);
+      if (tool.view) asViewed(data, tool.view);
       return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data };
     } catch (error) {
       // A stray throw is a programming error, not a refusal (DOMAIN-RESULT): the server failed, and says so.
@@ -469,9 +509,12 @@ export class OpenStayMcpServer {
 
   /** The resources: the platform's rates, a static one; the rest are templates over the same operations. */
   resources(): Resource[] {
-    return this.#byOperation.has('GetRates')
-      ? [{ uri: `${RESOURCE_SCHEME}platform/rates`, name: 'Exchange rates', mimeType: 'application/json' }]
-      : [];
+    return [
+      ...(this.#byOperation.has('GetRates')
+        ? [{ uri: `${RESOURCE_SCHEME}platform/rates`, name: 'Exchange rates', mimeType: 'application/json' }]
+        : []),
+      ...[...this.#views.values()].map(({ view }) => viewResource(view)),
+    ];
   }
 
   resourceTemplates(): ResourceTemplate[] {
@@ -505,6 +548,8 @@ export class OpenStayMcpServer {
 
   /** A resource is a tool's answer under a URI: the same operation, the same refusal. */
   async read(uri: string): Promise<ReadResourceResult> {
+    const shown = this.#views.get(uri);
+    if (shown) return { contents: [viewContent(shown.view, shown.html, this.#apps?.photoOrigins() ?? [])] };
     const target = resourceTarget(uri);
     const tool = target && this.#byOperation.get(target.operation);
     if (!target || !tool) throw new Error(`No resource is served at ${uri}`);
@@ -560,12 +605,14 @@ export class OpenStayMcpServer {
  * the same from the fragments and the table, without an application.
  */
 export function toolOf(exposure: Exposure, operation: Pick<Operation, 'input' | 'output'>): Tool {
+  const view = exposure.mcp.ui ? viewNamed(exposure.mcp.ui) : undefined;
+  const output = view ? viewOutput(operation.output, view) : operation.output;
   return {
     name: exposure.mcp.name,
     title: titleOf(exposure),
     description: exposure.mcp.description,
     inputSchema: operation.input as Tool['inputSchema'],
-    ...(operation.output && { outputSchema: operation.output as Tool['outputSchema'] }),
+    ...(output && { outputSchema: output as Tool['outputSchema'] }),
     annotations: {
       readOnlyHint: exposure.mcp.read_only,
       destructiveHint: exposure.mcp.risk === 'L4',
@@ -611,6 +658,7 @@ export function toolMeta(exposure: Exposure): Record<string, unknown> {
     'openstay/operation': exposure.operation,
     'openstay/risk': exposure.mcp.risk,
     'openstay/approval': exposure.mcp.approval,
+    ...(exposure.mcp.ui && viewNamed(exposure.mcp.ui) && viewMeta(viewNamed(exposure.mcp.ui)!)),
   };
 }
 

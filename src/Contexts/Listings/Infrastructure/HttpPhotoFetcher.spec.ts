@@ -93,7 +93,7 @@ describe('HttpPhotoFetcher (feature listing-photos, ADR 108)', () => {
     expect(reasonOf(loop.error)).toMatch(/redirects/);
   });
 
-  it('refuses PhotoUnreachable for a host that does not resolve, a refusal, a silence, and a body past the limit, which it stops reading', async () => {
+  it('refuses PhotoUnreachable for a host that does not resolve, a refusal or a silence, and InvalidPhotoSize for a body past the limit, declared or read, which it stops reading', async () => {
     let served = 0;
     const { fetcher } = network(
       { 'img.example': ['93.184.216.34'] },
@@ -119,10 +119,10 @@ describe('HttpPhotoFetcher (feature listing-photos, ADR 108)', () => {
     );
     expect(typeOf((await fetcher.fetch('https://nowhere.example/a.png')).error)).toBe('PhotoUnreachable');
     expect(typeOf((await fetcher.fetch('https://img.example/missing.png')).error)).toBe('PhotoUnreachable');
-    expect(typeOf((await fetcher.fetch('https://img.example/declared-big.png')).error)).toBe('PhotoUnreachable');
+    expect(typeOf((await fetcher.fetch('https://img.example/declared-big.png')).error)).toBe('InvalidPhotoSize');
     expect(typeOf((await fetcher.fetch('https://img.example/slow.png')).error)).toBe('PhotoUnreachable');
     const big = await fetcher.fetch('https://img.example/big.png');
-    expect(typeOf(big.error)).toBe('PhotoUnreachable');
+    expect(typeOf(big.error)).toBe('InvalidPhotoSize');
     expect(served).toBeLessThan(8192);
   });
 

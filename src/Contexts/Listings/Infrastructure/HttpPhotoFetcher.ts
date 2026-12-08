@@ -5,6 +5,7 @@ import { IResult, Result } from '@Architecture/Domain';
 
 import { IPhotoFetcher } from '@Contexts/Listings/Application/Ports/IPhotoFetcher';
 import { PhotoUnreachable, PhotoUrlNotAllowed } from '@Contexts/Listings/Application/PhotoExceptions';
+import { InvalidPhotoSize } from '@Contexts/Listings/Domain/Listing/ListingExceptions';
 
 /** The addresses a host name resolves to, for the guard: `dns.lookup` with every address, which the tests replace with a fake. */
 export type HostResolver = (hostname: string) => Promise<string[]>;
@@ -109,12 +110,15 @@ export class HttpPhotoFetcher implements IPhotoFetcher {
     return Result.ok(parsed);
   }
 
-  /** The body, up to the limit: one byte past it stops the read and refuses the address. */
+  /**
+   * The body, up to the limit: one byte past it stops the read and refuses the file by the size rule (InvalidPhotoSize), which the
+   * host answers with another file; sending the same one again would fail the same way.
+   */
   private async read(response: Response, address: string, signal: AbortSignal): Promise<IResult<Uint8Array>> {
     const length = Number(response.headers.get('content-length'));
     if (Number.isFinite(length) && length > this.#maxBytes) {
       await response.body?.cancel().catch(() => undefined);
-      return Result.fail(new PhotoUnreachable(address, `the body is ${length} bytes, more than ${this.#maxBytes}`));
+      return Result.fail(new InvalidPhotoSize(length));
     }
     const chunks: Uint8Array[] = [];
     let total = 0;
@@ -128,7 +132,7 @@ export class HttpPhotoFetcher implements IPhotoFetcher {
         total += value.length;
         if (total > this.#maxBytes) {
           await reader.cancel().catch(() => undefined);
-          return Result.fail(new PhotoUnreachable(address, `the body is more than ${this.#maxBytes} bytes`));
+          return Result.fail(new InvalidPhotoSize(total));
         }
         chunks.push(value);
       }

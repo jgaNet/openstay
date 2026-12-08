@@ -71,6 +71,61 @@ After publication the directory re-reads the server daily: a tool's description 
 again, a tool removed goes at once, a tool added is reviewed on its own. A change to the listing or the skills is a new
 zip and a new version.
 
+## After a deployment (ADR 134)
+
+ChatGPT keeps its own copy of the tools: a tool the server adds or changes is not seen until that copy is renewed.
+
+1. Check what the server publishes, as ChatGPT reads it:
+
+   ```bash
+   yarn plugin:discover https://api.openstay.exostic.com/mcp
+   ```
+
+   It must end with `the server publishes this contract`. Otherwise it names the tool missing, in another form, or with a
+   file OpenAI's scan would refuse (`openai/fileParams`: the four properties, `download_url` and `file_id` required).
+2. Renew ChatGPT's copy. For a connection added in developer mode: open it at [ChatGPT Plugins](https://chatgpt.com/plugins),
+   select **Refresh**, check that the tools listed changed (for the photos: `upload_listing_photos`, and `add_listing_photo`
+   taking a file), then start a **new conversation**: one already open keeps the tools it began with. For the published
+   plugin: the directory reviews a changed or added tool on its own (continuous review); until it passes, users keep the
+   version reviewed last.
+3. Prove it in a real conversation, as a host with a draft listing: attach two or three photos (JPEG, PNG or WebP) and ask
+   « Ajoute ces photos à mon annonce OpenStay ». ChatGPT must call `upload_listing_photos` with the files and answer the
+   photos kept, without a link to another page; the listing's page then shows them. Attach a GIF and a file past 10 MB in
+   another message: each must be answered by its rule (`UnsupportedPhotoType`, `InvalidPhotoSize`), the others added.
+
+## The listing preview, a view (ADR 135)
+
+`show_listing_preview`, `show_listing_photos`, `show_search_results`, `show_quote`, `show_booking`, `show_availability`, `show_host_dashboard` and `manage_listing_photos` are rendered by a host that renders MCP Apps views (ChatGPT, and any host that implements the
+extension) as a card with the listing's photos in a gallery; a host that renders none reads the same answer as text. The view
+is the resource `ui://openstay/listing-preview-v1.html` (`text/html;profile=mcp-app`), one HTML file in `mcp-apps/`, whose
+frame may load images from the photos' origin only and connect nowhere.
+
+1. With the MCP Inspector (`npx @modelcontextprotocol/inspector`), connected to `https://api.openstay.exostic.com/mcp`:
+   **Resources** lists the view, **Read** answers its HTML with `_meta.ui.csp.resourceDomains` naming the bucket's origin;
+   **Tools** shows `show_listing_preview` and `show_listing_photos` with `_meta.ui.resourceUri`; calling it for a published listing answers it without
+   `arrivalInstructions`. The Inspector's **Apps** tab, where the installed version has one, renders the view.
+2. In ChatGPT, after the refresh above, on the desktop and on a phone: « Montre-moi l'aperçu de mon annonce ». The card shows
+   the photos (swipe or arrows), the description, prices, amenities and rules, in ChatGPT's theme; a draft says it is not
+   published. « Montre-moi les photos de mon annonce » shows the gallery (`show_listing_photos`): the cover first, each photo
+   opened on a tap, **Plein écran** where ChatGPT offers it. Add, remove or reorder a photo in the same conversation: ChatGPT
+   shows the gallery again, or **Actualiser** in the card shows the photos as they are and says what changed.
+3. « Trouve-moi un logement à La Rochelle du 1er au 8 juillet pour 4 » shows the results as cards (`show_search_results`):
+   cover, place, capacity, rating, price a night. **Voir l'aperçu** on a card sends the request in the conversation, and
+   ChatGPT shows that listing's preview; **Relancer la recherche** runs the same search again.
+4. Signed in as a traveller: « Fais-moi un devis pour … » then « Montre-moi le devis » shows the summary (`show_quote`): the
+   lines, the total, until when the price holds. **Réserver ce séjour** sends the request in the conversation, and ChatGPT
+   hands the approval page: nothing is booked from the card. « Montre-moi ma réservation » (`show_booking`) shows its status,
+   its payment and what cancelling now would refund; **Payer** and **Annuler** go through the approval page the same way.
+5. « Montre-moi les disponibilités de cette annonce en juillet » shows the calendar (`show_availability`): free, taken and
+   blocked nights; **Mois suivant** reads August; picking an arrival and a departure, then **Demander un devis pour ces
+   dates**, sends the request, and ChatGPT asks for the quote.
+6. Signed in as a host: « Où en sont mes réservations cette semaine ? » shows the dashboard (`show_host_dashboard`): the
+   requests waiting, arrivals, departures, payments due, and each listing's occupancy. **Accepter** sends the request, and
+   ChatGPT hands the approval page; **Période suivante** reads the next week.
+7. « Je veux réorganiser les photos de mon annonce » shows the photo manager (`manage_listing_photos`): **Après** on the
+   cover moves it, and the order is saved at once (ChatGPT may ask to confirm the tool call); **Retirer** asks a second
+   time before removing; **Ajouter des photos** asks ChatGPT, which takes the files or gives an upload link.
+
 ## Antigravity
 
 The same folder is an Antigravity plugin: Antigravity reads `plugin.json` (the fields it knows: `name`, `description`,

@@ -1,0 +1,211 @@
+<!doctype html>
+<!--
+  OpenStay's listing preview, an MCP Apps view (ADR 135): the answer of show_listing_preview as travellers will see it, its photos in
+  a gallery. Presentation only: it shows what the tool answered, and asks for more only through the host, by the standard bridge
+  (JSON-RPC 2.0 over postMessage, ui/initialize then tools/call). It never sees a token, fetches nothing itself (the frame's policy
+  allows no connection) and loads images only from the photos' origins. Text written by the host is put in the page as text, never
+  as markup. What every view shares (shared/view.css, shared/view.js) is inlined by the server when it reads the view: the host
+  is served one self-contained document, with no dependency and nothing loaded from elsewhere.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>OpenStay</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      .price { font-size: 1.1rem; font-weight: 700; }
+      .description { white-space: pre-line; overflow-wrap: anywhere; }
+      .chips { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+      .chips li { background: var(--os-bg-2); border-radius: 999px; padding: 3px 10px; font-size: 0.875rem; }
+      dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+      dt { color: var(--os-muted); }
+      dd { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="aspect-ratio: 3 / 2"></div>
+      <p class="muted" id="loading">Chargement de l’annonce…</p>
+    </main>
+    <script data-include="shared/view.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const TEXTS = {
+          fr: {
+            loading: 'Chargement de l’annonce…',
+            refreshing: 'Actualisation…',
+            refresh: 'Actualiser',
+            refreshed: 'Annonce actualisée.',
+            fullscreen: 'Plein écran',
+            exitFullscreen: 'Quitter le plein écran',
+            refused: 'OpenStay a refusé de montrer cette annonce',
+            failed: 'L’annonce n’a pas pu être chargée.',
+            cancelled: 'L’affichage a été annulé.',
+            noPhotos: 'Aucune photo pour l’instant : l’annonce n’en montre aucune, et aucune image n’est mise à leur place.',
+            photoMissing: 'Photo indisponible',
+            photosMissing: n =>
+              n > 1
+                ? `${n} photos n’ont pas pu être chargées : leur adresse a peut-être expiré ou n’est plus accessible. Aucune image n’est mise à leur place.`
+                : '1 photo n’a pas pu être chargée : son adresse a peut-être expiré ou n’est plus accessible. Aucune image n’est mise à sa place.',
+            photo: (i, n) => `Photo ${i} sur ${n}`,
+            previous: 'Photo précédente',
+            next: 'Photo suivante',
+            gallery: 'Photos de l’annonce',
+            cover: 'couverture',
+            perNight: 'par nuit',
+            price: 'Prix',
+            colon: ' : ',
+            cleaning: 'Ménage',
+            guests: n => `${n} voyageur${n > 1 ? 's' : ''}`,
+            bedrooms: n => `${n} chambre${n > 1 ? 's' : ''}`,
+            beds: n => `${n} lit${n > 1 ? 's' : ''}`,
+            bathrooms: n => `${n} salle${n > 1 ? 's' : ''} de bain`,
+            description: 'Description',
+            noDescription: 'Pas encore de description.',
+            amenities: 'Équipements',
+            noAmenities: 'Aucun équipement déclaré.',
+            rules: 'Règlement',
+            pets: 'Animaux',
+            smoking: 'Fumer',
+            events: 'Fêtes et événements',
+            allowed: 'autorisés',
+            notAllowed: 'interdits',
+            arrival: 'Arrivée à partir de',
+            departure: 'Départ avant',
+            stay: 'Séjour',
+            nights: (min, max) => `de ${min} à ${max} nuits`,
+            cancellation: 'Annulation',
+            policy: { flexible: 'flexible', moderate: 'modérée', strict: 'stricte' },
+            status: { draft: 'Brouillon', published: 'Publiée', suspended: 'Suspendue', archived: 'Archivée' },
+            draftNotice: 'Cette annonce n’est pas publiée : seuls son hôte et son organisation la voient.',
+            rating: (score, count) => `${score} / 5 · ${count} avis`,
+            noRating: 'Pas encore d’avis',
+            example: 'Annonce de démonstration : elle ne peut pas être réservée.',
+          },
+          en: {
+            loading: 'Loading the listing…',
+            refreshing: 'Refreshing…',
+            refresh: 'Refresh',
+            refreshed: 'Listing refreshed.',
+            fullscreen: 'Full screen',
+            exitFullscreen: 'Exit full screen',
+            refused: 'OpenStay refused to show this listing',
+            failed: 'The listing could not be loaded.',
+            cancelled: 'The display was cancelled.',
+            noPhotos: 'No photos yet: the listing shows none, and no image is put in their place.',
+            photoMissing: 'Photo unavailable',
+            photosMissing: n =>
+              n > 1
+                ? `${n} photos could not be loaded: their addresses may have expired or may no longer be reachable. No image is put in their place.`
+                : '1 photo could not be loaded: its address may have expired or may no longer be reachable. No image is put in its place.',
+            photo: (i, n) => `Photo ${i} of ${n}`,
+            previous: 'Previous photo',
+            next: 'Next photo',
+            gallery: 'Photos of the listing',
+            cover: 'cover',
+            perNight: 'per night',
+            price: 'Price',
+            colon: ': ',
+            cleaning: 'Cleaning',
+            guests: n => `${n} guest${n > 1 ? 's' : ''}`,
+            bedrooms: n => `${n} bedroom${n > 1 ? 's' : ''}`,
+            beds: n => `${n} bed${n > 1 ? 's' : ''}`,
+            bathrooms: n => `${n} bathroom${n > 1 ? 's' : ''}`,
+            description: 'Description',
+            noDescription: 'No description yet.',
+            amenities: 'Amenities',
+            noAmenities: 'No amenity declared.',
+            rules: 'House rules',
+            pets: 'Pets',
+            smoking: 'Smoking',
+            events: 'Parties and events',
+            allowed: 'allowed',
+            notAllowed: 'not allowed',
+            arrival: 'Check-in from',
+            departure: 'Check-out before',
+            stay: 'Stay',
+            nights: (min, max) => `${min} to ${max} nights`,
+            cancellation: 'Cancellation',
+            policy: { flexible: 'flexible', moderate: 'moderate', strict: 'strict' },
+            status: { draft: 'Draft', published: 'Published', suspended: 'Suspended', archived: 'Archived' },
+            draftNotice: 'This listing is not published: only its host and their organisation see it.',
+            rating: (score, count) => `${score} / 5 · ${count} review${count > 1 ? 's' : ''}`,
+            noRating: 'No reviews yet',
+            example: 'Demo listing: it cannot be booked.',
+          },
+        };
+
+
+        function render(l, { el, fill, money, score, gallery, toolbar, t }) {
+          const photos = Array.isArray(l.photos) ? l.photos : [];
+          const details = [
+            t.guests(l.capacity),
+            l.bedrooms != null && t.bedrooms(l.bedrooms),
+            l.beds != null && t.beds(l.beds),
+            l.bathrooms != null && t.bathrooms(l.bathrooms),
+          ].filter(Boolean);
+          const rules = l.houseRules;
+          fill(
+            document.getElementById('app'),
+            l.status !== 'published' ? el('p', { class: 'notice warn', role: 'status', text: t.draftNotice }) : null,
+            l.example ? el('p', { class: 'notice warn', role: 'status', text: t.example }) : null,
+            gallery(photos, l.title),
+            el('div', { class: 'columns' },
+              el('section', {},
+                el('h1', { text: l.title }),
+                el('div', { class: 'row' },
+                  el('span', { class: 'muted', text: [l.city, l.country].filter(Boolean).join(', ') }),
+                  el('span', { class: 'badge', 'data-status': l.status, text: t.status[l.status] || l.status }),
+                ),
+                el('p', { class: 'muted', text: details.join(' · ') }),
+                el('p', { class: 'muted', text: l.rating ? t.rating(score(l.rating.overall), l.rating.count) : t.noRating }),
+                el('h2', { text: t.description }),
+                el('p', { class: 'description', text: l.description || t.noDescription }),
+                el('h2', { text: t.amenities }),
+                Array.isArray(l.amenities) && l.amenities.length
+                  ? el('ul', { class: 'chips' }, l.amenities.map(amenity => el('li', { text: amenity.replaceAll('-', ' ') })))
+                  : el('p', { class: 'muted', text: t.noAmenities }),
+              ),
+              el('section', {},
+                el('h2', { text: t.price }),
+                el('p', {}, el('span', { class: 'price', text: money(l.nightlyPrice, l.currency) }), ' ', el('span', { class: 'muted', text: t.perNight })),
+                l.cleaningFee ? el('p', { class: 'muted', text: `${t.cleaning}${t.colon}${money(l.cleaningFee, l.currency)}` }) : null,
+                el('h2', { text: t.rules }),
+                el('dl', {},
+                  rules ? [
+                    el('dt', { text: t.pets }), el('dd', { text: rules.pets ? t.allowed : t.notAllowed }),
+                    el('dt', { text: t.smoking }), el('dd', { text: rules.smoking ? t.allowed : t.notAllowed }),
+                    el('dt', { text: t.events }), el('dd', { text: rules.events ? t.allowed : t.notAllowed }),
+                    el('dt', { text: t.arrival }), el('dd', { text: rules.checkInFrom }),
+                    el('dt', { text: t.departure }), el('dd', { text: rules.checkOutBefore }),
+                  ] : [],
+                  el('dt', { text: t.stay }), el('dd', { text: t.nights(l.minNights, l.maxNights) }),
+                  el('dt', { text: t.cancellation }), el('dd', { text: t.policy[l.cancellationPolicy] || l.cancellationPolicy }),
+                ),
+              ),
+            ),
+            toolbar(),
+          );
+        }
+
+
+        openstayView({
+          appName: 'openstay-listing-preview',
+          tool: 'show_listing_preview',
+          texts: TEXTS,
+          argsOf: (listing, input) => {
+            const listingId = (listing && listing.id) || input.listingId;
+            return listingId ? { listingId, ...(input.language ? { language: input.language } : {}) } : undefined;
+          },
+          render: (listing, kit, { refreshed }) => {
+            render(listing, kit);
+            if (refreshed) kit.status(kit.t.refreshed);
+          },
+        });
+      })();
+    </script>
+  </body>
+</html>

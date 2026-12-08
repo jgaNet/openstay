@@ -21,6 +21,8 @@ export interface McpOverHttpOptions {
   webOrigins: string[];
   /** What this server is as a resource server (ADR 103), when it is one: its metadata URL is named on every refusal of a token. */
   protectedResource?: ProtectedResource;
+  /** What the views need (ADR 135): the photos' origins, the only ones their frames may load images from. */
+  apps?: OpenStayMcpServerOptions['apps'];
 }
 
 /**
@@ -37,9 +39,9 @@ export interface McpOverHttpOptions {
  * delegation hold inside the server, as over any transport (ADR 104). The catalogue is the same one STDIO serves.
  */
 export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpOptions): void {
-  const { application, exposures, operations, logger, info, webOrigins, protectedResource } = options;
+  const { application, exposures, operations, logger, info, webOrigins, protectedResource, apps } = options;
   // The fragments are held to the table once, at start: a catalogue that contradicts the code is never served (ADR 101).
-  new OpenStayMcpServer({ application, exposures, operations, logger, info });
+  new OpenStayMcpServer({ application, exposures, operations, logger, info, apps });
 
   const metadataUrl = (request: FastifyRequest): string | undefined =>
     protectedResource
@@ -82,6 +84,7 @@ export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpO
       info,
       session,
       resourceMetadataUrl: metadataUrl(request),
+      apps,
     });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     await server.connect(transport);

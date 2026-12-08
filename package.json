@@ -20,8 +20,10 @@
     "conventions:write": "clean-ddd check --write",
     "architecture": "clean-ddd",
     "plugin:catalogue": "tsx --tsconfig ./tsconfig.json src/Bootstrap/Mcp/catalogue.ts",
+    "plugin:discover": "tsx --tsconfig ./tsconfig.json src/Bootstrap/Mcp/discover.ts",
+    "plugin:views": "tsx --tsconfig ./tsconfig.json src/Bootstrap/Mcp/views.ts",
     "plugin:zip": "cd plugins && rm -f openstay.zip && zip -qr openstay.zip openstay -x '*.DS_Store' && echo plugins/openstay.zip",
-    "test:site": "node --test --test-concurrency=1 tests/site/connect.browser.mjs tests/site/messages.browser.mjs tests/site/team-messages.browser.mjs tests/site/install.browser.mjs tests/site/offline.browser.mjs"
+    "test:site": "node --test --test-concurrency=1 tests/site/connect.browser.mjs tests/site/messages.browser.mjs tests/site/team-messages.browser.mjs tests/site/install.browser.mjs tests/site/offline.browser.mjs tests/site/mcp-app.browser.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^11",

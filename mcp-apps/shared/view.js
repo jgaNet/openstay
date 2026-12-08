@@ -1,0 +1,528 @@
+/*
+ * What every OpenStay view shares (ADR 135), inlined in each view when the server reads it, so that a view stays one document that
+ * loads nothing: the bridge with the host (JSON-RPC 2.0 over postMessage, the MCP Apps protocol of 2026-01-26), the host's context
+ * (theme, locale, style variables, display modes), what a tool answered or the rule that refused it, asking a tool again through
+ * the host, the frame's height, elements built from text only, amounts in their currency, and the photo gallery.
+ *
+ * A view calls openstayView({ appName, tool, texts, argsOf, render }) once; `render(data, kit)` draws what the tool answered.
+ * `tool` is the tool a refresh asks again: its name, or a function of the answer and the input when one view renders several tools.
+ * Nothing here holds a credential or reaches the network: the host forwards a tools/call on the person's connection.
+ */
+'use strict';
+
+globalThis.openstayView = function openstayView({
+  appName,
+  tool,
+  texts,
+  argsOf,
+  render,
+  isAnswer = data => data && typeof data.id === 'string',
+}) {
+  const PROTOCOL_VERSION = '2026-01-26';
+  const root = document.documentElement;
+  const app = document.getElementById('app');
+  let locale = navigator.language || 'fr';
+  let t = texts[locale.startsWith('en') ? 'en' : 'fr'];
+  let data = null;
+  let toolInput = {};
+  let displayModes = [];
+  let displayMode = 'inline';
+  let nextId = 1;
+  const pending = new Map();
+
+  // ---- The bridge: from the parent frame only. ----
+  const send = message => window.parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
+  const request = (method, params) =>
+    new Promise((resolve, reject) => {
+      const id = nextId++;
+      pending.set(id, { resolve, reject });
+      send({ id, method, params });
+    });
+  const notify = (method, params = {}) => send({ method, params });
+
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent) return;
+    const message = event.data;
+    if (!message || message.jsonrpc !== '2.0') return;
+    if (message.id !== undefined && !message.method) {
+      const waiting = pending.get(message.id);
+      if (!waiting) return;
+      pending.delete(message.id);
+      if (message.error) waiting.reject(message.error);
+      else waiting.resolve(message.result);
+      return;
+    }
+    switch (message.method) {
+      case 'ui/notifications/tool-input':
+        toolInput = (message.params && message.params.arguments) || {};
+        if (!data) renderLoading();
+        break;
+      case 'ui/notifications/tool-result':
+        receive(message.params);
+        break;
+      case 'ui/notifications/tool-cancelled':
+        renderNotice('warn', t.cancelled);
+        break;
+      case 'ui/notifications/host-context-changed':
+        applyContext(message.params || {});
+        break;
+      case 'ui/resource-teardown':
+        send({ id: message.id, result: {} });
+        break;
+      default:
+        if (message.id !== undefined) send({ id: message.id, error: { code: -32601, message: 'Method not found' } });
+    }
+  });
+
+  function applyContext(context) {
+    if (context.theme === 'light' || context.theme === 'dark') root.dataset.theme = context.theme;
+    const variables = context.styles && context.styles.variables;
+    if (variables)
+      for (const [name, value] of Object.entries(variables))
+        if (name.startsWith('--') && typeof value === 'string') root.style.setProperty(name, value);
+    if (Array.isArray(context.availableDisplayModes)) displayModes = context.availableDisplayModes;
+    if (typeof context.displayMode === 'string') displayMode = context.displayMode;
+    if (typeof context.locale === 'string') {
+      locale = context.locale;
+      root.lang = locale.slice(0, 2);
+      t = texts[locale.startsWith('en') ? 'en' : 'fr'];
+    }
+    if (data) draw();
+  }
+
+  // ---- What the tool answered: the data, or the rule that refused it. ----
+  const textOf = result => result && result.content && result.content[0] && result.content[0].text;
+  function parsed(text) {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return undefined;
+    }
+  }
+  function receive(result, { refreshed = false } = {}) {
+    if (result && result.isError) {
+      const refusal = parsed(textOf(result)) || { error: 'Failed', message: t.failed };
+      return renderNotice('error', `${t.refused}${t.colon}${refusal.error}. ${refusal.message || ''}`);
+    }
+    const answer = result && (result.structuredContent || parsed(textOf(result)));
+    if (!isAnswer(answer)) return renderNotice('error', t.failed);
+    const before = data;
+    data = answer;
+    draw({ before, refreshed });
+  }
+
+  // ---- Asking again, through the host: the same tool, held to the same caller and the same scopes as the model's call. ----
+  async function refresh() {
+    return read(argsOf(data, toolInput));
+  }
+
+  /**
+   * Reads the view's tool with other arguments (another month of a calendar), through the host, as a refresh does: what it
+   * answers replaces what the view shows, and the arguments become the input the view reads from.
+   */
+  async function read(args) {
+    if (!args) return;
+    const button = document.getElementById('refresh');
+    if (button) {
+      button.disabled = true;
+      button.textContent = t.refreshing;
+    }
+    app.setAttribute('aria-busy', 'true');
+    try {
+      const name = typeof tool === 'function' ? tool(data, toolInput) : tool;
+      const answer = await request('tools/call', { name, arguments: args });
+      if (!(answer && answer.isError)) toolInput = args;
+      receive(answer, { refreshed: true });
+    } catch (error) {
+      renderNotice('error', `${t.failed} ${(error && error.message) || ''}`);
+    }
+  }
+
+  /**
+   * Reads another tool of the server through the host, beside the one the view renders (the names of the listings a dashboard
+   * counts): the same caller, the same scopes as the model's call. Answers what it answered, or null when it was refused or the
+   * host did not pass the call on; the view then shows what it has without it.
+   */
+  async function call(name, args = {}) {
+    try {
+      const answer = await request('tools/call', { name, arguments: args });
+      if (!answer || answer.isError) return null;
+      return answer.structuredContent || parsed(textOf(answer)) || null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Runs a tool of the server that changes something (a photo's place, a photo removed), through the host, on the person's
+   * gesture in the view: held to the same caller, scopes and rules as the model's call, and never one that runs on an approval
+   * (ADR 100). Answers { data } with what the tool answered, or { refusal } with the rule that refused it, by its name.
+   */
+  async function command(name, args) {
+    try {
+      const answer = await request('tools/call', { name, arguments: args });
+      if (answer && answer.isError)
+        return { refusal: parsed(textOf(answer)) || { error: 'Failed', message: t.failed } };
+      return { data: (answer && (answer.structuredContent || parsed(textOf(answer)))) || {} };
+    } catch (error) {
+      return { refusal: { error: 'Failed', message: (error && error.message) || t.failed } };
+    }
+  }
+
+  async function fullscreen() {
+    try {
+      const answer = await request('ui/request-display-mode', {
+        mode: displayMode === 'fullscreen' ? 'inline' : 'fullscreen',
+      });
+      if (answer && typeof answer.mode === 'string') displayMode = answer.mode;
+      if (data) draw();
+    } catch {
+      // The host keeps the mode it has: nothing to say.
+    }
+  }
+
+  // ---- Elements built from text, never from markup in the answer. ----
+  const el = (tag, attributes = {}, ...children) => {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(attributes)) {
+      if (value === undefined || value === null || value === false) continue;
+      if (key === 'text') node.textContent = value;
+      else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+      else node.setAttribute(key, value === true ? '' : String(value));
+    }
+    for (const child of children.flat()) if (child) node.append(child);
+    return node;
+  };
+  /** The children given, less the empty ones: replaceChildren would write `null` as text. */
+  const fill = (node, ...children) => node.replaceChildren(...children.flat().filter(Boolean));
+
+  function money(minor, currency = 'EUR') {
+    try {
+      const format = new Intl.NumberFormat(locale, { style: 'currency', currency });
+      return format.format(minor / 10 ** format.resolvedOptions().maximumFractionDigits);
+    } catch {
+      return `${minor} ${currency}`;
+    }
+  }
+
+  /** A score, one decimal, as the person's language writes it (4,8 in French). */
+  const score = value =>
+    new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);
+
+  function bytes(size) {
+    const units = locale.startsWith('en') ? ['B', 'KB', 'MB'] : ['o', 'Ko', 'Mo'];
+    let value = size;
+    let unit = 0;
+    while (value >= 1000 && unit < units.length - 1) {
+      value /= 1000;
+      unit++;
+    }
+    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: unit ? 1 : 0 }).format(value)} ${units[unit]}`;
+  }
+
+  function renderLoading() {
+    app.setAttribute('aria-busy', 'true');
+    fill(
+      app,
+      el('div', { class: 'skeleton', style: 'aspect-ratio: 3 / 2' }),
+      el('p', { class: 'muted', text: t.loading }),
+    );
+  }
+
+  function renderNotice(kind, text) {
+    app.setAttribute('aria-busy', 'false');
+    const notice = el('p', { class: `notice ${kind}`, role: kind === 'error' ? 'alert' : 'status', text });
+    if (data) {
+      app.querySelector('.notice.error')?.remove();
+      app.prepend(notice);
+      const button = document.getElementById('refresh');
+      if (button) {
+        button.disabled = false;
+        button.textContent = t.refresh;
+      }
+    } else {
+      fill(
+        app,
+        notice,
+        argsOf(null, toolInput) ? el('button', { type: 'button', onclick: refresh, text: t.refresh }) : null,
+      );
+    }
+    resized();
+  }
+
+  /** The bar under a view: refresh, full screen where the host offers it, and the line a screen reader reads. */
+  function toolbar(...extra) {
+    return el(
+      'footer',
+      { class: 'toolbar' },
+      el('button', { type: 'button', id: 'refresh', onclick: refresh, text: t.refresh }),
+      displayModes.includes('fullscreen')
+        ? el('button', {
+            type: 'button',
+            id: 'fullscreen',
+            onclick: fullscreen,
+            text: displayMode === 'fullscreen' ? t.exitFullscreen : t.fullscreen,
+          })
+        : null,
+      extra,
+      el('span', { id: 'status', class: 'sr-only', role: 'status' }),
+    );
+  }
+
+  function status(text) {
+    const live = document.getElementById('status');
+    if (live) live.textContent = text;
+  }
+
+  // ---- The gallery: the photos OpenStay answered, lazily loaded; one that fails says so, and nothing replaces it. ----
+  let shown = 0;
+  function gallery(photos, title, { start } = {}) {
+    if (!photos.length) return el('p', { class: 'notice warn', role: 'status', text: t.noPhotos });
+    const failed = new Set();
+    const stage = el('div', { class: 'stage' });
+    const counter = el('span', { class: 'counter', 'aria-live': 'polite' });
+    const warning = el('p', { class: 'notice warn', role: 'status', hidden: true });
+    const thumbs = el('div', { class: 'thumbs', role: 'list', 'aria-label': t.gallery });
+    const missing = (photo, label) =>
+      el('div', { class: 'missing', role: 'img', 'aria-label': label, 'data-missing': photo.id, text: t.photoMissing });
+    const image = (photo, index, eager) => {
+      const img = el('img', {
+        src: photo.url,
+        alt: `${t.photo(index + 1, photos.length)}${index === 0 ? ` (${t.cover})` : ''} – ${title}`,
+        loading: eager ? 'eager' : 'lazy',
+        decoding: 'async',
+        referrerpolicy: 'no-referrer',
+        'data-photo': photo.id,
+      });
+      img.addEventListener('error', () => {
+        failed.add(photo.id);
+        for (const each of document.querySelectorAll(`img[data-photo="${CSS.escape(photo.id)}"]`))
+          each.replaceWith(missing(photo, `${t.photoMissing} (${index + 1})`));
+        warning.hidden = false;
+        warning.textContent = t.photosMissing(failed.size);
+        resized();
+      });
+      img.addEventListener('load', resized, { once: true });
+      return img;
+    };
+    const show = index => {
+      shown = (index + photos.length) % photos.length;
+      const photo = photos[shown];
+      fill(
+        stage,
+        failed.has(photo.id) ? missing(photo, t.photoMissing) : image(photo, shown, true),
+        counter,
+        photos.length > 1
+          ? el('button', {
+              type: 'button',
+              class: 'nav prev',
+              'aria-label': t.previous,
+              onclick: () => show(shown - 1),
+              text: '‹',
+            })
+          : null,
+        photos.length > 1
+          ? el('button', {
+              type: 'button',
+              class: 'nav next',
+              'aria-label': t.next,
+              onclick: () => show(shown + 1),
+              text: '›',
+            })
+          : null,
+      );
+      counter.textContent = t.photo(shown + 1, photos.length);
+      for (const [i, thumb] of [...thumbs.children].entries())
+        thumb.firstChild.setAttribute('aria-current', String(i === shown));
+    };
+    photos.forEach((photo, index) =>
+      thumbs.append(
+        el(
+          'div',
+          { role: 'listitem' },
+          el(
+            'button',
+            {
+              type: 'button',
+              class: 'thumb',
+              'aria-label': t.photo(index + 1, photos.length),
+              onclick: () => show(index),
+            },
+            image(photo, index, false),
+          ),
+        ),
+      ),
+    );
+    const section = el(
+      'section',
+      { class: 'gallery', 'aria-label': t.gallery, tabindex: '0' },
+      stage,
+      photos.length > 1 ? thumbs : null,
+      warning,
+    );
+    section.addEventListener('keydown', event => {
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        show(shown - 1);
+      }
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        show(shown + 1);
+      }
+    });
+    section.show = show;
+    show(Math.min(start ?? shown, photos.length - 1));
+    return section;
+  }
+
+  // ---- The frame's height, told to the host as it changes. ----
+  let lastHeight = 0;
+  function resized() {
+    const height = Math.ceil(document.documentElement.scrollHeight);
+    if (height === lastHeight) return;
+    lastHeight = height;
+    notify('ui/notifications/size-changed', { width: Math.ceil(document.documentElement.scrollWidth), height });
+  }
+  if ('ResizeObserver' in window) new ResizeObserver(resized).observe(document.body);
+
+  /**
+   * Asks the host to send a message in the conversation, as if the person had typed it (`ui/message`): what a view does when the
+   * person asks for more than it shows, so that the model chooses the tool, with the person's connection and their approvals.
+   */
+  async function message(text) {
+    try {
+      await request('ui/message', { role: 'user', content: { type: 'text', text } });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // ---- A listing as a card (ListingCard): its cover, what names it, what it costs a night; host text as text. ----
+  function card(listing, { onOpen } = {}) {
+    const photos = Array.isArray(listing.photos) ? listing.photos : [];
+    const cover = photos[0];
+    const figure = el('div', { class: 'card-cover' });
+    if (cover) {
+      const img = el('img', {
+        src: cover.url,
+        alt: `${t.coverOf} – ${listing.title}`,
+        loading: 'lazy',
+        decoding: 'async',
+        referrerpolicy: 'no-referrer',
+        'data-photo': cover.id,
+      });
+      img.addEventListener('error', () =>
+        img.replaceWith(
+          el('div', {
+            class: 'missing',
+            role: 'img',
+            'aria-label': t.photoMissing,
+            'data-missing': cover.id,
+            text: t.photoMissing,
+          }),
+        ),
+      );
+      img.addEventListener('load', resized, { once: true });
+      figure.append(img);
+    } else {
+      figure.append(el('div', { class: 'missing', role: 'img', 'aria-label': t.noCover, text: t.noCover }));
+    }
+    if (photos.length > 1) figure.append(el('span', { class: 'counter', text: t.photoCount(photos.length) }));
+    const indicative =
+      listing.indicative && listing.indicative.currency !== listing.currency ? listing.indicative : null;
+    const badges = [
+      listing.example ? el('span', { class: 'badge', 'data-status': 'draft', text: t.exampleBadge }) : null,
+      listing.verified ? el('span', { class: 'badge', 'data-status': 'published', text: t.verified }) : null,
+    ].filter(Boolean);
+    return el(
+      'article',
+      { class: 'card', 'data-listing': listing.id, 'aria-labelledby': `title-${listing.id}` },
+      figure,
+      el(
+        'div',
+        { class: 'card-body' },
+        el('h3', { id: `title-${listing.id}`, text: listing.title }),
+        el('p', { class: 'muted', text: [listing.city, listing.country].filter(Boolean).join(', ') }),
+        el(
+          'p',
+          { class: 'muted' },
+          [
+            t.guests(listing.capacity),
+            listing.rating ? t.rating(score(listing.rating.overall), listing.rating.count) : t.noRating,
+          ].join(' · '),
+        ),
+        badges.length ? el('div', { class: 'row' }, badges) : null,
+        el(
+          'p',
+          { class: 'card-price' },
+          el('strong', { text: money(listing.nightlyPrice, listing.currency) }),
+          ' ',
+          el('span', { class: 'muted', text: t.perNight }),
+          indicative
+            ? el('span', {
+                class: 'muted',
+                text: ` (${t.about} ${money(indicative.nightlyPrice, indicative.currency)})`,
+              })
+            : null,
+        ),
+        listing.cleaningFee
+          ? el('p', { class: 'muted', text: t.plusCleaning(money(listing.cleaningFee, listing.currency)) })
+          : null,
+        onOpen
+          ? el('button', {
+              type: 'button',
+              class: 'card-open',
+              'aria-describedby': `title-${listing.id}`,
+              onclick: () => onOpen(listing),
+              text: t.open,
+            })
+          : null,
+      ),
+    );
+  }
+
+  const kit = {
+    el,
+    fill,
+    money,
+    score,
+    bytes,
+    gallery,
+    card,
+    message,
+    read,
+    call,
+    command,
+    toolbar,
+    status,
+    get t() {
+      return t;
+    },
+    get displayMode() {
+      return displayMode;
+    },
+    get input() {
+      return toolInput;
+    },
+  };
+
+  function draw({ before = data, refreshed = false } = {}) {
+    app.setAttribute('aria-busy', 'false');
+    render(data, kit, { before, refreshed });
+    resized();
+  }
+
+  // ---- Initialisation: the view says who it is, the host answers its context, then the view is ready. ----
+  request('ui/initialize', {
+    protocolVersion: PROTOCOL_VERSION,
+    appInfo: { name: appName, version: '1.0.0' },
+    appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] },
+  })
+    .then(result => {
+      if (result && result.hostContext) applyContext(result.hostContext);
+      notify('ui/notifications/initialized');
+    })
+    .catch(() => notify('ui/notifications/initialized'));
+  renderLoading();
+};

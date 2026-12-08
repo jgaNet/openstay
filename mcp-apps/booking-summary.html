@@ -1,0 +1,426 @@
+<!doctype html>
+<!--
+  OpenStay's booking summary, an MCP Apps view (ADR 135): a quote (show_quote) or a booking (show_booking) as its reader may read
+  it — the stay, each night's price, the lines and the total in the listing's currency, the cancellation policy and the house rules;
+  for a quote, until when it holds; for a booking, its status, its payment and what cancelling it now would refund the reader.
+  Presentation only: every figure is the one OpenStay answered, the view computes no price, judges no deadline and decides no rule.
+  It reads again only through the host (tools/call), and it books, pays and cancels nothing: the person's request is sent in the
+  conversation (ui/message), and the model asks for their approval on OpenStay's page (ADR 100), as for any other channel. The
+  approval's digest and the other party's contact are not in the answer the view is given. What every view shares is inlined.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>OpenStay</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      main { max-width: 720px; }
+      .stay { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 12px 0; }
+      .stay div { background: var(--os-bg-2); border-radius: var(--os-radius); padding: 8px 12px; }
+      .stay dt { color: var(--os-muted); font-size: 0.85rem; }
+      .stay dd { margin: 0; font-weight: 600; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { text-align: left; padding: 6px 0; border-bottom: 1px solid var(--os-border); vertical-align: top; }
+      td.amount, th.amount { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+      tfoot td, tfoot th { border-bottom: 0; font-size: 1.1rem; font-weight: 700; }
+      .tag { font-size: 0.8rem; color: var(--os-muted); display: block; }
+      details { margin: 8px 0; }
+      summary { cursor: pointer; }
+      dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+      dl.facts dt { color: var(--os-muted); }
+      dl.facts dd { margin: 0; }
+      .badge[data-status='cancelled'], .badge[data-status='declined'], .badge[data-status='expired'],
+      .badge[data-status='lapsed'], .badge[data-status='disputed'] {
+        background: var(--os-error-bg); color: var(--os-error-text); border-color: transparent;
+      }
+      .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 220px"></div>
+      <p class="muted">Chargement…</p>
+    </main>
+    <script data-include="shared/view.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const TEXTS = {
+          fr: {
+            loading: 'Chargement…',
+            refreshing: 'Actualisation…',
+            refresh: 'Actualiser',
+            refreshed: 'Récapitulatif actualisé.',
+            fullscreen: 'Plein écran',
+            exitFullscreen: 'Quitter le plein écran',
+            refused: 'OpenStay a refusé cette lecture',
+            failed: 'La lecture n’a pas abouti.',
+            cancelled: 'La lecture a été annulée.',
+            colon: ' : ',
+            quote: 'Devis',
+            booking: 'Réservation',
+            stay: 'Séjour',
+            checkIn: 'Arrivée',
+            checkOut: 'Départ',
+            nights: n => `${n} nuit${n > 1 ? 's' : ''}`,
+            guests: (n, children) =>
+              `${n} voyageur${n > 1 ? 's' : ''}${children ? `, dont ${children} enfant${children > 1 ? 's' : ''}` : ''}`,
+            from: time => `à partir de ${time}`,
+            before: time => `avant ${time}`,
+            price: 'Prix',
+            line: 'Ligne',
+            amount: 'Montant',
+            labels: {
+              Nights: 'Nuits',
+              'Extra guests': 'Voyageurs supplémentaires',
+              'Weekly discount': 'Réduction à la semaine',
+              'Monthly discount': 'Réduction au mois',
+              'Last-minute discount': 'Réduction de dernière minute',
+              'Promotion code': 'Code promotionnel',
+              'Cleaning fee': 'Ménage',
+              'Tourist tax': 'Taxe de séjour',
+              'Platform share': 'Part d’OpenStay',
+              cardFee: 'Frais de carte',
+            },
+            forExternal: 'pour un tiers',
+            total: 'Total',
+            about: 'environ',
+            perNight: 'Prix de chaque nuit',
+            night: date => `Nuit du ${date}`,
+            code: code => `Code promotionnel ${code} appliqué`,
+            validUntil: when => `Prix garanti jusqu’au ${when}.`,
+            expiresAt: when => `L’hôte répond avant le ${when}.`,
+            status: {
+              requested: 'Demande en attente de l’hôte',
+              confirmed: 'Confirmée',
+              declined: 'Refusée par l’hôte',
+              expired: 'Expirée sans réponse',
+              cancelled: 'Annulée',
+              lapsed: 'Annulée faute de paiement',
+            },
+            payment: 'Paiement',
+            paymentStatus: {
+              due: 'À payer',
+              pending: 'Paiement en cours',
+              requires_action: 'Action requise auprès de la banque',
+              paid: 'Payée',
+              declared: 'Payée directement à l’hôte (déclaré)',
+            },
+            verified: 'Confirmé par le prestataire de paiement',
+            notVerified: 'Non vérifié par le prestataire de paiement',
+            disputed: 'Contesté auprès de la banque : le versement à l’hôte est suspendu',
+            dueBy: when => `À régler avant le ${when}`,
+            refunded: amount => `Déjà remboursé : ${amount}`,
+            transfer: {
+              'proof-sent': 'Preuve de virement envoyée, en vérification',
+              'confirmed-by-host': 'Virement confirmé par l’hôte',
+              contested: 'Virement contesté par l’hôte',
+              unconfirmed: 'Virement non confirmé à temps',
+            },
+            cancellation: 'Annulation',
+            policy: { flexible: 'Flexible', moderate: 'Modérée', strict: 'Stricte' },
+            policyLabel: 'Conditions',
+            cancelledBy: { traveller: 'par le voyageur', host: 'par l’hôte', platform: 'par OpenStay' },
+            cancelledOn: (by, when) => `Annulée ${by} le ${when}`,
+            refundable: amount => `Remboursable : ${amount}`,
+            refundNow: (amount, by) =>
+              by === 'host'
+                ? `Si vous annulez maintenant, le voyageur serait remboursé de ${amount}.`
+                : `Si vous annulez maintenant, vous seriez remboursé de ${amount}.`,
+            rules: 'Règlement intérieur',
+            pets: allowed => (allowed ? 'Animaux acceptés' : 'Animaux non acceptés'),
+            smoking: allowed => (allowed ? 'Fumeurs acceptés' : 'Non fumeur'),
+            events: allowed => (allowed ? 'Fêtes autorisées' : 'Pas de fêtes'),
+            approval: 'Réserver, payer ou annuler se confirme toujours sur la page d’approbation d’OpenStay.',
+            book: 'Réserver ce séjour',
+            pay: 'Payer la réservation',
+            cancel: 'Annuler la réservation',
+            seeListing: 'Voir l’annonce',
+            ask: {
+              book: id => `Je veux réserver ce séjour (devis ${id}).`,
+              pay: id => `Je veux payer la réservation ${id}.`,
+              cancel: id => `Je veux annuler la réservation ${id}.`,
+              listing: id => `Montre-moi l’aperçu de l’annonce ${id}.`,
+            },
+            asked: 'Demande envoyée dans la conversation.',
+            notAsked: 'L’hôte de la conversation n’a pas transmis la demande.',
+          },
+          en: {
+            loading: 'Loading…',
+            refreshing: 'Refreshing…',
+            refresh: 'Refresh',
+            refreshed: 'Summary refreshed.',
+            fullscreen: 'Full screen',
+            exitFullscreen: 'Exit full screen',
+            refused: 'OpenStay refused this read',
+            failed: 'The read did not complete.',
+            cancelled: 'The read was cancelled.',
+            colon: ': ',
+            quote: 'Quote',
+            booking: 'Booking',
+            stay: 'Stay',
+            checkIn: 'Check-in',
+            checkOut: 'Check-out',
+            nights: n => `${n} night${n > 1 ? 's' : ''}`,
+            guests: (n, children) =>
+              `${n} guest${n > 1 ? 's' : ''}${children ? `, ${children} of them child${children > 1 ? 'ren' : ''}` : ''}`,
+            from: time => `from ${time}`,
+            before: time => `before ${time}`,
+            price: 'Price',
+            line: 'Line',
+            amount: 'Amount',
+            labels: {
+              Nights: 'Nights',
+              'Extra guests': 'Extra guests',
+              'Weekly discount': 'Weekly discount',
+              'Monthly discount': 'Monthly discount',
+              'Last-minute discount': 'Last-minute discount',
+              'Promotion code': 'Promotion code',
+              'Cleaning fee': 'Cleaning fee',
+              'Tourist tax': 'Tourist tax',
+              'Platform share': 'OpenStay’s share',
+              cardFee: 'Card fee',
+            },
+            forExternal: 'for a third party',
+            total: 'Total',
+            about: 'about',
+            perNight: 'Price of each night',
+            night: date => `Night of ${date}`,
+            code: code => `Promotion code ${code} applied`,
+            validUntil: when => `Price held until ${when}.`,
+            expiresAt: when => `The host answers before ${when}.`,
+            status: {
+              requested: 'Request waiting for the host',
+              confirmed: 'Confirmed',
+              declined: 'Declined by the host',
+              expired: 'Expired unanswered',
+              cancelled: 'Cancelled',
+              lapsed: 'Cancelled, not paid in time',
+            },
+            payment: 'Payment',
+            paymentStatus: {
+              due: 'Due',
+              pending: 'Payment under way',
+              requires_action: 'Action needed at the bank',
+              paid: 'Paid',
+              declared: 'Paid directly to the host (declared)',
+            },
+            verified: 'Confirmed by the payment provider',
+            notVerified: 'Not verified by the payment provider',
+            disputed: 'Disputed at the bank: the host’s payout is on hold',
+            dueBy: when => `Due by ${when}`,
+            refunded: amount => `Refunded so far: ${amount}`,
+            transfer: {
+              'proof-sent': 'Proof of transfer sent, being checked',
+              'confirmed-by-host': 'Transfer confirmed by the host',
+              contested: 'Transfer contested by the host',
+              unconfirmed: 'Transfer not confirmed in time',
+            },
+            cancellation: 'Cancellation',
+            policy: { flexible: 'Flexible', moderate: 'Moderate', strict: 'Strict' },
+            policyLabel: 'Terms',
+            cancelledBy: { traveller: 'by the traveller', host: 'by the host', platform: 'by OpenStay' },
+            cancelledOn: (by, when) => `Cancelled ${by} on ${when}`,
+            refundable: amount => `Refundable: ${amount}`,
+            refundNow: (amount, by) =>
+              by === 'host'
+                ? `If you cancel now, the traveller would be refunded ${amount}.`
+                : `If you cancel now, you would be refunded ${amount}.`,
+            rules: 'House rules',
+            pets: allowed => (allowed ? 'Pets allowed' : 'No pets'),
+            smoking: allowed => (allowed ? 'Smoking allowed' : 'No smoking'),
+            events: allowed => (allowed ? 'Events allowed' : 'No events'),
+            approval: 'Booking, paying or cancelling is always confirmed on OpenStay’s approval page.',
+            book: 'Book this stay',
+            pay: 'Pay the booking',
+            cancel: 'Cancel the booking',
+            seeListing: 'See the listing',
+            ask: {
+              book: id => `I want to book this stay (quote ${id}).`,
+              pay: id => `I want to pay the booking ${id}.`,
+              cancel: id => `I want to cancel the booking ${id}.`,
+              listing: id => `Show me the preview of the listing ${id}.`,
+            },
+            asked: 'Request sent in the conversation.',
+            notAsked: 'The conversation’s host did not pass the request on.',
+          },
+        };
+
+        /** A booking has a status; a quote has none. */
+        const isBooking = summary => typeof summary.status === 'string';
+
+        function render(summary, kit, { refreshed }) {
+          const { el, fill, money, toolbar, status, message, t } = kit;
+          const lang = document.documentElement.lang || 'fr';
+          const day = date => {
+            const parsed = new Date(`${date}T00:00:00Z`);
+            return Number.isNaN(parsed.getTime())
+              ? date
+              : new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'UTC' }).format(parsed);
+          };
+          const instant = when => {
+            const parsed = new Date(when);
+            return Number.isNaN(parsed.getTime())
+              ? when
+              : new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
+          };
+          const amount = minor => money(minor, summary.currency);
+          const booking = isBooking(summary);
+          const nights = Array.isArray(summary.nightlyPrices) ? summary.nightlyPrices : [];
+          const lines = Array.isArray(summary.lines) ? summary.lines : [];
+          const ask = async text => status((await message(text)) ? t.asked : t.notAsked);
+          const rules = summary.houseRules;
+          const payment = booking ? summary.payment : null;
+
+          const badges = booking
+            ? [
+                el('span', {
+                  class: 'badge',
+                  'data-status': summary.status === 'confirmed' ? 'published' : summary.status === 'requested' ? 'draft' : summary.status,
+                  text: t.status[summary.status] || summary.status,
+                }),
+                payment
+                  ? el('span', {
+                      class: 'badge',
+                      'data-status': payment.disputed ? 'disputed' : payment.status === 'paid' ? 'published' : 'draft',
+                      'data-payment': payment.status,
+                      text: t.paymentStatus[payment.status] || payment.status,
+                    })
+                  : null,
+              ]
+            : [];
+
+          const actions = booking
+            ? [
+                summary.status === 'confirmed' && payment && payment.status === 'due' && summary.cancellationNow?.by === 'traveller'
+                  ? el('button', { type: 'button', 'data-action': 'pay', onclick: () => ask(t.ask.pay(summary.id)), text: t.pay })
+                  : null,
+                summary.status === 'requested' || summary.status === 'confirmed'
+                  ? el('button', { type: 'button', 'data-action': 'cancel', onclick: () => ask(t.ask.cancel(summary.id)), text: t.cancel })
+                  : null,
+              ]
+            : [el('button', { type: 'button', 'data-action': 'book', onclick: () => ask(t.ask.book(summary.id)), text: t.book })];
+
+          fill(
+            document.getElementById('app'),
+            el('h1', { text: booking ? t.booking : t.quote }),
+            badges.length ? el('div', { class: 'row' }, badges) : null,
+            el(
+              'dl',
+              { class: 'stay', 'aria-label': t.stay },
+              el('div', {}, el('dt', { text: t.checkIn }), el('dd', { text: day(summary.checkIn) }),
+                rules ? el('dd', { class: 'muted', text: t.from(rules.checkInFrom) }) : null),
+              el('div', {}, el('dt', { text: t.checkOut }), el('dd', { text: day(summary.checkOut) }),
+                rules ? el('dd', { class: 'muted', text: t.before(rules.checkOutBefore) }) : null),
+              el('div', {}, el('dt', { text: t.stay }),
+                el('dd', { text: t.nights(summary.nights ?? nights.length) }),
+                el('dd', { class: 'muted', text: t.guests(summary.guests, summary.children) })),
+            ),
+            el('h2', { text: t.price }),
+            el(
+              'table',
+              {},
+              el('thead', {}, el('tr', {}, el('th', { scope: 'col', text: t.line }), el('th', { scope: 'col', class: 'amount', text: t.amount }))),
+              el(
+                'tbody',
+                {},
+                lines.map(line =>
+                  el(
+                    'tr',
+                    { 'data-for': line.for },
+                    el('td', {}, Object.hasOwn(t.labels, line.label) ? t.labels[line.label] : line.label,
+                      line.for === 'external' ? el('span', { class: 'tag', text: t.forExternal }) : null,),
+                    el('td', { class: 'amount', text: amount(line.amount) }),
+                  ),
+                ),
+              ),
+              el(
+                'tfoot',
+                {},
+                el('tr', {}, el('th', { scope: 'row', text: t.total }), el('td', { class: 'amount', id: 'total', text: amount(summary.total) })),
+                summary.indicative && summary.indicative.currency !== summary.currency
+                  ? el('tr', {}, el('td', {}), el('td', { class: 'amount muted', text: `${t.about} ${money(summary.indicative.total, summary.indicative.currency)}` }))
+                  : null,
+              ),
+            ),
+            summary.code ? el('p', { class: 'muted', text: t.code(summary.code) }) : null,
+            nights.length
+              ? el(
+                  'details',
+                  {},
+                  el('summary', { text: t.perNight }),
+                  el('table', {}, el('tbody', {}, nights.map(night =>
+                    el('tr', {}, el('td', { text: t.night(day(night.date)) }), el('td', { class: 'amount', text: amount(night.price) }))))),
+                )
+              : null,
+            !booking && summary.validUntil ? el('p', { class: 'notice', role: 'note', text: t.validUntil(instant(summary.validUntil)) }) : null,
+            booking && summary.status === 'requested' && summary.expiresAt
+              ? el('p', { class: 'notice', role: 'note', text: t.expiresAt(instant(summary.expiresAt)) })
+              : null,
+            payment ? el('h2', { text: t.payment }) : null,
+            payment
+              ? el(
+                  'ul',
+                  { class: 'facts-list' },
+                  el('li', { text: `${t.paymentStatus[payment.status] || payment.status}${t.colon}${amount(payment.amount)}` }),
+                  payment.status === 'paid' || payment.status === 'declared'
+                    ? el('li', { class: 'muted', text: payment.verified ? t.verified : t.notVerified })
+                    : null,
+                  payment.dueBy && payment.status !== 'paid' && payment.status !== 'declared'
+                    ? el('li', { text: t.dueBy(instant(payment.dueBy)) })
+                    : null,
+                  payment.disputed ? el('li', { class: 'notice warn', text: t.disputed }) : null,
+                  payment.transfer ? el('li', { text: t.transfer[payment.transfer.status] || payment.transfer.status }) : null,
+                  payment.refunded ? el('li', { text: t.refunded(amount(payment.refunded)) }) : null,
+                )
+              : null,
+            el('h2', { text: t.cancellation }),
+            el(
+              'dl',
+              { class: 'facts' },
+              el('dt', { text: t.policyLabel }),
+              el('dd', { text: t.policy[summary.cancellationPolicy] || summary.cancellationPolicy }),
+            ),
+            booking && summary.cancellation
+              ? el('p', {}, t.cancelledOn(t.cancelledBy[summary.cancellation.by] || summary.cancellation.by, instant(summary.cancellation.at)),
+                  '. ', t.refundable(amount(summary.cancellation.refundable)))
+              : null,
+            booking && summary.cancellationNow && (summary.status === 'requested' || summary.status === 'confirmed')
+              ? el('p', { id: 'refund-now', text: t.refundNow(amount(summary.cancellationNow.refundable), summary.cancellationNow.by) })
+              : null,
+            rules
+              ? el('details', {}, el('summary', { text: t.rules }),
+                  el('ul', {}, el('li', { text: t.pets(rules.pets) }), el('li', { text: t.smoking(rules.smoking) }), el('li', { text: t.events(rules.events) })))
+              : null,
+            el(
+              'div',
+              { class: 'actions' },
+              actions,
+              el('button', { type: 'button', 'data-action': 'listing', onclick: () => ask(t.ask.listing(summary.listingId)), text: t.seeListing }),
+            ),
+            actions.some(Boolean) ? el('p', { class: 'muted', text: t.approval }) : null,
+            toolbar(),
+          );
+          if (refreshed) status(t.refreshed);
+        }
+
+        openstayView({
+          appName: 'openstay-booking-summary',
+          // One view, two tools: a refresh asks the one that answered.
+          tool: (summary, input) => ((summary ? isBooking(summary) : Boolean(input.bookingId)) ? 'show_booking' : 'show_quote'),
+          texts: TEXTS,
+          argsOf: (summary, input) => {
+            if (summary) return isBooking(summary) ? { bookingId: summary.id } : { quoteId: summary.id, ...(input.display && { display: input.display }) };
+            if (input.bookingId) return { bookingId: input.bookingId };
+            if (input.quoteId) return { quoteId: input.quoteId, ...(input.display && { display: input.display }) };
+            return null;
+          },
+          isAnswer: summary => summary && typeof summary.id === 'string' && Array.isArray(summary.lines),
+          render,
+        });
+      })();
+    </script>
+  </body>
+</html>
