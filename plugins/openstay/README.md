@@ -12,6 +12,8 @@ mcp.json         the one MCP server: Streamable HTTP, mixed access (public tools
                  client identified by its metadata document (CIMD), and the scopes asked at the link (ADR 113)
 skills/          one SKILL.md per workflow: get-started (onboarding), find-a-stay, book-a-stay, host-bookings, host-money
 assets/          the icon and the logo (square SVG)
+mcp_config.json  the same server for Antigravity (Google's agent, which replaced Gemini CLI): Streamable HTTP at `serverUrl`,
+                 the client identified by Antigravity's metadata document (CIMD) or registered dynamically, no scope listed
 tools.json       the published contract: the server's instructions and every tool as the directory's scan reads it
                  (schemas, annotations, _meta), written by `yarn plugin:catalogue --write`, never by hand
 ```
@@ -68,3 +70,22 @@ or does not identify the publisher:
 After publication the directory re-reads the server daily: a tool's description that changes is held until it passes
 again, a tool removed goes at once, a tool added is reviewed on its own. A change to the listing or the skills is a new
 zip and a new version.
+
+## Antigravity
+
+The same folder is an Antigravity plugin: Antigravity reads `plugin.json` (the fields it knows: `name`, `description`,
+`version`, `author`, `homepage`, `repository`, `license`, `keywords`, `extensions`), the `skills/` as they are, and
+`mcp_config.json` for the server. Its sign-in needs nothing more: Auth0 advertises `client_id_metadata_document_supported`
+and a `registration_endpoint`, and Antigravity uses one or the other.
+
+Installing from a GitHub address takes a repository's root, so for a test the folder is installed by its path, from a
+clone of this repository:
+
+```bash
+agy plugin validate --strict plugins/openstay
+agy plugin install ./plugins/openstay
+```
+
+then `/mcp` in the CLI, the server marked `[Auth Needed]`, **Authenticate**, and the review cases of `plugin.json` as
+prompts. A public install goes through Antigravity's partner marketplace, or a repository of its own whose root is this
+folder.

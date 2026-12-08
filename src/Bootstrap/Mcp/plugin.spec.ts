@@ -100,6 +100,34 @@ describe('the plugin package', () => {
     expect([...(auth.defaultScopes as string[])].sort()).toEqual([...reads].sort());
   });
 
+  it('is an Antigravity plugin too: the same server in mcp_config.json, over Streamable HTTP, with no credential', () => {
+    const openai = (json('mcp.json').mcpServers as Record<string, { url: string }>).openstay;
+    const servers = json('mcp_config.json').mcpServers as Record<string, Record<string, unknown>>;
+    expect(Object.keys(servers)).toEqual(['openstay']);
+    // Antigravity reads `serverUrl` (Streamable HTTP); `httpUrl` and `sseUrl` are Gemini CLI's and are refused.
+    expect(servers.openstay).toEqual({ serverUrl: openai.url });
+    // The fields of Antigravity's manifest schema (additionalProperties: false) are the only ones plugin.json carries.
+    const known = [
+      '$schema',
+      'name',
+      'displayName',
+      'description',
+      'version',
+      'disabled',
+      'logo',
+      'suggestedPrompts',
+      'skills',
+      'author',
+      'homepage',
+      'repository',
+      'license',
+      'keywords',
+      'extensions',
+    ];
+    for (const field of Object.keys(manifest)) expect(known).toContain(field);
+    expect(manifest.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+  });
+
   it('has skills with a name and a description, naming tools of the catalogue only, provider-neutral, with no secret', () => {
     for (const skill of skills) {
       const text = read(join('skills', skill, 'SKILL.md'));
@@ -111,7 +139,7 @@ describe('the plugin package', () => {
       for (const [, name] of text.matchAll(/`([a-z]+(?:_[a-z0-9]+)+)`/g)) {
         expect(tools).toContain(name);
       }
-      expect(text).not.toMatch(/Claude|ChatGPT|Codex|OpenAI/);
+      expect(text).not.toMatch(/Claude|ChatGPT|Codex|OpenAI|Gemini|Antigravity/);
       expect(text).not.toMatch(/sk-[A-Za-z0-9]{10,}|Bearer [A-Za-z0-9._-]{20,}|password: ?\S/i);
       // An engaging tool is named with the approval that runs it.
       for (const exposure of exposures) {
