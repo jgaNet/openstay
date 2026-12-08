@@ -1,0 +1,152 @@
+import webpush from 'web-push';
+
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+
+import { INoticePush } from '@Contexts/Notifications/Application/Ports/INoticePush';
+import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
+import { PushKeyView } from '@Contexts/Notifications/Domain/PushSubscription/ReadModels';
+import { IPushKeyQueries } from '@Contexts/Notifications/Domain/PushSubscription/Ports/IPushKeyQueries';
+import { recipientOf } from '@Contexts/Notifications/Infrastructure/NoticeEmails';
+
+/** The VAPID key pair the pushes are signed with, and who sends them (a `mailto:` or an https address), from the configuration. */
+export interface VapidKeys {
+  publicKey: string;
+  privateKey: string;
+  subject: string;
+}
+
+/** What a device shows: a title, a line, the page a tap opens, and a tag under which a repeat replaces the first (ADR 129). */
+export interface PushMessage {
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+}
+
+/** Sends one encrypted push to one device; answers the push service's status. A test gives its own. */
+export type PushSender = (
+  device: { endpoint: string; keys: { p256dh: string; auth: string } },
+  payload: string,
+) => Promise<number>;
+
+/** The kinds pushed: those a person acts on at once. The others stay email only. */
+const PUSHED = new Set(['message', 'booking-requested', 'booking-confirmed', 'booking-cancelled']);
+
+/** A day: a push the device has not fetched by then is dropped by the push service; the email still says it. */
+const TTL_SECONDS = 86_400;
+
+/**
+ * Words a notice as a push, in the language it was owed in, with the page of the site where the person acts on it, as its email does
+ * (`NoticeEmails`). It says what happened and never more than the notice: a message's text is not on the lock screen. Null for a kind
+ * that is not pushed.
+ */
+export function pushMessageOf(notice: NoticeToSend, site: string): PushMessage | null {
+  if (!PUSHED.has(notice.kind)) return null;
+  const fr = notice.lang.toLowerCase().startsWith('fr');
+  const root = site.replace(/\/+$/, '');
+  const page = (path: string) => `${root}${fr ? '' : '/en'}/${path}`;
+  const tag = notice.id;
+
+  switch (notice.kind) {
+    case 'message':
+      return {
+        title: fr ? 'Nouveau message' : 'New message',
+        body: fr ? 'Vous avez reçu un nouveau message sur OpenStay.' : 'You have a new message on OpenStay.',
+        url: page(`messages/#${encodeURIComponent(notice.conversationId)}`),
+        tag: `conversation-${notice.conversationId}`,
+      };
+    case 'booking-requested':
+      return {
+        title: fr ? 'Demande de réservation' : 'Booking request',
+        body: fr
+          ? 'Un voyageur demande à réserver votre logement. Répondez avant que la demande expire.'
+          : 'A traveller asks to book your place. Answer before the request expires.',
+        url: page(`request/#${encodeURIComponent(notice.bookingId)}`),
+        tag,
+      };
+    case 'booking-confirmed':
+      return {
+        title: fr ? 'Réservation confirmée' : 'Booking confirmed',
+        body: fr ? "Un séjour vient d'être réservé dans votre logement." : 'A stay was just booked at your place.',
+        url: page('host/'),
+        tag,
+      };
+    case 'booking-cancelled':
+      return {
+        title: fr ? 'Réservation annulée' : 'Booking cancelled',
+        body: fr
+          ? 'Votre séjour a été annulé par OpenStay. Ce qui vous est dû vous sera remboursé.'
+          : 'Your stay was cancelled by OpenStay. What you are owed will be refunded.',
+        url: page(`bookings/#${encodeURIComponent(notice.bookingId)}`),
+        tag,
+      };
+    default:
+      return null;
+  }
+}
+
+type DeviceRow = { id: string; endpoint: string; p256dh: string; auth: string };
+
+/**
+ * The push channel over the Web Push protocol (RFC 8030, VAPID, RFC 8291 encryption), with the `web-push` library (ADR 129). It reads
+ * the devices that stand for the recipient from the subscriptions' own table, and pushes to each; a device whose push service answers
+ * 404 or 410 no longer exists, and its subscription is answered as expired. Any other failure is let go: the email carries the notice.
+ */
+export class WebPushNoticePush implements INoticePush, IPushKeyQueries {
+  readonly #send: PushSender;
+
+  constructor(
+    private readonly database: PostgresDatabase,
+    private readonly keys: VapidKeys,
+    private readonly site: string,
+    send?: PushSender,
+  ) {
+    this.#send =
+      send ??
+      (async (device, payload) => {
+        try {
+          const answer = await webpush.sendNotification(device, payload, {
+            TTL: TTL_SECONDS,
+            vapidDetails: { subject: keys.subject, publicKey: keys.publicKey, privateKey: keys.privateKey },
+            urgency: 'high',
+          });
+          return answer.statusCode;
+        } catch (error) {
+          const status = (error as { statusCode?: unknown }).statusCode;
+          return typeof status === 'number' ? status : 0;
+        }
+      });
+  }
+
+  async pushKey(): Promise<PushKeyView> {
+    return { publicKey: this.keys.publicKey };
+  }
+
+  async push(notice: NoticeToSend): Promise<{ expired: string[] }> {
+    const message = pushMessageOf(notice, this.site);
+    if (!message) return { expired: [] };
+
+    const devices = await this.database.all<DeviceRow>(
+      'SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE account_id = ? AND ended_at IS NULL',
+      recipientOf(notice).accountId,
+    );
+    const payload = JSON.stringify(message);
+    const answers = await Promise.all(
+      devices.map(async device => ({
+        id: device.id,
+        status: await this.#send(
+          { endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
+          payload,
+        ),
+      })),
+    );
+    return { expired: answers.filter(a => a.status === 404 || a.status === 410).map(a => a.id) };
+  }
+}
+
+/** Without VAPID keys OpenStay pushes nothing, and says so to the page that asks for the key. */
+export class NoPushKey implements IPushKeyQueries {
+  async pushKey(): Promise<PushKeyView> {
+    return { publicKey: null };
+  }
+}

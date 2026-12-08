@@ -181,6 +181,7 @@
     box.innerHTML = `<h3>${T.trust.title}</h3>
       <ul class="trust-list">${items.map(i => `<li class="${i.ok ? 'ok' : 'no'}">${i.text}</li>`).join('')}</ul>
       <p class="alert notice trust-rule">${T.trust.never}</p>
+      ${S.demo ? '' : `<div class="contact-host"><p class="muted small">${esc(T.contactHint)}</p><a class="pill-btn" id="contact-host" href="../messages/?listing=${encodeURIComponent(l.id || id)}${S.keep ? '&' + S.keep.slice(1) : ''}">${esc(T.contact)}</a></div>`}
       <details class="report"><summary>${T.trust.report}</summary>
         <form id="report" class="report-form">
           <div class="field"><label for="report-reason">${T.trust.reason}</label>

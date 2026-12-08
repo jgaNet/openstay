@@ -125,6 +125,7 @@
         <div><h2>${esc(name)}</h2><p class="muted">${day(b.checkIn)} → ${day(b.checkOut)} · ${plural(nights(b.checkIn, b.checkOut), T.nights)} · ${plural(b.guests, T.guests)}${b.children ? ` (${b.children} ${T.children})` : ''}</p></div>
         <div>${statusPill(b.status)}${p && b.status === 'confirmed' ? ' ' + statusPill(p.status, 'pay-' + p.status) : ''}</div>
       </div>
+      <div class="actions"><a class="pill-btn" href="../messages/?listing=${encodeURIComponent(b.listingId)}&booking=${encodeURIComponent(b.id)}${S.keep ? '&' + S.keep.slice(1) : ''}">${esc(T.writeHost)}</a></div>
       <section class="auth-card"><h3>${T.total}</h3><table class="ledger-table tabular"><tbody>${lines}<tr class="total"><td>${T.totalLine}</td><td>${money(b.total, b.currency)}</td></tr></tbody></table>
         <p class="muted small">${T.policy}: ${esc(b.cancellationPolicy)}</p></section>
       <section class="auth-card" id="pay-card"><h3>${T.paymentTitle}</h3>${payBlock}</section>
