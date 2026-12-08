@@ -314,16 +314,18 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             ],
           };
 
-    case 'message':
+    case 'message': {
+      const conversation = page(`messages/#${encodeURIComponent(notice.conversationId)}`);
       return lang === 'fr'
         ? {
             subject: 'Nouveau message sur OpenStay',
-            blocks: [paragraph(`Vous avez reçu un nouveau message.`), action('Le lire', page('bookings/'))],
+            blocks: [paragraph(`Vous avez reçu un nouveau message.`), action('Le lire', conversation)],
           }
         : {
             subject: 'New message on OpenStay',
-            blocks: [paragraph(`You have a new message.`), action('Read it', page('bookings/'))],
+            blocks: [paragraph(`You have a new message.`), action('Read it', conversation)],
           };
+    }
 
     case 'setting-proposal-decided': {
       const listing = page(`host/#${encodeURIComponent(notice.listingId)}`);

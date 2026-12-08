@@ -12,7 +12,7 @@ import { photoUploadPage } from '@Contexts/Listings/Application/ListingPages';
 import { OpenPhotoUploadLinkCommandEvent } from './OpenPhotoUploadLinkCommandEvent';
 
 /**
- * The host, or a manager of its organisation, opens an upload link for the listing (ADR 129): whoever holds it adds photos from
+ * The host, or a manager of its organisation, opens an upload link for the listing (ADR 130): whoever holds it adds photos from
  * their device without signing in, for thirty minutes. A link already open is closed by it. The answer is the page the link opens
  * and when it expires: the assistant hands it to the host.
  */

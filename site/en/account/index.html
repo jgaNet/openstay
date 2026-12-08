@@ -12,6 +12,9 @@
     <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/account/" />
     <meta name="theme-color" content="#0f766e" />
     <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="../../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../../brand/openstay-icon-256.png" />
+    <meta name="apple-mobile-web-app-title" content="OpenStay" />
     <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
     <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
@@ -27,6 +30,7 @@
         </a>
         <nav class="nav" aria-label="Main">
           <a href="../">Home</a>
+          <a href="../messages/" data-keep data-unread>Messages</a>
           <a href="../../account/" lang="fr" hreflang="fr">Français</a>
         </nav>
         <button class="linkbtn" id="signout" type="button">Sign out</button>
@@ -98,6 +102,13 @@
           <div id="agents"></div>
         </section>
 
+        <section class="auth-card" aria-labelledby="notices-title">
+          <h2 id="notices-title">Notifications</h2>
+          <p class="lede">What OpenStay sends you by email, and as a notification on the devices where you turn it on. The same settings hold for both.</p>
+          <div id="notices-alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+          <div id="notices"></div>
+        </section>
+
         <section class="auth-card" aria-labelledby="data-title">
           <h2 id="data-title">Your data</h2>
           <p class="lede">Everything OpenStay keeps about you, in a JSON file: account, bookings, payments, messages, reviews. See the <a href="../privacy/">privacy policy</a>.</p>
@@ -119,5 +130,9 @@
     </script>
     <script src="../../api.js"></script>
     <script src="../../account.js"></script>
+    <script>
+      window.OPENSTAY_NOTICES_UI = {"working": "One moment…", "network": "OpenStay cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; reload the page in a moment.", "legend": "The notices you receive", "kinds": {"message": "A new message", "booking-requested": "A booking request on your place", "booking-confirmed": "A booking confirmed on your place", "booking-cancelled": "A stay cancelled by OpenStay", "email-verification": "The codes to verify your email"}, "alwaysOn": ["booking-cancelled", "email-verification"], "always": "(always sent)", "save": "Save", "saved": "Your settings are saved.", "deviceTitle": "On this device", "checking": "Checking…", "on": "Notifications are on for this device: a new message, a request, a booking confirmed or cancelled shows here, as well as by email.", "off": "Also get a notification on this device for a new message, a request, a booking confirmed or cancelled, following the settings above.", "turnOn": "Turn on notifications", "turnOff": "Turn off on this device", "turnedOn": "Notifications are on for this device.", "turnedOff": "Notifications are off for this device.", "denied": "OpenStay's notifications are blocked in this browser: allow them in the site's settings, then reload the page.", "unsupported": "This browser does not receive notifications: your notices come by email.", "notOffered": "Notifications on devices are not open yet: your notices come by email.", "iosHomeScreen": "On iPhone and iPad, first add OpenStay to your home screen (Share button, then “Add to Home Screen”), open it from there, then come back here to turn on notifications (iOS 16.4 or later).", "iosNote": "On iPhone and iPad, this works from OpenStay added to the home screen.", "errors": {"InvalidPushSubscription": "The browser gave no valid subscription; try again.", "NotYourPushSubscription": "This device was turned on by another account.", "UnknownNoticeKind": "Unknown kind of notice.", "NoticeKindAlwaysOn": "This notice is always sent.", "unknown": "Refused: {name}."}};
+    </script>
+    <script src="../../notices.js"></script>
   </body>
 </html>

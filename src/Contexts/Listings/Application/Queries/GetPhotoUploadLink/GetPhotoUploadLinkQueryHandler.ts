@@ -6,7 +6,7 @@ import { PhotoUploadLinkExpired, PhotoUploadLinkNotFound } from '@Contexts/Listi
 import { MAX_LISTING_PHOTOS } from '@Contexts/Listings/Domain/Listing/ListingPhoto';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
 
-/** What the upload page shows before the host picks their photos (ADR 129): which listing, how many more, until when. */
+/** What the upload page shows before the host picks their photos (ADR 130): which listing, how many more, until when. */
 export interface PhotoUploadLinkView {
   title: string;
   status: 'open' | 'closed' | 'expired';
@@ -16,7 +16,7 @@ export interface PhotoUploadLinkView {
 }
 
 /**
- * The upload link as its page reads it, for whoever holds it (ADR 129): the listing's title, the photos it has and may still take,
+ * The upload link as its page reads it, for whoever holds it (ADR 130): the listing's title, the photos it has and may still take,
  * and whether the link is open, closed (or replaced) or expired. A link no listing ever opened is `PhotoUploadLinkNotFound`.
  */
 export class GetPhotoUploadLinkQueryHandler extends QueryHandler<

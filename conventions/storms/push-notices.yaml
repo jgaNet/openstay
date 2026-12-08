@@ -1,0 +1,51 @@
+# The site becomes an installable web app that receives push notifications, as the owner decided on 8 December 2026 (ADR 129):
+# the four notices a person acts on at once, on the devices they turn on, under the same preferences as the email.
+schemaVersion: 1
+feature: push-notices
+intent: >-
+  A signed-in account turns on push notifications on a device (the site, installed or in the browser): from then on a new message,
+  a booking request, a booking confirmed and a stay cancelled are pushed to that device as well as emailed, a tap opening the page
+  where the person acts. A kind the account turned off is owed nothing, by email or by push. The account turns a device off, and a
+  device the push service says is gone is ended without it.
+done: true
+hotSpots:
+- question: Which notices are pushed?
+  decision: >-
+    The four a person acts on at once (the owner, 8 December 2026): a new message, a booking requested, a booking confirmed, a
+    stay cancelled. The others stay email only.
+- question: Settings of their own?
+  decision: >-
+    No: the same preferences as the email (the owner, 8 December 2026). A notice is pushed only once it is owed and its email
+    accepted, so a kind turned off is neither emailed nor pushed; push is turned on per device.
+- question: A device that changes hands?
+  decision: >-
+    A device is its endpoint, and one subscription stands for it at a time: another account subscribing it ends the first one
+    (PushSubscriptionEnded, replaced).
+- question: What does the lock screen show?
+  decision: >-
+    What happened and nothing more, as the email does: never a message's text, an address or an amount.
+contexts:
+- id: Notifications
+  commands:
+  - name: SubscribeToPush
+    actor: a signed-in account
+    route: POST /accounts/me/push-subscriptions
+    aggregate: PushSubscription
+    events:
+    - PushSubscribed
+    - PushSubscriptionEnded
+  - name: UnsubscribeFromPush
+    actor: a signed-in account
+    route: DELETE /accounts/me/push-subscriptions/{id}
+    aggregate: PushSubscription
+    events:
+    - PushSubscriptionEnded
+  queries:
+  - name: GetPushKey
+    actor: anyone
+    route: GET /push-subscriptions/key
+  events:
+  - PushSubscribed
+  - PushSubscriptionEnded
+  policies: []
+links: []

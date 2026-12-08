@@ -715,7 +715,7 @@ export class InvalidRoomCount extends Exception {
   }
 }
 
-/** An upload link's secret is a run of at least 32 letters and digits, drawn at random (ADR 129). */
+/** An upload link's secret is a run of at least 32 letters and digits, drawn at random (ADR 130). */
 export class InvalidPhotoUploadLink extends Exception {
   constructor() {
     super({
@@ -726,7 +726,7 @@ export class InvalidPhotoUploadLink extends Exception {
   }
 }
 
-/** No listing ever opened this upload link (ADR 129). */
+/** No listing ever opened this upload link (ADR 130). */
 export class PhotoUploadLinkNotFound extends Exception {
   constructor() {
     super({
@@ -737,7 +737,7 @@ export class PhotoUploadLinkNotFound extends Exception {
   }
 }
 
-/** The upload link was closed by the host, or replaced by a newer one (ADR 129): the host's assistant opens another. */
+/** The upload link was closed by the host, or replaced by a newer one (ADR 130): the host's assistant opens another. */
 export class PhotoUploadLinkClosed extends Exception {
   constructor() {
     super({
@@ -748,7 +748,7 @@ export class PhotoUploadLinkClosed extends Exception {
   }
 }
 
-/** The upload link is valid thirty minutes from when it was opened (ADR 129): the host's assistant opens another. */
+/** The upload link is valid thirty minutes from when it was opened (ADR 130): the host's assistant opens another. */
 export class PhotoUploadLinkExpired extends Exception {
   constructor(expiresAt: string) {
     super({

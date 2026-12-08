@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My OpenStay messages</title>
+    <meta name="description" content="Your conversations with OpenStay hosts and travellers." />
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href="https://openstay.exostic.com/en/messages/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/messages/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/messages/" />
+    <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/messages/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="../../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../../brand/openstay-icon-256.png" />
+    <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../../home.css" />
+    <link rel="stylesheet" href="../../account.css" />
+  </head>
+  <body data-page="messages">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OpenStay, home">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="../">Home</a>
+          <a href="../bookings/" data-keep>My bookings</a>
+          <a href="../account/" data-keep>My account</a>
+          <a href="../../messages/" lang="fr" hreflang="fr">Français</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button">Sign out</button>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="messages-col">
+        <header>
+          <h1>My messages</h1>
+          <p class="lede muted">Your conversations with hosts and travellers. Contact details stay hidden until the stay is paid.</p>
+        </header>
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <div class="messages" id="messages">
+          <section id="list" aria-label="Conversations"><div id="list-body"></div></section>
+          <section id="thread"></section>
+        </div>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "en-GB", "prelaunch": "OpenStay is in pre-launch: messages will open with the first listings.", "working": "One moment…", "loading": "Loading…", "network": "OpenStay cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; refresh in a moment.", "none": "You have no conversation yet.", "noneHint": "Write to a host from their listing's page, or from a booking.", "findOne": "Find a place", "aListing": "A place", "host": "the host", "traveller": "the traveller", "you": "You", "with": "Conversation with {who}", "seeBooking": "See the booking", "pick": "Choose a conversation to read it.", "notFound": "This conversation does not exist, or it is not yours.", "noMessages": "No message yet.", "unreadCount": "{n} unread", "masked": "Contact details were hidden: they will show once the stay is paid.", "report": "Report", "reportWhy": "Why are you reporting this message?", "reportSend": "Send the report", "cancel": "Cancel", "reported": "Message reported. OpenStay's team will look at it.", "firstMessage": "Your first message to this place's host.", "write": "Write a message", "attach": "Attach", "send": "Send", "hint": "Up to 2,000 characters. PDF, JPEG or PNG files, 5 MB at most. Ctrl + Enter to send.", "attached": "Attached: {files}", "fileGone": "This file is no longer available.", "back": "← All my conversations", "units": ["B", "KB", "MB"], "errors": {"InvalidMessageText": "A message is 1 to 2,000 characters long.", "CannotWriteToYourOwnListing": "You cannot write to your own listing.", "ViewersDoNotWrite": "Your role on this listing lets you read conversations, not write in them.", "NotYourBooking": "This booking is not yours.", "InvalidAttachmentName": "The file's name is not valid.", "InvalidAttachmentSize": "The file is over 5 MB, or empty.", "UnsupportedAttachmentType": "An attachment is a PDF, a JPEG or a PNG.", "NotYourAttachment": "This file is not yours.", "AttachmentAlreadyAttached": "This file is already attached to a message.", "InvalidReportReason": "Say in a few words why (500 characters at most).", "CannotReportThisMessage": "You cannot report this message.", "MessageAlreadyReported": "You already reported this message.", "NotFound": "Not found.", "unknown": "Refused: {name}."}};
+    </script>
+    <script src="../../api.js"></script>
+    <script src="../../messages.js"></script>
+  </body>
+</html>

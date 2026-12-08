@@ -285,7 +285,7 @@ export const listingRoutes = function (
     controller.addPhoto.bind(controller),
   );
 
-  // An upload link (ADR 129): opened by the host and answered at once, since the assistant hands it on; closed as an action; read
+  // An upload link (ADR 130): opened by the host and answered at once, since the assistant hands it on; closed as an action; read
   // and sent through by whoever holds it, without signing in — the secret in the path is the proof.
   fastify.post(
     '/listings/:id/photo-upload-link/open',

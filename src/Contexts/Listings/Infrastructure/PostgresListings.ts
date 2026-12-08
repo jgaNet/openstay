@@ -442,7 +442,7 @@ export class PostgresListings implements IListingRepository {
   }
 
   /**
-   * The listing's upload link (ADR 129), kept beside its row; every link ever opened is kept with the listing it was opened for, so
+   * The listing's upload link (ADR 130), kept beside its row; every link ever opened is kept with the listing it was opened for, so
    * that a send through a closed or replaced one is told so rather than not found.
    */
   private async savePhotoUploadLink(listingId: string, link: ListingSnapshot['photoUploadLink']): Promise<void> {

@@ -134,7 +134,7 @@ const readListing = (application: Application, context: ExecutionContext, listin
 
 /** A command on one listing, its id in the input, answering the listing as the host reads it afterwards. */
 /**
- * add_listing_photo's input (ADR 129): the listing, and the photo either as a public https address (`url`) or as a file the host sent
+ * add_listing_photo's input (ADR 130): the listing, and the photo either as a public https address (`url`) or as a file the host sent
  * in the conversation (`file`), which ChatGPT gives as an object with a temporary download address (`openai/fileParams`).
  */
 const PHOTO_INPUT: JsonSchema = {
@@ -593,7 +593,7 @@ export const listingOperations: Operation[] = [
     output: AddListingPhotoResultSchema as unknown as JsonSchema,
     command: input =>
       AddListingPhotoFromUrlCommandEvent.set({ listingId: String(input.listingId), url: photoAddressOf(input) }),
-    // An address OpenStay may not fetch or cannot reach is answered with an upload link for the listing, opened then (ADR 129):
+    // An address OpenStay may not fetch or cannot reach is answered with an upload link for the listing, opened then (ADR 130):
     // the host adds the photo from their device, without signing in. Should the link be refused too, the site's page stays.
     async run(input, context) {
       const added = await outcomeOf(this.command!(input), context);

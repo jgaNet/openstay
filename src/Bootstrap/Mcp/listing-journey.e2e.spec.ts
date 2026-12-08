@@ -267,7 +267,7 @@ describe('a listing created through an assistant (get_listing_checklist)', () =>
     expect(now.next).toMatchObject({ step: 'photos', kind: 'upload' });
     expect(now.links.photos).toContain(listingId);
     // A photo the tool cannot fetch (a file on the host's device, a private address) is refused with an upload link opened for the
-    // listing (ADR 129): the host adds it from their device without signing in; each refusal opens a new one.
+    // listing (ADR 130): the host adds it from their device without signing in; each refusal opens a new one.
     for (const url of ['file:///Users/host/Pictures/mer.jpg', 'https://192.168.1.10/mer.jpg']) {
       const notFetched = refusal(await client.callTool({ name: 'add_listing_photo', arguments: { listingId, url } }));
       expect(notFetched).toMatchObject({

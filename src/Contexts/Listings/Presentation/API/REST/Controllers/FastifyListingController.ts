@@ -380,17 +380,17 @@ export class FastifyListingController {
     );
   }
 
-  /** Answered at once, since the assistant hands the link on (ADR 129): the page it opens and when it expires. */
+  /** Answered at once, since the assistant hands the link on (ADR 130): the page it opens and when it expires. */
   async openPhotoUploadLink(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     return reply.awaitCommand(OpenPhotoUploadLinkCommandEvent.set({ listingId: req.params.id }));
   }
 
-  /** Accepted at once: who closes it is decided when the operation runs (ADR 129). */
+  /** Accepted at once: who closes it is decided when the operation runs (ADR 130). */
   async closePhotoUploadLink(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(ClosePhotoUploadLinkCommandEvent.set({ listingId: req.params.id }));
   }
 
-  /** The upload link as its page reads it, for whoever holds it (ADR 129); a link nobody opened is a 404. */
+  /** The upload link as its page reads it, for whoever holds it (ADR 130); a link nobody opened is a 404. */
   async getPhotoUploadLink(req: FastifyRequest<{ Params: { secret: string } }>, reply: FastifyReply) {
     const result = await this.#module
       .getQuery(GetPhotoUploadLinkQueryHandler)
@@ -403,7 +403,7 @@ export class FastifyListingController {
   }
 
   /**
-   * Accepted at once, without signing in: the link is the proof (ADR 129). Whether it is still open, and the photo's name, type and
+   * Accepted at once, without signing in: the link is the proof (ADR 130). Whether it is still open, and the photo's name, type and
    * size, are decided when the operation runs; its result is the photo as it is kept.
    */
   async addPhotoByLink(

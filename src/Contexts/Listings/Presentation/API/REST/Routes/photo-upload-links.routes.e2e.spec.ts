@@ -2,7 +2,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * An upload link (ADR 129): the host opens it for a listing and is answered the page at once; whoever holds it reads the link and
+ * An upload link (ADR 130): the host opens it for a listing and is answered the page at once; whoever holds it reads the link and
  * adds photos without signing in, until it is closed, replaced or expired; nothing else is done through it.
  */
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
@@ -96,7 +96,7 @@ beforeAll(async () => {
   listingId = (await command('POST', '/listings', DESCRIPTION, host.token)).result!.id as string;
 });
 
-describe('an upload link (ADR 129)', () => {
+describe('an upload link (ADR 130)', () => {
   it('is opened by the host, answered at once, and takes photos from whoever holds it without signing in', async () => {
     const opened = await open(listingId, host.token);
     expect(opened.status).toBe(200);

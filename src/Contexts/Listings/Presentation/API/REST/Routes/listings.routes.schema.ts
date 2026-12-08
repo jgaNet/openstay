@@ -426,7 +426,7 @@ export const AddListingPhotoQuerySchema = {
   properties: { name: { type: 'string' } },
 } as const;
 
-/** What opening an upload link answers (ADR 129): the page the host opens, and when the link expires. */
+/** What opening an upload link answers (ADR 130): the page the host opens, and when the link expires. */
 export const OpenPhotoUploadLinkResultSchema = {
   type: 'object',
   required: ['url', 'expiresAt'],
@@ -444,7 +444,7 @@ export const OpenPhotoUploadLinkResSchema = {
   422: NamedRefusalSchema,
 } as const;
 
-/** An upload link as its page reads it (ADR 129). */
+/** An upload link as its page reads it (ADR 130). */
 export const GetPhotoUploadLinkResSchema = {
   200: {
     type: 'object',

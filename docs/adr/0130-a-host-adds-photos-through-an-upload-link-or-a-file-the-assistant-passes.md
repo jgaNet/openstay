@@ -1,4 +1,4 @@
-# 129. A host adds photos through an upload link, or a file the assistant passes
+# 130. A host adds photos through an upload link, or a file the assistant passes
 
 ## Context
 

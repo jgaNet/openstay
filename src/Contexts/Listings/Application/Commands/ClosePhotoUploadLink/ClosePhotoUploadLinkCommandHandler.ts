@@ -8,7 +8,7 @@ import { callerOf } from '@Contexts/Listings/Application/ListingCallers';
 
 import { ClosePhotoUploadLinkCommandEvent } from './ClosePhotoUploadLinkCommandEvent';
 
-/** The host, or a manager of its organisation, closes the listing's upload link (ADR 129): a send through it is refused from then on. */
+/** The host, or a manager of its organisation, closes the listing's upload link (ADR 130): a send through it is refused from then on. */
 export class ClosePhotoUploadLinkCommandHandler extends CommandHandler<ClosePhotoUploadLinkCommandEvent> {
   constructor(
     private readonly listings: IListingRepository,

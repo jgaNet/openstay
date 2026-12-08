@@ -10,7 +10,7 @@ import { photoAnswer, photoFileOf, removeOnRefusal } from '@Contexts/Listings/Ap
 import { AddListingPhotoByLinkCommandEvent } from './AddListingPhotoByLinkCommandEvent';
 
 /**
- * Whoever holds a listing's upload link adds a photo from their device, without signing in (ADR 129): the link is the proof. The
+ * Whoever holds a listing's upload link adds a photo from their device, without signing in (ADR 130): the link is the proof. The
  * file is checked first, the link next (one no listing ever opened is `PhotoUploadLinkNotFound`; the listing refuses one closed,
  * replaced or expired), then the bytes go to the object store and the listing takes the photo as it takes the host's; a refusal
  * after that removes the object again. The answer is the photo as it is kept.

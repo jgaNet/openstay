@@ -36,7 +36,7 @@ function listing(): Listing {
   return made;
 }
 
-describe('A listing’s upload link (ADR 129)', () => {
+describe('A listing’s upload link (ADR 130)', () => {
   it('is opened by its host for thirty minutes, and records it without the secret', () => {
     const made = listing();
     const opened = made.openPhotoUploadLink(asHost, SECRET, AT);

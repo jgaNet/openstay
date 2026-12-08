@@ -33,7 +33,7 @@ export interface Exposure {
     /** True of the one read of the signed-in account (ADR 113): a client that links several accounts tells them apart by it. */
     profile: boolean;
     /**
-     * The arguments a client may fill with a file the person sent in the conversation (ADR 129): ChatGPT gives each as an object with a
+     * The arguments a client may fill with a file the person sent in the conversation (ADR 130): ChatGPT gives each as an object with a
      * temporary download address (`openai/fileParams`). None by default.
      */
     file_params: string[];

@@ -133,7 +133,7 @@ export interface ListingSnapshot {
   settings: string[];
   /** The settings the host proposed that wait for an administrator (ADR 124), in the order proposed; three at most. */
   proposedSettings: { key: string; wording: string; family: string; proposedAt: string }[];
-  /** The upload link open on the listing (ADR 129): its secret and when it expires; none while closed. */
+  /** The upload link open on the listing (ADR 130): its secret and when it expires; none while closed. */
   photoUploadLink?: { secret: string; expiresAt: string } | null;
   /** The house rules the host declared: pets, smoking, events, and the times of arrival and departure. */
   houseRules: {
@@ -209,10 +209,10 @@ export interface ListingSnapshot {
  * host changes it, and its state moves only draft → published, published ⇄ suspended, and any state →
  * archived. A refused change is a failed Result; the description it holds was validated when it was made.
  */
-/** How long an upload link is valid from when it is opened (ADR 129): thirty minutes. */
+/** How long an upload link is valid from when it is opened (ADR 130): thirty minutes. */
 export const PHOTO_UPLOAD_LINK_MINUTES = 30;
 
-/** An upload link's secret: a run of at least 32 letters and digits, drawn at random (ADR 129). */
+/** An upload link's secret: a run of at least 32 letters and digits, drawn at random (ADR 130). */
 export function isValidPhotoUploadSecret(secret: unknown): secret is string {
   return typeof secret === 'string' && /^[A-Za-z0-9]{32,}$/.test(secret);
 }
@@ -1362,7 +1362,7 @@ export class Listing extends AggregateRoot {
   }
 
   /**
-   * Whoever holds the listing's upload link adds a photo, without signing in (ADR 129): the link carries the proof, and the photo
+   * Whoever holds the listing's upload link adds a photo, without signing in (ADR 130): the link carries the proof, and the photo
    * is taken as the host's would be. A link that is no longer the listing's (closed, or replaced by a newer one) is
    * `PhotoUploadLinkClosed`; one past its thirty minutes, `PhotoUploadLinkExpired`.
    */
@@ -1380,7 +1380,7 @@ export class Listing extends AggregateRoot {
     return taken;
   }
 
-  /** Whether `secret` is the listing's upload link and still open at `at`: refused by name otherwise (ADR 129). */
+  /** Whether `secret` is the listing's upload link and still open at `at`: refused by name otherwise (ADR 130). */
   photoUploadLinkOpen(secret: string, at: Date): IResult<{ expiresAt: Date }> {
     const link = this.#photoUploadLink;
     if (!link || link.secret !== secret) return Result.fail(new PhotoUploadLinkClosed());
@@ -1390,7 +1390,7 @@ export class Listing extends AggregateRoot {
   }
 
   /**
-   * The host, or a manager of its organisation, opens an upload link for the listing (ADR 129): `secret`, drawn at random, valid
+   * The host, or a manager of its organisation, opens an upload link for the listing (ADR 130): `secret`, drawn at random, valid
    * thirty minutes from `at`, to add photos without signing in. A link already open is closed by it. Refused on an archived
    * listing. Records `PhotoUploadLinkOpened`, never the secret.
    */
@@ -1409,7 +1409,7 @@ export class Listing extends AggregateRoot {
     return Result.ok({ secret, expiresAt });
   }
 
-  /** The host, or a manager of its organisation, closes the listing's upload link (ADR 129); with none open, nothing changes. */
+  /** The host, or a manager of its organisation, closes the listing's upload link (ADR 130); with none open, nothing changes. */
   closePhotoUploadLink(by: ListingCaller): IResult<undefined> {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
