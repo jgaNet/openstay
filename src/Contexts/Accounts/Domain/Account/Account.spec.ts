@@ -58,6 +58,7 @@ describe('Account', () => {
       language: 'en',
       termsAccepted: null,
       demo: false,
+      passwordReset: null,
       version: 3,
     };
 

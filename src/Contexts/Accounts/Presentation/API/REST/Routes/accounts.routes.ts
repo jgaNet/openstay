@@ -34,6 +34,9 @@ import {
   SignUpBodySchema,
   SignUpResSchema,
   VerifyEmailBodySchema,
+  PasswordCommandResSchema,
+  RequestPasswordResetBodySchema,
+  ResetPasswordBodySchema,
 } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes.schema';
 
 /** Mounted from the root, with full paths, as Listings' and Booking's are (ADR 16, ADR 26). */
@@ -54,6 +57,18 @@ export const accountRoutes = function (
     '/accounts/login',
     { schema: { tags: ['accounts'], body: SignInBodySchema, response: SignInResSchema } },
     controller.signIn.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/password/reset-request',
+    { schema: { tags: ['accounts'], body: RequestPasswordResetBodySchema, response: PasswordCommandResSchema } },
+    controller.requestPasswordReset.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/password/reset',
+    { schema: { tags: ['accounts'], body: ResetPasswordBodySchema, response: PasswordCommandResSchema } },
+    controller.resetPassword.bind(controller),
   );
 
   fastify.get(

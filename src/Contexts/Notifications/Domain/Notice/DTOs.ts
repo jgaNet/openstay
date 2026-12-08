@@ -156,6 +156,30 @@ export interface SettingProposalNoticeBody {
 }
 
 /**
+ * The link that sets a new password, told to the account it is for (ADR 128): the account's id and the `token` the link carries,
+ * until `expiresAt`, an ISO instant. Its id is the reset request's, which Accounts announced: a request owes one notice ever. It is
+ * a security notice, sent whatever the account's preferences say.
+ */
+export interface PasswordResetNoticeBody {
+  kind: 'password-reset';
+  accountId: string;
+  token: string;
+  expiresAt: string;
+  lang: string;
+}
+
+/**
+ * The account's password changed through a reset link, at `at`, an ISO instant, and every session before was signed out (ADR 128).
+ * Its id is the change's, which Accounts announced. It cannot be turned off: it is how an account sees a change it did not make.
+ */
+export interface PasswordChangedNoticeBody {
+  kind: 'password-changed';
+  accountId: string;
+  at: string;
+  lang: string;
+}
+
+/**
  * What a notice says, fixed when it is made: every attempt to deliver it sends this body under the notice's own id, so the
  * service recognises a repeat. The kind names which fields the body has.
  */
@@ -170,7 +194,9 @@ export type NoticeBody =
   | StayPaymentConfirmedNoticeBody
   | ArrivalInstructionsNoticeBody
   | AdministratorActingNoticeBody
-  | SettingProposalNoticeBody;
+  | SettingProposalNoticeBody
+  | PasswordResetNoticeBody
+  | PasswordChangedNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */
 export type WithoutLanguage<T> = T extends unknown ? Omit<T, 'lang'> : never;

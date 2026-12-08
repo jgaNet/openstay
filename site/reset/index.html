@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mot de passe oublié · OpenStay</title>
+    <meta name="description" content="Choisissez un nouveau mot de passe pour votre compte OpenStay." />
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href="https://openstay.exostic.com/reset/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/reset/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/reset/" />
+    <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/reset/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../home.css" />
+    <link rel="stylesheet" href="../account.css" />
+  </head>
+  <body data-page="reset">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Principal">
+          <a href="../">Accueil</a>
+          <a href="../en/reset/" lang="en" hreflang="en">English</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap auth">
+      <section class="auth-card" aria-labelledby="title">
+        <h1 id="title">Mot de passe oublié</h1>
+        <p class="lede" id="lede">Donnez l'e-mail de votre compte : nous vous envoyons un lien pour choisir un nouveau mot de passe.</p>
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <form id="form-request" novalidate="">
+          <div class="field">
+            <label for="email">E-mail</label>
+            <input id="email" name="email" type="email" autocomplete="username" required inputmode="email" />
+          </div>
+          <button class="submit" id="submit-request" type="submit">Recevoir un lien</button>
+        </form>
+        <form id="form-reset" novalidate="" hidden>
+          <div class="field">
+            <label for="password">Nouveau mot de passe</label>
+            <div class="pw"><input id="password" name="password" type="password" autocomplete="new-password" required minlength="8" /><button type="button">Afficher</button></div>
+            <span class="hint">Au moins 8 caractères.</span>
+          </div>
+          <div class="field">
+            <label for="confirm">Confirmer le mot de passe</label>
+            <input id="confirm" name="confirm" type="password" autocomplete="new-password" required minlength="8" />
+          </div>
+          <button class="submit" id="submit-reset" type="submit">Changer le mot de passe</button>
+        </form>
+        <p class="switch">Vous vous en souvenez ? <a href="../login/">Se connecter</a></p>
+      </section>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"prelaunch": "OpenStay est en pré-lancement : les comptes ouvriront avec les premières annonces.", "working": "Un instant…", "show": "Afficher", "hide": "Masquer", "mismatch": "Les deux mots de passe ne sont pas identiques.", "badShape": "Le formulaire est incomplet ou mal formé.", "stillPending": "Toujours en cours ; réessayez dans un instant.", "network": "Impossible de joindre OpenStay. Vérifiez votre connexion et réessayez.", "sent": "Si un compte utilise cet e-mail, un lien vient de lui être envoyé. Il est valable une demi-heure ; regardez aussi vos indésirables.", "changed": "Votre mot de passe est changé. <a href=\"../login/\">Connectez-vous</a> avec le nouveau.", "errors": {"InvalidPasswordResetLink": "Ce lien ne fonctionne pas, ou a déjà servi. <a href=\"../reset/\">Demandez-en un nouveau.</a>", "PasswordResetLinkExpired": "Ce lien a expiré. <a href=\"../reset/\">Demandez-en un nouveau.</a>", "PasswordTooShort": "Le mot de passe a au moins 8 caractères.", "InvalidEmailFormat": "Cet e-mail n'a pas une forme valide.", "unknown": "Refusé : {name}."}, "setTitle": "Choisir un nouveau mot de passe", "setLede": "Il remplace l'ancien, et toutes vos sessions ouvertes sont déconnectées."};
+    </script>
+    <script src="../api.js"></script>
+    <script src="../account.js"></script>
+  </body>
+</html>

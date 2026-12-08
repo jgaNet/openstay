@@ -109,6 +109,15 @@ describe('noticeEmail', () => {
     { id: 'f', kind: 'booking-accepted', accountId: 'a', bookingId: 'b', lang: 'fr' },
     { id: 'g', kind: 'booking-declined', accountId: 'a', bookingId: 'b', lang: 'fr' },
     { id: 'h', kind: 'booking-expired', accountId: 'a', bookingId: 'b', lang: 'fr' },
+    {
+      id: 'i',
+      kind: 'password-reset',
+      accountId: 'acc 1',
+      token: 'A'.repeat(43),
+      expiresAt: '2027-06-02T10:30:00.000Z',
+      lang: 'fr',
+    },
+    { id: 'j', kind: 'password-changed', accountId: 'a', at: '2027-06-02T10:00:00.000Z', lang: 'fr' },
   ];
 
   it('writes every kind in French and in English, each with a subject and a signed text', () => {
@@ -219,5 +228,17 @@ describe('noticeEmail', () => {
         }
       }
     });
+  });
+
+  it('sends the reset link with its token in the fragment, and tells of a changed password (ADR 128)', () => {
+    const reset = noticeEmail(
+      kinds.find(each => each.kind === 'password-reset')!,
+      SITE,
+    );
+    expect(reset.text).toContain(`https://openstay.test/reset/#account=acc%201&token=${'A'.repeat(43)}`);
+    expect(reset.html).toContain(`href="https://openstay.test/reset/#account=acc%201&amp;token=${'A'.repeat(43)}"`);
+    const changed = noticeEmail({ ...kinds.find(each => each.kind === 'password-changed')!, lang: 'en' }, SITE);
+    expect(changed.subject).toBe('Your password was changed');
+    expect(changed.text).toContain('Every session opened before was signed out.');
   });
 });

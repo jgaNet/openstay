@@ -73,6 +73,15 @@ import { ChangeEmailCommandHandler } from '@Contexts/Accounts/Application/Comman
 import { SetLanguageCommandEvent } from '@Contexts/Accounts/Application/Commands/SetLanguage/SetLanguageCommandEvent';
 import { SetLanguageCommandHandler } from '@Contexts/Accounts/Application/Commands/SetLanguage/SetLanguageCommandHandler';
 import { EmailVerificationRequestedHandler } from '@Contexts/Accounts/Application/Events/EmailVerificationRequestedHandler';
+import { PasswordResetRequestedHandler } from '@Contexts/Accounts/Application/Events/PasswordResetRequestedHandler';
+import { PasswordResetHandler } from '@Contexts/Accounts/Application/Events/PasswordResetHandler';
+import { PasswordResetEvent, PasswordResetRequestedEvent } from '@Contexts/Accounts/Domain/Account/PasswordReset';
+import { RequestPasswordResetCommandEvent } from '@Contexts/Accounts/Application/Commands/RequestPasswordReset/RequestPasswordResetCommandEvent';
+import { RequestPasswordResetCommandHandler } from '@Contexts/Accounts/Application/Commands/RequestPasswordReset/RequestPasswordResetCommandHandler';
+import { ResetPasswordCommandEvent } from '@Contexts/Accounts/Application/Commands/ResetPassword/ResetPasswordCommandEvent';
+import { ResetPasswordCommandHandler } from '@Contexts/Accounts/Application/Commands/ResetPassword/ResetPasswordCommandHandler';
+import { IPasswordResetTokens } from '@Contexts/Accounts/Application/Ports/IPasswordResetTokens';
+import { RandomPasswordResetTokens } from '@Contexts/Accounts/Infrastructure/RandomPasswordResetTokens';
 import { EmailVerificationRequestedEvent } from '@Contexts/Accounts/Domain/Account/EmailVerification';
 import { IEmailVerificationCodes } from '@Contexts/Accounts/Application/Ports/IEmailVerificationCodes';
 import { DeclareTraderInformationCommandEvent } from '@Contexts/Accounts/Application/Commands/DeclareTraderInformation/DeclareTraderInformationCommandEvent';
@@ -162,7 +171,12 @@ import { PostgresActingSessionQueries } from '@Contexts/Accounts/Infrastructure/
  * integration event ApprovalGranted, which the context that owns the operation runs it on (ADR 119).
  * An administrator acts as an account for an hour (ADR 125): `authenticate` checks a session's token against the sessions at each
  * request, at `clock`; the MCP transport asks GetActingSession, as the administrator, at each call.
+ * `passwordResetTokens` proposes the tokens a password reset link carries, 32 random bytes (ADR 128); a link works for
+ * PASSWORD_RESET_TTL_SECONDS, half an hour.
  */
+/** How long a password reset link works: half an hour (ADR 128). */
+export const PASSWORD_RESET_TTL_SECONDS = 1800;
+
 export function accountsWiring(
   database: PostgresDatabase,
   organisationListings: IOrganisationListings,
@@ -180,6 +194,7 @@ export function accountsWiring(
   delegatedTokens: IDelegatedTokens = new NoDelegatedTokens(),
   providerGrants: IProviderGrants = new NoProviderGrants(),
   approvalPage: ApprovalPage = id => `/approvals/${id}`,
+  passwordResetTokens: IPasswordResetTokens = new RandomPasswordResetTokens(),
 ) {
   const accounts = new PostgresAccounts(database);
   const accountQueries = new PostgresAccountQueries(database, new Administrators(administratorEmails));
@@ -251,6 +266,13 @@ export function accountsWiring(
         handlers: [new RequestEmailVerificationCommandHandler(accounts, emailCodes, clock, emailCodeTtlSeconds)],
       },
       { event: VerifyEmailCommandEvent, handlers: [new VerifyEmailCommandHandler(accounts, clock)] },
+      {
+        event: RequestPasswordResetCommandEvent,
+        handlers: [
+          new RequestPasswordResetCommandHandler(accounts, passwordResetTokens, clock, PASSWORD_RESET_TTL_SECONDS),
+        ],
+      },
+      { event: ResetPasswordCommandEvent, handlers: [new ResetPasswordCommandHandler(accounts, hasher, clock)] },
       { event: ChangeEmailCommandEvent, handlers: [new ChangeEmailCommandHandler(accounts)] },
       { event: SetLanguageCommandEvent, handlers: [new SetLanguageCommandHandler(accounts)] },
       {
@@ -290,6 +312,8 @@ export function accountsWiring(
       { event: AccountClosedEvent, handlers: [new AccountClosedHandler()] },
       { event: TermsPublishedEvent, handlers: [new TermsPublishedHandler()] },
       { event: EmailVerificationRequestedEvent, handlers: [new EmailVerificationRequestedHandler()] },
+      { event: PasswordResetRequestedEvent, handlers: [new PasswordResetRequestedHandler()] },
+      { event: PasswordResetEvent, handlers: [new PasswordResetHandler()] },
       {
         event: AccountSuspendedEvent,
         handlers: [new AccountSuspendedHandler(), new AccountSuspensionDecidedHandler()],

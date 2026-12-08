@@ -33,7 +33,57 @@
     }),
   );
   if (kind === 'account') return accountPage();
+  if (kind === 'reset') return resetPage();
   return authPage();
+
+  // ---- a forgotten password (ADR 128) ---------------------------------------------------------------------------
+  // Without a link, the page asks for one by email; with the link the email carries (#account=…&token=…, in the fragment so
+  // that it reaches no server's logs), it sets the new password.
+  function resetPage() {
+    const ask = document.getElementById('form-request');
+    const set = document.getElementById('form-reset');
+    // The link opened where this page already was (the same tab): only the fragment changed, so the page reads it again.
+    window.addEventListener('hashchange', () => location.reload());
+    const link = new URLSearchParams(location.hash.slice(1));
+    const accountId = link.get('account');
+    const token = link.get('token');
+    if (accountId && token) {
+      ask.hidden = true;
+      set.hidden = false;
+      document.getElementById('title').textContent = T.setTitle;
+      document.getElementById('lede').textContent = T.setLede;
+      set.elements.password.focus();
+    }
+    ask.addEventListener('submit', e => {
+      e.preventDefault();
+      hide();
+      busy(document.getElementById('submit-request'), async () => {
+        const email = ask.elements.email.value.trim();
+        if (!email) return show('error', T.errors.InvalidEmailFormat);
+        const made = await command('/accounts/password/reset-request', { body: { email } });
+        if (made) {
+          ask.hidden = true;
+          show('ok', T.sent);
+        }
+      });
+    });
+    set.addEventListener('submit', e => {
+      e.preventDefault();
+      hide();
+      busy(document.getElementById('submit-reset'), async () => {
+        const password = set.elements.password.value;
+        if (password !== set.elements.confirm.value) return show('error', T.mismatch);
+        const made = await command('/accounts/password/reset', { body: { accountId, token, password } });
+        if (made) {
+          // Every session was signed out: the token this browser kept is no longer good.
+          S.token.clear();
+          history.replaceState(null, '', location.pathname + location.search);
+          set.hidden = true;
+          show('ok', T.changed);
+        }
+      });
+    });
+  }
 
   // ---- sign-up and sign-in -------------------------------------------------------------------------------------
   function authPage() {
