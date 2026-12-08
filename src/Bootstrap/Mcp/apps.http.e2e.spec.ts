@@ -120,7 +120,7 @@ async function command(path: string, body: unknown, token: string) {
 }
 
 /** A host with a verified email, as the delegation needs, a draft listing, and the token ChatGPT holds for them. */
-async function host(): Promise<{ listingId: string; token: string; chatgpt: string }> {
+async function host(city = 'Châtelaillon-Plage'): Promise<{ listingId: string; token: string; chatgpt: string }> {
   const email = `preview-${++serial}-${Date.now()}@example.com`;
   const created = await request('POST', '/accounts', { email, password: 'a-long-password', roles: ['host'] });
   const { operationId } = (await created.json()) as { operationId: string };
@@ -139,7 +139,7 @@ async function host(): Promise<{ listingId: string; token: string; chatgpt: stri
     '/listings',
     {
       title: 'Maison face à la mer',
-      city: 'Châtelaillon-Plage',
+      city,
       capacity: 4,
       nightlyPrice: 20000,
       cleaningFee: 2000,
@@ -240,7 +240,7 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
         .filter(tool => tool._meta?.ui)
         .map(tool => tool.name)
         .sort(),
-    ).toEqual(['show_listing_photos', 'show_listing_preview']);
+    ).toEqual(['show_listing_photos', 'show_listing_preview', 'show_search_results']);
   });
 
   it('serves the view as a ui:// resource: self-contained HTML of the MCP Apps type, images from the photos’ origin only, no connection', async () => {
@@ -384,5 +384,65 @@ describe('the listing gallery, an MCP Apps view, over POST /mcp', () => {
     const anonymous = await call('show_listing_photos', { listingId });
     expect(anonymous.isError).toBe(true);
     expect(JSON.parse(anonymous.content[0].text)).toMatchObject({ error: 'NotFound', status: 404 });
+  });
+});
+
+describe('the search results, an MCP Apps view, over POST /mcp', () => {
+  const RESULTS = 'ui://openstay/search-results-v1.html';
+  type Found = { order: string; listings: Listing[] };
+
+  it('lists show_search_results with its view, taking the search’s criteria and answering its shape', async () => {
+    const tools = ((await rpc('tools/list', {})).result as { tools: (Tool & { inputSchema: unknown })[] }).tools;
+    const shown = tools.find(tool => tool.name === 'show_search_results')!;
+    const search = tools.find(tool => tool.name === 'search_accommodations')!;
+    expect(shown._meta).toMatchObject({ ui: { resourceUri: RESULTS }, 'openai/outputTemplate': RESULTS });
+    expect(search._meta?.ui).toBeUndefined();
+    expect(shown.inputSchema).toEqual(search.inputSchema);
+    expect(shown.outputSchema).toEqual(search.outputSchema);
+  });
+
+  it('answers the listings the search finds, published only, with their real photos, as search_accommodations does', async () => {
+    const city = `Vueville-${Date.now()}`;
+    const { listingId, token, chatgpt } = await host(city);
+    await command(`/listings/${listingId}/publish`, undefined, token);
+    const draft = await host(city);
+    const added = await call(
+      'upload_listing_photos',
+      { listingId: draft.listingId, photos: [attached(await image(7, 'jpeg'), 'image/jpeg', 'a.jpg')] },
+      draft.chatgpt,
+    );
+    expect(added.isError).toBeFalsy();
+    // Both in the same city, one published, one a draft: the search finds the first only.
+    const shown = (await rpc('tools/call', { name: 'show_search_results', arguments: { city } })).result as {
+      isError?: boolean;
+      structuredContent: Found;
+      content: { text: string }[];
+    };
+    const searched = (await rpc('tools/call', { name: 'search_accommodations', arguments: { city } }, chatgpt))
+      .result as { structuredContent: Found };
+    expect(shown.isError).toBeFalsy();
+    expect(shown.structuredContent).toEqual(searched.structuredContent);
+    expect(JSON.parse(shown.content[0].text)).toEqual(shown.structuredContent);
+    expect(shown.structuredContent.listings.every(listing => listing.status === 'published')).toBe(true);
+    expect(shown.structuredContent.listings.map(listing => listing.id)).toEqual([listingId]);
+  });
+
+  it('answers an empty search as an empty list, which the view says in words', async () => {
+    const shown = (
+      await rpc('tools/call', { name: 'show_search_results', arguments: { city: `Nowhere-${Date.now()}` } })
+    ).result as { isError?: boolean; structuredContent: Found };
+    expect(shown.isError).toBeFalsy();
+    expect(shown.structuredContent.listings).toEqual([]);
+  });
+
+  it('serves the results view under the same policy', async () => {
+    const [content] = (
+      (await rpc('resources/read', { uri: RESULTS })).result as {
+        contents: { mimeType: string; text: string; _meta: { ui: { csp: Record<string, string[]> } } }[];
+      }
+    ).contents;
+    expect(content.mimeType).toBe(UI_MIME_TYPE);
+    expect(content.text).toContain("'ui/message'");
+    expect(content._meta.ui.csp).toEqual({ connectDomains: [], resourceDomains: [new URL(app.address).origin] });
   });
 });

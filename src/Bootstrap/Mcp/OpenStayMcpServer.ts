@@ -179,7 +179,8 @@ export const INSTRUCTIONS =
   "the traveller did not confirm. get_arrival_instructions gives the host's instructions to get in, private to that " +
   'traveller. show_listing_preview shows a listing as travellers will see it, and show_listing_photos its photos in a ' +
   'gallery, where the client renders views; after a photo is added, removed or reordered, call show_listing_photos so ' +
-  'that the host sees the photos as they are.';
+  'that the host sees the photos as they are. To show a traveller what a search finds, call show_search_results with the ' +
+  'criteria of search_accommodations: it answers the same listings, as cards where the client renders views.';
 
 export class OpenStayMcpServer {
   readonly server: Server;

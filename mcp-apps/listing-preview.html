@@ -81,7 +81,7 @@
             policy: { flexible: 'flexible', moderate: 'modérée', strict: 'stricte' },
             status: { draft: 'Brouillon', published: 'Publiée', suspended: 'Suspendue', archived: 'Archivée' },
             draftNotice: 'Cette annonce n’est pas publiée : seuls son hôte et son organisation la voient.',
-            rating: (score, count) => `${score.toFixed(1)} / 5 · ${count} avis`,
+            rating: (score, count) => `${score} / 5 · ${count} avis`,
             noRating: 'Pas encore d’avis',
             example: 'Annonce de démonstration : elle ne peut pas être réservée.',
           },
@@ -132,14 +132,14 @@
             policy: { flexible: 'flexible', moderate: 'moderate', strict: 'strict' },
             status: { draft: 'Draft', published: 'Published', suspended: 'Suspended', archived: 'Archived' },
             draftNotice: 'This listing is not published: only its host and their organisation see it.',
-            rating: (score, count) => `${score.toFixed(1)} / 5 · ${count} review${count > 1 ? 's' : ''}`,
+            rating: (score, count) => `${score} / 5 · ${count} review${count > 1 ? 's' : ''}`,
             noRating: 'No reviews yet',
             example: 'Demo listing: it cannot be booked.',
           },
         };
 
 
-        function render(l, { el, fill, money, gallery, toolbar, t }) {
+        function render(l, { el, fill, money, score, gallery, toolbar, t }) {
           const photos = Array.isArray(l.photos) ? l.photos : [];
           const details = [
             t.guests(l.capacity),
@@ -161,7 +161,7 @@
                   el('span', { class: 'badge', 'data-status': l.status, text: t.status[l.status] || l.status }),
                 ),
                 el('p', { class: 'muted', text: details.join(' · ') }),
-                el('p', { class: 'muted', text: l.rating ? t.rating(l.rating.overall, l.rating.count) : t.noRating }),
+                el('p', { class: 'muted', text: l.rating ? t.rating(score(l.rating.overall), l.rating.count) : t.noRating }),
                 el('h2', { text: t.description }),
                 el('p', { class: 'description', text: l.description || t.noDescription }),
                 el('h2', { text: t.amenities }),

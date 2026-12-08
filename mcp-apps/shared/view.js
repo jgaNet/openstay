@@ -163,6 +163,10 @@ globalThis.openstayView = function openstayView({
     }
   }
 
+  /** A score, one decimal, as the person's language writes it (4,8 in French). */
+  const score = value =>
+    new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);
+
   function bytes(size) {
     const units = locale.startsWith('en') ? ['B', 'KB', 'MB'] : ['o', 'Ko', 'Mo'];
     let value = size;
@@ -339,12 +343,112 @@ globalThis.openstayView = function openstayView({
   }
   if ('ResizeObserver' in window) new ResizeObserver(resized).observe(document.body);
 
+  /**
+   * Asks the host to send a message in the conversation, as if the person had typed it (`ui/message`): what a view does when the
+   * person asks for more than it shows, so that the model chooses the tool, with the person's connection and their approvals.
+   */
+  async function message(text) {
+    try {
+      await request('ui/message', { role: 'user', content: { type: 'text', text } });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // ---- A listing as a card (ListingCard): its cover, what names it, what it costs a night; host text as text. ----
+  function card(listing, { onOpen } = {}) {
+    const photos = Array.isArray(listing.photos) ? listing.photos : [];
+    const cover = photos[0];
+    const figure = el('div', { class: 'card-cover' });
+    if (cover) {
+      const img = el('img', {
+        src: cover.url,
+        alt: `${t.coverOf} – ${listing.title}`,
+        loading: 'lazy',
+        decoding: 'async',
+        referrerpolicy: 'no-referrer',
+        'data-photo': cover.id,
+      });
+      img.addEventListener('error', () =>
+        img.replaceWith(
+          el('div', {
+            class: 'missing',
+            role: 'img',
+            'aria-label': t.photoMissing,
+            'data-missing': cover.id,
+            text: t.photoMissing,
+          }),
+        ),
+      );
+      img.addEventListener('load', resized, { once: true });
+      figure.append(img);
+    } else {
+      figure.append(el('div', { class: 'missing', role: 'img', 'aria-label': t.noCover, text: t.noCover }));
+    }
+    if (photos.length > 1) figure.append(el('span', { class: 'counter', text: t.photoCount(photos.length) }));
+    const indicative =
+      listing.indicative && listing.indicative.currency !== listing.currency ? listing.indicative : null;
+    const badges = [
+      listing.example ? el('span', { class: 'badge', 'data-status': 'draft', text: t.exampleBadge }) : null,
+      listing.verified ? el('span', { class: 'badge', 'data-status': 'published', text: t.verified }) : null,
+    ].filter(Boolean);
+    return el(
+      'article',
+      { class: 'card', 'data-listing': listing.id, 'aria-labelledby': `title-${listing.id}` },
+      figure,
+      el(
+        'div',
+        { class: 'card-body' },
+        el('h3', { id: `title-${listing.id}`, text: listing.title }),
+        el('p', { class: 'muted', text: [listing.city, listing.country].filter(Boolean).join(', ') }),
+        el(
+          'p',
+          { class: 'muted' },
+          [
+            t.guests(listing.capacity),
+            listing.rating ? t.rating(score(listing.rating.overall), listing.rating.count) : t.noRating,
+          ].join(' · '),
+        ),
+        badges.length ? el('div', { class: 'row' }, badges) : null,
+        el(
+          'p',
+          { class: 'card-price' },
+          el('strong', { text: money(listing.nightlyPrice, listing.currency) }),
+          ' ',
+          el('span', { class: 'muted', text: t.perNight }),
+          indicative
+            ? el('span', {
+                class: 'muted',
+                text: ` (${t.about} ${money(indicative.nightlyPrice, indicative.currency)})`,
+              })
+            : null,
+        ),
+        listing.cleaningFee
+          ? el('p', { class: 'muted', text: t.plusCleaning(money(listing.cleaningFee, listing.currency)) })
+          : null,
+        onOpen
+          ? el('button', {
+              type: 'button',
+              class: 'card-open',
+              'aria-describedby': `title-${listing.id}`,
+              onclick: () => onOpen(listing),
+              text: t.open,
+            })
+          : null,
+      ),
+    );
+  }
+
   const kit = {
     el,
     fill,
     money,
+    score,
     bytes,
     gallery,
+    card,
+    message,
     toolbar,
     status,
     get t() {
@@ -352,6 +456,9 @@ globalThis.openstayView = function openstayView({
     },
     get displayMode() {
       return displayMode;
+    },
+    get input() {
+      return toolInput;
     },
   };
 

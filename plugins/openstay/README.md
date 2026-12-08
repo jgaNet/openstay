@@ -95,7 +95,7 @@ ChatGPT keeps its own copy of the tools: a tool the server adds or changes is no
 
 ## The listing preview, a view (ADR 135)
 
-`show_listing_preview` and `show_listing_photos` are rendered by a host that renders MCP Apps views (ChatGPT, and any host that implements the
+`show_listing_preview`, `show_listing_photos` and `show_search_results` are rendered by a host that renders MCP Apps views (ChatGPT, and any host that implements the
 extension) as a card with the listing's photos in a gallery; a host that renders none reads the same answer as text. The view
 is the resource `ui://openstay/listing-preview-v1.html` (`text/html;profile=mcp-app`), one HTML file in `mcp-apps/`, whose
 frame may load images from the photos' origin only and connect nowhere.
@@ -109,6 +109,9 @@ frame may load images from the photos' origin only and connect nowhere.
    published. « Montre-moi les photos de mon annonce » shows the gallery (`show_listing_photos`): the cover first, each photo
    opened on a tap, **Plein écran** where ChatGPT offers it. Add, remove or reorder a photo in the same conversation: ChatGPT
    shows the gallery again, or **Actualiser** in the card shows the photos as they are and says what changed.
+3. « Trouve-moi un logement à La Rochelle du 1er au 8 juillet pour 4 » shows the results as cards (`show_search_results`):
+   cover, place, capacity, rating, price a night. **Voir l'aperçu** on a card sends the request in the conversation, and
+   ChatGPT shows that listing's preview; **Relancer la recherche** runs the same search again.
 
 ## Antigravity
 

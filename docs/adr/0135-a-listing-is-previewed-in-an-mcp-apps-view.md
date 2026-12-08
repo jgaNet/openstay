@@ -67,7 +67,7 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
   without the arrival instructions; `tests/site/mcp-app.browser.mjs` holds the view in a real browser, inside a host that speaks
   the bridge under the policy a host builds: the photos, the missing ones, the gallery, the refresh, a refusal, light and dark,
   phone and desktop, axe.
-- Not done here, and planned in this order, each a slice of its own with its view and its tests: `ListingCard` and `SearchResults` over `search_accommodations`; `BookingSummary` over a quote and a booking; `BookingCalendar`
+- Not done here, and planned in this order, each a slice of its own with its view and its tests: `BookingSummary` over a quote and a booking; `BookingCalendar`
   over the nights; `HostDashboard` over the host's listings and bookings; `PhotoManager` and `ListingEditor`, the first views
   that act, through the existing tools and, for what engages the person, the approval page of ADR 100, never around it.
 - `_meta.ui.domain`, which OpenAI asks for when a plugin with views is submitted to its directory, is set at submission, once
@@ -91,4 +91,21 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
   result or a refusal, the refresh, the frame's height, elements from text, amounts, sizes, the gallery), and inlined by the
   server where a view names it (`<script data-include="shared/view.js">`), so that the host is still served one document that
   loads nothing. `yarn plugin:views` prints the views as served; the browser suite renders those.
+
+## Amendment: the search results and the listing card (8 December 2026)
+
+- **`show_search_results`**, a second exposure of `SearchListings`, renders in the view `search-results`
+  (`ui://openstay/search-results-v1.html`): the same criteria as `search_accommodations`, the same listings in the same order
+  (published only, as the search decides), each as a card. `search_accommodations` keeps no view, so it stays the tool the model
+  reads and chains; the instructions say to show what a search finds with `show_search_results`.
+- **The card (`ListingCard`) is shared** (`card()` in `mcp-apps/shared/view.js`), for the views to come that list listings: the
+  cover photo, lazily loaded, or « Photo indisponible » or « Pas encore de photo », never a stand-in; the title as text; place,
+  capacity, the rating as the person's language writes it, « Vérifiée », « Démonstration, non réservable »; the price a night in
+  its currency, the indicative price in another where the search gave one, the cleaning fee.
+- **What was searched for is said in words**, from the tool's input, and **Search again** runs the same search through the host.
+- **A preview is asked for in the conversation, not opened by the view.** **See the preview** sends the person's request
+  (`ui/message`: « Montre-moi l'aperçu de l'annonce « … » (id) »): the model then calls `show_listing_preview`, with the person's
+  connection, as for anything else they ask. The view calls no tool to open a listing, and says whether the host passed the
+  request on.
+- No map: tiles come from another origin, which the policy would have to name; a map is a decision of its own.
 

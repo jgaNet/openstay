@@ -86,8 +86,18 @@ after(async () => {
   for (const server of [app, photos, elsewhere]) await new Promise(resolve => server?.close(resolve));
 });
 
+/** A value written into the host page's script: `<` escaped, so that a `</script>` in a title stays in the string. */
+const inline = value => JSON.stringify(value).replace(/</g, '\\u003c');
+
 /** The host page: a frame for the view, and the bridge's other end, keeping every message on window.__log. */
-function host({ view = 'listing-preview', context, result, refreshed }) {
+function host({
+  view = 'listing-preview',
+  context,
+  result,
+  refreshed,
+  input = { listingId: 'listing-1' },
+  messages = true,
+}) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Host</title>
 <style>body{margin:0}iframe{border:0;width:100%;height:1400px;display:block}</style></head><body>
 <iframe id="view" title="OpenStay" src="${viewOrigin}/views/${view}.html" sandbox="allow-scripts"></iframe>
@@ -101,12 +111,14 @@ window.addEventListener('message', event => {
   const message = event.data;
   window.__log.push(message);
   if (message.method === 'ui/initialize')
-    post({ id: message.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test-host', version: '1' }, hostCapabilities: {}, hostContext: ${JSON.stringify(context)} } });
+    post({ id: message.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test-host', version: '1' }, hostCapabilities: {}, hostContext: ${inline(context)} } });
   if (message.method === 'ui/notifications/initialized') {
-    post({ method: 'ui/notifications/tool-input', params: { arguments: { listingId: 'listing-1' } } });
-    post({ method: 'ui/notifications/tool-result', params: ${JSON.stringify(result)} });
+    post({ method: 'ui/notifications/tool-input', params: { arguments: ${inline(input)} } });
+    post({ method: 'ui/notifications/tool-result', params: ${inline(result)} });
   }
-  if (message.method === 'tools/call') post({ id: message.id, result: ${JSON.stringify(refreshed ?? result)} });
+  if (message.method === 'tools/call') post({ id: message.id, result: ${inline(refreshed ?? result)} });
+  if (message.method === 'ui/message')
+    post(${messages} ? { id: message.id, result: {} } : { id: message.id, error: { code: -32000, message: 'Not allowed' } });
   if (message.method === 'ui/request-display-mode') post({ id: message.id, result: { mode: message.params.mode } });
 });
 </script></body></html>`;
@@ -513,6 +525,207 @@ for (const theme of ['light', 'dark']) {
     assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
     assert.deepEqual(await axe(view), []);
     await shot(page, `gallery-phone-${theme}`);
+    await context.close();
+  });
+}
+
+// ---- The search results (show_search_results): the listings as cards, what was searched for, a preview asked in the conversation. ----
+
+const found = (listings, order = 'default') => ({ order, listings });
+const result = (id, title, photoUrls, overrides = {}) => ({
+  ...listing(photoUrls, {
+    id,
+    title,
+    status: 'published',
+    verified: false,
+    verifiedAt: null,
+    location: null,
+    ...overrides,
+  }),
+});
+const SEARCH = {
+  city: 'La Rochelle',
+  checkIn: '2027-07-01',
+  checkOut: '2027-07-08',
+  guests: '4',
+  maxPrice: '25000',
+  currency: 'EUR',
+};
+
+test('the results show each listing as a card: its cover, place, capacity, rating, price; and what was searched for', async () => {
+  const data = found(
+    [
+      result('l-1', 'Maison face à la mer', [`${photoOrigin}/p1.png`, `${photoOrigin}/p2.png`], {
+        rating: { overall: 4.8, count: 21, cleanliness: 5, accuracy: 5, communication: 5 },
+        verified: true,
+      }),
+      result('l-2', 'Studio du port', [`${photoOrigin}/p3.png`], {
+        nightlyPrice: 9000,
+        cleaningFee: 0,
+        currency: 'GBP',
+        indicative: { currency: 'EUR', nightlyPrice: 10500, rate: 1.1667 },
+      }),
+      result('l-3', 'Cabane <script>alert(1)</script>', [], { example: true }),
+    ],
+    'rating',
+  );
+  const { page, frame, view, context, requests } = await open({
+    view: 'search-results',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(data),
+    input: SEARCH,
+  });
+  await frame.locator('article.card').nth(2).waitFor();
+  assert.match(await frame.locator('main').textContent(), /3 logements trouvés/);
+  assert.match(await frame.locator('main').textContent(), /Les mieux notés d’abord/);
+  assert.deepEqual(
+    (await frame.locator('.criteria li').allTextContents()).map(text => text.replace(/\s/g, ' ')),
+    ['La Rochelle', 'du 2027-07-01 au 2027-07-08', '4 voyageurs', 'jusqu’à 250,00 € la nuit'],
+  );
+  const first = frame.locator('article.card').nth(0);
+  assert.equal(await first.locator('h3').textContent(), 'Maison face à la mer');
+  assert.match(await first.textContent(), /4 voyageurs · ★ 4,8 \(21\)/);
+  assert.match(await first.textContent(), /Vérifiée/);
+  assert.match(await first.locator('.card-price').textContent(), /200,00\s€ par nuit/);
+  assert.match(await first.textContent(), /\+ ménage 20,00\s€/);
+  assert.equal(await first.locator('.counter').textContent(), '2 photos');
+  await first.locator('img').evaluate(img => img.decode());
+  assert.equal(await first.locator('img').evaluate(img => img.naturalWidth), 600);
+  const second = frame.locator('article.card').nth(1);
+  assert.match(await second.locator('.card-price').textContent(), /90,00\s£GB par nuit \(environ 105,00\s€\)/);
+  const third = frame.locator('article.card').nth(2);
+  // Host text is text: a tag in a title is shown, never run.
+  assert.equal(await third.locator('h3').textContent(), 'Cabane <script>alert(1)</script>');
+  assert.equal(await third.locator('script').count(), 0);
+  assert.match(await third.textContent(), /Démonstration, non réservable/);
+  assert.equal(await third.locator('.card-cover .missing').textContent(), 'Pas encore de photo');
+  const asked = requests.filter(url => !url.startsWith(`${hostOrigin}/host.html`));
+  assert.ok(
+    asked.every(url => url.startsWith(`${viewOrigin}/views/`) || url.startsWith(`${photoOrigin}/`)),
+    asked.join('\n'),
+  );
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'search-desktop-light');
+  await context.close();
+});
+
+test('the results ask for a preview by sending the person’s request in the conversation, and say whether the host passed it on', async () => {
+  const data = found([result('l-1', 'Maison face à la mer', [`${photoOrigin}/p1.png`])]);
+  const sent = await open({
+    view: 'search-results',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(data),
+    input: SEARCH,
+  });
+  await sent.frame.locator('article.card').waitFor();
+  await sent.frame.getByRole('button', { name: 'Voir l’aperçu' }).click();
+  await sent.frame.locator('#status', { hasText: 'Demande envoyée' }).waitFor();
+  const request = (await sent.page.evaluate(() => window.__log)).find(message => message.method === 'ui/message');
+  assert.deepEqual(request.params, {
+    role: 'user',
+    content: { type: 'text', text: 'Montre-moi l’aperçu de l’annonce « Maison face à la mer » (l-1).' },
+  });
+  // The view calls no tool to open a listing: the model does, on the person's request.
+  assert.equal(
+    (await sent.page.evaluate(() => window.__log)).filter(message => message.method === 'tools/call').length,
+    0,
+  );
+  await sent.context.close();
+
+  const refused = await open({
+    view: 'search-results',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(data),
+    input: SEARCH,
+    messages: false,
+  });
+  await refused.frame.locator('article.card').waitFor();
+  await refused.frame.getByRole('button', { name: 'Voir l’aperçu' }).click();
+  await refused.frame.locator('#status', { hasText: 'n’a pas transmis' }).waitFor();
+  await refused.context.close();
+});
+
+test('the results run the same search again through the host, with the criteria the model gave', async () => {
+  const before = found([result('l-1', 'Maison face à la mer', [`${photoOrigin}/p1.png`])]);
+  const after = found([
+    result('l-2', 'Studio du port', [`${photoOrigin}/p3.png`]),
+    result('l-1', 'Maison face à la mer', [`${photoOrigin}/p1.png`]),
+  ]);
+  const { page, frame, context } = await open({
+    view: 'search-results',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered(before),
+    refreshed: answered(after),
+    input: SEARCH,
+  });
+  await frame.locator('article.card').waitFor();
+  await frame.getByRole('button', { name: 'Search again' }).click();
+  await frame.locator('article.card').nth(1).waitFor();
+  const call = (await page.evaluate(() => window.__log)).find(message => message.method === 'tools/call');
+  assert.deepEqual(call.params, { name: 'show_search_results', arguments: SEARCH });
+  assert.deepEqual(await frame.locator('article.card h3').allTextContents(), [
+    'Studio du port',
+    'Maison face à la mer',
+  ]);
+  assert.equal(await frame.locator('#status').textContent(), 'Results refreshed.');
+  await context.close();
+});
+
+test('the results say so when nothing is found, and a refused search by its rule', async () => {
+  const empty = await open({
+    view: 'search-results',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(found([])),
+    input: SEARCH,
+  });
+  await empty.frame.locator('.notice.warn').waitFor();
+  assert.match(await empty.frame.locator('.notice.warn').textContent(), /Aucun logement publié ne correspond/);
+  assert.equal(await empty.frame.locator('article.card').count(), 0);
+  await empty.context.close();
+
+  const refusal = {
+    isError: true,
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify({ error: 'InvalidSearch', message: 'checkIn and checkOut go together', status: 400 }),
+      },
+    ],
+  };
+  const refused = await open({
+    view: 'search-results',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: refusal,
+    input: { checkIn: '2027-07-01' },
+  });
+  await refused.frame.getByRole('alert').waitFor();
+  assert.match(await refused.frame.getByRole('alert').textContent(), /InvalidSearch/);
+  await refused.context.close();
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`the results on a phone, ${theme}: one card a row, fit the width, and pass axe`, async () => {
+    const data = found([
+      result('l-1', 'Maison face à la mer', [`${photoOrigin}/p1.png`]),
+      result('l-2', 'Studio du port', [`${photoOrigin}/expired.png`]),
+    ]);
+    const { page, frame, view, context } = await open(
+      { view: 'search-results', context: { theme, locale: 'en-GB' }, result: answered(data), input: SEARCH },
+      { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+    );
+    await frame.locator('article.card').nth(1).waitFor();
+    await frame.locator('article.card').nth(1).scrollIntoViewIfNeeded();
+    await frame.locator('[data-missing]').waitFor();
+    const [a, b] = await frame
+      .locator('article.card')
+      .evaluateAll(cards => cards.map(card => card.getBoundingClientRect().top));
+    assert.ok(b > a, 'the second card is under the first');
+    const overflow = await view.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+    assert.deepEqual(await axe(view), []);
+    await shot(page, `search-phone-${theme}`);
     await context.close();
   });
 }

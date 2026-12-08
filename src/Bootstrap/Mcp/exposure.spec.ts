@@ -181,6 +181,7 @@ describe('the exposure fragments', () => {
       'set_stay_limits',
       'show_listing_photos',
       'show_listing_preview',
+      'show_search_results',
       'start_acting_as',
       'start_conversation',
       'stop_acting_as',
@@ -452,6 +453,7 @@ describe('the exposure fragments', () => {
     expect(exposures.filter(exposure => exposure.mcp.ui).map(exposure => exposure.mcp.name)).toEqual([
       'show_listing_photos',
       'show_listing_preview',
+      'show_search_results',
     ]);
   });
 });

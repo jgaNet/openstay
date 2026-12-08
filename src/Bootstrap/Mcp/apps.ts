@@ -53,6 +53,14 @@ export const VIEWS: View[] = [
     omit: [],
     pick: ['id', 'title', 'status', 'photos'],
   },
+  {
+    name: 'search-results',
+    uri: 'ui://openstay/search-results-v1.html',
+    title: 'Search results',
+    description: 'The accommodations a search finds, as cards: cover, place, capacity, rating, price a night',
+    file: join('mcp-apps', 'search-results.html'),
+    omit: [],
+  },
 ];
 
 export const viewNamed = (name: string): View | undefined => VIEWS.find(view => view.name === name);
