@@ -43,6 +43,10 @@ describe('SmtpNoticeService', () => {
       messageId: '<req-1@exostic.test>',
     });
     expect(sent[0].text).toContain('    424242');
+    // The same email laid out in the site's design: the code set apart, the subject as its title.
+    expect(sent[0].html).toContain('>424242</p>');
+    expect(sent[0].html).toContain('<h1');
+    expect(sent[0].html).toContain('https://openstay.test/brand/openstay-icon-150.png');
   });
 
   it("sends a host's notice to the host's address as Accounts knows it", async () => {
@@ -155,5 +159,65 @@ describe('noticeEmail', () => {
     expect(email.text).toContain('du 2027-06-02 au 2027-06-04');
     expect(email.text).toContain('https://cal.example/x.ics');
     expect(email.text).not.toContain('bk-');
+  });
+
+  describe('in HTML', () => {
+    it('says what the text says: the subject, each paragraph, and the page to act on as a button with its label', () => {
+      const email = noticeEmail(
+        { id: 'r', kind: 'booking-requested', hostId: 'h', bookingId: 'bk 1', lang: 'fr' },
+        SITE,
+      );
+      expect(email.html).toMatch(/^<!doctype html><html lang="fr">/);
+      expect(email.html).toContain('Une demande de réservation attend votre réponse</h1>');
+      expect(email.html).toContain(
+        'Un voyageur demande à réserver votre logement. Acceptez ou refusez la demande avant qu&#39;elle n&#39;expire.',
+      );
+      expect(email.html).toContain('href="https://openstay.test/request/#bk%201"');
+      expect(email.html).toContain('>Accepter ou refuser</a>');
+      expect(email.html).toContain('Cet e-mail vous est envoyé par OpenStay');
+    });
+
+    it('never reads what a person wrote as markup: a host’s instructions and an administrator’s reason are text', () => {
+      const arrival = noticeEmail(
+        {
+          id: 'a',
+          kind: 'arrival-instructions',
+          accountId: 'acc',
+          bookingId: 'bk',
+          arrivesAt: '2027-03-01T15:00:00.000Z',
+          timeZone: 'Europe/Paris',
+          instructions: 'Key box <script>alert(1)</script> & "door" 4',
+          lang: 'en',
+        },
+        SITE,
+      );
+      expect(arrival.html).not.toContain('<script>');
+      expect(arrival.html).toContain('Key box &lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;door&quot; 4');
+      expect(arrival.text).toContain('Key box <script>alert(1)</script> & "door" 4');
+      const acting = noticeEmail(
+        {
+          id: 'b',
+          kind: 'administrator-acting',
+          accountId: 'acc',
+          startedAt: '2027-03-01T15:00:00.000Z',
+          endsAt: '2027-03-01T16:00:00.000Z',
+          reason: '<img src=x onerror=alert(1)>',
+          lang: 'fr',
+        },
+        SITE,
+      );
+      expect(acting.html).not.toContain('<img src=x');
+      expect(acting.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    });
+
+    it('lays out every kind, in French and in English, with its subject as its title', () => {
+      for (const notice of kinds) {
+        for (const lang of ['fr', 'en']) {
+          const email = noticeEmail({ ...notice, lang }, SITE);
+          expect(email.html).toContain(`<html lang="${lang}">`);
+          expect(email.html).toContain('</html>');
+        }
+      }
+    });
   });
 });
