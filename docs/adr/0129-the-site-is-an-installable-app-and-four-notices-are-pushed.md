@@ -12,6 +12,9 @@ booking confirmed, a booking cancelled; asked for the settings, the same as the 
 - **The site is installable.** It serves a web app manifest and a service worker at its root (`site/manifest.webmanifest`,
   `site/sw.js`): installed, it opens on the site, in its own window, with the brand's icons. The service worker caches nothing:
   the site is read from the network as before; it is there to receive pushes and open the page a tap names.
+  The home page offers it (`site/install.js`): a button in the bar, a band of its own and a link in the footer ask the browser
+  to install it where the browser offers to, and otherwise open the steps for the device (Safari's Share menu on iPhone and
+  iPad, its File menu on a Mac, the browser's menu elsewhere); once the site runs as the app, they are hidden.
 - **Messages have a page.** `/messages/` (and `/en/messages/`) lists the account's conversations, latest first, with their unread
   messages, and shows one at `#<id>`: its messages, a box to write, files to attach, a message to report. It reads and writes the
   Messaging routes that existed; opening a conversation marks it read. A traveller starts one from a listing, a host and a traveller

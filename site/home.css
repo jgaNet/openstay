@@ -138,8 +138,55 @@ button {
   color: var(--muted);
   font-weight: 500;
 }
-.nav a:hover {
+.nav a,
+.nav-more-btn,
+.bar .pill-btn {
+  white-space: nowrap;
+}
+.nav a:hover,
+.nav-more-btn:hover,
+.nav-more-btn[aria-expanded='true'] {
   background: var(--bg);
+  color: var(--ink);
+}
+.nav-more {
+  position: relative;
+}
+.nav-more-btn {
+  font: inherit;
+  font-weight: 500;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  padding: 8px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.nav-more-btn[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.nav-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 200px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 6px;
+  display: grid;
+  gap: 2px;
+  z-index: 10;
+}
+.nav-menu[hidden] {
+  display: none;
+}
+.nav .nav-menu a {
+  border-radius: 10px;
   color: var(--ink);
 }
 .pill-btn {
@@ -165,6 +212,7 @@ button {
 }
 .pill-btn:focus-visible,
 .nav a:focus-visible,
+.nav-more-btn:focus-visible,
 textarea:focus-visible,
 input:focus-visible {
   outline: 3px solid var(--teal-soft);
@@ -1091,4 +1139,113 @@ footer a {
   padding: 4px 12px;
   font-weight: 700;
   cursor: pointer;
+}
+/* Installing the app (ADR 129): a button in the bar, a band of its own, a dialog with the steps for the device. */
+.pill-btn[data-install] {
+  font: inherit;
+  font-weight: 600;
+}
+.bar .pill-btn.install-btn {
+  display: inline-flex;
+}
+[data-install][hidden] {
+  display: none !important;
+}
+.app-band {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  padding: 28px 36px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 28px;
+  align-items: center;
+}
+.app-band img {
+  width: 96px;
+  height: 96px;
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+}
+.app-band h2 {
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+}
+.app-band p {
+  margin: 10px 0 14px;
+  max-width: 62ch;
+}
+.install-dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 24px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.install-dialog::backdrop {
+  background: rgba(10, 20, 18, 0.45);
+}
+.install-dialog h2 {
+  font-size: 1.35rem;
+  margin: 0 0 8px;
+}
+.install-dialog h3 {
+  font-size: 1rem;
+  margin: 16px 0 6px;
+}
+.install-dialog ol {
+  margin: 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 6px;
+}
+.install-others {
+  margin-top: 14px;
+  display: grid;
+  gap: 6px;
+}
+.install-others summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--teal-ink);
+}
+.install-others ol {
+  margin: 8px 0 4px;
+}
+.install-close {
+  margin-top: 18px;
+  display: flex;
+  justify-content: flex-end;
+}
+@media (max-width: 900px) {
+  .bar .pill-btn.install-btn {
+    display: inline-flex;
+  }
+}
+@media (max-width: 640px) {
+  .app-band {
+    grid-template-columns: 1fr;
+    padding: 24px;
+    gap: 16px;
+  }
+  .app-band img {
+    width: 72px;
+    height: 72px;
+    border-radius: 18px;
+  }
+}
+@media (max-width: 1180px) {
+  .bar .pill-btn.install-btn {
+    padding: 9px 11px;
+  }
+  .bar .install-btn span {
+    display: none;
+  }
+}
+@media (max-width: 1060px) {
+  .nav:has(.nav-more) {
+    display: none;
+  }
 }
