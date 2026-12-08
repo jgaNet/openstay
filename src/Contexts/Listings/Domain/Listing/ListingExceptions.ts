@@ -703,3 +703,48 @@ export class InvalidRoomCount extends Exception {
     });
   }
 }
+
+/** An upload link's secret is a run of at least 32 letters and digits, drawn at random (ADR 129). */
+export class InvalidPhotoUploadLink extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'InvalidPhotoUploadLink',
+      message: 'An upload link is a run of at least 32 letters and digits',
+    });
+  }
+}
+
+/** No listing ever opened this upload link (ADR 129). */
+export class PhotoUploadLinkNotFound extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'PhotoUploadLinkNotFound',
+      message: 'This upload link does not exist',
+    });
+  }
+}
+
+/** The upload link was closed by the host, or replaced by a newer one (ADR 129): the host's assistant opens another. */
+export class PhotoUploadLinkClosed extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'PhotoUploadLinkClosed',
+      message: 'This upload link was closed or replaced by a newer one; ask your assistant for a new link',
+    });
+  }
+}
+
+/** The upload link is valid thirty minutes from when it was opened (ADR 129): the host's assistant opens another. */
+export class PhotoUploadLinkExpired extends Exception {
+  constructor(expiresAt: string) {
+    super({
+      service: 'Listings',
+      type: 'PhotoUploadLinkExpired',
+      message: 'This upload link has expired; ask your assistant for a new link',
+      context: { expiresAt },
+    });
+  }
+}

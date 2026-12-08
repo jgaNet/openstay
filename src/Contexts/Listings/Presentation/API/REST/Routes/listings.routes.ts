@@ -50,6 +50,8 @@ import {
   ListVerificationRequestsResSchema,
   GetListingToModerateResSchema,
   AddListingPhotoQuerySchema,
+  GetPhotoUploadLinkResSchema,
+  OpenPhotoUploadLinkResSchema,
   AddListingPhotoFromUrlBodySchema,
   ReorderListingPhotosBodySchema,
 } from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes.schema';
@@ -274,6 +276,35 @@ export const listingRoutes = function (
       schema: { tags: ['listings'], querystring: AddListingPhotoQuerySchema, response: ActionResSchema },
     },
     controller.addPhoto.bind(controller),
+  );
+
+  // An upload link (ADR 129): opened by the host and answered at once, since the assistant hands it on; closed as an action; read
+  // and sent through by whoever holds it, without signing in — the secret in the path is the proof.
+  fastify.post(
+    '/listings/:id/photo-upload-link/open',
+    { schema: { tags: ['listings'], response: OpenPhotoUploadLinkResSchema } },
+    controller.openPhotoUploadLink.bind(controller),
+  );
+
+  fastify.post(
+    '/listings/:id/photo-upload-link/close',
+    { schema: { tags: ['listings'], response: ActionResSchema } },
+    controller.closePhotoUploadLink.bind(controller),
+  );
+
+  fastify.get(
+    '/photo-upload-links/:secret',
+    { schema: { tags: ['listings'], response: GetPhotoUploadLinkResSchema } },
+    controller.getPhotoUploadLink.bind(controller),
+  );
+
+  fastify.post(
+    '/photo-upload-links/:secret/photos',
+    {
+      bodyLimit: ListingPhotoFile.MAX_BYTES,
+      schema: { tags: ['listings'], querystring: AddListingPhotoQuerySchema, response: ActionResSchema },
+    },
+    controller.addPhotoByLink.bind(controller),
   );
 
   fastify.post(

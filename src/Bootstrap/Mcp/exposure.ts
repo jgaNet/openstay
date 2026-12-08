@@ -32,6 +32,11 @@ export interface Exposure {
     approval: 'none' | 'required';
     /** True of the one read of the signed-in account (ADR 113): a client that links several accounts tells them apart by it. */
     profile: boolean;
+    /**
+     * The arguments a client may fill with a file the person sent in the conversation (ADR 129): ChatGPT gives each as an object with a
+     * temporary download address (`openai/fileParams`). None by default.
+     */
+    file_params: string[];
   };
   /**
    * `scopes_of`, when set, names the argument that names the operation this one serves (ADR 116): the token is then held to the
@@ -82,6 +87,11 @@ export function parseExposure(text: string, source: string): Exposure {
     throw new Error(`${source}: "mcp.approval" is none or required`);
   if (mcp.profile !== undefined && typeof mcp.profile !== 'boolean')
     throw new Error(`${source}: "mcp.profile" is true or false`);
+  if (
+    mcp.file_params !== undefined &&
+    (!Array.isArray(mcp.file_params) || mcp.file_params.some(name => typeof name !== 'string' || !name))
+  )
+    throw new Error(`${source}: "mcp.file_params" is a list of argument names`);
   if (!isObject(security) || (security.caller !== 'anyone' && security.caller !== 'signed-in'))
     throw new Error(`${source}: "security.caller" is anyone or signed-in`);
   if (!Array.isArray(security.scopes) || security.scopes.some(scope => typeof scope !== 'string'))
@@ -100,6 +110,7 @@ export function parseExposure(text: string, source: string): Exposure {
       risk: mcp.risk as RiskLevel,
       approval: mcp.approval,
       profile: mcp.profile === true,
+      file_params: Array.isArray(mcp.file_params) ? [...(mcp.file_params as string[])] : [],
     },
     security: {
       caller: security.caller,

@@ -109,6 +109,11 @@ export const LISTINGS_SCHEMA = `
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS time_zone_by TEXT;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS arrival_instructions TEXT;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS proposed_settings_json TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS photo_upload_link_json TEXT;
+  CREATE TABLE IF NOT EXISTS photo_upload_links (
+    secret TEXT PRIMARY KEY,
+    listing_id TEXT NOT NULL
+  );
   UPDATE listings SET house_rules_declared = CASE WHEN status = 'draft' THEN 0 ELSE 1 END WHERE house_rules_declared IS NULL;
   UPDATE listings SET suspended_by = 'host' WHERE status = 'suspended' AND suspended_by IS NULL;
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, seq);
@@ -167,6 +172,7 @@ type Row = {
   amenities_json: string;
   settings_json: string;
   proposed_settings_json: string;
+  photo_upload_link_json: string | null;
   pets: number;
   smoking: number;
   events: number;
@@ -241,6 +247,14 @@ export class PostgresListings implements IListingRepository {
     return Listing.fromSnapshot(
       toSnapshot(row, translations.get(row.id) ?? [], documents.get(row.id) ?? [], photos.get(row.id) ?? []),
     );
+  }
+
+  async findByPhotoUploadLink(secret: string): Promise<Listing | null> {
+    const link = await this.database.get<{ listing_id: string }>(
+      'SELECT listing_id FROM photo_upload_links WHERE secret = ?',
+      secret,
+    );
+    return link ? this.findById(link.listing_id) : null;
   }
 
   async findByHost(hostId: string): Promise<Listing[]> {
@@ -357,6 +371,7 @@ export class PostgresListings implements IListingRepository {
         1,
       );
       await this.saveProposedSettings(s.id, s.proposedSettings);
+      await this.savePhotoUploadLink(s.id, s.photoUploadLink ?? null);
       await this.saveTranslations(s.id, s.translations);
       await this.saveVerificationDocuments(s.id, s.verificationDocuments);
       await this.savePhotos(s.id, s.photos);
@@ -415,10 +430,30 @@ export class PostgresListings implements IListingRepository {
       );
     }
     await this.saveProposedSettings(s.id, s.proposedSettings);
+    await this.savePhotoUploadLink(s.id, s.photoUploadLink ?? null);
     await this.saveTranslations(s.id, s.translations);
     await this.saveVerificationDocuments(s.id, s.verificationDocuments);
     await this.savePhotos(s.id, s.photos);
     return Result.ok();
+  }
+
+  /**
+   * The listing's upload link (ADR 129), kept beside its row; every link ever opened is kept with the listing it was opened for, so
+   * that a send through a closed or replaced one is told so rather than not found.
+   */
+  private async savePhotoUploadLink(listingId: string, link: ListingSnapshot['photoUploadLink']): Promise<void> {
+    await this.database.run(
+      'UPDATE listings SET photo_upload_link_json = ? WHERE id = ?',
+      link ? JSON.stringify(link) : null,
+      listingId,
+    );
+    if (link) {
+      await this.database.run(
+        'INSERT INTO photo_upload_links (secret, listing_id) VALUES (?, ?) ON CONFLICT (secret) DO NOTHING',
+        link.secret,
+        listingId,
+      );
+    }
   }
 
   /** The settings a listing proposes (ADR 124), kept beside its row, in the same transaction as the rest of it. */
@@ -514,6 +549,9 @@ function toSnapshot(
     amenities: JSON.parse(row.amenities_json) as string[],
     settings: JSON.parse(row.settings_json) as string[],
     proposedSettings: JSON.parse(row.proposed_settings_json) as ListingSnapshot['proposedSettings'],
+    photoUploadLink: row.photo_upload_link_json
+      ? (JSON.parse(row.photo_upload_link_json) as ListingSnapshot['photoUploadLink'])
+      : null,
     houseRules: {
       pets: row.pets === 1,
       smoking: row.smoking === 1,

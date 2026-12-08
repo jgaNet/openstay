@@ -265,12 +265,18 @@ describe('a listing created through an assistant (get_listing_checklist)', () =>
     now = await checklist({ listingId });
     expect(now.next).toMatchObject({ step: 'photos', kind: 'upload' });
     expect(now.links.photos).toContain(listingId);
-    // A photo the tool cannot fetch (a file on the host's device, a private address) is refused with the page to upload it on.
+    // A photo the tool cannot fetch (a file on the host's device, a private address) is refused with an upload link opened for the
+    // listing (ADR 129): the host adds it from their device without signing in; each refusal opens a new one.
     for (const url of ['file:///Users/host/Pictures/mer.jpg', 'https://192.168.1.10/mer.jpg']) {
       const notFetched = refusal(await client.callTool({ name: 'add_listing_photo', arguments: { listingId, url } }));
-      expect(notFetched).toMatchObject({ error: 'PhotoUrlNotAllowed', uploadPage: now.links.photos });
-      expect(notFetched!.message).toContain(now.links.photos);
+      expect(notFetched).toMatchObject({
+        error: 'PhotoUrlNotAllowed',
+        uploadPage: expect.stringMatching(/\/photos\/#[0-9a-f]{40}$/),
+      });
+      expect(notFetched!.message).toContain(notFetched!.uploadPage);
     }
+    const link = await client.callTool({ name: 'open_photo_upload_link', arguments: { listingId } });
+    expect(link.structuredContent).toMatchObject({ url: expect.stringMatching(/\/photos\/#[0-9a-f]{40}$/) });
     now = await checklist({ listingId, skip: ['photos'] });
     expect(now.next).toMatchObject({ step: 'arrival', kind: 'text' });
     now = await checklist({ listingId, skip: ['photos', 'arrival'] });

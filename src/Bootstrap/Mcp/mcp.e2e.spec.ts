@@ -158,7 +158,11 @@ describe('the MCP channel', () => {
     // The host's photos (feature listing-photos): commands, not idempotent, with the route's shapes and the result the operation answers.
     const addPhoto = tools.find(tool => tool.name === 'add_listing_photo')!;
     expect(addPhoto.annotations).toMatchObject({ readOnlyHint: false, idempotentHint: false });
-    expect(addPhoto.inputSchema.required).toEqual(['listingId', 'url']);
+    // The photo is an address, or a file the host sent where the client passes files (ADR 129): ChatGPT reads the argument by `_meta`.
+    expect(addPhoto.inputSchema.required).toEqual(['listingId']);
+    expect(Object.keys(addPhoto.inputSchema.properties ?? {})).toEqual(['listingId', 'url', 'file']);
+    expect(addPhoto._meta).toMatchObject({ 'openai/fileParams': ['file'] });
+    expect(tools.find(tool => tool.name === 'open_photo_upload_link')!.inputSchema.required).toEqual(['listingId']);
     expect(addPhoto.outputSchema).toMatchObject({ required: ['id', 'url', 'type', 'size', 'addedAt'] });
     expect(tools.find(tool => tool.name === 'reorder_listing_photos')!.inputSchema.required).toEqual([
       'listingId',

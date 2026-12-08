@@ -46,6 +46,10 @@ import { GetListingToModerateQueryHandler } from '@Contexts/Listings/Application
 import { ListVerificationRequestsQueryHandler } from '@Contexts/Listings/Application/Queries/ListVerificationRequests/ListVerificationRequestsQueryHandler';
 import { GetVerificationDocumentQueryHandler } from '@Contexts/Listings/Application/Queries/GetVerificationDocument/GetVerificationDocumentQueryHandler';
 import { AddListingPhotoCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhoto/AddListingPhotoCommandEvent';
+import { OpenPhotoUploadLinkCommandEvent } from '@Contexts/Listings/Application/Commands/OpenPhotoUploadLink/OpenPhotoUploadLinkCommandEvent';
+import { ClosePhotoUploadLinkCommandEvent } from '@Contexts/Listings/Application/Commands/ClosePhotoUploadLink/ClosePhotoUploadLinkCommandEvent';
+import { AddListingPhotoByLinkCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoByLink/AddListingPhotoByLinkCommandEvent';
+import { GetPhotoUploadLinkQueryHandler } from '@Contexts/Listings/Application/Queries/GetPhotoUploadLink/GetPhotoUploadLinkQueryHandler';
 import { AddListingPhotoFromUrlCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandEvent';
 import { ReorderListingPhotosCommandEvent } from '@Contexts/Listings/Application/Commands/ReorderListingPhotos/ReorderListingPhotosCommandEvent';
 import { RemoveListingPhotoCommandEvent } from '@Contexts/Listings/Application/Commands/RemoveListingPhoto/RemoveListingPhotoCommandEvent';
@@ -359,6 +363,45 @@ export class FastifyListingController {
     return reply.acceptCommand(
       AddListingPhotoCommandEvent.set({
         listingId: req.params.id,
+        name: req.query.name,
+        bytes: new Uint8Array(req.body ?? []),
+      }),
+    );
+  }
+
+  /** Answered at once, since the assistant hands the link on (ADR 129): the page it opens and when it expires. */
+  async openPhotoUploadLink(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    return reply.awaitCommand(OpenPhotoUploadLinkCommandEvent.set({ listingId: req.params.id }));
+  }
+
+  /** Accepted at once: who closes it is decided when the operation runs (ADR 129). */
+  async closePhotoUploadLink(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(ClosePhotoUploadLinkCommandEvent.set({ listingId: req.params.id }));
+  }
+
+  /** The upload link as its page reads it, for whoever holds it (ADR 129); a link nobody opened is a 404. */
+  async getPhotoUploadLink(req: FastifyRequest<{ Params: { secret: string } }>, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(GetPhotoUploadLinkQueryHandler)
+      .handle({ secret: req.params.secret }, req.executionContext);
+    if (result.isFailure()) {
+      const error = result.error as { type?: string; message: string };
+      return reply.code(404).send({ error: error.type, message: error.message });
+    }
+    return result.data;
+  }
+
+  /**
+   * Accepted at once, without signing in: the link is the proof (ADR 129). Whether it is still open, and the photo's name, type and
+   * size, are decided when the operation runs; its result is the photo as it is kept.
+   */
+  async addPhotoByLink(
+    req: FastifyRequest<{ Params: { secret: string }; Querystring: { name: string }; Body: Buffer | undefined }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      AddListingPhotoByLinkCommandEvent.set({
+        secret: req.params.secret,
         name: req.query.name,
         bytes: new Uint8Array(req.body ?? []),
       }),

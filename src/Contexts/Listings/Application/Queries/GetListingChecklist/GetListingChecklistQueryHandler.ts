@@ -253,7 +253,7 @@ const TOOLS: Record<ChecklistStepKey, string> = {
   pricing: 'describe_listing',
   rules: 'declare_house_rules',
   texts: 'describe_listing',
-  photos: 'add_listing_photo',
+  photos: 'open_photo_upload_link',
   registration: 'set_registration_number',
   arrival: 'set_arrival_instructions',
   review: 'request_approval',
