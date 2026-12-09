@@ -22,7 +22,7 @@
     connectorName: 'OpenStay',
     // Streamable HTTP, stateless, POST only (ADR 105).
     transport: 'streamable-http',
-    // OAuth 2.1, Auth0 as the authorization server (ADR 103); public reads answer anonymously (mixed access).
+    // OAuth 2.1, OpenStay as its own authorization server (ADR 137); public reads answer anonymously (mixed access).
     auth: 'oauth-optional',
     protectedResourcePath: '/.well-known/oauth-protected-resource',
     // A feature flag per assistant whose integration is not built: true would mean someone built and verified it.
