@@ -8874,13 +8874,13 @@
         "openstay/risk": "L1",
         "openstay/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/listing-editor-v3.html",
+          "resourceUri": "ui://openstay/listing-editor-v4.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/listing-editor-v3.html"
+        "openai/outputTemplate": "ui://openstay/listing-editor-v4.html"
       }
     },
     {
@@ -17888,13 +17888,13 @@
         "openstay/risk": "L1",
         "openstay/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/photo-manager-v3.html",
+          "resourceUri": "ui://openstay/photo-manager-v4.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/photo-manager-v3.html"
+        "openai/outputTemplate": "ui://openstay/photo-manager-v4.html"
       }
     },
     {
@@ -31306,13 +31306,13 @@
         "openstay/risk": "L0",
         "openstay/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/availability-calendar-v3.html",
+          "resourceUri": "ui://openstay/availability-calendar-v4.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/availability-calendar-v3.html"
+        "openai/outputTemplate": "ui://openstay/availability-calendar-v4.html"
       }
     },
     {
@@ -31701,13 +31701,13 @@
         "openstay/risk": "L1",
         "openstay/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/booking-summary-v3.html",
+          "resourceUri": "ui://openstay/booking-summary-v4.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/booking-summary-v3.html"
+        "openai/outputTemplate": "ui://openstay/booking-summary-v4.html"
       }
     },
     {
@@ -32084,13 +32084,13 @@
         "openstay/risk": "L1",
         "openstay/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/host-dashboard-v3.html",
+          "resourceUri": "ui://openstay/host-dashboard-v4.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/host-dashboard-v3.html"
+        "openai/outputTemplate": "ui://openstay/host-dashboard-v4.html"
       }
     },
     {
@@ -32187,13 +32187,13 @@
         "openstay/risk": "L0",
         "openstay/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/listing-gallery-v3.html",
+          "resourceUri": "ui://openstay/listing-gallery-v4.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/listing-gallery-v3.html"
+        "openai/outputTemplate": "ui://openstay/listing-gallery-v4.html"
       }
     },
     {
@@ -32721,13 +32721,13 @@
         "openstay/risk": "L0",
         "openstay/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/listing-preview-v3.html",
+          "resourceUri": "ui://openstay/listing-preview-v4.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/listing-preview-v3.html"
+        "openai/outputTemplate": "ui://openstay/listing-preview-v4.html"
       }
     },
     {
@@ -32932,13 +32932,13 @@
         "openstay/risk": "L1",
         "openstay/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/booking-summary-v3.html",
+          "resourceUri": "ui://openstay/booking-summary-v4.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/booking-summary-v3.html"
+        "openai/outputTemplate": "ui://openstay/booking-summary-v4.html"
       }
     },
     {
@@ -33258,13 +33258,13 @@
         "openstay/risk": "L0",
         "openstay/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/search-results-v3.html",
+          "resourceUri": "ui://openstay/search-results-v4.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/search-results-v3.html"
+        "openai/outputTemplate": "ui://openstay/search-results-v4.html"
       }
     },
     {
