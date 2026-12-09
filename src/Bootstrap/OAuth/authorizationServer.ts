@@ -391,6 +391,8 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
       clientBasedCORS: () => true,
       features: {
         devInteractions: { enabled: false },
+        // The resource server reads `Authorization: Bearer` only: a token bound to a DPoP key would be one it cannot take.
+        dPoP: { enabled: false },
         registration: { enabled: true },
         revocation: { enabled: true },
         userinfo: { enabled: false },
@@ -424,11 +426,46 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
     const built = new Provider(issuer(), configuration);
     // Behind the platform's proxy, the scheme the client used is the forwarded one.
     built.proxy = true;
-    built.on('server_error', (_ctx: unknown, error: Error) =>
-      logger.error('The authorization server failed', { error: error.message }),
-    );
+    built.on('server_error', (_ctx: unknown, error: Error) => logger.error('The authorization server failed', error));
+    // Every refusal the protocol answers, with its reason and the client it answered: what the client sees is only `error`.
+    for (const event of REFUSAL_EVENTS) {
+      built.on(event as 'grant.error', (ctx: KoaContextWithOIDC, error: OAuthRefusal) =>
+        logger.warn('The authorization server refused a request', refusalOf(event, ctx, error)),
+      );
+    }
     return built;
   }
+}
+
+/** The library's events for a refused request, by endpoint. */
+const REFUSAL_EVENTS = [
+  'authorization.error',
+  'grant.error',
+  'registration_create.error',
+  'revocation.error',
+  'pushed_authorization_request.error',
+] as const;
+
+/** A refusal as the library throws it: the protocol's error, what the client is told, and what only the server knows. */
+interface OAuthRefusal {
+  error?: string;
+  error_description?: string;
+  error_detail?: string;
+  message?: string;
+}
+
+/** What a refusal is logged with: never a code, a token or an assertion, only what names the client and the reason. */
+export function refusalOf(event: string, ctx: KoaContextWithOIDC | undefined, error: OAuthRefusal) {
+  const params = (ctx?.oidc?.params ?? {}) as Record<string, unknown>;
+  const clientId = ctx?.oidc?.client?.clientId ?? (typeof params.client_id === 'string' ? params.client_id : undefined);
+  return {
+    event,
+    error: error.error ?? error.message,
+    description: error.error_description,
+    detail: error.error_detail,
+    clientId,
+    grantType: typeof params.grant_type === 'string' ? params.grant_type : undefined,
+  };
 }
 
 /** The delegation scopes an interaction asks the person to consent to, in the list's order. */

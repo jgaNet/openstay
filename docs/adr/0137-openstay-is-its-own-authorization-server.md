@@ -69,7 +69,10 @@ Documents as an experimental feature (draft-03, enabled by acknowledging the dra
   token is rotated at each use and lapses after thirty days unused; a suspended or closed account gets no new token.
   Tokens are signed by an asymmetric key published at the issuer's JWKS; the private keys are configuration of the
   composition root (a secret of the deployment, never in the tree or the database), and a rotation publishes the new
-  key beside the old one until the old one's last token has expired.
+  key beside the old one until the old one's last token has expired. The access token is a bearer token: the resource
+  reads `Authorization: Bearer` only, so the library's DPoP is off, and a client that sends a proof still gets a bearer
+  token. Each refusal of the protocol (`invalid_client`, `invalid_grant`, …) is logged with its reason and the client,
+  never with a code, a token or an assertion, since the client itself is told only the error's name.
 - **The verification stays behind `IDelegatedTokens`.** A second adapter verifies OpenStay's own tokens against its
   own keys and answers the same `DelegatedClaims`, the subject being the account's id; the transport and the contexts
   do not change. Since the subject is the account, no `AccountLink` is made for OpenStay's tokens.

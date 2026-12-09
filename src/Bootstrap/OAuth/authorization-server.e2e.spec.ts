@@ -4,6 +4,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { CryptoKey, decodeJwt, decodeProtectedHeader, exportJWK, generateKeyPair, JWK, SignJWT } from 'jose';
 
+import { Logger } from '@Architecture/Application';
+
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 import { Rfc6238TwoFactorCodes } from '@Contexts/Accounts/Infrastructure/Rfc6238TwoFactorCodes';
@@ -61,6 +63,15 @@ const documents = async (url: string | URL | Request) => {
   );
 };
 
+/** What the server logs, kept: a refusal's reason is read from here, as from production's logs. */
+const warnings: { message: string; meta?: Record<string, unknown> }[] = [];
+const logger: Logger = {
+  info: () => undefined,
+  debug: () => undefined,
+  error: () => undefined,
+  warn: (message, meta) => void warnings.push({ message, meta }),
+};
+
 let app: FastifyApplication;
 let origin: string;
 let api: string;
@@ -78,6 +89,7 @@ beforeAll(async () => {
     mcpResource: RESOURCE,
     mcpAuthorizationServer: 'openstay',
     oauthFetch: documents as typeof fetch,
+    logger,
     adminEmails: ADMIN,
   });
   await app.start(0);
@@ -239,10 +251,11 @@ async function tokenFor(
   redirect: URL,
   verifier: string,
   authentication: Record<string, string> = {},
+  headers: Record<string, string> = {},
 ) {
   const response = await fetch(`${origin}/oauth/token`, {
     method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    headers: { 'content-type': 'application/x-www-form-urlencoded', ...headers },
     body: new URLSearchParams({
       grant_type: 'authorization_code',
       code: redirect.searchParams.get('code')!,
@@ -560,6 +573,17 @@ describe('OpenStay as its own authorization server (ADR 137)', () => {
     const unsigned = await tokenFor(SIGNED_CLIENT, redirect, flow.verifier);
     expect(unsigned.status).toBe(401);
     expect(unsigned.body.error).toBe('invalid_client');
+    // The client is told `invalid_client` only; the log says which client, and why.
+    expect(warnings).toContainEqual({
+      message: 'The authorization server refused a request',
+      meta: expect.objectContaining({
+        event: 'grant.error',
+        error: 'invalid_client',
+        clientId: SIGNED_CLIENT,
+        grantType: 'authorization_code',
+        detail: expect.any(String),
+      }),
+    });
 
     const { status, body } = await tokenFor(
       SIGNED_CLIENT,
@@ -569,6 +593,28 @@ describe('OpenStay as its own authorization server (ADR 137)', () => {
     );
     expect(status).toBe(200);
     expect(decodeJwt(body.access_token)).toMatchObject({ client_id: SIGNED_CLIENT, aud: RESOURCE });
+    expect((await callTool(body.access_token, 'get_my_account')).isError).toBeFalsy();
+  });
+
+  it('issues bearer tokens only, even to a client that sends a DPoP proof, since the resource reads bearer tokens', async () => {
+    const metadata = (await (await fetch(`${origin}/.well-known/oauth-authorization-server`)).json()) as object;
+    expect(metadata).not.toHaveProperty('dpop_signing_alg_values_supported');
+
+    await account('oauth-jay@example.com');
+    const clientId = await publicClient('Assistant Jay');
+    const flow = (await startAuthorization(clientId)) as Flow;
+    const { html } = await follow(flow.browser, await signIn(flow, 'oauth-jay@example.com'));
+    const redirect = await consent(flow.browser, html!);
+    const { publicKey, privateKey } = await generateKeyPair('ES256');
+    const proof = await new SignJWT({ htm: 'POST', htu: `${origin}/oauth/token` })
+      .setProtectedHeader({ alg: 'ES256', typ: 'dpop+jwt', jwk: await exportJWK(publicKey) })
+      .setJti(randomBytes(16).toString('hex'))
+      .setIssuedAt()
+      .sign(privateKey);
+    const { status, body } = await tokenFor(clientId, redirect, flow.verifier, {}, { dpop: proof });
+    expect(status).toBe(200);
+    expect(body.token_type).toBe('Bearer');
+    expect(decodeJwt(body.access_token)).not.toHaveProperty('cnf');
     expect((await callTool(body.access_token, 'get_my_account')).isError).toBeFalsy();
   });
 
