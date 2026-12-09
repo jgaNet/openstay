@@ -39,6 +39,7 @@ import { UnitDetachedHandler } from '@Contexts/Hotels/Application/Events/UnitDet
 import { UnitsAddedHandler } from '@Contexts/Hotels/Application/Events/UnitsAddedHandler';
 import { UnitsBlockedHandler } from '@Contexts/Hotels/Application/Events/UnitsBlockedHandler';
 import { IEstablishmentActors } from '@Contexts/Hotels/Application/Ports/IEstablishmentActors';
+import { IExampleHosts } from '@Contexts/Hotels/Application/Ports/IExampleHosts';
 import { IUnitListings } from '@Contexts/Hotels/Application/Ports/IUnitListings';
 import { IUnitNights } from '@Contexts/Hotels/Application/Ports/IUnitNights';
 import { GetAllotmentQueryHandler } from '@Contexts/Hotels/Application/Queries/GetAllotment/GetAllotmentQueryHandler';
@@ -68,7 +69,7 @@ import { PostgresRoomTypes } from '@Contexts/Hotels/Infrastructure/PostgresRoomT
  * The Hotels context (ADR 109, the hotels storm), wired to the database. `actors` answers, from Accounts, who owns, manages or views an
  * organisation and whether its owner declared its trader information (EstablishmentActors); `listings` answers, from Listings, a unit's
  * listing and the countries a listing may be in (UnitListings); `nights` answers, from Booking's calendars, what each night of a unit
- * is (UnitNights); `clock` is OpenStay's one now. The policies say the units added, attached and detached, a type described and an
+ * is (UnitNights); `clock` is OpenStay's one now; `examples` answers, from Accounts, which hosts are examples (ExampleHosts). The policies say the units added, attached and detached, a type described and an
  * establishment placed on the map to Listings, a type's price to Pricing and the units blocked to Booking, each as an integration event
  * published through the outbox.
  */
@@ -78,6 +79,7 @@ export function hotelsWiring(
   listings: IUnitListings,
   nights: IUnitNights,
   clock: Clock,
+  examples: IExampleHosts,
 ) {
   const establishments = new PostgresEstablishments(database);
   const roomTypes = new PostgresRoomTypes(database);
@@ -132,7 +134,7 @@ export function hotelsWiring(
     ],
     queries: [
       new SearchRoomTypesQueryHandler(queries, listings, nights, clock),
-      new GetEstablishmentIndexQueryHandler(queries, listings),
+      new GetEstablishmentIndexQueryHandler(queries, listings, examples),
       new GetEstablishmentQueryHandler(queries, actors),
       new GetRoomTypeQueryHandler(queries, actors),
       new GetMyEstablishmentsQueryHandler(queries, actors),

@@ -79,6 +79,7 @@ const listing = (id: string, organisationId: string | null = 'org-1', status = '
   organisationId,
   status,
   coverPhotoUrl: null,
+  hostId: 'host-1',
 });
 
 describe('AttachUnitCommandHandler (the hotels storm)', () => {
