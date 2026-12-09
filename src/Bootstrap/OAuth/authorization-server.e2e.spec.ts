@@ -452,39 +452,69 @@ describe('OpenStay as its own authorization server (ADR 137)', () => {
     ]);
   });
 
-  it('asks for the second factor of an account that has it on, and refuses a wrong code', async () => {
+  it('asks for the second factor on a page of its own, the code alone, and refuses a wrong code', async () => {
     const ben = await account('oauth-ben@example.com');
     const secret = await withSecondFactor(ben.token);
     const clientId = await publicClient('Assistant Ben');
     const flow = (await startAuthorization(clientId)) as Flow;
 
+    // The first step: the email and the password, as the site's sign-in asks them.
+    expect(flow.html).toContain('name="email"');
+    expect(flow.html).toContain('name="password"');
+    expect(flow.html).not.toContain('name="code"');
+
+    // The password is right: the second step asks for the code, and nothing else.
     const asked = await signIn(flow, 'oauth-ben@example.com');
-    expect(asked.status).toBe(401);
+    expect(asked.status).toBe(200);
     const askedHtml = await asked.text();
+    expect(askedHtml).toContain('Vérification en deux étapes');
     expect(askedHtml).toContain('name="code"');
-    expect(askedHtml).toContain('Entrez le code de votre application');
+    expect(askedHtml).not.toContain('name="password"');
+    expect(askedHtml).not.toContain('name="email"');
+    expect(askedHtml).not.toContain(PASSWORD);
+    expect(askedHtml).toContain('oauth-ben@example.com');
 
     const wrong = await flow.browser.post(formAction(askedHtml, 'login'), {
       csrf: csrfIn(askedHtml),
-      email: 'oauth-ben@example.com',
-      password: PASSWORD,
       code: [0, 1].some(offset => totp.codeAt(secret, stepAt(new Date()) + offset) === '000000') ? '111111' : '000000',
     });
     expect(wrong.status).toBe(401);
     const wrongHtml = await wrong.text();
     expect(wrongHtml).toContain('Ce code est incorrect');
+    expect(wrongHtml).not.toContain('name="password"');
 
     // Confirming the second factor spent the current step's code: the next step's is the one the app shows next.
     const right = await flow.browser.post(formAction(wrongHtml, 'login'), {
       csrf: csrfIn(wrongHtml),
-      email: 'oauth-ben@example.com',
-      password: PASSWORD,
       code: totp.codeAt(secret, stepAt(new Date()) + 1),
     });
     const { html } = await follow(flow.browser, right);
     const redirect = await consent(flow.browser, html!);
     const { body } = await tokenFor(clientId, redirect, flow.verifier);
     expect(decodeJwt(body.access_token).sub).toBe(ben.id);
+  });
+
+  it('asks for the password again once the person chose another account, never taking a code alone for it', async () => {
+    const cal = await account('oauth-cal@example.com');
+    const secret = await withSecondFactor(cal.token);
+    const clientId = await publicClient('Assistant Cal');
+    const flow = (await startAuthorization(clientId)) as Flow;
+    const askedHtml = await (await signIn(flow, 'oauth-cal@example.com')).text();
+
+    // "Use another account" goes back to the first step, which lets the held sign-in go.
+    const restart = /<a href="([^"]+)">Utiliser un autre compte<\/a>/.exec(askedHtml)![1];
+    const again = await flow.browser.go(restart);
+    const againHtml = await again.text();
+    expect(againHtml).toContain('name="password"');
+
+    const codeAlone = await flow.browser.post(formAction(againHtml, 'login'), {
+      csrf: csrfIn(againHtml),
+      code: totp.codeAt(secret, stepAt(new Date()) + 1),
+    });
+    expect(codeAlone.status).toBe(400);
+    const expiredHtml = await codeAlone.text();
+    expect(expiredHtml).toContain('La vérification a expiré');
+    expect(expiredHtml).toContain('name="password"');
   });
 
   it('refuses a wrong password, a forged form, and the person who denies the assistant', async () => {

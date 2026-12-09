@@ -45,8 +45,12 @@ Documents as an experimental feature (draft-03, enabled by acknowledging the dra
   served by the API, on the issuer's origin (the cookies of the authorization are the issuer's, which the static site,
   on another origin, cannot hold): an email and a password, then the second factor when the account has it on — the
   `SignIn` command as it is (ADR 79), nothing added and nothing skipped; a refusal answers `SignInRefused` or asks for
-  the code exactly as the site does. No session is remembered between two authorizations: connecting an assistant is
-  rare, and each one asks for the password and the code.
+  the code exactly as the site does. The pages look like the site's sign-in (its tokens, its card, its fields, held to
+  `site/home.css` by a test). The code is asked on a page of its own, alone: the email and the password the first step
+  gave are held for the interaction in the process's memory, five minutes at most, never stored nor sent back in a page,
+  and given to `SignIn` with the code; a process restarted in between asks for the password again. No session is
+  remembered between two authorizations: connecting an assistant is rare, and each one asks for the password and the
+  code.
 - **The consent is OpenStay's, and it is the delegation.** After the sign-in, the page names the client (from its
   metadata document or its registration) and the scopes it asks (ADR 104's), and the person accepts or refuses. An
   acceptance makes or widens the `AgentAccess` of that (account, client) pair before the code is issued; a refusal
