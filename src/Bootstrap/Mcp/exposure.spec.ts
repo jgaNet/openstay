@@ -468,4 +468,23 @@ describe('the exposure fragments', () => {
       'show_search_results',
     ]);
   });
+
+  it('point each tool that reads what a view shows at the view, in its own description, where a host that reads only the tools finds it', () => {
+    const twins: Record<string, string> = {
+      search_accommodations: 'show_search_results',
+      check_availability: 'show_availability',
+      get_booking: 'show_booking',
+      get_quote: 'show_quote',
+      create_booking_quote: 'show_quote',
+      get_host_bookings: 'show_host_dashboard',
+      get_accommodation_details: 'show_listing_preview',
+      add_listing_photo: 'show_listing_photos',
+      upload_listing_photos: 'show_listing_photos',
+      remove_listing_photo: 'show_listing_photos',
+      reorder_listing_photos: 'show_listing_photos',
+    };
+    const described = Object.fromEntries(exposures.map(exposure => [exposure.mcp.name, exposure.mcp.description]));
+    for (const [tool, view] of Object.entries(twins))
+      expect([tool, described[tool]]).toEqual([tool, expect.stringContaining(view)]);
+  });
 });

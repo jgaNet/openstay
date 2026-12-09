@@ -11,6 +11,7 @@ mcp:
     each listing says whether it is one (`example`). Listings their host unlisted are never in it: read one by its id.
     Answers the listings in the stated order, with stable ids to pass to
     the other tools. Prices are in the minor unit of the currency.
+    To show the person what a search finds, call show_search_results with the same criteria: the same listings, as cards where the client renders views.
   read_only: true
   risk: L0
   approval: none
