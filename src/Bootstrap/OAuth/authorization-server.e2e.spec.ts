@@ -1,0 +1,566 @@
+import { createHash, randomBytes } from 'node:crypto';
+
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { decodeJwt, decodeProtectedHeader, exportJWK, generateKeyPair } from 'jose';
+
+import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { Rfc6238TwoFactorCodes } from '@Contexts/Accounts/Infrastructure/Rfc6238TwoFactorCodes';
+import { stepAt } from '@Contexts/Accounts/Domain/Account/TwoFactor';
+
+/**
+ * OpenStay's own authorization server (ADR 137), driven as an MCP client drives it: discovery from the resource's metadata,
+ * a client registered by its metadata document or by DCR, the authorization code with PKCE, the sign-in with the account's
+ * password and second factor on OpenStay's page, the consent made the delegation, the token for the MCP resource, a call to a
+ * tool with it, the refresh and its rotation, the revocation from the account, and a token the account has moved on from.
+ */
+const RESOURCE = 'https://api.openstay.example/mcp';
+const REDIRECT = 'https://assistant.example/callback';
+const DOCUMENT_CLIENT = 'https://assistant.example/oauth/client.json';
+const SCOPE = 'profile:read booking:read';
+const PASSWORD = 'a-long-password';
+const ADMIN = 'oauth-admin@example.com';
+
+/** The network a client's metadata document is fetched from: the one document this suite publishes. */
+const documents = async (url: string | URL | Request) => {
+  if (String(url) !== DOCUMENT_CLIENT) return new Response('not found', { status: 404 });
+  return new Response(
+    JSON.stringify({
+      client_id: DOCUMENT_CLIENT,
+      client_name: 'Doc Assistant',
+      redirect_uris: [REDIRECT],
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+      token_endpoint_auth_method: 'none',
+    }),
+    { status: 200, headers: { 'content-type': 'application/json' } },
+  );
+};
+
+let app: FastifyApplication;
+let origin: string;
+let api: string;
+beforeAll(async () => {
+  const { privateKey } = await generateKeyPair('ES256', { extractable: true });
+  const jwk = { ...(await exportJWK(privateKey)), kid: 'suite-key' };
+  app = await createApplication({
+    oauthIssuer: () => app.address,
+    oauthSigningKeys: JSON.stringify({ keys: [jwk] }),
+    mcpResource: RESOURCE,
+    mcpAuthorizationServer: 'openstay',
+    oauthFetch: documents as typeof fetch,
+    adminEmails: ADMIN,
+  });
+  await app.start(0);
+  origin = app.address;
+  api = `${origin}/${app.apiPrefix}`;
+});
+afterAll(() => app.stop());
+
+const request = (method: string, path: string, body?: unknown, token?: string) =>
+  fetch(`${api}${path}`, {
+    method,
+    headers: {
+      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+async function settled(operationId: string, token?: string): Promise<{ status: string; result?: unknown }> {
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const record = (await (
+      await fetch(`${api}/operations/${operationId}`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
+    ).json()) as { status: string; result?: unknown };
+    if (record.status && record.status !== 'PENDING' && record.status !== 'SENT') return record;
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  throw new Error('The operation never ended');
+}
+
+async function account(email: string): Promise<{ token: string; id: string }> {
+  const accepted = await request('POST', '/accounts', { email, password: PASSWORD, roles: ['traveller'] });
+  await settled(((await accepted.json()) as { operationId: string }).operationId);
+  const { token } = (await (await request('POST', '/accounts/login', { email, password: PASSWORD })).json()) as {
+    token: string;
+  };
+  const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };
+  return { token, id: me.id };
+}
+
+const totp = new Rfc6238TwoFactorCodes();
+async function withSecondFactor(token: string): Promise<string> {
+  const { secret } = (await (await request('POST', '/accounts/me/2fa', undefined, token)).json()) as { secret: string };
+  const confirmed = await request(
+    'POST',
+    '/accounts/me/2fa/confirm',
+    { code: totp.codeAt(secret, stepAt(new Date())) },
+    token,
+  );
+  expect(confirmed.status).toBe(200);
+  return secret;
+}
+
+/** A browser's cookies for the issuer, by name: enough for one flow at a time. */
+class Browser {
+  readonly #cookies = new Map<string, string>();
+
+  async go(url: string, init: RequestInit = {}): Promise<Response> {
+    const response = await fetch(new URL(url, origin), {
+      ...init,
+      redirect: 'manual',
+      headers: { ...(init.headers as Record<string, string>), cookie: this.cookieHeader(), 'accept-language': 'fr' },
+    });
+    for (const line of response.headers.getSetCookie()) {
+      const [pair, ...attributes] = line.split(';');
+      const [name, ...value] = pair.split('=');
+      const expired = attributes.some(a => /max-age=0|expires=thu, 01 jan 1970/i.test(a.trim()));
+      if (expired) this.#cookies.delete(name.trim());
+      else this.#cookies.set(name.trim(), value.join('='));
+    }
+    return response;
+  }
+
+  post(url: string, form: Record<string, string>): Promise<Response> {
+    return this.go(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(form).toString(),
+    });
+  }
+
+  private cookieHeader(): string {
+    return [...this.#cookies].map(([name, value]) => `${name}=${value}`).join('; ');
+  }
+}
+
+const location = (response: Response) => {
+  expect([302, 303]).toContain(response.status);
+  return response.headers.get('location')!;
+};
+const csrfIn = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)![1];
+const formAction = (html: string, kind: string) => new RegExp(`action="([^"]+/${kind})"`).exec(html)![1];
+
+interface Flow {
+  browser: Browser;
+  verifier: string;
+  state: string;
+  /** The page of the interaction the authorization opened, read. */
+  page: Response;
+  html: string;
+}
+
+async function startAuthorization(
+  clientId: string,
+  { scope = SCOPE, resource = RESOURCE } = {},
+): Promise<Flow | Response> {
+  const browser = new Browser();
+  const verifier = randomBytes(32).toString('base64url');
+  const state = randomBytes(8).toString('hex');
+  const query = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: REDIRECT,
+    response_type: 'code',
+    scope,
+    resource,
+    state,
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+    code_challenge_method: 'S256',
+  });
+  const opened = await browser.go(`/oauth/authorize?${query}`);
+  if (![302, 303].includes(opened.status) || !opened.headers.get('location')!.startsWith('/oauth/interaction/')) {
+    return opened;
+  }
+  const page = await browser.go(location(opened));
+  return { browser, verifier, state, page, html: await page.text() };
+}
+
+/** Follows the redirects after an interaction until the next page of OpenStay's, or the client's redirect. */
+async function follow(
+  browser: Browser,
+  response: Response,
+): Promise<{ redirect?: URL; page?: Response; html?: string }> {
+  let current = response;
+  for (let hops = 0; hops < 5; hops++) {
+    const next = location(current);
+    if (next.startsWith(REDIRECT)) return { redirect: new URL(next) };
+    current = await browser.go(next);
+    if (current.status === 200) return { page: current, html: await current.text() };
+  }
+  throw new Error('Too many redirects');
+}
+
+async function signIn(flow: Flow, email: string, extra: Record<string, string> = {}) {
+  return flow.browser.post(formAction(flow.html, 'login'), {
+    csrf: csrfIn(flow.html),
+    email,
+    password: PASSWORD,
+    ...extra,
+  });
+}
+
+async function consent(browser: Browser, html: string): Promise<URL> {
+  const allowed = await browser.post(formAction(html, 'consent'), { csrf: csrfIn(html) });
+  const { redirect } = await follow(browser, allowed);
+  return redirect!;
+}
+
+async function tokenFor(clientId: string, redirect: URL, verifier: string) {
+  const response = await fetch(`${origin}/oauth/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code: redirect.searchParams.get('code')!,
+      redirect_uri: REDIRECT,
+      client_id: clientId,
+      code_verifier: verifier,
+      resource: RESOURCE,
+    }),
+  });
+  return { status: response.status, body: (await response.json()) as Record<string, string> };
+}
+
+const refresh = async (clientId: string, refreshToken: string) => {
+  const response = await fetch(`${origin}/oauth/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+      client_id: clientId,
+      resource: RESOURCE,
+    }),
+  });
+  return { status: response.status, body: (await response.json()) as Record<string, string> };
+};
+
+/** The whole flow for an account without the second factor: the tokens, from authorization to code exchange. */
+async function connectAssistant(clientId: string, email: string) {
+  const flow = (await startAuthorization(clientId)) as Flow;
+  const { html } = await follow(flow.browser, await signIn(flow, email));
+  const redirect = await consent(flow.browser, html!);
+  return tokenFor(clientId, redirect, flow.verifier);
+}
+
+async function register(metadata: Record<string, unknown>) {
+  const response = await fetch(`${origin}/oauth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(metadata),
+  });
+  return { status: response.status, body: (await response.json()) as Record<string, string> };
+}
+
+const publicClient = (name: string) =>
+  register({
+    client_name: name,
+    redirect_uris: [REDIRECT],
+    grant_types: ['authorization_code', 'refresh_token'],
+    response_types: ['code'],
+    token_endpoint_auth_method: 'none',
+  }).then(({ body }) => body.client_id);
+
+async function callTool(accessToken: string, name: string) {
+  const transport = new StreamableHTTPClientTransport(new URL(`${origin}/mcp`), {
+    requestInit: { headers: { authorization: `Bearer ${accessToken}` } },
+  });
+  const client = new Client({ name: 'openstay-oauth-suite', version: 'test' });
+  await client.connect(transport);
+  try {
+    return (await client.callTool({ name, arguments: {} })) as {
+      isError?: boolean;
+      structuredContent?: Record<string, unknown>;
+    };
+  } finally {
+    await client.close();
+  }
+}
+
+const mcpStatus = async (accessToken: string) =>
+  (
+    await fetch(`${origin}/mcp`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'get_my_account', arguments: {} },
+      }),
+    })
+  ).status;
+
+describe('OpenStay as its own authorization server (ADR 137)', () => {
+  it('is found from the resource: its metadata names OpenStay, with PKCE, iss, registration and metadata documents', async () => {
+    const resource = (await (await fetch(`${origin}/.well-known/oauth-protected-resource/mcp`)).json()) as {
+      authorization_servers: string[];
+    };
+    expect(resource.authorization_servers).toEqual([origin]);
+
+    const metadata = (await (await fetch(`${origin}/.well-known/oauth-authorization-server`)).json()) as Record<
+      string,
+      unknown
+    >;
+    expect(metadata).toMatchObject({
+      issuer: origin,
+      authorization_endpoint: `${origin}/oauth/authorize`,
+      token_endpoint: `${origin}/oauth/token`,
+      registration_endpoint: `${origin}/oauth/register`,
+      revocation_endpoint: `${origin}/oauth/revoke`,
+      jwks_uri: `${origin}/oauth/jwks`,
+      authorization_response_iss_parameter_supported: true,
+      client_id_metadata_document_supported: true,
+    });
+    expect(metadata.code_challenge_methods_supported).toEqual(['S256']);
+    const jwks = (await (await fetch(`${origin}/oauth/jwks`)).json()) as { keys: Record<string, unknown>[] };
+    expect(jwks.keys).toEqual([expect.objectContaining({ kid: 'suite-key', kty: 'EC', crv: 'P-256' })]);
+    expect(jwks.keys[0]).not.toHaveProperty('d');
+  });
+
+  it('registers public clients only', async () => {
+    const accepted = await register({
+      client_name: 'Public',
+      redirect_uris: [REDIRECT],
+      token_endpoint_auth_method: 'none',
+    });
+    expect(accepted.status).toBe(201);
+    expect(accepted.body).not.toHaveProperty('client_secret');
+    const confidential = await register({
+      client_name: 'Confidential',
+      redirect_uris: [REDIRECT],
+      token_endpoint_auth_method: 'client_secret_basic',
+    });
+    expect(confidential.status).toBe(400);
+    expect(confidential.body.error).toBe('invalid_client_metadata');
+  });
+
+  it('signs the person in on OpenStay, makes the consent the delegation, and issues a token the MCP server takes', async () => {
+    const ana = await account('oauth-ana@example.com');
+    const clientId = await publicClient('Assistant Ana');
+    const flow = (await startAuthorization(clientId)) as Flow;
+    expect(flow.html).toContain('Assistant Ana');
+    expect(flow.html).toContain('name="password"');
+
+    const { html } = await follow(flow.browser, await signIn(flow, 'oauth-ana@example.com'));
+    expect(html).toContain('Autoriser cet assistant');
+    expect(html).toContain('lire votre profil');
+    expect(html).toContain('lire vos réservations et vos devis');
+
+    const redirect = await consent(flow.browser, html!);
+    expect(redirect.searchParams.get('state')).toBe(flow.state);
+    expect(redirect.searchParams.get('iss')).toBe(origin);
+
+    const { status, body } = await tokenFor(clientId, redirect, flow.verifier);
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ token_type: 'Bearer', scope: SCOPE });
+    expect(body.refresh_token).toEqual(expect.any(String));
+    expect(decodeProtectedHeader(body.access_token)).toMatchObject({ typ: 'at+jwt', alg: 'ES256', kid: 'suite-key' });
+    expect(decodeJwt(body.access_token)).toMatchObject({
+      iss: origin,
+      aud: RESOURCE,
+      sub: ana.id,
+      client_id: clientId,
+    });
+
+    const answer = await callTool(body.access_token, 'get_my_account');
+    expect(answer.isError).toBeFalsy();
+    expect(answer.structuredContent).toMatchObject({ id: ana.id });
+
+    const agents = (await (await request('GET', '/accounts/me/agents', undefined, ana.token)).json()) as Record<
+      string,
+      unknown
+    >[];
+    expect(agents).toEqual([
+      expect.objectContaining({ clientId, clientName: 'Assistant Ana', scopes: ['booking:read', 'profile:read'] }),
+    ]);
+  });
+
+  it('asks for the second factor of an account that has it on, and refuses a wrong code', async () => {
+    const ben = await account('oauth-ben@example.com');
+    const secret = await withSecondFactor(ben.token);
+    const clientId = await publicClient('Assistant Ben');
+    const flow = (await startAuthorization(clientId)) as Flow;
+
+    const asked = await signIn(flow, 'oauth-ben@example.com');
+    expect(asked.status).toBe(401);
+    const askedHtml = await asked.text();
+    expect(askedHtml).toContain('name="code"');
+    expect(askedHtml).toContain('Entrez le code de votre application');
+
+    const wrong = await flow.browser.post(formAction(askedHtml, 'login'), {
+      csrf: csrfIn(askedHtml),
+      email: 'oauth-ben@example.com',
+      password: PASSWORD,
+      code: [0, 1].some(offset => totp.codeAt(secret, stepAt(new Date()) + offset) === '000000') ? '111111' : '000000',
+    });
+    expect(wrong.status).toBe(401);
+    const wrongHtml = await wrong.text();
+    expect(wrongHtml).toContain('Ce code est incorrect');
+
+    // Confirming the second factor spent the current step's code: the next step's is the one the app shows next.
+    const right = await flow.browser.post(formAction(wrongHtml, 'login'), {
+      csrf: csrfIn(wrongHtml),
+      email: 'oauth-ben@example.com',
+      password: PASSWORD,
+      code: totp.codeAt(secret, stepAt(new Date()) + 1),
+    });
+    const { html } = await follow(flow.browser, right);
+    const redirect = await consent(flow.browser, html!);
+    const { body } = await tokenFor(clientId, redirect, flow.verifier);
+    expect(decodeJwt(body.access_token).sub).toBe(ben.id);
+  });
+
+  it('refuses a wrong password, a forged form, and the person who denies the assistant', async () => {
+    await account('oauth-cleo@example.com');
+    const clientId = await publicClient('Assistant Cleo');
+    const flow = (await startAuthorization(clientId)) as Flow;
+
+    const wrong = await flow.browser.post(formAction(flow.html, 'login'), {
+      csrf: csrfIn(flow.html),
+      email: 'oauth-cleo@example.com',
+      password: 'not-the-password',
+    });
+    expect(wrong.status).toBe(401);
+    expect(await wrong.text()).toContain('E-mail ou mot de passe incorrect');
+
+    const forged = await flow.browser.post(formAction(flow.html, 'login'), {
+      csrf: 'forged',
+      email: 'oauth-cleo@example.com',
+      password: PASSWORD,
+    });
+    expect(forged.status).toBe(403);
+
+    const { html } = await follow(flow.browser, await signIn(flow, 'oauth-cleo@example.com'));
+    const denied = await flow.browser.post(/action="([^"]+\/abort)"/.exec(html!)![1], { csrf: csrfIn(html!) });
+    const { redirect } = await follow(flow.browser, denied);
+    expect(redirect!.searchParams.get('error')).toBe('access_denied');
+    expect(redirect!.searchParams.has('code')).toBe(false);
+  });
+
+  it('asks for the password again at the next authorization, even in the same browser', async () => {
+    await account('oauth-hal@example.com');
+    const clientId = await publicClient('Assistant Hal');
+    const first = (await startAuthorization(clientId)) as Flow;
+    const { html } = await follow(first.browser, await signIn(first, 'oauth-hal@example.com'));
+    await consent(first.browser, html!);
+
+    const query = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: REDIRECT,
+      response_type: 'code',
+      scope: SCOPE,
+      resource: RESOURCE,
+      code_challenge: createHash('sha256').update(first.verifier).digest('base64url'),
+      code_challenge_method: 'S256',
+    });
+    const again = await first.browser.go(`/oauth/authorize?${query}`);
+    const page = await (await first.browser.go(location(again))).text();
+    expect(page).toContain('name="password"');
+  });
+
+  it('refuses the sign-in for a while after repeated failures, with the same answer as a wrong password', async () => {
+    await account('oauth-ivy@example.com');
+    const clientId = await publicClient('Assistant Ivy');
+    const flow = (await startAuthorization(clientId)) as Flow;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const wrong = await flow.browser.post(formAction(flow.html, 'login'), {
+        csrf: csrfIn(flow.html),
+        email: 'oauth-ivy@example.com',
+        password: `wrong-${attempt}`,
+      });
+      expect(wrong.status).toBe(401);
+    }
+    const right = await signIn(flow, 'oauth-ivy@example.com');
+    expect(right.status).toBe(401);
+    expect(await right.text()).toContain('E-mail ou mot de passe incorrect');
+  });
+
+  it('takes a client by its metadata document, named as the document names it', async () => {
+    await account('oauth-dan@example.com');
+    const flow = (await startAuthorization(DOCUMENT_CLIENT)) as Flow;
+    expect(flow.html).toContain('Doc Assistant');
+    const { html } = await follow(flow.browser, await signIn(flow, 'oauth-dan@example.com'));
+    const redirect = await consent(flow.browser, html!);
+    const { status, body } = await tokenFor(DOCUMENT_CLIENT, redirect, flow.verifier);
+    expect(status).toBe(200);
+    expect(decodeJwt(body.access_token).client_id).toBe(DOCUMENT_CLIENT);
+  });
+
+  it('issues tokens for the MCP resource and no other', async () => {
+    const clientId = await publicClient('Assistant Other');
+    const refused = (await startAuthorization(clientId, { resource: 'https://elsewhere.example/api' })) as Response;
+    const target = new URL(location(refused));
+    expect(target.searchParams.get('error')).toBe('invalid_target');
+  });
+
+  it('rotates the refresh token, and a used one is refused', async () => {
+    await account('oauth-eve@example.com');
+    const clientId = await publicClient('Assistant Eve');
+    const { body } = await connectAssistant(clientId, 'oauth-eve@example.com');
+
+    const renewed = await refresh(clientId, body.refresh_token);
+    expect(renewed.status).toBe(200);
+    expect(renewed.body.refresh_token).not.toBe(body.refresh_token);
+    expect(decodeJwt(renewed.body.access_token)).toMatchObject({ aud: RESOURCE });
+    expect((await callTool(renewed.body.access_token, 'get_my_account')).isError).toBeFalsy();
+
+    const replayed = await refresh(clientId, body.refresh_token);
+    expect(replayed.status).toBe(400);
+    expect(replayed.body.error).toBe('invalid_grant');
+  });
+
+  it('stops a client the person revokes on OpenStay: its token and its refresh token alike', async () => {
+    const fay = await account('oauth-fay@example.com');
+    const clientId = await publicClient('Assistant Fay');
+    const { body } = await connectAssistant(clientId, 'oauth-fay@example.com');
+    expect(await mcpStatus(body.access_token)).toBe(200);
+
+    const [access] = (await (await request('GET', '/accounts/me/agents', undefined, fay.token)).json()) as {
+      id: string;
+    }[];
+    const revoked = await request('POST', `/accounts/me/agents/${access.id}/revoke`, {}, fay.token);
+    const operation = ((await revoked.json()) as { operationId?: string }).operationId;
+    if (operation) expect((await settled(operation, fay.token)).status).toBe('SUCCESS');
+
+    expect(await mcpStatus(body.access_token)).toBe(401);
+    for (let attempt = 0; attempt < 100; attempt++) {
+      if ((await refresh(clientId, body.refresh_token)).status === 400) break;
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    expect((await refresh(clientId, body.refresh_token)).body.error).toBe('invalid_grant');
+
+    // Connecting it again is refused too: the revocation is once and for good (ADR 104).
+    const flow = (await startAuthorization(clientId)) as Flow;
+    const { html } = await follow(flow.browser, await signIn(flow, 'oauth-fay@example.com'));
+    const again = await flow.browser.post(formAction(html!, 'consent'), { csrf: csrfIn(html!) });
+    const { redirect } = await follow(flow.browser, again);
+    expect(redirect!.searchParams.get('error')).toBe('access_denied');
+  });
+
+  it('refuses the tokens of a session the account has moved on from', async () => {
+    const gus = await account('oauth-gus@example.com');
+    const clientId = await publicClient('Assistant Gus');
+    const { body } = await connectAssistant(clientId, 'oauth-gus@example.com');
+    expect(await mcpStatus(body.access_token)).toBe(200);
+
+    // A suspension and a reinstatement move the account's session epoch on, as a new password does.
+    const admin = await account(ADMIN);
+    for (const [path, payload] of [
+      ['suspend', { reason: 'checking the sessions' }],
+      ['reinstate', { note: 'checked' }],
+    ] as const) {
+      const accepted = await request('POST', `/admin/accounts/${gus.id}/${path}`, payload, admin.token);
+      const operation = ((await accepted.json()) as { operationId?: string }).operationId;
+      if (operation) expect((await settled(operation, admin.token)).status).toBe('SUCCESS');
+    }
+
+    expect(await mcpStatus(body.access_token)).toBe(401);
+    expect((await refresh(clientId, body.refresh_token)).body.error).toBe('invalid_grant');
+  });
+});
