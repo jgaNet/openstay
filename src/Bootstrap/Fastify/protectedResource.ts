@@ -21,6 +21,16 @@ export function protectedResourcePaths(resource: string): string[] {
     : [PROTECTED_RESOURCE_PATH];
 }
 
+/**
+ * The document's URL, as a 401 names it: from the resource OpenStay is configured as, never from the request, whose
+ * scheme behind the ingress is the proxy's `http` (RFC 9728, section 3.1: the well-known path before the resource's own).
+ */
+export function protectedResourceMetadataUrl(resource: string): string {
+  const url = new URL(resource);
+  const path = url.pathname.replace(/\/$/, '');
+  return `${url.origin}${PROTECTED_RESOURCE_PATH}${path === '/' ? '' : path}`;
+}
+
 /** The document itself (RFC 9728): the resource, its authorization servers, the scopes it understands, how a token is sent. */
 export function protectedResourceMetadata({ resource, authorizationServers }: ProtectedResource) {
   return {
