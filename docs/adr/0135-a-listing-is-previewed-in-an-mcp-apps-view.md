@@ -214,3 +214,13 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
 - The first photos of a gallery and the first covers of a search load at once (`loading="eager"`): a lazy image in a frame the
   host sizes after it renders may never be asked for.
 - In ChatGPT, the connection is refreshed after a deployment (`plugins/openstay/README.md`) so that it reads the new addresses.
+
+## Amendment: a photo is shown whole, and the views' third version (9 December 2026)
+
+- Reported: a portrait photo in the preview showed its ceiling and lost its room, cropped to the 3:2 frame from its middle.
+  The gallery's photo is now shown whole: one of another shape than the frame (more than about 12% away from 3:2: a portrait,
+  a panorama) stands on a blurred copy of itself, as galleries show them; one close to the frame's shape fills it. Nothing the
+  host framed is cut. A thumbnail and a search card still fill their frame, cropped from the photo's lower part (`object-position:
+  50% 65%`), where a room's subject usually stands.
+- The views are served at `ui://openstay/<view>-v3.html`, since a copy cached at v2 would keep cropping. A focal point the
+  host chooses is the later step if a crop still cuts what matters.

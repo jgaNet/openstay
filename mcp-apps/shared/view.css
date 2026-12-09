@@ -120,11 +120,31 @@ button[disabled] {
   display: grid;
   place-items: center;
 }
-.stage img {
+/* A photo is shown whole: one of another shape than the frame (a portrait in a landscape frame) stands on a blurred copy of
+   itself, as galleries show them, so that nothing the host framed is cut; one close to the frame's shape fills it. */
+.stage img.photo {
+  /* Pinned to the frame: in the stage's grid, a height of 100% alone would let the photo take its own height. */
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.stage[data-fit='cover'] img.photo {
+  object-fit: cover;
+}
+.stage img.backdrop {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  display: block;
+  filter: blur(24px) brightness(0.85);
+  transform: scale(1.15);
+}
+.stage[data-fit='cover'] img.backdrop {
+  display: none;
 }
 .stage .nav {
   position: absolute;
@@ -180,6 +200,8 @@ button[disabled] {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  /* A cropped photo keeps its lower part, where a room's subject usually stands (the floor, not the ceiling). */
+  object-position: 50% 65%;
   display: block;
 }
 .thumb .missing {
@@ -260,6 +282,7 @@ footer {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: 50% 65%;
   display: block;
 }
 .card-body {
