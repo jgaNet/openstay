@@ -4,6 +4,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { CryptoKey, decodeJwt, decodeProtectedHeader, exportJWK, generateKeyPair, JWK, SignJWT } from 'jose';
 
+import { Logger } from '@Architecture/Application';
+
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 import { Rfc6238TwoFactorCodes } from '@Contexts/Accounts/Infrastructure/Rfc6238TwoFactorCodes';
@@ -61,6 +63,15 @@ const documents = async (url: string | URL | Request) => {
   );
 };
 
+/** What the server logs, kept: a refusal's reason is read from here, as from production's logs. */
+const warnings: { message: string; meta?: Record<string, unknown> }[] = [];
+const logger: Logger = {
+  info: () => undefined,
+  debug: () => undefined,
+  error: () => undefined,
+  warn: (message, meta) => void warnings.push({ message, meta }),
+};
+
 let app: FastifyApplication;
 let origin: string;
 let api: string;
@@ -78,6 +89,7 @@ beforeAll(async () => {
     mcpResource: RESOURCE,
     mcpAuthorizationServer: 'openstay',
     oauthFetch: documents as typeof fetch,
+    logger,
     adminEmails: ADMIN,
   });
   await app.start(0);
@@ -239,10 +251,11 @@ async function tokenFor(
   redirect: URL,
   verifier: string,
   authentication: Record<string, string> = {},
+  headers: Record<string, string> = {},
 ) {
   const response = await fetch(`${origin}/oauth/token`, {
     method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    headers: { 'content-type': 'application/x-www-form-urlencoded', ...headers },
     body: new URLSearchParams({
       grant_type: 'authorization_code',
       code: redirect.searchParams.get('code')!,
@@ -439,39 +452,69 @@ describe('OpenStay as its own authorization server (ADR 137)', () => {
     ]);
   });
 
-  it('asks for the second factor of an account that has it on, and refuses a wrong code', async () => {
+  it('asks for the second factor on a page of its own, the code alone, and refuses a wrong code', async () => {
     const ben = await account('oauth-ben@example.com');
     const secret = await withSecondFactor(ben.token);
     const clientId = await publicClient('Assistant Ben');
     const flow = (await startAuthorization(clientId)) as Flow;
 
+    // The first step: the email and the password, as the site's sign-in asks them.
+    expect(flow.html).toContain('name="email"');
+    expect(flow.html).toContain('name="password"');
+    expect(flow.html).not.toContain('name="code"');
+
+    // The password is right: the second step asks for the code, and nothing else.
     const asked = await signIn(flow, 'oauth-ben@example.com');
-    expect(asked.status).toBe(401);
+    expect(asked.status).toBe(200);
     const askedHtml = await asked.text();
+    expect(askedHtml).toContain('Vérification en deux étapes');
     expect(askedHtml).toContain('name="code"');
-    expect(askedHtml).toContain('Entrez le code de votre application');
+    expect(askedHtml).not.toContain('name="password"');
+    expect(askedHtml).not.toContain('name="email"');
+    expect(askedHtml).not.toContain(PASSWORD);
+    expect(askedHtml).toContain('oauth-ben@example.com');
 
     const wrong = await flow.browser.post(formAction(askedHtml, 'login'), {
       csrf: csrfIn(askedHtml),
-      email: 'oauth-ben@example.com',
-      password: PASSWORD,
       code: [0, 1].some(offset => totp.codeAt(secret, stepAt(new Date()) + offset) === '000000') ? '111111' : '000000',
     });
     expect(wrong.status).toBe(401);
     const wrongHtml = await wrong.text();
     expect(wrongHtml).toContain('Ce code est incorrect');
+    expect(wrongHtml).not.toContain('name="password"');
 
     // Confirming the second factor spent the current step's code: the next step's is the one the app shows next.
     const right = await flow.browser.post(formAction(wrongHtml, 'login'), {
       csrf: csrfIn(wrongHtml),
-      email: 'oauth-ben@example.com',
-      password: PASSWORD,
       code: totp.codeAt(secret, stepAt(new Date()) + 1),
     });
     const { html } = await follow(flow.browser, right);
     const redirect = await consent(flow.browser, html!);
     const { body } = await tokenFor(clientId, redirect, flow.verifier);
     expect(decodeJwt(body.access_token).sub).toBe(ben.id);
+  });
+
+  it('asks for the password again once the person chose another account, never taking a code alone for it', async () => {
+    const cal = await account('oauth-cal@example.com');
+    const secret = await withSecondFactor(cal.token);
+    const clientId = await publicClient('Assistant Cal');
+    const flow = (await startAuthorization(clientId)) as Flow;
+    const askedHtml = await (await signIn(flow, 'oauth-cal@example.com')).text();
+
+    // "Use another account" goes back to the first step, which lets the held sign-in go.
+    const restart = /<a href="([^"]+)">Utiliser un autre compte<\/a>/.exec(askedHtml)![1];
+    const again = await flow.browser.go(restart);
+    const againHtml = await again.text();
+    expect(againHtml).toContain('name="password"');
+
+    const codeAlone = await flow.browser.post(formAction(againHtml, 'login'), {
+      csrf: csrfIn(againHtml),
+      code: totp.codeAt(secret, stepAt(new Date()) + 1),
+    });
+    expect(codeAlone.status).toBe(400);
+    const expiredHtml = await codeAlone.text();
+    expect(expiredHtml).toContain('La vérification a expiré');
+    expect(expiredHtml).toContain('name="password"');
   });
 
   it('refuses a wrong password, a forged form, and the person who denies the assistant', async () => {
@@ -560,6 +603,17 @@ describe('OpenStay as its own authorization server (ADR 137)', () => {
     const unsigned = await tokenFor(SIGNED_CLIENT, redirect, flow.verifier);
     expect(unsigned.status).toBe(401);
     expect(unsigned.body.error).toBe('invalid_client');
+    // The client is told `invalid_client` only; the log says which client, and why.
+    expect(warnings).toContainEqual({
+      message: 'The authorization server refused a request',
+      meta: expect.objectContaining({
+        event: 'grant.error',
+        error: 'invalid_client',
+        clientId: SIGNED_CLIENT,
+        grantType: 'authorization_code',
+        detail: expect.any(String),
+      }),
+    });
 
     const { status, body } = await tokenFor(
       SIGNED_CLIENT,
@@ -569,6 +623,28 @@ describe('OpenStay as its own authorization server (ADR 137)', () => {
     );
     expect(status).toBe(200);
     expect(decodeJwt(body.access_token)).toMatchObject({ client_id: SIGNED_CLIENT, aud: RESOURCE });
+    expect((await callTool(body.access_token, 'get_my_account')).isError).toBeFalsy();
+  });
+
+  it('issues bearer tokens only, even to a client that sends a DPoP proof, since the resource reads bearer tokens', async () => {
+    const metadata = (await (await fetch(`${origin}/.well-known/oauth-authorization-server`)).json()) as object;
+    expect(metadata).not.toHaveProperty('dpop_signing_alg_values_supported');
+
+    await account('oauth-jay@example.com');
+    const clientId = await publicClient('Assistant Jay');
+    const flow = (await startAuthorization(clientId)) as Flow;
+    const { html } = await follow(flow.browser, await signIn(flow, 'oauth-jay@example.com'));
+    const redirect = await consent(flow.browser, html!);
+    const { publicKey, privateKey } = await generateKeyPair('ES256');
+    const proof = await new SignJWT({ htm: 'POST', htu: `${origin}/oauth/token` })
+      .setProtectedHeader({ alg: 'ES256', typ: 'dpop+jwt', jwk: await exportJWK(publicKey) })
+      .setJti(randomBytes(16).toString('hex'))
+      .setIssuedAt()
+      .sign(privateKey);
+    const { status, body } = await tokenFor(clientId, redirect, flow.verifier, {}, { dpop: proof });
+    expect(status).toBe(200);
+    expect(body.token_type).toBe('Bearer');
+    expect(decodeJwt(body.access_token)).not.toHaveProperty('cnf');
     expect((await callTool(body.access_token, 'get_my_account')).isError).toBeFalsy();
   });
 

@@ -1,7 +1,10 @@
+import { BRAND_MARK, STYLES } from '@Bootstrap/OAuth/interactionStyles';
+
 /**
- * The pages of OpenStay's authorization server (ADR 137): signing in with the account's password and, when the account has it on,
- * its second factor; then consenting to what an assistant asks. Served by the API, on the issuer's origin, as plain HTML forms
- * that work without JavaScript; each form carries the interaction's CSRF token. In French or in English, as the browser asks.
+ * The pages of OpenStay's authorization server (ADR 137), in the site's look (`interactionStyles`): signing in with the
+ * account's email and password, then, when the account has it on, its second factor alone, on a page of its own; then
+ * consenting to what an assistant asks. Served by the API, on the issuer's origin, as plain HTML forms that work without
+ * JavaScript; each form carries the interaction's CSRF token. In French or in English, as the browser asks.
  */
 
 export type Language = 'fr' | 'en';
@@ -14,17 +17,25 @@ const escape = (text: string): string =>
 
 const TEXTS = {
   fr: {
-    signInTitle: 'Connecter un assistant à OpenStay',
+    signInTitle: 'Se connecter',
     signInLead: (client: string) =>
-      `<strong>${client}</strong> demande à agir pour votre compte OpenStay. Connectez-vous pour continuer.`,
+      `<strong>${client}</strong> demande à agir pour votre compte OpenStay. Connectez-vous avec l'e-mail et le mot de passe de votre compte.`,
     email: 'E-mail',
     password: 'Mot de passe',
     code: 'Code de vérification',
     codeHint: "Le code à six chiffres de votre application d'authentification, ou un code de récupération.",
     signIn: 'Se connecter',
     cancel: 'Annuler',
+    show: 'Afficher',
+    hide: 'Masquer',
+    forgot: 'Mot de passe oublié ?',
+    codeTitle: 'Vérification en deux étapes',
+    codeLead: (email: string) =>
+      `Connecté en tant que <strong>${email}</strong>. Entrez le code de votre application d'authentification.`,
+    verify: 'Vérifier',
+    otherAccount: 'Utiliser un autre compte',
+    codeExpired: 'La vérification a expiré. Reconnectez-vous avec votre e-mail et votre mot de passe.',
     refused: 'E-mail ou mot de passe incorrect.',
-    needCode: "Entrez le code de votre application d'authentification, ou un code de récupération.",
     wrongCode: 'Ce code est incorrect ou déjà utilisé.',
     consentTitle: 'Autoriser cet assistant ?',
     consentLead: (client: string) => `<strong>${client}</strong> pourra, pour votre compte :`,
@@ -36,17 +47,24 @@ const TEXTS = {
     expired: 'Cette demande a expiré. Recommencez depuis votre assistant.',
   },
   en: {
-    signInTitle: 'Connect an assistant to OpenStay',
+    signInTitle: 'Sign in',
     signInLead: (client: string) =>
-      `<strong>${client}</strong> asks to act for your OpenStay account. Sign in to continue.`,
+      `<strong>${client}</strong> asks to act for your OpenStay account. Sign in with the email and password of your account.`,
     email: 'Email',
     password: 'Password',
     code: 'Verification code',
     codeHint: 'The six-digit code from your authenticator app, or a recovery code.',
     signIn: 'Sign in',
     cancel: 'Cancel',
+    show: 'Show',
+    hide: 'Hide',
+    forgot: 'Forgot your password?',
+    codeTitle: 'Two-step verification',
+    codeLead: (email: string) => `Signed in as <strong>${email}</strong>. Enter the code from your authenticator app.`,
+    verify: 'Verify',
+    otherAccount: 'Use another account',
+    codeExpired: 'The verification has expired. Sign in again with your email and password.',
     refused: 'The email or the password is wrong.',
-    needCode: 'Enter the code from your authenticator app, or a recovery code.',
     wrongCode: 'This code is wrong or already used.',
     consentTitle: 'Allow this assistant?',
     consentLead: (client: string) => `<strong>${client}</strong> will be able, for your account, to:`,
@@ -91,71 +109,132 @@ const SCOPES: Record<Language, Record<string, string>> = {
   },
 };
 
-function page(language: Language, title: string, body: string): string {
+/** Where the site is: its mark links home, and a forgotten password is reset there. */
+export interface Site {
+  /** The site's origin, `https://openstay.exostic.com`; none, the mark links nowhere and no reset is offered. */
+  site?: string;
+}
+
+const siteUrl = (site: string | undefined, language: Language, path: string) =>
+  site ? `${site.replace(/\/$/, '')}/${language === 'en' ? 'en/' : ''}${path}` : undefined;
+
+function page(language: Language, title: string, body: string, site?: string): string {
+  const t = TEXTS[language];
+  const home = siteUrl(site, language, '');
+  const brand = `${BRAND_MARK}\nOpenStay`;
   return `<!DOCTYPE html>
 <html lang="${language}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0f766e">
 <title>${escape(title)} · OpenStay</title>
-<style>
-  body { font: 16px/1.5 system-ui, sans-serif; background: #f6f4ef; color: #1d1b17; margin: 0; }
-  main { max-width: 26rem; margin: 3rem auto; background: #fff; padding: 2rem; border-radius: 12px; box-shadow: 0 1px 4px #0002; }
-  h1 { font-size: 1.3rem; margin-top: 0; } label { display: block; margin-top: 1rem; font-weight: 600; }
-  input { width: 100%; box-sizing: border-box; padding: .6rem; font: inherit; border: 1px solid #bbb; border-radius: 8px; }
-  .hint { color: #666; font-size: .85rem; } .error { color: #a3221c; } ul { padding-left: 1.2rem; }
-  .actions { display: flex; gap: .75rem; margin-top: 1.5rem; }
-  button { font: inherit; padding: .6rem 1.2rem; border-radius: 8px; border: 1px solid #1d1b17; background: #fff; cursor: pointer; }
-  button.primary { background: #1d1b17; color: #fff; }
-</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=Inter:wght@400;500;600&amp;display=swap">
+<style>${STYLES}</style>
 </head>
-<body><main>
-<h1>${escape(title)}</h1>
+<body>
+<header class="bar"><div class="wrap">${home ? `<a class="brand" href="${escape(home)}" aria-label="OpenStay">${brand}</a>` : `<span class="brand">${brand}</span>`}</div></header>
+<main class="wrap auth">
+<section class="auth-card" aria-labelledby="title">
+<h1 id="title">${escape(title)}</h1>
 ${body}
-</main></body>
+</section>
+</main>
+<script>
+document.querySelectorAll('.pw button').forEach(function (b) {
+  b.hidden = false;
+  b.addEventListener('click', function () {
+    var input = b.parentElement.querySelector('input');
+    var shown = input.type === 'text';
+    input.type = shown ? 'password' : 'text';
+    b.textContent = shown ? ${JSON.stringify(t.show)} : ${JSON.stringify(t.hide)};
+  });
+});
+</script>
+</body>
 </html>`;
 }
 
-export interface SignInPage {
+const alert = (kind: 'error' | 'ok', text: string) =>
+  `<div class="alert ${kind}" role="${kind === 'error' ? 'alert' : 'status'}">${escape(text)}</div>`;
+
+const cancelForm = (abort: string, csrf: string, label: string) =>
+  `<form class="switch" method="post" action="${escape(abort)}"><input type="hidden" name="csrf" value="${escape(csrf)}"><button type="submit">${escape(label)}</button></form>`;
+
+export interface SignInPage extends Site {
   language: Language;
   action: string;
   abort: string;
   csrf: string;
   client: string;
   email?: string;
-  /** Whether the second factor is asked: the password was right and the account has it on. */
-  askCode?: boolean;
-  error?: 'refused' | 'needCode' | 'wrongCode';
+  error?: 'refused' | 'codeExpired';
 }
 
-export function signInPage({ language, action, abort, csrf, client, email, askCode, error }: SignInPage): string {
+/** The first step: the account's email and password, as the site's sign-in asks them. */
+export function signInPage({ language, action, abort, csrf, client, email, error, site }: SignInPage): string {
   const t = TEXTS[language];
-  const message = error ? `<p class="error" role="alert">${escape(t[error])}</p>` : '';
-  const code = askCode
-    ? `<label for="code">${t.code}</label>
-<input id="code" name="code" autocomplete="one-time-code" inputmode="numeric" required autofocus>
-<p class="hint">${t.codeHint}</p>`
-    : '';
+  const forgot = siteUrl(site, language, 'reset/');
   return page(
     language,
     t.signInTitle,
-    `<p>${t.signInLead(escape(client))}</p>
-${message}
+    `<p class="lede">${t.signInLead(escape(client))}</p>
+${error ? alert('error', t[error]) : ''}
 <form method="post" action="${escape(action)}">
 <input type="hidden" name="csrf" value="${escape(csrf)}">
+<div class="field">
 <label for="email">${t.email}</label>
-<input id="email" name="email" type="email" autocomplete="username" value="${escape(email ?? '')}" required ${askCode ? '' : 'autofocus'}>
+<input id="email" name="email" type="email" autocomplete="username" inputmode="email" value="${escape(email ?? '')}" required${email ? '' : ' autofocus'}>
+</div>
+<div class="field">
 <label for="password">${t.password}</label>
-<input id="password" name="password" type="password" autocomplete="current-password" required>
-${code}
-<div class="actions"><button class="primary" type="submit">${t.signIn}</button></div>
+<div class="pw"><input id="password" name="password" type="password" autocomplete="current-password" required${email ? ' autofocus' : ''}><button type="button" hidden>${t.show}</button></div>
+</div>
+<button class="submit" type="submit">${t.signIn}</button>
 </form>
-<form method="post" action="${escape(abort)}"><input type="hidden" name="csrf" value="${escape(csrf)}"><div class="actions"><button type="submit">${t.cancel}</button></div></form>`,
+${forgot ? `<p class="switch"><a href="${escape(forgot)}" target="_blank" rel="noopener">${t.forgot}</a></p>` : ''}
+${cancelForm(abort, csrf, t.cancel)}`,
+    site,
   );
 }
 
-export interface ConsentPage {
+export interface CodePage extends Site {
+  language: Language;
+  action: string;
+  abort: string;
+  csrf: string;
+  /** The page of the first step, to sign in with another account. */
+  restart: string;
+  email: string;
+  error?: 'wrongCode';
+}
+
+/** The second step, once the password was right: the code alone, for the account the first step named. */
+export function codePage({ language, action, abort, csrf, restart, email, error, site }: CodePage): string {
+  const t = TEXTS[language];
+  return page(
+    language,
+    t.codeTitle,
+    `<p class="lede">${t.codeLead(escape(email))}</p>
+${error ? alert('error', t[error]) : ''}
+<form method="post" action="${escape(action)}">
+<input type="hidden" name="csrf" value="${escape(csrf)}">
+<div class="field">
+<label for="code">${t.code}</label>
+<input id="code" name="code" type="text" autocomplete="one-time-code" inputmode="numeric" required autofocus>
+<span class="hint">${t.codeHint}</span>
+</div>
+<button class="submit" type="submit">${t.verify}</button>
+</form>
+<p class="switch"><a href="${escape(restart)}">${t.otherAccount}</a></p>
+${cancelForm(abort, csrf, t.cancel)}`,
+    site,
+  );
+}
+
+export interface ConsentPage extends Site {
   language: Language;
   action: string;
   abort: string;
@@ -164,23 +243,22 @@ export interface ConsentPage {
   scopes: string[];
 }
 
-export function consentPage({ language, action, abort, csrf, client, scopes }: ConsentPage): string {
+export function consentPage({ language, action, abort, csrf, client, scopes, site }: ConsentPage): string {
   const t = TEXTS[language];
   const items = scopes.map(scope => `<li>${escape(SCOPES[language][scope] ?? scope)}</li>`).join('');
   return page(
     language,
     t.consentTitle,
-    `<p>${t.consentLead(escape(client))}</p>
-<ul>${items}</ul>
-<p class="hint">${t.consentNote}</p>
-<div class="actions">
-<form method="post" action="${escape(action)}"><input type="hidden" name="csrf" value="${escape(csrf)}"><button class="primary" type="submit">${t.allow}</button></form>
-<form method="post" action="${escape(abort)}"><input type="hidden" name="csrf" value="${escape(csrf)}"><button type="submit">${t.deny}</button></form>
-</div>`,
+    `<p class="lede">${t.consentLead(escape(client))}</p>
+<ul class="scopes">${items}</ul>
+<p class="fine">${t.consentNote}</p>
+<form method="post" action="${escape(action)}"><input type="hidden" name="csrf" value="${escape(csrf)}"><button class="submit" type="submit">${t.allow}</button></form>
+<form method="post" action="${escape(abort)}"><input type="hidden" name="csrf" value="${escape(csrf)}"><button class="secondary" type="submit">${t.deny}</button></form>`,
+    site,
   );
 }
 
-export function messagePage(language: Language, kind: 'revoked' | 'expired'): string {
+export function messagePage(language: Language, kind: 'revoked' | 'expired', site?: string): string {
   const t = TEXTS[language];
-  return page(language, t.signInTitle, `<p>${escape(t[kind])}</p>`);
+  return page(language, t.signInTitle, `<p class="lede">${escape(t[kind])}</p>`, site);
 }

@@ -17,7 +17,8 @@ import { TwoFactorRequired, WrongTwoFactorCode } from '@Contexts/Accounts/Domain
 import { DELEGATION_SCOPES, delegationScopesOf } from '@Contexts/Accounts/Domain/AgentAccess/Scopes';
 import { SESSION_EPOCH_CLAIM } from '@Contexts/Accounts/Infrastructure/OpenStayDelegatedTokens';
 
-import { consentPage, languageOf, messagePage, signInPage } from '@Bootstrap/OAuth/interactionPages';
+import { codePage, consentPage, languageOf, messagePage, signInPage } from '@Bootstrap/OAuth/interactionPages';
+import { PendingSignIns } from '@Bootstrap/OAuth/pendingSignIns';
 import { PostgresOAuthStore } from '@Bootstrap/OAuth/PostgresOAuthStore';
 import { SignInAttempts } from '@Bootstrap/OAuth/signInAttempts';
 
@@ -55,6 +56,8 @@ export interface AuthorizationServerOptions {
   /** What fetches a client's metadata document: the platform's, behind the library's own guards; a suite gives its own. */
   fetch?: typeof fetch;
   attempts?: SignInAttempts;
+  /** The site's origin: the pages' mark links to it, and a forgotten password is reset there. */
+  site?: string;
 }
 
 /**
@@ -67,6 +70,8 @@ export interface AuthorizationServerOptions {
  */
 export function serveAuthorizationServer(app: FastifyApplication, options: AuthorizationServerOptions): void {
   const attempts = options.attempts ?? new SignInAttempts();
+  const pending = new PendingSignIns();
+  const site = options.site;
   let built: Provider | undefined;
   const provider = (): Provider => (built ??= buildProvider(options));
   const issuer = () => (typeof options.issuer === 'function' ? options.issuer() : options.issuer);
@@ -131,13 +136,15 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
       const language = languageOf(request.headers['accept-language']);
       const interaction = await details(request, reply);
       if (!interaction || interaction.uid !== request.params.uid)
-        return html(reply, messagePage(language, 'expired'), 400);
+        return html(reply, messagePage(language, 'expired', site), 400);
       const { uid, prompt, params } = interaction;
       const client = await clientName(String(params.client_id));
       if (prompt.name === 'login') {
+        // The first step again: a sign-in held for its code is let go, as with "use another account".
+        pending.drop(uid);
         return html(
           reply,
-          signInPage({ language, action: urls(uid).login, abort: urls(uid).abort, csrf: csrfOf(uid), client }),
+          signInPage({ language, action: urls(uid).login, abort: urls(uid).abort, csrf: csrfOf(uid), client, site }),
         );
       }
       return html(
@@ -149,6 +156,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
           csrf: csrfOf(uid),
           client,
           scopes: requestedScopes(prompt.details),
+          site,
         }),
       );
     });
@@ -158,31 +166,30 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
       const interaction = await details(request, reply);
       const { uid } = request.params;
       if (!interaction || interaction.uid !== uid || interaction.prompt.name !== 'login') {
-        return html(reply, messagePage(language, 'expired'), 400);
+        return html(reply, messagePage(language, 'expired', site), 400);
       }
       const form = request.body ?? {};
-      if (!csrfHolds(uid, form.csrf)) return html(reply, messagePage(language, 'expired'), 403);
-      const email = String(form.email ?? '').trim();
-      const password = String(form.password ?? '');
-      const proof = String(form.code ?? '').trim();
+      if (!csrfHolds(uid, form.csrf)) return html(reply, messagePage(language, 'expired', site), 403);
       const client = await clientName(String(interaction.params.client_id));
-      const again = (error: 'refused' | 'needCode' | 'wrongCode', askCode = false) =>
-        html(
-          reply,
-          signInPage({
-            language,
-            action: urls(uid).login,
-            abort: urls(uid).abort,
-            csrf: csrfOf(uid),
-            client,
-            email,
-            askCode,
-            error,
-          }),
-          401,
-        );
+      const pages = { action: urls(uid).login, abort: urls(uid).abort, csrf: csrfOf(uid), site, language };
+      const firstStep = (email: string, error?: 'refused' | 'codeExpired', status = 401) =>
+        html(reply, signInPage({ ...pages, client, email, error }), status);
+      const secondStep = (email: string, error?: 'wrongCode', status = 200) =>
+        html(reply, codePage({ ...pages, restart: `${INTERACTION}/${uid}`, email, error }), status);
 
-      if (!attempts.allowed(email)) return again('refused');
+      // The second step sends the code alone: the email and the password are the first step's, held for it.
+      const codeStep = form.code !== undefined && form.email === undefined;
+      const held = codeStep ? pending.of(uid) : undefined;
+      if (codeStep && !held) return firstStep('', 'codeExpired', 400);
+      const email = held?.email ?? String(form.email ?? '').trim();
+      const password = held?.password ?? String(form.password ?? '');
+      const proof = codeStep ? String(form.code ?? '').trim() : '';
+      if (codeStep && !proof) return secondStep(email, 'wrongCode', 400);
+
+      if (!attempts.allowed(email)) {
+        pending.drop(uid);
+        return firstStep(email, 'refused');
+      }
       const context = app.executionContext(request.executionContext?.traceId ?? uid);
       const command = SignInCommandEvent.set({
         email,
@@ -192,18 +199,24 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
       const result = (await awaitOperation(context.eventBus.publish(command, context))).result;
       if (!result || result.isFailure()) {
         const error: unknown = result?.error;
-        // The password was right and no proof was given: the code is asked, and nothing is counted against the person.
-        if (error instanceof TwoFactorRequired && !proof) return again('needCode', true);
-        attempts.failed(email);
-        // A code that does not prove the sign-in is answered as the account answers it: the code is asked again.
-        if (error instanceof TwoFactorRequired || error instanceof WrongTwoFactorCode) return again('wrongCode', true);
-        if (error !== undefined && !Exception.isException(error)) {
-          options.logger.error('The authorization server could not sign the person in', {
-            error: error instanceof Error ? error.message : String(error),
-          });
+        // The password was right and the account asks for its second factor: the code is asked, on its own page, and
+        // nothing is counted against the person.
+        if (error instanceof TwoFactorRequired && !codeStep) {
+          pending.hold(uid, { email, password });
+          return secondStep(email);
         }
-        return again('refused');
+        attempts.failed(email);
+        // A code that does not prove the sign-in is asked again, for the same account.
+        if (codeStep && (error instanceof TwoFactorRequired || error instanceof WrongTwoFactorCode)) {
+          return secondStep(email, 'wrongCode', 401);
+        }
+        pending.drop(uid);
+        if (error !== undefined && !Exception.isException(error)) {
+          options.logger.error('The authorization server could not sign the person in', error);
+        }
+        return firstStep(email, 'refused');
       }
+      pending.drop(uid);
       attempts.succeeded(email);
       const signedIn = result.data as { accountId: string; sessionEpoch: number };
       reply.hijack();
@@ -211,7 +224,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
         request.raw,
         reply.raw,
         {
-          login: { accountId: signedIn.accountId, remember: false, amr: proof ? ['pwd', 'otp'] : ['pwd'] },
+          login: { accountId: signedIn.accountId, remember: false, amr: codeStep ? ['pwd', 'otp'] : ['pwd'] },
           openstay: { sessionEpoch: signedIn.sessionEpoch },
         },
         { mergeWithLastSubmission: false },
@@ -223,14 +236,14 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
       const interaction = await details(request, reply);
       const { uid } = request.params;
       if (!interaction || interaction.uid !== uid || interaction.prompt.name !== 'consent' || !interaction.session) {
-        return html(reply, messagePage(language, 'expired'), 400);
+        return html(reply, messagePage(language, 'expired', site), 400);
       }
-      if (!csrfHolds(uid, request.body?.csrf)) return html(reply, messagePage(language, 'expired'), 403);
+      if (!csrfHolds(uid, request.body?.csrf)) return html(reply, messagePage(language, 'expired', site), 403);
       const accountId = interaction.session.accountId;
       const clientId = String(interaction.params.client_id);
       const sessionEpoch = (interaction.lastSubmission as { openstay?: { sessionEpoch?: number } } | undefined)
         ?.openstay?.sessionEpoch;
-      if (typeof sessionEpoch !== 'number') return html(reply, messagePage(language, 'expired'), 400);
+      if (typeof sessionEpoch !== 'number') return html(reply, messagePage(language, 'expired', site), 400);
 
       // The consent is the delegation (ADR 104): made, or widened, as the person, before any code is issued.
       const scopes = requestedScopes(interaction.prompt.details);
@@ -287,8 +300,10 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
       const language = languageOf(request.headers['accept-language']);
       const interaction = await details(request, reply);
       if (!interaction || interaction.uid !== request.params.uid)
-        return html(reply, messagePage(language, 'expired'), 400);
-      if (!csrfHolds(request.params.uid, request.body?.csrf)) return html(reply, messagePage(language, 'expired'), 403);
+        return html(reply, messagePage(language, 'expired', site), 400);
+      if (!csrfHolds(request.params.uid, request.body?.csrf))
+        return html(reply, messagePage(language, 'expired', site), 403);
+      pending.drop(request.params.uid);
       reply.hijack();
       await provider().interactionFinished(
         request.raw,
@@ -391,6 +406,8 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
       clientBasedCORS: () => true,
       features: {
         devInteractions: { enabled: false },
+        // The resource server reads `Authorization: Bearer` only: a token bound to a DPoP key would be one it cannot take.
+        dPoP: { enabled: false },
         registration: { enabled: true },
         revocation: { enabled: true },
         userinfo: { enabled: false },
@@ -424,11 +441,46 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
     const built = new Provider(issuer(), configuration);
     // Behind the platform's proxy, the scheme the client used is the forwarded one.
     built.proxy = true;
-    built.on('server_error', (_ctx: unknown, error: Error) =>
-      logger.error('The authorization server failed', { error: error.message }),
-    );
+    built.on('server_error', (_ctx: unknown, error: Error) => logger.error('The authorization server failed', error));
+    // Every refusal the protocol answers, with its reason and the client it answered: what the client sees is only `error`.
+    for (const event of REFUSAL_EVENTS) {
+      built.on(event as 'grant.error', (ctx: KoaContextWithOIDC, error: OAuthRefusal) =>
+        logger.warn('The authorization server refused a request', refusalOf(event, ctx, error)),
+      );
+    }
     return built;
   }
+}
+
+/** The library's events for a refused request, by endpoint. */
+const REFUSAL_EVENTS = [
+  'authorization.error',
+  'grant.error',
+  'registration_create.error',
+  'revocation.error',
+  'pushed_authorization_request.error',
+] as const;
+
+/** A refusal as the library throws it: the protocol's error, what the client is told, and what only the server knows. */
+interface OAuthRefusal {
+  error?: string;
+  error_description?: string;
+  error_detail?: string;
+  message?: string;
+}
+
+/** What a refusal is logged with: never a code, a token or an assertion, only what names the client and the reason. */
+export function refusalOf(event: string, ctx: KoaContextWithOIDC | undefined, error: OAuthRefusal) {
+  const params = (ctx?.oidc?.params ?? {}) as Record<string, unknown>;
+  const clientId = ctx?.oidc?.client?.clientId ?? (typeof params.client_id === 'string' ? params.client_id : undefined);
+  return {
+    event,
+    error: error.error ?? error.message,
+    description: error.error_description,
+    detail: error.error_detail,
+    clientId,
+    grantType: typeof params.grant_type === 'string' ? params.grant_type : undefined,
+  };
 }
 
 /** The delegation scopes an interaction asks the person to consent to, in the list's order. */

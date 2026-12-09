@@ -923,6 +923,8 @@ export async function createApplication({
       store: oauthStore,
       accounts: accounts.accountQueries,
       logger,
+      // The site is the first web origin (production's config.env lists it first): the pages link to it.
+      ...(webOrigins[0] ? { site: webOrigins[0] } : {}),
       ...(oauthFetch ? { fetch: oauthFetch } : {}),
     });
   }
