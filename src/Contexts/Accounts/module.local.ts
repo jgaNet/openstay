@@ -109,6 +109,8 @@ import { PostgresAccountLinks } from '@Contexts/Accounts/Infrastructure/Postgres
 import { PostgresAccountLinkQueries } from '@Contexts/Accounts/Infrastructure/PostgresAccountLinkQueries';
 import { UseAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/UseAgentAccess/UseAgentAccessCommandEvent';
 import { UseAgentAccessCommandHandler } from '@Contexts/Accounts/Application/Commands/UseAgentAccess/UseAgentAccessCommandHandler';
+import { ConsentAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/ConsentAgentAccess/ConsentAgentAccessCommandEvent';
+import { ConsentAgentAccessCommandHandler } from '@Contexts/Accounts/Application/Commands/ConsentAgentAccess/ConsentAgentAccessCommandHandler';
 import { RevokeAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/RevokeAgentAccess/RevokeAgentAccessCommandEvent';
 import { RevokeAgentAccessCommandHandler } from '@Contexts/Accounts/Application/Commands/RevokeAgentAccess/RevokeAgentAccessCommandHandler';
 import { GetMyAgentsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyAgents/GetMyAgentsQueryHandler';
@@ -291,6 +293,10 @@ export function accountsWiring(
       },
       { event: UnlinkSubjectCommandEvent, handlers: [new UnlinkSubjectCommandHandler(links, clock)] },
       { event: UseAgentAccessCommandEvent, handlers: [new UseAgentAccessCommandHandler(agentAccesses, clock)] },
+      {
+        event: ConsentAgentAccessCommandEvent,
+        handlers: [new ConsentAgentAccessCommandHandler(agentAccesses, clock)],
+      },
       { event: RevokeAgentAccessCommandEvent, handlers: [new RevokeAgentAccessCommandHandler(agentAccesses, clock)] },
       {
         event: RequestApprovalCommandEvent,

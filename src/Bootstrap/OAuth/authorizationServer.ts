@@ -11,11 +11,11 @@ import { Role } from '@SharedKernel/Domain';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { SignInCommandEvent } from '@Contexts/Accounts/Application/Commands/SignIn/SignInCommandEvent';
-import { UseAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/UseAgentAccess/UseAgentAccessCommandEvent';
+import { ConsentAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/ConsentAgentAccess/ConsentAgentAccessCommandEvent';
 import { IAccountQueries } from '@Contexts/Accounts/Domain/Account/Ports/IAccountQueries';
 import { TwoFactorRequired, WrongTwoFactorCode } from '@Contexts/Accounts/Domain/Account/TwoFactorExceptions';
 import { DELEGATION_SCOPES, delegationScopesOf } from '@Contexts/Accounts/Domain/AgentAccess/Scopes';
-import { SESSION_EPOCH_CLAIM } from '@Contexts/Accounts/Infrastructure/OpenStayDelegatedTokens';
+import { GRANT_CLAIM, SESSION_EPOCH_CLAIM } from '@Contexts/Accounts/Infrastructure/OpenStayDelegatedTokens';
 
 import { codePage, consentPage, languageOf, messagePage, signInPage } from '@Bootstrap/OAuth/interactionPages';
 import { PendingSignIns } from '@Bootstrap/OAuth/pendingSignIns';
@@ -63,7 +63,7 @@ export interface AuthorizationServerOptions {
 /**
  * OpenStay's own authorization server (ADR 137): the protocol is `oidc-provider`'s, mounted under `/oauth` and at the
  * well-known discovery paths; what is OpenStay's is decided by the contexts' commands — the person signs in with `SignIn`
- * (the password, then the second factor when the account has it on), and the consent they give is `UseAgentAccess`, the
+ * (the password, then the second factor when the account has it on), and the consent they give is `ConsentAgentAccess`, the
  * delegation of ADR 104, made before the code is issued. The person signs in at every authorization; nothing is remembered.
  *
  * The provider is built on the first request, once the issuer is known (a suite's server listens on a port of its own).
@@ -245,7 +245,8 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
         ?.openstay?.sessionEpoch;
       if (typeof sessionEpoch !== 'number') return html(reply, messagePage(language, 'expired', site), 400);
 
-      // The consent is the delegation (ADR 104): made, or widened, as the person, before any code is issued.
+      // The consent is the delegation (ADR 104): made, widened, or granted anew after a revocation (ADR 138), as the person,
+      // before any code is issued.
       const scopes = requestedScopes(interaction.prompt.details);
       const context = app.executionContext(request.executionContext?.traceId ?? uid, {
         subjectId: accountId,
@@ -254,7 +255,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
       const delegated = (
         await awaitOperation(
           context.eventBus.publish(
-            UseAgentAccessCommandEvent.set({ clientId, clientName: await clientName(clientId), scopes }),
+            ConsentAgentAccessCommandEvent.set({ clientId, clientName: await clientName(clientId), scopes }),
             context,
           ),
         )
@@ -390,7 +391,8 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
       extraTokenClaims: async (_ctx, token) => {
         const grantId = (token as { grantId?: string }).grantId;
         const epoch = grantId ? await store.epochOf(grantId) : null;
-        return epoch === null ? undefined : { [SESSION_EPOCH_CLAIM]: epoch };
+        // The grant rides beside the epoch (ADR 138): once forgotten on a revocation, its tokens prove nothing.
+        return epoch === null ? undefined : { [SESSION_EPOCH_CLAIM]: epoch, [GRANT_CLAIM]: grantId };
       },
       issueRefreshToken: async (_ctx, client) => client.grantTypeAllowed('refresh_token'),
       rotateRefreshToken: true,

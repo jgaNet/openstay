@@ -80,6 +80,46 @@ describe('AgentAccess', () => {
     expect(used.isFailure() && used.error.type).toBe('AccessRevoked');
   });
 
+  it('takes a consent to a standing access as a call, recording nothing but a widening', () => {
+    const access = AgentAccess.open({ accountId: Id.generate(), call, at }).data!;
+    access.pullDomainEvents();
+
+    expect(access.consent({ call, at: later }).isSuccess()).toBe(true);
+    expect(access.toSnapshot()).toMatchObject({ grantedAt: at.toISOString(), lastUsedAt: later.toISOString() });
+    expect(access.pullDomainEvents()).toEqual([]);
+  });
+
+  it('is granted anew when the person consents after revoking it, with only the scopes of that consent', () => {
+    const accountId = Id.generate();
+    const access = AgentAccess.open({
+      accountId,
+      call: { ...call, scopes: ['booking:write', 'profile:read'] },
+      at,
+    }).data!;
+    access.revoke({ by: accountId, at });
+    access.pullDomainEvents();
+
+    const consented = access.consent({ call: { ...call, clientName: 'ChatGPT', scopes: ['booking:read'] }, at: later });
+    expect(consented.isSuccess()).toBe(true);
+    expect(access.stands).toBe(true);
+    expect(access.scopes).toEqual(['booking:read']);
+    expect(access.toSnapshot()).toMatchObject({
+      clientName: 'ChatGPT',
+      grantedAt: later.toISOString(),
+      lastUsedAt: later.toISOString(),
+      revokedAt: null,
+    });
+    expect(access.pullDomainEvents()).toEqual([
+      AgentAccessGrantedEvent.set({
+        accessId: access._id.value,
+        accountId: accountId.value,
+        clientId: 'assistant-1',
+        scopes: ['booking:read'],
+      }),
+    ]);
+    expect(access.noteCall({ call, at: later }).isSuccess()).toBe(true);
+  });
+
   it('is rebuilt from storage without recording anything, and throws on a time it cannot read', () => {
     const snapshot = {
       id: Id.generate().value,

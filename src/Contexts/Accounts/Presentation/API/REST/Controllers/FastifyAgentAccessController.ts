@@ -3,6 +3,7 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { Module } from '@Architecture/Application';
 
 import { UseAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/UseAgentAccess/UseAgentAccessCommandEvent';
+import { ConsentAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/ConsentAgentAccess/ConsentAgentAccessCommandEvent';
 import { RevokeAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/RevokeAgentAccess/RevokeAgentAccessCommandEvent';
 import { GetMyAgentsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyAgents/GetMyAgentsQueryHandler';
 
@@ -20,6 +21,16 @@ export class FastifyAgentAccessController {
   ) {
     const { clientId, clientName, scopes } = req.body;
     return reply.acceptCommand(UseAgentAccessCommandEvent.set({ clientId, clientName: clientName ?? null, scopes }));
+  }
+
+  async consent(
+    req: FastifyRequest<{ Body: { clientId: string; clientName?: string; scopes: string[] } }>,
+    reply: FastifyReply,
+  ) {
+    const { clientId, clientName, scopes } = req.body;
+    return reply.acceptCommand(
+      ConsentAgentAccessCommandEvent.set({ clientId, clientName: clientName ?? null, scopes }),
+    );
   }
 
   async revoke(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {

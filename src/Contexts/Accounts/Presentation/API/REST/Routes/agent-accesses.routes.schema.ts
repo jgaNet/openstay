@@ -1,6 +1,6 @@
 /**
  * A client that acts for the signed-in account (ADR 104), as the transport notes it on every call and as the person may
- * register it by hand: its shape only; which scopes count is the domain's.
+ * register it by hand, or consent to it again (ADR 138): its shape only; which scopes count is the domain's.
  */
 export const UseAgentAccessBodySchema = {
   type: 'object',
