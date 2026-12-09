@@ -224,3 +224,17 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
   50% 65%`), where a room's subject usually stands.
 - The views are served at `ui://openstay/<view>-v3.html`, since a copy cached at v2 would keep cropping. A focal point the
   host chooses is the later step if a crop still cuts what matters.
+
+## Amendment: a view's request in the conversation, as each host takes it, and the views' fourth version (9 December 2026)
+
+- Reported: **Demander un devis** in the availability calendar did nothing. The view sent `ui/message` with its content as one
+  block, `{ type: 'text', text }`, as the prose example of the extension shows it; the extension's types, which hosts check, make
+  it a list of blocks (`ContentBlock[]`), and a host that checks them refused the request. The request is now
+  `{ role: 'user', content: [{ type: 'text', text }] }`, and a result that says `isError` is a refusal, as a JSON-RPC error is.
+- Where ChatGPT hosts a view, it gives the frame its own bridge, `window.openai`, and documents `sendFollowUpMessage({ prompt })`
+  as the way a view posts a message in the conversation; the view uses it when it is there, and `ui/message` otherwise. The same
+  text is sent either way: the model asks for the quote, the booking or the preview, with the person's approvals (ADR 100).
+- It holds for every button that asks in the conversation (`message` in `mcp-apps/shared/view.js`): a quote, a booking, paying,
+  cancelling, accepting or declining a request, a preview, adding photos, publishing. The suite's host refuses a content that is
+  not a list, as a checking host does, and a case runs the view under ChatGPT's bridge.
+- The views are served at `ui://openstay/<view>-v4.html`, since a copy cached at v3 would keep the request a host refuses.

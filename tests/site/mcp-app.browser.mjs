@@ -123,8 +123,11 @@ window.addEventListener('message', event => {
     const others = ${inline(tools)};
     post({ id: message.id, result: others[message.params.name] ?? ${inline(refreshed ?? result)} });
   }
+  // The extension's types: the content is a list of blocks; a host that checks them refuses anything else.
   if (message.method === 'ui/message')
-    post(${messages} ? { id: message.id, result: {} } : { id: message.id, error: { code: -32000, message: 'Not allowed' } });
+    post(!Array.isArray(message.params.content)
+      ? { id: message.id, error: { code: -32602, message: 'Invalid message format' } }
+      : ${messages} ? { id: message.id, result: {} } : { id: message.id, error: { code: -32000, message: 'Not allowed' } });
   if (message.method === 'ui/request-display-mode') post({ id: message.id, result: { mode: message.params.mode } });
 });
 </script></body></html>`;
@@ -170,6 +173,15 @@ async function open(config, { device = { viewport: { width: 1280, height: 900 } 
   const context = await browser.newContext({ ...device, colorScheme });
   const requests = [];
   context.on('request', request => requests.push(request.url()));
+  // ChatGPT gives the view's frame its own bridge, window.openai: a follow-up message goes to the host page's log.
+  if (config.openai)
+    await context.addInitScript(() => {
+      if (!location.pathname.startsWith('/views/')) return;
+      window.openai = {
+        sendFollowUpMessage: async ({ prompt }) =>
+          window.parent.postMessage({ jsonrpc: '2.0', method: 'openai/followUp', params: { prompt } }, '*'),
+      };
+    });
   const page = await context.newPage();
   await page.goto(`${hostOrigin}/host.html?case=${id}`);
   const frame = page.frameLocator('#view');
@@ -673,7 +685,7 @@ test('the results ask for a preview by sending the person’s request in the con
   const request = (await sent.page.evaluate(() => window.__log)).find(message => message.method === 'ui/message');
   assert.deepEqual(request.params, {
     role: 'user',
-    content: { type: 'text', text: 'Montre-moi l’aperçu de l’annonce « Maison face à la mer » (l-1).' },
+    content: [{ type: 'text', text: 'Montre-moi l’aperçu de l’annonce « Maison face à la mer » (l-1).' }],
   });
   // The view calls no tool to open a listing: the model does, on the person's request.
   assert.equal(
@@ -859,7 +871,7 @@ test('the summary of a quote: the stay, each line in words, the total, until whe
   const log = await page.evaluate(() => window.__log);
   assert.deepEqual(log.find(message => message.method === 'ui/message').params, {
     role: 'user',
-    content: { type: 'text', text: 'Je veux réserver ce séjour (devis quote-1).' },
+    content: [{ type: 'text', text: 'Je veux réserver ce séjour (devis quote-1).' }],
   });
   // The view books nothing itself: no tool is called to book.
   assert.equal(log.filter(message => message.method === 'tools/call').length, 0);
@@ -884,7 +896,7 @@ test('the summary of a booking: its status, its payment, what cancelling now ref
   await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 2);
   const log = await page.evaluate(() => window.__log);
   assert.deepEqual(
-    log.filter(message => message.method === 'ui/message').map(message => message.params.content.text),
+    log.filter(message => message.method === 'ui/message').map(message => message.params.content[0].text),
     ['I want to pay the booking booking-1.', 'I want to cancel the booking booking-1.'],
   );
   assert.equal(log.filter(message => message.method === 'tools/call').length, 0);
@@ -1049,11 +1061,30 @@ test('the calendar shows a month, each night free, taken or blocked by an outsid
   await frame.getByRole('button', { name: 'Demander un devis pour ces dates' }).click();
   await frame.locator('#status', { hasText: 'Demande envoyée' }).waitFor();
   const log = await page.evaluate(() => window.__log);
-  assert.deepEqual(log.find(message => message.method === 'ui/message').params.content, {
-    type: 'text',
-    text: 'Fais-moi un devis pour l’annonce listing-1 du 2027-07-05 au 2027-07-09.',
-  });
+  assert.deepEqual(log.find(message => message.method === 'ui/message').params.content, [
+    { type: 'text', text: 'Fais-moi un devis pour l’annonce listing-1 du 2027-07-05 au 2027-07-09.' },
+  ]);
   assert.equal(log.filter(message => message.method === 'tools/call').length, 0);
+  await context.close();
+});
+
+test('in ChatGPT, picked dates are asked as a quote through its own bridge, as a follow-up message', async () => {
+  const { page, frame, context } = await open({
+    view: 'availability-calendar',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(nightsOf('2027-07-01', '2027-08-01')),
+    input: JULY,
+    openai: true,
+  });
+  await frame.locator('[data-date="2027-07-05"]').click();
+  await frame.locator('[data-date="2027-07-09"]').click();
+  await frame.getByRole('button', { name: 'Demander un devis pour ces dates' }).click();
+  await frame.locator('#status', { hasText: 'Demande envoyée' }).waitFor();
+  const log = await page.evaluate(() => window.__log);
+  assert.deepEqual(log.find(message => message.method === 'openai/followUp').params, {
+    prompt: 'Fais-moi un devis pour l’annonce listing-1 du 2027-07-05 au 2027-07-09.',
+  });
+  assert.equal(log.filter(message => message.method === 'ui/message').length, 0);
   await context.close();
 });
 
@@ -1208,7 +1239,7 @@ test('the dashboard sends accepting, declining and opening as the person’s req
   await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 3);
   const log = await page.evaluate(() => window.__log);
   assert.deepEqual(
-    log.filter(message => message.method === 'ui/message').map(message => message.params.content.text),
+    log.filter(message => message.method === 'ui/message').map(message => message.params.content[0].text),
     [
       'I want to accept the booking request b-request for “Maison face à la mer”.',
       'I want to decline the booking request b-request for “Maison face à la mer”.',
@@ -1391,7 +1422,7 @@ test('the manager shows a refusal by its rule’s name and keeps the photos it h
   await frame.getByRole('button', { name: 'Add photos' }).click();
   await frame.locator('#status', { hasText: 'Request sent' }).waitFor();
   const asked = (await page.evaluate(() => window.__log)).find(message => message.method === 'ui/message');
-  assert.equal(asked.params.content.text, 'I want to add photos to my listing “Maison face à la mer” (listing-1).');
+  assert.equal(asked.params.content[0].text, 'I want to add photos to my listing “Maison face à la mer” (listing-1).');
   await context.close();
 });
 
@@ -1570,7 +1601,7 @@ test('the editor sends nothing for a form whose required field is empty, and ask
   await frame.getByRole('button', { name: 'Ask to publish' }).click();
   await frame.locator('#status', { hasText: 'Request sent' }).waitFor();
   const asked = (await page.evaluate(() => window.__log)).find(message => message.method === 'ui/message');
-  assert.equal(asked.params.content.text, 'I want to publish my listing “Maison face à la mer” (listing-1).');
+  assert.equal(asked.params.content[0].text, 'I want to publish my listing “Maison face à la mer” (listing-1).');
   assert.equal((await callsOf(page)).length, 0);
   await context.close();
 });

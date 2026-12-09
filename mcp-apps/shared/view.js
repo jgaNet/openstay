@@ -413,13 +413,27 @@ globalThis.openstayView = function openstayView({
   if ('ResizeObserver' in window) new ResizeObserver(resized).observe(document.body);
 
   /**
-   * Asks the host to send a message in the conversation, as if the person had typed it (`ui/message`): what a view does when the
-   * person asks for more than it shows, so that the model chooses the tool, with the person's connection and their approvals.
+   * Asks the host to send a message in the conversation, as if the person had typed it: what a view does when the person asks for
+   * more than it shows, so that the model chooses the tool, with the person's connection and their approvals.
+   *
+   * Where ChatGPT hosts the view, it gives the frame its own bridge (`window.openai`), and its follow-up message is the way it
+   * documents; elsewhere the request is MCP Apps' `ui/message`, whose content is a list of content blocks (`ContentBlock[]`, the
+   * extension's types): a host that checks them refuses a lone block, and the button then did nothing. A refusal is either a
+   * JSON-RPC error or a result that says `isError`; both are the request not passed on.
    */
   async function message(text) {
+    const openai = window.openai;
+    if (openai && typeof openai.sendFollowUpMessage === 'function') {
+      try {
+        await openai.sendFollowUpMessage({ prompt: text });
+        return true;
+      } catch {
+        return false;
+      }
+    }
     try {
-      await request('ui/message', { role: 'user', content: { type: 'text', text } });
-      return true;
+      const result = await request('ui/message', { role: 'user', content: [{ type: 'text', text }] });
+      return !(result && result.isError);
     } catch {
       return false;
     }
