@@ -1,6 +1,11 @@
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 
-import { EachDelegatedTokens, OpenStayDelegatedTokens, SESSION_EPOCH_CLAIM } from './OpenStayDelegatedTokens';
+import {
+  EachDelegatedTokens,
+  GRANT_CLAIM,
+  OpenStayDelegatedTokens,
+  SESSION_EPOCH_CLAIM,
+} from './OpenStayDelegatedTokens';
 
 /** OpenStay's own access tokens (ADR 137): signed by its key, for its resource, of type `at+jwt`, with the session epoch. */
 const ISSUER = 'https://api.openstay.example';
@@ -8,12 +13,12 @@ const RESOURCE = 'https://api.openstay.example/mcp';
 
 describe('OpenStayDelegatedTokens', () => {
   let tokens: OpenStayDelegatedTokens;
+  let keys: { keys: Record<string, unknown>[] };
   let sign: (claims: Record<string, unknown>, header?: Record<string, unknown>, audience?: string) => Promise<string>;
   beforeAll(async () => {
     const { privateKey, publicKey } = await generateKeyPair('ES256', { extractable: true });
-    tokens = new OpenStayDelegatedTokens(() => ISSUER, RESOURCE, {
-      keys: [{ ...(await exportJWK(publicKey)), kid: 'k1', alg: 'ES256' }],
-    });
+    keys = { keys: [{ ...(await exportJWK(publicKey)), kid: 'k1', alg: 'ES256' }] };
+    tokens = new OpenStayDelegatedTokens(() => ISSUER, RESOURCE, keys as never);
     sign = (claims, header = {}, audience = RESOURCE) =>
       new SignJWT({ client_id: 'client-1', scope: 'profile:read booking:read', [SESSION_EPOCH_CLAIM]: 3, ...claims })
         .setProtectedHeader({ alg: 'ES256', kid: 'k1', typ: 'at+jwt', ...header })
@@ -43,6 +48,22 @@ describe('OpenStayDelegatedTokens', () => {
     expect(await tokens.verify(await sign({}, {}, 'https://elsewhere.example'))).toBeNull();
     expect(await tokens.verify(await sign({ [SESSION_EPOCH_CLAIM]: undefined }))).toBeNull();
     expect(await tokens.verify('not-a-token')).toBeNull();
+  });
+
+  it('holds a token that names its grant to that grant: once forgotten on a revocation, the token proves nothing', async () => {
+    const standing = new Set(['grant-1']);
+    const held = new OpenStayDelegatedTokens(
+      () => ISSUER,
+      RESOURCE,
+      keys as never,
+      async id => standing.has(id),
+    );
+
+    expect(await held.verify(await sign({ [GRANT_CLAIM]: 'grant-1' }))).toMatchObject({ subject: 'account-1' });
+    expect(await held.verify(await sign({ [GRANT_CLAIM]: 'grant-2' }))).toBeNull();
+    expect(await held.verify(await sign({ [GRANT_CLAIM]: 42 }))).toBeNull();
+    // A token issued before the grant was written into tokens is held to its time alone.
+    expect(await held.verify(await sign({}))).toMatchObject({ subject: 'account-1' });
   });
 
   it('is asked beside the provider’s while both are accepted: the first that proves the token answers', async () => {

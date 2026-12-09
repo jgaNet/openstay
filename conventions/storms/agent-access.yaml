@@ -36,7 +36,8 @@ hotSpots:
       OpenStay's fact decides, on every call (ADR 104): a revoked pair is refused (AccessRevoked, 401) however valid the token
       still is. The provider is asked to delete the person's grant to the client as well, best effort, by a policy on
       AgentAccessRevoked through a port named for what it does; a provider that fails or is not configured changes nothing of
-      the refusal. A revocation is final for the pair: granting it again is a question for a later session.
+      the refusal. A revocation holds against every call of the pair; only the person's consent on OpenStay's page grants
+      it anew (ADR 138), from nothing, and the tokens issued before stay refused.
   - question: Who takes the revocation up in the audit?
     decision: >-
       Later, with the approvals of ADR 100, which need an audit entry of a person's decision too: Backoffice's entry names an
@@ -53,6 +54,11 @@ contexts:
       - name: UseAgentAccess
         actor: a signed-in account
         route: POST /accounts/me/agents
+        aggregate: AgentAccess
+        events: [AgentAccessGranted, AgentScopesWidened]
+      - name: ConsentAgentAccess
+        actor: a signed-in account
+        route: POST /accounts/me/agents/consent
         aggregate: AgentAccess
         events: [AgentAccessGranted, AgentScopesWidened]
       - name: RevokeAgentAccess

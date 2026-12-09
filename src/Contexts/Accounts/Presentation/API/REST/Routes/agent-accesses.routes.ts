@@ -24,6 +24,12 @@ export const agentAccessRoutes = function (
     controller.use.bind(controller),
   );
 
+  fastify.post(
+    '/accounts/me/agents/consent',
+    { schema: { tags: ['accounts'], body: UseAgentAccessBodySchema, response: AcceptedResSchema } },
+    controller.consent.bind(controller),
+  );
+
   fastify.get(
     '/accounts/me/agents',
     { schema: { tags: ['accounts'], response: GetMyAgentsResSchema } },

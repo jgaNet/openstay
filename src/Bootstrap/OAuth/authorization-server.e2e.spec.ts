@@ -691,12 +691,15 @@ describe('OpenStay as its own authorization server (ADR 137)', () => {
     }
     expect((await refresh(clientId, body.refresh_token)).body.error).toBe('invalid_grant');
 
-    // Connecting it again is refused too: the revocation is once and for good (ADR 104).
-    const flow = (await startAuthorization(clientId)) as Flow;
-    const { html } = await follow(flow.browser, await signIn(flow, 'oauth-fay@example.com'));
-    const again = await flow.browser.post(formAction(html!, 'consent'), { csrf: csrfIn(html!) });
-    const { redirect } = await follow(flow.browser, again);
-    expect(redirect!.searchParams.get('error')).toBe('access_denied');
+    // The person connects it again: their consent grants the access anew (ADR 138), the old token stays refused.
+    const reconnected = await connectAssistant(clientId, 'oauth-fay@example.com');
+    expect(await mcpStatus(reconnected.body.access_token)).toBe(200);
+    expect(await mcpStatus(body.access_token)).toBe(401);
+    const [regranted] = (await (await request('GET', '/accounts/me/agents', undefined, fay.token)).json()) as {
+      id: string;
+      status: string;
+    }[];
+    expect(regranted).toMatchObject({ id: access.id, status: 'granted' });
   });
 
   it('refuses the tokens of a session the account has moved on from', async () => {

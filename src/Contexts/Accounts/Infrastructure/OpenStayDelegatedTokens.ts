@@ -6,12 +6,20 @@ import { DelegatedClaims, IDelegatedTokens } from '@Contexts/Accounts/Applicatio
 export const SESSION_EPOCH_CLAIM = 'https://openstay.app/session_epoch';
 
 /**
+ * The claim OpenStay's authorization server writes the grant under, in each access token (ADR 138): a token whose grant was
+ * forgotten (the person revoked the client) proves nothing, even once the person consents to the client again.
+ */
+export const GRANT_CLAIM = 'https://openstay.app/grant';
+
+/**
  * The access tokens OpenStay's own authorization server issues for its MCP resource (ADR 137), verified by the public half of
  * its keys: the signature, the issuer, the audience, the time, and the type RFC 9068 names (`at+jwt`), so that no other token
  * OpenStay signs is taken for one. The subject is the account's id, and the token carries the account's session epoch when
  * the person signed in: the transport compares it with the account's, as it does for the web's tokens (ADR 2). The client is
  * `client_id`; the scopes are the `scope` claim. An access token carries no email: the account is known by its id, and none is
- * linked. Whatever fails answers null.
+ * linked. When `grantStands` is given, a token that names its grant is held to it: a grant forgotten on a revocation leaves its
+ * tokens proving nothing, though they have not expired and the person has consented again since (ADR 138). Whatever fails
+ * answers null.
  */
 export class OpenStayDelegatedTokens implements IDelegatedTokens {
   readonly #keys: JWTVerifyGetKey;
@@ -21,6 +29,7 @@ export class OpenStayDelegatedTokens implements IDelegatedTokens {
     private readonly issuer: string | (() => string),
     private readonly audience: string,
     keys: JSONWebKeySet | JWTVerifyGetKey,
+    private readonly grantStands?: (grantId: string) => Promise<boolean>,
   ) {
     this.#keys = typeof keys === 'function' ? keys : createLocalJWKSet(keys);
   }
@@ -40,6 +49,9 @@ export class OpenStayDelegatedTokens implements IDelegatedTokens {
     const epoch = payload[SESSION_EPOCH_CLAIM];
     if (typeof payload.sub !== 'string' || payload.sub === '' || typeof payload.exp !== 'number') return null;
     if (typeof epoch !== 'number' || !Number.isInteger(epoch)) return null;
+    const grant = payload[GRANT_CLAIM];
+    if (grant !== undefined && (typeof grant !== 'string' || grant === '')) return null;
+    if (typeof grant === 'string' && this.grantStands && !(await this.grantStands(grant))) return null;
 
     return {
       issuer,

@@ -475,7 +475,12 @@ export async function createApplication({
   const tokensOfProvider =
     ownIssuer && ownSigningKeys && mcpResource
       ? new EachDelegatedTokens(
-          new OpenStayDelegatedTokens(ownIssuerNow, mcpResource, { keys: ownSigningKeys.map(publicHalf) }),
+          new OpenStayDelegatedTokens(
+            ownIssuerNow,
+            mcpResource,
+            { keys: ownSigningKeys.map(publicHalf) },
+            async grantId => (await oauthStore!.epochOf(grantId)) !== null,
+          ),
           providerTokens,
         )
       : providerTokens;
