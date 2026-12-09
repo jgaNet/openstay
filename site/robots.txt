@@ -54,3 +54,4 @@ User-agent: MistralAI-User
 Allow: /
 
 Sitemap: https://openstay.exostic.com/sitemap.xml
+Sitemap: https://openstay.exostic.com/sitemap-pages.xml

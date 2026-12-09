@@ -1,0 +1,22 @@
+{
+  "$comment": "OpenStay's MCP server card (ADR 136): where the server is, how it is reached, what it needs. The tools are listed by the server itself (tools/list).",
+  "serverInfo": {
+    "name": "openstay",
+    "title": "OpenStay",
+    "description": "Commission-free home and hotel rentals: search, quote, book and host, under the same rules as the website."
+  },
+  "transport": {
+    "type": "streamable-http",
+    "endpoint": "https://api.openstay.exostic.com/mcp"
+  },
+  "authentication": {
+    "required": false,
+    "schemes": ["oauth2"],
+    "protectedResourceMetadata": "https://api.openstay.exostic.com/.well-known/oauth-protected-resource",
+    "note": "Searching, reading and pricing need no account; booking, hosting and messaging ask the person to sign in."
+  },
+  "capabilities": { "tools": {}, "resources": {}, "prompts": {} },
+  "documentation": "https://openstay.exostic.com/llms.txt",
+  "websiteUrl": "https://openstay.exostic.com/",
+  "repository": "https://github.com/jgaNet/openstay"
+}

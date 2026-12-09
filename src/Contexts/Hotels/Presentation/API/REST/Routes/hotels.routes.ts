@@ -27,6 +27,7 @@ import {
   RoomTypeParamsSchema,
   SearchRoomTypesQuerySchema,
   SearchRoomTypesResSchema,
+  EstablishmentIndexResSchema,
   SetRoomTypePriceBodySchema,
   EstablishmentLanguageParamsSchema,
   RoomTypeLanguageParamsSchema,
@@ -222,6 +223,13 @@ export const hotelRoutes = function (
     '/room-types',
     { schema: { tags: ['hotels'], querystring: SearchRoomTypesQuerySchema, response: SearchRoomTypesResSchema } },
     roomTypes.searchRoomTypes.bind(roomTypes),
+  );
+
+  // Every establishment the search of room types can show: what the job that writes the site's indexable pages reads (ADR 136).
+  fastify.get(
+    '/establishment-index',
+    { schema: { tags: ['hotels'], response: EstablishmentIndexResSchema } },
+    roomTypes.readEstablishmentIndex.bind(roomTypes),
   );
 
   fastify.post(

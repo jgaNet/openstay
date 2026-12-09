@@ -1094,3 +1094,27 @@ describe('Hotels: the search of room types and the allotments', () => {
     ).toBe(401);
   });
 });
+
+describe('the establishment index (ADR 136)', () => {
+  type Indexed = { id: string; name: string; city: string; country: string; roomTypeIds: string[] };
+
+  it('answers every published establishment with a room type the search could show, and anyone reads it', async () => {
+    const owner = await trader();
+    const shown = await hotel(owner);
+    const empty = await hotel(owner, city(), { units: 0 });
+    const unpublished = await hotel(owner, city(), { publish: false });
+
+    const index = await read<Indexed[]>('/establishment-index');
+    expect(index.status).toBe(200);
+    expect(index.body.find(each => each.id === shown.establishmentId)).toEqual({
+      id: shown.establishmentId,
+      name: expect.any(String),
+      city: shown.city,
+      country: 'PT',
+      roomTypeIds: [shown.roomTypeId],
+    });
+    const ids = index.body.map(each => each.id);
+    expect(ids).not.toContain(empty.establishmentId);
+    expect(ids).not.toContain(unpublished.establishmentId);
+  });
+});

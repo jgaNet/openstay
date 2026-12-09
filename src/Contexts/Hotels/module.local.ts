@@ -46,6 +46,7 @@ import { GetEstablishmentQueryHandler } from '@Contexts/Hotels/Application/Queri
 import { GetMyEstablishmentsQueryHandler } from '@Contexts/Hotels/Application/Queries/GetMyEstablishments/GetMyEstablishmentsQueryHandler';
 import { GetRoomTypeQueryHandler } from '@Contexts/Hotels/Application/Queries/GetRoomType/GetRoomTypeQueryHandler';
 import { GetRoomTypeOccupancyQueryHandler } from '@Contexts/Hotels/Application/Queries/GetRoomTypeOccupancy/GetRoomTypeOccupancyQueryHandler';
+import { GetEstablishmentIndexQueryHandler } from '@Contexts/Hotels/Application/Queries/GetEstablishmentIndex/GetEstablishmentIndexQueryHandler';
 import { SearchRoomTypesQueryHandler } from '@Contexts/Hotels/Application/Queries/SearchRoomTypes/SearchRoomTypesQueryHandler';
 import { EstablishmentLocatedEvent } from '@Contexts/Hotels/Domain/Establishment/EstablishmentEvents';
 import {
@@ -131,6 +132,7 @@ export function hotelsWiring(
     ],
     queries: [
       new SearchRoomTypesQueryHandler(queries, listings, nights, clock),
+      new GetEstablishmentIndexQueryHandler(queries, listings),
       new GetEstablishmentQueryHandler(queries, actors),
       new GetRoomTypeQueryHandler(queries, actors),
       new GetMyEstablishmentsQueryHandler(queries, actors),
