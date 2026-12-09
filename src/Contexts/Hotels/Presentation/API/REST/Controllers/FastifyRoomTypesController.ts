@@ -14,6 +14,7 @@ import { SetRoomTypePriceCommandEvent } from '@Contexts/Hotels/Application/Comma
 import { GetAllotmentQueryHandler } from '@Contexts/Hotels/Application/Queries/GetAllotment/GetAllotmentQueryHandler';
 import { GetRoomTypeQueryHandler } from '@Contexts/Hotels/Application/Queries/GetRoomType/GetRoomTypeQueryHandler';
 import { GetRoomTypeOccupancyQueryHandler } from '@Contexts/Hotels/Application/Queries/GetRoomTypeOccupancy/GetRoomTypeOccupancyQueryHandler';
+import { GetEstablishmentIndexQueryHandler } from '@Contexts/Hotels/Application/Queries/GetEstablishmentIndex/GetEstablishmentIndexQueryHandler';
 import { SearchRoomTypesQueryHandler } from '@Contexts/Hotels/Application/Queries/SearchRoomTypes/SearchRoomTypesQueryHandler';
 import { answer } from '@Contexts/Hotels/Presentation/API/REST/Controllers/FastifyEstablishmentsController';
 
@@ -156,6 +157,12 @@ export class FastifyRoomTypesController {
       },
       req.executionContext,
     );
+    return answer(result, reply);
+  }
+
+  /** Every establishment the search of room types can show, wherever it is (ADR 136): anyone reads it, and it refuses nothing. */
+  async readEstablishmentIndex(req: FastifyRequest, reply: FastifyReply) {
+    const result = await this.#module.getQuery(GetEstablishmentIndexQueryHandler).handle({}, req.executionContext);
     return answer(result, reply);
   }
 

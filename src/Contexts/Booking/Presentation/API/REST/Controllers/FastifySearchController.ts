@@ -2,6 +2,7 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 
 import { Module } from '@Architecture/Application';
 
+import { GetListingIndexQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingIndex/GetListingIndexQueryHandler';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
 
 type SearchQuerystring = {
@@ -79,5 +80,12 @@ export class FastifySearchController {
     // The order the listings are in is stated, so a client knows which order it is looking at (ADR 64).
     reply.header('X-Order', result.data.order);
     return result.data.listings;
+  }
+
+  /** Anyone reads the index of the listings the search shows (ADR 136); it refuses nothing. */
+  async index(req: FastifyRequest, reply: FastifyReply) {
+    const result = await this.#module.getQuery(GetListingIndexQueryHandler).handle({}, req.executionContext);
+    if (result.isFailure()) return reply.code(400).send({ message: result.error.message });
+    return result.data;
   }
 }

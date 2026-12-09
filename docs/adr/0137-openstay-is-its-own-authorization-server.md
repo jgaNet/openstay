@@ -1,4 +1,4 @@
-# 136. OpenStay is its own authorization server, and an assistant is signed in with the account's password and second factor
+# 137. OpenStay is its own authorization server, and an assistant is signed in with the account's password and second factor
 
 Date: 2026-12-09. **Proposed**, for the maintainer, who asked for it the same day. Supersedes ADR 103's choice of an
 external provider (its addendum of 28 November 2026, Auth0); what ADR 103 says of the resource server stands. Amends

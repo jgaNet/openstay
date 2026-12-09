@@ -139,6 +139,7 @@ import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQ
 import { GetStayPriceQueryHandler } from '@Contexts/Booking/Application/Queries/GetStayPrice/GetStayPriceQueryHandler';
 import { GetMyQuotesQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyQuotes/GetMyQuotesQueryHandler';
 import { GetBookingConditionsQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingConditions/GetBookingConditionsQueryHandler';
+import { GetListingIndexQueryHandler } from '@Contexts/Booking/Application/Queries/GetListingIndex/GetListingIndexQueryHandler';
 import { SearchListingsQueryHandler } from '@Contexts/Booking/Application/Queries/SearchListings/SearchListingsQueryHandler';
 import { PostgresBookingQueries } from '@Contexts/Booking/Infrastructure/PostgresBookingQueries';
 import { PostgresBookings } from '@Contexts/Booking/Infrastructure/PostgresBookings';
@@ -498,6 +499,7 @@ export function bookingWiring(
         exchangeRates,
         demoHosts,
       ),
+      new GetListingIndexQueryHandler(listingTerms, ratings, suspended, demoHosts, clock),
       new GetCalendarQueryHandler(listingTerms, calendars, collaborators, clock),
       new GetQuoteQueryHandler(quoteQueries, exchangeRates),
       new GetStayPriceQueryHandler(listingTerms, calendars, stayPrices, suspended, clock),

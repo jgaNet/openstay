@@ -2,7 +2,7 @@
 
 Date: 2026-11-28. **Proposed**, for the maintainer, who decided the direction the same day: an external provider. The
 brief's §10 and §13 (MCP-first), phase 2. Depends on ADR 99 (the MCP transport); ADR 104 (the delegation) and ADR 105
-(the remote transport) build on it. The choice of an external provider is superseded by ADR 136, which makes
+(the remote transport) build on it. The choice of an external provider is superseded by ADR 137, which makes
 OpenStay its own authorization server; what this record says of the resource server stands.
 
 ## Context

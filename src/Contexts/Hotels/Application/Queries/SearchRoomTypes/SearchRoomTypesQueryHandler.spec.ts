@@ -36,6 +36,7 @@ const unit = (id: string, status = 'published', coverPhotoUrl: string | null = n
   organisationId: 'org-1',
   status,
   coverPhotoUrl,
+  hostId: 'host-1',
 });
 
 function handler(types: RoomTypeView[], units: UnitListing[], states: Record<string, NightState[]>) {
