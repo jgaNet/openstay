@@ -6,7 +6,7 @@ import { DELEGATION_SCOPES } from '@Contexts/Accounts/Domain/AgentAccess/Scopes'
 export interface ProtectedResource {
   /** The resource's identifier, the audience its tokens carry: `https://api.openstay.example/mcp`. */
   resource: string;
-  /** The authorization servers' issuers: the tenant's, `https://<tenant>/` (ADR 103), or OpenStay's own (ADR 136). */
+  /** The authorization servers' issuers: the tenant's, `https://<tenant>/` (ADR 103), or OpenStay's own (ADR 137). */
   authorizationServers: string[];
 }
 
@@ -38,7 +38,7 @@ export function wwwAuthenticate(metadataUrl: string): string {
 
 /** Serves the document at its well-known paths, outside the API's prefix: it is the server's own, not a context's. */
 export function serveProtectedResource(fastify: FastifyInstance, protectedResource: ProtectedResource): void {
-  // Made at each request: OpenStay's own issuer may be known only once the server listens (ADR 136).
+  // Made at each request: OpenStay's own issuer may be known only once the server listens (ADR 137).
   for (const path of protectedResourcePaths(protectedResource.resource)) {
     fastify.get(path, async () => protectedResourceMetadata(protectedResource));
   }

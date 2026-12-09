@@ -53,7 +53,7 @@ reads and removes its links (`GET`, `DELETE /v1/accounts/me/links`). The protect
 `/.well-known/oauth-protected-resource`, and every 401 names it. The tenant is made by
 [`deployments/auth0`](deployments/auth0/README.md); without the two variables, no such token proves anything.
 
-OpenStay is also its own authorization server (ADR 136, `src/Bootstrap/OAuth`), on `oidc-provider`, under `/oauth` and at
+OpenStay is also its own authorization server (ADR 137, `src/Bootstrap/OAuth`), on `oidc-provider`, under `/oauth` and at
 `/.well-known/oauth-authorization-server`, once `OAUTH_ISSUER` (the API's origin), `MCP_RESOURCE` and `OAUTH_SIGNING_KEYS` (a
 JSON Web Key Set of EC P-256 private keys) are set: a public client registers by its metadata document or by DCR, the person
 signs in on OpenStay's page with the account's password and, when it is on, its second factor, at every authorization, and

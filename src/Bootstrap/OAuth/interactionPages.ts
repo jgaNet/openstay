@@ -1,5 +1,5 @@
 /**
- * The pages of OpenStay's authorization server (ADR 136): signing in with the account's password and, when the account has it on,
+ * The pages of OpenStay's authorization server (ADR 137): signing in with the account's password and, when the account has it on,
  * its second factor; then consenting to what an assistant asks. Served by the API, on the issuer's origin, as plain HTML forms
  * that work without JavaScript; each form carries the interaction's CSRF token. In French or in English, as the browser asks.
  */

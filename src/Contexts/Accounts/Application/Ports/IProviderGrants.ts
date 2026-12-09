@@ -7,7 +7,7 @@ export interface IProviderGrants {
   /** Deletes the grants `subject` (the provider's user id) gave `clientId` at `issuer`; nothing when there is none to delete. */
   revoke(issuer: string, subject: string, clientId: string): Promise<void>;
   /**
-   * Deletes the grants the account gave `clientId` at OpenStay's own authorization server (ADR 136), whose subject is the
+   * Deletes the grants the account gave `clientId` at OpenStay's own authorization server (ADR 137), whose subject is the
    * account's id, with the refresh tokens they hold; absent where OpenStay is no authorization server.
    */
   forgetAccount?(accountId: string, clientId: string): Promise<void>;

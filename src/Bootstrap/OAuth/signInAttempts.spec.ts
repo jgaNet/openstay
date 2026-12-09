@@ -1,6 +1,6 @@
 import { SignInAttempts } from './signInAttempts';
 
-describe('The sign-in of the authorization server, held against guessing (ADR 136)', () => {
+describe('The sign-in of the authorization server, held against guessing (ADR 137)', () => {
   it('refuses an email past five failures in fifteen minutes, whatever its case, and only that email', () => {
     let now = 0;
     const attempts = new SignInAttempts(5, 15 * 60_000, () => now);

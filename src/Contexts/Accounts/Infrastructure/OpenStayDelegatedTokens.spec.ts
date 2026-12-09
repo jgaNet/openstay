@@ -2,7 +2,7 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 
 import { EachDelegatedTokens, OpenStayDelegatedTokens, SESSION_EPOCH_CLAIM } from './OpenStayDelegatedTokens';
 
-/** OpenStay's own access tokens (ADR 136): signed by its key, for its resource, of type `at+jwt`, with the session epoch. */
+/** OpenStay's own access tokens (ADR 137): signed by its key, for its resource, of type `at+jwt`, with the session epoch. */
 const ISSUER = 'https://api.openstay.example';
 const RESOURCE = 'https://api.openstay.example/mcp';
 

@@ -2,7 +2,7 @@ import { exportJWK, generateKeyPair } from 'jose';
 
 import { publicHalf, signingKeysOf } from './signingKeys';
 
-describe('The keys OpenStay signs its tokens with, from configuration (ADR 136)', () => {
+describe('The keys OpenStay signs its tokens with, from configuration (ADR 137)', () => {
   it('reads a key set or a list of EC P-256 private keys, each with its kid, and publishes their public half', async () => {
     const { privateKey } = await generateKeyPair('ES256', { extractable: true });
     const jwk = { ...(await exportJWK(privateKey)), kid: 'k1' };

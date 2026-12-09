@@ -1,7 +1,7 @@
 import type { JWK } from 'jose';
 
 /**
- * The keys OpenStay's authorization server signs its tokens with (ADR 136), read from configuration (`OAUTH_SIGNING_KEYS`): a
+ * The keys OpenStay's authorization server signs its tokens with (ADR 137), read from configuration (`OAUTH_SIGNING_KEYS`): a
  * JSON Web Key Set, or a list of keys, of EC P-256 private keys, each with its `kid`; the first one signs, the others are
  * published until the last token they signed has expired. A key that is not one is refused at start, so that a deployment with
  * a broken secret does not start rather than issue nothing.

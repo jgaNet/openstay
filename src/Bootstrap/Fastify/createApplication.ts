@@ -263,7 +263,7 @@ const NOTICE_DELIVERY_MS = 1_000;
  * the email they carry is read under `OPENSTAY_CLAIMS_NAMESPACE` (`https://openstay.app/` when not set), and the protected
  * resource metadata is served at its well-known paths. Without them, no such token proves anything, and nothing is published.
  * OpenStay is also its own authorization server when `OAUTH_ISSUER` (the API's origin, no trailing slash), `MCP_RESOURCE` and
- * `OAUTH_SIGNING_KEYS` (a JSON Web Key Set of EC P-256 private keys, the first one signing) are set (ADR 136): the person
+ * `OAUTH_SIGNING_KEYS` (a JSON Web Key Set of EC P-256 private keys, the first one signing) are set (ADR 137): the person
  * signs in there with the account's password and second factor and consents to an assistant, and its tokens are accepted
  * beside the tenant's. The protected resource metadata names the tenant while there is one, and OpenStay's issuer once
  * `MCP_AUTHORIZATION_SERVER=openstay`, or when no tenant is configured.
@@ -422,9 +422,9 @@ export async function createApplication({
   providerGrants?: IProviderGrants;
   /** Where the person grants an approval (ADR 100): the front end's page, `{id}` standing for the approval's id. */
   approvalPageUrl?: string;
-  /** OpenStay's own issuer (ADR 136), the API's origin; a function when a suite knows it only once the server listens. */
+  /** OpenStay's own issuer (ADR 137), the API's origin; a function when a suite knows it only once the server listens. */
   oauthIssuer?: string | (() => string);
-  /** The JSON Web Key Set of the private keys OpenStay's tokens are signed with (ADR 136). */
+  /** The JSON Web Key Set of the private keys OpenStay's tokens are signed with (ADR 137). */
   oauthSigningKeys?: string;
   /** Which authorization server the protected resource metadata names: `openstay`, or the tenant's while there is one. */
   mcpAuthorizationServer?: string;
@@ -450,7 +450,7 @@ export async function createApplication({
   const issuer = authorizationServerDomain
     ? `https://${authorizationServerDomain.replace(/^https?:\/\//, '').replace(/\/$/, '')}/`
     : undefined;
-  // OpenStay's own authorization server, beside the tenant while it is retired (ADR 136).
+  // OpenStay's own authorization server, beside the tenant while it is retired (ADR 137).
   const ownSigningKeys = oauthSigningKeys ? signingKeysOf(oauthSigningKeys) : undefined;
   const ownIssuer = oauthIssuer && mcpResource && ownSigningKeys ? oauthIssuer : undefined;
   const ownIssuerNow = () => (typeof ownIssuer === 'function' ? ownIssuer() : ownIssuer!).replace(/\/$/, '');
@@ -913,7 +913,7 @@ export async function createApplication({
   });
   serveOpenAiAppsChallenge(app.fastify, openaiAppsChallenge);
 
-  // OpenStay's own authorization server, under /oauth and at the discovery paths (ADR 136).
+  // OpenStay's own authorization server, under /oauth and at the discovery paths (ADR 137).
   if (ownIssuer && oauthStore && ownSigningKeys && mcpResource) {
     serveAuthorizationServer(app, {
       issuer: ownIssuerNow,

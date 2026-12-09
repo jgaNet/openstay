@@ -43,7 +43,7 @@ export interface ActingSignIn {
  * the account no longer stands behind (it is suspended, or its session epoch moved on: request 66), leaves the caller
  * anonymous, and the route then refuses with 401 if it needs someone signed in.
  *
- * Then an authorization server's. A token OpenStay's own issued (ADR 136) names the account itself and the session epoch the
+ * Then an authorization server's. A token OpenStay's own issued (ADR 137) names the account itself and the session epoch the
  * person signed in at: one the account has moved on from (a new password, every session ended, a suspension) leaves the
  * caller anonymous, as the web's tokens do. A token of the provider's (ADR 103): a token it signed for OpenStay's resource names a subject, and the subject's
  * standing link says which account calls. A subject not linked yet is linked now, through the LinkSubject command the
@@ -90,7 +90,7 @@ export function bearerAuthenticator(
     const subject = await delegated.tokens.verify(token);
     if (!subject?.clientId) return;
 
-    // OpenStay's own token names the account, at the session epoch the person signed in at (ADR 136): none is linked.
+    // OpenStay's own token names the account, at the session epoch the person signed in at (ADR 137): none is linked.
     let accountId: string | null = null;
     if (subject.sessionEpoch !== undefined) {
       if (!(await accounts.isCurrentSession(subject.subject, subject.sessionEpoch))) return;

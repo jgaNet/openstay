@@ -10,7 +10,7 @@ import { Rfc6238TwoFactorCodes } from '@Contexts/Accounts/Infrastructure/Rfc6238
 import { stepAt } from '@Contexts/Accounts/Domain/Account/TwoFactor';
 
 /**
- * OpenStay's own authorization server (ADR 136), driven as an MCP client drives it: discovery from the resource's metadata,
+ * OpenStay's own authorization server (ADR 137), driven as an MCP client drives it: discovery from the resource's metadata,
  * a client registered by its metadata document or by DCR, the authorization code with PKCE, the sign-in with the account's
  * password and second factor on OpenStay's page, the consent made the delegation, the token for the MCP resource, a call to a
  * tool with it, the refresh and its rotation, the revocation from the account, and a token the account has moved on from.
@@ -296,7 +296,7 @@ const mcpStatus = async (accessToken: string) =>
     })
   ).status;
 
-describe('OpenStay as its own authorization server (ADR 136)', () => {
+describe('OpenStay as its own authorization server (ADR 137)', () => {
   it('is found from the resource: its metadata names OpenStay, with PKCE, iss, registration and metadata documents', async () => {
     const resource = (await (await fetch(`${origin}/.well-known/oauth-protected-resource/mcp`)).json()) as {
       authorization_servers: string[];

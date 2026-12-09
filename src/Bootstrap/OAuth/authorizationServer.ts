@@ -21,7 +21,7 @@ import { consentPage, languageOf, messagePage, signInPage } from '@Bootstrap/OAu
 import { PostgresOAuthStore } from '@Bootstrap/OAuth/PostgresOAuthStore';
 import { SignInAttempts } from '@Bootstrap/OAuth/signInAttempts';
 
-/** Where the authorization server answers, under the issuer's origin (ADR 136). */
+/** Where the authorization server answers, under the issuer's origin (ADR 137). */
 export const OAUTH_ROUTES = {
   authorization: '/oauth/authorize',
   token: '/oauth/token',
@@ -36,7 +36,7 @@ export const OAUTH_ROUTES = {
 
 const INTERACTION = '/oauth/interaction';
 
-/** The lifetimes ADR 136 decides: an hour for an access token, thirty days unused for a refresh token. */
+/** The lifetimes ADR 137 decides: an hour for an access token, thirty days unused for a refresh token. */
 const ACCESS_TOKEN_SECONDS = 3600;
 const REFRESH_TOKEN_SECONDS = 30 * 86400;
 
@@ -58,7 +58,7 @@ export interface AuthorizationServerOptions {
 }
 
 /**
- * OpenStay's own authorization server (ADR 136): the protocol is `oidc-provider`'s, mounted under `/oauth` and at the
+ * OpenStay's own authorization server (ADR 137): the protocol is `oidc-provider`'s, mounted under `/oauth` and at the
  * well-known discovery paths; what is OpenStay's is decided by the contexts' commands — the person signs in with `SignIn`
  * (the password, then the second factor when the account has it on), and the consent they give is `UseAgentAccess`, the
  * delegation of ADR 104, made before the code is issued. The person signs in at every authorization; nothing is remembered.
@@ -310,7 +310,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
   }: AuthorizationServerOptions): Provider {
     const { Check, base } = interactionPolicy;
     const policy = base();
-    // Every authorization asks for the account's own proofs, whatever the browser holds (ADR 136): none is remembered.
+    // Every authorization asks for the account's own proofs, whatever the browser holds (ADR 137): none is remembered.
     policy
       .get('login')!
       .checks.add(
@@ -337,7 +337,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
         token_endpoint_auth_method: 'none',
         id_token_signed_response_alg: 'ES256',
       },
-      // Only public clients, with PKCE: OpenStay hands out no client secret (ADR 136).
+      // Only public clients, with PKCE: OpenStay hands out no client secret (ADR 137).
       extraClientMetadata: {
         properties: ['openstay_public'],
         validator(_ctx, key, _value, metadata) {

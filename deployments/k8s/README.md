@@ -135,7 +135,7 @@ Postgres runs in the cluster with no backup: schedule `pg_dump` (a CronJob to OV
 ## OpenStay's own authorization server
 
 OpenStay signs a person in for an assistant itself, with the account's password and second factor, and issues the tokens of
-its MCP resource (ADR 136, `src/Bootstrap/OAuth`). `OAUTH_ISSUER` (the API's origin) is in [`production/config.env`](production/config.env);
+its MCP resource (ADR 137, `src/Bootstrap/OAuth`). `OAUTH_ISSUER` (the API's origin) is in [`production/config.env`](production/config.env);
 the server starts once `OAUTH_SIGNING_KEYS` is in `openstay-secrets` too: a JSON Web Key Set of EC P-256 private keys, each with
 its `kid`, the first one signing. Make one, on any machine, from the repository (it prints the line to paste):
 
@@ -151,4 +151,4 @@ life of an access token), then remove the old one.
 
 While the Auth0 tenant is configured (`AUTH0_DOMAIN`), the protected resource metadata names the tenant and the tokens of both
 are accepted; `MCP_AUTHORIZATION_SERVER=openstay` in `production/config.env` makes the metadata name OpenStay's issuer, so that
-an assistant that connects from then on signs in on OpenStay (ADR 136, step 2).
+an assistant that connects from then on signs in on OpenStay (ADR 137, step 2).

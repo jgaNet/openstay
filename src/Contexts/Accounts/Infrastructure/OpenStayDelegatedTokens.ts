@@ -2,11 +2,11 @@ import { createLocalJWKSet, JSONWebKeySet, jwtVerify, JWTVerifyGetKey } from 'jo
 
 import { DelegatedClaims, IDelegatedTokens } from '@Contexts/Accounts/Application/Ports/IDelegatedTokens';
 
-/** The claim OpenStay's authorization server writes the account's session epoch under, in each access token (ADR 136). */
+/** The claim OpenStay's authorization server writes the account's session epoch under, in each access token (ADR 137). */
 export const SESSION_EPOCH_CLAIM = 'https://openstay.app/session_epoch';
 
 /**
- * The access tokens OpenStay's own authorization server issues for its MCP resource (ADR 136), verified by the public half of
+ * The access tokens OpenStay's own authorization server issues for its MCP resource (ADR 137), verified by the public half of
  * its keys: the signature, the issuer, the audience, the time, and the type RFC 9068 names (`at+jwt`), so that no other token
  * OpenStay signs is taken for one. The subject is the account's id, and the token carries the account's session epoch when
  * the person signed in: the transport compares it with the account's, as it does for the web's tokens (ADR 2). The client is
@@ -56,7 +56,7 @@ export class OpenStayDelegatedTokens implements IDelegatedTokens {
 }
 
 /**
- * The tokens of several issuers, while both are accepted (ADR 136: OpenStay's own beside the provider's, until the provider is
+ * The tokens of several issuers, while both are accepted (ADR 137: OpenStay's own beside the provider's, until the provider is
  * retired): each verifier is asked in turn, and the first that proves the token answers. A token that none proves answers null.
  */
 export class EachDelegatedTokens implements IDelegatedTokens {

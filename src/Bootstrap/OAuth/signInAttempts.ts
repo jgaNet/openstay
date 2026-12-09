@@ -1,5 +1,5 @@
 /**
- * The sign-in of the authorization server, held against guessing (ADR 136): past `limit` failures in `windowMs` for one email,
+ * The sign-in of the authorization server, held against guessing (ADR 137): past `limit` failures in `windowMs` for one email,
  * the sign-in of that email is refused for the rest of the window with the same answer as a wrong password, before the
  * password is checked. A success forgets the failures. Counted by email and not by address: behind the platform's proxy every
  * person reaches the server from the same few addresses, and counting those would refuse everyone after a stranger's
