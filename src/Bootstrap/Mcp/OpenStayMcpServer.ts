@@ -515,7 +515,7 @@ export class OpenStayMcpServer {
       ...(this.#byOperation.has('GetRates')
         ? [{ uri: `${RESOURCE_SCHEME}platform/rates`, name: 'Exchange rates', mimeType: 'application/json' }]
         : []),
-      ...[...this.#views.values()].map(({ view }) => viewResource(view)),
+      ...[...this.#views.values()].map(({ view }) => viewResource(view, this.#apps?.photoOrigins() ?? [])),
     ];
   }
 

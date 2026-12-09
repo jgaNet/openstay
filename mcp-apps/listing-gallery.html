@@ -125,7 +125,7 @@
             const img = el('img', {
               src: photo.url,
               alt: `${t.photo(index + 1, photos.length)}${index === 0 ? ` (${t.cover})` : ''} – ${listing.title}`,
-              loading: 'lazy',
+              loading: index < 4 ? 'eager' : 'lazy',
               decoding: 'async',
               referrerpolicy: 'no-referrer',
               'data-photo': photo.id,

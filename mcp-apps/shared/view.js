@@ -399,7 +399,7 @@ globalThis.openstayView = function openstayView({
   }
 
   // ---- A listing as a card (ListingCard): its cover, what names it, what it costs a night; host text as text. ----
-  function card(listing, { onOpen } = {}) {
+  function card(listing, { onOpen, eager = false } = {}) {
     const photos = Array.isArray(listing.photos) ? listing.photos : [];
     const cover = photos[0];
     const figure = el('div', { class: 'card-cover' });
@@ -407,7 +407,8 @@ globalThis.openstayView = function openstayView({
       const img = el('img', {
         src: cover.url,
         alt: `${t.coverOf} – ${listing.title}`,
-        loading: 'lazy',
+        // The first covers load at once: a lazy image in a frame the host sizes after it renders may never be asked for.
+        loading: eager ? 'eager' : 'lazy',
         decoding: 'async',
         referrerpolicy: 'no-referrer',
         'data-photo': cover.id,
