@@ -1117,4 +1117,17 @@ describe('the establishment index (ADR 136)', () => {
     expect(ids).not.toContain(empty.establishmentId);
     expect(ids).not.toContain(unpublished.establishmentId);
   });
+
+  it("leaves out an example's establishment: its owner is a demo account, its rooms cannot be booked", async () => {
+    const owner = await trader();
+    const example = await hotel(owner);
+    const admin = await account(['traveller'], ADMIN);
+    const me = await read<{ id: string }>('/accounts/me', owner.token);
+    expect((await command('POST', `/admin/accounts/${me.body.id}/mark-as-demo`, undefined, admin)).status).toBe(
+      'SUCCESS',
+    );
+
+    const index = await read<Indexed[]>('/establishment-index');
+    expect(index.body.map(each => each.id)).not.toContain(example.establishmentId);
+  });
 });

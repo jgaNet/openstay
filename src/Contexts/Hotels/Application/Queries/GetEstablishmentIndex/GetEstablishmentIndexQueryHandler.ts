@@ -1,6 +1,7 @@
 import { ExecutionContext, QueryHandler } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 
+import { IExampleHosts } from '@Contexts/Hotels/Application/Ports/IExampleHosts';
 import { IUnitListings } from '@Contexts/Hotels/Application/Ports/IUnitListings';
 import { IEstablishmentQueries } from '@Contexts/Hotels/Domain/Establishment/Ports/IEstablishmentQueries';
 
@@ -19,7 +20,8 @@ export interface EstablishmentIndexEntry {
 
 /**
  * Every published establishment that has a room type the search could show, wherever it is (the indexable-pages storm, ADR 136): a
- * type of the search's own place query with at least one unit whose listing is published, as UnitListings says it. Its nights are not
+ * type of the search's own place query with at least one unit whose listing is published, as UnitListings says it, and whose host is
+ * not an example (ExampleHosts): an example shows what a hotel looks like and cannot be booked, so it has no page. Its nights are not
  * read: a page says the establishment exists, a quote says whether it is free. Anyone reads it: the job that writes the site's pages does.
  */
 export class GetEstablishmentIndexQueryHandler extends QueryHandler<
@@ -30,6 +32,7 @@ export class GetEstablishmentIndexQueryHandler extends QueryHandler<
   constructor(
     queries: IEstablishmentQueries,
     private readonly listings: IUnitListings,
+    private readonly examples: IExampleHosts,
   ) {
     super(queries);
   }
@@ -37,8 +40,9 @@ export class GetEstablishmentIndexQueryHandler extends QueryHandler<
   async execute(_: GetEstablishmentIndexQuery, __: ExecutionContext): Promise<IResult<EstablishmentIndexEntry[]>> {
     const entries = new Map<string, EstablishmentIndexEntry>();
     for (const type of await this.queries.findPublishedRoomTypes({ city: null, area: null }, 1)) {
-      const units = await this.listings.findMany(type.unitIds);
-      if (!units.some(unit => unit.status === 'published')) continue;
+      const published = (await this.listings.findMany(type.unitIds)).filter(unit => unit.status === 'published');
+      const examples = await this.examples.exampleAmong(published.map(unit => unit.hostId));
+      if (!published.some(unit => !examples.has(unit.hostId))) continue;
       const entry = entries.get(type.establishmentId) ?? {
         id: type.establishmentId,
         name: type.establishmentName,

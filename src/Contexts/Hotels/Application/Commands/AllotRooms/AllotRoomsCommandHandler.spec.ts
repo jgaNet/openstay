@@ -79,6 +79,7 @@ const published = (drafts: string[] = []): IUnitListings => ({
       organisationId: 'org-1',
       status: drafts.includes(id) ? 'draft' : 'published',
       coverPhotoUrl: null,
+      hostId: 'host-1',
     })),
   countries: async () => ['PT'],
 });

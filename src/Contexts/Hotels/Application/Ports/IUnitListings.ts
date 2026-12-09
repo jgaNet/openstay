@@ -5,6 +5,8 @@
 export interface UnitListing {
   id: string;
   organisationId: string | null;
+  /** The account that hosts it: an example's host is a demo account (ADR 136). */
+  hostId: string;
   /** `draft`, `published`, `suspended` or `archived`: only a published unit is offered to a traveller. */
   status: string;
   coverPhotoUrl: string | null;

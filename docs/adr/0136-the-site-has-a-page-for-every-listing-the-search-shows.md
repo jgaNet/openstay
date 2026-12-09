@@ -16,7 +16,8 @@ page shows and which listings have one.
 - **Which listings.** Exactly the ones the search shows: published, listed by their host, not a unit of a room type, not of a
   suspended host, not an example. Booking answers them as one index, `GET /listing-index` (`GetListingIndex`), with the search's
   own exclusions, so that the two never differ; Hotels answers `GET /establishment-index` (`GetEstablishmentIndex`), every
-  published establishment with a room type that has a published unit. Anyone reads both; neither refuses.
+  published establishment with a room type that has a published unit whose host is not an example; Hotels asks Accounts which
+  hosts are examples through a port it owns (`ExampleHosts`). Anyone reads both; neither refuses.
 - **Where the pages are made.** By the publication of the site itself: the pages workflow runs `yarn site:pages` before it
   uploads the site, at every change of the site, once the API is deployed, and every hour. It reads the two indexes, then each
   listing and establishment through its public read (`GET /listings/{id}`, `GET /establishments/{id}`) in French and in English,

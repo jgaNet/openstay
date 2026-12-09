@@ -132,6 +132,7 @@ import { messagingWiring } from '@Contexts/Messaging/module.local';
 import { hotelsWiring } from '@Contexts/Hotels/module.local';
 import { AccountsEstablishmentActors } from '@Contexts/Hotels/Infrastructure/AccountsEstablishmentActors';
 import { ListingsUnitListings } from '@Contexts/Hotels/Infrastructure/ListingsUnitListings';
+import { AccountsExampleHosts } from '@Contexts/Hotels/Infrastructure/AccountsExampleHosts';
 import { BookingUnitNights } from '@Contexts/Hotels/Infrastructure/BookingUnitNights';
 import { hotelRoutes } from '@Contexts/Hotels/Presentation/API/REST/Routes/hotels.routes';
 import { CalendarNightsOfListings } from '@Contexts/Booking/Infrastructure/CalendarNightsOfListings';
@@ -556,6 +557,7 @@ export async function createApplication({
     new ListingsUnitListings(listings.listingQueries),
     new BookingUnitNights(new CalendarNightsOfListings(new PostgresListingCalendars(database))),
     clock,
+    new AccountsExampleHosts(accounts.accountQueries),
   );
   const messaging = messagingWiring(
     database,

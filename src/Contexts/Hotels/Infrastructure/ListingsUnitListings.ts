@@ -16,6 +16,7 @@ export class ListingsUnitListings implements IUnitListings {
     return {
       id: listing.id,
       organisationId: listing.organisationId,
+      hostId: listing.hostId,
       status: listing.status,
       coverPhotoUrl: listing.photos[0]?.url ?? null,
     };
