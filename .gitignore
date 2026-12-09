@@ -12,3 +12,12 @@ plugins/openstay.zip
 .env
 .env.*
 *.secrets.env
+
+# the indexable pages, written from the API by `yarn site:pages` when the site is published (ADR 136), never committed
+site/logements/
+site/villes/
+site/etablissements/
+site/en/homes/
+site/en/cities/
+site/en/establishments/
+site/sitemap-pages.xml

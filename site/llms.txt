@@ -2,7 +2,7 @@
 
 > OpenStay is an open source home rental platform where private and professional hosts let rooms and homes to travellers, and the platform takes no commission. Every euro is named before the booking, no night is ever booked twice, and what was accepted is kept as it was accepted. AI assistants reach it through a Model Context Protocol (MCP) server built on the same rules as the website.
 
-Status (November 2026): open source, in active development; the MCP server is served locally (STDIO); the remote transport with OAuth 2.1 is decided (ADR 103 to 105) and not yet published. A French version of this file: [llms-fr.txt](https://openstay.exostic.com/llms-fr.txt).
+Status (December 2026): open source, in active development; the MCP server is live at `https://api.openstay.exostic.com/mcp` (Streamable HTTP, OAuth 2.1, ADR 103 to 105) and can also be run locally (STDIO). A French version of this file: [llms-fr.txt](https://openstay.exostic.com/llms-fr.txt).
 
 ## Facts
 
@@ -40,13 +40,20 @@ A tool exists when a fragment under `exposure/` declares it; the list below is t
 Resources: `openstay://accommodations/{id}`, `openstay://accommodations/{id}/availability{?from,to}`, `openstay://accommodations/{id}/price{?checkIn,checkOut,guests,children,code}`, `openstay://platform/fees/{month}`, `openstay://platform/rates`.
 Prompt: `find_best_value_accommodation` (city, dates, guests, budget) sequences the tools and decides nothing; it never books.
 
-## Running the server (local, STDIO)
+## Connecting to the MCP server
+
+- Remote (recommended): `https://api.openstay.exostic.com/mcp`, Streamable HTTP. Reading and searching need no account; a booking, a listing or a message asks the person to sign in with OAuth 2.1 (the protected resource's metadata: `https://api.openstay.exostic.com/.well-known/oauth-protected-resource`; the server card: `https://openstay.exostic.com/.well-known/mcp.json`). Claude and ChatGPT add it as a custom connector; the steps are on the [connect page](https://openstay.exostic.com/en/connect/).
+- Local (STDIO), for development:
 
 ```
 git clone https://github.com/jgaNet/openstay
 cd openstay && yarn install
 DATABASE_URL=postgresql://… yarn start:mcp
 ```
+
+## Listings on the web
+
+Every listing a traveller can book has a page of its own, in French and in English, with its facts as schema.org data (`VacationRental`, `Hotel`): [every city](https://openstay.exostic.com/en/cities/) ([en français](https://openstay.exostic.com/villes/)), listed in [sitemap-pages.xml](https://openstay.exostic.com/sitemap-pages.xml) and written again every hour. A page gives a starting price; the full price of a stay comes from a quote (the `calculate_total_price` tool, or the site).
 
 ## Links
 

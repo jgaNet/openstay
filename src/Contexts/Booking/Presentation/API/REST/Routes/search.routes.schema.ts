@@ -145,3 +145,25 @@ export const SearchListingsResSchema = {
   },
   400: { ...RefusedSchema, description: 'A search that makes no sense; the message names the rule it broke' },
 } as const;
+
+/** A listing the search shows, as the index answers it (ADR 136): its page reads the rest of it from GET /listings/{id}. */
+const ListingIndexEntrySchema = {
+  type: 'object',
+  required: ['id', 'title', 'city', 'country', 'rating'],
+  properties: {
+    id: { type: 'string' },
+    title: { type: 'string' },
+    city: { type: 'string' },
+    country: { type: 'string' },
+    rating: ListingSchema.properties.rating,
+  },
+} as const;
+
+export const ListingIndexResSchema = {
+  200: {
+    type: 'array',
+    items: ListingIndexEntrySchema,
+    description: 'Every listing the search shows, wherever it is, in the order the search states',
+  },
+  400: { ...RefusedSchema, description: 'Never answered: the index refuses nothing' },
+} as const;
