@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { decodeJwt, decodeProtectedHeader, exportJWK, generateKeyPair } from 'jose';
+import { CryptoKey, decodeJwt, decodeProtectedHeader, exportJWK, generateKeyPair, JWK, SignJWT } from 'jose';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
@@ -23,7 +23,30 @@ const PASSWORD = 'a-long-password';
 const ADMIN = 'oauth-admin@example.com';
 
 /** The network a client's metadata document is fetched from: the one document this suite publishes. */
+/** A client that authenticates with assertions signed by the key it publishes, as ChatGPT's document declares it. */
+const SIGNED_CLIENT = 'https://assistant.example/oauth/signed-client.json';
+const SIGNED_JWKS = 'https://assistant.example/oauth/jwks.json';
+let signedClientKey: { privateKey: CryptoKey; publicJwk: JWK };
+
+const json = (body: unknown) =>
+  new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+
 const documents = async (url: string | URL | Request) => {
+  if (String(url) === SIGNED_CLIENT) {
+    return json({
+      client_id: SIGNED_CLIENT,
+      client_uri: 'https://assistant.example/',
+      redirect_uris: [REDIRECT],
+      client_name: 'Signed Assistant',
+      token_endpoint_auth_method: 'private_key_jwt',
+      token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
+      grant_types: ['authorization_code', 'refresh_token', 'urn:ietf:params:oauth:grant-type:jwt-bearer'],
+      response_types: ['code'],
+      token_endpoint_auth_signing_alg: 'RS256',
+      jwks_uri: SIGNED_JWKS,
+    });
+  }
+  if (String(url) === SIGNED_JWKS) return json({ keys: [signedClientKey.publicJwk] });
   if (String(url) !== DOCUMENT_CLIENT) return new Response('not found', { status: 404 });
   return new Response(
     JSON.stringify({
@@ -44,6 +67,11 @@ let api: string;
 beforeAll(async () => {
   const { privateKey } = await generateKeyPair('ES256', { extractable: true });
   const jwk = { ...(await exportJWK(privateKey)), kid: 'suite-key' };
+  const signing = await generateKeyPair('RS256', { extractable: true });
+  signedClientKey = {
+    privateKey: signing.privateKey,
+    publicJwk: { ...(await exportJWK(signing.publicKey)), kid: 'assistant-key', alg: 'RS256', use: 'sig' },
+  };
   app = await createApplication({
     oauthIssuer: () => app.address,
     oauthSigningKeys: JSON.stringify({ keys: [jwk] }),
@@ -206,7 +234,12 @@ async function consent(browser: Browser, html: string): Promise<URL> {
   return redirect!;
 }
 
-async function tokenFor(clientId: string, redirect: URL, verifier: string) {
+async function tokenFor(
+  clientId: string,
+  redirect: URL,
+  verifier: string,
+  authentication: Record<string, string> = {},
+) {
   const response = await fetch(`${origin}/oauth/token`, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -217,10 +250,25 @@ async function tokenFor(clientId: string, redirect: URL, verifier: string) {
       client_id: clientId,
       code_verifier: verifier,
       resource: RESOURCE,
+      ...authentication,
     }),
   });
   return { status: response.status, body: (await response.json()) as Record<string, string> };
 }
+
+/** The assertion a client signs with its own key to authenticate at the token endpoint (RFC 7523, `private_key_jwt`). */
+const clientAssertion = async (clientId: string) => ({
+  client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+  client_assertion: await new SignJWT({})
+    .setProtectedHeader({ alg: 'RS256', kid: 'assistant-key' })
+    .setIssuer(clientId)
+    .setSubject(clientId)
+    .setAudience(origin)
+    .setJti(randomBytes(16).toString('hex'))
+    .setIssuedAt()
+    .setExpirationTime('2m')
+    .sign(signedClientKey.privateKey),
+});
 
 const refresh = async (clientId: string, refreshToken: string) => {
   const response = await fetch(`${origin}/oauth/token`, {
@@ -323,7 +371,7 @@ describe('OpenStay as its own authorization server (ADR 137)', () => {
     expect(jwks.keys[0]).not.toHaveProperty('d');
   });
 
-  it('registers public clients only', async () => {
+  it('registers no client it would hold a secret for', async () => {
     const accepted = await register({
       client_name: 'Public',
       redirect_uris: [REDIRECT],
@@ -338,6 +386,16 @@ describe('OpenStay as its own authorization server (ADR 137)', () => {
     });
     expect(confidential.status).toBe(400);
     expect(confidential.body.error).toBe('invalid_client_metadata');
+    const keyless = await register({
+      client_name: 'Keyless',
+      redirect_uris: [REDIRECT],
+      token_endpoint_auth_method: 'private_key_jwt',
+    });
+    expect(keyless.status).toBe(400);
+    const metadata = (await (await fetch(`${origin}/.well-known/oauth-authorization-server`)).json()) as {
+      token_endpoint_auth_methods_supported: string[];
+    };
+    expect(metadata.token_endpoint_auth_methods_supported).toEqual(['none', 'private_key_jwt']);
   });
 
   it('signs the person in on OpenStay, makes the consent the delegation, and issues a token the MCP server takes', async () => {
@@ -490,6 +548,28 @@ describe('OpenStay as its own authorization server (ADR 137)', () => {
     const { status, body } = await tokenFor(DOCUMENT_CLIENT, redirect, flow.verifier);
     expect(status).toBe(200);
     expect(decodeJwt(body.access_token).client_id).toBe(DOCUMENT_CLIENT);
+  });
+
+  it('takes a client that signs its assertions with the key its document publishes, as ChatGPT does', async () => {
+    await account('oauth-gus@example.com');
+    const flow = (await startAuthorization(SIGNED_CLIENT)) as Flow;
+    expect(flow.html).toContain('Signed Assistant');
+    const { html } = await follow(flow.browser, await signIn(flow, 'oauth-gus@example.com'));
+    const redirect = await consent(flow.browser, html!);
+
+    const unsigned = await tokenFor(SIGNED_CLIENT, redirect, flow.verifier);
+    expect(unsigned.status).toBe(401);
+    expect(unsigned.body.error).toBe('invalid_client');
+
+    const { status, body } = await tokenFor(
+      SIGNED_CLIENT,
+      redirect,
+      flow.verifier,
+      await clientAssertion(SIGNED_CLIENT),
+    );
+    expect(status).toBe(200);
+    expect(decodeJwt(body.access_token)).toMatchObject({ client_id: SIGNED_CLIENT, aud: RESOURCE });
+    expect((await callTool(body.access_token, 'get_my_account')).isError).toBeFalsy();
   });
 
   it('issues tokens for the MCP resource and no other', async () => {

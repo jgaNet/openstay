@@ -326,7 +326,13 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
       interactions: { url: (_ctx, interaction) => `${INTERACTION}/${interaction.uid}`, policy },
       cookies: { keys: [cookieKey()] },
       jwks: { keys: signingKeys as never },
-      enabledJWA: { idTokenSigningAlgValues: ['ES256'] } as Configuration['enabledJWA'],
+      enabledJWA: {
+        idTokenSigningAlgValues: ['ES256'],
+        clientAuthSigningAlgValues: ['ES256', 'RS256', 'PS256', 'EdDSA'],
+      } as Configuration['enabledJWA'],
+      // A client authenticates with nothing (PKCE alone) or with an assertion signed by its own published key
+      // (ChatGPT's metadata document asks for the latter); OpenStay never holds a client's secret (ADR 137).
+      clientAuthMethods: ['none', 'private_key_jwt'],
       scopes: ['openid', 'offline_access'],
       claims: { openid: ['sub'] },
       responseTypes: ['code'],
@@ -337,15 +343,17 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
         token_endpoint_auth_method: 'none',
         id_token_signed_response_alg: 'ES256',
       },
-      // Only public clients, with PKCE: OpenStay hands out no client secret (ADR 137).
+      // No client secret: a public client, or one that signs its assertions with a key it publishes (ADR 137).
       extraClientMetadata: {
         properties: ['openstay_public'],
         validator(_ctx, key, _value, metadata) {
-          if (key === 'openstay_public' && metadata.token_endpoint_auth_method !== 'none') {
-            throw new errors.InvalidClientMetadata(
-              'OpenStay registers public clients only (token_endpoint_auth_method none)',
-            );
-          }
+          if (key !== 'openstay_public') return;
+          const method = metadata.token_endpoint_auth_method;
+          if (method === 'none') return;
+          if (method === 'private_key_jwt' && typeof metadata.jwks_uri === 'string') return;
+          throw new errors.InvalidClientMetadata(
+            'OpenStay holds no client secret: token_endpoint_auth_method none, or private_key_jwt with a jwks_uri',
+          );
         },
       },
       // The consent is asked at every authorization, the grant made on it the one the code is issued under.
