@@ -68,7 +68,7 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
   the bridge under the policy a host builds: the photos, the missing ones, the gallery, the refresh, a refusal, light and dark,
   phone and desktop, axe.
 - Not done here, and planned in this order, each a slice of its own with its view and its tests: `BookingSummary` over a quote and a booking (done, see below); `BookingCalendar`
-  over the nights (done, see below); `HostDashboard` over the host's listings and bookings (done, see below); `PhotoManager` (done, see below) and `ListingEditor`, the first views
+  over the nights (done, see below); `HostDashboard` over the host's listings and bookings (done, see below); `PhotoManager` (done, see below) and `ListingEditor` (done, see below), the first views
   that act, through the existing tools and, for what engages the person, the approval page of ADR 100, never around it.
 - `_meta.ui.domain`, which OpenAI asks for when a plugin with views is submitted to its directory, is set at submission, once
   its meaning for the sandbox's origin is confirmed against OpenAI's migration note; it is not needed in developer mode.
@@ -177,5 +177,28 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
   (ADR 100). `apps.spec.ts` holds it: every tool a view's script names is a tool of the server, and none needs an approval.
 - **Adding photos stays the model's**: **Ajouter des photos** sends the request in the conversation, where the client takes
   the files (`upload_listing_photos`) or the model opens an upload link (`open_photo_upload_link`).
-- `ListingEditor` remains: the texts and the settings of a listing, edited in a view, each through its tool, publishing never.
+
+## Amendment: the listing editor (8 December 2026)
+
+- **`edit_listing`**, a fifth exposure of `GetListing` (signed in, `accommodation:read`, L1), renders in the view
+  `listing-editor` (`ui://openstay/listing-editor-v1.html`), which keeps by `pick` what the forms edit and nothing else: the
+  arrival instructions and the approval's digest are left out of the schema and the answer.
+- **Four forms, each saved by its tool on the host's gesture** (`command`): the description and prices (`describe_listing`),
+  the length of stay (`set_stay_limits`), the house rules (`declare_house_rules`), the amenities (`declare_amenities`). Each
+  form sends the fields as the tool takes them, and shows what the tool answers, or its refusal by name (`UnknownAmenity`,
+  `StayLimitsInverted`, …) in that form, with nothing kept beside it. The frame checks shapes only (a number, a required
+  field): which values are allowed stays the listing's to decide (API-BODY-SHAPE).
+- **A translation is never overwritten**: read in another language than the listing's default, the description is shown and
+  not sent; **Modifier la langue par défaut** reads the listing in its default language.
+- **The amenities offered are the shared kernel's list**, held equal by `apps.spec.ts`; an amenity the listing already has
+  outside it is shown, checked, and kept.
+- **No form is submitted**: a sandboxed frame without `allow-forms` refuses a submission, so each form saves with a button and
+  Enter in a field, and the browser's validity check runs first.
+- **Publishing is never the view's**: **Demander la publication**, on a draft only, sends the request in the conversation; the
+  model reads the checklist, shows the preview, and the host approves on OpenStay's page (ADR 100).
+- Found on the way, by a guard over every view: the preview handed its frame the listing's `digest`, which binds an approval of
+  its publication; the preview now leaves it out too (`get_listing`, which renders in no view, still answers it). The guard
+  holds that no tool with a view has, at any depth of its output schema, the arrival instructions, a digest, the other
+  party's contact or a credential.
+- With it, every view planned by this decision is done; what remains is the proof in a host, after a deployment.
 

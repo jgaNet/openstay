@@ -1,0 +1,19 @@
+operation: GetListing
+context: Listings
+mcp:
+  name: edit_listing
+  description: >-
+    Shows the signed-in host one of their listings to edit, where the client renders views: its description and price,
+    the length of a stay, the house rules and the amenities, each a form the host saves in the view, which runs
+    describe_listing, set_stay_limits, declare_house_rules or declare_amenities itself, as the host's gesture. Answers
+    those fields of the listing (language, the language the texts are wanted in); a client that renders no view reads them
+    as text, and the tools are called as usual. Publishing is never done from the view.
+  read_only: true
+  risk: L1
+  approval: none
+  ui: listing-editor
+security:
+  caller: signed-in
+  scopes: [accommodation:read]
+execution:
+  idempotent: true

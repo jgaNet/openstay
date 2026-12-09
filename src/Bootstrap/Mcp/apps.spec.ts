@@ -9,6 +9,7 @@ import {
   asViewed,
 } from './apps';
 import { loadExposures } from './exposure';
+import { AMENITIES } from '@SharedKernel/Domain/Amenities';
 
 /**
  * The views of the MCP Apps extension (ADR 135), without a server: the preview's resource and its policy, the origins its frame may
@@ -223,5 +224,23 @@ describe('the MCP Apps views', () => {
         });
       }
     }
+  });
+
+  it('offer, in the editor, the amenities of the shared kernel’s list, in its order', () => {
+    const html = loadViewHtml(VIEWS.find(view => view.name === 'listing-editor')!);
+    const list = html.match(/const AMENITIES = (\[[^\]]*\]);/)![1];
+    expect(JSON.parse(list.replace(/'/g, '"'))).toEqual([...AMENITIES]);
+  });
+
+  it('leave, in the preview, what binds an approval of the listing', () => {
+    expect(asViewed({ id: 'l1', digest: 'sha' }, preview)).toEqual({ id: 'l1' });
+  });
+
+  it('never show, in the editor, what is private to the listing, nor what binds an approval', () => {
+    const editor = VIEWS.find(view => view.name === 'listing-editor')!;
+    expect(asViewed({ id: 'l1', title: 'T', arrivalInstructions: 'code 2468', digest: 'sha' }, editor)).toEqual({
+      id: 'l1',
+      title: 'T',
+    });
   });
 });
