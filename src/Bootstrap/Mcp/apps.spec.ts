@@ -6,6 +6,7 @@ import {
   viewContent,
   viewMeta,
   viewOutput,
+  viewResource,
   asViewed,
 } from './apps';
 import { loadExposures } from './exposure';
@@ -53,7 +54,11 @@ describe('the MCP Apps views', () => {
     expect(content).toMatchObject({ uri: preview.uri, mimeType: 'text/html;profile=mcp-app', text: '<!doctype html>' });
     expect(content._meta).toEqual({
       ui: { csp: { connectDomains: [], resourceDomains: ['https://storage.googleapis.com'] }, prefersBorder: true },
+      'openai/widgetCSP': { connect_domains: [], resource_domains: ['https://storage.googleapis.com'] },
+      'openai/widgetPrefersBorder': true,
     });
+    // The list's entry says the same, for a host that reads the policy there.
+    expect(viewResource(preview, ['https://storage.googleapis.com'])._meta).toEqual(content._meta);
   });
 
   it('take the photos’ origins from where they are stored: the bucket, its CDN, or the stand-in on a loopback host', () => {

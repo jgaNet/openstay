@@ -78,7 +78,7 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
 ## Amendment: the gallery, and what the views share (8 December 2026)
 
 - **`show_listing_photos`**, a third exposure of `GetListing`, renders in the view `listing-gallery`
-  (`ui://openstay/listing-gallery-v1.html`): the photos in their order, the first marked as the cover, each with its format and
+  (`ui://openstay/listing-gallery-v2.html`): the photos in their order, the first marked as the cover, each with its format and
   size, opened in the same viewer as the preview's, and **Full screen** asked of the host (`ui/request-display-mode`) where it
   offers it. A view may keep only some fields (`pick`): the gallery keeps `id`, `title`, `status` and `photos`, in its output
   schema and its answer alike.
@@ -95,7 +95,7 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
 ## Amendment: the search results and the listing card (8 December 2026)
 
 - **`show_search_results`**, a second exposure of `SearchListings`, renders in the view `search-results`
-  (`ui://openstay/search-results-v1.html`): the same criteria as `search_accommodations`, the same listings in the same order
+  (`ui://openstay/search-results-v2.html`): the same criteria as `search_accommodations`, the same listings in the same order
   (published only, as the search decides), each as a card. `search_accommodations` keeps no view, so it stays the tool the model
   reads and chains; the instructions say to show what a search finds with `show_search_results`.
 - **The card (`ListingCard`) is shared** (`card()` in `mcp-apps/shared/view.js`), for the views to come that list listings: the
@@ -112,7 +112,7 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
 ## Amendment: the booking summary (8 December 2026)
 
 - **`show_quote` and `show_booking`**, second exposures of `GetQuote` and `GetBooking`, render in one view, `booking-summary`
-  (`ui://openstay/booking-summary-v1.html`), which tells them apart by what they answered (a booking has a status) and reads
+  (`ui://openstay/booking-summary-v2.html`), which tells them apart by what they answered (a booking has a status) and reads
   again with the tool that answered it. They keep the reads' caller (signed in), scope (`booking:read`) and risk (L1): a quote
   is its traveller's only, a booking its traveller's, its host's or its organisation's, refused by name to anyone else.
 - **What the summary shows is what OpenStay answered**: the stay, the house rules' times, each line (its label in the person's
@@ -132,7 +132,7 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
 ## Amendment: the availability calendar (8 December 2026)
 
 - **`show_availability`**, a second exposure of `GetCalendar`, renders in the view `availability-calendar`
-  (`ui://openstay/availability-calendar-v1.html`): the same input and the same nights as `check_availability` (anyone, L0),
+  (`ui://openstay/availability-calendar-v2.html`): the same input and the same nights as `check_availability` (anyone, L0),
   month by month, Monday first, each night free, taken, or blocked by an outside calendar, as OpenStay answered it, with a
   legend and the count of free nights. The view reads no clock: it marks no day as past and decides nothing about a night.
 - **Another month is a read through the host**: **Mois précédent** and **Mois suivant** call the same tool with the next range
@@ -146,7 +146,7 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
 ## Amendment: the host dashboard (8 December 2026)
 
 - **`show_host_dashboard`**, a second exposure of `GetHostBookings` (signed in, `booking:read`, L1), renders in the view
-  `host-dashboard` (`ui://openstay/host-dashboard-v1.html`): over the range the model gives, the requests waiting, the arrivals
+  `host-dashboard` (`ui://openstay/host-dashboard-v2.html`): over the range the model gives, the requests waiting, the arrivals
   and departures, the payments still due, counted from what was answered, and each listing with its status and occupancy. The
   view reads no clock: the range is the model's, and **Période précédente** and **Période suivante** read one of the same length.
 - **A view may read beside the tool it renders**, through the host, with the person's connection, and is held to the same
@@ -164,7 +164,7 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
 ## Amendment: the photo manager, the first view that acts (8 December 2026)
 
 - **`manage_listing_photos`**, a fourth exposure of `GetListing` (signed in, `accommodation:read`, L1), renders in the view
-  `photo-manager` (`ui://openstay/photo-manager-v1.html`), which keeps the listing's id, title, status and photos (`pick`): the
+  `photo-manager` (`ui://openstay/photo-manager-v2.html`), which keeps the listing's id, title, status and photos (`pick`): the
   photos in their order, the first the cover, each with **Avant**, **Après**, **Couverture** and **Retirer**.
 - **A view acts by running a tool of the server through the host, on the person's gesture** (the shared kit's
   `command(name, args)`): **Avant**, **Après** and **Couverture** run `reorder_listing_photos` with the whole order, **Retirer**
@@ -181,7 +181,7 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
 ## Amendment: the listing editor (8 December 2026)
 
 - **`edit_listing`**, a fifth exposure of `GetListing` (signed in, `accommodation:read`, L1), renders in the view
-  `listing-editor` (`ui://openstay/listing-editor-v1.html`), which keeps by `pick` what the forms edit and nothing else: the
+  `listing-editor` (`ui://openstay/listing-editor-v2.html`), which keeps by `pick` what the forms edit and nothing else: the
   arrival instructions and the approval's digest are left out of the schema and the answer.
 - **Four forms, each saved by its tool on the host's gesture** (`command`): the description and prices (`describe_listing`),
   the length of stay (`set_stay_limits`), the house rules (`declare_house_rules`), the amenities (`declare_amenities`). Each
@@ -202,3 +202,15 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
   party's contact or a credential.
 - With it, every view planned by this decision is done; what remains is the proof in a host, after a deployment.
 
+
+## Amendment: the photos in ChatGPT, and the views' second version (9 December 2026)
+
+- Reported: the photos did not show in ChatGPT, though the policy served allowed their origin (`https://storage.googleapis.com`).
+  The policy is now said everywhere a host may read it: `_meta.ui.csp` on the content read and on the list's entry (MCP Apps:
+  a host checks both, preferring the content), and ChatGPT's own `openai/widgetCSP` (`resource_domains`, `connect_domains`)
+  beside it, the same origins, still no connection.
+- The views are served at a new address, `ui://openstay/<view>-v2.html`: a host caches a template by its address, and one cached
+  before the policy was right would keep it. A view's address changes again whenever what a cached copy holds would be wrong.
+- The first photos of a gallery and the first covers of a search load at once (`loading="eager"`): a lazy image in a frame the
+  host sizes after it renders may never be asked for.
+- In ChatGPT, the connection is refreshed after a deployment (`plugins/openstay/README.md`) so that it reads the new addresses.

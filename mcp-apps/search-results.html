@@ -145,7 +145,7 @@
             ),
             asked.length ? el('ul', { class: 'criteria', 'aria-label': t.criteria }, asked.map(text => el('li', { text }))) : null,
             listings.length
-              ? el('ol', { class: 'cards', 'aria-label': t.found(listings.length) }, listings.map(listing => el('li', {}, card(listing, { onOpen: open }))))
+              ? el('ol', { class: 'cards', 'aria-label': t.found(listings.length) }, listings.map((listing, index) => el('li', {}, card(listing, { onOpen: open, eager: index < 4 }))))
               : el('p', { class: 'notice warn', role: 'status', text: t.none }),
             toolbar(),
           );

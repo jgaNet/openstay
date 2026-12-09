@@ -235,8 +235,8 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
     const tools = ((await rpc('tools/list', {})).result as { tools: Tool[] }).tools;
     const preview = tools.find(tool => tool.name === 'show_listing_preview')!;
     expect(preview._meta).toMatchObject({
-      ui: { resourceUri: 'ui://openstay/listing-preview-v1.html', visibility: ['model', 'app'] },
-      'openai/outputTemplate': 'ui://openstay/listing-preview-v1.html',
+      ui: { resourceUri: 'ui://openstay/listing-preview-v2.html', visibility: ['model', 'app'] },
+      'openai/outputTemplate': 'ui://openstay/listing-preview-v2.html',
       securitySchemes: [{ type: 'noauth' }],
     });
     // What the view leaves out, the output schema leaves out: a client holds the answer to it.
@@ -281,9 +281,9 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
     const listed = ((await rpc('resources/list', {})).result as { resources: { uri: string; mimeType: string }[] })
       .resources;
     expect(listed).toContainEqual(
-      expect.objectContaining({ uri: 'ui://openstay/listing-preview-v1.html', mimeType: UI_MIME_TYPE }),
+      expect.objectContaining({ uri: 'ui://openstay/listing-preview-v2.html', mimeType: UI_MIME_TYPE }),
     );
-    const read = (await rpc('resources/read', { uri: 'ui://openstay/listing-preview-v1.html' })).result as {
+    const read = (await rpc('resources/read', { uri: 'ui://openstay/listing-preview-v2.html' })).result as {
       contents: {
         uri: string;
         mimeType: string;
@@ -298,6 +298,12 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
     expect(content.text).not.toMatch(/<script[^>]+src=|<link[^>]+href=|@import|fetch\(|XMLHttpRequest|innerHTML/);
     expect(content._meta.ui.csp).toEqual({ connectDomains: [], resourceDomains: [new URL(app.address).origin] });
     expect(content._meta.ui.prefersBorder).toBe(true);
+    expect((content._meta as Record<string, unknown>)['openai/widgetCSP']).toEqual({
+      connect_domains: [],
+      resource_domains: [new URL(app.address).origin],
+    });
+    const inList = (await rpc('resources/list', {})).result as { resources: { uri: string; _meta?: unknown }[] };
+    expect(inList.resources.find(resource => resource.uri === content.uri)?._meta).toEqual(content._meta);
   });
 
   it('answers the host their draft with its real photos, which load from the declared origin, and never the arrival instructions', async () => {
@@ -310,7 +316,7 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
     expect(shown.content[0].text).not.toContain(INSTRUCTIONS);
     expect(JSON.stringify(shown)).not.toContain(INSTRUCTIONS);
 
-    const { contents } = (await rpc('resources/read', { uri: 'ui://openstay/listing-preview-v1.html' })).result as {
+    const { contents } = (await rpc('resources/read', { uri: 'ui://openstay/listing-preview-v2.html' })).result as {
       contents: { _meta: { ui: { csp: { resourceDomains: string[] } } } }[];
     };
     for (const photo of shown.structuredContent.photos) {
@@ -360,7 +366,7 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
 });
 
 describe('the listing gallery, an MCP Apps view, over POST /mcp', () => {
-  const GALLERY = 'ui://openstay/listing-gallery-v1.html';
+  const GALLERY = 'ui://openstay/listing-gallery-v2.html';
   const photosOf = async (listingId: string, token: string) =>
     (await call('show_listing_photos', { listingId }, token)).structuredContent.photos.map(photo => photo.id);
 
@@ -374,7 +380,7 @@ describe('the listing gallery, an MCP Apps view, over POST /mcp', () => {
   it('serves the gallery as one document under the same policy, what every view shares inlined', async () => {
     const listed = ((await rpc('resources/list', {})).result as { resources: { uri: string }[] }).resources;
     expect(listed.map(resource => resource.uri)).toEqual(
-      expect.arrayContaining(['ui://openstay/listing-preview-v1.html', GALLERY]),
+      expect.arrayContaining(['ui://openstay/listing-preview-v2.html', GALLERY]),
     );
     const [content] = (
       (await rpc('resources/read', { uri: GALLERY })).result as {
@@ -422,7 +428,7 @@ describe('the listing gallery, an MCP Apps view, over POST /mcp', () => {
 });
 
 describe('the search results, an MCP Apps view, over POST /mcp', () => {
-  const RESULTS = 'ui://openstay/search-results-v1.html';
+  const RESULTS = 'ui://openstay/search-results-v2.html';
   type Found = { order: string; listings: Listing[] };
 
   it('lists show_search_results with its view, taking the search’s criteria and answering its shape', async () => {
@@ -482,7 +488,7 @@ describe('the search results, an MCP Apps view, over POST /mcp', () => {
 });
 
 describe('the booking summary, an MCP Apps view, over POST /mcp', () => {
-  const SUMMARY = 'ui://openstay/booking-summary-v1.html';
+  const SUMMARY = 'ui://openstay/booking-summary-v2.html';
   type Summary = Record<string, unknown> & { id: string; lines: unknown[]; total: number };
   type Answered = { isError?: boolean; structuredContent: Summary; content: { text: string }[] };
   const reader = (email: string, scopes = 'booking:read') =>
@@ -591,7 +597,7 @@ describe('the booking summary, an MCP Apps view, over POST /mcp', () => {
 });
 
 describe('the availability calendar, an MCP Apps view, over POST /mcp', () => {
-  const CALENDAR = 'ui://openstay/availability-calendar-v1.html';
+  const CALENDAR = 'ui://openstay/availability-calendar-v2.html';
   type Nights = { items: { date: string; available: boolean; source: string | null }[] };
   type Answered = { isError?: boolean; structuredContent: Nights; content: { text: string }[] };
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
@@ -653,7 +659,7 @@ describe('the availability calendar, an MCP Apps view, over POST /mcp', () => {
 });
 
 describe('the host dashboard, an MCP Apps view, over POST /mcp', () => {
-  const DASHBOARD = 'ui://openstay/host-dashboard-v1.html';
+  const DASHBOARD = 'ui://openstay/host-dashboard-v2.html';
   type Booking = Record<string, unknown> & { id: string; listingId: string; status: string };
   type Answered<T> = { isError?: boolean; structuredContent: { items: T[] }; content: { text: string }[] };
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
@@ -740,7 +746,7 @@ describe('the host dashboard, an MCP Apps view, over POST /mcp', () => {
 });
 
 describe('the photo manager, an MCP Apps view that acts, over POST /mcp', () => {
-  const MANAGER = 'ui://openstay/photo-manager-v1.html';
+  const MANAGER = 'ui://openstay/photo-manager-v2.html';
   type Photos = { id: string; url: string }[];
 
   it('lists manage_listing_photos with its view, for a signed-in host, answering the photos and what names them', async () => {
@@ -824,7 +830,7 @@ describe('the photo manager, an MCP Apps view that acts, over POST /mcp', () => 
 });
 
 describe('the listing editor, an MCP Apps view that acts, over POST /mcp', () => {
-  const EDITOR = 'ui://openstay/listing-editor-v1.html';
+  const EDITOR = 'ui://openstay/listing-editor-v2.html';
   type Edited = { isError?: boolean; structuredContent: Record<string, unknown>; content: { text: string }[] };
   const run = async (name: string, args: Record<string, unknown>, token?: string) =>
     (await rpc('tools/call', { name, arguments: args }, token)).result as Edited;
