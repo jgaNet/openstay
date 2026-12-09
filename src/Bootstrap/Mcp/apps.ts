@@ -39,7 +39,7 @@ const shows = (view: View, key: string): boolean => !view.omit.includes(key) && 
 export const VIEWS: View[] = [
   {
     name: 'listing-preview',
-    uri: 'ui://openstay/listing-preview-v2.html',
+    uri: 'ui://openstay/listing-preview-v3.html',
     title: 'Listing preview',
     description:
       'A listing as travellers will see it: its photos in a gallery, its description, prices, amenities and rules',
@@ -49,7 +49,7 @@ export const VIEWS: View[] = [
   },
   {
     name: 'listing-gallery',
-    uri: 'ui://openstay/listing-gallery-v2.html',
+    uri: 'ui://openstay/listing-gallery-v3.html',
     title: 'Listing photos',
     description: 'The photos of a listing in its order, the first the cover, in a gallery that opens each one',
     file: join('mcp-apps', 'listing-gallery.html'),
@@ -58,7 +58,7 @@ export const VIEWS: View[] = [
   },
   {
     name: 'search-results',
-    uri: 'ui://openstay/search-results-v2.html',
+    uri: 'ui://openstay/search-results-v3.html',
     title: 'Search results',
     description: 'The accommodations a search finds, as cards: cover, place, capacity, rating, price a night',
     file: join('mcp-apps', 'search-results.html'),
@@ -66,7 +66,7 @@ export const VIEWS: View[] = [
   },
   {
     name: 'booking-summary',
-    uri: 'ui://openstay/booking-summary-v2.html',
+    uri: 'ui://openstay/booking-summary-v3.html',
     title: 'Booking summary',
     description:
       'A quote or a booking as its reader may read it: the stay, each night, the lines and the total, its status and payment, what cancelling now would refund',
@@ -77,7 +77,7 @@ export const VIEWS: View[] = [
   },
   {
     name: 'availability-calendar',
-    uri: 'ui://openstay/availability-calendar-v2.html',
+    uri: 'ui://openstay/availability-calendar-v3.html',
     title: 'Availability calendar',
     description: 'The nights of a listing month by month, each free, taken or blocked by an outside calendar',
     file: join('mcp-apps', 'availability-calendar.html'),
@@ -85,7 +85,7 @@ export const VIEWS: View[] = [
   },
   {
     name: 'host-dashboard',
-    uri: 'ui://openstay/host-dashboard-v2.html',
+    uri: 'ui://openstay/host-dashboard-v3.html',
     title: 'Host dashboard',
     description:
       "A host's bookings over a range: the requests waiting, the arrivals and departures, the payments due, and each listing's occupancy",
@@ -96,7 +96,7 @@ export const VIEWS: View[] = [
   },
   {
     name: 'photo-manager',
-    uri: 'ui://openstay/photo-manager-v2.html',
+    uri: 'ui://openstay/photo-manager-v3.html',
     title: 'Photo manager',
     description:
       "A listing's photos in their order, each moved, made the cover or removed by the host, through the photo tools",
@@ -106,7 +106,7 @@ export const VIEWS: View[] = [
   },
   {
     name: 'listing-editor',
-    uri: 'ui://openstay/listing-editor-v2.html',
+    uri: 'ui://openstay/listing-editor-v3.html',
     title: 'Listing editor',
     description:
       "A listing's description and price, length of stay, house rules and amenities, each saved by the host through its tool",

@@ -97,7 +97,7 @@ ChatGPT keeps its own copy of the tools: a tool the server adds or changes is no
 
 `show_listing_preview`, `show_listing_photos`, `show_search_results`, `show_quote`, `show_booking`, `show_availability`, `show_host_dashboard`, `manage_listing_photos` and `edit_listing` are rendered by a host that renders MCP Apps views (ChatGPT, and any host that implements the
 extension) as a card with the listing's photos in a gallery; a host that renders none reads the same answer as text. The view
-is the resource `ui://openstay/listing-preview-v2.html` (`text/html;profile=mcp-app`), one HTML file in `mcp-apps/`, whose
+is the resource `ui://openstay/listing-preview-v3.html` (`text/html;profile=mcp-app`), one HTML file in `mcp-apps/`, whose
 frame may load images from the photos' origin only and connect nowhere.
 
 1. With the MCP Inspector (`npx @modelcontextprotocol/inspector`), connected to `https://api.openstay.exostic.com/mcp`:

@@ -287,6 +287,7 @@ globalThis.openstayView = function openstayView({
       el('div', { class: 'missing', role: 'img', 'aria-label': label, 'data-missing': photo.id, text: t.photoMissing });
     const image = (photo, index, eager) => {
       const img = el('img', {
+        class: 'photo',
         src: photo.url,
         alt: `${t.photo(index + 1, photos.length)}${index === 0 ? ` (${t.cover})` : ''} – ${title}`,
         loading: eager ? 'eager' : 'lazy',
@@ -305,12 +306,38 @@ globalThis.openstayView = function openstayView({
       img.addEventListener('load', resized, { once: true });
       return img;
     };
+    // The frame is 3:2. A photo close to that shape fills it; any other (a portrait, a panorama) is shown whole, on a
+    // blurred copy of itself, so that what the host framed is never cut (the stage's data-fit, read by the stylesheet).
+    const FRAME = 3 / 2;
+    const fit = img => {
+      const ratio = img.naturalWidth / img.naturalHeight;
+      if (ratio > 0) stage.dataset.fit = Math.abs(Math.log(ratio / FRAME)) < 0.12 ? 'cover' : 'contain';
+    };
+    const backdrop = photo => {
+      const img = el('img', {
+        class: 'backdrop',
+        src: photo.url,
+        alt: '',
+        'aria-hidden': 'true',
+        decoding: 'async',
+        referrerpolicy: 'no-referrer',
+      });
+      img.addEventListener('error', () => img.remove(), { once: true });
+      return img;
+    };
     const show = index => {
       shown = (index + photos.length) % photos.length;
       const photo = photos[shown];
+      delete stage.dataset.fit;
+      const main = failed.has(photo.id) ? null : image(photo, shown, true);
+      if (main) {
+        if (main.complete && main.naturalWidth) fit(main);
+        else main.addEventListener('load', () => fit(main), { once: true });
+      }
       fill(
         stage,
-        failed.has(photo.id) ? missing(photo, t.photoMissing) : image(photo, shown, true),
+        main ? backdrop(photo) : null,
+        main ?? missing(photo, t.photoMissing),
         counter,
         photos.length > 1
           ? el('button', {

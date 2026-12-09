@@ -25,14 +25,16 @@ const VIEWS = JSON.parse(
 );
 const SHOTS = process.env.SCREENSHOTS || '';
 
-const png = (r, g, b) =>
-  sharp({ create: { width: 600, height: 400, channels: 3, background: { r, g, b } } })
+const png = (r, g, b, { width = 600, height = 400 } = {}) =>
+  sharp({ create: { width, height, channels: 3, background: { r, g, b } } })
     .png()
     .toBuffer();
 const PHOTOS = {
   '/p1.png': await png(20, 120, 110),
   '/p2.png': await png(200, 120, 40),
   '/p3.png': await png(60, 60, 160),
+  // A portrait, as a phone takes a room: 3:4, the shape the 3:2 frame cut in two.
+  '/portrait.png': await png(150, 90, 60, { width: 450, height: 600 }),
 };
 
 let app; // the host and the view, on two names of the loopback, so two origins
@@ -209,9 +211,9 @@ test('initialises over the bridge, shows the listing with its real photos, and t
   assert.equal(await frame.locator('.counter').textContent(), 'Photo 1 sur 3');
   assert.equal(await frame.locator('.thumb').count(), 3);
   // The photos load, from the declared origin: their real size, not a placeholder's.
-  await frame.locator('.stage img').evaluate(img => img.decode());
-  assert.equal(await frame.locator('.stage img').evaluate(img => img.naturalWidth), 600);
-  assert.equal(await frame.locator('.stage img').getAttribute('src'), `${photoOrigin}/p1.png`);
+  await frame.locator('.stage img.photo').evaluate(img => img.decode());
+  assert.equal(await frame.locator('.stage img.photo').evaluate(img => img.naturalWidth), 600);
+  assert.equal(await frame.locator('.stage img.photo').getAttribute('src'), `${photoOrigin}/p1.png`);
   // The lazy thumbnails load as they come into view.
   await frame.locator('.thumb img').nth(2).scrollIntoViewIfNeeded();
   await frame
@@ -234,10 +236,53 @@ test('initialises over the bridge, shows the listing with its real photos, and t
   await context.close();
 });
 
+test('shows a portrait photo whole, on a blurred copy of itself, and lets a photo of the frame’s shape fill it', async () => {
+  const data = listing([`${photoOrigin}/portrait.png`, `${photoOrigin}/p1.png`]);
+  const { page, frame, context } = await open(
+    { context: { theme: 'dark', locale: 'fr-FR' }, result: answered(data) },
+    { device: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+  );
+  const stage = frame.locator('.stage');
+  await frame.locator('.stage[data-fit]').waitFor();
+  assert.equal(await stage.getAttribute('data-fit'), 'contain');
+  // The whole photo is in the frame: the image's box is the frame's, and the photo drawn in it, contained, is no taller than
+  // the frame and a 3:4 share of its width, so nothing is cropped.
+  const drawn = await frame.locator('.stage img.photo').evaluate(img => {
+    const box = img.getBoundingClientRect();
+    const frame = img.closest('.stage').getBoundingClientRect();
+    const scale = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight);
+    return {
+      box: { width: box.width, height: box.height },
+      frame: { width: frame.width, height: frame.height },
+      drawn: { width: img.naturalWidth * scale, height: img.naturalHeight * scale },
+      fit: getComputedStyle(img).objectFit,
+    };
+  });
+  assert.equal(drawn.fit, 'contain');
+  assert.ok(Math.abs(drawn.box.height - drawn.frame.height) < 1, JSON.stringify(drawn));
+  assert.ok(Math.abs(drawn.box.width - drawn.frame.width) < 1, JSON.stringify(drawn));
+  assert.ok(Math.abs(drawn.drawn.height - drawn.frame.height) < 1, JSON.stringify(drawn));
+  assert.ok(drawn.drawn.width < drawn.frame.width * 0.6, JSON.stringify(drawn));
+  // Behind it, the same photo, blurred, fills the sides; it says nothing to a screen reader.
+  const backdrop = frame.locator('.stage img.backdrop');
+  assert.equal(await backdrop.getAttribute('src'), `${photoOrigin}/portrait.png`);
+  assert.equal(await backdrop.getAttribute('aria-hidden'), 'true');
+  assert.equal(await backdrop.getAttribute('alt'), '');
+  assert.match(await backdrop.evaluate(img => getComputedStyle(img).filter), /blur/);
+  await shot(page, 'portrait-photo');
+
+  // A 3:2 photo fills the frame, as before; no backdrop shows.
+  await frame.getByRole('button', { name: 'Photo suivante' }).click();
+  await frame.locator('.stage[data-fit="cover"]').waitFor();
+  assert.equal(await frame.locator('.stage img.photo').evaluate(img => getComputedStyle(img).objectFit), 'cover');
+  assert.equal(await frame.locator('.stage img.backdrop').evaluate(img => getComputedStyle(img).display), 'none');
+  await context.close();
+});
+
 test('moves through the gallery with its buttons, its thumbnails and the arrow keys', async () => {
   const data = listing([`${photoOrigin}/p1.png`, `${photoOrigin}/p2.png`, `${photoOrigin}/p3.png`]);
   const { frame, context } = await open({ context: { theme: 'light', locale: 'fr-FR' }, result: answered(data) });
-  await frame.locator('.stage img').waitFor();
+  await frame.locator('.stage img.photo').waitFor();
   await frame.getByRole('button', { name: 'Photo suivante' }).click();
   assert.equal(await frame.locator('.counter').textContent(), 'Photo 2 sur 3');
   await frame.locator('.gallery').press('ArrowRight');
@@ -245,7 +290,7 @@ test('moves through the gallery with its buttons, its thumbnails and the arrow k
   await frame.locator('.gallery').press('ArrowRight');
   assert.equal(await frame.locator('.counter').textContent(), 'Photo 1 sur 3');
   await frame.locator('.thumb').nth(1).click();
-  assert.equal(await frame.locator('.stage img').getAttribute('src'), `${photoOrigin}/p2.png`);
+  assert.equal(await frame.locator('.stage img.photo').getAttribute('src'), `${photoOrigin}/p2.png`);
   assert.equal(await frame.locator('.thumb').nth(1).getAttribute('aria-current'), 'true');
   await context.close();
 });
@@ -260,11 +305,12 @@ test('says which photos could not be loaded, gone or from an origin the policy d
   assert.match(await frame.locator('.gallery .notice.warn').textContent(), /^2 photos n’ont pas pu être chargées/);
   await frame.locator('.thumb').nth(1).click();
   assert.equal(await frame.locator('.stage [data-missing="photo-2"]').textContent(), 'Photo indisponible');
-  assert.equal(await frame.locator('.stage img').count(), 0);
-  // The one image that loads is the listing's own.
-  assert.deepEqual(await frame.locator('img').evaluateAll(images => images.map(img => img.getAttribute('src'))), [
-    `${photoOrigin}/p1.png`,
-  ]);
+  assert.equal(await frame.locator('.stage img.photo').count(), 0);
+  // The one image that loads is the listing's own (its blurred backdrop beside it is the same photo).
+  assert.deepEqual(
+    await frame.locator('img:not(.backdrop)').evaluateAll(images => images.map(img => img.getAttribute('src'))),
+    [`${photoOrigin}/p1.png`],
+  );
   await shot(page, 'missing-photos');
   await context.close();
 });
@@ -288,12 +334,12 @@ test('refreshes through the host with the same tool, and shows the photos in the
     result: answered(before),
     refreshed: answered(after),
   });
-  await frame.locator('.stage img').waitFor();
+  await frame.locator('.stage img.photo').waitFor();
   await frame.getByRole('button', { name: 'Actualiser' }).click();
   await frame.locator('.thumb').nth(2).waitFor();
   const call = (await page.evaluate(() => window.__log)).find(message => message.method === 'tools/call');
   assert.deepEqual(call.params, { name: 'show_listing_preview', arguments: { listingId: 'listing-1' } });
-  assert.equal(await frame.locator('.stage img').getAttribute('src'), `${photoOrigin}/p2.png`);
+  assert.equal(await frame.locator('.stage img.photo').getAttribute('src'), `${photoOrigin}/p2.png`);
   assert.equal(await frame.locator('.counter').textContent(), 'Photo 1 sur 3');
   assert.equal(await frame.locator('#status').textContent(), 'Annonce actualisée.');
   await context.close();
@@ -386,7 +432,7 @@ test('the gallery shows the photos in their order, the cover marked, each with i
   assert.match(await frame.locator('ol.grid .meta').first().textContent(), /^PNG · 1 Ko$/);
   await frame.getByRole('button', { name: 'Ouvrir la photo 3 sur 3' }).click();
   assert.equal(await frame.locator('.counter').textContent(), 'Photo 3 sur 3');
-  assert.equal(await frame.locator('.stage img').getAttribute('src'), `${photoOrigin}/p3.png`);
+  assert.equal(await frame.locator('.stage img.photo').getAttribute('src'), `${photoOrigin}/p3.png`);
   for (const index of [0, 1, 2]) {
     const tile = frame.locator('ol.grid img').nth(index);
     await tile.scrollIntoViewIfNeeded();
