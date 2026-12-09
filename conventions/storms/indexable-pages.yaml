@@ -1,0 +1,49 @@
+# The pages search engines and assistants read, as the session of 9 December 2026 decided it: a page for every listing
+# the search shows and for every city that has one, in French and in English, written from the API's public reads by a
+# periodic job and published with the site, with their structured data and the sitemap.
+schemaVersion: 1
+feature: indexable-pages
+intent: An assistant or a search engine that searches the web finds a page for each listing a traveller could book on
+  OpenStay, and for each city that has one, states what it reads as facts, and links to the listing on the site.
+done: true
+hotSpots:
+- question: Where are the pages made, when the site is static files and the listings live in the API?
+  decision: 'A periodic job, the publication of the site itself: every hour, and at every change of the site, it reads the
+    API''s public reads, writes one page per listing and per city, their structured data and the sitemap, and publishes them
+    with the rest of the site. A new listing appears within the hour; one that leaves the search leaves the pages at the next
+    run. Nothing new is served: the API answers reads, the site stays files.'
+- question: Which listings have a page?
+  decision: Exactly the ones the search shows — published, listed by their host, not a unit of a room type, not of a
+    suspended host — read from one index Booking answers with the search's own exclusions, so that the two never differ. A
+    hotel has one page per establishment that has a room type in the search, with its room types, read from an index Hotels
+    answers; an example's establishment (its host a demo account, its rooms booked by nobody) has none, as an example's listing has
+    none (decided on 9 December 2026, after the first run published the example hotel).
+- question: What does a listing's page show?
+  decision: 'What its public read shows already, nothing more: title, description, city, capacity, rooms, amenities,
+    settings, photos, the nightly price it starts from and the cleaning fee, the cancellation policy, the rating and the
+    number of reviews; its point to within 100 metres, never its address nor its arrival instructions. A link books it on
+    the site. A price is a starting price, said as such: a stay is priced by a quote.'
+- question: Which cities, and in which languages?
+  decision: A city has a page as soon as one listing has one. Every page is written in French and in English, each pointing
+    at the other; a listing's text is its translation into that language when its host gave one, otherwise its own.
+- question: The site's files for assistants (llms.txt, the MCP server card)?
+  decision: Brought up to date in the same change, as files of the site, outside the model; llms.txt says the remote MCP
+    server is live and how to connect to it.
+contexts:
+- id: Booking
+  commands: []
+  queries:
+  - name: GetListingIndex
+    actor: anyone
+    route: GET /listing-index
+  events: []
+  policies: []
+- id: Hotels
+  commands: []
+  queries:
+  - name: GetEstablishmentIndex
+    actor: anyone
+    route: GET /establishment-index
+  events: []
+  policies: []
+links: []

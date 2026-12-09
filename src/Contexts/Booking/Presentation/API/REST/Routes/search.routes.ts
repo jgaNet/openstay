@@ -4,6 +4,7 @@ import { Module } from '@Architecture/Application';
 
 import { FastifySearchController } from '@Contexts/Booking/Presentation/API/REST/Controllers/FastifySearchController';
 import {
+  ListingIndexResSchema,
   SearchListingsResSchema,
   SearchQuerySchema,
 } from '@Contexts/Booking/Presentation/API/REST/Routes/search.routes.schema';
@@ -20,6 +21,13 @@ export const searchRoutes = function (
     '/listings',
     { schema: { tags: ['listings'], querystring: SearchQuerySchema, response: SearchListingsResSchema } },
     controller.search.bind(controller),
+  );
+
+  // Every listing the search shows, wherever it is: what the job that writes the site's indexable pages reads (ADR 136).
+  fastify.get(
+    '/listing-index',
+    { schema: { tags: ['listings'], response: ListingIndexResSchema } },
+    controller.index.bind(controller),
   );
 
   done();

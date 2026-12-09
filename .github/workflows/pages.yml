@@ -11,7 +11,16 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/pages.yml']
+    paths: ['site/**', '.github/workflows/pages.yml', 'src/Bootstrap/Site/**']
+  # The indexable pages are written from the API at every publication (ADR 136): every hour, a listing that entered or left the
+  # search enters or leaves the site's pages.
+  schedule:
+    - cron: '17 * * * *'
+  # And once the API is deployed, so that a page reads the API it was written for.
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -30,6 +39,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # The pages of the listings, the hotels and the cities, read from the API's public reads (ADR 136). A read that fails fails
+      # the build: the site published before stays as it was, rather than one with its pages missing.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: yarn site:pages site
+        env:
+          OPENSTAY_API: https://api.openstay.exostic.com/v1
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

@@ -394,3 +394,21 @@ export const TranslateEstablishmentBodySchema = {
   required: ['description'],
   properties: { description: { type: 'string' } },
 } as const;
+
+/** Every establishment the search of room types can show, as the index answers it (ADR 136). */
+export const EstablishmentIndexResSchema = {
+  200: {
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['id', 'name', 'city', 'country', 'roomTypeIds'],
+      properties: {
+        id: { type: 'string' },
+        name: { type: 'string' },
+        city: { type: 'string' },
+        country: { type: 'string' },
+        roomTypeIds: { type: 'array', items: { type: 'string' } },
+      },
+    },
+  },
+} as const;
