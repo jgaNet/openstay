@@ -131,3 +131,24 @@ kubectl -n openstay exec -it postgres-0 -- psql -U openstay openstay
 ```
 
 Postgres runs in the cluster with no backup: schedule `pg_dump` (a CronJob to OVH Object Storage) before real data lives there.
+
+## OpenStay's own authorization server
+
+OpenStay signs a person in for an assistant itself, with the account's password and second factor, and issues the tokens of
+its MCP resource (ADR 136, `src/Bootstrap/OAuth`). `OAUTH_ISSUER` (the API's origin) is in [`production/config.env`](production/config.env);
+the server starts once `OAUTH_SIGNING_KEYS` is in `openstay-secrets` too: a JSON Web Key Set of EC P-256 private keys, each with
+its `kid`, the first one signing. Make one, on any machine, from the repository (it prints the line to paste):
+
+```bash
+node --input-type=module -e "import { generateKeyPair, exportJWK } from 'jose';
+const { privateKey } = await generateKeyPair('ES256', { extractable: true });
+const kid = new Date().toISOString().slice(0, 10);
+console.log('OAUTH_SIGNING_KEYS=' + JSON.stringify({ keys: [{ ...(await exportJWK(privateKey)), kid }] }));"
+```
+
+The key is a secret: never commit it. To rotate it, put the new key first and keep the old one after it for an hour (the
+life of an access token), then remove the old one.
+
+While the Auth0 tenant is configured (`AUTH0_DOMAIN`), the protected resource metadata names the tenant and the tokens of both
+are accepted; `MCP_AUTHORIZATION_SERVER=openstay` in `production/config.env` makes the metadata name OpenStay's issuer, so that
+an assistant that connects from then on signs in on OpenStay (ADR 136, step 2).

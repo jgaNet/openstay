@@ -7,7 +7,8 @@ import { IProviderGrants } from '@Contexts/Accounts/Application/Ports/IProviderG
 
 /**
  * The person revoked a client's access: the authorization server is asked to forget the grant the person gave that client, for
- * each identity the account is linked to there (ADR 104, best effort). OpenStay's own fact already refuses the client on every
+ * each identity the account is linked to there (ADR 104, best effort), and OpenStay's own authorization server, where the account
+ * is known by its id, to drop the grant and the refresh tokens it holds (ADR 136). OpenStay's own fact already refuses the client on every
  * call; a provider that fails changes nothing of it, so a failure is logged and the reaction succeeds all the same.
  */
 export class AgentAccessRevokedHandler extends EventHandler<AgentAccessRevokedEvent> {
@@ -20,17 +21,24 @@ export class AgentAccessRevokedHandler extends EventHandler<AgentAccessRevokedEv
 
   async execute(event: AgentAccessRevokedEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const { accountId, clientId } = event.payload;
-    for (const link of await this.links.findViewsOf(accountId)) {
+    const forget = async (issuer: string, work: () => Promise<void>) => {
       try {
-        await this.grants.revoke(link.issuer, link.subject, clientId);
+        await work();
       } catch (error) {
         context.logger?.warn('The provider did not forget the grant; OpenStay refuses the client all the same', {
           traceId: context.traceId,
-          issuer: link.issuer,
+          issuer,
           clientId,
           error: error instanceof Error ? error.message : String(error),
         });
       }
+    };
+    for (const link of await this.links.findViewsOf(accountId)) {
+      await forget(link.issuer, () => this.grants.revoke(link.issuer, link.subject, clientId));
+    }
+    // OpenStay's own authorization server knows the account by its id, with no link (ADR 136).
+    if (this.grants.forgetAccount) {
+      await forget('openstay', () => this.grants.forgetAccount!(accountId, clientId));
     }
     return Result.ok();
   }

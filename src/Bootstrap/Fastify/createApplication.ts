@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 import { awaitOperation, Logger, OperationStatus, relayOutbox } from '@Architecture/Application';
 import { ConsoleLogger } from '@Architecture/Infrastructure/Logging/ConsoleLogger';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
@@ -32,6 +34,13 @@ import { NoProviderGrants } from '@Contexts/Accounts/Infrastructure/NoProviderGr
 import { IDelegatedTokens } from '@Contexts/Accounts/Application/Ports/IDelegatedTokens';
 import { JwksDelegatedTokens } from '@Contexts/Accounts/Infrastructure/JwksDelegatedTokens';
 import { NoDelegatedTokens } from '@Contexts/Accounts/Infrastructure/NoDelegatedTokens';
+import {
+  EachDelegatedTokens,
+  OpenStayDelegatedTokens,
+} from '@Contexts/Accounts/Infrastructure/OpenStayDelegatedTokens';
+import { serveAuthorizationServer } from '@Bootstrap/OAuth/authorizationServer';
+import { PostgresOAuthStore } from '@Bootstrap/OAuth/PostgresOAuthStore';
+import { publicHalf, signingKeysOf } from '@Bootstrap/OAuth/signingKeys';
 import { ProtectedResource } from '@Bootstrap/Fastify/protectedResource';
 import { loadExposures } from '@Bootstrap/Mcp/exposure';
 import { serveMcpOverHttp } from '@Bootstrap/Mcp/http';
@@ -252,6 +261,11 @@ const NOTICE_DELIVERY_MS = 1_000;
  * the audience its tokens carry) are set (ADR 103): the tokens the tenant signs for that resource are verified by its keys,
  * the email they carry is read under `OPENSTAY_CLAIMS_NAMESPACE` (`https://openstay.app/` when not set), and the protected
  * resource metadata is served at its well-known paths. Without them, no such token proves anything, and nothing is published.
+ * OpenStay is also its own authorization server when `OAUTH_ISSUER` (the API's origin, no trailing slash), `MCP_RESOURCE` and
+ * `OAUTH_SIGNING_KEYS` (a JSON Web Key Set of EC P-256 private keys, the first one signing) are set (ADR 136): the person
+ * signs in there with the account's password and second factor and consents to an assistant, and its tokens are accepted
+ * beside the tenant's. The protected resource metadata names the tenant while there is one, and OpenStay's issuer once
+ * `MCP_AUTHORIZATION_SERVER=openstay`, or when no tenant is configured.
  * When a person revokes an agent, the tenant is asked to forget the grant too, through the Management API application
  * `AUTH0_MGMT_CLIENT_ID` / `AUTH0_MGMT_CLIENT_SECRET` name (ADR 104, best effort); without them, OpenStay's own fact alone refuses it.
  * The MCP server is served over Streamable HTTP at `/mcp`, stateless, beside the API, from the fragments under `exposure/`
@@ -325,6 +339,10 @@ export async function createApplication({
   managementClientSecret = process.env.AUTH0_MGMT_CLIENT_SECRET || undefined,
   providerGrants,
   approvalPageUrl = process.env.APPROVAL_PAGE_URL || undefined,
+  oauthIssuer = process.env.OAUTH_ISSUER || undefined,
+  oauthSigningKeys = process.env.OAUTH_SIGNING_KEYS || undefined,
+  mcpAuthorizationServer = process.env.MCP_AUTHORIZATION_SERVER || undefined,
+  oauthFetch,
   openaiAppsChallenge = process.env.OPENAI_APPS_CHALLENGE || undefined,
 }: {
   logger?: Logger;
@@ -403,6 +421,14 @@ export async function createApplication({
   providerGrants?: IProviderGrants;
   /** Where the person grants an approval (ADR 100): the front end's page, `{id}` standing for the approval's id. */
   approvalPageUrl?: string;
+  /** OpenStay's own issuer (ADR 136), the API's origin; a function when a suite knows it only once the server listens. */
+  oauthIssuer?: string | (() => string);
+  /** The JSON Web Key Set of the private keys OpenStay's tokens are signed with (ADR 136). */
+  oauthSigningKeys?: string;
+  /** Which authorization server the protected resource metadata names: `openstay`, or the tenant's while there is one. */
+  mcpAuthorizationServer?: string;
+  /** What fetches a client's metadata document, for a suite that gives its own network. */
+  oauthFetch?: typeof fetch;
 } = {}): Promise<FastifyApplication> {
   // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
@@ -423,21 +449,49 @@ export async function createApplication({
   const issuer = authorizationServerDomain
     ? `https://${authorizationServerDomain.replace(/^https?:\/\//, '').replace(/\/$/, '')}/`
     : undefined;
+  // OpenStay's own authorization server, beside the tenant while it is retired (ADR 136).
+  const ownSigningKeys = oauthSigningKeys ? signingKeysOf(oauthSigningKeys) : undefined;
+  const ownIssuer = oauthIssuer && mcpResource && ownSigningKeys ? oauthIssuer : undefined;
+  const ownIssuerNow = () => (typeof ownIssuer === 'function' ? ownIssuer() : ownIssuer!).replace(/\/$/, '');
+  const oauthStore = ownIssuer ? new PostgresOAuthStore(database) : undefined;
+  let oauthCookieKey = '';
+  const advertised =
+    ownIssuer && (mcpAuthorizationServer === 'openstay' || !issuer) ? 'openstay' : issuer ? 'provider' : undefined;
   const protectedResource: ProtectedResource | undefined =
-    issuer && mcpResource ? { resource: mcpResource, authorizationServers: [issuer] } : undefined;
-  const tokensOfProvider =
+    mcpResource && advertised
+      ? {
+          resource: mcpResource,
+          get authorizationServers() {
+            return [advertised === 'openstay' ? ownIssuerNow() : issuer!];
+          },
+        }
+      : undefined;
+  const providerTokens =
     delegatedTokens ??
     (issuer && mcpResource
       ? JwksDelegatedTokens.remote(issuer, mcpResource, claimsNamespace)
       : new NoDelegatedTokens());
+  const tokensOfProvider =
+    ownIssuer && ownSigningKeys && mcpResource
+      ? new EachDelegatedTokens(
+          new OpenStayDelegatedTokens(ownIssuerNow, mcpResource, { keys: ownSigningKeys.map(publicHalf) }),
+          providerTokens,
+        )
+      : providerTokens;
   // The page where the person grants an approval is the front end's: its address is configuration, never a route of this server.
   const approvalPage = (id: string): string =>
     (approvalPageUrl ?? `${webOrigins[0] ?? `http://localhost:${port}`}/approvals/{id}`).replace('{id}', id);
-  const grantsOfProvider =
+  const tenantGrants: IProviderGrants =
     providerGrants ??
     (authorizationServerDomain && managementClientId && managementClientSecret
       ? new Auth0ProviderGrants(authorizationServerDomain, managementClientId, managementClientSecret)
       : new NoProviderGrants());
+  const grantsOfProvider: IProviderGrants = oauthStore
+    ? {
+        revoke: (at, subject, clientId) => tenantGrants.revoke(at, subject, clientId),
+        forgetAccount: (accountId, clientId) => oauthStore.forget(accountId, clientId),
+      }
+    : tenantGrants;
   // Accounts asks Listings which listings an organisation holds, over Listings' read model; Listings asks Accounts whether
   // the caller owns an organisation, over Accounts' read model. Each read model is stateless over the one database (ADR 26).
   const accounts = accountsWiring(
@@ -857,6 +911,20 @@ export async function createApplication({
   });
   serveOpenAiAppsChallenge(app.fastify, openaiAppsChallenge);
 
+  // OpenStay's own authorization server, under /oauth and at the discovery paths (ADR 136).
+  if (ownIssuer && oauthStore && ownSigningKeys && mcpResource) {
+    serveAuthorizationServer(app, {
+      issuer: ownIssuerNow,
+      resource: mcpResource,
+      signingKeys: ownSigningKeys,
+      cookieKey: () => oauthCookieKey,
+      store: oauthStore,
+      accounts: accounts.accountQueries,
+      logger,
+      ...(oauthFetch ? { fetch: oauthFetch } : {}),
+    });
+  }
+
   if (!Number.isInteger(jobsIntervalSeconds) || jobsIntervalSeconds < 1) {
     throw new Error('JOBS_INTERVAL_SECONDS is a whole number of seconds, 1 or more');
   }
@@ -870,6 +938,8 @@ export async function createApplication({
   if (reactions && delivery) app.registerModule(reactions);
 
   await database.migrate();
+  // The key the authorization server's cookies and forms are signed with, kept by the database across restarts and instances.
+  if (oauthStore) oauthCookieKey = await database.setting('oauth.cookie-key', () => randomBytes(32).toString('hex'));
   await app.startModules();
   // The sweeps and the notice sender start only now, once the tables exist: the sender reads the notices on the
   // database's connection without the write lock, and a tick that fired during the migration's transaction, on a

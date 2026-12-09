@@ -43,7 +43,9 @@ export interface ActingSignIn {
  * the account no longer stands behind (it is suspended, or its session epoch moved on: request 66), leaves the caller
  * anonymous, and the route then refuses with 401 if it needs someone signed in.
  *
- * Then the authorization server's (ADR 103): a token it signed for OpenStay's resource names a subject, and the subject's
+ * Then an authorization server's. A token OpenStay's own issued (ADR 136) names the account itself and the session epoch the
+ * person signed in at: one the account has moved on from (a new password, every session ended, a suspension) leaves the
+ * caller anonymous, as the web's tokens do. A token of the provider's (ADR 103): a token it signed for OpenStay's resource names a subject, and the subject's
  * standing link says which account calls. A subject not linked yet is linked now, through the LinkSubject command the
  * transport runs for the authentication, as a client could itself; a subject nobody answers to stays anonymous, and the
  * refusal says why when the client asks for the link itself. An account that is suspended or closed leaves the caller
@@ -88,8 +90,15 @@ export function bearerAuthenticator(
     const subject = await delegated.tokens.verify(token);
     if (!subject?.clientId) return;
 
-    let accountId = await delegated.links.findAccountOf(subject.issuer, subject.subject);
-    if (!accountId && run) {
+    // OpenStay's own token names the account, at the session epoch the person signed in at (ADR 136): none is linked.
+    let accountId: string | null = null;
+    if (subject.sessionEpoch !== undefined) {
+      if (!(await accounts.isCurrentSession(subject.subject, subject.sessionEpoch))) return;
+      accountId = subject.subject;
+    } else {
+      accountId = await delegated.links.findAccountOf(subject.issuer, subject.subject);
+    }
+    if (!accountId && subject.sessionEpoch === undefined && run) {
       const linked = await run(LinkSubjectCommandEvent.set({ token }));
       if (linked?.isSuccess()) accountId = (linked.data as LinkedSubject).accountId;
     }

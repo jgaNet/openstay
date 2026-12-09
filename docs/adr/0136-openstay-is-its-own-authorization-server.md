@@ -54,9 +54,9 @@ Documents as an experimental feature (draft-03, enabled by acknowledging the dra
   authorization server's own store, so that no refresh token of that pair is honoured afterwards; nothing is called
   outside OpenStay.
 - **Clients are public and register by their metadata document.** Client ID Metadata Documents are on (the
-  specification's preferred way since the 2026-07-28 revision); the document is fetched through the same guards as any
-  address OpenStay reads (https, a public host resolved before connecting and at each redirect, a deadline, a size
-  limit; ADR 108's fetcher, made available to the composition root). Dynamic client registration stays on as the
+  specification's preferred way since the 2026-07-28 revision); the document is fetched with the library's own guards,
+  which hold what ADR 108's fetcher holds: an https address with a path, a connection to a special-use address
+  (private, loopback, link-local) dropped once resolved, no redirect followed, a deadline of 2.5 seconds, a size limit. Dynamic client registration stays on as the
   fallback the specification keeps, for public clients only. Every client uses PKCE with `S256`; a redirect URI is
   matched exactly; no client secret is issued; the authorization response carries `iss` (RFC 9207), which the
   2026-07-28 revision has clients check, held by a test.
@@ -74,8 +74,10 @@ Documents as an experimental feature (draft-03, enabled by acknowledging the dra
   interaction state — is the library's, kept by an adapter in Postgres tables of its own, beside Accounts. None of it
   is an aggregate: they are the protocol's records, with the library's expiries. The facts of the domain stay where
   they are: the account, its sign-in and its second factor, the delegation and its revocation.
-- **Abuse.** The interaction's sign-in is refused, by email and by address, after repeated failures for a while, with
-  the same answer as a wrong password; the forms carry a CSRF token bound to the interaction. The audit of a call
+- **Abuse.** The interaction's sign-in of an email is refused after repeated failures for a while (five in fifteen
+  minutes), with the same answer as a wrong password; a wrong second factor counts as a failure. It is counted by email,
+  not by address: behind the platform's proxy every person reaches the server from the same few addresses, and counting
+  those would refuse everyone after a stranger's mistakes. The forms carry a CSRF token bound to the interaction. The audit of a call
   names the client (ADR 104) as before.
 - **Auth0 is retired in two steps.** During the transition both issuers are accepted (`IDelegatedTokens` asks each
   adapter in turn, by the token's issuer), and the resource metadata names OpenStay. A client connected through Auth0
