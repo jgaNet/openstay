@@ -55,7 +55,7 @@ reads and removes its links (`GET`, `DELETE /v1/accounts/me/links`). The protect
 
 OpenStay is also its own authorization server (ADR 137, `src/Bootstrap/OAuth`), on `oidc-provider`, under `/oauth` and at
 `/.well-known/oauth-authorization-server`, once `OAUTH_ISSUER` (the API's origin), `MCP_RESOURCE` and `OAUTH_SIGNING_KEYS` (a
-JSON Web Key Set of EC P-256 private keys) are set: a public client registers by its metadata document or by DCR, the person
+JSON Web Key Set of EC P-256 private keys) are set: a client registers by its metadata document or by DCR, public or signing its assertions with a key it publishes, never with a secret, the person
 signs in on OpenStay's page with the account's password and, when it is on, its second factor, at every authorization, and
 consents there, which makes the delegation; the access token is a JWT for the MCP resource, an hour long, carrying the
 account's session epoch, and the refresh token is rotated at each use. Its tokens are accepted beside the tenant's; the

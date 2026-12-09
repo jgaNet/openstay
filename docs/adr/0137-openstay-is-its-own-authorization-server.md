@@ -53,12 +53,15 @@ Documents as an experimental feature (draft-03, enabled by acknowledging the dra
   answers `access_denied` to the client. A revocation on OpenStay (ADR 104) also revokes the grant in the
   authorization server's own store, so that no refresh token of that pair is honoured afterwards; nothing is called
   outside OpenStay.
-- **Clients are public and register by their metadata document.** Client ID Metadata Documents are on (the
+- **Clients hold no secret and register by their metadata document.** Client ID Metadata Documents are on (the
   specification's preferred way since the 2026-07-28 revision); the document is fetched with the library's own guards,
   which hold what ADR 108's fetcher holds: an https address with a path, a connection to a special-use address
   (private, loopback, link-local) dropped once resolved, no redirect followed, a deadline of 2.5 seconds, a size limit. Dynamic client registration stays on as the
-  fallback the specification keeps, for public clients only. Every client uses PKCE with `S256`; a redirect URI is
-  matched exactly; no client secret is issued; the authorization response carries `iss` (RFC 9207), which the
+  fallback the specification keeps. A client authenticates at the token endpoint with nothing (`none`, a public client)
+  or with an assertion signed by a key it publishes at its `jwks_uri` (`private_key_jwt`, RFC 7523), which ChatGPT's
+  metadata document declares; a method that needs a secret OpenStay would hold (`client_secret_*`) is refused, at
+  registration and in a document. Every client uses PKCE with `S256`; a redirect URI is matched exactly; no client
+  secret is issued; the authorization response carries `iss` (RFC 9207), which the
   2026-07-28 revision has clients check, held by a test.
 - **The tokens.** The access token is a JWT (RFC 9068) for the MCP resource as audience (RFC 8707), valid one hour,
   its subject the account's id, its scopes the ones the person consented to, and the account's session epoch (ADR 2):
