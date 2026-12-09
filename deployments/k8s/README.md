@@ -149,6 +149,16 @@ console.log('OAUTH_SIGNING_KEYS=' + JSON.stringify({ keys: [{ ...(await exportJW
 The key is a secret: never commit it. To rotate it, put the new key first and keep the old one after it for an hour (the
 life of an access token), then remove the old one.
 
-While the Auth0 tenant is configured (`AUTH0_DOMAIN`), the protected resource metadata names the tenant and the tokens of both
-are accepted; `MCP_AUTHORIZATION_SERVER=openstay` in `production/config.env` makes the metadata name OpenStay's issuer, so that
-an assistant that connects from then on signs in on OpenStay (ADR 137, step 2).
+`MCP_AUTHORIZATION_SERVER=openstay` in `production/config.env` makes the protected resource metadata name OpenStay's issuer
+(ADR 137, step 2): an assistant that connects from then on signs in on OpenStay, and one connected through the Auth0 tenant
+(`AUTH0_DOMAIN`) keeps working until its tokens lapse, since the tokens of both are accepted. Without `OAUTH_SIGNING_KEYS`
+the server does not start and the metadata keeps naming the tenant, so the switch never names an issuer that does not
+answer. Once deployed, check it from anywhere:
+
+```bash
+curl -s https://api.openstay.exostic.com/.well-known/oauth-protected-resource/mcp   # authorization_servers: the API's origin
+curl -s https://api.openstay.exostic.com/.well-known/oauth-authorization-server     # the issuer's metadata
+```
+
+Then validate it in each assistant (ChatGPT, Claude, Codex): connect, sign in with the password and the second factor,
+consent, call a tool that needs the account, let it refresh after an hour, and revoke it from the account page.
