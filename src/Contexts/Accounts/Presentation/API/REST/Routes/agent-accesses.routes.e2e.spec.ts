@@ -153,7 +153,7 @@ describe('Accounts and the agents that act for them: POST /v1/accounts/me/agents
     expect(refused.status).toBe(401);
     expect(await refused.json()).toMatchObject({ error: 'AccessRevoked' });
     expect(refused.headers.get('www-authenticate')).toBe(
-      `Bearer resource_metadata="${app.address}/.well-known/oauth-protected-resource"`,
+      `Bearer resource_metadata="https://api.openstay.example/.well-known/oauth-protected-resource/mcp"`,
     );
     expect((await request('GET', '/accounts/me', undefined, bob.token)).status).toBe(200);
     const noted = await command('POST', '/accounts/me/agents', call, bob.token);

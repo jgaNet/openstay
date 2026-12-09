@@ -28,7 +28,7 @@ import { InMemoryUnitOfWork } from '@Architecture/Infrastructure/UnitOfWork/InMe
 import { UnitOfWork } from '@Architecture/Application';
 import {
   ProtectedResource,
-  PROTECTED_RESOURCE_PATH,
+  protectedResourceMetadataUrl,
   serveProtectedResource,
   wwwAuthenticate,
 } from '@Bootstrap/Fastify/protectedResource';
@@ -157,10 +157,9 @@ export class FastifyApplication extends Application {
     // paths, and its URL on every 401, whoever answered it.
     if (protectedResource) {
       serveProtectedResource(this.fastify, protectedResource);
-      this.fastify.addHook('onSend', async (request, reply) => {
+      this.fastify.addHook('onSend', async (_request, reply) => {
         if (reply.statusCode !== 401 || reply.hasHeader('www-authenticate')) return;
-        const host = request.headers.host ?? 'localhost';
-        reply.header('www-authenticate', wwwAuthenticate(`${request.protocol}://${host}${PROTECTED_RESOURCE_PATH}`));
+        reply.header('www-authenticate', wwwAuthenticate(protectedResourceMetadataUrl(protectedResource.resource)));
       });
     }
 

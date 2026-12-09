@@ -175,12 +175,12 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
       error: 'AuthenticationRequired',
       message: expect.any(String),
       status: 401,
-      resource_metadata: `${app.address}/.well-known/oauth-protected-resource`,
+      resource_metadata: 'https://api.openstay.example/.well-known/oauth-protected-resource/mcp',
     });
     // The challenge a client opens its sign-in on (ADR 113): the metadata, the scopes the tool wants, a sentence.
     expect(result._meta).toEqual({
       'mcp/www_authenticate': [
-        `Bearer resource_metadata="${app.address}/.well-known/oauth-protected-resource", error="insufficient_scope", error_description="Sign in to OpenStay to continue", scope="booking:write"`,
+        `Bearer resource_metadata="https://api.openstay.example/.well-known/oauth-protected-resource/mcp", error="insufficient_scope", error_description="Sign in to OpenStay to continue", scope="booking:write"`,
       ],
     });
     await close();
@@ -197,7 +197,7 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
     const response = await rpc({ authorization: 'Bearer not-a-token-anyone-signed' });
     expect(response.status).toBe(401);
     expect(response.headers.get('www-authenticate')).toBe(
-      `Bearer resource_metadata="${app.address}/.well-known/oauth-protected-resource", error="invalid_token"`,
+      `Bearer resource_metadata="https://api.openstay.example/.well-known/oauth-protected-resource/mcp", error="invalid_token"`,
     );
     expect(await response.json()).toMatchObject({ error: 'InvalidToken' });
 

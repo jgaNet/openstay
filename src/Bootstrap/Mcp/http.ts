@@ -2,7 +2,7 @@ import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 
 import { Logger } from '@Architecture/Application';
-import { PROTECTED_RESOURCE_PATH, ProtectedResource, wwwAuthenticate } from '@Bootstrap/Fastify/protectedResource';
+import { ProtectedResource, protectedResourceMetadataUrl, wwwAuthenticate } from '@Bootstrap/Fastify/protectedResource';
 
 import { Exposure } from './exposure';
 import { Operation } from './operations';
@@ -43,10 +43,8 @@ export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpO
   // The fragments are held to the table once, at start: a catalogue that contradicts the code is never served (ADR 101).
   new OpenStayMcpServer({ application, exposures, operations, logger, info, apps });
 
-  const metadataUrl = (request: FastifyRequest): string | undefined =>
-    protectedResource
-      ? `${request.protocol}://${request.headers.host ?? 'localhost'}${PROTECTED_RESOURCE_PATH}`
-      : undefined;
+  const metadataUrl = (): string | undefined =>
+    protectedResource ? protectedResourceMetadataUrl(protectedResource.resource) : undefined;
 
   fastify.post(MCP_PATH, async (request, reply) => {
     const origin = request.headers.origin;
@@ -54,7 +52,7 @@ export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpO
       return reply.code(403).send({ error: 'OriginNotAllowed', message: 'This origin may not call the MCP endpoint' });
     }
     if (request.headers.authorization && !request.auth.subjectId) {
-      const metadata = metadataUrl(request);
+      const metadata = metadataUrl();
       const challenge = metadata ? wwwAuthenticate(metadata) : 'Bearer';
       return reply
         .code(401)
@@ -83,7 +81,7 @@ export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpO
       logger,
       info,
       session,
-      resourceMetadataUrl: metadataUrl(request),
+      resourceMetadataUrl: metadataUrl(),
       apps,
     });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });

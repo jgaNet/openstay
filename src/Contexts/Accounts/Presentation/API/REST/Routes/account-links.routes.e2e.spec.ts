@@ -147,7 +147,7 @@ describe('Accounts as a resource server: POST /v1/accounts/links, GET /v1/accoun
     const refused = await request('GET', '/accounts/me', undefined, 'delegated:auth0|ghost:links-ghost@example.com');
     expect(refused.status).toBe(401);
     expect(refused.headers.get('www-authenticate')).toBe(
-      `Bearer resource_metadata="${app.address}/.well-known/oauth-protected-resource"`,
+      `Bearer resource_metadata="https://api.openstay.example/.well-known/oauth-protected-resource/mcp"`,
     );
   });
 
