@@ -19,6 +19,7 @@ export type DonationRow = {
   fee: number;
   created_at: string;
   paid_at: string | null;
+  monthly_donation_id: string | null;
   version: number;
 };
 
@@ -36,6 +37,7 @@ export function donationSnapshotOf(row: DonationRow): DonationSnapshot {
     fee: row.fee,
     createdAt: row.created_at,
     paidAt: row.paid_at,
+    monthlyDonationId: row.monthly_donation_id,
   };
 }
 
@@ -55,8 +57,9 @@ export class PostgresDonations implements IDonationRepository {
     const changes =
       s.version === 0
         ? await this.database.run(
-            `INSERT INTO donations (id, account_id, amount, booking_id, is_public, name, status, fee, created_at, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+            `INSERT INTO donations
+               (id, account_id, amount, booking_id, is_public, name, status, fee, created_at, paid_at, monthly_donation_id, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
             s.id,
             s.accountId,
             s.amount,
@@ -66,6 +69,8 @@ export class PostgresDonations implements IDonationRepository {
             s.status,
             s.fee,
             s.createdAt,
+            s.paidAt,
+            s.monthlyDonationId,
           )
         : await this.database.run(
             'UPDATE donations SET status = ?, fee = ?, paid_at = ?, version = ? WHERE id = ? AND version = ?',

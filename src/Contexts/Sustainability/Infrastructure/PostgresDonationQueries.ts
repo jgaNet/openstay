@@ -48,5 +48,6 @@ function record(s: ReturnType<typeof donationSnapshotOf>): DonationRecord {
     status: s.status,
     fee: s.fee,
     createdAt: s.createdAt,
+    monthlyDonationId: s.monthlyDonationId,
   };
 }

@@ -70,3 +70,31 @@ export interface DonationFailedPayload {
 
 /** Published by Payments once the provider says a donation's payment failed; Sustainability makes it `failed`. */
 export class DonationFailedIntegrationEvent extends IntegrationEvent<DonationFailedPayload> {}
+
+/**
+ * The provider took one month of a monthly donation (ADR 139). `monthlyDonationId` is the id Sustainability born the pledge with;
+ * `chargeId` is the provider's id for that month's charge, the same however often it is said, so Sustainability counts it once. `amount`
+ * is what was taken, in cents, and `fee` the provider's fee on it, 0 when it gave none. Each charge is one donation, received paid.
+ */
+export interface MonthlyDonationChargedPayload {
+  monthlyDonationId: string;
+  chargeId: string;
+  amount: number;
+  fee: number;
+}
+
+/** Published by Payments once per charge the provider says it took of a monthly donation; Sustainability records it as a donation. */
+export class MonthlyDonationChargedIntegrationEvent extends IntegrationEvent<MonthlyDonationChargedPayload> {}
+
+/**
+ * The provider gave up a monthly donation it could not take a month of (ADR 139): no month is taken any more. A subscription OpenStay
+ * ended at its donor's word does not lapse.
+ */
+export interface MonthlyDonationLapsedPayload {
+  monthlyDonationId: string;
+  /** The provider's reason, as it gave it, or `unknown`. */
+  reason: string;
+}
+
+/** Published by Payments once the provider ends a monthly donation's subscription that nobody stopped; Sustainability marks it lapsed. */
+export class MonthlyDonationLapsedIntegrationEvent extends IntegrationEvent<MonthlyDonationLapsedPayload> {}

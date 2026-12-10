@@ -67,6 +67,9 @@ import { UnsubscribeFromPushCommandEvent } from '@Contexts/Notifications/Applica
 import { UnsubscribeFromPushCommandHandler } from '@Contexts/Notifications/Application/Commands/UnsubscribeFromPush/UnsubscribeFromPushCommandHandler';
 import { GetPushKeyQueryHandler } from '@Contexts/Notifications/Application/Queries/GetPushKey/GetPushKeyQueryHandler';
 import { Clock } from '@SharedKernel/Application/Clock';
+import { MonthlyDonationInterruptedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/DonationIntegrationEvents';
+import { MonthlyDonationInterruptedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/MonthlyDonationInterruptedIntegrationEventHandler';
+import { MonthlyDonationNoticeOwing } from '@Contexts/Notifications/Domain/MonthlyDonationNotice/MonthlyDonationNoticeOwing';
 
 /**
  * The Notifications context, wired to the database. Its notice preferences (request 75) are kept and read whether or not there is a
@@ -86,6 +89,9 @@ import { Clock } from '@SharedKernel/Application/Clock';
  *
  * An administrator of OpenStay acting on an account owes the account one notice per start, under the session's id, whatever its
  * preferences say: with the audit log, it is the account's protection (ADR 125). Without the service nothing is owed.
+ *
+ * A monthly donation that lapsed owes its donor one notice, under the monthly donation's id, from the fact Sustainability publishes,
+ * whatever the account's preferences say: the donor did not ask for it to end (ADR 139). Without the service nothing is owed.
  *
  * `reactions` is a module of its own because a module's name is its key in the application: it is named for the notices it owes.
  *
@@ -114,6 +120,7 @@ export function notificationsWiring(
   const arrivalOwing = new ArrivalNoticeOwing(notices, languages);
   const actingOwing = new ActingNoticeOwing(notices, languages);
   const passwordOwing = new PasswordNoticeOwing(notices, languages);
+  const monthlyDonationOwing = new MonthlyDonationNoticeOwing(notices, languages);
   const subscriptions = new PostgresPushSubscriptions(database);
 
   const module = new Module({
@@ -204,6 +211,10 @@ export function notificationsWiring(
       {
         event: SettingProposalDecidedIntegrationEvent,
         handlers: [new SettingProposalDecidedIntegrationEventHandler(settingProposalOwing)],
+      },
+      {
+        event: MonthlyDonationInterruptedIntegrationEvent,
+        handlers: [new MonthlyDonationInterruptedIntegrationEventHandler(monthlyDonationOwing)],
       },
     ],
   });

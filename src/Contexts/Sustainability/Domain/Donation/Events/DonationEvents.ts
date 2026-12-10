@@ -23,3 +23,16 @@ export class DonationFailedEvent extends DomainEvent<{
   accountId: string;
   at: string;
 }> {}
+
+/**
+ * A month of a monthly donation, taken by the provider, is a donation of its own, paid at once with the provider's fee (ADR 139). It
+ * opens no payment: the provider already took it.
+ */
+export class DonationReceivedEvent extends DomainEvent<{
+  donationId: string;
+  accountId: string;
+  monthlyDonationId: string;
+  amount: number;
+  fee: number;
+  at: string;
+}> {}

@@ -124,6 +124,23 @@ import {
 } from '@Contexts/Payments/Domain/DonationPayment/DonationPaymentEvents';
 import { PostgresDonationPayments } from '@Contexts/Payments/Infrastructure/PostgresDonationPayments';
 import { PostgresDonationLedger } from '@Contexts/Payments/Infrastructure/PostgresDonationLedger';
+import { ApplyProviderDonationSubscriptionEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationSubscriptionEvent/ApplyProviderDonationSubscriptionEventEventCommandEvent';
+import { ApplyProviderDonationSubscriptionEventEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationSubscriptionEvent/ApplyProviderDonationSubscriptionEventEventCommandHandler';
+import { MonthlyDonationPledgedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/MonthlyDonationPledgedIntegrationEventHandler';
+import { MonthlyDonationStoppedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/MonthlyDonationStoppedIntegrationEventHandler';
+import { MonthlyDonationAmountChangedIntegrationEventHandler } from '@Contexts/Payments/Application/Events/MonthlyDonationAmountChangedIntegrationEventHandler';
+import { DonationSubscriptionChargedHandler } from '@Contexts/Payments/Application/Events/DonationSubscriptionChargedHandler';
+import { DonationSubscriptionLapsedHandler } from '@Contexts/Payments/Application/Events/DonationSubscriptionLapsedHandler';
+import {
+  DonationSubscriptionChargedEvent,
+  DonationSubscriptionLapsedEvent,
+} from '@Contexts/Payments/Domain/DonationSubscription/DonationSubscriptionEvents';
+import { PostgresDonationSubscriptions } from '@Contexts/Payments/Infrastructure/PostgresDonationSubscriptions';
+import {
+  MonthlyDonationAmountChangedIntegrationEvent,
+  MonthlyDonationPledgedIntegrationEvent,
+  MonthlyDonationStoppedIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/DonationIntegrationEvents';
 import { PostgresPaymentFailures } from '@Contexts/Payments/Infrastructure/PostgresPaymentFailures';
 import { PostgresProviderFees } from '@Contexts/Payments/Infrastructure/PostgresProviderFees';
 import { PostgresDirectPayments } from '@Contexts/Payments/Infrastructure/PostgresDirectPayments';
@@ -162,6 +179,8 @@ import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/Integ
  * contests; `transferConfirmDays` (`TRANSFER_CONFIRM_DAYS`) is how long, on `clock`, before an unanswered proof reads unconfirmed (feature 73).
  * The instructions and the proof are offered on a listing an administrator verified and on no other: `listingVerification` answers whether
  * the booking's listing is, and whether a host has one, from Listings' read model (feature trusted-direct-transfer).
+ * A monthly donation pledged in Sustainability opens a subscription at the provider; its stop and its new amount are asked of the
+ * provider in turn, and the provider's months taken and its give-up are said back to Sustainability (ADR 139).
  */
 export function paymentsWiring(
   database: PostgresDatabase,
@@ -192,6 +211,7 @@ export function paymentsWiring(
   const receiptNumbers = new PostgresReceiptNumbers(database);
   const donations = new PostgresDonationPayments(database);
   const donationLedger = new PostgresDonationLedger(database);
+  const donationSubscriptions = new PostgresDonationSubscriptions(database);
   // The provider's fees, kept at OpenStay's clock for the transparency figures (feature 82, ADR 83).
   const providerFees = new PostgresProviderFees(database);
   // The bookings declared paid directly, kept at OpenStay's clock for the payment costs (feature 83, ADR 84).
@@ -257,6 +277,12 @@ export function paymentsWiring(
       {
         event: ApplyProviderDonationEventEventCommandEvent,
         handlers: [new ApplyProviderDonationEventEventCommandHandler(donations, donationLedger, providerFees, clock)],
+      },
+      {
+        event: ApplyProviderDonationSubscriptionEventEventCommandEvent,
+        handlers: [
+          new ApplyProviderDonationSubscriptionEventEventCommandHandler(donationSubscriptions, providerFees, clock),
+        ],
       },
       {
         event: PayBookingCommandEvent,
@@ -325,6 +351,14 @@ export function paymentsWiring(
         handlers: [new DonationPaymentFailedHandler()],
       },
       {
+        event: DonationSubscriptionChargedEvent,
+        handlers: [new DonationSubscriptionChargedHandler()],
+      },
+      {
+        event: DonationSubscriptionLapsedEvent,
+        handlers: [new DonationSubscriptionLapsedHandler()],
+      },
+      {
         event: TransferProofSentEvent,
         handlers: [new TransferProofSentHandler()],
       },
@@ -361,6 +395,18 @@ export function paymentsWiring(
       {
         event: DonationPledgedIntegrationEvent,
         handlers: [new DonationPledgedIntegrationEventHandler(donations, provider)],
+      },
+      {
+        event: MonthlyDonationPledgedIntegrationEvent,
+        handlers: [new MonthlyDonationPledgedIntegrationEventHandler(donationSubscriptions, provider)],
+      },
+      {
+        event: MonthlyDonationStoppedIntegrationEvent,
+        handlers: [new MonthlyDonationStoppedIntegrationEventHandler(donationSubscriptions, provider)],
+      },
+      {
+        event: MonthlyDonationAmountChangedIntegrationEvent,
+        handlers: [new MonthlyDonationAmountChangedIntegrationEventHandler(donationSubscriptions, provider)],
       },
       {
         event: ClaimRefundDecidedIntegrationEvent,

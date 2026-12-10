@@ -18,4 +18,6 @@ export interface DonationSnapshot {
   createdAt: string;
   /** When the provider said the donation was paid, by OpenStay's clock; null until then (request 81). */
   paidAt: string | null;
+  /** The monthly donation this donation is one month of, or null for a donation given once (ADR 139). */
+  monthlyDonationId: string | null;
 }

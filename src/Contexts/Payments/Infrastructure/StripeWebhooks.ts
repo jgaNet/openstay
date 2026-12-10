@@ -19,6 +19,12 @@ import { accountStatus } from '@Contexts/Payments/Infrastructure/StripePaymentPr
  * | `charge.dispute.created`, `charge.dispute.closed`             | `dispute.created`, `dispute.closed` |
  * | `transfer.created`                                            | `payout.paid`       |
  * | `account.updated`                                             | `account.updated`   |
+ * | `invoice.paid` of a subscription                              | `subscription.charged` |
+ * | `customer.subscription.deleted`                               | `subscription.ended` |
+ *
+ * A monthly donation's subscription (ADR 139) is named by the reference its Subscription carries: an invoice paid is one month taken,
+ * with Stripe's fee read from its charge's balance transaction; a Checkout Session in subscription mode completing is nothing of its
+ * own, since its first invoice says the month.
  *
  * The provider's payment is the Checkout Session: an event about its PaymentIntent is brought back to it, asking Stripe when the
  * event does not say. Every other event is read as nothing to apply.
@@ -90,6 +96,8 @@ export class StripeWebhooks implements IProviderWebhooks {
   ): Promise<{ type: string; data: Record<string, unknown> } | null | 'unavailable'> {
     switch (type) {
       case 'checkout.session.completed':
+        // A monthly donation's first month is said by its first invoice paid, not by its page (ADR 139).
+        if (text(object, 'mode') === 'subscription') return null;
         // A payment that settles later (a SEPA debit) completes the session unpaid: its own event says how it ended.
         if (text(object, 'payment_status') !== 'paid') return null;
         return this.#succeeded(object);
@@ -152,6 +160,19 @@ export class StripeWebhooks implements IProviderWebhooks {
       case 'account.updated':
         return { type: 'account.updated', data: { id: text(object, 'id'), status: accountStatus(object) } };
 
+      case 'invoice.paid':
+        return this.#charged(object);
+
+      case 'customer.subscription.deleted':
+        return {
+          type: 'subscription.ended',
+          data: {
+            subscription: text(object, 'id'),
+            reference: text(child(object, 'metadata'), 'reference'),
+            reason: text(child(object, 'cancellation_details'), 'reason') ?? 'unknown',
+          },
+        };
+
       default:
         return null;
     }
@@ -171,6 +192,39 @@ export class StripeWebhooks implements IProviderWebhooks {
     return {
       type: 'payment.succeeded',
       data: { id: text(session, 'id'), amount: amount(session, 'amount_total'), fee },
+    };
+  }
+
+  /**
+   * An invoice of a subscription paid, as OpenStay's `subscription.charged` (ADR 139): the invoice is the month's charge, its reference is
+   * the Subscription's, and Stripe's fee is read from its charge's balance transaction. An invoice of nothing, or of no subscription, is
+   * nothing to apply.
+   */
+  async #charged(
+    invoice: StripeObject,
+  ): Promise<{ type: string; data: Record<string, unknown> } | null | 'unavailable'> {
+    const subscription = text(invoice, 'subscription');
+    const paid = amount(invoice, 'amount_paid') ?? 0;
+    if (!subscription || paid <= 0) return null;
+
+    let reference = text(child(child(invoice, 'subscription_details'), 'metadata'), 'reference');
+    if (!reference) {
+      const found = await this.stripe.get(`/v1/subscriptions/${encodeURIComponent(subscription)}`);
+      if (found.isFailure()) return 'unavailable';
+      reference = text(child(found.data, 'metadata'), 'reference');
+    }
+    const charge = text(invoice, 'charge');
+    if (!charge) return 'unavailable';
+    const charged = await this.stripe.get(`/v1/charges/${encodeURIComponent(charge)}`, {
+      expand: ['balance_transaction'],
+    });
+    if (charged.isFailure()) return 'unavailable';
+    // The fee is known once the charge's balance transaction exists; until then the event is sent again.
+    const fee = amount(child(charged.data, 'balance_transaction'), 'fee');
+    if (fee === undefined) return 'unavailable';
+    return {
+      type: 'subscription.charged',
+      data: { id: text(invoice, 'id'), subscription, reference, amount: paid, fee },
     };
   }
 

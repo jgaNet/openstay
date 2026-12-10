@@ -26,9 +26,20 @@ const DonationProperties = {
   status: { type: 'string', enum: ['pending', 'paid', 'failed'] },
   payUrl: { type: ['string', 'null'] },
   fee: { type: 'integer' },
+  monthlyDonationId: { type: ['string', 'null'] },
 } as const;
 
-const DONATION_REQUIRED = ['id', 'amount', 'bookingId', 'public', 'name', 'status', 'payUrl', 'fee'] as const;
+const DONATION_REQUIRED = [
+  'id',
+  'amount',
+  'bookingId',
+  'public',
+  'name',
+  'status',
+  'payUrl',
+  'fee',
+  'monthlyDonationId',
+] as const;
 
 /** One donation, as its donor reads it. */
 export const GetDonationResSchema = {

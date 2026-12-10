@@ -368,7 +368,8 @@ contexts:
       What an account gives to OpenStay through the provider, alone or beside one of its own bookings: a donation that is never a
       booking's money, never a commission, and never on a statement, receipt or tax (feature 80, ADR 82). It also keeps what
       OpenStay costs to run, month by month, and reads each month's bookings, provider fees and donations beside it, so that anyone sees
-      what the money paid for and what each booking cost (feature 82, ADR 83).
+      what the money paid for and what each booking cost (feature 82, ADR 83). An account may pledge to give every month: the provider
+      takes each month as a subscription, and each month paid is a donation of its own (ADR 139).
     language:
       - term: Donation
         meaning: an amount in cents an account gives to OpenStay, at least 100; pending until the provider says it is paid, with its fee, or failed; paid is final.
@@ -376,6 +377,11 @@ contexts:
         meaning: a donation its donor chose to show by name, with a name of 1 to 100 characters; a donation that is not public keeps no name.
       - term: Beside a booking
         meaning: a donation given with one of the donor's own bookings named; it is still a donation of its own, never the booking's money.
+      - term: Monthly donation
+        meaning: >-
+          an account's pledge to give an amount in cents, at least 100, every month through the provider: pending until the provider
+          takes a first month, then active; stopped by its donor or lapsed when the provider gives up, and then ended for good. Each
+          month paid is a donation of its own, received paid, that names it (ADR 139).
       - term: Running costs
         meaning: an amount in cents, 0 or more, that an administrator enters for a month, being what running OpenStay cost that month, everything but the provider's fees; entering it again replaces it, and a month with none reads 0 (feature 82, ADR 83).
       - term: Transparency month
@@ -999,6 +1005,15 @@ relationships:
       (running-costs-set), in its own words, with the month as the subject, the administrator and the time; Backoffice writes one audit
       entry for it, once (ADR 70, ADR 83). Carried by the integration event AdministratorDecided (SharedKernel), read by Backoffice through an
       anti-corruption handler.
+  - upstream: Sustainability
+    downstream: Notifications
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      A donor whose monthly donation lapsed, because the provider could not take a month and gave up, must hear of it: they did not ask
+      for it to end. Sustainability says it once, in its public words, with the monthly donation's id, its donor and its amount;
+      Notifications owes the donor one notice under that id, in their language, which cannot be turned off (ADR 139). Carried by the
+      integration event MonthlyDonationInterrupted (SharedKernel), read by Notifications through an anti-corruption handler.
   - upstream: Pricing
     downstream: Backoffice
     patterns: [published-language, anti-corruption-layer]

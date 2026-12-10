@@ -56,7 +56,8 @@ Set `STRIPE_SECRET_KEY` in `openstay-secrets` and OpenStay pays through Stripe C
 2. **Developers → Webhooks**: two endpoints, both at `https://api.openstay.exostic.com/v1/payments/webhook` (every route is under `API_PREFIX`):
    - *Your account*: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
      `checkout.session.async_payment_failed`, `checkout.session.expired`, `refund.created`, `refund.updated`,
-     `refund.failed`, `charge.dispute.created`, `charge.dispute.closed`, `transfer.created`;
+     `refund.failed`, `charge.dispute.created`, `charge.dispute.closed`, `transfer.created`, and for the monthly donations
+     (ADR 139) `invoice.paid` and `customer.subscription.deleted`;
    - *Connected accounts*: `account.updated`.
 
    Create both at API version **`2024-06-20`**, the version OpenStay pins on every request (`STRIPE_API_VERSION`): an

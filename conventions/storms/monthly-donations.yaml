@@ -5,7 +5,7 @@ feature: monthly-donations
 intent: >-
   A signed-in account pledges to give OpenStay an amount every month through the provider, changes the amount or stops
   it; each month the provider takes is one paid donation, never a booking's money and never a commission.
-done: false
+done: true
 hotSpots:
 - question: Who takes the money each month?
   decision: >-
@@ -36,9 +36,15 @@ hotSpots:
     (MonthlyDonationLapsed) and its donor may pledge again (the owner, 10 December 2026). The donor sees the state on
     their own monthly donations.
 - question: Is the donor told by OpenStay that a pledge lapsed?
-  # Open: Sustainability has no relationship to Notifications in the context map. A notice is a new relationship,
-  # declared in the map (mode architecture) before a storm names it. Until then the donor reads the state on
-  # GET /monthly-donations/mine, and the provider's own email about the failed payment.
+  decision: >-
+    Yes (the owner, 10 December 2026), through a new relationship Sustainability → Notifications declared first (ADR 139).
+    Sustainability says MonthlyDonationInterrupted in its public words, with the monthly donation's id, its donor and its
+    amount; Notifications owes the donor one notice under that id, in their language, which cannot be turned off.
+- question: Changing the amount of a pledge whose first month is not paid?
+  decision: >-
+    Refused by name (MonthlyDonationNotActive), found while writing the code and kept by the owner's decision that a new amount
+    is taken from the next month on: a pledge with no month paid has no next month at the provider yet. Its donor stops it and
+    pledges again (ADR 139).
 contexts:
 - id: Sustainability
   commands:
@@ -101,6 +107,21 @@ contexts:
     publishes: []
     events:
     - MonthlyDonationLapsed
+  - 'on': MonthlyDonationLapsed
+    kind: domain-event
+    publishes:
+    - MonthlyDonationInterrupted
+    events: []
+- id: Notifications
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': MonthlyDonationInterrupted
+    kind: integration-event
+    publishes: []
+    events:
+    - NoticeOwed
 - id: Payments
   commands:
   - name: ApplyProviderDonationSubscriptionEvent
@@ -162,3 +183,8 @@ links:
   downstream: Sustainability
   contracts:
   - DonationPayments
+- mechanism: integration-event
+  upstream: Sustainability
+  downstream: Notifications
+  contracts:
+  - MonthlyDonationInterrupted
