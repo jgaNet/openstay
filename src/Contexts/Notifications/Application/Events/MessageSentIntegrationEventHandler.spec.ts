@@ -51,7 +51,7 @@ describe('a sent message reaches Notifications as the notice of the other side',
       ),
       () => new Date(),
     );
-    bus = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
+    bus = new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() });
     await database.migrate();
   });
 

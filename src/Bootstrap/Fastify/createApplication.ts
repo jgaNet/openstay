@@ -86,6 +86,7 @@ import { reviewRoutes } from '@Contexts/Reviews/Presentation/API/REST/Routes/rev
 import { BookingStayFacts } from '@Contexts/Booking/Infrastructure/BookingStayFacts';
 import { BookingStays } from '@Contexts/Reviews/Infrastructure/BookingStays';
 import { openStayClock } from '@SharedKernel/Application/Clock';
+import { systemClock } from '@Architecture/Infrastructure/Clock/SystemClock';
 import { flagRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/flags.routes';
 import { reportRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/reports.routes';
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
@@ -438,10 +439,10 @@ export async function createApplication({
   // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
   const database = await PostgresDatabase.open(databaseUrl ?? (await createEphemeralUrl()));
-  const tracker = trackerWiring(database);
   // OpenStay's date is the machine's time plus CLOCK_OFFSET_DAYS days, a whole number, 0 when not set (ADR 59).
   if (!Number.isInteger(clockOffsetDays)) throw new Error('CLOCK_OFFSET_DAYS is a whole number of days');
-  const clock = openStayClock(clockOffsetDays);
+  const clock = openStayClock(clockOffsetDays, systemClock);
+  const tracker = trackerWiring(database, clock);
   // A proof of transfer nobody answered reads unconfirmed TRANSFER_CONFIRM_DAYS days after it was sent, 7 when not set (feature 73).
   if (!Number.isInteger(transferConfirmDays) || transferConfirmDays < 0) {
     throw new Error('TRANSFER_CONFIRM_DAYS is a whole number of days, 0 or more');
@@ -522,7 +523,7 @@ export async function createApplication({
     emailCodeTtlSeconds,
     emailVerificationCodes,
     // Two-factor codes follow the machine's own clock, never CLOCK_OFFSET_DAYS: a code is the one the authenticator app shows (request 77).
-    () => new Date(),
+    systemClock,
     undefined,
     undefined,
     tokensOfProvider,
@@ -896,7 +897,7 @@ export async function createApplication({
     .registerRoutes('/', reconciliationRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', paymentCostsRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', hostsReportRoutes, { paymentsModule: payments.module })
-    .registerRoutes('/', webhookRoutes, { webhooks: payments.webhooks, clock: () => new Date() });
+    .registerRoutes('/', webhookRoutes, { webhooks: payments.webhooks, clock: systemClock });
   // The stand-in store's objects are served by this server, at the address the read model carries (feature listing-photos).
   if (localPhotoFiles) app.registerRoutes('/', localPhotoRoutes, { photoFiles: localPhotoFiles });
 

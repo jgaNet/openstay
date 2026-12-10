@@ -6,10 +6,11 @@
  * file, the libraries. Both sit in the repository's `conventions/`, found by walking up from this
  * file (one level up here; the same directory in an application `yarn architecture create` made).
  * This file translates them into `no-restricted-imports` rules, one block per context and
- * per layer, so that every context is held to the same standard. One more block holds a rule of
- * the contract that is not about imports: a command's body is refused for its shape only
- * (API-BODY-SHAPE), so a request schema's `body` declares types and required fields and no value
- * rule.
+ * per layer, so that every context is held to the same standard. Two more blocks hold two rules
+ * of the contract that are not about imports: an application has one clock (DOMAIN-ONE-CLOCK), so
+ * nothing but the system clock and the tests reads the machine's time with `new Date()` or
+ * `Date.now()`; and a command's body is refused for its shape only (API-BODY-SHAPE), so a request
+ * schema's `body` declares types and required fields and no value rule.
  *
  * The translation: the YAML says what a layer MAY import; ESLint wants what it may NOT. So we
  * enumerate every "unit" a file could import (each layer of its own context, of the building
@@ -172,6 +173,21 @@ const CONTEXTS = binding.contexts;
 const ARCHITECTURE = binding.architecture;
 const KERNEL = binding.kernel;
 
+/** DOMAIN-ONE-CLOCK: the machine's time is read by the system clock alone; everything else is passed a clock. */
+const ONE_CLOCK_MESSAGE =
+  "DOMAIN-ONE-CLOCK: an application has one now. Take a `Clock` (@Architecture/Application) in the constructor, pass the clock the wiring builds (OpenStay's, or `systemClock` where the machine's time is meant), and give `clock()` to the behaviour; a domain method's time parameter has no default (`yarn architecture rule DOMAIN-ONE-CLOCK`). A duration is measured with `performance.now()`.";
+const ONE_CLOCK = [
+  { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: ONE_CLOCK_MESSAGE },
+  { selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']", message: ONE_CLOCK_MESSAGE },
+];
+/** The files that may read the machine's time: the system clock, and the tests, which build the time they need. */
+const ONE_CLOCK_EXCEPT = [
+  `${ARCHITECTURE.path}/Infrastructure/Clock/SystemClock.ts`,
+  '**/*.spec.ts',
+  '**/*.spec-helper.ts',
+  '**/*.acceptance.ts',
+];
+
 export default tseslint.config(
   { ignores: ['dist/', 'coverage/', '**/*.d.ts', '**/*.min.js'] },
   ...tseslint.configs.recommended,
@@ -184,10 +200,19 @@ export default tseslint.config(
       '@typescript-eslint/no-inferrable-types': ['off'],
     },
   },
+  // DOMAIN-ONE-CLOCK, everywhere in src but the system clock and the tests.
+  {
+    files: ['src/**/*.ts'],
+    ignores: ONE_CLOCK_EXCEPT,
+    rules: { 'no-restricted-syntax': ['error', ...ONE_CLOCK] },
+  },
   // API-BODY-SHAPE: a request body's schema says its shape; whether a value is allowed is the domain's,
-  // refused on the operation with the rule's exception, never as a 400 from the schema.
+  // refused on the operation with the rule's exception, never as a 400 from the schema. ESLint keeps the
+  // last `no-restricted-syntax` a file matches, so DOMAIN-ONE-CLOCK is repeated here, and the tests keep
+  // the exception the rule gives them.
   {
     files: [`${CONTEXTS_TREE.path}/*/Presentation/**/*.ts`],
+    ignores: ONE_CLOCK_EXCEPT,
     rules: {
       'no-restricted-syntax': [
         'error',
@@ -196,6 +221,7 @@ export default tseslint.config(
           message:
             "API-BODY-SHAPE: a command's body is refused for its shape only (`type`, `required`); whether a value is allowed is the domain's to decide, on the operation. Remove the keyword and let the value object refuse the value (`yarn architecture rule API-BODY-SHAPE`).",
         },
+        ...ONE_CLOCK,
       ],
     },
   },

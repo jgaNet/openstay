@@ -20,7 +20,7 @@ import { ActingStartedHandler } from './ActingStartedHandler';
 const REASON = 'The owner asked us to fix the settings of their listings';
 
 function context() {
-  const eventBus = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
+  const eventBus = new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() });
   const published = jest.spyOn(eventBus, 'publish');
   return {
     context: new ExecutionContext({ traceId: 'trace', auth: { subjectId: 'admin-1', role: 'USER' }, eventBus }),

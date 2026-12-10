@@ -43,7 +43,7 @@ function wired(...known: Account[]) {
 function context() {
   const warnings: string[] = [];
   const published: string[] = [];
-  const eventBus = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
+  const eventBus = new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() });
   const publish = eventBus.publish.bind(eventBus);
   eventBus.publish = ((event, ctx) => (published.push(event.constructor.name), publish(event, ctx))) as typeof publish;
   const logger = {

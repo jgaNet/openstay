@@ -43,7 +43,7 @@ const as = (subjectId?: string) =>
   new ExecutionContext({
     traceId: 'trace',
     auth: subjectId ? { subjectId, role: 'USER' } : {},
-    eventBus: new InMemoryEventBus({ eventEmitter: new EventEmitter() }),
+    eventBus: new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() }),
   });
 
 const ask = (expiresAt = '2026-11-29T10:30:00Z') =>
@@ -105,7 +105,7 @@ describe('RequestApprovalCommandHandler and GrantApprovalCommandHandler', () => 
     const agent = new ExecutionContext({
       traceId: 'trace',
       auth: { subjectId: ana, role: 'USER', clientId: 'assistant-1', clientName: 'Assistant' },
-      eventBus: new InMemoryEventBus({ eventEmitter: new EventEmitter() }),
+      eventBus: new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() }),
     });
 
     const granted = await new GrantApprovalCommandHandler(approvals, at).execute(

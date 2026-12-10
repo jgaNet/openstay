@@ -45,7 +45,7 @@ describe('a booking owes its host one notice, offered until the service accepts 
     database = await openEphemeralDatabase();
     notices = new PostgresNotices(database);
     owing = new NoticeOwing(notices, new PostgresNoticePreferences(database), { languageOf: async () => 'en' });
-    bus = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
+    bus = new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() });
     await database.migrate();
   });
 

@@ -50,10 +50,10 @@ const as = (subjectId?: string) =>
   new ExecutionContext({
     traceId: 'trace',
     auth: subjectId ? { subjectId, role: 'USER' } : {},
-    eventBus: new InMemoryEventBus({ eventEmitter: new EventEmitter() }),
+    eventBus: new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() }),
   });
 const operation = (event: MarkAccountAsDemoCommandEvent | UnmarkAccountAsDemoCommandEvent, by?: string) =>
-  new InMemoryEventBus({ eventEmitter: new EventEmitter() }).publish(event, as(by));
+  new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() }).publish(event, as(by));
 const mark = MarkAccountAsDemoCommandEvent.set({ accountId: 'host-1' });
 const unmark = UnmarkAccountAsDemoCommandEvent.set({ accountId: 'host-1' });
 const typeOf = (error: unknown) => (error as { type?: string }).type;

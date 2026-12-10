@@ -4,6 +4,7 @@ import { IResult, Result } from '@Architecture/Domain';
 
 import { IListingPhotoFiles } from '@Contexts/Listings/Application/Ports/IListingPhotoFiles';
 import { PhotoStoreUnavailable } from '@Contexts/Listings/Application/PhotoExceptions';
+import { systemClock } from '@Architecture/Infrastructure/Clock/SystemClock';
 
 /** What the adapter needs to speak to the bucket, from the composition root's configuration (`GCS_*`); never a value in the tree. */
 export interface GoogleCloudStorageOptions {
@@ -45,7 +46,8 @@ export class GoogleCloudStoragePhotoFiles implements IListingPhotoFiles {
       serviceAccountKey: options.serviceAccountKey.replace(/\\n/g, '\n'),
       publicBaseUrl: (options.publicBaseUrl ?? `${STORAGE}/${encodeURIComponent(options.bucket)}`).replace(/\/+$/, ''),
       fetch: options.fetch ?? fetch,
-      now: options.now ?? (() => new Date()),
+      // Signed addresses expire on the storage's time, the machine's, never OpenStay's offset one.
+      now: options.now ?? systemClock,
       timeoutMs: options.timeoutMs ?? 15000,
     };
   }
