@@ -91,7 +91,15 @@ describe('Approval', () => {
   it('is used once, by its account, for the operation and the digest approved, while valid; a refused operation gives it back', () => {
     const { approval, accountId } = requested();
     const use = (overrides: Partial<{ by: Id; operation: string; digest: string; at: Date }> = {}) =>
-      approval.use({ by: accountId, operation: 'BookStay', digest: 'abc123', at: later, ...overrides });
+      approval.use({
+        by: accountId,
+        operation: 'BookStay',
+        intentionId: 'quote-1',
+        arguments: {},
+        digest: 'abc123',
+        at: later,
+        ...overrides,
+      });
 
     const notGranted = use();
     expect(notGranted.isFailure() && notGranted.error.type).toBe('ApprovalNotGranted');
@@ -130,6 +138,25 @@ describe('Approval', () => {
     approval.giveBack({ by: accountId });
     const tooLate = use({ at: afterExpiry });
     expect(tooLate.isFailure() && tooLate.error.type).toBe('ApprovalExpired');
+  });
+
+  it('runs only on the intention and the arguments the person read, whatever digest it was asked with', () => {
+    // The asker hands the digest: one computed for a thousand euros, beside the ten euros the page shows the person.
+    const { approval, accountId } = requested(Id.generate(), { amount: 1000, reason: 'A night lost' });
+    approval.grant({ by: accountId, at: later });
+    const use = (intentionId: string, args: Record<string, unknown>) =>
+      approval.use({ by: accountId, operation: 'BookStay', intentionId, arguments: args, digest: 'abc123', at: later });
+
+    const moreMoney = use('quote-1', { amount: 100000, reason: 'A night lost' });
+    expect(moreMoney.isFailure() && moreMoney.error.type).toBe('ApprovalMismatch');
+    const unread = use('quote-1', { amount: 1000, reason: 'A night lost', extra: true });
+    expect(unread.isFailure() && unread.error.type).toBe('ApprovalMismatch');
+    const otherIntention = use('quote-2', { amount: 1000, reason: 'A night lost' });
+    expect(otherIntention.isFailure() && otherIntention.error.type).toBe('ApprovalMismatch');
+    expect(approval.executing).toBe(false);
+
+    // The arguments read, in any order, and one left unsaid by the operation, run.
+    expect(use('quote-1', { reason: 'A night lost', amount: 1000, note: undefined }).isSuccess()).toBe(true);
   });
 
   it('is rebuilt from storage without recording anything, and throws on a time it cannot read', () => {
@@ -207,8 +234,22 @@ describe('Approval', () => {
     for (const tried of [
       approval.refuse({ by: accountId, at: later }),
       approval.grant({ by: accountId, at: later }),
-      approval.use({ by: accountId, operation: 'BookStay', digest: 'abc123', at: later }),
-      approval.use({ by: accountId, operation: 'BookStay', digest: 'another', at: later }),
+      approval.use({
+        by: accountId,
+        operation: 'BookStay',
+        intentionId: 'quote-1',
+        arguments: {},
+        digest: 'abc123',
+        at: later,
+      }),
+      approval.use({
+        by: accountId,
+        operation: 'BookStay',
+        intentionId: 'quote-1',
+        arguments: {},
+        digest: 'another',
+        at: later,
+      }),
       approval.retry({ by: accountId, at: later }),
     ])
       expect(tried.isFailure() && tried.error.type).toBe('ApprovalRefused');
@@ -228,7 +269,14 @@ describe('Approval', () => {
     expect(early.isFailure() && early.error.type).toBe('ApprovalNotGranted');
 
     approval.grant({ by: accountId, at: later });
-    approval.use({ by: accountId, operation: 'BookStay', digest: 'abc123', at: later });
+    approval.use({
+      by: accountId,
+      operation: 'BookStay',
+      intentionId: 'quote-1',
+      arguments: {},
+      digest: 'abc123',
+      at: later,
+    });
     approval.pullDomainEvents();
     expect(approval.settleExecuted({ by: accountId, result: { id: 'booking-1' }, at: later }).isSuccess()).toBe(true);
     expect(approval.status(later)).toBe('executed');
@@ -254,7 +302,14 @@ describe('Approval', () => {
       at,
     });
     expect(failedAfter.isFailure() && failedAfter.error.type).toBe('ApprovalAlreadyUsed');
-    const again = approval.use({ by: accountId, operation: 'BookStay', digest: 'abc123', at: later });
+    const again = approval.use({
+      by: accountId,
+      operation: 'BookStay',
+      intentionId: 'quote-1',
+      arguments: {},
+      digest: 'abc123',
+      at: later,
+    });
     expect(again.isFailure() && again.error.type).toBe('ApprovalAlreadyUsed');
     expect(approval.giveBack({ by: accountId }).isSuccess()).toBe(true);
     expect(approval.status(later)).toBe('executed');
@@ -268,7 +323,14 @@ describe('Approval', () => {
     expect(notGranted.isFailure() && notGranted.error.type).toBe('ApprovalNotGranted');
 
     approval.grant({ by: accountId, at: later });
-    approval.use({ by: accountId, operation: 'BookStay', digest: 'abc123', at: later });
+    approval.use({
+      by: accountId,
+      operation: 'BookStay',
+      intentionId: 'quote-1',
+      arguments: {},
+      digest: 'abc123',
+      at: later,
+    });
     approval.pullDomainEvents();
     const refusal = { name: 'NightsAlreadyTaken', status: 422 };
     expect(approval.settleFailed({ by: accountId, error: refusal, at: later }).isSuccess()).toBe(true);
@@ -291,7 +353,18 @@ describe('Approval', () => {
     expect(approval.pullDomainEvents()).toEqual([]);
 
     // Given back: the assistant's call may use it again; a new refusal fails it again.
-    expect(approval.use({ by: accountId, operation: 'BookStay', digest: 'abc123', at: later }).isSuccess()).toBe(true);
+    expect(
+      approval
+        .use({
+          by: accountId,
+          operation: 'BookStay',
+          intentionId: 'quote-1',
+          arguments: {},
+          digest: 'abc123',
+          at: later,
+        })
+        .isSuccess(),
+    ).toBe(true);
     approval.settleFailed({ by: accountId, error: { name: 'QuoteExpired', status: 422 }, at: later });
     expect(approval.toSnapshot().error).toEqual({ name: 'QuoteExpired', status: 422 });
     approval.pullDomainEvents();

@@ -42,7 +42,14 @@ export class PublishListingCommandHandler extends CommandHandler<PublishListingC
 
     const listing = await this.listings.findById(payload.listingId);
     const digest = listing ? digestOfListing(listing.toSnapshot()) : '';
-    const used = await this.approvals.use(payload.approvalId, accountId, 'PublishListing', digest, this.clock());
+    const used = await this.approvals.use(
+      payload.approvalId,
+      accountId,
+      'PublishListing',
+      { id: payload.listingId, arguments: {} },
+      digest,
+      this.clock(),
+    );
     if (used.isFailure()) return operation.failed(used.error);
 
     const published = await super.handle(operation);

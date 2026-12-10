@@ -71,7 +71,15 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     const { event, context } = operation;
     const approval = await this.approvalToUse(event, context);
     if (approval) {
-      const used = await this.approvals.use(approval.id, approval.accountId, 'BookStay', approval.digest, this.clock());
+      // The idempotency key says nothing the person read: it only answers a retry with the booking it made.
+      const used = await this.approvals.use(
+        approval.id,
+        approval.accountId,
+        'BookStay',
+        { id: event.payload.quoteId, arguments: {} },
+        approval.digest,
+        this.clock(),
+      );
       if (used.isFailure()) return operation.failed(used.error);
     }
 

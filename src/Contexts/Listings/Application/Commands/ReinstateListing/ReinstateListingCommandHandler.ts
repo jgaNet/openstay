@@ -35,6 +35,7 @@ export class ReinstateListingCommandHandler extends CommandHandler<ReinstateList
       operation,
       this.approvals,
       'ReinstateListing',
+      { id: operation.event.payload.listingId, arguments: { note: operation.event.payload.note } },
       async () => {
         const listing = await this.listings.findById(operation.event.payload.listingId);
         return listing ? digestOfReinstatement({ id: operation.event.payload.listingId, status: listing.status }) : '';

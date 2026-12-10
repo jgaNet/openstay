@@ -1,6 +1,6 @@
 import { Exception, IResult, Result } from '@Architecture/Domain';
 
-import { ApprovalOutcome, IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
+import { ApprovalIntention, ApprovalOutcome, IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
 import {
   ApprovalAlreadyUsed,
   ApprovalExpired,
@@ -22,10 +22,11 @@ export class AccountsApprovals implements IApprovals {
     approvalId: string,
     accountId: string,
     operation: string,
+    intention: ApprovalIntention,
     digest: string,
     at: Date,
   ): Promise<IResult<undefined>> {
-    const used = await this.uses.use(approvalId, accountId, operation, digest, at);
+    const used = await this.uses.use(approvalId, accountId, operation, intention, digest, at);
     return used.isFailure() ? Result.fail(translate(used.error)) : Result.ok();
   }
 

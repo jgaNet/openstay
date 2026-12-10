@@ -58,7 +58,14 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
           transferStatus: payment.transfer?.status ?? null,
         })
       : '';
-    const used = await this.approvals.use(payload.approvalId, accountId, 'PayBooking', digest, this.clock());
+    const used = await this.approvals.use(
+      payload.approvalId,
+      accountId,
+      'PayBooking',
+      { id: payload.bookingId, arguments: {} },
+      digest,
+      this.clock(),
+    );
     if (used.isFailure()) return operation.failed(used.error);
 
     const started = await super.handle(operation);

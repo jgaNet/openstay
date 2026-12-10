@@ -33,6 +33,7 @@ export class RefuseSettingProposalCommandHandler extends CommandHandler<RefuseSe
       operation,
       this.approvals,
       'RefuseSettingProposal',
+      { id: operation.event.payload.proposalId, arguments: { reason: operation.event.payload.reason } },
       async () => {
         const proposal = await this.proposals.findById(operation.event.payload.proposalId);
         return proposal

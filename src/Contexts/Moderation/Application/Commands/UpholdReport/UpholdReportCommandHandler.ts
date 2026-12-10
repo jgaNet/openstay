@@ -35,6 +35,7 @@ export class UpholdReportCommandHandler extends CommandHandler<UpholdReportComma
       operation,
       this.approvals,
       'UpholdReport',
+      { id: operation.event.payload.reportId, arguments: { note: operation.event.payload.note } },
       async () => {
         const { reportId } = operation.event.payload;
         const moderationCase = (await this.cases.findByReport(reportId))?.toSnapshot();

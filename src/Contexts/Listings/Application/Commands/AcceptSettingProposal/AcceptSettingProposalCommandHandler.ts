@@ -34,6 +34,14 @@ export class AcceptSettingProposalCommandHandler extends CommandHandler<AcceptSe
       operation,
       this.approvals,
       'AcceptSettingProposal',
+      {
+        id: operation.event.payload.proposalId,
+        arguments: {
+          name: operation.event.payload.name,
+          family: operation.event.payload.family,
+          labels: operation.event.payload.labels,
+        },
+      },
       async () => {
         const proposal = await this.proposals.findById(operation.event.payload.proposalId);
         return proposal
