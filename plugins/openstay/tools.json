@@ -11471,6 +11471,67 @@
       }
     },
     {
+      "name": "get_card_check",
+      "title": "get card check",
+      "description": "The traveller's card check: started (with the page to verify the card on), verified, or ended when its page expired. A free stay is asked for once it is verified.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "status",
+          "checkUrl",
+          "verifiedAt"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "started",
+              "verified",
+              "ended"
+            ]
+          },
+          "checkUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verifiedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "payment:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Get card check…",
+        "openai/toolInvocation/invoked": "Get card check: done",
+        "openstay/context": "Payments",
+        "openstay/operation": "GetCardCheck",
+        "openstay/risk": "L1",
+        "openstay/approval": "none"
+      }
+    },
+    {
       "name": "get_claim",
       "title": "get claim",
       "description": "One claim: what the traveller asks, the host side's answer, and the decision and refund once an administrator decided.",
@@ -36398,6 +36459,67 @@
         "openai/toolInvocation/invoked": "Upload listing photos: done",
         "openstay/context": "Listings",
         "openstay/operation": "ImportListingPhotos",
+        "openstay/risk": "L2",
+        "openstay/approval": "none"
+      }
+    },
+    {
+      "name": "verify_card",
+      "title": "verify card",
+      "description": "Starts the traveller's card check at the provider: the card is verified on the provider's page, never charged, and a free stay (couch surfing) is asked for only once it is. Answers the check: its status and the page (checkUrl) to give the traveller, who verifies the card there themselves; a card already verified needs no page.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "status",
+          "checkUrl",
+          "verifiedAt"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "started",
+              "verified",
+              "ended"
+            ]
+          },
+          "checkUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verifiedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "payment:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Verify card…",
+        "openai/toolInvocation/invoked": "Verify card: done",
+        "openstay/context": "Payments",
+        "openstay/operation": "VerifyCard",
         "openstay/risk": "L2",
         "openstay/approval": "none"
       }

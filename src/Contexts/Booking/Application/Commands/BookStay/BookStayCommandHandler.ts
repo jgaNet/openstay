@@ -19,6 +19,7 @@ import { ICityNightCaps } from '@Contexts/Booking/Application/Ports/ICityNightCa
 import { ExampleListing, HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 import { ITermsAcceptances } from '@Contexts/Booking/Application/Ports/ITermsAcceptances';
 import { IApprovals } from '@Contexts/Booking/Application/Ports/IApprovals';
+import { ITravellerCards } from '@Contexts/Booking/Application/Ports/ITravellerCards';
 import { settleApproval } from '@SharedKernel/Application/Approvals';
 import { termsOfBooking } from '@Contexts/Booking/Domain/Booking/BookingTerms';
 import { digestOfQuote } from '@Contexts/Booking/Domain/Quote/QuoteDigest';
@@ -58,6 +59,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private readonly clock: Clock,
     private readonly termsAcceptances: ITermsAcceptances,
     private readonly approvals: IApprovals,
+    private readonly cards: ITravellerCards,
   ) {
     super();
   }
@@ -219,6 +221,8 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
       paymentTtlSeconds: this.paymentTtlSeconds,
       termsVersion: terms.data,
       introduction: payload.introduction,
+      // Payments is asked only for a free stay, the one that needs a verified card (the free-hosting storm).
+      cardVerified: listing.free === true && (await this.cards.hasVerifiedCard(by.data.value)),
     });
     if (booking.isFailure()) return booking;
 

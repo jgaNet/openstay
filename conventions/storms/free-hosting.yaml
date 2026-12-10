@@ -35,6 +35,14 @@ hot_spots:
   decision: >-
     Whoever may host or book today (the owner, 10 December 2026): a verified email and the terms in force accepted. The
     reviews after the stay are the references.
+- question: Is a verified email enough to keep out the travellers who waste a host's nights?
+  decision: >-
+    No (the owner, 10 December 2026, changing the decision above for travellers): a free stay is asked for by a traveller
+    whose card the provider verified, never charged, without which it is refused (CardNotVerified). The traveller has it
+    verified once, on the provider's page (VerifyCard, a card check of Payments, which keeps it and takes no money), and it
+    stays verified; a page left to expire ends the attempt, and a new one may be started. The provider's webhook says it
+    (ApplyCardCheckEvent). Booking asks Payments whether the traveller's card is verified, through a port it owns, as it
+    asks for a booking's payment. A host needs no card; a server with no provider refuses the check, and so a free stay.
 - question: What a free stay costs and owes?
   decision: >-
     Nothing (the owner, 10 December 2026): its quote has no line but its nights at nothing, no cleaning fee, no tourist
@@ -71,4 +79,32 @@ contexts:
     - FreeHostingSet
   events:
   - FreeHostingSet
-links: []
+- id: Payments
+  commands:
+  - name: VerifyCard
+    actor: a signed-in account
+    route: POST /travellers/me/card-check
+    aggregate: CardCheck
+    events:
+    - CardCheckStarted
+  - name: ApplyCardCheckEvent
+    actor: anyone
+    route: POST /payments/webhook
+    aggregate: CardCheck
+    events:
+    - CardCheckEnded
+    - CardVerified
+  queries:
+  - name: GetCardCheck
+    actor: a signed-in account
+    route: GET /travellers/me/card-check
+  events:
+  - CardCheckEnded
+  - CardCheckStarted
+  - CardVerified
+links:
+- mechanism: owned-port
+  upstream: Payments
+  downstream: Booking
+  contracts:
+  - TravellerCards

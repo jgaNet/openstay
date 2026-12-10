@@ -321,11 +321,12 @@
     quoteBox.innerHTML = `<h3>${T.quoteTitle}</h3>${ledger(quote, quote.currency)}
       <p class="muted small">${T.quoteValid.replace('{when}', when(quote.validUntil))} ${T.policy[quote.cancellationPolicy] || ''}${rules ? ' · ' + T.rules.times.replace('{in}', rules.checkInFrom).replace('{out}', rules.checkOutBefore) : ''}</p>
       <p class="muted small" id="countdown"></p>
-      ${listing && listing.free ? `<div class="field"><label for="introduction">${T.introduction}</label><textarea id="introduction" maxlength="2000" rows="4" required></textarea><p class="muted small">${T.introductionNote}</p></div>` : ''}
+      ${listing && listing.free ? `<div class="field"><label for="introduction">${T.introduction}</label><textarea id="introduction" maxlength="2000" rows="4" required></textarea><p class="muted small">${T.introductionNote}</p></div><div class="card-check" id="card-check"></div>` : ''}
       <div class="actions"><button class="pill-btn primary" id="book">${listing && listing.bookingMode === 'request' ? T.request : T.book}</button></div>
       <p class="muted small">${listing && listing.free ? T.freeRequestNote : listing && listing.bookingMode === 'request' ? T.requestNote : T.bookNote}</p>`;
     quoteBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
     tick();
+    if (listing && listing.free) cardCheck(auth);
     document.getElementById('book').addEventListener('click', e =>
       busy(e.currentTarget, async () => {
         hide();
@@ -336,6 +337,28 @@
         if (!booked) return;
         show('ok', T.booked);
         location.href = '../bookings/' + S.keep + '#' + booked.result.id;
+      }),
+    );
+  }
+  // A free stay is asked for once the traveller's card is verified at the provider, never charged (the free-hosting storm).
+  async function cardCheck(auth) {
+    const box = document.getElementById('card-check');
+    if (!box) return;
+    const r = await S.call('/travellers/me/card-check', { auth });
+    if (r.status === 200 && r.data.status === 'verified') {
+      box.innerHTML = `<p class="muted small">${T.card.verified}</p>`;
+      return;
+    }
+    box.innerHTML = `<p class="small">${T.card.why}</p>
+      <div class="actions"><button type="button" class="pill-btn" id="verify-card">${T.card.verify}</button></div>`;
+    document.getElementById('verify-card').addEventListener('click', e =>
+      busy(e.currentTarget, async () => {
+        hide();
+        const returnTo = location.pathname + location.search + location.hash;
+        const started = await command('/travellers/me/card-check', { body: { returnTo }, auth });
+        if (!started) return;
+        if (started.result.status === 'verified') return cardCheck(auth);
+        location.href = started.result.checkUrl;
       }),
     );
   }

@@ -28,6 +28,16 @@ export interface ProviderSubscription {
   payUrl: string;
 }
 
+/**
+ * A card check as the provider answers it when it is opened, as it is: the card check aggregate checks it (the free-hosting storm). `id`
+ * is what the provider opened (Stripe's Checkout Session in setup mode), `checkUrl` the page the card is verified on, never charged.
+ */
+export interface ProviderCardCheck {
+  id: string;
+  status: string;
+  checkUrl: string;
+}
+
 /** The refund as the provider answers it, as it is: the payment aggregate checks it, and nothing here decides a rule (ADR 34). */
 export interface ProviderRefund {
   id: string;
@@ -112,6 +122,17 @@ export interface IPaymentProvider {
    * first month is not paid is closed (ADR 139). Ending one already ended is no failure.
    */
   endSubscription(request: { subscription: string; idempotencyKey: string }): Promise<IResult<undefined>>;
+
+  /**
+   * Opens a page where a traveller's card is verified, never charged, under `reference` (`card-check:<account>`): what a free stay needs
+   * (the free-hosting storm). The page sends the traveller back to `returnPath`, a path on OpenStay's site. The same `idempotencyKey`
+   * sent again gives the first page again, never a second one.
+   */
+  createCardCheck(request: {
+    reference: string;
+    idempotencyKey: string;
+    returnPath: string;
+  }): Promise<IResult<ProviderCardCheck>>;
 
   /**
    * Asks for the refund of `amount` (cents) of the provider payment `payment`, under `reference`, which is the booking's id: the whole

@@ -51,7 +51,7 @@ const quote = (checkOut?: string) =>
     ttlSeconds: 1800,
     at: quotedAt,
   });
-const book = (introduction?: unknown) =>
+const book = (introduction?: unknown, cardVerified = true) =>
   Booking.book({
     quote: quote().data as Quote,
     listing: onRequest,
@@ -60,6 +60,7 @@ const book = (introduction?: unknown) =>
     requestTtlSeconds: 86400,
     paymentTtlSeconds: 3600,
     introduction,
+    cardVerified,
   });
 const accepted = (): Booking => {
   const booking = book('Hello, I am Ana, walking the coast.').data as Booking;
@@ -85,6 +86,11 @@ describe('A free stay', () => {
     expect(book('   ').error?.type).toBe('IntroductionMissing');
     expect(book('a'.repeat(2001)).error?.type).toBe('IntroductionTooLong');
     expect((book('  Hello, I am Ana.  ').data as Booking).introduction).toBe('Hello, I am Ana.');
+  });
+
+  it('is asked for by a traveller whose card is verified, never charged: CardNotVerified otherwise', () => {
+    expect(book('Hello, I am Ana.', false).error?.type).toBe('CardNotVerified');
+    expect(book('Hello, I am Ana.', true).isSuccess()).toBe(true);
   });
 
   it('owes nothing once accepted: no payment deadline, never lapsed, and settled as a paid stay is', () => {

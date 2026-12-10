@@ -136,6 +136,12 @@ import {
   DonationSubscriptionLapsedEvent,
 } from '@Contexts/Payments/Domain/DonationSubscription/DonationSubscriptionEvents';
 import { PostgresDonationSubscriptions } from '@Contexts/Payments/Infrastructure/PostgresDonationSubscriptions';
+import { VerifyCardCommandEvent } from '@Contexts/Payments/Application/Commands/VerifyCard/VerifyCardCommandEvent';
+import { VerifyCardCommandHandler } from '@Contexts/Payments/Application/Commands/VerifyCard/VerifyCardCommandHandler';
+import { ApplyCardCheckEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyCardCheckEvent/ApplyCardCheckEventEventCommandEvent';
+import { ApplyCardCheckEventEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyCardCheckEvent/ApplyCardCheckEventEventCommandHandler';
+import { GetCardCheckQueryHandler } from '@Contexts/Payments/Application/Queries/GetCardCheck/GetCardCheckQueryHandler';
+import { PostgresCardCheckQueries, PostgresCardChecks } from '@Contexts/Payments/Infrastructure/PostgresCardChecks';
 import {
   MonthlyDonationAmountChangedIntegrationEvent,
   MonthlyDonationPledgedIntegrationEvent,
@@ -212,6 +218,7 @@ export function paymentsWiring(
   const donations = new PostgresDonationPayments(database);
   const donationLedger = new PostgresDonationLedger(database);
   const donationSubscriptions = new PostgresDonationSubscriptions(database);
+  const cardChecks = new PostgresCardChecks(database);
   // The provider's fees, kept at OpenStay's clock for the transparency figures (feature 82, ADR 83).
   const providerFees = new PostgresProviderFees(database);
   // The bookings declared paid directly, kept at OpenStay's clock for the payment costs (feature 83, ADR 84).
@@ -228,6 +235,14 @@ export function paymentsWiring(
   const module = new Module({
     name: 'Payments',
     commands: [
+      {
+        event: VerifyCardCommandEvent,
+        handlers: [new VerifyCardCommandHandler(cardChecks, provider)],
+      },
+      {
+        event: ApplyCardCheckEventEventCommandEvent,
+        handlers: [new ApplyCardCheckEventEventCommandHandler(cardChecks, clock)],
+      },
       {
         event: OpenPayoutAccountCommandEvent,
         handlers: [new OpenPayoutAccountCommandHandler(accounts, hosts, provider)],
@@ -432,6 +447,7 @@ export function paymentsWiring(
     ],
     queries: [
       new GetPayoutAccountQueryHandler(accountQueries, hosts),
+      new GetCardCheckQueryHandler(new PostgresCardCheckQueries(database)),
       new GetPayoutScheduleQueryHandler(accountQueries, hosts),
       new GetBankDetailsQueryHandler(bankDetailsQueries, hosts, listingVerification),
       new GetBankDetailsProposalQueryHandler(bankDetailsProposalQueries, bankDetailsQueries, hosts, clock),

@@ -1,3 +1,7 @@
+import { createHmac, randomUUID } from 'node:crypto';
+import { createServer, Server } from 'node:http';
+import { AddressInfo } from 'node:net';
+
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
@@ -5,8 +9,11 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  * Free hosting over HTTP (the free-hosting storm): a host drafts a listing with no price and makes it free, with the longest stay it
  * takes; it is on request, priced by nobody, published with no price; a search finds it, and only it when asked for the free ones; a
  * stay costs nothing, is no longer than its host takes one, and is asked for with an introduction the host reads; once accepted it owes
- * nothing; a host who asks for money anyway is reported for it.
+ * nothing; a host who asks for money anyway is reported for it. A free stay is asked for once the traveller's card is verified at the
+ * provider, never charged: here a fake of the provider opens the page, and its signed webhook says the card is verified.
  */
+const PROVIDER_KEY = 'sk_test_free_hosting';
+const WEBHOOK_SECRET = 'whsec_test_free_hosting';
 type Settled = { status: string; result?: { id: string }; error?: string };
 
 function harness(app: FastifyApplication) {
@@ -53,14 +60,63 @@ function harness(app: FastifyApplication) {
     return { status: response.status, body: (await response.json()) as Record<string, unknown> };
   };
 
-  return { request, command, account, read };
+  /** A webhook of the provider, signed as the provider signs it (request 26). */
+  async function webhook(type: string, data: Record<string, unknown>): Promise<number> {
+    const raw = JSON.stringify({ id: `evt_${randomUUID()}`, type, created: Math.floor(Date.now() / 1000), data });
+    const t = Math.floor(Date.now() / 1000);
+    const v1 = createHmac('sha256', WEBHOOK_SECRET).update(`${t}.${raw}`).digest('hex');
+    const response = await fetch(`${api}/payments/webhook`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'provider-signature': `t=${t},v1=${v1}` },
+      body: raw,
+    });
+    return response.status;
+  }
+
+  return { request, command, account, read, webhook };
 }
+
+/** The provider's card checks: a page per idempotency key, and the path each was asked to send the traveller back to. */
+let provider: Server;
+let providerUrl: string;
+const cardChecks: { idempotencyKey?: string; reference: string; returnPath: string }[] = [];
+beforeAll(async () => {
+  provider = createServer((request, response) => {
+    let raw = '';
+    request.on('data', chunk => (raw += chunk));
+    request.on('end', () => {
+      if (request.headers.authorization !== `Bearer ${PROVIDER_KEY}` || request.url !== '/card-checks') {
+        response.writeHead(404, { 'content-type': 'application/json' }).end('{"error":"not here"}');
+        return;
+      }
+      const { reference, returnPath } = JSON.parse(raw) as { reference: string; returnPath: string };
+      cardChecks.push({
+        idempotencyKey: request.headers['idempotency-key'] as string | undefined,
+        reference,
+        returnPath,
+      });
+      const id = `cs_setup_${cardChecks.length}`;
+      response
+        .writeHead(201, { 'content-type': 'application/json' })
+        .end(JSON.stringify({ id, status: 'open', checkUrl: `https://provider.test/setup/${id}` }));
+    });
+  });
+  await new Promise<void>(resolve => provider.listen(0, '127.0.0.1', resolve));
+  providerUrl = `http://127.0.0.1:${(provider.address() as AddressInfo).port}`;
+});
+afterAll(async () => {
+  await new Promise<void>(resolve => provider.close(() => resolve()));
+});
 
 describe('Free hosting', () => {
   let app: FastifyApplication;
   let h: ReturnType<typeof harness>;
   beforeAll(async () => {
-    app = await createApplication();
+    app = await createApplication({
+      paymentProviderUrl: providerUrl,
+      paymentProviderKey: PROVIDER_KEY,
+      paymentWebhookSecret: WEBHOOK_SECRET,
+    });
     await app.start(0);
     h = harness(app);
   });
@@ -146,12 +202,35 @@ describe('Free hosting', () => {
       status: 'ERROR',
       error: 'IntroductionMissing',
     });
-    const booked = await h.command(
-      'POST',
-      '/bookings',
-      { quoteId, introduction: 'Hello! I walk the coast and would love a sofa for three nights.' },
-      traveller,
-    );
+    const asked = { quoteId, introduction: 'Hello! I walk the coast and would love a sofa for three nights.' };
+
+    // Asked for once the traveller's card is verified at the provider, never charged.
+    expect(await h.command('POST', '/bookings', asked, traveller)).toMatchObject({
+      status: 'ERROR',
+      error: 'CardNotVerified',
+    });
+    expect((await h.request('POST', '/travellers/me/card-check', {})).status).toBe(401);
+    expect((await h.read('/travellers/me/card-check', traveller)).status).toBe(404);
+    const check = await h.command('POST', '/travellers/me/card-check', { returnTo: `/listing/?id=${id}` }, traveller);
+    expect(check).toMatchObject({
+      status: 'SUCCESS',
+      result: { status: 'started', checkUrl: 'https://provider.test/setup/cs_setup_1', verifiedAt: null },
+    });
+    expect(cardChecks).toHaveLength(1);
+    expect(cardChecks[0].returnPath).toBe(`/listing/?id=${id}`);
+    expect(cardChecks[0].reference).toMatch(/^card-check:/);
+    // Asked again while under way, it is the same page, and the provider is not asked twice.
+    expect((await h.command('POST', '/travellers/me/card-check', {}, traveller)).result).toMatchObject({
+      checkUrl: 'https://provider.test/setup/cs_setup_1',
+    });
+    expect(cardChecks).toHaveLength(1);
+    expect(await h.webhook('card.verified', { id: 'cs_setup_1', reference: cardChecks[0].reference })).toBe(200);
+    expect((await h.read('/travellers/me/card-check', traveller)).body).toMatchObject({
+      status: 'verified',
+      checkUrl: null,
+    });
+
+    const booked = await h.command('POST', '/bookings', asked, traveller);
     expect(booked.status).toBe('SUCCESS');
     const bookingId = booked.result!.id;
     expect((await h.read(`/bookings/${bookingId}`, host)).body).toMatchObject({

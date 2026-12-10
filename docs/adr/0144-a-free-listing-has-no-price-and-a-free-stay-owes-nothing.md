@@ -24,6 +24,14 @@ listing, so no night is ever given twice. What it left to the code is how "nothi
   longer than its host takes is refused when it is quoted (`FreeStayTooLong`).
 - **A free stay is asked for with an introduction** (`introduction` on `POST /bookings`, trimmed, 1 to 2,000 characters:
   `IntroductionMissing`, `IntroductionTooLong`), kept on the booking and shown to both parties.
+- **A free stay is asked for by a traveller whose card is verified, never charged** (`CardNotVerified`), the owner deciding on
+  10 December 2026 that a verified email does not keep out the accounts made to waste a host's nights. Payments keeps the check: a
+  `CardCheck` per account, started on the provider's page (`VerifyCard`, `POST /travellers/me/card-check`, which takes the path to
+  send the traveller back to), verified when the provider's webhook says so (`ApplyCardCheckEvent`), and verified for good; a page
+  left to expire ends the attempt, and a new one is asked under a key of its own. With Stripe it is a Checkout Session in setup mode:
+  the card is verified, with 3-D Secure where its bank asks, and no amount is taken or held. Booking asks through a port it owns
+  (`TravellerCards`), answered from Payments' read model, as it asks for a booking's payment. A host needs no card, and a server with
+  no provider refuses the check, and so a free stay, as it refuses whatever needs the provider.
 - **A stay that owes nothing is settled.** A booking whose total is 0 has no payment deadline, is never lapsed (`BookingIsPaid`), and
   its arrival instructions, its arrival and the host's contact follow as for a paid stay. The `bookings` table keeps `owes_nothing`
   beside `paid_at`, so the sweeps read it without reading the lines. Payments already opens no payment for a total of 0.

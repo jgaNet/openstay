@@ -41,6 +41,7 @@ import {
   BookingNotLapsable,
   BookingNotRequested,
   BookingPaymentStarted,
+  CardNotVerified,
   IntroductionMissing,
   IntroductionTooLong,
   ListingNoLongerPublished,
@@ -218,6 +219,7 @@ export class Booking extends AggregateRoot {
     paymentTtlSeconds,
     termsVersion = null,
     introduction,
+    cardVerified = false,
   }: {
     quote: Quote;
     listing: BookedListing;
@@ -229,6 +231,8 @@ export class Booking extends AggregateRoot {
     termsVersion?: string | null;
     /** What the traveller wrote to introduce themselves: required for a free stay, kept for any (the free-hosting storm). */
     introduction?: unknown;
+    /** Whether the traveller verified a card at the provider, never charged: a free stay needs one (the free-hosting storm). */
+    cardVerified?: boolean;
   }): IResult<Booking> {
     if (!quote.travellerId.equals(traveller)) return Result.fail(new QuoteNotTheTravellers());
     if (quote.validUntil.getTime() <= at.getTime())
@@ -236,6 +240,9 @@ export class Booking extends AggregateRoot {
     if (listing.status !== 'published') return Result.fail(new ListingNoLongerPublished(listing.status));
     const introduced = introductionOf(introduction, listing.free === true);
     if (introduced.isFailure()) return Result.fail(introduced.error);
+    // A free stay is asked for by a traveller whose card the provider verified, never charged: it keeps out the accounts made to
+    // waste a host's nights (the free-hosting storm).
+    if (listing.free === true && !cardVerified) return Result.fail(new CardNotVerified());
 
     const requested = listing.bookingMode === 'request';
     const expiresAt = requested ? new Date(at.getTime() + requestTtlSeconds * 1000) : null;

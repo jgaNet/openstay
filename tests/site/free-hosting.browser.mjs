@@ -50,9 +50,10 @@ const QUOTE_BOX = '#quote';
 const INTRO = 'Hello! I walk the coast and would love your sofa for two nights.';
 
 /** The fake API's state: the listing, the booking, what was sent, and the refusal the next command meets, if any. */
-function world({ free = false, refuse = null } = {}) {
+function world({ free = false, refuse = null, card = 'verified' } = {}) {
   return {
     refuse,
+    card,
     sent: [],
     listing: {
       id: 'l1',
@@ -140,6 +141,12 @@ function answer(w, method, url, body) {
     return json(200, { ...w.booking, id: 'q1', nights: 2, validUntil: '2099-01-01T00:00:00Z' });
   if (method === 'POST' && path === '/quotes') return command() || json(200, { id: 'q1' });
   if (method === 'POST' && path === '/bookings') return command() || json(200, { id: 'b1' });
+  if (method === 'GET' && path === '/travellers/me/card-check')
+    return w.card ? json(200, { status: w.card, checkUrl: null, verifiedAt: null }) : json(404, { message: 'None' });
+  if (method === 'POST' && path === '/travellers/me/card-check')
+    return (
+      command() || json(200, { status: 'started', checkUrl: 'https://provider.test/setup/cs_1', verifiedAt: null })
+    );
   if (method === 'PUT' && path === '/listings/l1/free-hosting') {
     const no = command();
     if (no) return no;
@@ -263,6 +270,8 @@ for (const { prefix, lang, free, label } of [
       await page.waitForSelector('#introduction');
       assert.equal((await page.textContent('label[for=introduction]')).trim(), label);
       await page.fill('#introduction', INTRO);
+      await page.waitForSelector('#card-check p');
+      assert.match(await page.textContent('#card-check'), lang === 'fr' ? /Carte vérifiée/ : /Card verified/);
       // The listing page's own headings are held elsewhere: here, the quote and the introduction this storm adds.
       assert.deepEqual(await axe(page, QUOTE_BOX), []);
       await shot(page, `free-listing-${lang}`);
@@ -278,6 +287,28 @@ for (const { prefix, lang, free, label } of [
     }
   });
 }
+
+test('a traveller whose card is not verified is sent to the provider’s page, and back to the listing, never charged', async () => {
+  const { page, context, w, errors } = await open('/listing/?checkIn=2027-06-01&checkOut=2027-06-03#l1', {
+    w: world({ free: true, card: null }),
+    wait: 'h1',
+  });
+  try {
+    await page.click('#ask-quote');
+    await page.waitForSelector('#verify-card');
+    assert.match(await page.textContent('#card-check'), /rien n’est débité/);
+    assert.deepEqual(await axe(page, QUOTE_BOX), []);
+    await Promise.all([page.waitForURL(/provider\.test\/setup\/cs_1/), page.click('#verify-card')]);
+    assert.deepEqual(w.sent.at(-1), {
+      method: 'POST',
+      path: '/travellers/me/card-check',
+      body: { returnTo: '/listing/?checkIn=2027-06-01&checkOut=2027-06-03#l1' },
+    });
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
 
 test('the host reads the traveller’s introduction on the request, and a free stay as free', async () => {
   const { page, context, errors } = await open('/request/#b1', { w: world({ free: true }), wait: '#decision' });
