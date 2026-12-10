@@ -58,6 +58,26 @@ const DELEGATED_TOKEN_NOT_ACCEPTED = {
 };
 
 /**
+ * Whether a request reaches a route of the API. Decided on the route the router matched, never on the raw URL alone: the router
+ * decodes the path before matching, so `/%761/…` or `/v%31/…` runs a `/v1/…` route, and a test on the raw URL would let it by.
+ * The decoded path is checked too, so that a path the router would answer under the prefix is held whatever it matched.
+ */
+function servesTheApi(request: FastifyRequest, apiPrefix: string): boolean {
+  const prefix = `/${apiPrefix}`;
+  const under = (path: string | undefined) => path !== undefined && (path === prefix || path.startsWith(`${prefix}/`));
+  if (under(request.routeOptions.url)) return true;
+  const raw = request.url.split('?')[0];
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    // A path that does not decode matches no route of the API either; holding it costs nothing.
+    return true;
+  }
+  return under(raw) || under(decoded);
+}
+
+/**
  * The status a refusal answered at once takes, by the rule's kind (request 1: `401`, `403`, `404`,
  * `409` or `422`, as fits); a rule of a context's own is a `422`.
  */
@@ -147,7 +167,7 @@ export class FastifyApplication extends Application {
       const refused = await authenticate?.(request, command => this.runForAuthentication(request, command));
       const refusal = refused
         ? { status: refused.status, body: { error: refused.error, message: refused.message } }
-        : request.agent && request.url.startsWith(`/${apiPrefix}/`)
+        : request.agent && servesTheApi(request, apiPrefix)
           ? { status: 403, body: DELEGATED_TOKEN_NOT_ACCEPTED }
           : undefined;
       if (refusal) return reply.code(refusal.status).type('application/json').send(JSON.stringify(refusal.body));
