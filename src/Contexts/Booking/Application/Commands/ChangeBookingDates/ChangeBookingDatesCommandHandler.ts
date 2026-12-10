@@ -5,7 +5,7 @@ import { Clock } from '@SharedKernel/Application/Clock';
 
 import { DateChange } from '@Contexts/Booking/Application/DateChange';
 import { IApprovals } from '@Contexts/Booking/Application/Ports/IApprovals';
-import { settleApproval } from '@Contexts/Booking/Application/SettleApproval';
+import { settleApproval } from '@SharedKernel/Application/Approvals';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
 import { digestOfDateChange } from '@Contexts/Booking/Domain/Booking/DateChangeDigest';

@@ -8,7 +8,7 @@ import { PaymentNotPaid } from '@Contexts/Payments/Domain/Payment/PaymentExcepti
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 import { IPayoutRepository } from '@Contexts/Payments/Domain/Payout/Ports/IPayoutRepository';
 import { IApprovals } from '@Contexts/Payments/Application/Ports/IApprovals';
-import { settleApproval } from '@Contexts/Payments/Application/SettleApproval';
+import { settleApproval } from '@SharedKernel/Application/Approvals';
 import { digestOfRefund } from '@Contexts/Payments/Domain/Payment/RefundDigest';
 
 import { RefundBookingCommandEvent } from './RefundBookingCommandEvent';

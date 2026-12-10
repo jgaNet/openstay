@@ -11,7 +11,7 @@ import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBook
 import { NightsNotHeld } from '@Contexts/Booking/Domain/Calendar/CalendarExceptions';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
 import { IApprovals } from '@Contexts/Booking/Application/Ports/IApprovals';
-import { settleApproval } from '@Contexts/Booking/Application/SettleApproval';
+import { settleApproval } from '@SharedKernel/Application/Approvals';
 import { digestOfCancellation, refundableNow } from '@Contexts/Booking/Domain/Booking/CancellationDigest';
 
 import { AcceptBookingRequestCommandEvent } from './AcceptBookingRequestCommandEvent';

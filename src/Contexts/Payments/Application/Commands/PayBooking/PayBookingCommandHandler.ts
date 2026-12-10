@@ -4,7 +4,7 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IApprovals } from '@Contexts/Payments/Application/Ports/IApprovals';
-import { settleApproval } from '@Contexts/Payments/Application/SettleApproval';
+import { settleApproval } from '@SharedKernel/Application/Approvals';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import {
   PaymentAlreadyPaid,

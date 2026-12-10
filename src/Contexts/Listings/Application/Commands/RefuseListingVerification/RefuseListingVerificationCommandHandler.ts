@@ -9,7 +9,7 @@ import { IAdministrators } from '@Contexts/Listings/Application/Ports/IAdministr
 import { IVerificationDocumentFiles } from '@Contexts/Listings/Application/Ports/IVerificationDocumentFiles';
 
 import { IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
-import { runOnApproval } from '@Contexts/Listings/Application/RunOnApproval';
+import { runOnApproval } from '@SharedKernel/Application/Approvals';
 import { digestOfVerificationRequest } from '@Contexts/Listings/Domain/Listing/ModeratedListingDigest';
 
 import { RefuseListingVerificationCommandEvent } from './RefuseListingVerificationCommandEvent';

@@ -8,7 +8,7 @@ import { ReinstatementNote } from '@Contexts/Listings/Domain/Listing/Reinstateme
 import { IAdministrators } from '@Contexts/Listings/Application/Ports/IAdministrators';
 
 import { IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
-import { runOnApproval } from '@Contexts/Listings/Application/RunOnApproval';
+import { runOnApproval } from '@SharedKernel/Application/Approvals';
 import { digestOfReinstatement } from '@Contexts/Listings/Domain/Listing/ModeratedListingDigest';
 
 import { ReinstateListingCommandEvent } from './ReinstateListingCommandEvent';

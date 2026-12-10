@@ -19,7 +19,7 @@ import { ICityNightCaps } from '@Contexts/Booking/Application/Ports/ICityNightCa
 import { ExampleListing, HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 import { ITermsAcceptances } from '@Contexts/Booking/Application/Ports/ITermsAcceptances';
 import { IApprovals } from '@Contexts/Booking/Application/Ports/IApprovals';
-import { settleApproval } from '@Contexts/Booking/Application/SettleApproval';
+import { settleApproval } from '@SharedKernel/Application/Approvals';
 import { termsOfBooking } from '@Contexts/Booking/Domain/Booking/BookingTerms';
 import { digestOfQuote } from '@Contexts/Booking/Domain/Quote/QuoteDigest';
 
