@@ -8,6 +8,7 @@ import { IPassportQueries } from '@Contexts/Accounts/Domain/Passport/Ports/IPass
 import { PassportNotShared } from '@Contexts/Accounts/Domain/Passport/PassportExceptions';
 import { TravellerPassportView } from '@Contexts/Accounts/Domain/Passport/PassportReadModels';
 import { IListingPlaces } from '@Contexts/Accounts/Application/Ports/IListingPlaces';
+import { IStayAppreciations } from '@Contexts/Accounts/Application/Ports/IStayAppreciations';
 import { ITravellerStays } from '@Contexts/Accounts/Application/Ports/ITravellerStays';
 import { PassportReaders, passportPhotoUrl, stampsOf } from '@Contexts/Accounts/Application/Passports';
 
@@ -34,6 +35,7 @@ export class GetTravellerPassportQueryHandler extends QueryHandler<
     private readonly readers: PassportReaders,
     private readonly stays: ITravellerStays,
     private readonly places: IListingPlaces,
+    private readonly appreciations: IStayAppreciations,
     private readonly clock: Clock,
   ) {
     super(queries);
@@ -66,7 +68,12 @@ export class GetTravellerPassportQueryHandler extends QueryHandler<
     if (shown.has('languages')) view.languages = passport.languages;
     if (shown.has('city')) view.city = passport.city;
     if (shown.has('since') || shown.has('stamps')) {
-      const { stamps, since } = await stampsOf(await this.stays.staysOf(accountId), this.places, dayOf(this.clock()));
+      const { stamps, since } = await stampsOf(
+        accountId,
+        await this.stays.staysOf(accountId),
+        { places: this.places, appreciations: this.appreciations },
+        dayOf(this.clock()),
+      );
       if (shown.has('since')) view.since = since;
       if (shown.has('stamps')) view.stamps = stamps;
     }

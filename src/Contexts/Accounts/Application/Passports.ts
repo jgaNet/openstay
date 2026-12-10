@@ -2,6 +2,7 @@ import { IAccountQueries } from '@Contexts/Accounts/Domain/Account/Ports/IAccoun
 import { IOrganisationQueries } from '@Contexts/Accounts/Domain/Organisation/Ports/IOrganisationQueries';
 import { StampView } from '@Contexts/Accounts/Domain/Passport/PassportReadModels';
 import { IListingPlaces } from '@Contexts/Accounts/Application/Ports/IListingPlaces';
+import { IStayAppreciations } from '@Contexts/Accounts/Application/Ports/IStayAppreciations';
 import { IOrganisationListings } from '@Contexts/Accounts/Application/Ports/IOrganisationListings';
 import { ITravellerStays, TravellerStay } from '@Contexts/Accounts/Application/Ports/ITravellerStays';
 
@@ -42,23 +43,27 @@ export class PassportReaders {
 
 /**
  * The stamps of a passport (ADR 144): one per stay booked and completed — confirmed, and whose last night is past on `today` — with
- * the city and the country of its listing and the month it ended, the most recent first; and `since`, the month of the first.
+ * the city and the country of its listing, the month it ended and the appreciation its host gave (ADR 145), the most recent first; and `since`, the month of the first.
  * Derived where they are read, never declared.
  */
 export async function stampsOf(
+  travellerId: string,
   stays: TravellerStay[],
-  places: IListingPlaces,
+  sources: { places: IListingPlaces; appreciations: IStayAppreciations },
   today: string,
 ): Promise<{ stamps: StampView[]; since: string | null }> {
   const completed = stays
     .filter(each => each.status === 'confirmed' && each.checkOut <= today)
     .sort((a, b) => (a.checkOut < b.checkOut ? 1 : a.checkOut > b.checkOut ? -1 : 0));
-  const where = await places.placesOf(completed.map(each => each.listingId));
+  const where = await sources.places.placesOf(completed.map(each => each.listingId));
+  const said =
+    completed.length > 0 ? await sources.appreciations.appreciationsOf(travellerId, today) : new Map<string, string>();
   const stamps = completed.map(each => ({
     bookingId: each.bookingId,
     city: where.get(each.listingId)?.city ?? '',
     country: where.get(each.listingId)?.country ?? null,
     month: each.checkOut.slice(0, 7),
+    appreciation: said.get(each.bookingId) ?? null,
   }));
   return { stamps, since: stamps.length > 0 ? stamps[stamps.length - 1].month : null };
 }

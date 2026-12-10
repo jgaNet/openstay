@@ -1662,8 +1662,8 @@ const passport = (overrides = {}) => ({
   shown: ['presentation', 'languages'],
   visas: { emailVerified: true, twoFactor: false },
   stamps: [
-    { city: 'Annecy', month: '2026-08' },
-    { city: 'Biarritz', month: '2025-04' },
+    { bookingId: 'b2', city: 'Annecy', country: 'FR', month: '2026-08', appreciation: 'fun' },
+    { bookingId: 'b1', city: 'Biarritz', country: 'FR', month: '2025-04', appreciation: null },
   ],
   preferences: { adults: 2, children: 1, pet: true, settings: ['Wi-Fi'], currency: 'EUR' },
   ...overrides,
@@ -1684,6 +1684,8 @@ test('the passport: the card as the host sees it, the stamps, the preferences; a
   assert.doesNotMatch(await card.textContent(), /Lyon/);
   assert.match(await card.textContent(), /Double authentification — à obtenir/);
   assert.deepEqual(await frame.locator('ul.stamps').last().locator('strong').allTextContents(), ['Annecy', 'Biarritz']);
+  // The appreciation its host gave, on a ribbon across the stamp of that stay (ADR 145).
+  assert.deepEqual(await frame.locator('ul.stamps').last().locator('.ribbon').allTextContents(), ['🎉 Fun']);
   assert.match(await frame.locator('dl.prefs').textContent(), /2 adultes, 1 enfant/);
   const city = frame.locator('[data-element="city"]');
   assert.equal(await city.getAttribute('aria-pressed'), 'false');
@@ -1692,6 +1694,7 @@ test('the passport: the card as the host sees it, the stamps, the preferences; a
   assert.equal(await city.getAttribute('aria-pressed'), 'true');
   const calls = (await page.evaluate(() => window.__log)).filter(message => message.method === 'tools/call');
   assert.deepEqual(calls.at(-1).params, { name: 'set_passport_visibility', arguments: { shown: { city: true } } });
+  await view.evaluate(() => Promise.all(document.getAnimations().map(each => each.finished)));
   assert.deepEqual(await axe(view), []);
   await shot(page, 'passport-desktop-light');
   await context.close();
@@ -1715,6 +1718,7 @@ test('the passport on a phone, dark, in English: fits the width, says what is mi
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+  await view.evaluate(() => Promise.all(document.getAnimations().map(each => each.finished)));
   assert.deepEqual(await axe(view), []);
   await shot(page, 'passport-phone-dark');
   await context.close();

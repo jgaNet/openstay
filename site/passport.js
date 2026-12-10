@@ -52,6 +52,39 @@
     }
   };
 
+  // The emoji of each appreciation a host may give (ADR 145); its words are the page's (T.appreciations).
+  const APPRECIATION_SIGNS = {
+    exemplary: '🏅',
+    careful: '🧺',
+    spotless: '✨',
+    quiet: '🤫',
+    'follows-house-rules': '📜',
+    'on-time': '⏰',
+    'great-communicator': '💬',
+    'easy-going': '🌿',
+    'self-sufficient': '🧭',
+    warm: '☀️',
+    fun: '🎉',
+    'bon-vivant': '🍷',
+    curious: '🔎',
+    thoughtful: '💐',
+    'welcome-back': '🔑',
+    'lovely-family': '👨‍👩‍👧',
+  };
+  // A stamp's ink, shape and tilt come from its stay, so the same stay is always inked the same way.
+  const hash = text => [...String(text)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  function stamp(s, order, withCountry) {
+    const h = hash(s.bookingId);
+    const tilt = ((h >> 5) % 17) - 8;
+    const words = s.appreciation && T.appreciations[s.appreciation];
+    const ribbon = words
+      ? `<span class="ribbon"><span aria-hidden="true">${APPRECIATION_SIGNS[s.appreciation] || '★'}</span> ${esc(words)}</span>`
+      : '';
+    const where = withCountry && s.country ? `<span>${esc(country(s.country))}</span>` : '';
+    return `<li class="stamp ink-${h % 5} shape-${(h >> 3) % 3}" style="--stamp-tilt:${tilt}deg;--stamp-order:${order}">
+      <span class="plane" aria-hidden="true">✈</span><strong>${esc(s.city)}</strong>${where}<span class="month">${esc(month(s.month))}</span>${ribbon}</li>`;
+  }
+
   // The photo is read with the bearer token, never from a public address: its bytes become an object URL the card shows.
   async function loadPhoto() {
     if (photoUrl) URL.revokeObjectURL(photoUrl);
@@ -89,9 +122,9 @@
       `<span class="visa${on ? '' : ' missing'}">${on ? '✓' : '·'} ${esc(label)}${on ? '' : ' — ' + esc(T.visaMissing)}</span>`;
     const stamps =
       shown.has('stamps') && p.stamps.length
-        ? `<ul class="stamps" aria-label="${esc(T.stampsTitle)}">${p.stamps
+        ? `<ul class="stamps small" aria-label="${esc(T.stampsTitle)}">${p.stamps
             .slice(0, 6)
-            .map(s => `<li class="stamp"><strong>${esc(s.city)}</strong>${esc(month(s.month))}</li>`)
+            .map((s, i) => stamp(s, i, false))
             .join('')}</ul>`
         : '';
     $('card-body').innerHTML = `
@@ -143,12 +176,7 @@
 
   function carnet() {
     $('carnet').innerHTML = passport.stamps.length
-      ? `<ul class="stamps">${passport.stamps
-          .map(
-            s =>
-              `<li class="stamp"><strong>${esc(s.city)}</strong>${esc(country(s.country))}<br />${esc(month(s.month))}</li>`,
-          )
-          .join('')}</ul>`
+      ? `<ul class="stamps" aria-label="${esc(T.stampsTitle)}">${passport.stamps.map((s, i) => stamp(s, i, true)).join('')}</ul>`
       : `<p class="muted">${esc(T.noStamps)}</p>`;
   }
 

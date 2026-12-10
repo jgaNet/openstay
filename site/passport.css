@@ -107,34 +107,132 @@
 .rating strong {
   color: var(--ink);
 }
+/* The stamps: inked as a border officer would, each in its own ink, shape and tilt (from its stay, so it never moves), with the
+   appreciation its host gave on a ribbon across it (ADR 145). */
 .stamps {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 22px 16px;
   margin: 14px 0 0;
-  padding: 0;
+  padding: 6px 4px;
   list-style: none;
 }
+.stamps.small {
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 12px 8px;
+}
 .stamp {
+  --stamp-ink: light-dark(#0a5c55, #5eead4);
+  --stamp-paper: var(--surface);
+  position: relative;
   aspect-ratio: 1;
-  border-radius: 999px;
-  border: 2.5px dashed var(--teal);
-  color: var(--teal-ink);
+  justify-self: center;
+  width: 100%;
+  max-width: 150px;
+  border: 3px solid var(--stamp-ink);
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 3px var(--stamp-paper),
+    inset 0 0 0 4.5px var(--stamp-ink);
+  color: var(--stamp-ink);
   display: grid;
   place-content: center;
+  gap: 1px;
   text-align: center;
-  padding: 8px;
-  font-size: 0.72rem;
-  line-height: 1.25;
+  padding: 12px 10px;
+  font-size: 0.7rem;
+  line-height: 1.2;
+  transform: rotate(var(--stamp-tilt, -4deg));
+  animation: stamp-in 420ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  animation-delay: calc(var(--stamp-order, 0) * 70ms);
 }
-.stamp:nth-child(odd) {
-  transform: rotate(-5deg);
+.stamp.ink-1 {
+  --stamp-ink: light-dark(#a3341f, #fca5a5);
 }
-.stamp:nth-child(even) {
-  transform: rotate(4deg);
+.stamp.ink-2 {
+  --stamp-ink: light-dark(#3730a3, #a5b4fc);
+}
+.stamp.ink-3 {
+  --stamp-ink: light-dark(#86198f, #f0abfc);
+}
+.stamp.ink-4 {
+  --stamp-ink: light-dark(#8a4b00, #fcd34d);
+}
+.stamp.shape-1 {
+  border-radius: 16px;
+}
+.stamp.shape-2 {
+  border-radius: 50% / 40%;
+  aspect-ratio: 1.22;
+}
+.stamp .plane {
+  font-size: 0.8rem;
+  line-height: 1;
 }
 .stamp strong {
-  font: 800 0.9rem var(--display);
+  font: 800 0.86rem var(--display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.stamp .month {
+  font-weight: 600;
+}
+.stamp .ribbon {
+  position: absolute;
+  left: -8%;
+  right: -8%;
+  bottom: -3%;
+  background: var(--stamp-ink);
+  color: var(--stamp-paper);
+  font: 800 0.6rem/1.15 var(--body);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 3px 4px;
+  border-radius: 3px;
+  transform: rotate(-7deg);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.12);
+}
+.stamps.small .stamp {
+  padding: 6px;
+  font-size: 0.6rem;
+}
+.stamps.small .stamp strong {
+  font-size: 0.68rem;
+}
+.stamps.small .stamp .ribbon {
+  font-size: 0.5rem;
+}
+.stamp:hover {
+  animation: stamp-wiggle 500ms ease-in-out;
+}
+@keyframes stamp-in {
+  from {
+    opacity: 0;
+    transform: rotate(var(--stamp-tilt, -4deg)) scale(1.6);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(var(--stamp-tilt, -4deg)) scale(1);
+  }
+}
+@keyframes stamp-wiggle {
+  0%,
+  100% {
+    transform: rotate(var(--stamp-tilt, -4deg));
+  }
+  30% {
+    transform: rotate(calc(var(--stamp-tilt, -4deg) - 6deg)) scale(1.04);
+  }
+  60% {
+    transform: rotate(calc(var(--stamp-tilt, -4deg) + 4deg));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stamp,
+  .stamp:hover {
+    animation: none;
+  }
 }
 .passport-side {
   flex: 999 1 540px;

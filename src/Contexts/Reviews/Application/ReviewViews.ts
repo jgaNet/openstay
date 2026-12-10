@@ -30,6 +30,7 @@ export function toGuestReviewView(review: GuestReviewReadModel): GuestReviewView
     authorId: review.authorId,
     rating: review.rating,
     comment: review.comment,
+    appreciation: review.appreciation,
     createdAt: review.createdAt,
   };
 }

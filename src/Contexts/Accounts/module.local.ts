@@ -75,6 +75,7 @@ import { ErasePassportOnAccountClosedHandler } from '@Contexts/Accounts/Applicat
 import { PassportReportUpheldIntegrationEventHandler } from '@Contexts/Accounts/Application/Events/PassportReportUpheldIntegrationEventHandler';
 import { PassportReaders } from '@Contexts/Accounts/Application/Passports';
 import { IListingPlaces } from '@Contexts/Accounts/Application/Ports/IListingPlaces';
+import { IStayAppreciations } from '@Contexts/Accounts/Application/Ports/IStayAppreciations';
 import { IListingSettingNames } from '@Contexts/Accounts/Application/Ports/IListingSettingNames';
 import { IPassportPhotoNormaliser } from '@Contexts/Accounts/Application/Ports/IPassportPhotoNormaliser';
 import { ITravellerStays } from '@Contexts/Accounts/Application/Ports/ITravellerStays';
@@ -211,6 +212,7 @@ import { PostgresActingSessionQueries } from '@Contexts/Accounts/Infrastructure/
 export interface PassportSources {
   stays: ITravellerStays;
   places: IListingPlaces;
+  appreciations: IStayAppreciations;
   settingNames: IListingSettingNames;
   normaliser?: IPassportPhotoNormaliser;
 }
@@ -431,13 +433,21 @@ export function accountsWiring(
         clock,
         passportQueries,
       ),
-      new GetMyPassportQueryHandler(passportQueries, accountQueries, passport.stays, passport.places, clock),
+      new GetMyPassportQueryHandler(
+        passportQueries,
+        accountQueries,
+        passport.stays,
+        passport.places,
+        passport.appreciations,
+        clock,
+      ),
       new GetTravellerPassportQueryHandler(
         passportQueries,
         accountQueries,
         passportReaders,
         passport.stays,
         passport.places,
+        passport.appreciations,
         clock,
       ),
       new GetPassportPhotoQueryHandler(passportQueries, passportReaders),

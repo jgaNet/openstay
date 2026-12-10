@@ -70,8 +70,8 @@ function world({ refuse = null } = {}) {
       shown: ['photo', 'presentation', 'stamps'],
       visas: { emailVerified: true, twoFactor: false },
       stamps: [
-        { bookingId: 'b2', city: 'Porto', country: 'PT', month: '2026-11' },
-        { bookingId: 'b1', city: 'Lisbonne', country: 'PT', month: '2026-04' },
+        { bookingId: 'b2', city: 'Porto', country: 'PT', month: '2026-11', appreciation: 'bon-vivant' },
+        { bookingId: 'b1', city: 'Lisbonne', country: 'PT', month: '2026-04', appreciation: null },
       ],
       since: '2026-04',
       preferences: { adults: 2, children: 0, pet: false, settings: ['sea-view'], currency: null },
@@ -208,11 +208,18 @@ for (const { path, lang, h1, since, month } of [
           assert.doesNotMatch(await page.textContent('#card-body'), /Lyon/);
           assert.doesNotMatch(await page.textContent('#card-body'), since);
           assert.equal(await page.locator('#card-body .stamp').count(), 2);
+          // The appreciation its host gave, on a ribbon across the stamp of that stay; none on the other (ADR 145).
+          assert.deepEqual(
+            (await page.locator('#carnet .stamp .ribbon').allTextContents()).map(each => each.trim()),
+            ['🍷 Bon vivant'],
+          );
+          assert.equal(await page.locator('#card-body .stamp .ribbon').count(), 1);
           assert.equal(await page.locator('.switch[aria-pressed=true]').count(), 3);
           assert.match(await page.textContent('#carnet'), month);
           assert.equal(await page.inputValue('#adults'), '2');
           assert.equal(await page.isChecked('#settings input[value=sea-view]'), true);
           await fits(page);
+          await page.evaluate(() => Promise.all(document.getAnimations().map(each => each.finished)));
           assert.deepEqual(await axe(page), []);
           assert.deepEqual(errors, []);
           await shot(page, `passport-${lang}-${deviceName}-${colorScheme}`);

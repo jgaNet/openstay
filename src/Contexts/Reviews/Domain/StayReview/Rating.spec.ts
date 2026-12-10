@@ -38,6 +38,7 @@ function stay(
           bookingId: 'booking',
           authorId: 'host',
           rating: 5,
+          appreciation: null,
           comment: 'A comment of twenty characters or more.',
           createdAt: '2026-05-03T10:00:00.000Z',
           removed: false,

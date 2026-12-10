@@ -61,12 +61,13 @@ const stamps = {
   type: 'array',
   items: {
     type: 'object',
-    required: ['bookingId', 'city', 'country', 'month'],
+    required: ['bookingId', 'city', 'country', 'month', 'appreciation'],
     properties: {
       bookingId: { type: 'string' },
       city: { type: 'string' },
       country: { type: ['string', 'null'] },
       month: { type: 'string' },
+      appreciation: { type: ['string', 'null'] },
     },
   },
 } as const;

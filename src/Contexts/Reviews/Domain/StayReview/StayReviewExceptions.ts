@@ -192,3 +192,15 @@ export class ReviewNotReplyable extends Exception {
     });
   }
 }
+
+/** An appreciation of a guest is one of the closed list a host chooses from (ADR 145). */
+export class UnknownAppreciation extends Exception {
+  constructor(value: unknown) {
+    super({
+      service: 'Reviews',
+      type: 'UnknownAppreciation',
+      message: 'An appreciation is one of the list a host chooses from',
+      context: { value: String(value) },
+    });
+  }
+}

@@ -297,7 +297,9 @@ describe('A traveller passport (ADR 144)', () => {
       stamps: unknown[];
       since: string;
     };
-    expect(mine.stamps).toEqual([{ bookingId, city: 'Porto', country: 'FR', month: day(3).slice(0, 7) }]);
+    expect(mine.stamps).toEqual([
+      { bookingId, city: 'Porto', country: 'FR', month: day(3).slice(0, 7), appreciation: null },
+    ]);
     expect(mine.since).toBe(day(3).slice(0, 7));
 
     // Shown to the host only once the traveller shows them.
@@ -401,5 +403,55 @@ describe('Moderation → Accounts', () => {
     const mine = await (await request('GET', '/accounts/me/passport', undefined, traveller.token)).json();
     expect(mine).toMatchObject({ firstName: 'Camille', shown: ['photo'] });
     expect((await fetch(`${api}${url}`, { headers: { authorization: `Bearer ${traveller.token}` } })).status).toBe(404);
+  });
+});
+
+describe('Reviews → Accounts', () => {
+  it('stamps the stay with the appreciation its host gave, once the reviews of the stay are published', async () => {
+    await start(0);
+    const host = await account('appreciation-host@example.com', ['host']);
+    const traveller = await account('appreciation-traveller@example.com', ['traveller']);
+    const bookingId = await book(traveller.token, await listing(host.token, 'Annecy'), day(1), day(3));
+    await app.stop();
+
+    await start(5);
+    const stamp = async () =>
+      (
+        (await (await request('GET', '/accounts/me/passport', undefined, traveller.token)).json()) as {
+          stamps: { bookingId: string; appreciation: string | null }[];
+        }
+      ).stamps.find(each => each.bookingId === bookingId);
+    const COMMENT = 'A lovely guest who left the house as they found it.';
+
+    const refused = await command(
+      'POST',
+      `/bookings/${bookingId}/guest-review`,
+      { rating: 5, comment: COMMENT, appreciation: 'rude' },
+      host.token,
+    );
+    expect(refused).toMatchObject({ status: 'ERROR', error: 'UnknownAppreciation' });
+
+    const reviewed = await command(
+      'POST',
+      `/bookings/${bookingId}/guest-review`,
+      { rating: 5, comment: COMMENT, appreciation: 'bon-vivant' },
+      host.token,
+    );
+    expect(reviewed.status).toBe('SUCCESS');
+    // Written, not yet published: the traveller has not reviewed and the window is open.
+    expect(await stamp()).toMatchObject({ appreciation: null });
+
+    const stayed = await command(
+      'POST',
+      `/bookings/${bookingId}/review`,
+      { cleanliness: 5, accuracy: 5, communication: 5, comment: 'A calm and bright flat, as described.' },
+      traveller.token,
+    );
+    expect(stayed.status).toBe('SUCCESS');
+    expect(await stamp()).toMatchObject({ bookingId, appreciation: 'bon-vivant' });
+    const guestReviews = (await (
+      await request('GET', `/accounts/${traveller.id}/guest-reviews`, undefined, host.token)
+    ).json()) as { id: string; appreciation: string | null }[];
+    expect(guestReviews).toEqual([expect.objectContaining({ id: reviewed.result!.id, appreciation: 'bon-vivant' })]);
   });
 });

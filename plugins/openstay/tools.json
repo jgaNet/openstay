@@ -8187,7 +8187,8 @@
                 "bookingId",
                 "city",
                 "country",
-                "month"
+                "month",
+                "appreciation"
               ],
               "properties": {
                 "bookingId": {
@@ -8204,6 +8205,12 @@
                 },
                 "month": {
                   "type": "string"
+                },
+                "appreciation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -15153,7 +15160,8 @@
                 "bookingId",
                 "city",
                 "country",
-                "month"
+                "month",
+                "appreciation"
               ],
               "properties": {
                 "bookingId": {
@@ -15170,6 +15178,12 @@
                 },
                 "month": {
                   "type": "string"
+                },
+                "appreciation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -17085,7 +17099,8 @@
                 "bookingId",
                 "city",
                 "country",
-                "month"
+                "month",
+                "appreciation"
               ],
               "properties": {
                 "bookingId": {
@@ -17102,6 +17117,12 @@
                 },
                 "month": {
                   "type": "string"
+                },
+                "appreciation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -22030,7 +22051,7 @@
     {
       "name": "review_guest",
       "title": "review guest",
-      "description": "The host reviews the traveller of a stay that ended: rating 1 to 5 and a comment, once, within the review window. Answers the booking's reviews.",
+      "description": "The host reviews the traveller of a stay that ended: rating 1 to 5 and a comment, once, within the review window. Answers the booking's reviews. The host may add one appreciation, shown on the stamp of that stay in the traveller's passport; ask them, and pass its value from this list only: exemplary, careful, spotless, quiet, follows-house-rules, on-time, great-communicator, easy-going, self-sufficient, warm, fun, bon-vivant, curious, thoughtful, welcome-back, lovely-family. Leave it out when they give none.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -22047,6 +22068,12 @@
           },
           "comment": {
             "type": "string"
+          },
+          "appreciation": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -30119,7 +30146,8 @@
                 "bookingId",
                 "city",
                 "country",
-                "month"
+                "month",
+                "appreciation"
               ],
               "properties": {
                 "bookingId": {
@@ -30136,6 +30164,12 @@
                 },
                 "month": {
                   "type": "string"
+                },
+                "appreciation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -32186,7 +32220,8 @@
                 "bookingId",
                 "city",
                 "country",
-                "month"
+                "month",
+                "appreciation"
               ],
               "properties": {
                 "bookingId": {
@@ -32203,6 +32238,12 @@
                 },
                 "month": {
                   "type": "string"
+                },
+                "appreciation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -33888,7 +33929,8 @@
                 "bookingId",
                 "city",
                 "country",
-                "month"
+                "month",
+                "appreciation"
               ],
               "properties": {
                 "bookingId": {
@@ -33905,6 +33947,12 @@
                 },
                 "month": {
                   "type": "string"
+                },
+                "appreciation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }

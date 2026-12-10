@@ -178,6 +178,7 @@ import { ReceiptsOfTravellers } from '@Contexts/Accounts/Infrastructure/Receipts
 import { StaysOfAccounts } from '@Contexts/Accounts/Infrastructure/StaysOfAccounts';
 import { StaysOfTravellers } from '@Contexts/Accounts/Infrastructure/StaysOfTravellers';
 import { PlacesOfListings } from '@Contexts/Accounts/Infrastructure/PlacesOfListings';
+import { AppreciationsOfStays } from '@Contexts/Accounts/Infrastructure/AppreciationsOfStays';
 import { SettingNamesOfListings } from '@Contexts/Accounts/Infrastructure/SettingNamesOfListings';
 import { PostgresBookingQueries } from '@Contexts/Booking/Infrastructure/PostgresBookingQueries';
 import { PostgresQuoteQueries } from '@Contexts/Booking/Infrastructure/PostgresQuoteQueries';
@@ -527,6 +528,7 @@ export async function createApplication({
     {
       stays: new StaysOfTravellers(new PostgresBookingQueries(database, clock)),
       places: new PlacesOfListings(new PostgresListingQueries(database)),
+      appreciations: new AppreciationsOfStays(new PostgresStayReviewQueries(database)),
       settingNames: new SettingNamesOfListings(new PostgresListingQueries(database)),
     },
     adminEmails,

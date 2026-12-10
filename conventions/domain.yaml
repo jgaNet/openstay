@@ -172,7 +172,7 @@ contexts:
       - term: Visa
         meaning: "a check the account passed (an email verified, two-factor sign-in on), shown on the passport; derived, never declared."
       - term: Stamp
-        meaning: "one stay the traveller completed, with its city, its country and its month, read from Booking; never declared."
+        meaning: "one stay the traveller completed, with its city, its country, its month and the appreciation its host gave, read from Booking and Reviews; never declared."
       - term: Travel preferences
         meaning: "what a traveller usually travels with (guests, a pet, the settings they look for, a currency), private, read to prefill a search or a booking."
   - id: Listings
@@ -322,6 +322,8 @@ contexts:
         meaning: the traveller's review of one booking's stay, with three ratings from 1 to 5 and a comment of 20 to 2,000 characters; written once, never changed.
       - term: Guest review
         meaning: the host's review of the traveller of one booking's stay, with a rating from 1 to 5 and a comment of 20 to 2,000 characters; written once by the listing's host or a manager of its organisation, never changed.
+      - term: Appreciation
+        meaning: "one word a host may add to a guest review, from a closed list, on how the stay went, never on who the guest is; shown on the stamp of that stay once the review is published (ADR 145)."
       - term: Review window
         meaning: the days from the day after a stay's check-out up to 14 days after it; both reviews are written in it, and the window's close publishes what is written.
       - term: Published
@@ -791,6 +793,15 @@ relationships:
       What an account is to the organisation a listing is in (its owner, a manager who writes for the host, a viewer who only
       reads) is Accounts' fact: the adapter that answers Messaging's IListingHosts reads it from Accounts' read model, as
       Pricing's does (ADR 45, ADR 54).
+  - upstream: Reviews
+    downstream: Accounts
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A stamp of a traveller's passport shows the appreciation the host of that stay gave with their review, and only Reviews
+      keeps the reviews and decides when they are published. Accounts asks, in its own words, what hosts said of the traveller's
+      stays through a port it owns (StayAppreciations), answered from Reviews' read model when the passport is read, so Accounts
+      keeps no copy of a review (ADR 145).
   - upstream: Reviews
     downstream: Listings
     patterns: [customer-supplier, anti-corruption-layer]

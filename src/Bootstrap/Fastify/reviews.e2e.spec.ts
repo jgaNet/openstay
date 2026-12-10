@@ -266,7 +266,15 @@ describe('Host → Reviews', () => {
 
     // Any signed-in account reads the traveller's published guest reviews; without a sign-in it is refused.
     expect(await read(`/accounts/${traveller.id}/guest-reviews`, stranger.token)).toEqual([
-      { id: hostReviewId, bookingId, authorId: host.id, rating: 4, comment: COMMENT, createdAt: expect.any(String) },
+      {
+        id: hostReviewId,
+        bookingId,
+        authorId: host.id,
+        rating: 4,
+        comment: COMMENT,
+        appreciation: null,
+        createdAt: expect.any(String),
+      },
     ]);
     expect((await request('GET', `/accounts/${traveller.id}/guest-reviews`)).status).toBe(401);
   });

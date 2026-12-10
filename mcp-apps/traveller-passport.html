@@ -24,11 +24,26 @@
       .visas { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
       .visa { border: 1.5px solid var(--os-accent); color: var(--os-text); border-radius: 8px; padding: 2px 8px; font-size: 0.78rem; font-weight: 600; }
       .visa[data-missing] { border-style: dashed; border-color: var(--os-border); color: var(--os-muted); }
-      .stamps { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 10px 0 0; }
-      .stamp { width: 68px; height: 68px; border-radius: 999px; border: 2px dashed var(--os-accent); display: grid; place-content: center; text-align: center; font-size: 0.66rem; line-height: 1.2; }
-      .stamp:nth-child(odd) { transform: rotate(-5deg); }
-      .stamp:nth-child(even) { transform: rotate(4deg); }
-      .stamp strong { font-size: 0.8rem; }
+      /* The stamps: each in its own ink, shape and tilt (from its stay), the host's appreciation on a ribbon across it (ADR 145). */
+      .stamps { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 20px 14px; list-style: none; padding: 6px 4px; margin: 10px 0 0; }
+      .stamps.small { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 14px 8px; }
+      .stamp { --ink: light-dark(#0a5c55, #5eead4); position: relative; justify-self: center; width: 100%; max-width: 140px; aspect-ratio: 1; border: 3px solid var(--ink); border-radius: 50%; box-shadow: inset 0 0 0 3px var(--os-bg), inset 0 0 0 4.5px var(--ink); color: var(--ink); display: grid; place-content: center; gap: 1px; text-align: center; padding: 10px 8px; font-size: 0.68rem; line-height: 1.2; transform: rotate(var(--tilt, -4deg)); animation: stamp-in 420ms cubic-bezier(0.2, 1.6, 0.4, 1) both; animation-delay: calc(var(--order, 0) * 70ms); }
+      .stamp.ink-1 { --ink: light-dark(#a3341f, #fca5a5); }
+      .stamp.ink-2 { --ink: light-dark(#3730a3, #a5b4fc); }
+      .stamp.ink-3 { --ink: light-dark(#86198f, #f0abfc); }
+      .stamp.ink-4 { --ink: light-dark(#8a4b00, #fcd34d); }
+      .stamp.shape-1 { border-radius: 16px; }
+      .stamp.shape-2 { border-radius: 50% / 40%; aspect-ratio: 1.22; }
+      .stamp strong { font-size: 0.82rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; overflow-wrap: anywhere; }
+      .stamp .month { font-weight: 600; }
+      .stamp .ribbon { position: absolute; left: -8%; right: -8%; bottom: -3%; background: var(--ink); color: var(--os-bg); font-size: 0.58rem; font-weight: 800; line-height: 1.15; letter-spacing: 0.04em; text-transform: uppercase; padding: 3px 4px; border-radius: 3px; transform: rotate(-7deg); }
+      .stamps.small .stamp { padding: 6px; font-size: 0.58rem; }
+      .stamps.small .stamp strong { font-size: 0.66rem; }
+      .stamps.small .stamp .ribbon { font-size: 0.48rem; }
+      .stamp:hover { animation: stamp-wiggle 500ms ease-in-out; }
+      @keyframes stamp-in { from { opacity: 0; transform: rotate(var(--tilt, -4deg)) scale(1.6); } to { opacity: 1; transform: rotate(var(--tilt, -4deg)) scale(1); } }
+      @keyframes stamp-wiggle { 0%, 100% { transform: rotate(var(--tilt, -4deg)); } 30% { transform: rotate(calc(var(--tilt, -4deg) - 6deg)) scale(1.04); } 60% { transform: rotate(calc(var(--tilt, -4deg) + 4deg)); } }
+      @media (prefers-reduced-motion: reduce) { .stamp, .stamp:hover { animation: none; } }
       .side { flex: 999 1 300px; min-width: 0; }
       .side h2 { font-size: 1rem; margin: 0 0 6px; }
       ul.switches { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
@@ -81,6 +96,7 @@
             hiddenNow: element => `${element} : caché à l’hôte.`,
             working: 'Enregistrement…',
             stamps: 'Tampons',
+            appreciations: {"exemplary": "Exemplaire", "careful": "Soigneux", "spotless": "Impeccable", "quiet": "Discret", "follows-house-rules": "Respectueux des règles", "on-time": "Ponctuel", "great-communicator": "Bon communicant", "easy-going": "Arrangeant", "self-sufficient": "Autonome", "warm": "Chaleureux", "fun": "Fun", "bon-vivant": "Bon vivant", "curious": "Curieux", "thoughtful": "Attentionné", "welcome-back": "Bienvenue à nouveau", "lovely-family": "Famille au top"},
             noStamps: 'Pas encore de tampon : le premier arrive à la fin du premier séjour.',
             preferences: 'Préférences de voyage (privées)',
             noPreferences: 'Aucune préférence enregistrée.',
@@ -123,6 +139,7 @@
             hiddenNow: element => `${element}: hidden from the host.`,
             working: 'Saving…',
             stamps: 'Stamps',
+            appreciations: {"exemplary": "Exemplary", "careful": "Careful", "spotless": "Spotless", "quiet": "Quiet", "follows-house-rules": "Follows the house rules", "on-time": "On time", "great-communicator": "Great communicator", "easy-going": "Easy-going", "self-sufficient": "Self-sufficient", "warm": "Warm", "fun": "Fun", "bon-vivant": "Bon vivant", "curious": "Curious", "thoughtful": "Thoughtful", "welcome-back": "Welcome back anytime", "lovely-family": "Lovely family"},
             noStamps: 'No stamp yet: the first comes at the end of the first stay.',
             preferences: 'Travel preferences (private)',
             noPreferences: 'No preference saved.',
@@ -139,6 +156,8 @@
           },
         };
 
+        // The emoji of each appreciation a host may give (ADR 145); its words are in TEXTS.
+        const SIGNS = { exemplary: '🏅', careful: '🧺', spotless: '✨', quiet: '🤫', 'follows-house-rules': '📜', 'on-time': '⏰', 'great-communicator': '💬', 'easy-going': '🌿', 'self-sufficient': '🧭', warm: '☀️', fun: '🎉', 'bon-vivant': '🍷', curious: '🔎', thoughtful: '💐', 'welcome-back': '🔑', 'lovely-family': '👨‍👩‍👧' };
         function render(answer, kit, { refreshed }) {
           const { el, fill, toolbar, status, command, message, t } = kit;
           const lang = document.documentElement.lang || 'fr';
@@ -192,13 +211,27 @@
                 el('div', { class: 'visas' }, visa(p.visas.emailVerified, t.visaEmail), visa(p.visas.twoFactor, t.visaTwoFactor)),
                 shown.has('presentation') && p.presentation ? el('p', { text: p.presentation }) : null,
                 shown.has('languages') && p.languages.length ? el('p', { class: 'muted', text: `${t.speaks} ${p.languages.join(', ')}` }) : null,
-                shown.has('stamps') && p.stamps.length ? stamps(p.stamps.slice(0, 6)) : null,
+                shown.has('stamps') && p.stamps.length ? stamps(p.stamps.slice(0, 6), true) : null,
               ),
             );
           }
 
-          const stamps = list =>
-            el('ul', { class: 'stamps', 'aria-label': t.stamps }, list.map(s => el('li', { class: 'stamp' }, el('strong', { text: s.city }), el('span', { text: month(s.month) }))));
+          // A stamp's ink, shape and tilt come from its stay, so the same stay is always inked the same way.
+          const hash = text => [...String(text)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+          const stamp = (s, order) => {
+            const h = hash(s.bookingId);
+            const words = s.appreciation && t.appreciations[s.appreciation];
+            return el(
+              'li',
+              { class: `stamp ink-${h % 5} shape-${(h >> 3) % 3}`, style: `--tilt:${((h >> 5) % 17) - 8}deg;--order:${order}` },
+              el('span', { 'aria-hidden': 'true', text: '✈' }),
+              el('strong', { text: s.city }),
+              el('span', { class: 'month', text: month(s.month) }),
+              words ? el('span', { class: 'ribbon' }, el('span', { 'aria-hidden': 'true', text: `${SIGNS[s.appreciation] || '★'} ` }), words) : null,
+            );
+          };
+          const stamps = (list, small) =>
+            el('ul', { class: small ? 'stamps small' : 'stamps', 'aria-label': t.stamps }, list.map((s, i) => stamp(s, i)));
 
           function draw() {
             const p = passport;

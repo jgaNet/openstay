@@ -398,6 +398,7 @@ export const moneyOperations: Operation[] = [
         bookingId: String(input.bookingId),
         rating: input.rating as number,
         comment: String(input.comment),
+        appreciation: typeof input.appreciation === 'string' ? input.appreciation : null,
       }),
     async run(input, context, application) {
       return publishThen(this.command!, input, context, () =>

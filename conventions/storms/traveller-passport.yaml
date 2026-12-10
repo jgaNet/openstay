@@ -45,6 +45,13 @@ hotSpots:
     country and the month, read from Booking through the port Accounts owns (TravellerStays), the listing''s place read
     from Listings through another (ListingPlaces), when the passport is read; "traveller since" is the month of the first
     completed stay. Nobody declares a stamp, and nothing is copied.'
+- question: Does a stamp say how the stay went?
+  decision: 'Yes (the maintainer, 10 December 2026, ADR 145): the host may add one appreciation to their review of the guest,
+    from a closed list of sixteen on how the stay went (exemplary, careful, spotless, quiet, follows-house-rules, on-time,
+    great-communicator, easy-going, self-sufficient, warm, fun, bon-vivant, curious, thoughtful, welcome-back,
+    lovely-family); another value is refused (UnknownAppreciation). It is shown on the stamp of that stay once the review
+    is published, read from Reviews through a port Accounts owns (StayAppreciations): a new relationship Reviews →
+    Accounts. The stamps are drawn to be fun: their own ink, shape and tilt, the appreciation on a ribbon.'
 - question: Which travel preferences, and what do they do?
   decision: 'The usual adults and children, travelling with a pet, the settings looked for (names of the shared list of
     listing settings, which Accounts asks Listings through a port it owns, ListingSettingNames; another name is refused,
@@ -160,6 +167,11 @@ links:
   contracts:
   - ListingPlaces
   - ListingSettingNames
+- mechanism: owned-port
+  upstream: Reviews
+  downstream: Accounts
+  contracts:
+  - StayAppreciations
 - mechanism: integration-event
   upstream: Accounts
   downstream: Moderation

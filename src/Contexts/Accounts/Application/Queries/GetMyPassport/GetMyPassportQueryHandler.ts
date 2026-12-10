@@ -7,6 +7,7 @@ import { IAccountQueries } from '@Contexts/Accounts/Domain/Account/Ports/IAccoun
 import { IPassportQueries } from '@Contexts/Accounts/Domain/Passport/Ports/IPassportQueries';
 import { MyPassportView } from '@Contexts/Accounts/Domain/Passport/PassportReadModels';
 import { IListingPlaces } from '@Contexts/Accounts/Application/Ports/IListingPlaces';
+import { IStayAppreciations } from '@Contexts/Accounts/Application/Ports/IStayAppreciations';
 import { ITravellerStays } from '@Contexts/Accounts/Application/Ports/ITravellerStays';
 import { passportPhotoUrl, stampsOf } from '@Contexts/Accounts/Application/Passports';
 
@@ -20,6 +21,7 @@ export class GetMyPassportQueryHandler extends QueryHandler<IPassportQueries, vo
     private readonly accounts: IAccountQueries,
     private readonly stays: ITravellerStays,
     private readonly places: IListingPlaces,
+    private readonly appreciations: IStayAppreciations,
     private readonly clock: Clock,
   ) {
     super(queries);
@@ -33,7 +35,12 @@ export class GetMyPassportQueryHandler extends QueryHandler<IPassportQueries, vo
     const account = await this.accounts.findView(accountId);
     if (!account) return Result.fail(new NotFoundException('Accounts', 'Account not found'));
     const passport = await this.queries.findByAccount(accountId);
-    const { stamps, since } = await stampsOf(await this.stays.staysOf(accountId), this.places, dayOf(this.clock()));
+    const { stamps, since } = await stampsOf(
+      accountId,
+      await this.stays.staysOf(accountId),
+      { places: this.places, appreciations: this.appreciations },
+      dayOf(this.clock()),
+    );
 
     return Result.ok({
       accountId,

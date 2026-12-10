@@ -38,9 +38,12 @@ export class FastifyReviewsController {
     );
   }
 
-  /** The host's review of the guest of the booking: a rating and a comment; accepted at once, its outcome followed by the operation. */
+  /** The host's review of the guest of the booking: a rating, a comment and an appreciation if they give one; accepted at once, its outcome followed by the operation. */
   async guestReview(
-    req: FastifyRequest<{ Params: { id: string }; Body: { rating: number; comment: string } }>,
+    req: FastifyRequest<{
+      Params: { id: string };
+      Body: { rating: number; comment: string; appreciation?: string | null };
+    }>,
     reply: FastifyReply,
   ) {
     return reply.acceptCommand(
@@ -48,6 +51,7 @@ export class FastifyReviewsController {
         bookingId: req.params.id,
         rating: req.body.rating,
         comment: req.body.comment,
+        appreciation: req.body.appreciation ?? null,
       }),
     );
   }
