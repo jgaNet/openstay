@@ -17,6 +17,17 @@ export class ListingIsArchived extends Exception {
   }
 }
 
+/** A listing hosted for free asks no price (the free-hosting storm): none of its prices is set while it is free. */
+export class ListingIsFree extends Exception {
+  constructor() {
+    super({
+      service: 'Pricing',
+      type: 'ListingIsFree',
+      message: 'The listing is hosted for free: no price is set on it while it is',
+    });
+  }
+}
+
 export class NoListingNamed extends Exception {
   constructor() {
     super({

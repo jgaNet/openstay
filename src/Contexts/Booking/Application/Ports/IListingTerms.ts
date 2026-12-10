@@ -27,6 +27,12 @@ export interface ListingTerms {
   capacity: number;
   /** The listing's own nightly price, in cents: what each night costs unless a season prices it (Pricing's, ADR 45). */
   nightlyPrice: number;
+  /** Whether the host hosts for free (the free-hosting storm): no price is asked, the nightly price reads 0, and no stay costs anything. */
+  free: boolean;
+  /** The longest free stay the host takes, in nights, while free; `null` while the listing is paid. */
+  freeMaxNights: number | null;
+  /** Whether the host of a free listing asks the traveller for a card verified at the provider, never charged. */
+  freeCardRequired: boolean;
   cleaningFee: number;
   /** The currency every amount of the listing is in, ISO 4217: a quote is in it, and the booking made from it (ADR 86). */
   currency: string;

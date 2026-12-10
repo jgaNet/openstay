@@ -115,6 +115,7 @@ import { PostgresDemoHosts } from '@Contexts/Booking/Infrastructure/PostgresDemo
 import { AccountMarkedAsDemoIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountMarkedAsDemoIntegrationEventHandler';
 import { AccountUnmarkedAsDemoIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountUnmarkedAsDemoIntegrationEventHandler';
 import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
+import { ITravellerCards } from '@Contexts/Booking/Application/Ports/ITravellerCards';
 import { GetDateChangePreviewQueryHandler } from '@Contexts/Booking/Application/Queries/GetDateChangePreview/GetDateChangePreviewQueryHandler';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
 import { GetBookingHistoryQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingHistory/GetBookingHistoryQueryHandler';
@@ -203,6 +204,7 @@ export function bookingWiring(
   nightCaps: ICityNightCaps,
   termsAcceptances: ITermsAcceptances,
   approvals: IApprovals,
+  cards: ITravellerCards,
   outsideCalendars: IOutsideCalendars = new HttpOutsideCalendars(),
 ): Module {
   if (!Number.isInteger(quoteTtlSeconds) || quoteTtlSeconds < 1) {
@@ -292,6 +294,7 @@ export function bookingWiring(
             clock,
             termsAcceptances,
             approvals,
+            cards,
           ),
         ],
       },

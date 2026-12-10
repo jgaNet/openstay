@@ -6,6 +6,7 @@ import { nightOf } from '@Contexts/Booking/Domain/Night';
 import { StayQuotedEvent } from './QuoteEvents';
 import {
   CheckInInThePast,
+  FreeStayTooLong,
   HostCannotQuoteOwnListing,
   InvalidCardFee,
   ListingNotPublished,
@@ -42,6 +43,10 @@ export interface QuotedListing {
   bookingWindow: BookingWindowTerms;
   /** The weekdays the listing takes a stay to start on and to end on, as it states them today: a quote refuses the rest. */
   arrivalDays: ArrivalDaysTerms;
+  /** Whether the host hosts for free (the free-hosting storm): every line of the stay is 0. Left out, it is let for a price. */
+  free?: boolean;
+  /** The longest free stay the host takes, in nights; null or left out while the listing is let for a price. */
+  freeMaxNights?: number | null;
 }
 
 export interface QuoteSnapshot {
@@ -96,6 +101,8 @@ export function stayQuotable({
   const { nights } = stay;
   if (nights < listing.minNights) return Result.fail(new StayShorterThanListingTakes(nights, listing.minNights));
   if (nights > listing.maxNights) return Result.fail(new StayLongerThanListingTakes(nights, listing.maxNights));
+  if (listing.free && listing.freeMaxNights != null && nights > listing.freeMaxNights)
+    return Result.fail(new FreeStayTooLong(nights, listing.freeMaxNights));
   if (!nightsFree) return Result.fail(new NightNotBookable());
   return Result.ok();
 }
@@ -112,11 +119,20 @@ export function stayLines({
   prices,
   touristTax,
 }: {
-  listing: Pick<QuotedListing, 'cleaningFee' | 'touristTax'>;
+  listing: Pick<QuotedListing, 'cleaningFee' | 'touristTax' | 'free'>;
   stay: QuoteStay;
   prices: QuoteLine[];
   touristTax?: number;
 }): QuoteLine[] {
+  // A free stay costs nothing: its nights, its cleaning, its tourist tax and the platform's share are all 0 (the free-hosting storm).
+  if (listing.free) {
+    return [
+      { label: 'Nights', for: 'host', amount: 0 },
+      { label: 'Cleaning fee', for: 'host', amount: 0 },
+      { label: 'Tourist tax', for: 'external', amount: 0 },
+      { label: 'Platform share', for: 'platform', amount: 0 },
+    ];
+  }
   return [
     ...prices.map(line => ({ ...line })),
     { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },

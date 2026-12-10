@@ -17,6 +17,8 @@ import {
   ListingCannotBeSuspended,
   NoTextInLanguage,
   NotYourListing,
+  FreeListingIsOnRequest,
+  NightlyPriceMissing,
   RegistrationNumberDoesNotMatch,
   RegistrationNumberRequired,
   VerificationDocumentMissing,
@@ -61,6 +63,7 @@ import {
   SettingProposedEvent,
   ProposedSettingSettledEvent,
   BookingModeSetEvent,
+  FreeHostingSetEvent,
   ListingVisibilitySetEvent,
   HouseRulesDeclaredEvent,
   ListingArchivedEvent,
@@ -98,6 +101,7 @@ import {
 } from './ListingEvents';
 import { ListingStatus } from './ListingStatus';
 import { RegistrationNumber } from './RegistrationNumber';
+import { FreeHosting } from './FreeHosting';
 import { CityRegistrationRule } from './CityRegistrationRule';
 import { StayLimits } from './StayLimits';
 import { TouristTax } from './TouristTax';
@@ -112,7 +116,8 @@ export interface ListingSnapshot {
   /** The ISO 3166-1 alpha-2 code of the country the listing is in; `FR` for a listing made before countries. */
   country: string;
   capacity: number;
-  nightlyPrice: number;
+  /** The price of a night in cents; `null` while it has none, as a free listing has none (the free-hosting storm). */
+  nightlyPrice: number | null;
   cleaningFee: number;
   cancellationPolicy: string;
   status: string;
@@ -209,6 +214,10 @@ export interface ListingSnapshot {
   timeZoneBy: TimeZoneSource | null;
   /** What a traveller needs to get in, as its host side wrote it; `null` until then. Private (feature arrival-held-payout). */
   arrivalInstructions: string | null;
+  /** The longest stay of a free listing, in nights; `null` for a paid one, and for every listing made before free hosting. */
+  freeMaxNights?: number | null;
+  /** Whether the host of a free listing asks the traveller for a card verified at the provider, never charged; false otherwise. */
+  freeCardRequired?: boolean;
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -273,6 +282,7 @@ export class Listing extends AggregateRoot {
   #arrivalInstructions: ArrivalInstructions | null = null;
   #proposedSettings: ProposedSetting[] = [];
   #photoUploadLink: { secret: string; expiresAt: Date } | null = null;
+  #freeHosting: FreeHosting | null = null;
 
   private constructor(
     id: Id,
@@ -547,6 +557,11 @@ export class Listing extends AggregateRoot {
     if (typeof snapshot.houseRulesDeclared !== 'boolean')
       throw new Error(`Listing ${snapshot.id} holds no word on its house rules`);
     listing.#houseRulesDeclared = snapshot.houseRulesDeclared;
+    if (snapshot.freeMaxNights !== undefined && snapshot.freeMaxNights !== null) {
+      const freeHosting = FreeHosting.create(snapshot.freeMaxNights, snapshot.freeCardRequired === true);
+      if (freeHosting.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid free stay length`);
+      listing.#freeHosting = freeHosting.data;
+    }
     listing.#proposedSettings = snapshot.proposedSettings.map(each => {
       const wording = SettingWording.from(each.wording);
       if (wording.isFailure() || wording.data.key !== each.key || !(each.family in SETTING_FAMILIES)) {
@@ -834,6 +849,13 @@ export class Listing extends AggregateRoot {
       if (text.isFailure()) return text;
       this.#text = text.data;
     }
+    // A published listing let for a price keeps one: only a free listing, or a draft, has none (the free-hosting storm).
+    if (
+      description.value.nightlyPrice === null &&
+      this.#freeHosting === null &&
+      this.#status === ListingStatus.PUBLISHED
+    )
+      return Result.fail(new NightlyPriceMissing());
     if (more.rooms) this.#rooms = more.rooms.over(this.#rooms);
 
     if (description.value.city !== this.#description.value.city) this.#verifiedAt = null;
@@ -926,10 +948,44 @@ export class Listing extends AggregateRoot {
     const owned = this.ownedBy(by);
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    if (this.#freeHosting && mode.name !== 'request') return Result.fail(new FreeListingIsOnRequest());
 
     this.#bookingMode = mode;
     this.record(BookingModeSetEvent.set({ listingId: this._id.value, mode: mode.name }));
     return Result.ok();
+  }
+
+  /**
+   * The host side makes the listing free, with the longest stay it takes, or paid again (`null`), at any time until it is archived
+   * (the free-hosting storm). A free listing is on request from then on. A listing is made paid only once it has a nightly price; it
+   * stays on request until its host sets another mode. The stays already accepted keep what they were accepted under.
+   */
+  setFreeHosting(by: ListingCaller, freeHosting: FreeHosting | null): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    if (!freeHosting && this.#description.value.nightlyPrice === null) return Result.fail(new NightlyPriceMissing());
+
+    this.#freeHosting = freeHosting;
+    if (freeHosting) {
+      const request = BookingMode.create('request');
+      if (request.isFailure()) return request;
+      this.#bookingMode = request.data;
+    }
+    this.record(
+      FreeHostingSetEvent.set({
+        listingId: this._id.value,
+        free: freeHosting !== null,
+        maxNights: freeHosting?.maxNights ?? null,
+        cardRequired: freeHosting?.cardRequired ?? false,
+      }),
+    );
+    return Result.ok();
+  }
+
+  /** Whether the listing is offered for nothing, and the longest stay it takes then; `null` for a paid listing. */
+  get freeHosting(): FreeHosting | null {
+    return this.#freeHosting;
   }
 
   /** Whether its host shows the listing in the search (the unlisted-listing storm). */
@@ -1134,7 +1190,11 @@ export class Listing extends AggregateRoot {
     if (this.#status !== ListingStatus.DRAFT && this.#status !== ListingStatus.SUSPENDED) {
       return Result.fail(new ListingCannotBePublished(this.#status));
     }
-    if (!cityRule.accepts(this.#registrationNumber?.value.number ?? null)) {
+    if (!this.#freeHosting && this.#description.value.nightlyPrice === null) {
+      return Result.fail(new NightlyPriceMissing());
+    }
+    // Free hosting is not a let: a city's registration number is asked of a let only (the free-hosting storm).
+    if (!this.#freeHosting && !cityRule.accepts(this.#registrationNumber?.value.number ?? null)) {
       return Result.fail(
         this.#registrationNumber ? new RegistrationNumberDoesNotMatch() : new RegistrationNumberRequired(),
       );
@@ -1604,6 +1664,8 @@ export class Listing extends AggregateRoot {
       timeZone: this.#timeZone?.name ?? null,
       timeZoneBy: this.#timeZoneBy,
       arrivalInstructions: this.#arrivalInstructions?.text ?? null,
+      freeMaxNights: this.#freeHosting?.maxNights ?? null,
+      freeCardRequired: this.#freeHosting?.cardRequired ?? false,
       version: this.version,
     };
   }

@@ -286,8 +286,9 @@ export function checklistOf(
   const links = linksOf(site, listing.id);
   const published = listing.status === ListingStatus.PUBLISHED;
   const rooms = Rooms.create(listing).data;
-  const registrationRequired = facts.registration.value.required;
-  const registered = facts.registration.accepts(listing.registrationNumber);
+  // A listing hosted for free needs no registration number: nothing is let (the free-hosting storm).
+  const registrationRequired = !listing.free && facts.registration.value.required;
+  const registered = listing.free || facts.registration.accepts(listing.registrationNumber);
 
   const blockers: ChecklistBlockerView[] = [];
   if (!published) {
@@ -328,6 +329,9 @@ export function checklistOf(
     // Never required: a listing with no setting is published, and found by every search that names none (ADR 122).
     step('settings', listing.settings.length ? 'done' : 'missing', { settings: listing.settings }),
     step('pricing', 'done', {
+      free: listing.free,
+      freeMaxNights: listing.freeMaxNights,
+      freeCardRequired: listing.freeCardRequired,
       nightlyPrice: listing.nightlyPrice,
       cleaningFee: listing.cleaningFee,
       currency: listing.currency,

@@ -155,6 +155,18 @@ export class InvalidPets extends Exception {
   }
 }
 
+/** The free filter is `true` or `false`: any other value is refused (the free-hosting storm). */
+export class InvalidFreeFilter extends Exception {
+  constructor(free: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidFreeFilter',
+      message: 'The free filter is true or false',
+      context: { free },
+    });
+  }
+}
+
 /** A search is sorted by `default` (or not sorted) or by `rating`: any other order is refused. */
 /** A search keeps the example listings out, or asks for them only (`example=only`): any other value is refused. */
 export class UnknownExampleFilter extends Exception {

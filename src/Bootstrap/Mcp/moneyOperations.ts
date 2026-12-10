@@ -18,6 +18,9 @@ import { ContestTransferCommandEvent } from '@Contexts/Payments/Application/Comm
 import { ApplyBankDetailsProposalCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyBankDetailsProposal/ApplyBankDetailsProposalCommandEvent';
 import { ProposeBankDetailsCommandEvent } from '@Contexts/Payments/Application/Commands/ProposeBankDetails/ProposeBankDetailsCommandEvent';
 import { DeclarePaidDirectlyCommandEvent } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandEvent';
+import { VerifyCardCommandEvent } from '@Contexts/Payments/Application/Commands/VerifyCard/VerifyCardCommandEvent';
+import { GetCardCheckQueryHandler } from '@Contexts/Payments/Application/Queries/GetCardCheck/GetCardCheckQueryHandler';
+import { GetCardCheckResSchema } from '@Contexts/Payments/Presentation/API/REST/Routes/card-check.routes.schema';
 import { OpenPayoutAccountCommandEvent } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandEvent';
 import { SetPayoutScheduleCommandEvent } from '@Contexts/Payments/Application/Commands/SetPayoutSchedule/SetPayoutScheduleCommandEvent';
 import { GetBankDetailsProposalQueryHandler } from '@Contexts/Payments/Application/Queries/GetBankDetailsProposal/GetBankDetailsProposalQueryHandler';
@@ -205,6 +208,30 @@ export const moneyOperations: Operation[] = [
       );
     },
   },
+  // A traveller's card, verified at the provider and never charged: a free stay needs one (the free-hosting storm).
+  {
+    name: 'VerifyCard',
+    kind: 'command',
+    context: 'Payments',
+    anonymous: false,
+    idempotent: false,
+    input: NOTHING,
+    output: answer(GetCardCheckResSchema as unknown as Answers),
+    command: () => VerifyCardCommandEvent.set({}),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        application.getModule('Payments').getQuery(GetCardCheckQueryHandler).handle(undefined, context),
+      );
+    },
+  },
+  query(
+    'GetCardCheck',
+    'Payments',
+    NOTHING,
+    GetCardCheckResSchema as unknown as Answers,
+    (_input, context, application) =>
+      application.getModule('Payments').getQuery(GetCardCheckQueryHandler).handle(undefined, context),
+  ),
   // How the host is paid.
   {
     name: 'OpenPayoutAccount',

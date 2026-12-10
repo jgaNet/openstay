@@ -15,10 +15,11 @@ const fee = (fromGuests: number, perGuestPerNight: number): ExtraGuestFee =>
   ExtraGuestFee.create({ fromGuests, perGuestPerNight }).data as ExtraGuestFee;
 
 const host = new Id('host-1');
-const access = (by: Id, { managesOrganisation = false, archived = false } = {}) => ({
+const access = (by: Id, { managesOrganisation = false, archived = false, free = false } = {}) => ({
   hostId: host,
   by: { id: by, managesOrganisation },
   archived,
+  free,
 });
 
 describe('ListingPrices', () => {
@@ -56,6 +57,24 @@ describe('ListingPrices', () => {
       prices.clearSeasonalPrices(access(host, { archived: true }), range('2027-08-01', '2027-08-03')).isFailure(),
     ).toBe(true);
     expect(prices.setExtraGuestFee(access(host, { archived: true }), fee(2, 1000)).isFailure()).toBe(true);
+  });
+
+  it('refuses every price while its listing is hosted for free, and clears a season all the same (the free-hosting storm)', () => {
+    const prices = ListingPrices.create({ listingId: 'listing-1' });
+    const free = access(host, { free: true });
+
+    expect(prices.setSeasonalPrice(free, season('2027-08-01', '2027-08-03', 20000)).error!.type).toBe('ListingIsFree');
+    const nightly = NightlyPrices.create([{ date: '2027-03-12', nightlyPrice: 9000 }], new Date('2027-03-10T00:00:00Z'))
+      .data as NightlyPrices;
+    expect(prices.setNightlyPrices(free, nightly).error!.type).toBe('ListingIsFree');
+    expect(prices.setExtraGuestFee(free, fee(2, 1000)).error!.type).toBe('ListingIsFree');
+    expect(
+      prices.setLastMinuteDiscount(
+        free,
+        LastMinuteDiscount.create({ withinDays: 5, percent: 20 }).data as LastMinuteDiscount,
+      ).error!.type,
+    ).toBe('ListingIsFree');
+    expect(prices.clearSeasonalPrices(free, range('2027-08-01', '2027-08-03')).isSuccess()).toBe(true);
   });
 
   it('holds the extra guest fee once set, and none until then', () => {

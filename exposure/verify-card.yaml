@@ -1,0 +1,14 @@
+operation: VerifyCard
+context: Payments
+mcp:
+  name: verify_card
+  description: >-
+    Starts the traveller's card check at the provider: the card is verified on the provider's page, never charged, and a free stay (couch surfing) at a listing whose host asks for a verified card (freeCardRequired) is asked for only once it is. Answers the check: its status and the page (checkUrl) to give the traveller, who verifies the card there themselves; a card already verified needs no page.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:write]
+execution:
+  idempotent: false

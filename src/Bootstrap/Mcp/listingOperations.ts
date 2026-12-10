@@ -17,6 +17,7 @@ import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Comman
 import { MoveListingToOrganisationCommandEvent } from '@Contexts/Listings/Application/Commands/MoveListingToOrganisation/MoveListingToOrganisationCommandEvent';
 import { SetArrivalDaysCommandEvent } from '@Contexts/Listings/Application/Commands/SetArrivalDays/SetArrivalDaysCommandEvent';
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
+import { SetFreeHostingCommandEvent } from '@Contexts/Listings/Application/Commands/SetFreeHosting/SetFreeHostingCommandEvent';
 import { SetListingVisibilityCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingVisibility/SetListingVisibilityCommandEvent';
 import { SetBookingWindowCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandEvent';
 import { SetListingTimeZoneCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingTimeZone/SetListingTimeZoneCommandEvent';
@@ -57,6 +58,7 @@ import {
   ReorderListingPhotosBodySchema,
   SetArrivalDaysBodySchema,
   SetBookingModeBodySchema,
+  SetFreeHostingBodySchema,
   SetListingVisibilityBodySchema,
   SetBookingWindowBodySchema,
   SetListingCountryBodySchema,
@@ -387,6 +389,12 @@ export const listingOperations: Operation[] = [
     'Listings',
     SetBookingModeBodySchema as unknown as JsonSchema,
     bodyWith(SetBookingModeCommandEvent),
+  ),
+  onListing(
+    'SetFreeHosting',
+    'Listings',
+    SetFreeHostingBodySchema as unknown as JsonSchema,
+    bodyWith(SetFreeHostingCommandEvent),
   ),
   onListing(
     'SetListingVisibility',

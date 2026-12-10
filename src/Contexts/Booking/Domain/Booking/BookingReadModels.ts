@@ -49,6 +49,8 @@ export interface BookingView {
   houseRules: HouseRules;
   /** The version of the terms the traveller accepted when booking, or null (request 98). */
   termsVersion?: string | null;
+  /** What the traveller wrote to introduce themselves to the host, or null when they sent nothing (the free-hosting storm). */
+  introduction?: string | null;
   status: BookingStatus;
   /** Only a request waiting for its host has one: the moment it expires if nobody decides. */
   expiresAt?: string;

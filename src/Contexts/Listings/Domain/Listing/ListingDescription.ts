@@ -21,7 +21,8 @@ export interface ListingDetails {
   title: string;
   city: string;
   capacity: number;
-  nightlyPrice: number;
+  /** The price of a night in cents; `null` while the listing has none, as a free listing has none (the free-hosting storm). */
+  nightlyPrice: number | null;
   cleaningFee: number;
   cancellationPolicy: CancellationPolicy;
 }
@@ -38,7 +39,9 @@ export class ListingDescription extends ValueObject<ListingDetails> {
   static readonly NIGHTLY_PRICE_MIN = 100;
   static readonly CLEANING_FEE_MIN = 0;
 
-  static create(raw: { [K in keyof ListingDetails]: unknown }): IResult<ListingDescription> {
+  static create(
+    raw: { [K in Exclude<keyof ListingDetails, 'nightlyPrice'>]: unknown } & { nightlyPrice?: unknown },
+  ): IResult<ListingDescription> {
     const title = typeof raw.title === 'string' ? raw.title.trim() : '';
     if (!title || [...title].length > ListingDescription.TITLE_MAX_LENGTH)
       return Result.fail(new InvalidTitle(raw.title));
@@ -54,7 +57,9 @@ export class ListingDescription extends ValueObject<ListingDetails> {
     ) {
       return Result.fail(new InvalidCapacity(raw.capacity));
     }
-    if (!Number.isInteger(raw.nightlyPrice) || (raw.nightlyPrice as number) < NIGHTLY_PRICE_MIN) {
+    // No price is no price yet: a paid listing needs one only to be published (the free-hosting storm).
+    const nightlyPrice = raw.nightlyPrice === undefined || raw.nightlyPrice === null ? null : raw.nightlyPrice;
+    if (nightlyPrice !== null && (!Number.isInteger(nightlyPrice) || (nightlyPrice as number) < NIGHTLY_PRICE_MIN)) {
       return Result.fail(new InvalidNightlyPrice(raw.nightlyPrice));
     }
     if (!Number.isInteger(raw.cleaningFee) || (raw.cleaningFee as number) < CLEANING_FEE_MIN) {
@@ -68,7 +73,7 @@ export class ListingDescription extends ValueObject<ListingDetails> {
         title,
         city,
         capacity: raw.capacity as number,
-        nightlyPrice: raw.nightlyPrice as number,
+        nightlyPrice: nightlyPrice as number | null,
         cleaningFee: raw.cleaningFee as number,
         cancellationPolicy: policy,
       }),

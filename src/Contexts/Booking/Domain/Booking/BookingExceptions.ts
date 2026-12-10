@@ -297,3 +297,37 @@ export class BookingNoLongerCancellable extends Exception {
     });
   }
 }
+
+/** A free stay is asked for with a message that introduces the traveller to the host (the free-hosting storm). */
+export class IntroductionMissing extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'IntroductionMissing',
+      message: 'A free stay is asked for with a message that introduces you to the host',
+    });
+  }
+}
+
+/** An introduction is at most 2000 characters (the free-hosting storm). */
+export class IntroductionTooLong extends Exception {
+  constructor(length: number) {
+    super({
+      service: 'Booking',
+      type: 'IntroductionTooLong',
+      message: 'An introduction is at most 2000 characters',
+      context: { length, max: 2000 },
+    });
+  }
+}
+
+/** A free stay whose host asks for it is asked for by a traveller whose card the provider verified, never charged (the free-hosting storm). */
+export class CardNotVerified extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'CardNotVerified',
+      message: 'The host asks for your card to be verified before a free stay; it is never charged',
+    });
+  }
+}

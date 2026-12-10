@@ -9,6 +9,7 @@ import { NotATraveller } from '@Contexts/Booking/Domain/Quote/QuoteExceptions';
 import { IQuoteRepository } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteRepository';
 import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
 import { QuoteStay } from '@Contexts/Booking/Domain/Quote/QuoteStay';
+import { stayPricesOf } from '@Contexts/Booking/Application/StayPricesOf';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
@@ -57,10 +58,11 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     // The nights the caller's own hold keeps are free for them, and for them only.
     const nightsFree = calendar ? calendar.givesEveryNight(stay.data.nightList, at, { for: by.data }) : true;
 
-    const priced = await this.stayPrices.linesOf(
-      listing.id,
-      listing.nightlyPrice,
+    const priced = await stayPricesOf(
+      this.stayPrices,
+      listing,
       {
+        nights: stay.data.nightList,
         checkIn: stay.data.checkIn,
         checkOut: stay.data.checkOut,
         guests: stay.data.guests,

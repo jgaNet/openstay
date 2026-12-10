@@ -44,8 +44,12 @@ export function previewOf(
     '',
     listing.description.trim() || P.noDescription,
     '',
-    `- ${fill(P.price, { nightly: money(listing.nightlyPrice), cleaning: money(listing.cleaningFee) })}`,
-    `- ${taxLine(listing, cityTax, P, money)}`,
+    ...(listing.free || listing.nightlyPrice === null
+      ? [`- ${fill(P.free, { max: String(listing.freeMaxNights ?? '') })}`]
+      : [
+          `- ${fill(P.price, { nightly: money(listing.nightlyPrice), cleaning: money(listing.cleaningFee) })}`,
+          `- ${taxLine(listing, cityTax, P, money)}`,
+        ]),
     `- ${fill(P.terms, {
       policy: texts.policies[listing.cancellationPolicy] ?? listing.cancellationPolicy,
       mode: P.modes[listing.bookingMode] ?? listing.bookingMode,

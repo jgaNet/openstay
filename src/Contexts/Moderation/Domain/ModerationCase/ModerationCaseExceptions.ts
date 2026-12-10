@@ -1,12 +1,12 @@
 import { Exception } from '@Architecture/Domain';
 
-/** A reason is one of inaccurate, scam, offensive, unsafe or other. */
+/** A reason is one of inaccurate, scam, offensive, unsafe, asked-for-money (a free host who asked for money, the free-hosting storm) or other. */
 export class InvalidListingReportReason extends Exception {
   constructor(reason: string | null) {
     super({
       service: 'Moderation',
       type: 'InvalidListingReportReason',
-      message: 'A reason is one of inaccurate, scam, offensive, unsafe, other',
+      message: 'A reason is one of inaccurate, scam, offensive, unsafe, asked-for-money, other',
       context: { reason },
     });
   }

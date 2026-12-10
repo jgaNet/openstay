@@ -12,7 +12,7 @@ import {
   SeasonalPriceSetEvent,
   SeasonalPricesClearedEvent,
 } from './ListingPricesEvents';
-import { ListingIsArchived, NotYourListing } from './PricingExceptions';
+import { ListingIsArchived, ListingIsFree, NotYourListing } from './PricingExceptions';
 import { NightlyPrices } from './NightlyPrices';
 import { NightRange } from './NightRange';
 import { PricedNight, Season, SeasonalPrices } from './SeasonalPrices';
@@ -25,6 +25,8 @@ export interface ListingAccess {
   hostId: Id;
   by: ListingCaller;
   archived: boolean;
+  /** Whether the host hosts the listing for free (the free-hosting storm): no price is set on it while it is. */
+  free: boolean;
 }
 
 export interface ListingPricesSnapshot {
@@ -130,6 +132,7 @@ export class ListingPrices extends AggregateRoot {
     const owned = this.ownedBy(access);
     if (owned.isFailure()) return owned;
     if (access.archived) return Result.fail(new ListingIsArchived());
+    if (access.free) return Result.fail(new ListingIsFree());
 
     this.#seasonalPrices = this.#seasonalPrices.set(season);
     this.record(SeasonalPriceSetEvent.set({ listingId: this.#listingId }));
@@ -144,6 +147,7 @@ export class ListingPrices extends AggregateRoot {
     const owned = this.ownedBy(access);
     if (owned.isFailure()) return owned;
     if (access.archived) return Result.fail(new ListingIsArchived());
+    if (access.free) return Result.fail(new ListingIsFree());
 
     this.#seasonalPrices = this.#seasonalPrices.setNights(prices.nights);
     this.record(NightlyPricesSetEvent.set({ listingId: this.#listingId }));
@@ -169,6 +173,7 @@ export class ListingPrices extends AggregateRoot {
     const owned = this.ownedBy(access);
     if (owned.isFailure()) return owned;
     if (access.archived) return Result.fail(new ListingIsArchived());
+    if (access.free) return Result.fail(new ListingIsFree());
 
     this.#discounts = discounts;
     this.record(DiscountsSetEvent.set({ listingId: this.#listingId }));
@@ -183,6 +188,7 @@ export class ListingPrices extends AggregateRoot {
     const owned = this.ownedBy(access);
     if (owned.isFailure()) return owned;
     if (access.archived) return Result.fail(new ListingIsArchived());
+    if (access.free) return Result.fail(new ListingIsFree());
 
     this.#extraGuests = fee;
     this.record(ExtraGuestFeeSetEvent.set({ listingId: this.#listingId }));
@@ -197,6 +203,7 @@ export class ListingPrices extends AggregateRoot {
     const owned = this.ownedBy(access);
     if (owned.isFailure()) return owned;
     if (access.archived) return Result.fail(new ListingIsArchived());
+    if (access.free) return Result.fail(new ListingIsFree());
 
     this.#lastMinute = discount;
     this.record(LastMinuteDiscountSetEvent.set({ listingId: this.#listingId }));

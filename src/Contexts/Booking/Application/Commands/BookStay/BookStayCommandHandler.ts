@@ -19,6 +19,7 @@ import { ICityNightCaps } from '@Contexts/Booking/Application/Ports/ICityNightCa
 import { ExampleListing, HostSuspended } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
 import { ITermsAcceptances } from '@Contexts/Booking/Application/Ports/ITermsAcceptances';
 import { IApprovals } from '@Contexts/Booking/Application/Ports/IApprovals';
+import { ITravellerCards } from '@Contexts/Booking/Application/Ports/ITravellerCards';
 import { settleApproval } from '@SharedKernel/Application/Approvals';
 import { termsOfBooking } from '@Contexts/Booking/Domain/Booking/BookingTerms';
 import { digestOfQuote } from '@Contexts/Booking/Domain/Quote/QuoteDigest';
@@ -58,6 +59,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     private readonly clock: Clock,
     private readonly termsAcceptances: ITermsAcceptances,
     private readonly approvals: IApprovals,
+    private readonly cards: ITravellerCards,
   ) {
     super();
   }
@@ -218,6 +220,10 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
       requestTtlSeconds: this.requestTtlSeconds,
       paymentTtlSeconds: this.paymentTtlSeconds,
       termsVersion: terms.data,
+      introduction: payload.introduction,
+      // Payments is asked only for a free stay whose host asks for a verified card (the free-hosting storm).
+      cardVerified:
+        listing.free === true && listing.freeCardRequired && (await this.cards.hasVerifiedCard(by.data.value)),
     });
     if (booking.isFailure()) return booking;
 
@@ -236,12 +242,14 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
 
     // A request holds its nights until it expires; a confirmed booking takes them for good.
     // A confirmed stay may not pass the city's cap for a year (feature 93); a request is not refused by it.
-    const nightCap = await this.nightCaps.findNightCap(listing.city);
+    // A free stay lets nothing: its nights count towards no city's cap (the free-hosting storm).
+    const nightCap = listing.free ? null : await this.nightCaps.findNightCap(listing.city);
     const taken = calendar.take(booking.data._id, quote.stay.nightList, {
       heldUntil: booking.data.expiresAt,
       at,
       for: by.data,
       nightCap,
+      uncapped: listing.free,
     });
     if (taken.isFailure()) return taken;
 

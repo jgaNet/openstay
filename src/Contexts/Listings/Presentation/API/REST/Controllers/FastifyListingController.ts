@@ -18,6 +18,7 @@ import { DraftListingCommandEvent } from '@Contexts/Listings/Application/Command
 import { FavouriteListingCommandEvent } from '@Contexts/Listings/Application/Commands/FavouriteListing/FavouriteListingCommandEvent';
 import { UnfavouriteListingCommandEvent } from '@Contexts/Listings/Application/Commands/UnfavouriteListing/UnfavouriteListingCommandEvent';
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
+import { SetFreeHostingCommandEvent } from '@Contexts/Listings/Application/Commands/SetFreeHosting/SetFreeHostingCommandEvent';
 import { SetListingVisibilityCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingVisibility/SetListingVisibilityCommandEvent';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
@@ -63,7 +64,7 @@ type ListingBody = {
   title: string;
   city: string;
   capacity: number;
-  nightlyPrice: number;
+  nightlyPrice?: number | null;
   cleaningFee: number;
   cancellationPolicy: string;
   country?: string;
@@ -284,6 +285,23 @@ export class FastifyListingController {
   /** Accepted at once: the mode is checked by the domain when the operation runs; a mode it does not hold is its error. */
   async setBookingMode(req: FastifyRequest<{ Params: { id: string }; Body: { mode: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(SetBookingModeCommandEvent.set({ listingId: req.params.id, mode: req.body.mode }));
+  }
+
+  async setFreeHosting(
+    req: FastifyRequest<{
+      Params: { id: string };
+      Body: { free: boolean; maxNights?: number | null; cardRequired?: boolean };
+    }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      SetFreeHostingCommandEvent.set({
+        listingId: req.params.id,
+        free: req.body.free,
+        maxNights: req.body.maxNights,
+        cardRequired: req.body.cardRequired,
+      }),
+    );
   }
 
   /** Accepted at once: the visibility is checked by the domain when the operation runs; a value it does not hold is its error. */

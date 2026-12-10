@@ -44,7 +44,7 @@
       const active = l.status === 'published' || l.status === 'archived';
       card.className = 'auth-card listing-card' + (active ? '' : ' inactive');
       card.id = 'l-' + l.id;
-      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span class="summary-pills">${pills(l)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="settings-tool"></div><div class="arrival-tool"></div><div class="visibility-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
+      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span class="summary-pills">${pills(l)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="settings-tool"></div><div class="arrival-tool"></div><div class="free-tool"></div><div class="visibility-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
       unfold(card, !active);
       card.querySelector('.listing-summary').addEventListener('click', () => {
         const open = !card.classList.contains('open');
@@ -65,6 +65,7 @@
       else place(l, card.querySelector('.place-tool'));
       settings(l, card.querySelector('.settings-tool'));
       arrival(l, card.querySelector('.arrival-tool'));
+      freeHosting(l, card.querySelector('.free-tool'));
       visibility(l, card, card.querySelector('.visibility-tool'));
       verification(l, card.querySelector('.verification'));
     }
@@ -290,6 +291,50 @@
     pill(l.status) + (l.visibility === 'unlisted' && l.status !== 'archived' ? ' ' + pill('unlisted') : '');
 
   // ---- whether the search shows it: listed, or unlisted and still bookable by anyone with its link; no approval --------------
+  // ---- free hosting: no price, each stay a request with an introduction, at most 1 to 14 nights (the free-hosting storm) ----
+  function freeHosting(l, box) {
+    if (l.status === 'archived') return;
+    const F = T.freeHosting;
+    const render = () => {
+      const free = l.free === true;
+      box.innerHTML = `<details><summary>${F.title} <span class="muted small">${free ? F.on : F.off}</span></summary>
+        <p class="muted small">${free ? esc(F.explainOn.replace('{n}', l.freeMaxNights)) : F.explainOff}</p>
+        <form class="inline"><div class="field"><label for="free-${esc(l.id)}">${F.maxNights}</label><input id="free-${esc(l.id)}" name="maxNights" type="number" min="1" max="14" step="1" value="${free ? l.freeMaxNights : 3}" /></div>
+        <div class="field"><label><input type="checkbox" name="cardRequired" ${free && l.freeCardRequired ? 'checked' : ''} /> ${F.cardRequired}</label><p class="muted small">${F.cardNote}</p></div>
+        <button class="pill-btn primary" type="submit">${free ? F.save : F.make}</button>${free ? `<button class="pill-btn" type="button" data-paid>${F.paid}</button>` : ''}</form></details>`;
+      box.querySelector('details').open = box.dataset.open === '1';
+      const send = (button, body) =>
+        busy(button, async () => {
+          hide();
+          const made = await command('/listings/' + encodeURIComponent(l.id) + '/free-hosting', {
+            method: 'PUT',
+            body,
+            auth,
+          });
+          if (!made) return;
+          l.free = body.free;
+          l.freeMaxNights = body.free ? body.maxNights : null;
+          l.freeCardRequired = body.free ? body.cardRequired : false;
+          if (body.free) l.bookingMode = 'request';
+          box.dataset.open = '1';
+          render();
+          show('ok', body.free ? F.done : F.paidDone);
+        });
+      const form = box.querySelector('form');
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        send(form.querySelector('button[type=submit]'), {
+          free: true,
+          maxNights: Number(form.maxNights.value),
+          cardRequired: form.cardRequired.checked,
+        });
+      });
+      const paid = box.querySelector('[data-paid]');
+      if (paid) paid.addEventListener('click', e => send(e.currentTarget, { free: false }));
+    };
+    render();
+  }
+
   function visibility(l, card, box) {
     if (l.status === 'archived') return;
     const V = T.visibility;

@@ -6,7 +6,8 @@ export class DescribeListingCommandEvent extends CommandEvent<{
   title: string;
   city: string;
   capacity: number;
-  nightlyPrice: number;
+  /** Left out or null for a listing hosted for free: it asks no price (the free-hosting storm). */
+  nightlyPrice?: number | null;
   cleaningFee: number;
   cancellationPolicy: string;
   /** The description in the listing's default language; left out, the one it has is kept. */

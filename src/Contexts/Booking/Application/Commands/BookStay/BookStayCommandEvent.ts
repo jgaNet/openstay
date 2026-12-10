@@ -10,4 +10,6 @@ export class BookStayCommandEvent extends CommandEvent<{
   quoteId: string;
   idempotencyKey?: string;
   approvalId?: string;
+  /** What the traveller writes to introduce themselves to the host: asked for a free stay (the free-hosting storm). */
+  introduction?: string;
 }> {}

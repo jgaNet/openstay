@@ -46,7 +46,7 @@ export class RoomTypePriceSetIntegrationEventHandler extends EventHandler<RoomTy
       // As the listing's host: Hotels decided who may set the type's price; Pricing decides what a price is.
       const host = new Id(facts.hostId);
       const set = prices.setNightlyPrices(
-        { hostId: host, by: { id: host, managesOrganisation: false }, archived: facts.archived },
+        { hostId: host, by: { id: host, managesOrganisation: false }, archived: facts.archived, free: facts.free },
         change.data,
       );
       if (set.isFailure()) return set;

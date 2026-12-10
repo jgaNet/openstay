@@ -1,5 +1,6 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 
+import { ApplyCardCheckEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyCardCheckEvent/ApplyCardCheckEventEventCommandEvent';
 import { ApplyPayoutEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPayoutEvent/ApplyPayoutEventEventCommandEvent';
 import { ApplyPaymentEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventEventCommandEvent';
 import { ApplyProviderDonationSubscriptionEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationSubscriptionEvent/ApplyProviderDonationSubscriptionEventEventCommandEvent';
@@ -85,6 +86,17 @@ export class FastifyWebhookController {
         req.executionContext,
       );
       if ((await subscription.settled) === false) {
+        return false;
+      }
+    }
+
+    // A traveller's card verified, or its page expired, is applied to the card check it names (the free-hosting storm).
+    if (event.type === 'card.verified' || event.type === 'card.check.ended') {
+      const check = req.executionContext.eventBus.publish(
+        ApplyCardCheckEventEventCommandEvent.set(event),
+        req.executionContext,
+      );
+      if ((await check.settled) === false) {
         return false;
       }
     }

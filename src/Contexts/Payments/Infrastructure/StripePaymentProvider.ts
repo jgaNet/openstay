@@ -3,6 +3,7 @@ import { IResult, Result } from '@Architecture/Domain';
 import {
   IPaymentProvider,
   ProviderAccount,
+  ProviderCardCheck,
   ProviderPayment,
   ProviderPayout,
   ProviderRefund,
@@ -15,6 +16,8 @@ import { amount, child, StripeApi, StripeObject, text } from '@Contexts/Payments
 export interface StripePaymentProviderOptions {
   /** Where Stripe Checkout sends the traveller back, paid or not: `{reference}` is the booking's id. */
   checkoutReturnUrl: string;
+  /** Where Stripe Checkout sends the traveller back once their card is verified, or not: `{path}` is the path they asked for (the free-hosting storm). */
+  cardCheckReturnUrl: string;
   /** Where Stripe's onboarding sends a host back when they finish, and when the link expired. */
   onboardingReturnUrl: string;
   /** The published fee of a card payment: a share of the amount, in percent, and a fixed part in minor units (feature 90). */
@@ -27,7 +30,9 @@ export interface StripePaymentProviderOptions {
  * - a host's payout account is an Express connected account, onboarded on Stripe's own pages;
  * - a payment is a Checkout Session, whose id is the provider's payment id and whose page is the one to pay on;
  * - a refund is a Refund of the session's PaymentIntent, a payout a Transfer to the host's connected account;
- * - a monthly donation is a Checkout Session in subscription mode, whose Subscription carries the reference (ADR 139).
+ * - a monthly donation is a Checkout Session in subscription mode, whose Subscription carries the reference (ADR 139);
+ * - a card check is a Checkout Session in setup mode: the card is verified, with 3-D Secure where its bank asks, and never charged
+ *   (the free-hosting storm).
  * Every answer is handed on in OpenStay's words for the aggregates to check: a request Stripe accepted is `pending` (a payment
  * `requires_payment`) until a webhook says how it ended, as with every provider.
  */
@@ -156,6 +161,38 @@ export class StripePaymentProvider implements IPaymentProvider {
       id: text(session.data, 'id') as string,
       status: text(session.data, 'status') ?? 'unknown',
       payUrl: text(session.data, 'url') as string,
+    });
+  }
+
+  async createCardCheck({
+    reference,
+    idempotencyKey,
+    returnPath,
+  }: {
+    reference: string;
+    idempotencyKey: string;
+    returnPath: string;
+  }): Promise<IResult<ProviderCardCheck>> {
+    const returnUrl = this.options.cardCheckReturnUrl.replace('{path}', returnPath);
+    const session = await this.stripe.post(
+      '/v1/checkout/sessions',
+      {
+        mode: 'setup',
+        currency: 'eur',
+        payment_method_types: ['card'],
+        client_reference_id: reference,
+        metadata: { reference },
+        setup_intent_data: { metadata: { reference } },
+        success_url: returnUrl,
+        cancel_url: returnUrl,
+      },
+      idempotencyKey,
+    );
+    if (session.isFailure()) return Result.fail(session.error);
+    return Result.ok({
+      id: text(session.data, 'id') as string,
+      status: text(session.data, 'status') ?? 'unknown',
+      checkUrl: text(session.data, 'url') as string,
     });
   }
 

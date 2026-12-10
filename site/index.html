@@ -497,7 +497,7 @@
   }
   function understand(text) {
     const t = norm(text);
-    const q = { scene: null, city: null, guests: 2, nights: 3, budget: null, pets: /animau|chien|chat/.test(t), when: null };
+    const q = { scene: null, city: null, guests: 2, nights: 3, budget: null, pets: /animau|chien|chat/.test(t), when: null, free: /couch ?surf|gratuit|canap/.test(t) };
     for (const l of listings) { const city = norm(l.c).split(',')[0]; if (t.includes(city)) { q.city = l.c.split(',')[0]; q.scene = l.s; } }
     if (!q.scene) {
       if (/mer|plage|ocean|cote|bretagne|littoral/.test(t)) q.scene = 'sea';
@@ -579,7 +579,7 @@
 
   // With an API, the request is a search (GET /listings) among the example listings, the listings of a host an administrator
   // marked as a demo account (`example: true`), each badged; each card leads to the listing's page with the stay.
-  const SEARCH_T = {"needCity": "Dites-moi dans quelle ville, et je cherche.", "none": "Rien ne correspond, pour l'instant", "noneBody": "Je n'ai rien {where} dans ces conditions. Essayez d'autres dates ou un autre budget.", "found": "{n} logement{s} {where}, {span}", "foundBody": "{n} logement{s} {verb} {where}, {span}, pour {guests} voyageur{gs}{budget}.", "best": "Le mieux noté : <b>{title}</b> ({city}){rating}. <b>Total : {total}</b> pour {nights}, ménage et taxe de séjour compris, commission 0 €. Ouvrez-le pour figer ce prix par un devis.", "free1": "est libre", "freeN": "sont libres", "sub": "Pour {guests} voyageur{gs}{budget}. Total ménage et taxe de séjour compris, lu à l'instant.", "failed": "La recherche a été refusée : {why}.", "nightsW": "nuit", "aNight": "la nuit", "forW": "pour", "allIn": "tout compris", "under": ", à moins de {b} la nuit", "whereW": "à", "locale": "fr-FR", "hotelW": "Hôtel", "roomsFree1": "1 chambre libre", "roomsFreeN": "{n} chambres libres", "roomW": "la chambre", "inArea": "dans cette zone", "exampleW": "Exemple", "anywhere": "partout", "sorted": "{n} logement{s} {where}, triés selon votre demande, {span}", "sortedBody": "Je n'ai rien d'exact {asked} ; voici les {n} logement{s} libres {where}, {span}, du plus proche de votre demande au plus éloigné.", "askedIn": "à {city}", "askedAny": "pour cette demande", "closest": "Le plus proche : <b>{title}</b> ({city}){rating}. <b>Total : {total}</b> pour {nights}, ménage et taxe de séjour compris, commission 0 €. Ouvrez-le pour figer ce prix par un devis.", "noneAnywhere": "Je n'ai rien de libre dans ces conditions, nulle part pour l'instant. Essayez d'autres dates ou un autre budget.", "demo": "Démo sur des exemples"};
+  const SEARCH_T = {"needCity": "Dites-moi dans quelle ville, et je cherche.", "none": "Rien ne correspond, pour l'instant", "noneBody": "Je n'ai rien {where} dans ces conditions. Essayez d'autres dates ou un autre budget.", "found": "{n} logement{s} {where}, {span}", "foundBody": "{n} logement{s} {verb} {where}, {span}, pour {guests} voyageur{gs}{budget}.", "best": "Le mieux noté : <b>{title}</b> ({city}){rating}. <b>Total : {total}</b> pour {nights}, ménage et taxe de séjour compris, commission 0 €. Ouvrez-le pour figer ce prix par un devis.", "free1": "est libre", "freeN": "sont libres", "sub": "Pour {guests} voyageur{gs}{budget}. Total ménage et taxe de séjour compris, lu à l'instant.", "failed": "La recherche a été refusée : {why}.", "nightsW": "nuit", "aNight": "la nuit", "forW": "pour", "allIn": "tout compris", "under": ", à moins de {b} la nuit", "whereW": "à", "locale": "fr-FR", "hotelW": "Hôtel", "roomsFree1": "1 chambre libre", "roomsFreeN": "{n} chambres libres", "roomW": "la chambre", "inArea": "dans cette zone", "exampleW": "Exemple", "anywhere": "partout", "sorted": "{n} logement{s} {where}, triés selon votre demande, {span}", "sortedBody": "Je n'ai rien d'exact {asked} ; voici les {n} logement{s} libres {where}, {span}, du plus proche de votre demande au plus éloigné.", "askedIn": "à {city}", "askedAny": "pour cette demande", "closest": "Le plus proche : <b>{title}</b> ({city}){rating}. <b>Total : {total}</b> pour {nights}, ménage et taxe de séjour compris, commission 0 €. Ouvrez-le pour figer ce prix par un devis.", "noneAnywhere": "Je n'ai rien de libre dans ces conditions, nulle part pour l'instant. Essayez d'autres dates ou un autre budget.", "freeW": "Gratuit", "demo": "Démo sur des exemples"};
   const fill = (str, v) => str.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
   const toDate = d => d.toISOString().slice(0, 10);
   const nightsLabel = n => `${n} ${SEARCH_T.nightsW}${n > 1 ? 's' : ''}`;
@@ -619,6 +619,8 @@
     // Sorted, the budget orders the homes instead of leaving out the ones above it.
     if (q.budget && !sorted) params.set('maxPrice', String(q.budget * 100));
     if (q.pets) params.set('pets', 'true');
+    // Couch surfing: only the listings hosted for free (the free-hosting storm).
+    if (q.free) params.set('free', 'true');
     // The home page shows the examples only (the listings of a demo host): a request is searched among them, never among the
     // real listings or the hotels' rooms, and every card is badged.
     // The settings asked, all of them, then the first alone, then none: the closest homes, never no answer (ADR 122).
@@ -670,7 +672,7 @@
       a.innerHTML = `<div class="cover">${cover}${l.example ? `<span class="badge">${SEARCH_T.exampleW}</span>` : ''}<span class="heart" aria-hidden="true"><svg><use href="#ic-heart"/></svg></span></div>
         <div class="row"><h3>${S.esc(l.title)}</h3>${rating ? `<span class="rate"><svg aria-hidden="true"><use href="#ic-star"/></svg>${rating}</span>` : ''}</div>
         <div class="sub">${S.esc(l.city)}</div>
-        <div class="price tabular"><b>${eur0(l.nightlyPrice / 100)}</b> <span class="muted">${SEARCH_T.aNight}</span>${total ? `<span class="total">${eur(total.total / 100)} ${SEARCH_T.forW} ${nightsLabel(total.nights)}, ${SEARCH_T.allIn}</span>` : ''}</div>`;
+        <div class="price tabular">${l.free ? `<b>${SEARCH_T.freeW}</b>` : `<b>${eur0(l.nightlyPrice / 100)}</b> <span class="muted">${SEARCH_T.aNight}</span>`}${total ? `<span class="total">${eur(total.total / 100)} ${SEARCH_T.forW} ${nightsLabel(total.nights)}, ${SEARCH_T.allIn}</span>` : ''}</div>`;
       a.dataset.price = l.nightlyPrice;
       a.dataset.score = closeness(q, l, l.nightlyPrice);
       if (l.location) mapItems.push({ id: l.id, ...l.location, label: S.esc(l.title), href: a.getAttribute('href'), price: eur0(l.nightlyPrice / 100), amount: l.nightlyPrice });

@@ -5,6 +5,7 @@ import { fakeStripe } from './StripeTesting';
 const options = {
   checkoutReturnUrl: 'https://openstay.test/bookings/{reference}',
   onboardingReturnUrl: 'https://openstay.test/',
+  cardCheckReturnUrl: 'https://openstay.test{path}',
   feePercent: 1.5,
   feeFixed: 25,
 };
@@ -92,6 +93,35 @@ describe('StripePaymentProvider', () => {
     expect(params.get('payment_intent_data[transfer_group]')).toBe('bk_1');
     expect(params.get('success_url')).toBe('https://openstay.test/bookings/bk_1');
     expect(sent[0].idempotencyKey).toBe('key-2');
+  });
+
+  it('verifies a card as a Checkout Session in setup mode, which charges nothing (the free-hosting storm)', async () => {
+    const { provider, sent } = providerWith({
+      'POST /v1/checkout/sessions': {
+        id: 'cs_setup_1',
+        status: 'open',
+        url: 'https://checkout.stripe.com/c/setup/cs_setup_1',
+      },
+    });
+
+    const created = await provider.createCardCheck({
+      reference: 'card-check:acc_1',
+      idempotencyKey: 'card-check:acc_1:1',
+      returnPath: '/listing/?id=l1',
+    });
+
+    expect(created.data).toEqual({
+      id: 'cs_setup_1',
+      status: 'open',
+      checkUrl: 'https://checkout.stripe.com/c/setup/cs_setup_1',
+    });
+    const params = sent[0].params;
+    expect(params.get('mode')).toBe('setup');
+    expect(params.get('payment_method_types[0]')).toBe('card');
+    expect(params.has('line_items[0][price_data][unit_amount]')).toBe(false);
+    expect(params.get('setup_intent_data[metadata][reference]')).toBe('card-check:acc_1');
+    expect(params.get('success_url')).toBe('https://openstay.test/listing/?id=l1');
+    expect(sent[0].idempotencyKey).toBe('card-check:acc_1:1');
   });
 
   it("refunds the session's PaymentIntent and names the session, pending even when Stripe made it at once", async () => {

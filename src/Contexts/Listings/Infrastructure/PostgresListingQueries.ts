@@ -42,7 +42,9 @@ type Row = {
   time_zone: string | null;
   time_zone_by: string | null;
   arrival_instructions: string | null;
-  nightly_price: number;
+  nightly_price: number | null;
+  free_max_nights: number | null;
+  free_card_required: boolean;
   cleaning_fee: number;
   cancellation_policy: string;
   status: string;
@@ -264,15 +266,18 @@ export class PostgresListingQueries implements IListingQueries {
     const currency = filters.currency ?? (filters.maxNightlyPrice === null ? null : 'EUR');
     const currencyClause = currency === null ? '' : 'AND currency = ?';
     if (currency !== null) params.push(currency);
-    const priceClause = filters.maxNightlyPrice === null ? '' : 'AND nightly_price <= ?';
+    // A free listing costs nothing: it is under any highest price, and the cheapest of its currency (the free-hosting storm).
+    const priceClause =
+      filters.maxNightlyPrice === null ? '' : 'AND (free_max_nights IS NOT NULL OR nightly_price <= ?)';
+    const freeClause = filters.free ? 'AND free_max_nights IS NOT NULL' : '';
     if (filters.maxNightlyPrice !== null) params.push(filters.maxNightlyPrice);
     const petsClause = filters.petsAllowed ? 'AND pets = 1' : '';
     const areaClause = place.area ? 'AND latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?' : '';
     if (place.area) params.push(place.area.south, place.area.north, place.area.west, place.area.east);
     const rows = await this.database.all<Row>(
       `SELECT * FROM listings
-        WHERE status = 'published' AND unlisted = 0 AND visibility IS DISTINCT FROM 'unlisted' AND capacity >= ? ${currencyClause} ${priceClause} ${petsClause} ${areaClause}
-        ORDER BY currency COLLATE "C" ASC, nightly_price ASC, first_published_at COLLATE "C" ASC NULLS FIRST, id COLLATE "C" ASC`,
+        WHERE status = 'published' AND unlisted = 0 AND visibility IS DISTINCT FROM 'unlisted' AND capacity >= ? ${currencyClause} ${priceClause} ${freeClause} ${petsClause} ${areaClause}
+        ORDER BY currency COLLATE "C" ASC, CASE WHEN free_max_nights IS NOT NULL THEN 0 ELSE nightly_price END ASC, first_published_at COLLATE "C" ASC NULLS FIRST, id COLLATE "C" ASC`,
       ...params,
     );
     const wanted = place.city === null ? null : place.city.toLowerCase();
@@ -313,6 +318,9 @@ function toView(
     beds: row.beds,
     bathrooms: row.bathrooms,
     nightlyPrice: row.nightly_price,
+    free: row.free_max_nights !== null,
+    freeMaxNights: row.free_max_nights,
+    freeCardRequired: row.free_card_required === true,
     cleaningFee: row.cleaning_fee,
     currency: row.currency,
     cancellationPolicy: row.cancellation_policy as CancellationPolicy,
