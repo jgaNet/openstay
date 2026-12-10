@@ -7,8 +7,7 @@ and that file with [`conventions/typescript.yaml`](conventions/typescript.yaml) 
 ## Commands
 
 ```bash
-yarn check:conventions   # the contract is sound, the documents are rendered from it
-yarn check:conventions   # the language's own check, as CI runs it
+yarn check:conventions   # the contract is sound, the tree matches it, the documents are rendered from it
 yarn format:check        # the language's own check, as CI runs it
 yarn lint                # the language's own check, as CI runs it
 yarn typecheck           # the language's own check, as CI runs it

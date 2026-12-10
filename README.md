@@ -5,7 +5,7 @@ before they commit, no night is ever booked twice, and what was accepted is kept
 brief, as its author wrote it, is [`docs/brief.md`](docs/brief.md).
 
 This repository is the product track. Since 28 November 2026 it starts from the tree OpenStay's benchmark took to a
-hundred features (J5b's `clean-3`, kept as the branch `j5b/clean-3`): fourteen contexts, their decisions under
+hundred features (J5b's `clean-3`, kept as the branch `j5b/clean-3`): fourteen contexts then, fifteen since Hotels (ADR 109), their decisions under
 [`docs/adr`](docs/adr/README.md), their storms under [`conventions/storms`](conventions/storms). The track's first
 step, the strategic session that declared four contexts (ADR 1), is the first decision of that tree too. The
 benchmark itself, with its requests, its hidden tests and its storms, stays in
@@ -23,7 +23,7 @@ src/Architecture/     the building blocks: Entity, AggregateRoot, ValueObject, R
                       the execution context, the event bus, the in-memory adapters. Mechanics, no vocabulary.
 src/SharedKernel/     what every context will agree on: the shared kernel's model (an email, a role, the
                       signed-in guard) and, under src/SharedKernel/Application/IntegrationEvents/, the integration events your contexts will publish.
-src/Contexts/         your bounded contexts: Tracker to start with, and yours beside it.
+src/Contexts/         the fifteen bounded contexts, each listed with its purpose in src/Contexts/README.md.
 src/Bootstrap/        the composition root: the transport, the bus, the modules and their routes.
 conventions/          the architecture as data; the import rules are generated from it.
                       The tooling that holds the code to it is the clean-ddd package (yarn architecture …, yarn check:conventions).

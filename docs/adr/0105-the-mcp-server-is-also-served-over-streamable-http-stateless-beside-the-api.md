@@ -1,6 +1,6 @@
 # 105. The MCP server is also served over Streamable HTTP, stateless, beside the API
 
-Date: 2026-11-28. **Proposed**, for the maintainer. Extended by ADR 113: a refusal for want of a caller or a scope also carries, in its `_meta`, the challenge a directory's client signs in on. The brief's §13 (transport) and §12 (workflows resumed after a
+Date: 2026-11-28. **Implemented**; proposed for the maintainer. Extended by ADR 113: a refusal for want of a caller or a scope also carries, in its `_meta`, the challenge a directory's client signs in on. The brief's §13 (transport) and §12 (workflows resumed after a
 disconnection). Depends on ADR 99 (the transport), ADR 103 (the tokens) and ADR 104 (the delegation).
 
 ## Context

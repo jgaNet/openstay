@@ -1,6 +1,6 @@
 # 103. OpenStay is an OAuth 2.1 resource server, and the authorization server is external
 
-Date: 2026-11-28. **Proposed**, for the maintainer, who decided the direction the same day: an external provider. The
+Date: 2026-11-28. **Superseded** by ADR 137 in its choice of an external authorization server; proposed for the maintainer, who decided the direction the same day: an external provider. The
 brief's §10 and §13 (MCP-first), phase 2. Depends on ADR 99 (the MCP transport); ADR 104 (the delegation) and ADR 105
 (the remote transport) build on it. The choice of an external provider is superseded by ADR 137, which makes
 OpenStay its own authorization server; what this record says of the resource server stands.

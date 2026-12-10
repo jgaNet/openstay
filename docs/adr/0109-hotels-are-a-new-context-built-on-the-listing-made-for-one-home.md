@@ -1,6 +1,6 @@
 # 109. Hotels are a new context built on the listing made for one home: a unit is an ordinary listing, a room type is what is searched, and Hotels allots a free unit to the dates
 
-Date: 2026-11-30. **Proposed**, for the maintainer, who decided the direction the same day: an extension of what exists, with the model
+Date: 2026-11-30. **Implemented**; proposed for the maintainer, who decided the direction the same day: an extension of what exists, with the model
 made for one home untouched. Depends on ADR 26 (organisations), ADR 80 (trader information), ADR 23 (a hold takes its nights). The
 storm that gives Hotels its first commands follows this record; this record is the architecture change it needs (ADR 9 of the
 clean-ddd reference: a new context and its relationships are declared before any storm names them, CTX-MAP-DECLARED).
