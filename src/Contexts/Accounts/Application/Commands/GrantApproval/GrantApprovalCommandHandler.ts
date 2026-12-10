@@ -1,6 +1,7 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { refuseDelegated } from '@Contexts/Accounts/Application/PersonOnly';
 import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IApprovals } from '@Contexts/Accounts/Application/Ports/IApprovals';
@@ -22,6 +23,8 @@ export class GrantApprovalCommandHandler extends CommandHandler<GrantApprovalCom
   async execute({ payload }: GrantApprovalCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const by = requireSignedIn(context, 'Accounts');
     if (by.isFailure()) return by;
+    const person = refuseDelegated(context);
+    if (person.isFailure()) return person;
 
     const approval = await this.approvals.findById(payload.approvalId);
     if (!approval) {

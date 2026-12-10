@@ -97,6 +97,35 @@ describe('RequestApprovalCommandHandler and GrantApprovalCommandHandler', () => 
     expect(unknown.isFailure() && unknown.error.type).toBe('NotFound');
   });
 
+  it('is granted, refused or retried by the person alone, never by a client acting for them (ADR 104)', async () => {
+    const ana = Id.generate().value;
+    const approvals = approvalsInMemory();
+    const { id } = (await new RequestApprovalCommandHandler(approvals, at, page).execute(ask(), as(ana)))
+      .data as RequestedApproval;
+    const agent = new ExecutionContext({
+      traceId: 'trace',
+      auth: { subjectId: ana, role: 'USER', clientId: 'assistant-1', clientName: 'Assistant' },
+      eventBus: new InMemoryEventBus({ eventEmitter: new EventEmitter() }),
+    });
+
+    const granted = await new GrantApprovalCommandHandler(approvals, at).execute(
+      GrantApprovalCommandEvent.set({ approvalId: id }),
+      agent,
+    );
+    expect(granted.isFailure() && granted.error.type).toBe('PersonRequired');
+    const refused = await new RefuseApprovalCommandHandler(approvals, at).execute(
+      RefuseApprovalCommandEvent.set({ approvalId: id }),
+      agent,
+    );
+    expect(refused.isFailure() && refused.error.type).toBe('PersonRequired');
+    const retried = await new RetryApprovalCommandHandler(approvals, at).execute(
+      RetryApprovalCommandEvent.set({ approvalId: id }),
+      agent,
+    );
+    expect(retried.isFailure() && retried.error.type).toBe('PersonRequired');
+    expect(approvals.all[0].status(at())).toBe('pending');
+  });
+
   it('stores the arguments it is asked with (ADR 119)', async () => {
     const approvals = approvalsInMemory();
     const asked = RequestApprovalCommandEvent.set({
