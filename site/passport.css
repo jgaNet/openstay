@@ -170,14 +170,26 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.stamp strong.long {
+  font-size: 0.6rem;
+  letter-spacing: 0;
+}
+/* Room for the ribbon, so that it never covers the month. */
+.stamp:has(.ribbon) {
+  padding-bottom: 20px;
+}
+.stamps.small .stamp:has(.ribbon) {
+  padding-bottom: 14px;
 }
 .stamp .month {
   font-weight: 600;
 }
 .stamp .ribbon {
   position: absolute;
-  left: -8%;
-  right: -8%;
+  left: -4%;
+  right: -4%;
   bottom: -3%;
   background: var(--stamp-ink);
   color: var(--stamp-paper);

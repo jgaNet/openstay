@@ -35,8 +35,11 @@
       .stamp.shape-1 { border-radius: 16px; }
       .stamp.shape-2 { border-radius: 50% / 40%; aspect-ratio: 1.22; }
       .stamp strong { font-size: 0.76rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; overflow-wrap: anywhere; }
+      .stamp strong.long { font-size: 0.58rem; letter-spacing: 0; }
+      .stamp:has(.ribbon) { padding-bottom: 18px; }
+      .stamps.small .stamp:has(.ribbon) { padding-bottom: 12px; }
       .stamp .month { font-weight: 600; }
-      .stamp .ribbon { position: absolute; left: -8%; right: -8%; bottom: -3%; background: var(--ink); color: var(--os-bg); font-size: 0.58rem; font-weight: 800; line-height: 1.15; letter-spacing: 0.04em; text-transform: uppercase; padding: 3px 4px; border-radius: 3px; transform: rotate(-7deg); }
+      .stamp .ribbon { position: absolute; left: -4%; right: -4%; bottom: -3%; background: var(--ink); color: var(--os-bg); font-size: 0.58rem; font-weight: 800; line-height: 1.15; letter-spacing: 0.04em; text-transform: uppercase; padding: 3px 4px; border-radius: 3px; transform: rotate(-7deg); }
       .stamps.small .stamp { padding: 4px; font-size: 0.54rem; }
       .stamps.small .stamp strong { font-size: 0.66rem; }
       .stamps.small .stamp .ribbon { font-size: 0.48rem; }
@@ -234,7 +237,7 @@
             return el(
               'li',
               { class: `stamp ink-${h % 5} shape-${(h >> 3) % 3}`, style: `--tilt:${((h >> 5) % 17) - 8}deg;--order:${order}` },
-              el('strong', { text: s.city }),
+              el('strong', { class: s.city.length > 10 ? 'long' : null, text: s.city }),
               el('span', { class: 'month', text: month(s.month, 'short') }),
               words ? el('span', { class: 'ribbon' }, el('span', { 'aria-hidden': 'true', text: `${SIGNS[s.appreciation] || '★'} ` }), words) : null,
             );
