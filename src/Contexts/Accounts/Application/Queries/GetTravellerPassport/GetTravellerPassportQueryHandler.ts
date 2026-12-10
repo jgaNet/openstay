@@ -20,7 +20,7 @@ function nameOf(firstName: string, lastName: string): string | null {
 }
 
 /**
- * A host reads the passport of a traveller who asked to stay with them (ADR 144): the name as the first name and an initial, and
+ * A host reads the passport of a traveller who asked to stay with them (ADR 145): the name as the first name and an initial, and
  * the visas, always; each other element only when its traveller shows it; never the preferences. Anyone the traveller did not ask
  * is refused (PassportNotShared) — the passport is never public — and an administrator reads it as a host does.
  */

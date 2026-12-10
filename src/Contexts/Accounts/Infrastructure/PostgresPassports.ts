@@ -5,7 +5,7 @@ import { IPassportRepository } from '@Contexts/Accounts/Domain/Passport/Ports/IP
 import { PassportSnapshot, TravellerPassport } from '@Contexts/Accounts/Domain/Passport/TravellerPassport';
 
 /**
- * The passports, in the `accounts` schema (ADR 144): one row per account, its texts and choices as JSON, and the id of its photo
+ * The passports, in the `accounts` schema (ADR 145): one row per account, its texts and choices as JSON, and the id of its photo
  * apart, so an upheld report finds the passport by the photo it was about. The bytes of the photos are in `passport_photos`.
  */
 export const PASSPORTS_SCHEMA = `

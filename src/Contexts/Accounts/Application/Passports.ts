@@ -6,11 +6,11 @@ import { IStayAppreciations } from '@Contexts/Accounts/Application/Ports/IStayAp
 import { IOrganisationListings } from '@Contexts/Accounts/Application/Ports/IOrganisationListings';
 import { ITravellerStays, TravellerStay } from '@Contexts/Accounts/Application/Ports/ITravellerStays';
 
-/** The statuses of a booking under which its host may read its traveller's passport: a request, and a stay booked (ADR 144). */
+/** The statuses of a booking under which its host may read its traveller's passport: a request, and a stay booked (ADR 145). */
 const ASKED = new Set<TravellerStay['status']>(['requested', 'confirmed']);
 
 /**
- * Who may read a traveller's passport (ADR 144): the traveller, a host the traveller asked to stay with — the host of one of their
+ * Who may read a traveller's passport (ADR 145): the traveller, a host the traveller asked to stay with — the host of one of their
  * bookings requested or confirmed, or a member of the organisation that holds its listing — and an administrator, who moderates its
  * photo. Nobody else: the passport is never public.
  */
@@ -42,8 +42,8 @@ export class PassportReaders {
 }
 
 /**
- * The stamps of a passport (ADR 144): one per stay booked and completed — confirmed, and whose last night is past on `today` — with
- * the city and the country of its listing, the month it ended and the appreciation its host gave (ADR 145), the most recent first; and `since`, the month of the first.
+ * The stamps of a passport (ADR 145): one per stay booked and completed — confirmed, and whose last night is past on `today` — with
+ * the city and the country of its listing, the month it ended and the appreciation its host gave (ADR 146), the most recent first; and `since`, the month of the first.
  * Derived where they are read, never declared.
  */
 export async function stampsOf(

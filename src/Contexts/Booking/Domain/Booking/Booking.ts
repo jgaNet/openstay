@@ -41,6 +41,9 @@ import {
   BookingNotLapsable,
   BookingNotRequested,
   BookingPaymentStarted,
+  CardNotVerified,
+  IntroductionMissing,
+  IntroductionTooLong,
   ListingNoLongerPublished,
   NotABookingParty,
   NotTheBookingHost,
@@ -65,7 +68,14 @@ export interface BookedListing {
   status: string;
   /** `instant`, or `request` when the stay waits for the host to accept or decline it. */
   bookingMode: string;
+  /** Whether the host hosts for free (the free-hosting storm): the stay is asked for with an introduction. Left out, it is let. */
+  free?: boolean;
+  /** Whether the host of a free listing asks the traveller for a card verified at the provider, never charged (the free-hosting storm). */
+  freeCardRequired?: boolean;
 }
+
+/** The longest introduction a traveller sends with a stay, in characters (the free-hosting storm). */
+export const INTRODUCTION_MAX_LENGTH = 2000;
 
 /** How a confirmed booking was cancelled: by whom, when, and what it owes back, in cents. */
 export interface Cancellation {
@@ -154,6 +164,11 @@ export interface BookingSnapshot {
   cancellation: Cancellation | null;
   /** Every version of the conditions the booking was under, oldest first: the first is its own (ADR 28). */
   conditions: ConditionsVersionSnapshot[];
+  /**
+   * What the traveller wrote to introduce themselves to the host, trimmed: asked for a free stay, kept for any stay it came with;
+   * null or left out when none was sent (the free-hosting storm).
+   */
+  introduction?: string | null;
   version: number;
 }
 
@@ -205,6 +220,8 @@ export class Booking extends AggregateRoot {
     requestTtlSeconds,
     paymentTtlSeconds,
     termsVersion = null,
+    introduction,
+    cardVerified = false,
   }: {
     quote: Quote;
     listing: BookedListing;
@@ -214,16 +231,30 @@ export class Booking extends AggregateRoot {
     requestTtlSeconds: number;
     paymentTtlSeconds: number;
     termsVersion?: string | null;
+    /** What the traveller wrote to introduce themselves: required for a free stay, kept for any (the free-hosting storm). */
+    introduction?: unknown;
+    /** Whether the traveller verified a card at the provider, never charged: a free stay whose host asks for one needs it. */
+    cardVerified?: boolean;
   }): IResult<Booking> {
     if (!quote.travellerId.equals(traveller)) return Result.fail(new QuoteNotTheTravellers());
     if (quote.validUntil.getTime() <= at.getTime())
       return Result.fail(new QuoteExpired(quote.validUntil.toISOString()));
     if (listing.status !== 'published') return Result.fail(new ListingNoLongerPublished(listing.status));
+    const introduced = introductionOf(introduction, listing.free === true);
+    if (introduced.isFailure()) return Result.fail(introduced.error);
+    // A free stay whose host asks for it is asked for by a traveller whose card the provider verified, never charged: it keeps out
+    // the accounts made to waste a host's nights (the free-hosting storm).
+    if (listing.free === true && listing.freeCardRequired === true && !cardVerified) {
+      return Result.fail(new CardNotVerified());
+    }
 
     const requested = listing.bookingMode === 'request';
     const expiresAt = requested ? new Date(at.getTime() + requestTtlSeconds * 1000) : null;
     const status: BookingStatus = requested ? 'requested' : 'confirmed';
-    const dueBy = requested ? null : new Date(at.getTime() + paymentTtlSeconds * 1000).toISOString();
+    // A stay that owes nothing has no payment to wait for, and never lapses unpaid (the free-hosting storm).
+    const owed = totalOf(quote.lines) > 0;
+    const confirmedDueBy = new Date(at.getTime() + paymentTtlSeconds * 1000).toISOString();
+    const dueBy = requested || !owed ? null : confirmedDueBy;
 
     const booking = new Booking(
       Id.generate(),
@@ -253,6 +284,7 @@ export class Booking extends AggregateRoot {
         lapseHeldBy: null,
         dueBy,
         cancellation: null,
+        introduction: introduced.data,
       },
       [],
       0,
@@ -279,7 +311,7 @@ export class Booking extends AggregateRoot {
     if (expiresAt) {
       booking.record(BookingRequestedEvent.set({ ...stay, expiresAt: expiresAt.toISOString() }));
     } else {
-      booking.record(BookingConfirmedEvent.set({ ...stay, dueBy: dueBy as string }));
+      booking.record(BookingConfirmedEvent.set({ ...stay, dueBy: dueBy ?? confirmedDueBy }));
     }
     return Result.ok(booking);
   }
@@ -355,7 +387,13 @@ export class Booking extends AggregateRoot {
     if (waiting.isFailure()) return waiting;
 
     const dueBy = new Date(at.getTime() + paymentTtlSeconds * 1000).toISOString();
-    this.#snapshot = { ...this.#snapshot, status: 'confirmed', expiresAt: null, dueBy };
+    // A stay that owes nothing has no payment to wait for, and never lapses unpaid (the free-hosting storm).
+    this.#snapshot = {
+      ...this.#snapshot,
+      status: 'confirmed',
+      expiresAt: null,
+      dueBy: this.owesNothing ? null : dueBy,
+    };
     this.#changes.push({ status: 'confirmed', by: by.id.value, at: at.toISOString() });
     this.record(
       BookingRequestAcceptedEvent.set({
@@ -383,7 +421,7 @@ export class Booking extends AggregateRoot {
    */
   lapse(at: Date): IResult<undefined> {
     if (this.#snapshot.status !== 'confirmed') return Result.fail(new BookingNotLapsable(this.#snapshot.status));
-    if (this.#snapshot.paidAt !== null) return Result.fail(new BookingIsPaid());
+    if (this.settled) return Result.fail(new BookingIsPaid());
     if (this.#snapshot.lapseHeldBy !== null) return Result.fail(new BookingLapseHeld(this.#snapshot.lapseHeldBy));
 
     const dueBy = this.#snapshot.dueBy;
@@ -435,7 +473,7 @@ export class Booking extends AggregateRoot {
     at: Date,
     arrival: { arrivesAt: Date; timeZone: string; instructions: string | null },
   ): boolean {
-    if (this.#snapshot.status !== 'confirmed' || this.#snapshot.paidAt === null) return false;
+    if (this.#snapshot.status !== 'confirmed' || !this.settled) return false;
     if (this.#snapshot.arrivalInstructionsDueAt !== null) return false;
 
     this.#snapshot = { ...this.#snapshot, arrivalInstructionsDueAt: at.toISOString() };
@@ -461,8 +499,8 @@ export class Booking extends AggregateRoot {
    */
   confirmArrival(by: Id, at: Date, dayStarts: Date): IResult<undefined> {
     if (this.#snapshot.travellerId !== by.value) return Result.fail(new NotTheArrivingTraveller());
-    if (this.#snapshot.status !== 'confirmed' || this.#snapshot.paidAt === null) {
-      return Result.fail(new ArrivalNotConfirmable(this.#snapshot.status, this.#snapshot.paidAt !== null));
+    if (this.#snapshot.status !== 'confirmed' || !this.settled) {
+      return Result.fail(new ArrivalNotConfirmable(this.#snapshot.status, this.settled));
     }
     if (this.#snapshot.arrival !== null) return Result.fail(new ArrivalAlreadySettled(this.#snapshot.arrival.how));
     if (at.getTime() < dayStarts.getTime()) return Result.fail(new ArrivalNotYet(this.#snapshot.checkIn));
@@ -553,6 +591,21 @@ export class Booking extends AggregateRoot {
   /** Whether Payments said the booking was paid. */
   get paid(): boolean {
     return this.#snapshot.paidAt !== null;
+  }
+
+  /** Whether the stay costs nothing, as a free one does (the free-hosting storm): nobody pays it, and nothing is refunded. */
+  get owesNothing(): boolean {
+    return this.total <= 0;
+  }
+
+  /** Whether nothing more is owed for the stay: Payments said it was paid, or it costs nothing (the free-hosting storm). */
+  get settled(): boolean {
+    return this.paid || this.owesNothing;
+  }
+
+  /** What the traveller wrote to introduce themselves to the host; null when they sent nothing (the free-hosting storm). */
+  get introduction(): string | null {
+    return this.#snapshot.introduction ?? null;
   }
 
   /** The host of the listing declines a request waiting for them: the booking is declined, and its nights are freed. */
@@ -788,4 +841,15 @@ export class Booking extends AggregateRoot {
     }
     return Result.ok();
   }
+}
+
+/**
+ * The introduction a stay is asked for with, trimmed: a free stay needs one, of at most 2000 characters; a paid stay keeps one when it
+ * is sent, and has none otherwise (the free-hosting storm).
+ */
+function introductionOf(raw: unknown, required: boolean): IResult<string | null> {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  if (!text) return required ? Result.fail(new IntroductionMissing()) : Result.ok(null);
+  if (text.length > INTRODUCTION_MAX_LENGTH) return Result.fail(new IntroductionTooLong(text.length));
+  return Result.ok(text);
 }

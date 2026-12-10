@@ -47,6 +47,8 @@ import { IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
 import { PublishListingCommandHandler } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandHandler';
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
 import { SetBookingModeCommandHandler } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandHandler';
+import { SetFreeHostingCommandEvent } from '@Contexts/Listings/Application/Commands/SetFreeHosting/SetFreeHostingCommandEvent';
+import { SetFreeHostingCommandHandler } from '@Contexts/Listings/Application/Commands/SetFreeHosting/SetFreeHostingCommandHandler';
 import { SetListingVisibilityCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingVisibility/SetListingVisibilityCommandEvent';
 import { SetListingVisibilityCommandHandler } from '@Contexts/Listings/Application/Commands/SetListingVisibility/SetListingVisibilityCommandHandler';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
@@ -226,6 +228,7 @@ export function listingsWiring(
         handlers: [new DeclareTouristTaxCommandHandler(listings, collaborators)],
       },
       { event: SetBookingModeCommandEvent, handlers: [new SetBookingModeCommandHandler(listings, collaborators)] },
+      { event: SetFreeHostingCommandEvent, handlers: [new SetFreeHostingCommandHandler(listings, collaborators)] },
       {
         event: SetListingVisibilityCommandEvent,
         handlers: [new SetListingVisibilityCommandHandler(listings, collaborators)],

@@ -17,7 +17,7 @@ import {
 /**
  * Mounted at the root, with full paths (ADR 16): a traveller describes their passport, chooses what a host sees of it, sets its
  * photo and their travel preferences, and reads it; a host reads the passport of a traveller who asked them, and may report its
- * photo (ADR 144). Each part is replaced wholesale; removing the photo is an action, as every removal is (ADR 53). The photo is
+ * photo (ADR 145). Each part is replaced wholesale; removing the photo is an action, as every removal is (ADR 53). The photo is
  * its bytes, under the body limit of the domain's cap, so a larger body is a 413 before anything runs.
  */
 export const passportRoutes = function (

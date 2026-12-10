@@ -1,4 +1,4 @@
-/* The traveller's passport (ADR 144): the card a host sees, beside the settings that make it; on the home's tokens (home.css). */
+/* The traveller's passport (ADR 145): the card a host sees, beside the settings that make it; on the home's tokens (home.css). */
 .passport {
   max-width: 1120px;
   margin: 0 auto;
@@ -107,7 +107,7 @@
 .rating strong {
   color: var(--ink);
 }
-/* The stamps (ADR 145): ink stamps in ten shapes, drawn by site/ink-stamp.js in currentColor, each in its own ink and tilt (from
+/* The stamps (ADR 146): ink stamps in ten shapes, drawn by site/ink-stamp.js in currentColor, each in its own ink and tilt (from
    its stay, so it never moves); the host's appreciation on the band, the month in small where the shape has room. */
 .stamps {
   display: grid;

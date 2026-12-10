@@ -28,13 +28,17 @@ export class FastifyBookingController {
    * Accepted at once; the booking's id is the operation's result. The `Idempotency-Key` header, when sent, goes with
    * the command as it came: whether it is a key is the domain's to say. A caller nobody signed in is a 401.
    */
-  async book(req: FastifyRequest<{ Body: { quoteId: string; approvalId?: string } }>, reply: FastifyReply) {
+  async book(
+    req: FastifyRequest<{ Body: { quoteId: string; approvalId?: string; introduction?: string } }>,
+    reply: FastifyReply,
+  ) {
     const key = req.headers['idempotency-key'];
     return reply.acceptCommand(
       BookStayCommandEvent.set({
         quoteId: req.body.quoteId,
         idempotencyKey: Array.isArray(key) ? key.join(',') : key,
         approvalId: req.body.approvalId,
+        introduction: req.body.introduction,
       }),
     );
   }

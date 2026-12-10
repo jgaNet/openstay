@@ -5,7 +5,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * A traveller's passport (ADR 144), through the API alone: described and shown element by element by its traveller, read by the
+ * A traveller's passport (ADR 145), through the API alone: described and shown element by element by its traveller, read by the
  * hosts they asked to stay with and refused to anyone else, its photo normalised and served to them only, reported by a host and
  * removed when Moderation upholds the report, its stamps derived from the stays completed, and erased with the account.
  */
@@ -123,7 +123,7 @@ const DESCRIPTION = {
   city: 'Lyon',
 };
 
-describe('A traveller passport (ADR 144)', () => {
+describe('A traveller passport (ADR 145)', () => {
   it('is described and shown element by element, read by the host asked, refused to anyone else', async () => {
     await start(0);
     const host = await account('passport-host-1@example.com', ['host']);

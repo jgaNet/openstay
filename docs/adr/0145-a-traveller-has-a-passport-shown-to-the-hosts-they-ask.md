@@ -1,4 +1,4 @@
-# 144. A traveller has a passport, shown to the hosts they ask to stay with and to nobody else, and it keeps no identity document
+# 145. A traveller has a passport, shown to the hosts they ask to stay with and to nobody else, and it keeps no identity document
 
 Date: 2026-12-10. **Accepted**; decided with the maintainer in the storm of the same day
 (`conventions/storms/traveller-passport.yaml`), and carried by its first version the same day (see *What the first

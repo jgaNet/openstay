@@ -26,7 +26,7 @@ import {
 } from './PassportExceptions';
 
 /**
- * The elements of a passport its traveller may show to a host, each hidden until they choose to show it (ADR 144). The first name
+ * The elements of a passport its traveller may show to a host, each hidden until they choose to show it (ADR 145). The first name
  * and initial, the visas and the reviews by hosts are always shown, and are not among them; the travel preferences are never shown.
  */
 export const PASSPORT_ELEMENTS = ['photo', 'presentation', 'languages', 'city', 'since', 'stamps'] as const;
@@ -89,7 +89,7 @@ export const MAX_GUESTS = 16;
 const length = (text: string) => [...text].length;
 
 /**
- * A traveller's passport (ADR 144): how they present themself to the hosts they ask to stay with, beside the account, which is how
+ * A traveller's passport (ADR 145): how they present themself to the hosts they ask to stay with, beside the account, which is how
  * they prove themself. One per account; it is opened by the traveller's first change. Its rules are its own: what a description,
  * a photo and preferences may be, which elements a host sees, and who may report its photo, and how often. What a host sees of it
  * besides — the visas, the stamps, the reviews — is derived where it is read, never kept here.
@@ -248,7 +248,7 @@ export class TravellerPassport extends AggregateRoot {
   }
 
   /**
-   * Removes the photo an upheld report was about, and nothing else (ADR 144). A photo already replaced or removed is left as it is,
+   * Removes the photo an upheld report was about, and nothing else (ADR 145). A photo already replaced or removed is left as it is,
    * so a decision told twice removes it once: it answers whether it removed it.
    */
   removeUpheldPhoto(photoId: string): boolean {

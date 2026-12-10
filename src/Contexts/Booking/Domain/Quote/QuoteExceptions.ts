@@ -175,3 +175,15 @@ export class MoreChildrenThanGuests extends Exception {
     });
   }
 }
+
+/** A free stay is no longer than its host takes one, at most 14 nights (the free-hosting storm). */
+export class FreeStayTooLong extends Exception {
+  constructor(nights: number, maxNights: number) {
+    super({
+      service: 'Booking',
+      type: 'FreeStayTooLong',
+      message: 'This free stay is longer than its host takes one',
+      context: { nights, maxNights },
+    });
+  }
+}

@@ -127,6 +127,9 @@
       payBlock = `<p>${T.cancelledBy[c ? c.by : 'traveller']} ${c ? when(c.at) : ''}.</p>`;
       if (b.refund)
         payBlock += `<p>${T.refund[b.refund.status].replace('{amount}', money(b.refund.amount, b.currency))}</p>`;
+    } else if (b.total === 0 && b.status === 'confirmed') {
+      // A free stay owes nothing: nobody pays it, and its arrival is given as a paid stay's is (the free-hosting storm).
+      payBlock = `<p>${T.nothingToPay}</p>`;
     } else if (p) {
       const due = p.dueBy ? `<p class="muted">${T.dueBy.replace('{when}', when(p.dueBy))}</p>` : '';
       if (p.status === 'due')
@@ -149,12 +152,13 @@
       <div class="actions"><a class="pill-btn" href="../messages/?listing=${encodeURIComponent(b.listingId)}&booking=${encodeURIComponent(b.id)}${S.keep ? '&' + S.keep.slice(1) : ''}">${esc(T.writeHost)}</a></div>
       <section class="auth-card"><h3>${T.total}</h3><table class="ledger-table tabular"><tbody>${lines}<tr class="total"><td>${T.totalLine}</td><td>${money(b.total, b.currency)}</td></tr></tbody></table>
         <p class="muted small">${T.policy}: ${esc(b.cancellationPolicy)}</p></section>
+      ${b.introduction ? `<section class="auth-card"><h3>${T.introduction}</h3><p>${esc(b.introduction)}</p></section>` : ''}
       <section class="auth-card" id="pay-card"><h3>${T.paymentTitle}</h3>${payBlock}</section>
       <section class="auth-card" id="arrival" hidden></section>
       <section class="auth-card" id="receipts" hidden><h3>${T.receipts}</h3><ul id="receipts-list"></ul></section>
       <section class="auth-card trust" id="trust"></section>`;
     protections(b);
-    if (b.status === 'confirmed' && p && (p.status === 'paid' || p.status === 'declared'))
+    if (b.status === 'confirmed' && ((p && (p.status === 'paid' || p.status === 'declared')) || b.total === 0))
       arrival(id).catch(() => null);
     if (r.offline) return;
     document.getElementById('refresh')?.addEventListener('click', () => one(id));

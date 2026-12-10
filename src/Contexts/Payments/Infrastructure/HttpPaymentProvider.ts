@@ -3,6 +3,7 @@ import { IResult, Result } from '@Architecture/Domain';
 import {
   IPaymentProvider,
   ProviderAccount,
+  ProviderCardCheck,
   ProviderPayment,
   ProviderPayout,
   ProviderRefund,
@@ -133,6 +134,25 @@ export class HttpPaymentProvider implements IPaymentProvider {
     }
     // The subscription's own checks are the aggregate's: the answer is handed on as the provider gave it (ADR 139).
     return Result.ok({ id: body.id as string, status: body.status as string, payUrl: body.payUrl as string });
+  }
+
+  async createCardCheck({
+    reference,
+    idempotencyKey,
+    returnPath,
+  }: {
+    reference: string;
+    idempotencyKey: string;
+    returnPath: string;
+  }): Promise<IResult<ProviderCardCheck>> {
+    const answered = await this.#post('/card-checks', { reference, returnPath }, idempotencyKey);
+    if (answered.isFailure()) return Result.fail(answered.error);
+    const body = answered.data as Partial<ProviderCardCheck> | null;
+    if (body === null || typeof body !== 'object') {
+      return Result.fail(new PaymentProviderUnavailable('the provider answered a card check it did not describe'));
+    }
+    // The check's own rules are the aggregate's: the answer is handed on as the provider gave it (the free-hosting storm).
+    return Result.ok({ id: body.id as string, status: body.status as string, checkUrl: body.checkUrl as string });
   }
 
   async changeSubscriptionAmount({

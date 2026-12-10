@@ -13,7 +13,7 @@ import { passportPhotoUrl } from '@Contexts/Accounts/Application/Passports';
 import { SetPassportPhotoCommandEvent } from './SetPassportPhotoCommandEvent';
 
 /**
- * The signed-in traveller sets the photo of their passport (ADR 144). The file is held to the passport's rules (a JPEG, a PNG or a
+ * The signed-in traveller sets the photo of their passport (ADR 145). The file is held to the passport's rules (a JPEG, a PNG or a
  * WebP of at most 5 MB), normalised (upright, at most 480 pixels a side, a JPEG with no metadata) and kept under an id born here,
  * in the command's transaction; the photo it replaces is no longer kept. The answer is the photo: its id and where it is read.
  */
@@ -37,7 +37,7 @@ export class SetPassportPhotoCommandHandler extends CommandHandler<SetPassportPh
     const normalised = await this.normaliser.normalise({ type: file.data.type, bytes });
     if (normalised.isFailure()) return normalised;
 
-    // A passport is opened by its traveller's first change (ADR 144).
+    // A passport is opened by its traveller's first change (ADR 145).
     const passport =
       (await this.passports.findByAccount(by.data.value)) ?? TravellerPassport.openFor(new Id(by.data.value));
     const photoId = Id.generate().value;

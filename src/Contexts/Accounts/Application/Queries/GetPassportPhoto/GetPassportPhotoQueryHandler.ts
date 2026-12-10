@@ -8,7 +8,7 @@ import { PassportPhotoBytesView } from '@Contexts/Accounts/Domain/Passport/Passp
 import { PassportReaders } from '@Contexts/Accounts/Application/Passports';
 
 /**
- * The bytes of a passport photo, read by whom the passport shows it to (ADR 144): its traveller; a host they asked, when they show
+ * The bytes of a passport photo, read by whom the passport shows it to (ADR 145): its traveller; a host they asked, when they show
  * the photo; an administrator, who moderates it. A photo replaced or removed is no longer read. Anyone else is refused as for the
  * passport: the photo has no public address.
  */

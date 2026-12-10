@@ -10,7 +10,7 @@ import { PassportReaders } from '@Contexts/Accounts/Application/Passports';
 import { ReportPassportPhotoCommandEvent } from './ReportPassportPhotoCommandEvent';
 
 /**
- * A signed-in account reports the photo of a traveller's passport (ADR 144). Only someone it is shown to may: a host the traveller
+ * A signed-in account reports the photo of a traveller's passport (ADR 145). Only someone it is shown to may: a host the traveller
  * asked to stay with, when the traveller shows the photo; anyone else is refused as for reading it. The passport refuses its own
  * traveller, a second report by one account and a reason that is empty or too long; the report's id is born there, and Moderation
  * hears of it in Accounts' published language.

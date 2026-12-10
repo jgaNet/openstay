@@ -3,7 +3,14 @@ import { IResult, Result } from '@Architecture/Domain';
 import { InvalidListingReportDetails, InvalidListingReportReason } from './ModerationCaseExceptions';
 
 /** Why a listing is reported: one of these, as the reporter chose it. */
-export const LISTING_REPORT_REASONS = ['inaccurate', 'scam', 'offensive', 'unsafe', 'other'] as const;
+export const LISTING_REPORT_REASONS = [
+  'inaccurate',
+  'scam',
+  'offensive',
+  'unsafe',
+  'asked-for-money',
+  'other',
+] as const;
 export type ListingReportReason = (typeof LISTING_REPORT_REASONS)[number];
 
 /** The details of a report are at most this many characters, counted as written. */

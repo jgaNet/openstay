@@ -158,7 +158,7 @@ describe('StayReviews: the host reviews the guest', () => {
   });
 });
 
-describe('StayReviews: the host gives the guest an appreciation (ADR 145)', () => {
+describe('StayReviews: the host gives the guest an appreciation (ADR 146)', () => {
   it('keeps one appreciation of the closed list, or none', () => {
     const given = opened();
     expect(given.reviewByGuest(guestReview({ appreciation: 'bon-vivant' })).isFailure()).toBe(false);

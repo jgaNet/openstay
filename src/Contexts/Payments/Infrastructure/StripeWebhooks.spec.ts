@@ -120,6 +120,29 @@ describe("StripeWebhooks, Stripe's events in OpenStay's words", () => {
     });
   });
 
+  it('reads a card check’s session completed as the card verified, and expired as the check ended (the free-hosting storm)', async () => {
+    const webhooks = webhooksWith();
+    const session = (type: string) =>
+      signed(
+        event(type, {
+          id: 'cs_setup_1',
+          mode: 'setup',
+          payment_status: 'no_payment_required',
+          metadata: { reference: 'card-check:acc_1' },
+        }),
+      );
+    const verified = session('checkout.session.completed');
+    expect(await webhooks.read(verified.body, verified.headers, now)).toMatchObject({
+      events: [{ type: 'card.verified', data: { id: 'cs_setup_1', reference: 'card-check:acc_1' } }],
+    });
+    const expired = session('checkout.session.expired');
+    expect(await webhooks.read(expired.body, expired.headers, now)).toMatchObject({
+      events: [
+        { type: 'card.check.ended', data: { id: 'cs_setup_1', reference: 'card-check:acc_1', reason: 'expired' } },
+      ],
+    });
+  });
+
   it('reads a refund by its status, with the booking and the session it carries', async () => {
     const webhooks = webhooksWith();
     const refund = (type: string, status: string) =>

@@ -9,7 +9,7 @@ import { IListingSettingNames } from '@Contexts/Accounts/Application/Ports/IList
 import { SetTravelPreferencesCommandEvent } from './SetTravelPreferencesCommandEvent';
 
 /**
- * The signed-in traveller sets their travel preferences (ADR 144): the party, a pet, the settings they look for — named in the list
+ * The signed-in traveller sets their travel preferences (ADR 145): the party, a pet, the settings they look for — named in the list
  * Listings has now — and the currency prices are shown in. Private: they prefill a search and a booking, and decide nothing.
  */
 export class SetTravelPreferencesCommandHandler extends CommandHandler<SetTravelPreferencesCommandEvent> {
@@ -24,7 +24,7 @@ export class SetTravelPreferencesCommandHandler extends CommandHandler<SetTravel
     const by = requireSignedIn(context, 'Accounts');
     if (by.isFailure()) return by;
 
-    // A passport is opened by its traveller's first change (ADR 144).
+    // A passport is opened by its traveller's first change (ADR 145).
     const passport =
       (await this.passports.findByAccount(by.data.value)) ?? TravellerPassport.openFor(new Id(by.data.value));
     const set = passport.setPreferences(payload, await this.settings.names());

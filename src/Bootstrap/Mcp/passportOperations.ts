@@ -20,7 +20,7 @@ import {
 import { PendingOperation, withId, type JsonSchema, type Operation } from './table';
 
 /**
- * The traveller's passport (ADR 144) on the MCP channel: the traveller reads it, as data or as a card where the client renders
+ * The traveller's passport (ADR 145) on the MCP channel: the traveller reads it, as data or as a card where the client renders
  * views, describes it, chooses what a host sees and sets their travel preferences; a host reads the passport of a traveller who
  * asked them, and may report its photo. A view never sees a token, so the photo is answered inline, as a data URL of its bytes
  * (a JPEG of at most 480 pixels a side), to whom the passport shows it; its address stays the API's.

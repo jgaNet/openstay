@@ -2,7 +2,7 @@ import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListin
 import { IListingPlaces, ListingPlace } from '@Contexts/Accounts/Application/Ports/IListingPlaces';
 
 /**
- * Answers Accounts' ListingPlaces port from Listings' read model (ADR 144): where each listing is, for the stamps of a passport.
+ * Answers Accounts' ListingPlaces port from Listings' read model (ADR 145): where each listing is, for the stamps of a passport.
  * Accounts owns the question; this is the only place Listings' read model is read for it.
  */
 export class PlacesOfListings implements IListingPlaces {

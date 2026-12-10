@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  OpenStay's traveller passport, an MCP Apps view (ADR 144, ADR 135): the passport show_my_passport answers, as the card a host the
+  OpenStay's traveller passport, an MCP Apps view (ADR 145, ADR 135): the passport show_my_passport answers, as the card a host the
   traveller asks sees — the name and the initial, the visas, and each element the traveller shows — beside the switches that show
   or hide each element (set_passport_visibility, through the host, on the person's gesture), the stamps of the completed stays and
   the travel preferences, which are never shown. Presentation only: every value is the one OpenStay answered, the photo inline as
@@ -24,7 +24,7 @@
       .visas { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
       .visa { border: 1.5px solid var(--os-accent); color: var(--os-text); border-radius: 8px; padding: 2px 8px; font-size: 0.78rem; font-weight: 600; }
       .visa[data-missing] { border-style: dashed; border-color: var(--os-border); color: var(--os-muted); }
-      /* The stamps (ADR 145): ink stamps in ten shapes (site/ink-stamp.js), each in its own ink and tilt (from its stay); the host's appreciation on the band, the month in small where the shape has room. */
+      /* The stamps (ADR 146): ink stamps in ten shapes (site/ink-stamp.js), each in its own ink and tilt (from its stay); the host's appreciation on the band, the month in small where the shape has room. */
       .stamps { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px 10px; list-style: none; padding: 4px 2px; margin: 10px 0 0; }
       .stamps.small { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px 6px; }
       .stamp { --ink: light-dark(#0a5c55, #5eead4); justify-self: center; width: 100%; max-width: 120px; color: var(--ink); transform: rotate(var(--tilt, -4deg)); animation: stamp-in 420ms cubic-bezier(0.2, 1.6, 0.4, 1) both; animation-delay: calc(var(--order, 0) * 70ms); }
@@ -224,7 +224,7 @@
             );
           }
 
-          // A stamp is inked by site/ink-stamp.js (ADR 145): its shape, ink and tilt come from its stay.
+          // A stamp is inked by site/ink-stamp.js (ADR 146): its shape, ink and tilt come from its stay.
           const stamp = (s, order, withCountry) => {
             const inked = OpenStayInkStamp.inkStamp({
               key: s.bookingId,

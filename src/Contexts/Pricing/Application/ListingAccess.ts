@@ -18,6 +18,7 @@ export function accessOf(
     hostId: new Id(facts.hostId),
     by: { id: by, managesOrganisation: !hostOnly && facts.managesOrganisation },
     archived: facts.archived,
+    free: facts.free,
   };
 }
 

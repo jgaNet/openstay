@@ -1,5 +1,5 @@
 /**
- * What hosts said of a traveller's stays, in Accounts' words (ADR 145): for each stay whose host gave an appreciation and whose
+ * What hosts said of a traveller's stays, in Accounts' words (ADR 146): for each stay whose host gave an appreciation and whose
  * reviews are published on `today`, the appreciation. Accounts owns the question; Reviews answers it from its read model.
  */
 export interface IStayAppreciations {

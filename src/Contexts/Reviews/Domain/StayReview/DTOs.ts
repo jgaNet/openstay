@@ -26,7 +26,7 @@ export interface GuestReviewInput {
   at: Date;
   rating: number;
   comment: string;
-  /** One of the appreciations a host may give (ADR 145), or none. */
+  /** One of the appreciations a host may give (ADR 146), or none. */
   appreciation?: string | null;
 }
 
@@ -65,7 +65,7 @@ export interface GuestReviewSnapshot {
   authorId: string;
   rating: number;
   comment: string;
-  /** The appreciation the host gave the guest (ADR 145), `null` when they gave none. */
+  /** The appreciation the host gave the guest (ADR 146), `null` when they gave none. */
   appreciation: string | null;
   createdAt: string;
   /** Whether an upheld report removed it: a removed review is read by no one and its author cannot write it again. */

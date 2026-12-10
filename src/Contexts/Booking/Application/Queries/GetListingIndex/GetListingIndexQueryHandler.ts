@@ -9,7 +9,14 @@ import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedH
 import { SearchFilters } from '@Contexts/Booking/Domain/Search/Search';
 
 /** No filter: the index is every listing the search shows, whatever a traveller would filter on. */
-const EVERY_LISTING: SearchFilters = { currency: null, maxPrice: null, amenities: [], settings: [], pets: false };
+const EVERY_LISTING: SearchFilters = {
+  currency: null,
+  maxPrice: null,
+  amenities: [],
+  settings: [],
+  pets: false,
+  free: false,
+};
 
 /** The query takes nothing: the index is the same for everyone. */
 export type GetListingIndexQuery = Record<string, never>;

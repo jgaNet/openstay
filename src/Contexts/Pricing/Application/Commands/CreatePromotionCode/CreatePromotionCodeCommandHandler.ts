@@ -7,7 +7,7 @@ import { IPromotionCodes } from '@Contexts/Pricing/Domain/PromotionCode/Ports/IP
 import { PromotionCodeExists } from '@Contexts/Pricing/Domain/PromotionCode/PromotionCodeExceptions';
 import { accessOf } from '@Contexts/Pricing/Application/ListingAccess';
 import { IListingHosts } from '@Contexts/Pricing/Application/Ports/IListingHosts';
-import { NotYourListing } from '@Contexts/Pricing/Domain/ListingPrices/PricingExceptions';
+import { ListingIsFree, NotYourListing } from '@Contexts/Pricing/Domain/ListingPrices/PricingExceptions';
 
 import { CreatePromotionCodeCommandEvent } from './CreatePromotionCodeCommandEvent';
 
@@ -34,6 +34,8 @@ export class CreatePromotionCodeCommandHandler extends CommandHandler<CreateProm
     if (access.hostId.value !== by.data.value && !access.by.managesOrganisation) {
       return Result.fail(new NotYourListing());
     }
+    // A listing hosted for free has no price for a code to discount (the free-hosting storm).
+    if (access.free) return Result.fail(new ListingIsFree());
 
     const created = PromotionCode.create({
       listingId: payload.listingId,

@@ -1,4 +1,4 @@
-// The traveller's passport (ADR 144): the card a host the traveller asked sees, built from GET /accounts/me/passport, beside what
+// The traveller's passport (ADR 145): the card a host the traveller asked sees, built from GET /accounts/me/passport, beside what
 // makes it — which elements a host sees (PUT …/visibility), the description (PUT /accounts/me/passport), the photo (PUT …/photo,
 // the bytes; POST …/photo/remove), the stamps of the completed stays, and the travel preferences (PUT …/preferences), never shown.
 // The page decides nothing: every value is the API's to refuse, and a refusal is shown in the page's words.
@@ -53,7 +53,7 @@
     }
   };
 
-  // The stamps, inked by site/ink-stamp.js (ADR 145): each one's shape, ink and tilt come from its stay; the host's appreciation
+  // The stamps, inked by site/ink-stamp.js (ADR 146): each one's shape, ink and tilt come from its stay; the host's appreciation
   // on its band, the month in small where the shape has room. Built as nodes, never as markup.
   function stampList(list, withCountry) {
     const ul = document.createElement('ul');

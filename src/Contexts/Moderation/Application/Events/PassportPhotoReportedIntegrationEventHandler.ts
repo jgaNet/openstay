@@ -9,7 +9,7 @@ import { IModerationCaseRepository } from '@Contexts/Moderation/Domain/Moderatio
 const CONFLICT_ATTEMPTS = 3;
 
 /**
- * The anti-corruption reaction to Accounts' reported passport photo (ADR 144): the report is kept on the case of the photo, under
+ * The anti-corruption reaction to Accounts' reported passport photo (ADR 145): the report is kept on the case of the photo, under
  * the id Accounts born for it, as a review's is (ADR 66); an upheld one is told back as ReportUpheld, of kind passport-photo.
  * A fact told twice is kept once. A conflict re-reads the case and re-decides, up to three attempts.
  */

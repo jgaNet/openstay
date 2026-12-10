@@ -2,7 +2,7 @@ import { IntegrationEvent } from '@Architecture/Domain/EventTypes';
 
 /**
  * What an upheld report is about, as Moderation says it: a message of a conversation, a published review, a listing, or the photo
- * of a traveller's passport (ADR 144). The kind is Moderation's word for the subject; each consumer reads it in its own words
+ * of a traveller's passport (ADR 145). The kind is Moderation's word for the subject; each consumer reads it in its own words
  * (ADR 67).
  */
 export type UpheldSubjectKind = 'message' | 'review' | 'listing' | 'passport-photo';

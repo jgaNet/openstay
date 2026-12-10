@@ -11,11 +11,11 @@ export interface StampView {
   country: string | null;
   /** The month the stay ended, `YYYY-MM`. */
   month: string;
-  /** The appreciation its host gave the traveller (ADR 145), once published, or `null`. */
+  /** The appreciation its host gave the traveller (ADR 146), once published, or `null`. */
   appreciation: string | null;
 }
 
-/** The checks the account passed, shown as visas: derived from the account, never declared (ADR 144). */
+/** The checks the account passed, shown as visas: derived from the account, never declared (ADR 145). */
 export interface VisasView {
   emailVerified: boolean;
   twoFactor: boolean;

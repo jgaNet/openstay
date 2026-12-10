@@ -5,7 +5,7 @@ import { PassportPhotoReportedIntegrationEvent } from '@SharedKernel/Application
 import { PassportPhotoReportedEvent } from '@Contexts/Accounts/Domain/Passport/PassportEvents';
 
 /**
- * Translates the report of a passport photo into Accounts' published language (ADR 144): Moderation hears of it under the report's
+ * Translates the report of a passport photo into Accounts' published language (ADR 145): Moderation hears of it under the report's
  * id, and decides on it as on a review's. It runs in a transaction of its own, and the integration event is durable with it.
  */
 export class PassportPhotoReportedHandler extends EventHandler<PassportPhotoReportedEvent> {

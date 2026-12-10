@@ -129,6 +129,9 @@ import { StripePaymentProvider } from '@Contexts/Payments/Infrastructure/StripeP
 import { StripeWebhooks } from '@Contexts/Payments/Infrastructure/StripeWebhooks';
 import { bankDetailsRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/bank-details.routes';
 import { payoutRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payouts.routes';
+import { cardCheckRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/card-check.routes';
+import { PostgresCardCheckQueries } from '@Contexts/Payments/Infrastructure/PostgresCardChecks';
+import { PaymentsTravellerCards } from '@Contexts/Booking/Infrastructure/PaymentsTravellerCards';
 import { receiptRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/receipts.routes';
 import { statementRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/statement.routes';
 import { earningsRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/earnings.routes';
@@ -524,7 +527,7 @@ export async function createApplication({
     new ReceiptsOfTravellers(new PostgresReceiptQueries(database)),
     // Closing an account is refused while a stay is to come, which Booking's read model answers (ADR 52).
     new StaysOfAccounts(new PostgresBookingQueries(database, clock)),
-    // A traveller's passport reads their bookings from Booking, and where listings are and their settings from Listings (ADR 144).
+    // A traveller's passport reads their bookings from Booking, and where listings are and their settings from Listings (ADR 145).
     {
       stays: new StaysOfTravellers(new PostgresBookingQueries(database, clock)),
       places: new PlacesOfListings(new PostgresListingQueries(database)),
@@ -614,6 +617,7 @@ export async function createApplication({
     ? new StripePaymentProvider(stripe, {
         checkoutReturnUrl: stripeCheckoutReturnUrl ?? `${frontEnd}/bookings/{reference}`,
         onboardingReturnUrl: stripeOnboardingReturnUrl ?? `${frontEnd}/`,
+        cardCheckReturnUrl: `${frontEnd}{path}`,
         feePercent: stripeFeePercent,
         feeFixed: stripeFeeFixed,
       })
@@ -689,6 +693,9 @@ export async function createApplication({
     new BookingAccountsTermsAcceptances(accounts.accountQueries),
     // A booking an agent asks for runs on the person's approval, used once in a transaction of Accounts' own (ADR 100, after ADR 47).
     new BookingAccountsApprovals(new PostgresApprovalUses(database)),
+    // A free stay is asked for by a traveller whose card Payments verified, never charged; Booking asks from Payments' read model
+    // (the free-hosting storm).
+    new PaymentsTravellerCards(new PostgresCardCheckQueries(database)),
   );
   // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
   // it is wired all the same: what needs the provider is refused, and the rest runs as before.
@@ -902,6 +909,7 @@ export async function createApplication({
     .registerRoutes('/', bookingRoutes, { bookingModule: booking })
     .registerRoutes('/', hostRoutes, { bookingModule: booking })
     .registerRoutes('/', payoutRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', cardCheckRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', payoutPauseRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', receiptRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', statementRoutes, { paymentsModule: payments.module })

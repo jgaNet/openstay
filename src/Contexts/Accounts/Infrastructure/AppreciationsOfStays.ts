@@ -3,7 +3,7 @@ import { isPublished } from '@Contexts/Reviews/Domain/StayReview/ReviewWindow';
 import { IStayAppreciations } from '@Contexts/Accounts/Application/Ports/IStayAppreciations';
 
 /**
- * Answers Accounts' StayAppreciations port from Reviews' read model (ADR 145): the appreciation a host gave with a guest review, once
+ * Answers Accounts' StayAppreciations port from Reviews' read model (ADR 146): the appreciation a host gave with a guest review, once
  * that review is published as Reviews publishes it (ADR 60) and while no upheld report removed it. Accounts owns the question; this
  * is the only place Reviews' read model is read for it.
  */

@@ -7,7 +7,7 @@ export const PASSPORT_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as
 export type PassportPhotoType = (typeof PASSPORT_PHOTO_TYPES)[number];
 
 /**
- * A photo sent for a passport (ADR 144): 1 byte to 5 MB whose first bytes say it is a JPEG, a PNG or a WebP. What it holds is
+ * A photo sent for a passport (ADR 145): 1 byte to 5 MB whose first bytes say it is a JPEG, a PNG or a WebP. What it holds is
  * decoded, turned upright and stripped of its metadata by the normaliser before it is kept.
  */
 export class PassportPhotoFile {

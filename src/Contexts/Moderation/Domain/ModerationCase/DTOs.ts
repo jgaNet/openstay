@@ -1,4 +1,4 @@
-/** What a report is about: a message of a conversation, a published review, a listing, or a passport photo (ADR 144). */
+/** What a report is about: a message of a conversation, a published review, a listing, or a passport photo (ADR 145). */
 export type ReportKind = 'message' | 'review' | 'listing' | 'passport-photo';
 
 /** The subject of a case: its kind and the id of the message, the review or the listing. */

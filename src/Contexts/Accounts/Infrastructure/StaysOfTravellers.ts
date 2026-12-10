@@ -2,7 +2,7 @@ import { IBookingQueries } from '@Contexts/Booking/Domain/Booking/Ports/IBooking
 import { ITravellerStays, TravellerStay } from '@Contexts/Accounts/Application/Ports/ITravellerStays';
 
 /**
- * Answers Accounts' TravellerStays port from Booking's read model (ADR 144): the traveller's bookings, every status, reduced to what
+ * Answers Accounts' TravellerStays port from Booking's read model (ADR 145): the traveller's bookings, every status, reduced to what
  * the passport reads. Accounts owns the question; this is the only place Booking's read model is read for it.
  */
 export class StaysOfTravellers implements ITravellerStays {

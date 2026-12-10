@@ -19,6 +19,7 @@ const host = Id.generate();
 const facts: ListingFacts = {
   hostId: host.value,
   nightlyPrice: 10000,
+  free: false,
   currency: 'EUR',
   archived: false,
   managesOrganisation: false,

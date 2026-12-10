@@ -14,7 +14,7 @@ const SIDE = 480;
 const QUALITY = 85;
 
 /**
- * The passport photos normalised with sharp (libvips), ADR 144. The header is read first, without decoding, and its size held to
+ * The passport photos normalised with sharp (libvips), ADR 145. The header is read first, without decoding, and its size held to
  * the passport's limits; the decoder is bounded too, so a header that lies cannot make it decode more. The image is then turned
  * upright, made at most 480 pixels a side and written as a JPEG with no metadata: sharp drops it unless asked to keep it.
  */

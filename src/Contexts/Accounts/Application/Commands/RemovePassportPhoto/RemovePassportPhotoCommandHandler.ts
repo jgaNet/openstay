@@ -9,7 +9,7 @@ import { IPassportPhotoFiles } from '@Contexts/Accounts/Application/Ports/IPassp
 import { RemovePassportPhotoCommandEvent } from './RemovePassportPhotoCommandEvent';
 
 /**
- * The signed-in traveller removes the photo of their passport (ADR 144); a passport with none is refused. Its bytes are deleted in
+ * The signed-in traveller removes the photo of their passport (ADR 145); a passport with none is refused. Its bytes are deleted in
  * the command's transaction.
  */
 export class RemovePassportPhotoCommandHandler extends CommandHandler<RemovePassportPhotoCommandEvent> {

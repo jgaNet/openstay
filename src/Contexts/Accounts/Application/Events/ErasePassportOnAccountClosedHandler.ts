@@ -9,7 +9,7 @@ import { IPassportPhotoFiles } from '@Contexts/Accounts/Application/Ports/IPassp
 const CONFLICT_ATTEMPTS = 3;
 
 /**
- * The account closed, and its passport goes with it (ADR 52, ADR 144): every text, the photo and its bytes, the choices and the
+ * The account closed, and its passport goes with it (ADR 52, ADR 145): every text, the photo and its bytes, the choices and the
  * preferences. An account with no passport has nothing to erase. A fact told twice erases once more, which changes nothing.
  */
 export class ErasePassportOnAccountClosedHandler extends EventHandler<AccountClosedEvent> {

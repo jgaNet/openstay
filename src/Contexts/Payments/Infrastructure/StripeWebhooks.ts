@@ -22,6 +22,8 @@ import { accountStatus } from '@Contexts/Payments/Infrastructure/StripePaymentPr
  * | `account.updated`                                             | `account.updated`   |
  * | `invoice.paid` of a subscription                              | `subscription.charged` |
  * | `customer.subscription.deleted`                               | `subscription.ended` |
+ * | `checkout.session.completed` of a card check (setup mode)      | `card.verified`     |
+ * | `checkout.session.expired` of a card check (setup mode)        | `card.check.ended`  |
  *
  * A monthly donation's subscription (ADR 139) is named by the reference its Subscription carries: an invoice paid is one month taken,
  * with Stripe's fee read from its charge's balance transaction; a Checkout Session in subscription mode completing is nothing of its
@@ -99,6 +101,13 @@ export class StripeWebhooks implements IProviderWebhooks {
       case 'checkout.session.completed':
         // A monthly donation's first month is said by its first invoice paid, not by its page (ADR 139).
         if (text(object, 'mode') === 'subscription') return null;
+        // A card check verified the card, charging nothing (the free-hosting storm).
+        if (text(object, 'mode') === 'setup') {
+          return {
+            type: 'card.verified',
+            data: { id: text(object, 'id'), reference: text(child(object, 'metadata'), 'reference') },
+          };
+        }
         // A payment that settles later (a SEPA debit) completes the session unpaid: its own event says how it ended.
         if (text(object, 'payment_status') !== 'paid') return null;
         return this.#succeeded(object);
@@ -113,6 +122,17 @@ export class StripeWebhooks implements IProviderWebhooks {
             type: 'subscription.ended',
             data: {
               subscription: text(object, 'id'),
+              reference: text(child(object, 'metadata'), 'reference'),
+              reason: 'expired',
+            },
+          };
+        }
+        // A card check's page expired unverified (the free-hosting storm).
+        if (text(object, 'mode') === 'setup') {
+          return {
+            type: 'card.check.ended',
+            data: {
+              id: text(object, 'id'),
               reference: text(child(object, 'metadata'), 'reference'),
               reason: 'expired',
             },

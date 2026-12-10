@@ -16,7 +16,7 @@ import { GetTravellerPassportQueryHandler } from '@Contexts/Accounts/Application
 /** A refusal of a read, answered at once: 401 for a caller not signed in, 403 for one the passport is not shown to, 404 else. */
 const STATUS: Record<string, number> = { NotAllowed: 401, PassportNotShared: 403, NotFound: 404 };
 
-/** A traveller's passport over HTTP (ADR 144). */
+/** A traveller's passport over HTTP (ADR 145). */
 export class FastifyPassportController {
   #module: Module;
 

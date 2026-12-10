@@ -1,6 +1,6 @@
 import { DomainEvent } from '@Architecture/Domain';
 
-/** A traveller's passport was opened, by the first change they made to it (ADR 144). */
+/** A traveller's passport was opened, by the first change they made to it (ADR 145). */
 export class PassportOpenedEvent extends DomainEvent<{ passportId: string; accountId: string }> {}
 
 /** A traveller described themself on their passport: their name, presentation, languages, city. */
@@ -32,5 +32,5 @@ export class PassportPhotoReportedEvent extends DomainEvent<{
   reportedAt: string;
 }> {}
 
-/** A passport was erased with the account that closed (ADR 52, ADR 144). */
+/** A passport was erased with the account that closed (ADR 52, ADR 145). */
 export class PassportErasedEvent extends DomainEvent<{ accountId: string }> {}

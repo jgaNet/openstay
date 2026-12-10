@@ -7,12 +7,13 @@ const DescriptionProperties = {
   title: { type: 'string' },
   city: { type: 'string' },
   capacity: { type: 'number' },
-  nightlyPrice: { type: 'number' },
+  /** Left out or null for a listing hosted for free (the free-hosting storm); a paid listing is not published without it. */
+  nightlyPrice: { type: ['number', 'null'] },
   cleaningFee: { type: 'number' },
   cancellationPolicy: { type: 'string' },
 } as const;
 
-const DescriptionFields = ['title', 'city', 'capacity', 'nightlyPrice', 'cleaningFee', 'cancellationPolicy'];
+const DescriptionFields = ['title', 'city', 'capacity', 'cleaningFee', 'cancellationPolicy'];
 
 /** A listing is drafted with its country and its currency, which may be left out: France and the euro then (ADR 86). Its describe has none: a country is set on its own route. */
 /** The shape only: the text and the counts a description may carry beside its fields; their rules are the domain's (API-BODY-SHAPE). */
@@ -132,6 +133,21 @@ export const SetBookingModeBodySchema = {
   type: 'object',
   required: ['mode'],
   properties: { mode: { type: 'string' } },
+} as const;
+
+/** The shape only: whether the listing is hosted for free, and the longest free stay; its length is the domain's to refuse. */
+export const SetFreeHostingBodySchema = {
+  type: 'object',
+  required: ['free'],
+  properties: {
+    free: { type: 'boolean' },
+    maxNights: { type: ['integer', 'null'] },
+    cardRequired: {
+      type: 'boolean',
+      description:
+        'Whether the traveller is asked for a card verified at the provider, never charged; false when left out',
+    },
+  },
 } as const;
 
 /** The shape only: a visibility is `listed` or `unlisted`, which is the domain's to refuse. */
@@ -296,7 +312,23 @@ const ListingProperties = {
   bedrooms: { type: ['number', 'null'] },
   beds: { type: ['number', 'null'] },
   bathrooms: { type: ['number', 'null'] },
-  nightlyPrice: { type: 'number' },
+  nightlyPrice: {
+    type: ['number', 'null'],
+    description: 'In cents; null while the listing is hosted for free and asks no price',
+  },
+  free: {
+    type: 'boolean',
+    description: 'Whether the host hosts for free: nothing is paid, a stay is on request (the free-hosting storm)',
+  },
+  freeMaxNights: {
+    type: ['integer', 'null'],
+    description: 'The longest free stay, in nights; null for a paid listing',
+  },
+  freeCardRequired: {
+    type: 'boolean',
+    description:
+      'Whether the host of a free listing asks the traveller for a card verified at the provider, never charged',
+  },
   cleaningFee: { type: 'number' },
   currency: { type: 'string' },
   cancellationPolicy: { type: 'string', enum: ['flexible', 'moderate', 'strict'] },
@@ -891,6 +923,9 @@ const ChecklistCurrentSchema = {
       'bathrooms',
       'amenities',
       'nightlyPrice',
+      'free',
+      'freeMaxNights',
+      'freeCardRequired',
       'cleaningFee',
       'currency',
       'touristTax',

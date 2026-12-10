@@ -1,5 +1,5 @@
 /**
- * The appreciations a host may give the guest of a stay, with their review (ADR 145): one word on how the stay went, never on who the
+ * The appreciations a host may give the guest of a stay, with their review (ADR 146): one word on how the stay went, never on who the
  * guest is, taken from this closed list and nothing else. The traveller's passport shows it on the stamp of that stay.
  */
 export const APPRECIATIONS = [

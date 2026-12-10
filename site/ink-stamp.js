@@ -1,11 +1,11 @@
-// The ink stamp of a completed stay (ADR 144, 145): one of ten shapes, inked by hand, the city, the country when there is room,
+// The ink stamp of a completed stay (ADR 145, 146): one of ten shapes, inked by hand, the city, the country when there is room,
 // the appreciation its host gave on the band and the month in small where the shape has room (on the band when there is no
 // appreciation). Drawn as SVG in currentColor, so the page's ink classes colour it, and built node by node from text, never
 // from markup. Shared by the passport page and the show_my_passport view, which inlines this file (mcp-apps/…, apps.ts).
 (function (root) {
   'use strict';
 
-  // The emoji of each appreciation a host may give (ADR 145); its words are the page's.
+  // The emoji of each appreciation a host may give (ADR 146); its words are the page's.
   const SIGNS = {
     exemplary: '🏅',
     careful: '🧺',

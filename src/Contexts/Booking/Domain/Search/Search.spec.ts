@@ -10,7 +10,7 @@ describe('Search', () => {
       area: null,
       stay: null,
       guests: 1,
-      filters: { currency: null, maxPrice: null, amenities: [], settings: [], pets: false },
+      filters: { currency: null, maxPrice: null, amenities: [], settings: [], pets: false, free: false },
       sort: 'default',
       examples: 'none',
     });
@@ -30,7 +30,14 @@ describe('Search', () => {
       amenities: ['wifi', 'pool'],
       settings: [],
       pets: true,
+      free: false,
     });
+  });
+
+  it('finds only the listings hosted for free when asked (the free-hosting storm)', () => {
+    expect(Search.create({ city: 'Lisbon', free: 'true' }).data?.value.filters.free).toBe(true);
+    expect(Search.create({ city: 'Lisbon', free: 'false' }).data?.value.filters.free).toBe(false);
+    expect(Search.create({ city: 'Lisbon' }).data?.value.filters.free).toBe(false);
   });
 
   it('reads the settings named, each once, in the order given (ADR 122)', () => {
@@ -48,6 +55,7 @@ describe('Search', () => {
       amenities: [],
       settings: [],
       pets: false,
+      free: false,
     });
   });
 
@@ -61,6 +69,7 @@ describe('Search', () => {
     ['a setting outside the list', { city: 'Lisbon', settings: 'seaside,moon' }, 'UnknownFilterSetting'],
     ['an empty setting between commas', { city: 'Lisbon', settings: 'seaside,,city' }, 'UnknownFilterSetting'],
     ['pets that are neither true nor false', { city: 'Lisbon', pets: 'yes' }, 'InvalidPets'],
+    ['a free filter that is neither true nor false', { city: 'Lisbon', free: 'yes' }, 'InvalidFreeFilter'],
   ])('refuses %s', (_, raw, type) => {
     const search = Search.create(raw);
     expect(search.isFailure()).toBe(true);

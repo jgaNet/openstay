@@ -1,4 +1,4 @@
-# The traveller's passport, as the session with the maintainer decided it on 10 December 2026 (ADR 144), and as v1 carries it.
+# The traveller's passport, as the session with the maintainer decided it on 10 December 2026 (ADR 145), and as v1 carries it.
 schemaVersion: 1
 feature: traveller-passport
 intent: A traveller shapes a passport that reassures the hosts they ask to stay with and keeps their own travels, stamps and preferences.
@@ -39,14 +39,14 @@ hotSpots:
   decision: 'Reported by a host who can see it (ReportPassportPhoto; a second report by the same account is refused,
     AlreadyReported), told to Moderation by an integration event, decided there as any report; an upheld report removes
     the photo (PassportPhotoRemoved, by moderation) and nothing else. A new relationship, Moderation → Accounts over
-    ReportUpheld, declared in the map with ADR 144; the subject kind passport-photo is added to ReportUpheld.'
+    ReportUpheld, declared in the map with ADR 145; the subject kind passport-photo is added to ReportUpheld.'
 - question: Stamps — declared or derived?
   decision: 'Derived: one per stay the traveller completed (checked out, not cancelled), with the listing''s city, its
     country and the month, read from Booking through the port Accounts owns (TravellerStays), the listing''s place read
     from Listings through another (ListingPlaces), when the passport is read; "traveller since" is the month of the first
     completed stay. Nobody declares a stamp, and nothing is copied.'
 - question: Does a stamp say how the stay went?
-  decision: 'Yes (the maintainer, 10 December 2026, ADR 145): the host may add one appreciation to their review of the guest,
+  decision: 'Yes (the maintainer, 10 December 2026, ADR 146): the host may add one appreciation to their review of the guest,
     from a closed list of sixteen on how the stay went (exemplary, careful, spotless, quiet, follows-house-rules, on-time,
     great-communicator, easy-going, self-sufficient, warm, fun, bon-vivant, curious, thoughtful, welcome-back,
     lovely-family); another value is refused (UnknownAppreciation). It is shown on the stamp of that stay once the review

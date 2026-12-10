@@ -3,6 +3,7 @@ import { IResult, Result } from '@Architecture/Domain';
 import {
   IPaymentProvider,
   ProviderAccount,
+  ProviderCardCheck,
   ProviderPayment,
   ProviderPayout,
   ProviderRefund,
@@ -30,6 +31,10 @@ export class NoPaymentProvider implements IPaymentProvider {
   }
 
   async endSubscription(): Promise<IResult<undefined>> {
+    return Result.fail(new PaymentProviderNotConfigured());
+  }
+
+  async createCardCheck(): Promise<IResult<ProviderCardCheck>> {
     return Result.fail(new PaymentProviderNotConfigured());
   }
 

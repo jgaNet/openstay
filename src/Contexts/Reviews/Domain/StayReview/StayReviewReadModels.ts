@@ -26,7 +26,7 @@ export interface GuestReviewReadModel {
   authorId: string;
   rating: number;
   comment: string;
-  /** The appreciation the host gave the guest (ADR 145), `null` when they gave none. */
+  /** The appreciation the host gave the guest (ADR 146), `null` when they gave none. */
   appreciation: string | null;
   createdAt: string;
   /** Whether an upheld report removed it: a removed review is read by no one. */

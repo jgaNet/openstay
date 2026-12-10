@@ -1683,7 +1683,7 @@ test('the passport: the card as the host sees it, the stamps, the preferences; a
   assert.match(await card.textContent(), /<b>pas de balise<\/b>/);
   assert.doesNotMatch(await card.textContent(), /Lyon/);
   assert.match(await card.textContent(), /Double authentification — à obtenir/);
-  // Ink stamps: the appreciation its host gave on the band, the month in small, short where room is scarce (ADR 145).
+  // Ink stamps: the appreciation its host gave on the band, the month in small, short where room is scarce (ADR 146).
   assert.deepEqual(
     await frame
       .locator('ul.stamps')

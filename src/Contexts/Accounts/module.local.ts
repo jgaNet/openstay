@@ -205,10 +205,10 @@ import { PostgresActingSessionQueries } from '@Contexts/Accounts/Infrastructure/
  * request, at `clock`; the MCP transport asks GetActingSession, as the administrator, at each call.
  * `passwordResetTokens` proposes the tokens a password reset link carries, 32 random bytes (ADR 128); a link works for
  * PASSWORD_RESET_TTL_SECONDS, half an hour.
- * `passport` holds what the traveller's passport asks other contexts (ADR 144), each through a port Accounts owns: the traveller's
+ * `passport` holds what the traveller's passport asks other contexts (ADR 145), each through a port Accounts owns: the traveller's
  * bookings (Booking), where listings are and the names of their settings (Listings); its photos are normalised by `normaliser`.
  */
-/** What a passport asks of Booking and Listings, and how its photos are normalised (ADR 144). */
+/** What a passport asks of Booking and Listings, and how its photos are normalised (ADR 145). */
 export interface PassportSources {
   stays: ITravellerStays;
   places: IListingPlaces;

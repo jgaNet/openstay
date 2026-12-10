@@ -168,7 +168,7 @@ contexts:
       - term: Administrator
         meaning: an account whose email is in ADMIN_EMAILS; not a role, decided here and read by other contexts through the read model (ADR 41).
       - term: Passport
-        meaning: "a traveller's travel identity on OpenStay, which they shape and show to the hosts they ask to stay with; an image, never an identity document (ADR 144)."
+        meaning: "a traveller's travel identity on OpenStay, which they shape and show to the hosts they ask to stay with; an image, never an identity document (ADR 145)."
       - term: Visa
         meaning: "a check the account passed (an email verified, two-factor sign-in on), shown on the passport; derived, never declared."
       - term: Stamp
@@ -323,7 +323,7 @@ contexts:
       - term: Guest review
         meaning: the host's review of the traveller of one booking's stay, with a rating from 1 to 5 and a comment of 20 to 2,000 characters; written once by the listing's host or a manager of its organisation, never changed.
       - term: Appreciation
-        meaning: "one word a host may add to a guest review, from a closed list, on how the stay went, never on who the guest is; shown on the stamp of that stay once the review is published (ADR 145)."
+        meaning: "one word a host may add to a guest review, from a closed list, on how the stay went, never on who the guest is; shown on the stamp of that stay once the review is published (ADR 146)."
       - term: Review window
         meaning: the days from the day after a stay's check-out up to 14 days after it; both reviews are written in it, and the window's close publishes what is written.
       - term: Published
@@ -470,7 +470,7 @@ relationships:
       listing. Accounts asks which listings an organisation holds through a port it owns (OrganisationListings),
       answered from Listings' read model when the organisation is read (ADR 26). A traveller's export also gathers the listings they saved
       (TravellerFavourites), asked the same way (ADR 51). A traveller's passport names the city of each stay they completed
-      (ListingPlaces) and refuses a preferred setting the shared list does not name (ListingSettingNames) (ADR 144).
+      (ListingPlaces) and refuses a preferred setting the shared list does not name (ListingSettingNames) (ADR 145).
   - upstream: Accounts
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]
@@ -621,7 +621,7 @@ relationships:
     why: >-
       An upheld report of a traveller's passport photo must take the photo off the passport, and only Accounts keeps the passport.
       Moderation says that a decision was upheld, in its own words, once per subject; Accounts removes the photo by moderation and
-      keeps the rest of the passport (ADR 144). Carried by the integration event ReportUpheld (SharedKernel), read by Accounts through
+      keeps the rest of the passport (ADR 145). Carried by the integration event ReportUpheld (SharedKernel), read by Accounts through
       an anti-corruption handler.
   - upstream: Moderation
     downstream: Messaging
@@ -718,7 +718,7 @@ relationships:
     why: >-
       A traveller's export gathers their bookings, quotes and holds (TravellerBookings), and closing an account is refused while a stay is to come;
       Accounts asks Booking through ports it owns (J4 session, features 49 and 50). A traveller's passport is shown to the
-      hosts they asked to stay with and stamped with the stays they completed (TravellerStays, ADR 144).
+      hosts they asked to stay with and stamped with the stays they completed (TravellerStays, ADR 145).
   - upstream: Payments
     downstream: Accounts
     patterns: [customer-supplier, anti-corruption-layer]
@@ -801,7 +801,7 @@ relationships:
       A stamp of a traveller's passport shows the appreciation the host of that stay gave with their review, and only Reviews
       keeps the reviews and decides when they are published. Accounts asks, in its own words, what hosts said of the traveller's
       stays through a port it owns (StayAppreciations), answered from Reviews' read model when the passport is read, so Accounts
-      keeps no copy of a review (ADR 145).
+      keeps no copy of a review (ADR 146).
   - upstream: Reviews
     downstream: Listings
     patterns: [customer-supplier, anti-corruption-layer]

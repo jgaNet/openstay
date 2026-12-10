@@ -23,7 +23,7 @@ export interface TravellerExport {
   holds: ExportedHold[];
   favourites: ExportedFavourite[];
   receipts: ExportedReceipt[];
-  /** The traveller's passport as it is kept, preferences included, or null when it was never opened (ADR 144). */
+  /** The traveller's passport as it is kept, preferences included, or null when it was never opened (ADR 145). */
   passport: PassportRecordView | null;
 }
 

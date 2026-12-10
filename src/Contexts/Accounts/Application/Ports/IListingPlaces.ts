@@ -5,7 +5,7 @@ export interface ListingPlace {
 }
 
 /**
- * Where listings are, a fact of Listings asked by Accounts through a port it owns (ADR 144), for the stamps of a passport; answered
+ * Where listings are, a fact of Listings asked by Accounts through a port it owns (ADR 145), for the stamps of a passport; answered
  * by an adapter over Listings' read model. A listing no longer read is absent from the answer.
  */
 export interface IListingPlaces {

@@ -1,7 +1,8 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { Client as PgClient } from 'pg';
 import { CryptoKey, decodeJwt, decodeProtectedHeader, exportJWK, generateKeyPair, JWK, SignJWT } from 'jose';
 
 import { Logger } from '@Architecture/Application';
@@ -75,7 +76,25 @@ const logger: Logger = {
 let app: FastifyApplication;
 let origin: string;
 let api: string;
+
+/** The suite's own database, so that a test can end the sign-in session an assistant was connected in. */
+const SERVER = new URL(
+  process.env.TEST_DATABASE_URL || process.env.DATABASE_URL || 'postgresql://postgres@127.0.0.1:55432/postgres',
+);
+const DATABASE = `openstay_test_${randomUUID().replaceAll('-', '')}`;
+const databaseUrl = Object.assign(new URL(SERVER), { pathname: `/${DATABASE}` }).toString();
+async function onDatabase<T>(url: string, run: (client: PgClient) => Promise<T>): Promise<T> {
+  const client = new PgClient({ connectionString: url });
+  await client.connect();
+  try {
+    return await run(client);
+  } finally {
+    await client.end();
+  }
+}
+
 beforeAll(async () => {
+  await onDatabase(SERVER.toString(), client => client.query(`CREATE DATABASE "${DATABASE}"`));
   const { privateKey } = await generateKeyPair('ES256', { extractable: true });
   const jwk = { ...(await exportJWK(privateKey)), kid: 'suite-key' };
   const signing = await generateKeyPair('RS256', { extractable: true });
@@ -84,6 +103,7 @@ beforeAll(async () => {
     publicJwk: { ...(await exportJWK(signing.publicKey)), kid: 'assistant-key', alg: 'RS256', use: 'sig' },
   };
   app = await createApplication({
+    databaseUrl,
     oauthIssuer: () => app.address,
     oauthSigningKeys: JSON.stringify({ keys: [jwk] }),
     mcpResource: RESOURCE,
@@ -96,7 +116,10 @@ beforeAll(async () => {
   origin = app.address;
   api = `${origin}/${app.apiPrefix}`;
 });
-afterAll(() => app.stop());
+afterAll(async () => {
+  await app.stop();
+  await onDatabase(SERVER.toString(), client => client.query(`DROP DATABASE IF EXISTS "${DATABASE}" WITH (FORCE)`));
+});
 
 const request = (method: string, path: string, body?: unknown, token?: string) =>
   fetch(`${api}${path}`, {
@@ -675,6 +698,19 @@ describe('OpenStay as its own authorization server (ADR 137)', () => {
     const replayed = await refresh(clientId, body.refresh_token);
     expect(replayed.status).toBe(400);
     expect(replayed.body.error).toBe('invalid_grant');
+  });
+
+  it('refreshes long after the sign-in session that connected the assistant has ended', async () => {
+    await account('oauth-wes@example.com');
+    const clientId = await publicClient('Assistant Wes');
+    const { body } = await connectAssistant(clientId, 'oauth-wes@example.com');
+    // The session the person signed in with lasts minutes; the connection must outlive it, for the refresh token's thirty days.
+    await onDatabase(databaseUrl, client => client.query("DELETE FROM oauth.oauth_records WHERE model = 'Session'"));
+
+    const renewed = await refresh(clientId, body.refresh_token);
+    expect(renewed.status).toBe(200);
+    expect((await callTool(renewed.body.access_token, 'get_my_account')).isError).toBeFalsy();
+    expect((await refresh(clientId, renewed.body.refresh_token)).status).toBe(200);
   });
 
   it('stops a client the person revokes on OpenStay: its token and its refresh token alike', async () => {

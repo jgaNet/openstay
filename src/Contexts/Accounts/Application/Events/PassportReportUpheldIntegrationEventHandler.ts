@@ -9,7 +9,7 @@ import { IPassportPhotoFiles } from '@Contexts/Accounts/Application/Ports/IPassp
 const CONFLICT_ATTEMPTS = 3;
 
 /**
- * The anti-corruption reaction to Moderation's word that a report was upheld (ADR 144): when the upheld thing is a passport photo,
+ * The anti-corruption reaction to Moderation's word that a report was upheld (ADR 145): when the upheld thing is a passport photo,
  * the photo is removed from its passport and its bytes deleted. Other kinds are other contexts' to act on. A photo already replaced
  * or removed is left as it is, so a delivery twice removes it once.
  */

@@ -1,0 +1,111 @@
+# Free hosting (couch surfing), as the session of 10 December 2026 decided it: a host offers a sofa or a room for nothing,
+# a traveller asks with a word about themselves, the host accepts or declines; no money is asked, taken or owed.
+schemaVersion: 1
+feature: free-hosting
+intent: >-
+  A host makes a listing free (couch surfing): it has no price, is always on request, and takes stays of at most the
+  number of nights its host sets; a traveller asks for a stay with a word introducing themselves, the host accepts or
+  declines, and an accepted stay is confirmed with nothing to pay, nothing taxed and nothing refunded.
+done: true
+hot_spots:
+- question: Where does couch surfing live?
+  decision: >-
+    In a listing its host declares free (the owner, 10 December 2026), not in a context of its own: a free listing keeps the
+    calendar, the search, the requests, the reviews and the conversations of every listing, so no night is ever given
+    twice. Listings decides it (FreeHostingSet); Booking reads it with the listing's terms, as it reads the booking mode.
+- question: The price of a free listing?
+  decision: >-
+    None (the owner, 10 December 2026). A listing may be drafted without a nightly price; a free listing publishes without
+    one, a paid listing does not (NightlyPriceMissing), and a free listing is made paid again only once it has a price
+    (NightlyPriceMissing). While it is free, its price settings at Pricing (seasons, discounts, last minute, extra guests,
+    promotion codes) are refused (ListingIsFree), as Pricing asks Listings about the listing already.
+- question: How does a traveller ask?
+  decision: >-
+    Always on request, never instant (the owner, 10 December 2026): making a listing free sets it on request, and an
+    instant mode is refused while it is free (FreeListingIsOnRequest). The request carries a word introducing the
+    traveller, 1 to 2,000 characters, kept on the booking and read by the host side with the request; a request without
+    one is refused (IntroductionMissing), and one past 2,000 characters by name too (IntroductionTooLong, found while
+    writing the code: a length is a refusal of its own).
+- question: How long may a free stay be?
+  decision: >-
+    At most the number of nights its host sets when making it free, from 1 to 14, 3 when they say none (the owner,
+    10 December 2026; InvalidFreeStayLength). A longer stay is refused by name when it is quoted or asked for
+    (FreeStayTooLong).
+- question: Who may host or be hosted for free?
+  decision: >-
+    Whoever may host or book today (the owner, 10 December 2026): a verified email and the terms in force accepted. The
+    reviews after the stay are the references.
+- question: Is a verified email enough to keep out the travellers who waste a host's nights?
+  decision: >-
+    Not always (the owner, 10 December 2026, changing the decision above for travellers): the host of a free listing may ask
+    for more, when making it free (`cardRequired`, off unless they say so), and a free stay there is asked for by a traveller
+    whose card the provider verified, never charged, without which it is refused (CardNotVerified). The traveller has it
+    verified once, on the provider's page (VerifyCard, a card check of Payments, which keeps it and takes no money), and it
+    stays verified; a page left to expire ends the attempt, and a new one may be started. The provider's webhook says it
+    (ApplyCardCheckEvent). Booking asks Payments whether the traveller's card is verified, through a port it owns, as it
+    asks for a booking's payment. A host needs no card; a server with no provider refuses the check, and so a free stay whose host asks for one.
+- question: What a free stay costs and owes?
+  decision: >-
+    Nothing (the owner, 10 December 2026): its quote has no line but its nights at nothing, no cleaning fee, no tourist
+    tax, no fee; it opens no payment (Payments already opens none for a total of nothing), never lapses unpaid, and a
+    cancellation by either side refunds nothing. Free hosting is not a let: its nights count towards no city's night cap,
+    and a free listing needs no registration number where its city asks one of a let.
+- question: Once a free request is accepted?
+  decision: >-
+    The stay is confirmed at once (the owner, 10 December 2026), with no payment and no deadline: the traveller is given
+    the address and the arrival instructions as a paid stay gives them once paid, and the conversation is open as for a
+    paid booking. Either side may cancel at any time; nothing was paid and nothing is refunded.
+- question: Money asked on the side?
+  decision: >-
+    Forbidden by OpenStay's terms (the owner, 10 December 2026): a host of a free listing asks for no money. A traveller
+    reports a listing that does with a reason of its own (asked-for-money), beside the reasons a listing may be reported
+    for today, and the message that asked, as any message is reported.
+- question: How do travellers find free listings?
+  decision: >-
+    In the search, as every listing (the owner, 10 December 2026): a result says whether the listing is free, and a filter
+    shows the free ones only (`free=true`; a value other than true or false is refused, InvalidFreeFilter, as the pets
+    filter's is).
+- question: A listing made paid again, or free, with stays already accepted?
+  decision: >-
+    What was accepted is kept as it was accepted, as OpenStay's purpose says: a stay accepted free stays free, a stay
+    booked paid stays paid; the change counts for the stays asked after it.
+contexts:
+- id: Listings
+  commands:
+  - name: SetFreeHosting
+    actor: a signed-in account
+    route: PUT /listings/{id}/free-hosting
+    aggregate: Listing
+    events:
+    - FreeHostingSet
+  events:
+  - FreeHostingSet
+- id: Payments
+  commands:
+  - name: VerifyCard
+    actor: a signed-in account
+    route: POST /travellers/me/card-check
+    aggregate: CardCheck
+    events:
+    - CardCheckStarted
+  - name: ApplyCardCheckEvent
+    actor: anyone
+    route: POST /payments/webhook
+    aggregate: CardCheck
+    events:
+    - CardCheckEnded
+    - CardVerified
+  queries:
+  - name: GetCardCheck
+    actor: a signed-in account
+    route: GET /travellers/me/card-check
+  events:
+  - CardCheckEnded
+  - CardCheckStarted
+  - CardVerified
+links:
+- mechanism: owned-port
+  upstream: Payments
+  downstream: Booking
+  contracts:
+  - TravellerCards

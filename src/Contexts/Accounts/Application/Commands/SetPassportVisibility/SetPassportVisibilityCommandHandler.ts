@@ -8,7 +8,7 @@ import { TravellerPassport } from '@Contexts/Accounts/Domain/Passport/TravellerP
 import { SetPassportVisibilityCommandEvent } from './SetPassportVisibilityCommandEvent';
 
 /**
- * The signed-in traveller chooses which elements of their passport a host sees (ADR 144), each hidden until shown. An element the
+ * The signed-in traveller chooses which elements of their passport a host sees (ADR 145), each hidden until shown. An element the
  * passport does not have is refused by name; a choice that changes nothing saves and records nothing.
  */
 export class SetPassportVisibilityCommandHandler extends CommandHandler<SetPassportVisibilityCommandEvent> {
@@ -20,7 +20,7 @@ export class SetPassportVisibilityCommandHandler extends CommandHandler<SetPassp
     const by = requireSignedIn(context, 'Accounts');
     if (by.isFailure()) return by;
 
-    // A passport is opened by its traveller's first change (ADR 144).
+    // A passport is opened by its traveller's first change (ADR 145).
     const passport =
       (await this.passports.findByAccount(by.data.value)) ?? TravellerPassport.openFor(new Id(by.data.value));
     const set = passport.setVisibility(payload.shown);

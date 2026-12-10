@@ -1,4 +1,4 @@
-/** The shapes of the passport's routes (ADR 144). Only shapes: every value is the passport's to refuse (API-BODY-SHAPE). */
+/** The shapes of the passport's routes (ADR 145). Only shapes: every value is the passport's to refuse (API-BODY-SHAPE). */
 export const AcceptedResSchema = {
   202: {
     description: 'Accepted: the outcome is the operation result at GET /v1/operations/{operationId}',

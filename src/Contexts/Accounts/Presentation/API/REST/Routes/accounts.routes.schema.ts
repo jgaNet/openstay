@@ -215,7 +215,7 @@ export const ExportMyDataResSchema = {
       holds: ExportListSchema,
       favourites: ExportListSchema,
       receipts: ExportListSchema,
-      // The passport as it is kept, preferences included, or null (ADR 144).
+      // The passport as it is kept, preferences included, or null (ADR 145).
       passport: { anyOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }] },
     },
   },

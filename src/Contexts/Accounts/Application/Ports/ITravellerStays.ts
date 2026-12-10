@@ -9,7 +9,7 @@ export interface TravellerStay {
 }
 
 /**
- * The bookings of a traveller, every status, a fact of Booking asked by Accounts through a port it owns (ADR 144) and answered by an
+ * The bookings of a traveller, every status, a fact of Booking asked by Accounts through a port it owns (ADR 145) and answered by an
  * adapter over Booking's read model. The passport reads from them who may see it (a host with a request or a booking of the
  * traveller) and its stamps (the stays completed).
  */

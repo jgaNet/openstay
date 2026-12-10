@@ -1,7 +1,7 @@
-# 145. A host gives the guest an appreciation, from a closed list, shown on the stamp of the stay
+# 146. A host gives the guest an appreciation, from a closed list, shown on the stamp of the stay
 
 Date: 2026-12-10. **Accepted**, by the maintainer, while the first version of the passport was written. Builds on ADR 60
-(the reviews of a stay, their window and their publication) and ADR 144 (the traveller's passport and its stamps).
+(the reviews of a stay, their window and their publication) and ADR 145 (the traveller's passport and its stamps).
 
 ## Context
 
@@ -28,7 +28,7 @@ traveller is rather than on how they stayed, a word no moderation reads in time.
   read model when the passport is read; Accounts keeps no copy. This is **a new relationship, Reviews → Accounts**
   (customer-supplier, owned port), declared in the context map with this record.
 - **The traveller does not choose an appreciation, and does not hide one alone:** it shows with the stamps, which the
-  traveller shows or hides as a whole (ADR 144). A guest review the traveller finds unfair is reported as any review.
+  traveller shows or hides as a whole (ADR 145). A guest review the traveller finds unfair is reported as any review.
 - **The stamps are drawn to be enjoyed**: ink stamps in ten shapes (a circle, a scalloped seal, an octagon, a frame, an oval,
   a hexagon, a shield, a diamond, a visa, a triangle), each in its own ink, shape and tilt, taken from its stay so they never
   move. The appreciation is on the stamp's band, where a stamp would carry its date; the month is written small where the

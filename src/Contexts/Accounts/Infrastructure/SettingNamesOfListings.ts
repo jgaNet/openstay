@@ -2,7 +2,7 @@ import { IListingQueries } from '@Contexts/Listings/Domain/Listing/Ports/IListin
 import { IListingSettingNames } from '@Contexts/Accounts/Application/Ports/IListingSettingNames';
 
 /**
- * Answers Accounts' ListingSettingNames port from Listings' read model (ADR 144): the names of the settings a listing may declare,
+ * Answers Accounts' ListingSettingNames port from Listings' read model (ADR 145): the names of the settings a listing may declare,
  * which the travel preferences may name. Accounts owns the question; this is the only place it is read from here.
  */
 export class SettingNamesOfListings implements IListingSettingNames {

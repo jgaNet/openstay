@@ -3,7 +3,7 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { IPassportPhotoFiles } from '@Contexts/Accounts/Application/Ports/IPassportPhotoFiles';
 
 /**
- * The bytes of the passport photos, in the `accounts` schema (ADR 144): one row per photo, written with the fact that set it and
+ * The bytes of the passport photos, in the `accounts` schema (ADR 145): one row per photo, written with the fact that set it and
  * deleted when it is replaced, removed or erased, in the same transaction. Never a public address.
  */
 export const PASSPORT_PHOTOS_SCHEMA = `

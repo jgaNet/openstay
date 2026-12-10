@@ -1,4 +1,4 @@
-// The traveller's passport (ADR 144), in a real browser (Chromium, through Playwright): the page in both languages, on a phone and on
+// The traveller's passport (ADR 145), in a real browser (Chromium, through Playwright): the page in both languages, on a phone and on
 // a desktop, in the light and the dark scheme — the card a host sees, built from what the API answers, with only the elements
 // shown; an element shown or hidden; the description, the photo and the preferences sent as the API takes them; a refusal in the
 // page's words; a visitor who is not signed in sent to sign in and back — with axe's WCAG 2.2 AA rules. The API is a fake answered
@@ -208,7 +208,7 @@ for (const { path, lang, h1, since, month } of [
           assert.doesNotMatch(await page.textContent('#card-body'), /Lyon/);
           assert.doesNotMatch(await page.textContent('#card-body'), since);
           assert.equal(await page.locator('#card-body .stamp').count(), 2);
-          // Ink stamps: the appreciation its host gave on the band, the month in small; the country on the carnet's (ADR 145).
+          // Ink stamps: the appreciation its host gave on the band, the month in small; the country on the carnet's (ADR 146).
           const labels = async where =>
             page
               .locator(`${where} .stamp svg[role=img]`)

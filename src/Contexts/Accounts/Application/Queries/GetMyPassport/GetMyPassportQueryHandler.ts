@@ -12,7 +12,7 @@ import { ITravellerStays } from '@Contexts/Accounts/Application/Ports/ITraveller
 import { passportPhotoUrl, stampsOf } from '@Contexts/Accounts/Application/Passports';
 
 /**
- * The signed-in traveller reads their own passport, and nobody else's (ADR 144): every element, which of them a host sees, the
+ * The signed-in traveller reads their own passport, and nobody else's (ADR 145): every element, which of them a host sees, the
  * visas their account earned, the stamps of their completed stays and their preferences. A passport never opened reads empty.
  */
 export class GetMyPassportQueryHandler extends QueryHandler<IPassportQueries, void, IResult<MyPassportView>> {
