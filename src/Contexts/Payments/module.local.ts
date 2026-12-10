@@ -284,7 +284,7 @@ export function paymentsWiring(
       },
       {
         event: RefundBookingCommandEvent,
-        handlers: [new RefundBookingCommandHandler(payments, listingActors, approvals, clock)],
+        handlers: [new RefundBookingCommandHandler(payments, payouts, listingActors, approvals, clock)],
       },
       {
         event: RequestOwedPayoutsCommandEvent,

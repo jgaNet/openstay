@@ -5,6 +5,7 @@ import {
   InvalidRefundReason,
   PaymentNotDue,
   PaymentNotPaid,
+  RefundAfterPayout,
   RefundExceedsPaid,
 } from './PaymentExceptions';
 
@@ -279,7 +280,14 @@ describe('The refund of a cancelled booking, as the cancellation says it (ADR 35
 
 describe('A host refunds part of a paid booking (ADR 36)', () => {
   const refundFor = (payment: Payment, amount: number, reason = 'A broken shower') =>
-    payment.refundByHost({ amount, reason, by: 'host-1' }, new Date('2027-02-01T10:00:00.000Z'));
+    payment.refundByHost({ amount, reason, by: 'host-1', payoutOpened: false }, new Date('2027-02-01T10:00:00.000Z'));
+
+  it('is refused once the booking was paid out to the host, who keeps nothing of it from the platform (ADR 140)', () => {
+    const payment = paid(due());
+    const refused = payment.refundByHost({ amount: 1000, reason: 'A broken lamp', by: 'host-1', payoutOpened: true });
+    expect(refused.error).toBeInstanceOf(RefundAfterPayout);
+    expect(payment.refunds).toEqual([]);
+  });
 
   it('owes a refund of any amount of at least 1 cent, by the account, with its reason, oldest first', () => {
     const payment = paid(due());
@@ -416,7 +424,7 @@ describe('a claim decided for the traveller with an amount (request 72, ADR 75)'
 
   it('owes no more than is still refundable of what was paid', () => {
     const payment = paid(due());
-    payment.refundByHost({ amount: 10000, reason: 'Host gift', by: 'host-1' });
+    payment.refundByHost({ amount: 10000, reason: 'Host gift', by: 'host-1', payoutOpened: false });
     payment.refundForClaim({ ...claim, amount: 5000 });
 
     expect(payment.refunds.map(refund => [refund.amount, refund.claimId])).toEqual([
@@ -427,7 +435,7 @@ describe('a claim decided for the traveller with an amount (request 72, ADR 75)'
 
   it('owes nothing when nothing is left to refund, and nothing on a payment that is not paid', () => {
     const payment = paid(due());
-    payment.refundByHost({ amount: 12000, reason: 'Host gift', by: 'host-1' });
+    payment.refundByHost({ amount: 12000, reason: 'Host gift', by: 'host-1', payoutOpened: false });
     expect(payment.refundForClaim({ ...claim, amount: 1000 }).data).toBeNull();
     expect(payment.refunds).toHaveLength(1);
 
@@ -509,14 +517,16 @@ describe('A booking that passes the card fee on (feature 90)', () => {
 
   it('refuses the refunds of the booking together more than what was paid less the line', () => {
     const payment = paidWithFee();
-    const first = payment.refundByHost({ amount: 10000, reason: 'Broken heating', by: 'host-1' });
+    const first = payment.refundByHost({ amount: 10000, reason: 'Broken heating', by: 'host-1', payoutOpened: false });
     expect(first.isSuccess()).toBe(true);
 
-    const more = payment.refundByHost({ amount: 2001, reason: 'More', by: 'host-1' });
+    const more = payment.refundByHost({ amount: 2001, reason: 'More', by: 'host-1', payoutOpened: false });
     expect(more.isFailure()).toBe(true);
     if (more.isSuccess()) return;
     expect(more.error.type).toBe('RefundExceedsPaid');
-    expect(payment.refundByHost({ amount: 2000, reason: 'All of it', by: 'host-1' }).isSuccess()).toBe(true);
+    expect(
+      payment.refundByHost({ amount: 2000, reason: 'All of it', by: 'host-1', payoutOpened: false }).isSuccess(),
+    ).toBe(true);
   });
 
   it('owes a claim no more than what was paid less the line', () => {

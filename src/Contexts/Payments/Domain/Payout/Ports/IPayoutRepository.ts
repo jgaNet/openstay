@@ -16,5 +16,7 @@ export interface IPayoutRepository {
   findByReference(reference: string): Promise<Payout[]>;
   /** The payouts of a host owed on a day (YYYY-MM-DD), whatever their status: a weekly host's day is one payout, while it is live (ADR 49). */
   findByHostOn(hostId: string, owedOn: string): Promise<Payout[]>;
+  /** Whether the booking has a payout that is not failed: owed, asked of the provider or paid (ADR 140). */
+  hasLivePayout(bookingId: string): Promise<boolean>;
   save(payout: Payout): Promise<IResult<undefined>>;
 }

@@ -109,6 +109,8 @@ describe('Payment: declared paid directly by its host (ADR 40)', () => {
 
     expect(payment.refunds).toEqual([]);
     expect(payment.owedRefunds).toEqual([]);
-    expect(payment.refundByHost({ amount: 1000, reason: 'a broken lamp', by: 'host-1' }).isFailure()).toBe(true);
+    expect(
+      payment.refundByHost({ amount: 1000, reason: 'a broken lamp', by: 'host-1', payoutOpened: false }).isFailure(),
+    ).toBe(true);
   });
 });

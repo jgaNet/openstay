@@ -30,6 +30,7 @@ import {
 } from './BookingEvents';
 import {
   ArrivalAlreadySettled,
+  BookingNoLongerCancellable,
   ArrivalNotConfirmable,
   ArrivalNotYet,
   NotTheArrivingTraveller,
@@ -565,7 +566,8 @@ export class Booking extends AggregateRoot {
   }
 
   /**
-   * A confirmed booking is cancelled, by the traveller who made it or the host of its listing, and once only. What is
+   * A confirmed booking is cancelled, by the traveller who made it or the host of its listing, and once only; never once its
+   * arrival is settled, when the host's payout is released (ADR 140): what went wrong is then a claim. What is
    * refundable is decided here, from the booking's own policy and lines, who cancels, and the days before check-in
    * counted from `at`; the refund is owed, never paid. Records `BookingCancelled`; its nights are freed by the calendar,
    * in the same transaction.
@@ -579,6 +581,7 @@ export class Booking extends AggregateRoot {
           : null;
     if (who === null) return Result.fail(new NotABookingParty());
     if (this.#snapshot.status !== 'confirmed') return Result.fail(new BookingNotConfirmed(this.#snapshot.status));
+    if (this.#snapshot.arrival) return Result.fail(new BookingNoLongerCancellable(this.#snapshot.arrival.how));
 
     const refundable = refundableOf({
       by: who,
@@ -613,6 +616,7 @@ export class Booking extends AggregateRoot {
    */
   cancelByPlatform(at: Date = new Date()): IResult<undefined> {
     if (this.#snapshot.status !== 'confirmed') return Result.fail(new BookingNotConfirmed(this.#snapshot.status));
+    if (this.#snapshot.arrival) return Result.fail(new BookingNoLongerCancellable(this.#snapshot.arrival.how));
 
     const refundable = refundableOf({
       by: 'platform',

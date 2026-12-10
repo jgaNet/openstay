@@ -40,7 +40,7 @@ function paid(payment: Payment): Payment {
 
 /** Asks the host to refund `amount` and has the provider make it: the refund is then confirmed. */
 function refunded(payment: Payment, amount: number, refundId: string): void {
-  const owed = payment.refundByHost({ amount, reason: 'A late check-out', by: 'host-1' });
+  const owed = payment.refundByHost({ amount, reason: 'A late check-out', by: 'host-1', payoutOpened: false });
   if (owed.isFailure()) throw new Error('the refund should be owed');
   payment.requestRefund(owed.data.id, {
     id: refundId,

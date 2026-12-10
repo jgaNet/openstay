@@ -9,7 +9,8 @@ mcp:
     booking's id, its digest, an expiresAt soon — the refund depends on the day), and call with the approvalId once they granted
     on OpenStay's page. Answers the booking, cancelled, with what is owed back. Refused by name when the approval is not granted
     yet, spent, or for another state (ApprovalMismatch: a day passed and the refund changed, so read and ask again), and when the
-    booking is not confirmed. A second cancellation is refused by name: read the booking.
+    booking is not confirmed, or its arrival is settled (BookingNoLongerCancellable: open a claim instead). A second
+    cancellation is refused by name: read the booking.
   read_only: false
   risk: L3
   approval: required

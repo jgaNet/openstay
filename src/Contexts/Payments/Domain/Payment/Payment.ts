@@ -32,6 +32,7 @@ import {
   PaymentBookingLapsed,
   PaymentNotDue,
   PaymentNotPaid,
+  RefundAfterPayout,
   RefundExceedsPaid,
   TransferNotAwaitingHost,
   TransferProofAlreadySent,
@@ -480,13 +481,15 @@ export class Payment extends AggregateRoot {
    * A host, or a manager of the listing's organisation, refunds part of the paid booking: `amount` in cents, at least 1, with a
    * `reason` of 1 to 200 characters, by `by` (ADR 36). Only a paid payment is refunded, whatever the booking's status; the refunds
    * of the payment, the cancellation's and the host's together, never exceed what was paid, so a refund that would is refused. The
-   * refund is owed until the provider takes it. Records `RefundOwed`, and answers the refund's id.
+   * refund is owed until the provider takes it. A booking whose payout was opened, owed, asked or paid, is no longer refunded by the
+   * host (ADR 140): `payoutOpened` says so, from the payouts. Records `RefundOwed`, and answers the refund's id.
    */
   refundByHost(
-    refund: { amount: unknown; reason: unknown; by: string },
+    refund: { amount: unknown; reason: unknown; by: string; payoutOpened: boolean },
     at: Date = new Date(),
   ): IResult<{ id: string }> {
     if (this.#status !== 'paid') return Result.fail(new PaymentNotPaid());
+    if (refund.payoutOpened) return Result.fail(new RefundAfterPayout());
     if (!isWholeAmount(refund.amount) || refund.amount < 1) return Result.fail(new InvalidRefundAmount(refund.amount));
 
     const reason = typeof refund.reason === 'string' ? refund.reason.trim() : '';
