@@ -1080,6 +1080,8 @@ test('in ChatGPT, picked dates are asked as a quote through its own bridge, as a
   await frame.locator('[data-date="2027-07-09"]').click();
   await frame.getByRole('button', { name: 'Demander un devis pour ces dates' }).click();
   await frame.locator('#status', { hasText: 'Demande envoyée' }).waitFor();
+  // The bridge posts to the page, which receives it after the view has said it is sent.
+  await page.waitForFunction(() => window.__log.some(message => message.method === 'openai/followUp'));
   const log = await page.evaluate(() => window.__log);
   assert.deepEqual(log.find(message => message.method === 'openai/followUp').params, {
     prompt: 'Fais-moi un devis pour l’annonce listing-1 du 2027-07-05 au 2027-07-09.',

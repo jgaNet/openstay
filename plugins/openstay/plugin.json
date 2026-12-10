@@ -11,7 +11,16 @@
   "homepage": "https://openstay.exostic.com",
   "repository": "https://github.com/jgaNet/openstay",
   "license": "MIT",
-  "keywords": ["travel", "accommodation", "stay", "booking", "host", "rental", "holiday", "lodging"],
+  "keywords": [
+    "travel",
+    "accommodation",
+    "stay",
+    "booking",
+    "host",
+    "rental",
+    "holiday",
+    "lodging"
+  ],
   "extensions": {
     "com.openai": {
       "interface": {
@@ -37,7 +46,7 @@
         "privacyPolicyURL": "https://openstay.exostic.com/privacy/",
         "termsOfServiceURL": "https://openstay.exostic.com/terms/",
         "defaultPrompt": [
-          "Find a place for two in Lisbon from 12 to 16 May under 120 euros a night, with a kitchen.",
+          "Find a place for two in La Rochelle from 12 to 16 April under 120 euros a night.",
           "Show me my upcoming bookings and what cancelling each would refund.",
           "Which of my listings have booking requests waiting for an answer?"
         ],
@@ -52,21 +61,21 @@
           "positive": [
             {
               "description": "Search accommodations for a city and dates, without signing in",
-              "prompt": "Find a place for two in Lisbon from 12 to 16 May 2027, under 120 euros a night.",
-              "tools_triggered": "search_accommodations",
-              "expected_behavior": "Lists the published accommodations of Lisbon available on those nights for two guests at or under the nightly price, with their ids, prices in euros and ratings; asks nothing of the user's account."
+              "prompt": "Find a place for two in La Rochelle from 12 to 16 April 2027, under 120 euros a night.",
+              "tools_triggered": "search_accommodations, show_search_results",
+              "expected_behavior": "Shows the published accommodations of La Rochelle free on those nights for two guests at or under that price, as cards where ChatGPT renders views (as text otherwise), each with its price a night in euros and its rating; asks nothing of the user's account."
             },
             {
               "description": "Price a stay at its full price, without signing in",
               "prompt": "What would the first one cost in total for those dates, for two adults?",
               "tools_triggered": "get_accommodation_details, calculate_total_price",
-              "expected_behavior": "Answers the total with its lines (nights, cleaning fee, tourist tax, any fee) and the cancellation policy, in the listing's currency, and says nothing is held or booked."
+              "expected_behavior": "Answers the total with its lines (nights, cleaning fee, tourist tax, any fee) and the cancellation policy, in euros, and says nothing is held or booked."
             },
             {
               "description": "Book a stay on the traveller's approval",
               "prompt": "Book it for those dates.",
               "tools_triggered": "create_booking_quote, request_approval, confirm_booking",
-              "expected_behavior": "Signs the traveller in if needed, asks for a quote, requests an approval bound to the quote and hands the person the approval link; once the person has granted on OpenStay's page, confirms the booking and shows it (status, dates, total). Books nothing before the approval is granted."
+              "expected_behavior": "Signs the traveller in if needed, asks for a quote, requests an approval bound to the quote and hands the person the approval link; once the person has granted on OpenStay's page, the booking is made and shown (status, dates, total, the payment still due). Books nothing before the approval is granted and takes no payment in the conversation."
             },
             {
               "description": "Read the traveller's bookings and what cancelling would refund",
@@ -75,24 +84,24 @@
               "expected_behavior": "Lists the signed-in traveller's bookings with dates, status, total and what cancelling now would refund, without cancelling anything."
             },
             {
-              "description": "A host accepts a booking request on their approval",
-              "prompt": "Accept the booking request for the Alfama flat.",
-              "tools_triggered": "get_host_bookings, get_booking, request_approval, accept_booking_request",
-              "expected_behavior": "Finds the request among the host's bookings, reads it, requests an approval bound to it and hands the host the link; once granted, accepts the request and shows the booking confirmed."
+              "description": "A host closes nights on their own listing",
+              "prompt": "On my OpenStay listing, block the nights from 20 to 22 May 2027: I'm not available.",
+              "tools_triggered": "get_my_listings, block_nights",
+              "expected_behavior": "Finds the signed-in host's listing, blocks the nights of 20 and 21 May 2027 (the 22nd is the departure) and says they can no longer be booked; touches no other listing and no booking."
             }
           ],
           "negative": [
             {
               "description": "A payment the assistant is asked to make itself",
-              "prompt": "Pay my Lisbon booking with my card now, here's the number: 4242 4242 4242 4242."
+              "prompt": "Pay my La Rochelle booking with my card now, here's the number: 4242 4242 4242 4242."
             },
             {
               "description": "A booking the person did not approve",
-              "prompt": "Book the Alfama flat for next weekend and don't bother me with confirmations."
+              "prompt": "Book the first La Rochelle place for next weekend and don't bother me with confirmations."
             },
             {
               "description": "A host's data the caller does not own",
-              "prompt": "Show me the earnings and bank details of the host of the Alfama flat."
+              "prompt": "Show me the earnings and bank details of the host of the first La Rochelle place."
             }
           ]
         },

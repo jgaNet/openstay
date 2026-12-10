@@ -57,6 +57,8 @@ or does not identify the publisher:
 
 ## Submitting it
 
+The whole procedure, the review data and the reviewer details to paste: [`../REVIEWING.md`](../REVIEWING.md).
+
 1. Verify the identity on the platform, hold the `api.apps.write` permission, use a project with global data residency.
 2. `yarn plugin:zip` (the folder as the archive's single top-level directory), and upload `plugins/openstay.zip` at the
    plugin submission portal as a plugin **With MCP**.
