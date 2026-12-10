@@ -144,7 +144,7 @@ export class PostgresPaymentQueries implements IPaymentQueries {
     const withDispute = row.dispute_outcome === null ? view : { ...view, dispute: { outcome: row.dispute_outcome } };
     const withDueBy = row.due_by === null ? withDispute : { ...withDispute, dueBy: row.due_by };
     // The refund a cancellation or a lapse owes is the one a booking shows; a refund a host gave is not (ADR 35, ADR 36).
-    const owedBack = refunds.find(refund => refund.by === null);
+    const owedBack = refunds.find(refund => refund.by === null && refund.reason === null);
     const withRefund = owedBack
       ? { ...withDueBy, refund: { amount: owedBack.amount, status: owedBack.status } }
       : withDueBy;

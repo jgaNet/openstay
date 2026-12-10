@@ -1,6 +1,6 @@
 # 113. OpenStay is a plugin of the assistants' directories, and the catalogue says so as data
 
-Date: 2026-11-30. **Proposed**, for the maintainer. Extends ADR 101 (the exposure as data), ADR 104 (the delegation) and
+Date: 2026-11-30. **Implemented**; proposed for the maintainer. Extends ADR 101 (the exposure as data), ADR 104 (the delegation) and
 ADR 105 (the remote transport) to what a public directory of plugins — OpenAI's, shared by ChatGPT and Codex, the first
 one aimed at — asks of a remote MCP server before it lists it. Decides nothing of the domain.
 

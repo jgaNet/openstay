@@ -57,7 +57,7 @@ describe('what became of a request owes its traveller one notice (ADR 120)', () 
     handler = new BookingAcceptedIntegrationEventHandler(
       new NoticeOwing(notices, preferences, { languageOf: async () => 'fr' }),
     );
-    bus = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
+    bus = new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() });
     await database.migrate();
   });
 

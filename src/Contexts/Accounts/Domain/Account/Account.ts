@@ -48,6 +48,7 @@ import {
 import {
   areRecoveryCodes,
   isStoredRecoveryCodes,
+  recoveryCodeHash,
   stepOfCode,
   TWO_FACTOR_SECRET_FORMAT,
   TwoFactorCodeAt,
@@ -562,7 +563,7 @@ export class Account extends AggregateRoot {
     if (!areRecoveryCodes(recoveryCodes)) return Result.fail(new MalformedRecoveryCodes());
 
     this.#pendingTwoFactorSecret = null;
-    this.#twoFactor = { secret, lastStep: step, recoveryCodes: [...recoveryCodes] };
+    this.#twoFactor = { secret, lastStep: step, recoveryCodes: recoveryCodes.map(c => recoveryCodeHash(secret, c)) };
     const accountId = this._id.value;
     const when = at.toISOString();
     this.record(TwoFactorCodeUsedEvent.set({ accountId, purpose: 'confirm', at: when }));
@@ -596,7 +597,8 @@ export class Account extends AggregateRoot {
       code === undefined
         ? null
         : stepOfCode({ code, secret: twoFactor.secret, currentStep, lastStep: twoFactor.lastStep, codeAt });
-    const recovered = recoveryCode !== undefined && twoFactor.recoveryCodes.includes(recoveryCode);
+    const recovered =
+      recoveryCode !== undefined && twoFactor.recoveryCodes.includes(recoveryCodeHash(twoFactor.secret, recoveryCode));
     if (step === null && !recovered) return Result.fail(new WrongTwoFactorCode());
 
     this.#twoFactor = null;
@@ -638,7 +640,10 @@ export class Account extends AggregateRoot {
       return Result.ok();
     }
 
-    const index = recoveryCode === undefined ? -1 : twoFactor.recoveryCodes.indexOf(recoveryCode);
+    const index =
+      recoveryCode === undefined
+        ? -1
+        : twoFactor.recoveryCodes.indexOf(recoveryCodeHash(twoFactor.secret, recoveryCode));
     if (index >= 0) {
       this.#twoFactor = { ...twoFactor, recoveryCodes: twoFactor.recoveryCodes.filter((_, i) => i !== index) };
       return Result.ok();

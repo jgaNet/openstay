@@ -12,7 +12,7 @@ import { NotAnAdministrator } from '@Contexts/Messaging/Domain/TeamConversation/
 import { ITeamConversationRepository } from '@Contexts/Messaging/Domain/TeamConversation/Ports/ITeamConversationRepository';
 import { recipientsOf, TeamAudiencePorts } from '@Contexts/Messaging/Application/TeamAudiences';
 import { IApprovals } from '@Contexts/Messaging/Application/Ports/IApprovals';
-import { runOnApproval } from '@Contexts/Messaging/Application/RunOnApproval';
+import { runOnApproval } from '@SharedKernel/Application/Approvals';
 import { digestOfBroadcast } from '@Contexts/Messaging/Domain/Broadcast/BroadcastDigest';
 
 import { MessageAccountsCommandEvent } from './MessageAccountsCommandEvent';

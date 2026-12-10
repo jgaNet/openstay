@@ -64,7 +64,7 @@ export class ApplyProviderDonationEventEventCommandHandler extends CommandHandle
         fee: donation.fee,
         at: this.clock().toISOString(),
       });
-      await this.ledger.record(donationEntries(donation, providerMoment(payload.created).toISOString()));
+      await this.ledger.record(donationEntries(donation, providerMoment(payload.created, this.clock()).toISOString()));
     }
     return Result.ok();
   }

@@ -32,6 +32,7 @@ import {
   PaymentBookingLapsed,
   PaymentNotDue,
   PaymentNotPaid,
+  RefundAfterPayout,
   RefundExceedsPaid,
   TransferNotAwaitingHost,
   TransferProofAlreadySent,
@@ -65,6 +66,9 @@ export interface PaymentTransfer {
 
 /** The longest reason a host gives for a refund, in characters (ADR 36). */
 export const MAX_REFUND_REASON = 200;
+
+/** The reason a refund of a stay moved to a lower total carries (ADR 141): it is nobody's, and it is not a cancellation's. */
+export const REPRICED_REASON = 'The stay was moved to a lower total after it was paid';
 
 /**
  * One refund of a payment, `amount` in cents, never more than was paid in all (ADR 34, ADR 35, ADR 36). `by` is the account that
@@ -127,6 +131,11 @@ export interface PaymentSnapshot {
    * succeeds (ADR 35). 0 otherwise.
    */
   cancelledRefund: number;
+  /**
+   * The stay's total, when the booking was moved to a lower one after this payment was started (ADR 141): the payment under way keeps
+   * the amount the provider was asked for, and the difference is owed back once it succeeds. Null otherwise.
+   */
+  repricedTotal: number | null;
   /** Whether the traveller's bank disputes the payment now: its payout is held while it does (ADR 43). */
   disputed: boolean;
   /** The provider's id of the payment's dispute, open or closed; null while it has none (ADR 43). */
@@ -175,6 +184,7 @@ export class Payment extends AggregateRoot {
   #refunds: PaymentRefund[];
   #currency: string;
   #cancelledRefund: number;
+  #repricedTotal: number | null;
   #disputed: boolean;
   #disputeId: string | null;
   #disputeOutcome: DisputeOutcome | null;
@@ -205,6 +215,7 @@ export class Payment extends AggregateRoot {
     this.#cancelled = fields.cancelled;
     this.#refunds = fields.refunds.map(refund => ({ ...refund }));
     this.#cancelledRefund = fields.cancelledRefund;
+    this.#repricedTotal = fields.repricedTotal ?? null;
     this.#disputed = fields.disputed;
     this.#disputeId = fields.disputeId;
     this.#disputeOutcome = fields.disputeOutcome;
@@ -269,6 +280,7 @@ export class Payment extends AggregateRoot {
         cancelled: false,
         refunds: [],
         cancelledRefund: 0,
+        repricedTotal: null,
         disputed: false,
         disputeId: null,
         disputeOutcome: null,
@@ -391,7 +403,7 @@ export class Payment extends AggregateRoot {
    * payment that is not under way is nothing new, and a payment whose amount is not the one it asked for is refused. A booking that
    * lapsed or was cancelled before the money came in owes its refund now (ADR 34, ADR 35).
    */
-  receiveSucceeded(answer: { amount: unknown; fee: unknown }, at: Date = new Date()): IResult<undefined> {
+  receiveSucceeded(answer: { amount: unknown; fee: unknown }, at: Date): IResult<undefined> {
     if (!this.#isUnderWay()) return Result.ok();
     if (answer.amount !== this.#amount) {
       return Result.fail(new InvalidProviderPayment('an amount other than the one the booking owes'));
@@ -411,6 +423,8 @@ export class Payment extends AggregateRoot {
         fee: answer.fee,
       }),
     );
+    // A stay moved to a lower total while the payment was under way owes the difference back (ADR 141), before what a cancellation owes.
+    if (this.#repricedTotal !== null && !this.#lapsed) this.#oweRepriced(at);
     if (!this.#hasSystemRefund() && (this.#lapsed || this.#cancelledRefund > 0)) {
       const owed = this.#lapsed ? this.#remaining() : Math.min(this.#cancelledRefund, this.#refundable());
       if (owed > 0) {
@@ -432,7 +446,7 @@ export class Payment extends AggregateRoot {
    * The booking lapsed, with nobody acting (ADR 34): it can no longer be paid. A payment already paid is refunded in what is left
    * of it; one not yet paid is marked, so that a payment that succeeds for it later is refunded too. Lapsing twice is nothing new.
    */
-  lapse(at: Date = new Date()): void {
+  lapse(at: Date): void {
     if (this.#lapsed) return;
 
     this.#lapsed = true;
@@ -454,7 +468,7 @@ export class Payment extends AggregateRoot {
    * that back at once; a payment still under way owes it when its success comes; a payment not yet made owes nothing, and so does a
    * cancellation already owed. What is owed is never more than what is left of what was paid. Cancelling again is nothing new.
    */
-  cancel(refundable: number, at: Date = new Date()): void {
+  cancel(refundable: number, at: Date): void {
     this.#cancelled = true;
     if (this.#hasSystemRefund() || refundable <= 0) return;
 
@@ -480,13 +494,15 @@ export class Payment extends AggregateRoot {
    * A host, or a manager of the listing's organisation, refunds part of the paid booking: `amount` in cents, at least 1, with a
    * `reason` of 1 to 200 characters, by `by` (ADR 36). Only a paid payment is refunded, whatever the booking's status; the refunds
    * of the payment, the cancellation's and the host's together, never exceed what was paid, so a refund that would is refused. The
-   * refund is owed until the provider takes it. Records `RefundOwed`, and answers the refund's id.
+   * refund is owed until the provider takes it. A booking whose payout was opened, owed, asked or paid, is no longer refunded by the
+   * host (ADR 140): `payoutOpened` says so, from the payouts. Records `RefundOwed`, and answers the refund's id.
    */
   refundByHost(
-    refund: { amount: unknown; reason: unknown; by: string },
-    at: Date = new Date(),
+    refund: { amount: unknown; reason: unknown; by: string; payoutOpened: boolean },
+    at: Date,
   ): IResult<{ id: string }> {
     if (this.#status !== 'paid') return Result.fail(new PaymentNotPaid());
+    if (refund.payoutOpened) return Result.fail(new RefundAfterPayout());
     if (!isWholeAmount(refund.amount) || refund.amount < 1) return Result.fail(new InvalidRefundAmount(refund.amount));
 
     const reason = typeof refund.reason === 'string' ? refund.reason.trim() : '';
@@ -515,7 +531,7 @@ export class Payment extends AggregateRoot {
    */
   refundForClaim(
     claim: { claimId: string; amount: unknown; note: string; by: string },
-    at: Date = new Date(),
+    at: Date,
   ): IResult<PaymentRefund | null> {
     const known = this.#refunds.find(refund => refund.claimId === claim.claimId);
     if (known) return Result.ok({ ...known });
@@ -844,12 +860,26 @@ export class Payment extends AggregateRoot {
   }
 
   /**
-   * The booking's total changed while its payment is still due: the payment asks for the new total. A payment under way keeps the
-   * amount the provider was asked for, and a paid one is paid; the dates of a booking with one of those do not change (ADR 32).
+   * The booking's total changed: a payment still due asks for the new total (ADR 32). Booking refuses to move a booking whose payment
+   * was started, but it reads that from Payments' read model, so a payment started in between meets the move here (ADR 141): it keeps
+   * the amount the provider was asked for, takes the new check-in (the payout waits for it), and a lower total owes the difference
+   * back — at once when the payment is paid, once it succeeds while it is under way. A higher total is left as asked: the traveller paid
+   * what they were shown. A payment declared paid directly, lapsed or cancelled keeps its amount.
    */
-  reprice(amount: unknown, stay: { checkIn: string; touristTax: number; cardFee?: number }): IResult<undefined> {
-    if (this.#status !== 'due') return Result.ok();
+  reprice(
+    amount: unknown,
+    stay: { checkIn: string; touristTax: number; cardFee?: number },
+    at: Date,
+  ): IResult<undefined> {
     if (!isWholeAmount(amount) || amount <= 0) return Result.fail(new InvalidPaymentAmount(amount));
+    if (this.#status !== 'due') {
+      const started = this.#isUnderWay() || this.#status === 'paid';
+      if (!started || this.#lapsed || this.#cancelled) return Result.ok();
+      this.#checkIn = stay.checkIn;
+      this.#repricedTotal = amount < this.#amount ? amount : null;
+      if (this.#status === 'paid' && this.#repricedTotal !== null) this.#oweRepriced(at);
+      return Result.ok();
+    }
 
     this.#amount = amount;
     this.#checkIn = stay.checkIn;
@@ -1043,8 +1073,27 @@ export class Payment extends AggregateRoot {
   }
 
   /** Whether the booking's cancellation or a lapse already owes a refund: those are owed once, whatever else is refunded. */
+  /** A cancellation's or a lapse's refund: owed by nobody, with no reason (ADR 35); the difference of a moved stay carries one. */
   #hasSystemRefund(): boolean {
-    return this.#refunds.some(refund => refund.by === null);
+    return this.#refunds.some(refund => refund.by === null && refund.reason === null);
+  }
+
+  /** Owes back what a stay moved to a lower total no longer costs (ADR 141), once, never more than is still refundable. */
+  #oweRepriced(at: Date): void {
+    const total = this.#repricedTotal;
+    this.#repricedTotal = null;
+    if (total === null) return;
+    const owed = Math.min(this.#amount - total, this.#refundable());
+    if (owed <= 0) return;
+    const refund = this.#owe(owed, null, REPRICED_REASON, at);
+    this.record(
+      RefundOwedEvent.set({
+        paymentId: this._id.value,
+        bookingId: this.#bookingId,
+        refundId: refund.id,
+        amount: refund.amount,
+      }),
+    );
   }
 
   /** What is left of what was paid, in cents: the refunds, owed or made, take their amounts from it. */
@@ -1128,6 +1177,7 @@ export class Payment extends AggregateRoot {
       cancelled: this.#cancelled,
       refunds: this.refunds,
       cancelledRefund: this.#cancelledRefund,
+      repricedTotal: this.#repricedTotal,
       disputed: this.#disputed,
       disputeId: this.#disputeId,
       disputeOutcome: this.#disputeOutcome,

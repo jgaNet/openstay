@@ -14,7 +14,14 @@ const access = (by: Id, extra: Partial<ConversationAccess> = {}): ConversationAc
   ...extra,
 });
 const started = () =>
-  Conversation.start({ listingId: 'l1', traveller, hostId: host.value, text: text('Hello'), bookings: [] }).data!;
+  Conversation.start({
+    sentAt: new Date(),
+    listingId: 'l1',
+    traveller,
+    hostId: host.value,
+    text: text('Hello'),
+    bookings: [],
+  }).data!;
 
 describe('Conversation read marks', () => {
   it('marks the conversation read for the reader alone, and records it', () => {
@@ -47,7 +54,7 @@ describe('Conversation read marks', () => {
   it('reads through the last message at the time, and keeps it through storage', () => {
     const conversation = started();
     conversation.markReadBy(access(host));
-    conversation.send(access(host), text('Answer'));
+    conversation.send(access(host), text('Answer'), new Date());
 
     const snapshot = conversation.toSnapshot();
     expect(snapshot.reads).toEqual([{ readerId: host.value, messageId: snapshot.messages[0].id }]);

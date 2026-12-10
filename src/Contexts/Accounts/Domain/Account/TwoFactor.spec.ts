@@ -2,7 +2,7 @@ import { Email } from '@SharedKernel/Domain';
 
 import { Account } from './Account';
 import { AccountRoles } from './AccountRoles';
-import { stepAt } from './TwoFactor';
+import { recoveryCodeHash, stepAt } from './TwoFactor';
 import {
   MalformedRecoveryCodes,
   MalformedTwoFactorSecret,
@@ -159,6 +159,18 @@ describe('Account: recovery codes', () => {
     const again = account.proveTwoFactor({ recoveryCode: RECOVERY_CODES[3], at: AT, currentStep: STEP, codeAt });
     expect(again.isFailure() && again.error).toBeInstanceOf(TwoFactorRequired);
     expect(account.toSnapshot().twoFactor?.recoveryCodes).toHaveLength(9);
+  });
+
+  it('are kept as hashes, never as the codes themselves, and still work once reconstituted', () => {
+    const snapshot = enabled().toSnapshot();
+    const kept = snapshot.twoFactor?.recoveryCodes ?? [];
+    expect(kept).toHaveLength(10);
+    for (const code of RECOVERY_CODES) expect(kept).not.toContain(code);
+    expect(kept).toContain(recoveryCodeHash(SECRET, RECOVERY_CODES[0]));
+
+    const reconstituted = Account.fromSnapshot(snapshot);
+    const proved = reconstituted.proveTwoFactor({ recoveryCode: RECOVERY_CODES[0], at: AT, currentStep: STEP, codeAt });
+    expect(proved.isSuccess()).toBe(true);
   });
 
   it('change nothing for an account with two-factor sign-in off', () => {

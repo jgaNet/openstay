@@ -19,7 +19,7 @@ export class SendMessageCommandHandler extends CommandHandler<SendMessageCommand
   constructor(
     private readonly conversations: IConversationRepository,
     private readonly listings: IListingHosts,
-    private readonly clock: Clock = () => new Date(),
+    private readonly clock: Clock,
   ) {
     super();
   }

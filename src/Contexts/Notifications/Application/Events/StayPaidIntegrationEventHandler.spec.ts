@@ -47,7 +47,7 @@ describe('a stay paid by card owes its host and its traveller one notice each (A
     database = await openEphemeralDatabase();
     notices = new PostgresNotices(database);
     handler = new StayPaidIntegrationEventHandler(new ArrivalNoticeOwing(notices, { languageOf: async () => 'fr' }));
-    bus = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
+    bus = new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() });
     await database.migrate();
   });
 

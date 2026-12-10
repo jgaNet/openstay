@@ -291,7 +291,10 @@ export function listingsWiring(
         event: MoveListingToOrganisationCommandEvent,
         handlers: [new MoveListingToOrganisationCommandHandler(listings, collaborators)],
       },
-      { event: FavouriteListingCommandEvent, handlers: [new FavouriteListingCommandHandler(listings, favourites)] },
+      {
+        event: FavouriteListingCommandEvent,
+        handlers: [new FavouriteListingCommandHandler(listings, favourites, clock)],
+      },
       { event: UnfavouriteListingCommandEvent, handlers: [new UnfavouriteListingCommandHandler(favourites)] },
       {
         event: ReinstateListingCommandEvent,

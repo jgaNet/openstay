@@ -44,7 +44,7 @@ describe('a stay the platform cancelled owes its traveller one notice', () => {
     handler = new BookingCancelledIntegrationEventHandler(
       new NoticeOwing(notices, new PostgresNoticePreferences(database), { languageOf: async () => 'en' }),
     );
-    bus = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
+    bus = new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() });
     await database.migrate();
   });
 

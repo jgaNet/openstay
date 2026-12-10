@@ -33,14 +33,17 @@ function paid(payment: Payment): Payment {
     payUrl: 'https://provider.test/pay/pay_1',
   });
   if (started.isFailure()) throw new Error('the payment should start');
-  const succeeded = payment.receiveSucceeded({ amount: payment.amount, fee: 360 });
+  const succeeded = payment.receiveSucceeded({ amount: payment.amount, fee: 360 }, new Date());
   if (succeeded.isFailure()) throw new Error('the payment should succeed');
   return payment;
 }
 
 /** Asks the host to refund `amount` and has the provider make it: the refund is then confirmed. */
 function refunded(payment: Payment, amount: number, refundId: string): void {
-  const owed = payment.refundByHost({ amount, reason: 'A late check-out', by: 'host-1' });
+  const owed = payment.refundByHost(
+    { amount, reason: 'A late check-out', by: 'host-1', payoutOpened: false },
+    new Date(),
+  );
   if (owed.isFailure()) throw new Error('the refund should be owed');
   payment.requestRefund(owed.data.id, {
     id: refundId,

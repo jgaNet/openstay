@@ -1,6 +1,7 @@
 import { EventHandler, ExecutionContext, publishDomainEvents } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { BookingLapsedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 
@@ -10,7 +11,10 @@ import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPay
  * lapsed is nothing new, so a fact delivered twice owes one refund. It runs in a transaction of its own.
  */
 export class BookingLapsedIntegrationEventHandler extends EventHandler<BookingLapsedIntegrationEvent> {
-  constructor(private readonly payments: IPaymentRepository) {
+  constructor(
+    private readonly payments: IPaymentRepository,
+    private readonly clock: Clock,
+  ) {
     super();
   }
 
@@ -18,7 +22,7 @@ export class BookingLapsedIntegrationEventHandler extends EventHandler<BookingLa
     const payment = await this.payments.findByBooking(event.payload.bookingId);
     if (!payment || payment.lapsed) return Result.ok();
 
-    payment.lapse();
+    payment.lapse(this.clock());
     const saved = await this.payments.save(payment);
     if (saved.isFailure()) return saved;
 

@@ -163,6 +163,12 @@ rules:
   DOMAIN-RECORDS-EVENTS:
     references:
       - src/Architecture/Domain/AggregateRoot.ts
+  DOMAIN-ONE-CLOCK:
+    references:
+      - src/Architecture/Application/Clock.ts
+      - src/Architecture/Infrastructure/Clock/SystemClock.ts
+      - src/SharedKernel/Application/Clock.ts
+      - eslint.config.js
   EVENT-AFTER-COMMIT:
     references:
       - src/Architecture/Application/DomainEvents.spec.ts

@@ -30,6 +30,7 @@ import {
 } from './BookingEvents';
 import {
   ArrivalAlreadySettled,
+  BookingNoLongerCancellable,
   ArrivalNotConfirmable,
   ArrivalNotYet,
   NotTheArrivingTraveller,
@@ -200,7 +201,7 @@ export class Booking extends AggregateRoot {
     listing,
     traveller,
     idempotencyKey,
-    at = new Date(),
+    at,
     requestTtlSeconds,
     paymentTtlSeconds,
     termsVersion = null,
@@ -209,7 +210,7 @@ export class Booking extends AggregateRoot {
     listing: BookedListing;
     traveller: Id;
     idempotencyKey?: IdempotencyKey;
-    at?: Date;
+    at: Date;
     requestTtlSeconds: number;
     paymentTtlSeconds: number;
     termsVersion?: string | null;
@@ -331,7 +332,7 @@ export class Booking extends AggregateRoot {
   }
 
   /** Where the booking is at `at`: a request past its time is expired. */
-  statusAt(at: Date = new Date()): BookingStatus {
+  statusAt(at: Date): BookingStatus {
     return statusAt(this.#snapshot.status, this.#snapshot.expiresAt, at);
   }
 
@@ -380,7 +381,7 @@ export class Booking extends AggregateRoot {
    * `lapsed`, its history gains a step by nobody at the deadline, and its nights are freed by the calendar in the same transaction.
    * It is no longer cancelled, changed or paid (ADR 34). Records `BookingLapsed`.
    */
-  lapse(at: Date = new Date()): IResult<undefined> {
+  lapse(at: Date): IResult<undefined> {
     if (this.#snapshot.status !== 'confirmed') return Result.fail(new BookingNotLapsable(this.#snapshot.status));
     if (this.#snapshot.paidAt !== null) return Result.fail(new BookingIsPaid());
     if (this.#snapshot.lapseHeldBy !== null) return Result.fail(new BookingLapseHeld(this.#snapshot.lapseHeldBy));
@@ -399,10 +400,13 @@ export class Booking extends AggregateRoot {
 
   /**
    * Payments says the booking was paid, by card or directly to the host. The first time records `BookingMarkedPaid`; the same word
-   * again is nothing new. The booking's status does not change: a paid booking is still confirmed (ADR 32).
+   * again is nothing new. The booking's status does not change: a paid booking is still confirmed (ADR 32). A booking no longer
+   * confirmed — lapsed or cancelled before the money came in — is not marked: Payments refunds what it owes back (ADR 34, ADR 35), and
+   * nobody is told the stay was paid.
    */
   markPaid(at: Date, method: PaidBy): void {
     if (this.#snapshot.paidAt !== null) return;
+    if (this.#snapshot.status !== 'confirmed') return;
 
     this.#snapshot = { ...this.#snapshot, paidAt: at.toISOString(), paidBy: method };
     this.record(
@@ -552,7 +556,7 @@ export class Booking extends AggregateRoot {
   }
 
   /** The host of the listing declines a request waiting for them: the booking is declined, and its nights are freed. */
-  decline(by: ListingCaller, at: Date = new Date()): IResult<undefined> {
+  decline(by: ListingCaller, at: Date): IResult<undefined> {
     const waiting = this.waitingFor(by, at);
     if (waiting.isFailure()) return waiting;
 
@@ -565,12 +569,13 @@ export class Booking extends AggregateRoot {
   }
 
   /**
-   * A confirmed booking is cancelled, by the traveller who made it or the host of its listing, and once only. What is
+   * A confirmed booking is cancelled, by the traveller who made it or the host of its listing, and once only; never once its
+   * arrival is settled, when the host's payout is released (ADR 140): what went wrong is then a claim. What is
    * refundable is decided here, from the booking's own policy and lines, who cancels, and the days before check-in
    * counted from `at`; the refund is owed, never paid. Records `BookingCancelled`; its nights are freed by the calendar,
    * in the same transaction.
    */
-  cancel(by: ListingCaller, at: Date = new Date()): IResult<undefined> {
+  cancel(by: ListingCaller, at: Date): IResult<undefined> {
     const who: CancelledBy | null =
       this.#snapshot.travellerId === by.id.value
         ? 'traveller'
@@ -579,6 +584,7 @@ export class Booking extends AggregateRoot {
           : null;
     if (who === null) return Result.fail(new NotABookingParty());
     if (this.#snapshot.status !== 'confirmed') return Result.fail(new BookingNotConfirmed(this.#snapshot.status));
+    if (this.#snapshot.arrival) return Result.fail(new BookingNoLongerCancellable(this.#snapshot.arrival.how));
 
     const refundable = refundableOf({
       by: who,
@@ -611,8 +617,9 @@ export class Booking extends AggregateRoot {
    * step names no one. As a host's cancellation, it refunds the whole total. Records `BookingCancelled` by the platform; its
    * nights are freed by the calendar, in the same transaction.
    */
-  cancelByPlatform(at: Date = new Date()): IResult<undefined> {
+  cancelByPlatform(at: Date): IResult<undefined> {
     if (this.#snapshot.status !== 'confirmed') return Result.fail(new BookingNotConfirmed(this.#snapshot.status));
+    if (this.#snapshot.arrival) return Result.fail(new BookingNoLongerCancellable(this.#snapshot.arrival.how));
 
     const refundable = refundableOf({
       by: 'platform',
@@ -663,7 +670,7 @@ export class Booking extends AggregateRoot {
     lines,
     nightlyPrices,
     paymentStarted = false,
-    at = new Date(),
+    at,
   }: {
     by: Id;
     checkIn: string;
@@ -673,7 +680,7 @@ export class Booking extends AggregateRoot {
     nightlyPrices: QuoteNight[];
     /** Whether Payments has a payment under way for the booking: it keeps its dates while one is, and once it is paid (ADR 32). */
     paymentStarted?: boolean;
-    at?: Date;
+    at: Date;
   }): IResult<undefined> {
     const may = this.checkChangeBy(by);
     if (may.isFailure()) return may;
@@ -706,7 +713,7 @@ export class Booking extends AggregateRoot {
   }
 
   /** The sweep expires a request whose time has passed without a decision. Nobody asks for it, so it names no one. */
-  expire(at: Date = new Date()): IResult<undefined> {
+  expire(at: Date): IResult<undefined> {
     if (this.#snapshot.status !== 'requested') return Result.fail(new BookingNotRequested(this.#snapshot.status));
     if (this.statusAt(at) !== 'expired') return Result.fail(new RequestNotExpired());
 

@@ -113,6 +113,20 @@ export class InvalidRefundReason extends Exception {
   }
 }
 
+/**
+ * A host refunds a booking whose payout was opened already (ADR 140): the refund would be made with money the host was paid, from the
+ * platform's balance. What went wrong with a stay is a claim, which holds the payout (ADR 118).
+ */
+export class RefundAfterPayout extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'RefundAfterPayout',
+      message: 'This booking was paid out to the host already, and is no longer refunded by the host',
+    });
+  }
+}
+
 /** The refunds of a booking, together, would be more than was paid: what is left to refund is `refundable`, in cents (ADR 36). */
 export class RefundExceedsPaid extends Exception {
   constructor(refundable: number) {

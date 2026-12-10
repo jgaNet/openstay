@@ -123,6 +123,15 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
         return clientId;
       }
     };
+    // Who the assistant is, as far as OpenStay can tell: a client_id that is a URL is vouched for by the metadata document
+    // its host serves (CIMD); one registered dynamically chose its own name, and only the host it redirects to says more.
+    const clientOrigin = async (clientId: string): Promise<{ origin: string; verified: boolean }> => {
+      const url = httpsUrl(clientId);
+      if (url) return { origin: url.host, verified: true };
+      const client = await provider().Client.find(clientId);
+      const redirect = client?.redirectUris?.[0];
+      return { origin: (redirect && hostOf(redirect)) || '', verified: false };
+    };
     const details = async (request: FastifyRequest, reply: FastifyReply) => {
       try {
         return await provider().interactionDetails(request.raw, reply.raw);
@@ -155,6 +164,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
           abort: urls(uid).abort,
           csrf: csrfOf(uid),
           client,
+          ...(await clientOrigin(String(params.client_id))),
           scopes: requestedScopes(prompt.details),
           site,
         }),
@@ -489,4 +499,21 @@ export function refusalOf(event: string, ctx: KoaContextWithOIDC | undefined, er
 function requestedScopes(details: unknown): string[] {
   const missing = (details as { missingResourceScopes?: Record<string, string[]> }).missingResourceScopes ?? {};
   return delegationScopesOf(Object.values(missing).flat());
+}
+
+function httpsUrl(value: string): URL | undefined {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function hostOf(value: string): string | undefined {
+  try {
+    return new URL(value).host || undefined;
+  } catch {
+    return undefined;
+  }
 }

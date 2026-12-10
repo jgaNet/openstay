@@ -6,7 +6,7 @@ import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/Integ
 
 import { MessageAccountsCommandEvent } from '@Contexts/Messaging/Application/Commands/MessageAccounts/MessageAccountsCommandEvent';
 import { IApprovals } from '@Contexts/Messaging/Application/Ports/IApprovals';
-import { refusalOf } from '@Contexts/Messaging/Application/SettleApproval';
+import { refusalOf } from '@SharedKernel/Application/Approvals';
 import { ApprovalArgumentsMissing } from '@Contexts/Messaging/Domain/Broadcast/ApprovalExceptions';
 
 type Arguments = Record<string, unknown>;

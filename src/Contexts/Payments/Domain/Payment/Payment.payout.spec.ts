@@ -23,7 +23,7 @@ function paid(fee = 0, overrides: Partial<typeof DUE> = {}): Payment {
     payUrl: 'https://provider.test/pay/pay_1',
   });
   if (started.isFailure()) throw new Error('the payment should start');
-  payment.receiveSucceeded({ amount: payment.amount, fee });
+  payment.receiveSucceeded({ amount: payment.amount, fee }, new Date());
   return payment;
 }
 
@@ -45,10 +45,10 @@ describe('Payment: what the host is owed (ADR 37)', () => {
 
   it('takes every refund off what the host is owed, owed or made alike, and never less than nothing', () => {
     const payment = paid(900);
-    payment.refundByHost({ amount: 5000, reason: 'a broken lamp', by: 'host-1' });
+    payment.refundByHost({ amount: 5000, reason: 'a broken lamp', by: 'host-1', payoutOpened: false }, new Date());
 
     expect(payment.hostPayoutOn('2026-11-10')).toBe(24100);
-    payment.refundByHost({ amount: 24100, reason: 'the rest', by: 'host-1' });
+    payment.refundByHost({ amount: 24100, reason: 'the rest', by: 'host-1', payoutOpened: false }, new Date());
     expect(payment.hostPayoutOn('2026-11-10')).toBe(0);
   });
 
@@ -88,7 +88,7 @@ describe('Payment: what the host is owed (ADR 37)', () => {
       status: 'requires_payment',
       payUrl: 'https://provider.test/pay/pay_1',
     });
-    payment.receiveSucceeded({ amount: payment.amount, fee: 0 });
+    payment.receiveSucceeded({ amount: payment.amount, fee: 0 }, new Date());
 
     expect(payment.hostPayoutOn('2026-12-01')).toBe(0);
     expect(payment.hostId).toBeNull();

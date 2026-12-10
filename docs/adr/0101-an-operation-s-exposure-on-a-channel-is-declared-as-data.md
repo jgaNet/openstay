@@ -1,6 +1,6 @@
 # 101. An operation's exposure on a channel is declared as data, and what is derived is never redeclared
 
-Date: 2026-11-27. **Proposed**, for the maintainer; the brief's §8 (generating the MCP tools from the use cases'
+Date: 2026-11-27. **Implemented**; proposed for the maintainer; the brief's §8 (generating the MCP tools from the use cases'
 contracts), decided before any code. Depends on ADR 99. Candidate to become a decision of clean-ddd itself once two
 channels have used it (the brief's phase 5).
 

@@ -1,6 +1,6 @@
 # 138. A revoked assistant is granted anew by the person's consent, and the tokens of before stay refused
 
-Date: 2026-12-09. **Proposed**, for the maintainer, who asked for it the same day. Amends ADR 104 (a revocation was final
+Date: 2026-12-09. **Implemented**; proposed for the maintainer, who asked for it the same day. Amends ADR 104 (a revocation was final
 for the pair) and ADR 137 (the consent is `UseAgentAccess`). Answers the hot spot the agent-access storm left "for a
 later session".
 

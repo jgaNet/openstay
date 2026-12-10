@@ -1,6 +1,6 @@
 # 100. An engaging operation runs on an approval bound to its intention
 
-Date: 2026-11-27. **Proposed**, for the maintainer; the brief's §5.2 and §9 (Prepare / Approve / Execute), decided
+Date: 2026-11-27. **Implemented**; proposed for the maintainer; the brief's §5.2 and §9 (Prepare / Approve / Execute), decided
 before any code. Depends on ADR 99 for the transport; the delegation of scopes to an agent is a decision of its own
 (the brief's §10), taken with phase 2.
 

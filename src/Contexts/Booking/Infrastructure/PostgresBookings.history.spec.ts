@@ -61,7 +61,7 @@ describe('A booking history of bookings made before it', () => {
 
     new PostgresBookings(database);
     await database.migrate();
-    const queries = new PostgresBookingQueries(database);
+    const queries = new PostgresBookingQueries(database, () => new Date());
     const history = async (id: string) => (await queries.findHistory(id))?.entries;
 
     expect(await history('confirmed')).toEqual([{ status: 'confirmed', by: null, at: made }]);
@@ -92,7 +92,7 @@ describe('A booking history of bookings made before it', () => {
 
     new PostgresBookings(database);
     await database.migrate();
-    const entries = (await new PostgresBookingQueries(database).findHistory('stale'))?.entries;
+    const entries = (await new PostgresBookingQueries(database, () => new Date()).findHistory('stale'))?.entries;
     expect(entries).toEqual([
       { status: 'requested', by: 'traveller-1', at: '2020-01-01T00:00:00.000Z' },
       { status: 'expired', by: null, at: '2020-01-02T00:00:00.000Z' },

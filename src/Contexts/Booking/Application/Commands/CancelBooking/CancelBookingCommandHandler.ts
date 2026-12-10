@@ -9,7 +9,7 @@ import { callerOf } from '@Contexts/Booking/Application/ListingCallers';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
 import { IApprovals } from '@Contexts/Booking/Application/Ports/IApprovals';
-import { settleApproval } from '@Contexts/Booking/Application/SettleApproval';
+import { settleApproval } from '@SharedKernel/Application/Approvals';
 import { digestOfCancellation, refundableNow } from '@Contexts/Booking/Domain/Booking/CancellationDigest';
 
 import { CancelBookingCommandEvent } from './CancelBookingCommandEvent';

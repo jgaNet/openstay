@@ -13,7 +13,7 @@ import { RefuseSettingProposalCommandEvent } from '@Contexts/Listings/Applicatio
 import { RefuseListingVerificationCommandEvent } from '@Contexts/Listings/Application/Commands/RefuseListingVerification/RefuseListingVerificationCommandEvent';
 import { ReinstateListingCommandEvent } from '@Contexts/Listings/Application/Commands/ReinstateListing/ReinstateListingCommandEvent';
 import { IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
-import { refusalOf } from '@Contexts/Listings/Application/SettleApproval';
+import { refusalOf } from '@SharedKernel/Application/Approvals';
 import { ApprovalArgumentsMissing } from '@Contexts/Listings/Domain/Listing/ApprovalExceptions';
 
 type Arguments = Record<string, unknown>;

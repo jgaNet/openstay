@@ -185,7 +185,7 @@ export class Quote extends AggregateRoot {
     promotionCode = null,
     touristTax,
     ttlSeconds,
-    at = new Date(),
+    at,
   }: {
     listing: QuotedListing;
     traveller: Id;
@@ -203,7 +203,7 @@ export class Quote extends AggregateRoot {
      */
     touristTax?: number;
     ttlSeconds: number;
-    at?: Date;
+    at: Date;
   }): IResult<Quote> {
     const quotable = stayQuotable({ listing, traveller, stay, nightsFree, at });
     if (quotable.isFailure()) return Result.fail(quotable.error);

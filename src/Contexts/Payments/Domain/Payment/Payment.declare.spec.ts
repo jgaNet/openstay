@@ -61,7 +61,7 @@ describe('Payment: declared paid directly by its host (ADR 40)', () => {
 
   it('refuses a payment already paid through OpenStay', () => {
     const payment = pending();
-    payment.receiveSucceeded({ amount: payment.amount, fee: 0 });
+    payment.receiveSucceeded({ amount: payment.amount, fee: 0 }, new Date());
 
     expect(payment.declarePaid().isFailure()).toBe(true);
     expect(payment.status).toBe('paid');
@@ -69,7 +69,7 @@ describe('Payment: declared paid directly by its host (ADR 40)', () => {
 
   it('refuses a payment of a booking that lapsed', () => {
     const payment = due();
-    payment.lapse();
+    payment.lapse(new Date());
 
     expect(payment.declarePaid().isFailure()).toBe(true);
     expect(payment.status).toBe('due');
@@ -79,7 +79,7 @@ describe('Payment: declared paid directly by its host (ADR 40)', () => {
     const payment = due();
     payment.declarePaid();
 
-    expect(payment.receiveSucceeded({ amount: payment.amount, fee: 0 }).isFailure()).toBe(false);
+    expect(payment.receiveSucceeded({ amount: payment.amount, fee: 0 }, new Date()).isFailure()).toBe(false);
     payment.receiveFailed('card declined');
 
     expect(payment.status).toBe('declared');
@@ -105,10 +105,14 @@ describe('Payment: declared paid directly by its host (ADR 40)', () => {
   it('owes no payout and no refund through the provider, and a cancellation refunds nothing', () => {
     const payment = due();
     payment.declarePaid();
-    payment.cancel(30000);
+    payment.cancel(30000, new Date());
 
     expect(payment.refunds).toEqual([]);
     expect(payment.owedRefunds).toEqual([]);
-    expect(payment.refundByHost({ amount: 1000, reason: 'a broken lamp', by: 'host-1' }).isFailure()).toBe(true);
+    expect(
+      payment
+        .refundByHost({ amount: 1000, reason: 'a broken lamp', by: 'host-1', payoutOpened: false }, new Date())
+        .isFailure(),
+    ).toBe(true);
   });
 });

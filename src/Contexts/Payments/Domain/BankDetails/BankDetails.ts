@@ -36,10 +36,7 @@ export class BankDetails extends AggregateRoot {
   }
 
   /** A host's first bank details. The IBAN and the holder are the domain's to refuse. */
-  static register(
-    set: { hostId: string; iban: unknown; holder: unknown },
-    at: Date = new Date(),
-  ): IResult<BankDetails> {
+  static register(set: { hostId: string; iban: unknown; holder: unknown }, at: Date): IResult<BankDetails> {
     const iban = parseIban(set.iban);
     if (iban.isFailure()) return Result.fail(iban.error);
     const holder = parseHolder(set.holder);
@@ -71,7 +68,7 @@ export class BankDetails extends AggregateRoot {
    * Replaces the IBAN and the holder. A refused value leaves the details as they were. The instant the IBAN took its value moves only
    * for another IBAN; the very same details again are nothing new and record nothing.
    */
-  replace(iban: unknown, holder: unknown, at: Date = new Date()): IResult<undefined> {
+  replace(iban: unknown, holder: unknown, at: Date): IResult<undefined> {
     const nextIban = parseIban(iban);
     if (nextIban.isFailure()) return Result.fail(nextIban.error);
     const nextHolder = parseHolder(holder);

@@ -154,7 +154,7 @@ export class Conversation extends AggregateRoot {
     text: MessageText;
     bookingId?: string | null;
     bookings: string[];
-    sentAt?: Date;
+    sentAt: Date;
   }): IResult<Conversation> {
     if (input.traveller.value === input.hostId) return Result.fail(new CannotWriteToYourOwnListing());
     const bookingId = input.bookingId ?? null;
@@ -172,7 +172,7 @@ export class Conversation extends AggregateRoot {
       new Set(),
       0,
     );
-    const message = conversation.#append(input.traveller, input.text, input.sentAt ?? new Date());
+    const message = conversation.#append(input.traveller, input.text, input.sentAt);
     conversation.record(
       ConversationStartedEvent.set({
         conversationId: conversation._id.value,
@@ -274,12 +274,7 @@ export class Conversation extends AggregateRoot {
    * The traveller, the listing's host or a manager of its organisation writes a message; a viewer is refused, and so is anyone else (who
    * reads nothing). `attachmentIds` are uploads of the sender to this conversation, not attached yet: each is attached to the message once.
    */
-  send(
-    access: ConversationAccess,
-    text: MessageText,
-    sentAt: Date = new Date(),
-    attachmentIds: string[] = [],
-  ): IResult<undefined> {
+  send(access: ConversationAccess, text: MessageText, sentAt: Date, attachmentIds: string[] = []): IResult<undefined> {
     if (!this.#writes(access)) {
       return Result.fail(access.viewsOrganisation ? new ViewersDoNotWrite() : new ConversationNotVisible());
     }
@@ -349,12 +344,7 @@ export class Conversation extends AggregateRoot {
    * not read the conversation, or names a message that is not in it, is refused as for a conversation that is not there. Returns the
    * report's id; from then on the message is hidden from the reporter.
    */
-  report(
-    access: ConversationAccess,
-    messageId: string,
-    reason: ReportReason,
-    reportedAt: Date = new Date(),
-  ): IResult<string> {
+  report(access: ConversationAccess, messageId: string, reason: ReportReason, reportedAt: Date): IResult<string> {
     const message = this.#messages.find(each => each.id.value === messageId);
     if (!message || this.#hidden.has(messageId) || !this.canBeReadBy(access))
       return Result.fail(new ConversationNotVisible());

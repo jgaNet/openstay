@@ -254,4 +254,39 @@ describe('A promotion code of a listing', () => {
     expect((await command('POST', '/bookings', { quoteId: quote.result!.id }, traveller)).status).toBe('ERROR');
     expect((await codesOf(id, host))[0].usesLeft).toBe(2);
   });
+
+  it('is used once by two bookings sent at once with one idempotency key: the second answers the first and gives its use back', async () => {
+    const host = await account('host-codes-9@example.com', ['host']);
+    const traveller = await account('traveller-codes-9@example.com', ['traveller']);
+    const id = await listing(host);
+    await command('POST', `/listings/${id}/codes`, { code: 'RETRIED', percent: 10, uses: 3 }, host);
+    const quote = await command(
+      'POST',
+      '/quotes',
+      { listingId: id, checkIn: dayFromToday(60), checkOut: dayFromToday(62), guests: 2, code: 'RETRIED' },
+      traveller,
+    );
+
+    // The key goes in the Idempotency-Key header, as a client that retries sends it.
+    const book = async () => {
+      const accepted = await fetch(`${api}/bookings`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${traveller}`,
+          'idempotency-key': 'retry-of-one-booking',
+        },
+        body: JSON.stringify({ quoteId: quote.result!.id }),
+      });
+      expect(accepted.status).toBe(202);
+      return settled(((await accepted.json()) as { operationId: string }).operationId, traveller);
+    };
+    const [first, second] = await Promise.all([book(), book()]);
+    expect([first, second].map(each => [each.status, (each as { error?: unknown }).error ?? null])).toEqual([
+      ['SUCCESS', null],
+      ['SUCCESS', null],
+    ]);
+    expect(second.result!.id).toBe(first.result!.id);
+    expect((await codesOf(id, host))[0].usesLeft).toBe(2);
+  });
 });

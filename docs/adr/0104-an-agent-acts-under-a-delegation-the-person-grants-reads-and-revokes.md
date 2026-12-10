@@ -1,6 +1,6 @@
 # 104. An agent acts under a delegation the person grants, reads and revokes, held by scopes at the transport
 
-Date: 2026-11-28. **Proposed**, for the maintainer. The brief's §10 (scopes, revocation, delegated permissions, audit)
+Date: 2026-11-28. **Implemented**; proposed for the maintainer. The brief's §10 (scopes, revocation, delegated permissions, audit)
 and §9 (the risk levels). Depends on ADR 103; ADR 100 (the approval) sits above it for the engaging operations. Amended by
 ADR 110: `profile:write` joins the scopes, for asking the person's approval; and by ADR 112: an agent starts a payment on
 the person's approval, the person paying at the provider. Amended by ADR 137: the consent is given on OpenStay, and the

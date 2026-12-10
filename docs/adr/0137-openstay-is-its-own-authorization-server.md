@@ -1,6 +1,6 @@
 # 137. OpenStay is its own authorization server, and an assistant is signed in with the account's password and second factor
 
-Date: 2026-12-09. **Proposed**, for the maintainer, who asked for it the same day. Supersedes ADR 103's choice of an
+Date: 2026-12-09. **Implemented**; proposed for the maintainer, who asked for it the same day. Supersedes ADR 103's choice of an
 external provider (its addendum of 28 November 2026, Auth0); what ADR 103 says of the resource server stands. Amends
 ADR 104: the consent is given on OpenStay, and a delegation is made when it is given. Depends on ADR 79 (the second
 factor) and ADR 105 (the remote transport).

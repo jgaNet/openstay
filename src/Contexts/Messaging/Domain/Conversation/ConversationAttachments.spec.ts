@@ -17,8 +17,14 @@ const access = (by: Id, extra: Partial<ConversationAccess> = {}): ConversationAc
 const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
 
 function started(): Conversation {
-  return Conversation.start({ listingId: 'l1', traveller, hostId: host.value, text: text('Hello'), bookings: [] })
-    .data!;
+  return Conversation.start({
+    sentAt: new Date(),
+    listingId: 'l1',
+    traveller,
+    hostId: host.value,
+    text: text('Hello'),
+    bookings: [],
+  }).data!;
 }
 
 describe('Conversation uploads', () => {

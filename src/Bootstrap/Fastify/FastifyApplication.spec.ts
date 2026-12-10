@@ -50,7 +50,7 @@ describe('the transport asks for a command on a route', () => {
         if (token) request.auth = { subjectId: token, role: Role.GUEST };
       },
     });
-    app.setEventBus(new InMemoryEventBus({ eventEmitter: new EventEmitter() }));
+    app.setEventBus(new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() }));
     app.registerModule(
       new Module({
         name: 'Greetings',

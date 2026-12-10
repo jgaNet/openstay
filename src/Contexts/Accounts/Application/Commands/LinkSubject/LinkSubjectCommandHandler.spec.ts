@@ -96,7 +96,7 @@ const context = () =>
   new ExecutionContext({
     traceId: 'trace',
     auth: {},
-    eventBus: new InMemoryEventBus({ eventEmitter: new EventEmitter() }),
+    eventBus: new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() }),
   });
 
 async function link(handler: LinkSubjectCommandHandler, token: string): Promise<IResult<unknown>> {

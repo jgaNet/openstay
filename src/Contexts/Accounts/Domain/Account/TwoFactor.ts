@@ -1,3 +1,5 @@
+import { createHmac } from 'node:crypto';
+
 import { DomainEvent } from '@Architecture/Domain';
 
 /** The length of a step of a time-based code, in seconds, counted from the Unix epoch (RFC 6238, section 4). */
@@ -30,7 +32,10 @@ export interface TwoFactorSnapshot {
   secret: string;
   /** The last step a code of this secret was used at: that step and every earlier one are refused. Null before any was used. */
   lastStep: number | null;
-  /** The recovery codes not yet spent: each works once, in place of a code. */
+  /**
+   * The recovery codes not yet spent, each kept as its hash (`recoveryCodeHash`): each works once, in place of a code. The codes
+   * themselves are answered once, when two-factor sign-in is turned on, and kept nowhere.
+   */
   recoveryCodes: string[];
 }
 
@@ -67,14 +72,30 @@ export function stepOfCode({
 
 /** Ten recovery codes, each of the right shape and all different: what confirming answers. */
 export function areRecoveryCodes(codes: string[]): boolean {
-  return codes.length === RECOVERY_CODE_COUNT && isStoredRecoveryCodes(codes);
+  return (
+    codes.length === RECOVERY_CODE_COUNT &&
+    codes.every(code => RECOVERY_CODE_FORMAT.test(code)) &&
+    new Set(codes).size === codes.length
+  );
 }
 
-/** Recovery codes as kept: of the right shape and all different, and fewer than the ten once some are spent. */
+/** A recovery code as kept: the hex of an HMAC-SHA256. */
+export const RECOVERY_CODE_HASH_FORMAT = /^[0-9a-f]{64}$/;
+
+/**
+ * What is kept of a recovery code: its HMAC-SHA256 keyed by the account's secret, so a copy of the stored hashes does not give
+ * the codes, and two accounts with the same code keep different hashes. A function of its inputs: the same code always gives
+ * the same hash, which is how a code given at sign-in is recognised.
+ */
+export function recoveryCodeHash(secret: string, code: string): string {
+  return createHmac('sha256', secret).update(code).digest('hex');
+}
+
+/** Recovery codes as kept: hashes, all different, and no more than the ten (fewer once some are spent). */
 export function isStoredRecoveryCodes(codes: string[]): boolean {
   return (
     codes.length <= RECOVERY_CODE_COUNT &&
-    codes.every(code => RECOVERY_CODE_FORMAT.test(code)) &&
+    codes.every(code => RECOVERY_CODE_HASH_FORMAT.test(code)) &&
     new Set(codes).size === codes.length
   );
 }

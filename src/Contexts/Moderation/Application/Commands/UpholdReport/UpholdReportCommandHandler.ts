@@ -6,7 +6,7 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { IModerationCaseRepository } from '@Contexts/Moderation/Domain/ModerationCase/Ports/IModerationCaseRepository';
 import { IAdministrators } from '@Contexts/Moderation/Application/Ports/IAdministrators';
 import { IApprovals } from '@Contexts/Moderation/Application/Ports/IApprovals';
-import { runOnApproval } from '@Contexts/Moderation/Application/RunOnApproval';
+import { runOnApproval } from '@SharedKernel/Application/Approvals';
 import { digestOfReport } from '@Contexts/Moderation/Domain/ModerationCase/ReportDigest';
 
 import { UpholdReportCommandEvent } from './UpholdReportCommandEvent';

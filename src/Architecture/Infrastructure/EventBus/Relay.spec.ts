@@ -41,7 +41,7 @@ describe('relayOutbox', () => {
 
   beforeEach(async () => {
     outbox = new InMemoryOutbox();
-    bus = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
+    bus = new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() });
     reaction = new Gated();
     await bus.subscribe(Stored.name, reaction);
     context = new ExecutionContext({ traceId: 'relay', auth: {}, eventBus: bus });
@@ -78,7 +78,7 @@ describe('relayOutbox', () => {
   it('keeps a fact whose reaction failed pending, and hands it again to that subscriber only', async () => {
     const told = new Gated();
     const refused = new Gated();
-    const both = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
+    const both = new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() });
     await both.subscribe(Stored.name, told);
     await both.subscribe(Stored.name, refused);
     told.finish();
@@ -96,7 +96,7 @@ describe('relayOutbox', () => {
   });
 
   it('drops a fact that nobody subscribed to once it is relayed', async () => {
-    const alone = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
+    const alone = new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() });
     await outbox.append([Stored.set({ n: 2 })]);
 
     await relayOutbox(outbox, alone, context);

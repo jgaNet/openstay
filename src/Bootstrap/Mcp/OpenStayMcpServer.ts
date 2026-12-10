@@ -302,7 +302,7 @@ export class OpenStayMcpServer {
 
   /** One call: the shape checked, the caller checked, the operation run in a context of its own, the outcome logged. */
   async call(name: string, args: Record<string, unknown>): Promise<CallToolResult> {
-    const started = Date.now();
+    const started = Math.round(performance.now());
     const traceId = this.#session.traceId ?? randomUUID();
     const tool = this.#tools.get(name);
     let audit = (outcome: string, meta: Record<string, unknown> = {}) =>
@@ -315,7 +315,7 @@ export class OpenStayMcpServer {
           ? { actingAdministrator: this.#session.auth.actingAdministratorId }
           : {}),
         outcome,
-        ms: Date.now() - started,
+        ms: Math.round(performance.now()) - started,
         ...meta,
       });
     if (!tool) {

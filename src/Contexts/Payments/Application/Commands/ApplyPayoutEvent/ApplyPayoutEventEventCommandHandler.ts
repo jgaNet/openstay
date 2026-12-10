@@ -1,5 +1,6 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IProviderEvents } from '@Contexts/Payments/Application/Ports/IProviderEvents';
 import { IStatementLedger } from '@Contexts/Payments/Application/Ports/IStatementLedger';
@@ -27,6 +28,7 @@ export class ApplyPayoutEventEventCommandHandler extends CommandHandler<ApplyPay
     private readonly payouts: IPayoutRepository,
     private readonly events: IProviderEvents,
     private readonly ledger: IStatementLedger,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -40,7 +42,7 @@ export class ApplyPayoutEventEventCommandHandler extends CommandHandler<ApplyPay
       const payout = await this.payouts.findByProviderPayoutId(id);
       if (payout) {
         const before = payout.status;
-        const moment = providerMoment(payload.created);
+        const moment = providerMoment(payload.created, this.clock());
         if (payload.type === 'payout.failed') {
           payout.receiveFailed();
         } else {

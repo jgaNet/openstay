@@ -1,5 +1,6 @@
 # The API server, MCP over HTTP at /mcp included, as deployments/k8s runs it. The sources run as they are, through tsx
-# (the path aliases of tsconfig.json resolve at load), so there is no build step: the image is the install and the files
+# (the path aliases of tsconfig.json resolve at load), so there is no build step: tsx is a dependency of the server, and the
+# image installs the dependencies alone, none of the tooling (tests, linters, browsers): the image is that install and the files
 # the server reads — src, the exposure fragments the MCP catalogue is loaded from (process.cwd()/exposure), and the MCP
 # Apps views it serves (process.cwd()/mcp-apps, read when the server starts: without them it does not start).
 FROM node:24-slim
@@ -8,7 +9,7 @@ WORKDIR /app
 
 COPY package.json yarn.lock ./
 COPY vendor ./vendor
-RUN yarn install --frozen-lockfile --non-interactive && yarn cache clean
+RUN yarn install --frozen-lockfile --non-interactive --production && yarn cache clean
 
 COPY tsconfig.json ./
 COPY exposure ./exposure

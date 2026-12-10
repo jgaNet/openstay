@@ -7,7 +7,7 @@ import { ISettingProposalRepository } from '@Contexts/Listings/Domain/SettingPro
 import { digestOfSettingProposal } from '@Contexts/Listings/Domain/SettingProposal/SettingProposalDigest';
 import { IAdministrators } from '@Contexts/Listings/Application/Ports/IAdministrators';
 import { IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
-import { runOnApproval } from '@Contexts/Listings/Application/RunOnApproval';
+import { runOnApproval } from '@SharedKernel/Application/Approvals';
 import { settingCatalogueOf } from '@Contexts/Listings/Application/SettingCatalogues';
 
 import { AcceptSettingProposalCommandEvent } from './AcceptSettingProposalCommandEvent';

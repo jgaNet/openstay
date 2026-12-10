@@ -15,11 +15,7 @@ export interface BookingWindowTerms {
  * `at` to the check-in: at least the notice it needs, and no more days ahead than the listing takes. `at` is the moment
  * the quote is given or the search is made; it defaults to now, and a caller that knows the moment passes it.
  */
-export function stayWithinWindow(
-  window: BookingWindowTerms,
-  checkIn: string,
-  at: Date = new Date(),
-): IResult<undefined> {
+export function stayWithinWindow(window: BookingWindowTerms, checkIn: string, at: Date): IResult<undefined> {
   const days = daysBetween(nightOf(at), checkIn);
   if (days < window.minNoticeDays) return Result.fail(new NoticeTooShort(days, window.minNoticeDays));
   if (days > window.maxAdvanceDays) return Result.fail(new StartsTooFarAhead(days, window.maxAdvanceDays));

@@ -182,7 +182,7 @@ export function notificationsWiring(
       },
       {
         event: MessageSentIntegrationEvent,
-        handlers: [new MessageSentIntegrationEventHandler(messageOwing)],
+        handlers: [new MessageSentIntegrationEventHandler(messageOwing, clock)],
       },
       {
         event: TeamMessageSentIntegrationEvent,

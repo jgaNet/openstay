@@ -2,6 +2,7 @@ import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { Email } from '@SharedKernel/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { refuseDelegated } from '@Contexts/Accounts/Application/PersonOnly';
 
 import { IAccounts } from '@Contexts/Accounts/Application/Ports/IAccounts';
 import { EmailAlreadyUsed } from '@Contexts/Accounts/Domain/Account/AccountExceptions';
@@ -21,6 +22,8 @@ export class ChangeEmailCommandHandler extends CommandHandler<ChangeEmailCommand
   async execute({ payload }: ChangeEmailCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const by = requireSignedIn(context, 'Accounts');
     if (by.isFailure()) return by;
+    const person = refuseDelegated(context);
+    if (person.isFailure()) return person;
 
     const email = Email.create(payload.email);
     if (email.isFailure()) return email;

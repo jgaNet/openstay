@@ -134,10 +134,10 @@ export class ImportListingPhotosCommandHandler extends CommandHandler<ImportList
         continue;
       }
 
-      const started = Date.now();
+      const started = Math.round(performance.now());
       const key = `listings/${listing._id.value}/${Id.generate().value}`;
       const put = await this.files.put(key, { type: read.data.photo.type, bytes: read.data.photo.bytes });
-      storeMs += Date.now() - started;
+      storeMs += Math.round(performance.now()) - started;
       if (put.isFailure()) {
         results.push(rejected(file, put.error));
         continue;
@@ -205,9 +205,9 @@ export class ImportListingPhotosCommandHandler extends CommandHandler<ImportList
 
   /** One file read, held to the rules of a photo, normalised and hashed: what it is, or why it is not one. */
   private async read(file: PhotoImportFile): Promise<IResult<Read>> {
-    const started = Date.now();
+    const started = Math.round(performance.now());
     const fetched = await this.fetcher.fetch(file.url);
-    const readMs = Date.now() - started;
+    const readMs = Math.round(performance.now()) - started;
     // A refusal keeps the address in its context; only its name and its message are answered, never the context.
     if (fetched.isFailure()) return fetched;
 
@@ -223,7 +223,7 @@ export class ImportListingPhotosCommandHandler extends CommandHandler<ImportList
       file: kept.data,
       photo: normalised.data,
       sha256,
-      ms: { read: readMs, process: Date.now() - started - readMs },
+      ms: { read: readMs, process: Math.round(performance.now()) - started - readMs },
     });
   }
 }

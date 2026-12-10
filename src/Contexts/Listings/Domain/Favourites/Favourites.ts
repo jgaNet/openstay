@@ -54,15 +54,7 @@ export class Favourites extends AggregateRoot {
    * Saves a listing, as the listing is now: only a published one can be saved, which is decided here from its status.
    * It answers whether the list changed; saving one already saved answers false and records nothing.
    */
-  favourite({
-    listingId,
-    status,
-    at = new Date(),
-  }: {
-    listingId: string;
-    status: ListingStatus;
-    at?: Date;
-  }): IResult<boolean> {
+  favourite({ listingId, status, at }: { listingId: string; status: ListingStatus; at: Date }): IResult<boolean> {
     if (status !== ListingStatus.PUBLISHED) return Result.fail(new ListingNotPublished(listingId, status));
     if (this.#saved.some(each => each.listingId === listingId)) return Result.ok(false);
 

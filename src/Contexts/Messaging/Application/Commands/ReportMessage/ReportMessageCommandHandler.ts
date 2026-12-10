@@ -1,6 +1,7 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { ReportReason } from '@Contexts/Messaging/Domain/Conversation/ReportReason';
 import { IConversationRepository } from '@Contexts/Messaging/Domain/Conversation/Ports/IConversationRepository';
@@ -17,6 +18,7 @@ export class ReportMessageCommandHandler extends CommandHandler<ReportMessageCom
   constructor(
     private readonly conversations: IConversationRepository,
     private readonly listings: IListingHosts,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -34,7 +36,7 @@ export class ReportMessageCommandHandler extends CommandHandler<ReportMessageCom
     const reason = ReportReason.create(payload.reason);
     if (reason.isFailure()) return reason;
 
-    const reported = conversation.report(accessOf(facts, by.data), payload.messageId, reason.data);
+    const reported = conversation.report(accessOf(facts, by.data), payload.messageId, reason.data, this.clock());
     if (reported.isFailure()) return reported;
 
     const saved = await this.conversations.save(conversation);

@@ -75,7 +75,7 @@ export class ApplyProviderDonationSubscriptionEventEventCommandHandler extends C
     await this.ledger.record(
       monthlyDonationEntries(
         { invoice: id as string, reference: subscription.reference, amount: amount as number, fee: fee as number },
-        providerMoment(payload.created).toISOString(),
+        providerMoment(payload.created, this.clock()).toISOString(),
       ),
     );
     return Result.ok();

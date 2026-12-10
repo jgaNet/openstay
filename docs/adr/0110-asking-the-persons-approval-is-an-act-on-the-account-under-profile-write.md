@@ -1,6 +1,6 @@
 # 110. Asking the person's approval is an act on the account, under `profile:write`
 
-Date: 2026-11-29. **Proposed**, for the maintainer. Amends ADR 104 (the scopes) for ADR 100 (the approval).
+Date: 2026-11-29. **Implemented**; proposed for the maintainer. Amends ADR 104 (the scopes) for ADR 100 (the approval).
 **Superseded for `request_approval` by [ADR 116](0116-asking-the-persons-approval-needs-the-scope-of-the-operation-approved.md)**: asking needs the scope of the operation approved.
 
 ## Context

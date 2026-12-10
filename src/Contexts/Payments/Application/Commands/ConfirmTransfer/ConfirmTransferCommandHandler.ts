@@ -8,7 +8,7 @@ import { IListingActors } from '@Contexts/Payments/Application/Ports/IListingAct
 import { TransferNotAwaitingHost } from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 import { IApprovals } from '@Contexts/Payments/Application/Ports/IApprovals';
-import { settleApproval } from '@Contexts/Payments/Application/SettleApproval';
+import { settleApproval } from '@SharedKernel/Application/Approvals';
 import { digestOfPayment } from '@Contexts/Payments/Domain/Payment/PaymentDigest';
 
 import { ConfirmTransferCommandEvent } from './ConfirmTransferCommandEvent';

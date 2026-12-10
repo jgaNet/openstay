@@ -1,6 +1,7 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { refuseDelegated } from '@Contexts/Accounts/Application/PersonOnly';
 import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IAccountLinks } from '@Contexts/Accounts/Application/Ports/IAccountLinks';
@@ -19,6 +20,8 @@ export class UnlinkSubjectCommandHandler extends CommandHandler<UnlinkSubjectCom
   async execute({ payload }: UnlinkSubjectCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const by = requireSignedIn(context, 'Accounts');
     if (by.isFailure()) return by;
+    const person = refuseDelegated(context);
+    if (person.isFailure()) return person;
 
     const link = await this.links.findById(payload.linkId);
     if (!link) return Result.fail(new NotFoundException('Accounts', 'No such link', { linkId: payload.linkId }));
