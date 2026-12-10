@@ -167,6 +167,14 @@ contexts:
         meaning: "an account that closed itself, with no email and no password, so it signs in no more and its email is free; its id stays, for the bookings and receipts that name it (ADR 52)."
       - term: Administrator
         meaning: an account whose email is in ADMIN_EMAILS; not a role, decided here and read by other contexts through the read model (ADR 41).
+      - term: Passport
+        meaning: "a traveller's travel identity on OpenStay, which they shape and show to the hosts they ask to stay with; an image, never an identity document (ADR 144)."
+      - term: Visa
+        meaning: "a check the account passed (an email verified, two-factor sign-in on), shown on the passport; derived, never declared."
+      - term: Stamp
+        meaning: "one stay the traveller completed, with its city, its country and its month, read from Booking; never declared."
+      - term: Travel preferences
+        meaning: "what a traveller usually travels with (guests, a pet, the settings they look for, a currency), private, read to prefill a search or a booking."
   - id: Listings
     purpose: >-
       The places hosts let: what each one is, what it costs, its terms, and whether it can be found and booked.
@@ -602,6 +610,16 @@ relationships:
       An upheld report of a published review must remove it from every list and from the ratings, and only Reviews keeps those.
       Moderation says that a decision was upheld, in its own words, once per subject; Reviews removes the review and its reply and
       recomputes the ratings it keeps (ADR 67). Carried by the integration event ReportUpheld (SharedKernel), read by Reviews through
+      an anti-corruption handler.
+  - upstream: Moderation
+    downstream: Accounts
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      An upheld report of a traveller's passport photo must take the photo off the passport, and only Accounts keeps the passport.
+      Moderation says that a decision was upheld, in its own words, once per subject; Accounts removes the photo by moderation and
+      keeps the rest of the passport (ADR 144). Carried by the integration event ReportUpheld (SharedKernel), read by Accounts through
       an anti-corruption handler.
   - upstream: Moderation
     downstream: Messaging

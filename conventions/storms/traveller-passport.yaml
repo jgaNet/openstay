@@ -1,0 +1,165 @@
+# The traveller's passport, as the session with the maintainer decided it on 10 December 2026 (ADR 144).
+schemaVersion: 1
+feature: traveller-passport
+intent: A traveller shapes a passport that reassures the hosts they ask to stay with and keeps their own travels, stamps and preferences.
+done: false
+hotSpots:
+- question: A passport — an image, or a place to keep identity documents?
+  decision: 'An image (the maintainer, 10 December 2026): the traveller''s travel identity on OpenStay. No identity document
+    is kept in it, as ADR 106 keeps none longer than the decision it serves.'
+- question: Whom does it serve first?
+  decision: 'Both: the host who receives a request (the presented face) and the traveller themself (the private carnet:
+    trips, favourites, stamps, preferences).'
+- question: Where does it live?
+  decision: 'In Accounts, as an aggregate of its own, TravellerPassport, one per account, beside Account: the account is
+    how a person proves themself, the passport how they present themself, and they change for different reasons. It is
+    opened by the first change the traveller makes; an account with none reads an empty passport.'
+- question: From when does a host see a traveller's passport?
+  decision: 'From the request on: a host (or a member of the listing''s organisation) who has a request, a quote awaiting
+    acceptance or a booking of this traveller on one of their listings. Accounts asks Booking through a port it owns
+    (TravellerHosts); with no such stay, the host is refused (PassportNotShared, 403). The passport is never public and
+    never indexed.'
+- question: What does the host see?
+  decision: 'The first name and the initial of the last name, the visas (email verified, two-factor sign-in) and the
+    traveller''s reviews by hosts, always; the photo, the presentation, the languages, the city, the date the traveller
+    joined and the stamps, each only if the traveller chose to show it. Until they choose, each is hidden (minimal by
+    default). The travel preferences are never shown.'
+- question: May the traveller hide the reviews hosts left on them?
+  decision: 'No (the maintainer, 10 December 2026): they are what reassures, and any signed-in account already reads them
+    (GetGuestReviews, guest-reviews storm, unchanged). They are read from Reviews where the passport is shown, by the
+    site and the assistants beside the passport; Accounts keeps no copy.'
+- question: A photo of the traveller?
+  decision: 'Yes, from the first version (the maintainer). Sent as a file, normalised as a listing photo is (one size, one
+    format, its metadata removed), kept by Accounts behind a port it owns (PassportPhotoFiles); replaced by the next one,
+    removed by the traveller at any time. A file that is not an image or is too large is refused (PassportPhotoRefused).'
+- question: An inappropriate photo?
+  decision: 'Reported by a host who can see it (ReportPassportPhoto; a second report by the same account is refused,
+    AlreadyReported), told to Moderation by an integration event, decided there as any report; an upheld report removes
+    the photo (PassportPhotoRemoved, by moderation) and nothing else. A new relationship, Moderation → Accounts over
+    ReportUpheld, declared in the map with ADR 144; the subject kind passport-photo is added to ReportUpheld.'
+- question: Stamps — declared or derived?
+  decision: 'Derived: one per stay the traveller completed (checked out, not cancelled), with the listing''s city, its
+    country and the month, read from Booking through the port Accounts already owns (TravellerBookings) when the passport
+    is read. Nobody declares a stamp, and nothing is copied.'
+- question: Which travel preferences, and what do they do?
+  decision: 'The usual adults and children, travelling with a pet, the settings looked for (names of the shared list of
+    listing settings, which Accounts asks Listings through a port it owns, ListingSettingNames; another name is refused,
+    UnknownPreferredSetting) and a currency among those OpenStay takes (UnknownCurrency). Private, always. The site and
+    the assistants read them to prefill a search and a booking; nothing in Booking or Listings changes.'
+- question: The carnet's trips and favourites?
+  decision: 'Read where they are already kept (GetMyBookings, GetMyFavourites) and shown in the carnet by the site and the
+    assistants; the passport keeps neither.'
+- question: When the account is closed, and in the export?
+  decision: 'Closing the account erases the passport and its photo (PassportErased), as it erases the email (ADR 52). The
+    export of the account''s data (ExportMyData) carries the passport and the preferences.'
+- question: Where does the host see it?
+  decision: 'Read on its own (GetTravellerPassport), not inside the booking: the host''s booking views on the site and in
+    the assistants link to it, so Booking''s reads stay as they are.'
+contexts:
+- id: Accounts
+  commands:
+  - name: DescribePassport
+    actor: a signed-in account
+    route: PUT /accounts/me/passport
+    aggregate: TravellerPassport
+    events:
+    - PassportOpened
+    - PassportDescribed
+  - name: SetPassportVisibility
+    actor: a signed-in account
+    route: PUT /accounts/me/passport/visibility
+    aggregate: TravellerPassport
+    events:
+    - PassportOpened
+    - PassportVisibilitySet
+  - name: SetPassportPhoto
+    actor: a signed-in account
+    route: PUT /accounts/me/passport/photo
+    aggregate: TravellerPassport
+    events:
+    - PassportOpened
+    - PassportPhotoSet
+  - name: RemovePassportPhoto
+    actor: a signed-in account
+    route: POST /accounts/me/passport/photo/remove
+    aggregate: TravellerPassport
+    events:
+    - PassportPhotoRemoved
+  - name: SetTravelPreferences
+    actor: a signed-in account
+    route: PUT /accounts/me/passport/preferences
+    aggregate: TravellerPassport
+    events:
+    - PassportOpened
+    - TravelPreferencesSet
+  - name: ReportPassportPhoto
+    actor: a signed-in account
+    route: POST /accounts/{param}/passport/photo/report
+    aggregate: TravellerPassport
+    events:
+    - PassportPhotoReported
+  queries:
+  - name: GetMyPassport
+    actor: a signed-in account
+    route: GET /accounts/me/passport
+  - name: GetTravellerPassport
+    actor: a signed-in account
+    route: GET /accounts/{param}/passport
+  events:
+  - PassportOpened
+  - PassportDescribed
+  - PassportVisibilitySet
+  - PassportPhotoSet
+  - PassportPhotoRemoved
+  - TravelPreferencesSet
+  - PassportPhotoReported
+  - PassportErased
+  policies:
+  - 'on': PassportPhotoReported
+    kind: domain-event
+    publishes:
+    - PassportPhotoReported
+    events: []
+  - 'on': AccountClosed
+    kind: domain-event
+    publishes: []
+    events:
+    - PassportErased
+  - 'on': ReportUpheld
+    kind: integration-event
+    publishes: []
+    events:
+    - PassportPhotoRemoved
+- id: Moderation
+  commands: []
+  queries: []
+  events:
+  - ReportMade
+  policies:
+  - 'on': PassportPhotoReported
+    kind: integration-event
+    publishes: []
+    events:
+    - ReportMade
+links:
+- mechanism: owned-port
+  upstream: Booking
+  downstream: Accounts
+  contracts:
+  - TravellerBookings
+  - TravellerHosts
+- mechanism: owned-port
+  upstream: Listings
+  downstream: Accounts
+  contracts:
+  - ListingSettingNames
+- mechanism: integration-event
+  upstream: Accounts
+  downstream: Moderation
+  contracts:
+  - PassportPhotoReported
+- mechanism: integration-event
+  upstream: Moderation
+  downstream: Accounts
+  contracts:
+  - ReportUpheld
