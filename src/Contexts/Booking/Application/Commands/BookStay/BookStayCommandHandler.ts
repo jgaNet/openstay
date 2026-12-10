@@ -88,6 +88,13 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     return booked;
   }
 
+  /**
+   * The commands whose `execute()` answered the booking an earlier one made under the same key. Two requests sent at once with one key
+   * both find no booking before their transaction, and both take a use of the code; the second then answers the first's booking, and
+   * gives its use back.
+   */
+  readonly #answeredEarlier = new WeakSet<BookStayCommandEvent>();
+
   private async handleWithCode(operation: IOperation<BookStayCommandEvent>): Promise<IOperation<BookStayCommandEvent>> {
     const { event, context } = operation;
     const code = await this.promotionCodeToTake(event, context);
@@ -97,7 +104,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     if (taken.isFailure()) return operation.failed(taken.error);
 
     const booked = await super.handle(operation);
-    if (booked.status === OperationStatus.ERROR) {
+    if (booked.status === OperationStatus.ERROR || this.#answeredEarlier.has(event)) {
       await this.stayPrices.giveBackCodeUse(code.listingId, code.code);
     }
     return booked;
@@ -155,7 +162,24 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     return { listingId: quote.listingId, code: quote.code };
   }
 
-  async execute({ payload }: BookStayCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+  /**
+   * A booking sent twice at once under one key may be refused by what the first made — its nights taken, its calendar moved: the
+   * refusal is then the first booking, answered to the second as the key promises.
+   */
+  async execute(event: BookStayCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+    const decided = await this.decide(event, context);
+    if (decided.isSuccess() || event.payload.idempotencyKey === undefined || !context.auth.subjectId) return decided;
+
+    const key = IdempotencyKey.from(event.payload.idempotencyKey);
+    if (key.isFailure()) return decided;
+    const earlier = await this.bookings.findByTravellerAndKey(context.auth.subjectId, key.data.value);
+    if (!earlier) return decided;
+    this.#answeredEarlier.add(event);
+    return Result.ok({ id: earlier.id });
+  }
+
+  private async decide(event: BookStayCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+    const { payload } = event;
     const by = requireSignedIn(context, 'Booking');
     if (by.isFailure()) return by;
 
@@ -166,7 +190,10 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
       key = made.data;
 
       const earlier = await this.bookings.findByTravellerAndKey(by.data.value, key.value);
-      if (earlier) return Result.ok({ id: earlier.id });
+      if (earlier) {
+        this.#answeredEarlier.add(event);
+        return Result.ok({ id: earlier.id });
+      }
     }
 
     const quote = await this.quotes.findById(payload.quoteId);
