@@ -224,6 +224,37 @@
     transform: rotate(calc(var(--stamp-tilt, -4deg) + 4deg));
   }
 }
+/* On a phone, the stamps shrink so that three or four fit in a row. */
+@media (max-width: 480px) {
+  .stamps {
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 12px 6px;
+  }
+  .stamps.small {
+    grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
+  }
+  .stamp {
+    max-width: 92px;
+    padding: 4px;
+    font-size: 0.56rem;
+  }
+  .stamp strong {
+    font-size: 0.66rem;
+  }
+  .stamp .ribbon {
+    font-size: 0.48rem;
+    padding: 2px 3px;
+  }
+  .stamps.small .stamp {
+    font-size: 0.5rem;
+  }
+  .stamps.small .stamp strong {
+    font-size: 0.58rem;
+  }
+  .stamps.small .stamp .ribbon {
+    font-size: 0.44rem;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .stamp,
   .stamp:hover {

@@ -43,6 +43,16 @@
       .stamp:hover { animation: stamp-wiggle 500ms ease-in-out; }
       @keyframes stamp-in { from { opacity: 0; transform: rotate(var(--tilt, -4deg)) scale(1.6); } to { opacity: 1; transform: rotate(var(--tilt, -4deg)) scale(1); } }
       @keyframes stamp-wiggle { 0%, 100% { transform: rotate(var(--tilt, -4deg)); } 30% { transform: rotate(calc(var(--tilt, -4deg) - 6deg)) scale(1.04); } 60% { transform: rotate(calc(var(--tilt, -4deg) + 4deg)); } }
+      @media (max-width: 480px) {
+        .stamps { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 12px 6px; }
+        .stamps.small { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+        .stamp { max-width: 88px; padding: 4px; font-size: 0.54rem; }
+        .stamp strong { font-size: 0.64rem; }
+        .stamp .ribbon { font-size: 0.46rem; padding: 2px 3px; }
+        .stamps.small .stamp { font-size: 0.5rem; }
+        .stamps.small .stamp strong { font-size: 0.56rem; }
+        .stamps.small .stamp .ribbon { font-size: 0.42rem; }
+      }
       @media (prefers-reduced-motion: reduce) { .stamp, .stamp:hover { animation: none; } }
       .side { flex: 999 1 300px; min-width: 0; }
       .side h2 { font-size: 1rem; margin: 0 0 6px; }
