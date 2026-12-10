@@ -24,37 +24,25 @@
       .visas { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
       .visa { border: 1.5px solid var(--os-accent); color: var(--os-text); border-radius: 8px; padding: 2px 8px; font-size: 0.78rem; font-weight: 600; }
       .visa[data-missing] { border-style: dashed; border-color: var(--os-border); color: var(--os-muted); }
-      /* The stamps: each in its own ink, shape and tilt (from its stay), the host's appreciation on a ribbon across it (ADR 145). */
-      .stamps { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 14px 10px; list-style: none; padding: 4px 2px; margin: 10px 0 0; }
-      .stamps.small { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 10px 6px; }
-      .stamp { --ink: light-dark(#0a5c55, #5eead4); position: relative; justify-self: center; width: 100%; max-width: 112px; aspect-ratio: 1; border: 3px solid var(--ink); border-radius: 50%; box-shadow: inset 0 0 0 3px var(--os-bg), inset 0 0 0 4.5px var(--ink); color: var(--ink); display: grid; place-content: center; gap: 1px; text-align: center; padding: 6px; font-size: 0.64rem; line-height: 1.2; transform: rotate(var(--tilt, -4deg)); animation: stamp-in 420ms cubic-bezier(0.2, 1.6, 0.4, 1) both; animation-delay: calc(var(--order, 0) * 70ms); }
+      /* The stamps (ADR 145): ink stamps in ten shapes (site/ink-stamp.js), each in its own ink and tilt (from its stay); the host's appreciation on the band, the month in small where the shape has room. */
+      .stamps { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px 10px; list-style: none; padding: 4px 2px; margin: 10px 0 0; }
+      .stamps.small { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px 6px; }
+      .stamp { --ink: light-dark(#0a5c55, #5eead4); justify-self: center; width: 100%; max-width: 120px; color: var(--ink); transform: rotate(var(--tilt, -4deg)); animation: stamp-in 420ms cubic-bezier(0.2, 1.6, 0.4, 1) both; animation-delay: calc(var(--order, 0) * 70ms); }
+      .stamp svg { display: block; width: 100%; height: auto; overflow: visible; opacity: 0.94; }
+      .stamp .on-ink { fill: var(--os-bg); }
       .stamp.ink-1 { --ink: light-dark(#a3341f, #fca5a5); }
       .stamp.ink-2 { --ink: light-dark(#3730a3, #a5b4fc); }
       .stamp.ink-3 { --ink: light-dark(#86198f, #f0abfc); }
       .stamp.ink-4 { --ink: light-dark(#8a4b00, #fcd34d); }
-      .stamp.shape-1 { border-radius: 16px; }
-      .stamp.shape-2 { border-radius: 50% / 40%; aspect-ratio: 1.22; }
-      .stamp strong { font-size: 0.76rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; overflow-wrap: anywhere; }
-      .stamp strong.long { font-size: 0.58rem; letter-spacing: 0; }
-      .stamp:has(.ribbon) { padding-bottom: 18px; }
-      .stamps.small .stamp:has(.ribbon) { padding-bottom: 12px; }
-      .stamp .month { font-weight: 600; }
-      .stamp .ribbon { position: absolute; left: -4%; right: -4%; bottom: -3%; background: var(--ink); color: var(--os-bg); font-size: 0.58rem; font-weight: 800; line-height: 1.15; letter-spacing: 0.04em; text-transform: uppercase; padding: 3px 4px; border-radius: 3px; transform: rotate(-7deg); }
-      .stamps.small .stamp { padding: 4px; font-size: 0.54rem; }
-      .stamps.small .stamp strong { font-size: 0.66rem; }
-      .stamps.small .stamp .ribbon { font-size: 0.48rem; }
+      .stamps.small .stamp { max-width: 92px; }
       .stamp:hover { animation: stamp-wiggle 500ms ease-in-out; }
       @keyframes stamp-in { from { opacity: 0; transform: rotate(var(--tilt, -4deg)) scale(1.6); } to { opacity: 1; transform: rotate(var(--tilt, -4deg)) scale(1); } }
       @keyframes stamp-wiggle { 0%, 100% { transform: rotate(var(--tilt, -4deg)); } 30% { transform: rotate(calc(var(--tilt, -4deg) - 6deg)) scale(1.04); } 60% { transform: rotate(calc(var(--tilt, -4deg) + 4deg)); } }
       @media (max-width: 480px) {
-        .stamps { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 12px 6px; }
-        .stamps.small { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
-        .stamp { max-width: 88px; padding: 4px; font-size: 0.54rem; }
-        .stamp strong { font-size: 0.64rem; }
-        .stamp .ribbon { font-size: 0.46rem; padding: 2px 3px; }
-        .stamps.small .stamp { font-size: 0.5rem; }
-        .stamps.small .stamp strong { font-size: 0.56rem; }
-        .stamps.small .stamp .ribbon { font-size: 0.42rem; }
+        .stamps { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px 6px; }
+        .stamps.small { grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); }
+        .stamp { max-width: 96px; }
+        .stamps.small .stamp { max-width: 76px; }
       }
       @media (prefers-reduced-motion: reduce) { .stamp, .stamp:hover { animation: none; } }
       .side { flex: 999 1 300px; min-width: 0; }
@@ -76,6 +64,7 @@
       <p class="muted">Chargement…</p>
     </main>
     <script data-include="shared/view.js"></script>
+    <script data-include="site/ink-stamp.js"></script>
     <script>
       (() => {
         'use strict';
@@ -169,8 +158,6 @@
           },
         };
 
-        // The emoji of each appreciation a host may give (ADR 145); its words are in TEXTS.
-        const SIGNS = { exemplary: '🏅', careful: '🧺', spotless: '✨', quiet: '🤫', 'follows-house-rules': '📜', 'on-time': '⏰', 'great-communicator': '💬', 'easy-going': '🌿', 'self-sufficient': '🧭', warm: '☀️', fun: '🎉', 'bon-vivant': '🍷', curious: '🔎', thoughtful: '💐', 'welcome-back': '🔑', 'lovely-family': '👨‍👩‍👧' };
         function render(answer, kit, { refreshed }) {
           const { el, fill, toolbar, status, command, message, t } = kit;
           const lang = document.documentElement.lang || 'fr';
@@ -181,6 +168,14 @@
             if (!ym) return '';
             const [y, m] = ym.split('-').map(Number);
             return new Intl.DateTimeFormat(lang, { month: length, year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
+          };
+
+          const country = code => {
+            try {
+              return code ? new Intl.DisplayNames([lang], { type: 'region' }).of(code) : '';
+            } catch {
+              return code || '';
+            }
           };
 
           async function flip(element) {
@@ -229,21 +224,25 @@
             );
           }
 
-          // A stamp's ink, shape and tilt come from its stay, so the same stay is always inked the same way.
-          const hash = text => [...String(text)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-          const stamp = (s, order) => {
-            const h = hash(s.bookingId);
-            const words = s.appreciation && t.appreciations[s.appreciation];
+          // A stamp is inked by site/ink-stamp.js (ADR 145): its shape, ink and tilt come from its stay.
+          const stamp = (s, order, withCountry) => {
+            const inked = OpenStayInkStamp.inkStamp({
+              key: s.bookingId,
+              city: s.city,
+              country: withCountry ? country(s.country) : '',
+              month: month(s.month, 'short'),
+              appreciation: s.appreciation,
+              words: (s.appreciation && t.appreciations[s.appreciation]) || null,
+              locale: lang,
+            });
             return el(
               'li',
-              { class: `stamp ink-${h % 5} shape-${(h >> 3) % 3}`, style: `--tilt:${((h >> 5) % 17) - 8}deg;--order:${order}` },
-              el('strong', { class: s.city.length > 10 ? 'long' : null, text: s.city }),
-              el('span', { class: 'month', text: month(s.month, 'short') }),
-              words ? el('span', { class: 'ribbon' }, el('span', { 'aria-hidden': 'true', text: `${SIGNS[s.appreciation] || '★'} ` }), words) : null,
+              { class: `stamp ink-${inked.ink}`, 'data-shape': inked.kind, style: `--tilt:${inked.tilt}deg;--order:${order}` },
+              inked.svg,
             );
           };
           const stamps = (list, small) =>
-            el('ul', { class: small ? 'stamps small' : 'stamps', 'aria-label': t.stamps }, list.map((s, i) => stamp(s, i)));
+            el('ul', { class: small ? 'stamps small' : 'stamps', 'aria-label': t.stamps }, list.map((s, i) => stamp(s, i, !small)));
 
           function draw() {
             const p = passport;

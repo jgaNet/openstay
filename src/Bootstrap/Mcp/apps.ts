@@ -276,8 +276,11 @@ export function viewContent(
   };
 }
 
-/** What every view shares, named in a view by `<style data-include="shared/…">` or `<script data-include="shared/…">`. */
-const INCLUDE = /<(style|script) data-include="shared\/([a-z-]+\.(?:css|js))"><\/\1>/g;
+/**
+ * What every view shares, named in a view by `<style data-include="shared/…">` or `<script data-include="shared/…">`, and what a
+ * view shares with the site, by `<script data-include="site/…">` (the passport's ink stamps, site/ink-stamp.js).
+ */
+const INCLUDE = /<(style|script) data-include="(shared|site)\/([a-z-]+\.(?:css|js))"><\/\1>/g;
 
 /**
  * The HTML of a view, read once at start, with what every view shares inlined where it names it (`mcp-apps/shared/`): the host is
@@ -285,8 +288,11 @@ const INCLUDE = /<(style|script) data-include="shared\/([a-z-]+\.(?:css|js))"><\
  */
 export function loadViewHtml(view: View, root = process.cwd()): string {
   const html = readFileSync(join(root, view.file), 'utf8');
-  return html.replace(INCLUDE, (_, tag: string, name: string) => {
-    const shared = readFileSync(join(root, 'mcp-apps', 'shared', name), 'utf8');
+  return html.replace(INCLUDE, (_, tag: string, from: string, name: string) => {
+    const shared = readFileSync(
+      from === 'site' ? join(root, 'site', name) : join(root, 'mcp-apps', 'shared', name),
+      'utf8',
+    );
     return `<${tag}>\n${shared}\n</${tag}>`;
   });
 }

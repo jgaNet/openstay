@@ -107,44 +107,41 @@
 .rating strong {
   color: var(--ink);
 }
-/* The stamps: inked as a border officer would, each in its own ink, shape and tilt (from its stay, so it never moves), with the
-   appreciation its host gave on a ribbon across it (ADR 145). */
+/* The stamps (ADR 145): ink stamps in ten shapes, drawn by site/ink-stamp.js in currentColor, each in its own ink and tilt (from
+   its stay, so it never moves); the host's appreciation on the band, the month in small where the shape has room. */
 .stamps {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
-  gap: 16px 10px;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 14px 10px;
   margin: 10px 0 0;
   padding: 4px 2px;
   list-style: none;
 }
 .stamps.small {
-  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
-  gap: 10px 6px;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  gap: 8px 6px;
 }
 .stamp {
   --stamp-ink: light-dark(#0a5c55, #5eead4);
   --stamp-paper: var(--surface);
-  position: relative;
-  aspect-ratio: 1;
   justify-self: center;
   width: 100%;
-  max-width: 118px;
-  border: 3px solid var(--stamp-ink);
-  border-radius: 50%;
-  box-shadow:
-    inset 0 0 0 3px var(--stamp-paper),
-    inset 0 0 0 4.5px var(--stamp-ink);
+  max-width: 128px;
   color: var(--stamp-ink);
-  display: grid;
-  place-content: center;
-  gap: 1px;
-  text-align: center;
-  padding: 8px 6px;
-  font-size: 0.66rem;
-  line-height: 1.2;
   transform: rotate(var(--stamp-tilt, -4deg));
   animation: stamp-in 420ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
   animation-delay: calc(var(--stamp-order, 0) * 70ms);
+}
+.stamp svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: var(--display);
+  opacity: 0.94;
+}
+.stamp .on-ink {
+  fill: var(--stamp-paper);
 }
 .stamp.ink-1 {
   --stamp-ink: light-dark(#a3341f, #fca5a5);
@@ -158,58 +155,8 @@
 .stamp.ink-4 {
   --stamp-ink: light-dark(#8a4b00, #fcd34d);
 }
-.stamp.shape-1 {
-  border-radius: 16px;
-}
-.stamp.shape-2 {
-  border-radius: 50% / 40%;
-  aspect-ratio: 1.22;
-}
-.stamp strong {
-  font: 800 0.8rem var(--display);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  overflow-wrap: anywhere;
-  max-width: 100%;
-}
-.stamp strong.long {
-  font-size: 0.6rem;
-  letter-spacing: 0;
-}
-/* Room for the ribbon, so that it never covers the month. */
-.stamp:has(.ribbon) {
-  padding-bottom: 20px;
-}
-.stamps.small .stamp:has(.ribbon) {
-  padding-bottom: 14px;
-}
-.stamp .month {
-  font-weight: 600;
-}
-.stamp .ribbon {
-  position: absolute;
-  left: -4%;
-  right: -4%;
-  bottom: -3%;
-  background: var(--stamp-ink);
-  color: var(--stamp-paper);
-  font: 800 0.6rem/1.15 var(--body);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 3px 4px;
-  border-radius: 3px;
-  transform: rotate(-7deg);
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.12);
-}
 .stamps.small .stamp {
-  padding: 4px;
-  font-size: 0.56rem;
-}
-.stamps.small .stamp strong {
-  font-size: 0.68rem;
-}
-.stamps.small .stamp .ribbon {
-  font-size: 0.5rem;
+  max-width: 96px;
 }
 .stamp:hover {
   animation: stamp-wiggle 500ms ease-in-out;
@@ -239,32 +186,17 @@
 /* On a phone, the stamps shrink so that three or four fit in a row. */
 @media (max-width: 480px) {
   .stamps {
-    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-    gap: 12px 6px;
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+    gap: 10px 6px;
   }
   .stamps.small {
-    grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
   }
   .stamp {
-    max-width: 92px;
-    padding: 4px;
-    font-size: 0.56rem;
-  }
-  .stamp strong {
-    font-size: 0.66rem;
-  }
-  .stamp .ribbon {
-    font-size: 0.48rem;
-    padding: 2px 3px;
+    max-width: 100px;
   }
   .stamps.small .stamp {
-    font-size: 0.5rem;
-  }
-  .stamps.small .stamp strong {
-    font-size: 0.58rem;
-  }
-  .stamps.small .stamp .ribbon {
-    font-size: 0.44rem;
+    max-width: 80px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -53,37 +53,31 @@
     }
   };
 
-  // The emoji of each appreciation a host may give (ADR 145); its words are the page's (T.appreciations).
-  const APPRECIATION_SIGNS = {
-    exemplary: '🏅',
-    careful: '🧺',
-    spotless: '✨',
-    quiet: '🤫',
-    'follows-house-rules': '📜',
-    'on-time': '⏰',
-    'great-communicator': '💬',
-    'easy-going': '🌿',
-    'self-sufficient': '🧭',
-    warm: '☀️',
-    fun: '🎉',
-    'bon-vivant': '🍷',
-    curious: '🔎',
-    thoughtful: '💐',
-    'welcome-back': '🔑',
-    'lovely-family': '👨‍👩‍👧',
-  };
-  // A stamp's ink, shape and tilt come from its stay, so the same stay is always inked the same way.
-  const hash = text => [...String(text)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-  function stamp(s, order, withCountry) {
-    const h = hash(s.bookingId);
-    const tilt = ((h >> 5) % 17) - 8;
-    const words = s.appreciation && T.appreciations[s.appreciation];
-    const ribbon = words
-      ? `<span class="ribbon"><span aria-hidden="true">${APPRECIATION_SIGNS[s.appreciation] || '★'}</span> ${esc(words)}</span>`
-      : '';
-    const where = withCountry && s.country ? `<span>${esc(country(s.country))}</span>` : '';
-    return `<li class="stamp ink-${h % 5} shape-${(h >> 3) % 3}" style="--stamp-tilt:${tilt}deg;--stamp-order:${order}">
-      <strong${s.city.length > 10 ? ' class="long"' : ''}>${esc(s.city)}</strong>${where}<span class="month">${esc(month(s.month, 'short'))}</span>${ribbon}</li>`;
+  // The stamps, inked by site/ink-stamp.js (ADR 145): each one's shape, ink and tilt come from its stay; the host's appreciation
+  // on its band, the month in small where the shape has room. Built as nodes, never as markup.
+  function stampList(list, withCountry) {
+    const ul = document.createElement('ul');
+    ul.className = withCountry ? 'stamps' : 'stamps small';
+    ul.setAttribute('aria-label', T.stampsTitle);
+    list.forEach((s, order) => {
+      const inked = OpenStayInkStamp.inkStamp({
+        key: s.bookingId,
+        city: s.city,
+        country: withCountry ? country(s.country) : '',
+        month: month(s.month, 'short'),
+        appreciation: s.appreciation,
+        words: (s.appreciation && T.appreciations[s.appreciation]) || null,
+        locale: T.locale,
+      });
+      const li = document.createElement('li');
+      li.className = `stamp ink-${inked.ink}`;
+      li.dataset.shape = inked.kind;
+      li.style.setProperty('--stamp-tilt', `${inked.tilt}deg`);
+      li.style.setProperty('--stamp-order', order);
+      li.append(inked.svg);
+      ul.append(li);
+    });
+    return ul;
   }
 
   // The photo is read with the bearer token, never from a public address: its bytes become an object URL the card shows.
@@ -121,13 +115,6 @@
     ].filter(Boolean);
     const visa = (on, label) =>
       `<span class="visa${on ? '' : ' missing'}">${on ? '✓' : '·'} ${esc(label)}${on ? '' : ' — ' + esc(T.visaMissing)}</span>`;
-    const stamps =
-      shown.has('stamps') && p.stamps.length
-        ? `<ul class="stamps small" aria-label="${esc(T.stampsTitle)}">${p.stamps
-            .slice(0, 6)
-            .map((s, i) => stamp(s, i, false))
-            .join('')}</ul>`
-        : '';
     $('card-body').innerHTML = `
       ${face}
       <h2>${esc(name)}</h2>
@@ -139,8 +126,8 @@
         rating
           ? `★ <strong>${rating.average.toLocaleString(T.locale, { maximumFractionDigits: 1 })}</strong> · ${esc(T.reviews.replace('{count}', rating.count))}`
           : esc(T.noReviews)
-      }</p>
-      ${stamps}`;
+      }</p>`;
+    if (shown.has('stamps') && p.stamps.length) $('card-body').append(stampList(p.stamps.slice(0, 6), false));
   }
 
   function toggles() {
@@ -176,9 +163,8 @@
   }
 
   function carnet() {
-    $('carnet').innerHTML = passport.stamps.length
-      ? `<ul class="stamps" aria-label="${esc(T.stampsTitle)}">${passport.stamps.map((s, i) => stamp(s, i, true)).join('')}</ul>`
-      : `<p class="muted">${esc(T.noStamps)}</p>`;
+    if (passport.stamps.length) $('carnet').replaceChildren(stampList(passport.stamps, true));
+    else $('carnet').innerHTML = `<p class="muted">${esc(T.noStamps)}</p>`;
   }
 
   async function settings() {

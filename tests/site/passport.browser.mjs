@@ -208,14 +208,26 @@ for (const { path, lang, h1, since, month } of [
           assert.doesNotMatch(await page.textContent('#card-body'), /Lyon/);
           assert.doesNotMatch(await page.textContent('#card-body'), since);
           assert.equal(await page.locator('#card-body .stamp').count(), 2);
-          // The appreciation its host gave, on a ribbon across the stamp of that stay; none on the other (ADR 145).
-          assert.deepEqual(
-            (await page.locator('#carnet .stamp .ribbon').allTextContents()).map(each => each.trim()),
-            ['🍷 Bon vivant'],
+          // Ink stamps: the appreciation its host gave on the band, the month in small; the country on the carnet's (ADR 145).
+          const labels = async where =>
+            page
+              .locator(`${where} .stamp svg[role=img]`)
+              .evaluateAll(all => all.map(each => each.getAttribute('aria-label')));
+          const [porto, lisbon] = await labels('#carnet');
+          assert.match(
+            porto,
+            lang === 'fr' ? /^Porto, Portugal, Bon vivant, nov\. 2026$/ : /^Porto, Portugal, Bon vivant, Nov 2026$/,
           );
-          assert.equal(await page.locator('#card-body .stamp .ribbon').count(), 1);
+          assert.match(lisbon, lang === 'fr' ? /^Lisbonne, Portugal, avr\. 2026$/ : /^Lisbonne, Portugal, Apr 2026$/);
+          assert.match(await page.locator('#carnet .stamp').first().textContent(), /🍷 BON VIVANT/);
+          assert.deepEqual(
+            await labels('#card-body'),
+            lang === 'fr'
+              ? ['Porto, Bon vivant, nov. 2026', 'Lisbonne, avr. 2026']
+              : ['Porto, Bon vivant, Nov 2026', 'Lisbonne, Apr 2026'],
+          );
           assert.equal(await page.locator('.switch[aria-pressed=true]').count(), 3);
-          assert.match(await page.textContent('#carnet'), month);
+          assert.match(lisbon, month);
           assert.equal(await page.inputValue('#adults'), '2');
           assert.equal(await page.isChecked('#settings input[value=sea-view]'), true);
           await fits(page);
