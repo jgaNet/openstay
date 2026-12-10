@@ -372,7 +372,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
               ),
               action(
                 'Reprendre un don mensuel',
-                page('account/'),
+                page('donate/'),
                 'Si vous le souhaitez, vous pouvez en reprendre un :',
               ),
             ],
@@ -384,7 +384,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 `The payment provider could not take your monthly donation of ${amount} and stopped trying: ` +
                   `it will no longer be taken. The months you already gave stay with OpenStay. Thank you for your support.`,
               ),
-              action('Start a monthly donation again', page('account/'), 'If you wish, you can start a new one:'),
+              action('Start a monthly donation again', page('donate/'), 'If you wish, you can start a new one:'),
             ],
           };
     }

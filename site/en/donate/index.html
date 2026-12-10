@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Support OpenStay</title>
+    <meta name="description" content="Support OpenStay with a donation, once or every month: a rental platform with no commission, funded by the people who care about it." />
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href="https://openstay.exostic.com/en/donate/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/donate/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/donate/" />
+    <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/donate/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="../../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../../brand/openstay-icon-256.png" />
+    <meta name="apple-mobile-web-app-title" content="OpenStay" />
+    <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../../home.css" />
+    <link rel="stylesheet" href="../../account.css" />
+  </head>
+  <body data-page="donate">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="../">Home</a>
+          <a href="../#transparency">Transparency</a>
+          <a href="../account/" data-keep>My account</a>
+          <a href="../../donate/" lang="fr" hreflang="fr">Français</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button" hidden>Sign out</button>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="account-col">
+        <h1>Support OpenStay</h1>
+        <p class="lede">OpenStay takes no commission, from the traveller or from the host. It lives on donations, and publishes every month where each euro goes.</p>
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+
+        <section class="auth-card" aria-labelledby="give-title">
+          <h2 id="give-title">Give</h2>
+          <p class="lede" id="signin" hidden>Sign in to give and to follow your monthly donations. <a id="signin-link" href="../login/">Sign in</a></p>
+          <form id="form-give">
+            <fieldset class="field" style="border:0;padding:0;margin:0 0 14px">
+              <legend style="font-weight:600;font-size:.92rem;margin-bottom:6px">How often</legend>
+              <div class="chips-pick">
+                <label class="chip-pick"><input type="radio" name="frequency" value="monthly" checked /><span>Every month</span></label>
+                <label class="chip-pick"><input type="radio" name="frequency" value="once" /><span>Once</span></label>
+              </div>
+              <span class="hint" id="frequency-hint"></span>
+            </fieldset>
+            <div class="field">
+              <label for="amount">Amount (€)</label>
+              <div class="chips-pick" style="margin-bottom:6px">
+                <button class="pill-btn" type="button" data-amount="5">€5</button>
+                <button class="pill-btn" type="button" data-amount="10">€10</button>
+                <button class="pill-btn" type="button" data-amount="20">€20</button>
+                <button class="pill-btn" type="button" data-amount="50">€50</button>
+              </div>
+              <input id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" required />
+              <span class="hint">At least €1.</span>
+            </div>
+            <div class="field">
+              <label style="font-weight:500"><input type="checkbox" name="public" /> Show my name among the donors</label>
+            </div>
+            <div class="field" id="name-field" hidden>
+              <label for="name">Name shown</label>
+              <input id="name" name="name" type="text" maxlength="100" autocomplete="name" />
+            </div>
+            <button class="pill-btn primary" id="give" type="submit"></button>
+            <p class="fine" style="text-align:left;margin-top:12px">You pay on the payment provider's page. A donation never changes a listing's ranking.</p>
+          </form>
+        </section>
+
+        <section class="auth-card" id="mine-card" aria-labelledby="mine-title" hidden>
+          <h2 id="mine-title">My monthly donations</h2>
+          <p class="lede">Stop them whenever you like; a new amount counts from the next month. The months already given stay given.</p>
+          <div id="mine"><p class="muted">Loading…</p></div>
+        </section>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "en-GB", "prelaunch": "OpenStay is in pre-launch: donations will open with the first listings.", "working": "One moment…", "badShape": "The request is malformed.", "network": "OpenStay cannot be reached. Check your connection and try again.", "stillPending": "The payment page is not ready yet; reload the page in a moment.", "thanks": "Thank you! Your donation counts as soon as the provider confirms the payment.", "notAnAmount": "An amount in euros, such as 10 or 7.50.", "giveMonthly": "Give every month", "giveOnce": "Give once", "monthlyHint": "Taken every month by the provider, until you stop it.", "onceHint": "A single payment.", "errors": {"NoPaymentProvider": "Donations are not open yet: no payment provider is configured.", "InvalidDonationAmount": "A donation is at least €1.", "InvalidDonationName": "Give the name to show (100 characters at most).", "MonthlyDonationNotYours": "This monthly donation is not yours.", "MonthlyDonationEnded": "This monthly donation has already ended.", "MonthlyDonationNotActive": "The amount can be changed once the first month is paid.", "NotFound": "This monthly donation no longer exists.", "unknown": "Refused: {name}."}, "labels": {"none": "No monthly donation yet.", "perMonth": "{amount} a month", "monthsPaid": "{n} month(s) given", "since": "since {date}", "ended": "ended on {date}", "publicAs": "shown as “{name}”", "payFirst": "Pay the first month", "stop": "Stop", "stopConfirm": "Stop this monthly donation? No further month will be taken.", "stopped": "Your monthly donation is stopped. Thank you for the months given!", "newAmount": "New amount (€)", "change": "Change", "changed": "The new amount counts from next month.", "status": {"pending": "waiting for the first payment", "active": "running", "stopped": "stopped", "lapsed": "interrupted (payment refused)", "abandoned": "abandoned (first month never paid)"}}};
+    </script>
+    <script src="../../api.js"></script>
+    <script src="../../donate.js"></script>
+  </body>
+</html>

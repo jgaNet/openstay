@@ -20,6 +20,12 @@
     show('notice', T.prelaunch);
     return;
   }
+  // The provider sends a donor back here too, with the donation's reference (ADR 139): their donation is on its own page.
+  const returned = S.params.get('reference') || '';
+  if (/^(monthly-)?donation:/.test(returned)) {
+    location.href = '../donate/?returned' + S.keep.replace('?', '&');
+    return;
+  }
   const auth = S.token.get();
   if (!auth) {
     location.href = '../login/' + S.keep;
