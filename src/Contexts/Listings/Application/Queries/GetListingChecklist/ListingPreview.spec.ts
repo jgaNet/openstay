@@ -22,6 +22,7 @@ const listing: ListingView = {
   nightlyPrice: 14000,
   free: false,
   freeMaxNights: null,
+  freeCardRequired: false,
   cleaningFee: 5000,
   currency: 'EUR',
   cancellationPolicy: CancellationPolicy.MODERATE,

@@ -37,12 +37,13 @@ hot_spots:
     reviews after the stay are the references.
 - question: Is a verified email enough to keep out the travellers who waste a host's nights?
   decision: >-
-    No (the owner, 10 December 2026, changing the decision above for travellers): a free stay is asked for by a traveller
+    Not always (the owner, 10 December 2026, changing the decision above for travellers): the host of a free listing may ask
+    for more, when making it free (`cardRequired`, off unless they say so), and a free stay there is asked for by a traveller
     whose card the provider verified, never charged, without which it is refused (CardNotVerified). The traveller has it
     verified once, on the provider's page (VerifyCard, a card check of Payments, which keeps it and takes no money), and it
     stays verified; a page left to expire ends the attempt, and a new one may be started. The provider's webhook says it
     (ApplyCardCheckEvent). Booking asks Payments whether the traveller's card is verified, through a port it owns, as it
-    asks for a booking's payment. A host needs no card; a server with no provider refuses the check, and so a free stay.
+    asks for a booking's payment. A host needs no card; a server with no provider refuses the check, and so a free stay whose host asks for one.
 - question: What a free stay costs and owes?
   decision: >-
     Nothing (the owner, 10 December 2026): its quote has no line but its nights at nothing, no cleaning fee, no tourist

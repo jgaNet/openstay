@@ -38,6 +38,7 @@ const terms = (id: string, overrides: Partial<ListingTerms> = {}): ListingTerms 
   nightlyPrice: 10000,
   free: false,
   freeMaxNights: null,
+  freeCardRequired: false,
   cleaningFee: 0,
   currency: 'EUR',
   cancellationPolicy: 'flexible',

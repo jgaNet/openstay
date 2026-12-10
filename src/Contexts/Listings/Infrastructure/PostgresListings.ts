@@ -118,6 +118,7 @@ export const LISTINGS_SCHEMA = `
   -- A listing may have no price yet, and a free listing has none; free_max_nights is null for a paid one (the free-hosting storm).
   ALTER TABLE listings ALTER COLUMN nightly_price DROP NOT NULL;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS free_max_nights INTEGER;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS free_card_required BOOLEAN NOT NULL DEFAULT FALSE;
   UPDATE listings SET house_rules_declared = CASE WHEN status = 'draft' THEN 0 ELSE 1 END WHERE house_rules_declared IS NULL;
   UPDATE listings SET suspended_by = 'host' WHERE status = 'suspended' AND suspended_by IS NULL;
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, seq);
@@ -204,6 +205,7 @@ type Row = {
   time_zone_by: string | null;
   arrival_instructions: string | null;
   free_max_nights: number | null;
+  free_card_required: boolean;
   currency: string;
   description: string;
   verification_requested_at: string | null;
@@ -336,7 +338,7 @@ export class PostgresListings implements IListingRepository {
 
     if (listing.version === 0) {
       await this.database.run(
-        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, settings_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, suspended_by, verified_at, registration_number, country, default_language, description, currency, verification_requested_at, verification_refusal_reason, verification_refused_at, unlisted, visibility, bedrooms, beds, bathrooms, house_rules_declared, time_zone, time_zone_by, arrival_instructions, free_max_nights, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, settings_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, suspended_by, verified_at, registration_number, country, default_language, description, currency, verification_requested_at, verification_refusal_reason, verification_refused_at, unlisted, visibility, bedrooms, beds, bathrooms, house_rules_declared, time_zone, time_zone_by, arrival_instructions, free_max_nights, free_card_required, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         s.id,
         s.hostId,
         s.title,
@@ -380,6 +382,7 @@ export class PostgresListings implements IListingRepository {
         s.timeZoneBy,
         s.arrivalInstructions,
         s.freeMaxNights ?? null,
+        s.freeCardRequired ?? false,
         1,
       );
       await this.saveProposedSettings(s.id, s.proposedSettings);
@@ -391,7 +394,7 @@ export class PostgresListings implements IListingRepository {
     }
 
     const changes = await this.database.run(
-      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, settings_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, suspended_by = ?, verified_at = ?, registration_number = ?, country = ?, default_language = ?, description = ?, currency = ?, verification_requested_at = ?, verification_refusal_reason = ?, verification_refused_at = ?, unlisted = ?, visibility = ?, bedrooms = ?, beds = ?, bathrooms = ?, house_rules_declared = ?, time_zone = ?, time_zone_by = ?, arrival_instructions = ?, free_max_nights = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, settings_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, suspended_by = ?, verified_at = ?, registration_number = ?, country = ?, default_language = ?, description = ?, currency = ?, verification_requested_at = ?, verification_refusal_reason = ?, verification_refused_at = ?, unlisted = ?, visibility = ?, bedrooms = ?, beds = ?, bathrooms = ?, house_rules_declared = ?, time_zone = ?, time_zone_by = ?, arrival_instructions = ?, free_max_nights = ?, free_card_required = ?, version = ? WHERE id = ? AND version = ?',
       s.title,
       s.city,
       s.capacity,
@@ -433,6 +436,7 @@ export class PostgresListings implements IListingRepository {
       s.timeZoneBy,
       s.arrivalInstructions,
       s.freeMaxNights ?? null,
+      s.freeCardRequired ?? false,
       listing.version + 1,
       s.id,
       listing.version,
@@ -619,6 +623,7 @@ function toSnapshot(
     timeZoneBy: row.time_zone === null ? null : row.time_zone_by === 'location' ? 'location' : 'host',
     arrivalInstructions: row.arrival_instructions,
     freeMaxNights: row.free_max_nights,
+    freeCardRequired: row.free_card_required === true,
     description: row.description,
     translations: translations.map(each => ({
       language: each.language,

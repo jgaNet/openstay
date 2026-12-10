@@ -288,11 +288,19 @@ export class FastifyListingController {
   }
 
   async setFreeHosting(
-    req: FastifyRequest<{ Params: { id: string }; Body: { free: boolean; maxNights?: number | null } }>,
+    req: FastifyRequest<{
+      Params: { id: string };
+      Body: { free: boolean; maxNights?: number | null; cardRequired?: boolean };
+    }>,
     reply: FastifyReply,
   ) {
     return reply.acceptCommand(
-      SetFreeHostingCommandEvent.set({ listingId: req.params.id, free: req.body.free, maxNights: req.body.maxNights }),
+      SetFreeHostingCommandEvent.set({
+        listingId: req.params.id,
+        free: req.body.free,
+        maxNights: req.body.maxNights,
+        cardRequired: req.body.cardRequired,
+      }),
     );
   }
 

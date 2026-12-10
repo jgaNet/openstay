@@ -59,6 +59,7 @@ const ListingSchema = {
     'nightlyPrice',
     'free',
     'freeMaxNights',
+    'freeCardRequired',
     'currency',
     'cleaningFee',
     'cancellationPolicy',
@@ -84,6 +85,10 @@ const ListingSchema = {
     freeMaxNights: {
       type: ['integer', 'null'],
       description: 'The longest free stay, in nights; null for a paid listing',
+    },
+    freeCardRequired: {
+      type: 'boolean',
+      description: 'Whether the host asks for a card verified at the provider, never charged, before a free stay',
     },
     currency: { type: 'string' },
     cleaningFee: { type: 'number' },

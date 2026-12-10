@@ -216,6 +216,8 @@ export interface ListingSnapshot {
   arrivalInstructions: string | null;
   /** The longest stay of a free listing, in nights; `null` for a paid one, and for every listing made before free hosting. */
   freeMaxNights?: number | null;
+  /** Whether the host of a free listing asks the traveller for a card verified at the provider, never charged; false otherwise. */
+  freeCardRequired?: boolean;
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -556,7 +558,7 @@ export class Listing extends AggregateRoot {
       throw new Error(`Listing ${snapshot.id} holds no word on its house rules`);
     listing.#houseRulesDeclared = snapshot.houseRulesDeclared;
     if (snapshot.freeMaxNights !== undefined && snapshot.freeMaxNights !== null) {
-      const freeHosting = FreeHosting.create(snapshot.freeMaxNights);
+      const freeHosting = FreeHosting.create(snapshot.freeMaxNights, snapshot.freeCardRequired === true);
       if (freeHosting.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid free stay length`);
       listing.#freeHosting = freeHosting.data;
     }
@@ -975,6 +977,7 @@ export class Listing extends AggregateRoot {
         listingId: this._id.value,
         free: freeHosting !== null,
         maxNights: freeHosting?.maxNights ?? null,
+        cardRequired: freeHosting?.cardRequired ?? false,
       }),
     );
     return Result.ok();
@@ -1662,6 +1665,7 @@ export class Listing extends AggregateRoot {
       timeZoneBy: this.#timeZoneBy,
       arrivalInstructions: this.#arrivalInstructions?.text ?? null,
       freeMaxNights: this.#freeHosting?.maxNights ?? null,
+      freeCardRequired: this.#freeHosting?.cardRequired ?? false,
       version: this.version,
     };
   }

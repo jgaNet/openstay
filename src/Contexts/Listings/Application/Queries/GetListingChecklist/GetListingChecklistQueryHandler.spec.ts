@@ -27,6 +27,7 @@ const draft: ListingView = {
   nightlyPrice: 9000,
   free: false,
   freeMaxNights: null,
+  freeCardRequired: false,
   cleaningFee: 0,
   currency: 'EUR',
   cancellationPolicy: CancellationPolicy.FLEXIBLE,

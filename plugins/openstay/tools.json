@@ -1030,6 +1030,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -1130,6 +1131,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -2933,6 +2938,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -3033,6 +3039,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -4788,6 +4798,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -4888,6 +4899,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -5367,6 +5382,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -5467,6 +5483,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -6121,6 +6141,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -6221,6 +6242,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -6684,6 +6709,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -6784,6 +6810,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -7693,6 +7723,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -7793,6 +7824,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -8360,6 +8395,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -8460,6 +8496,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -9256,6 +9296,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -9356,6 +9397,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -11473,7 +11518,7 @@
     {
       "name": "get_card_check",
       "title": "get card check",
-      "description": "The traveller's card check: started (with the page to verify the card on), verified, or ended when its page expired. A free stay is asked for once it is verified.",
+      "description": "The traveller's card check: started (with the page to verify the card on), verified, or ended when its page expired. A free stay at a listing whose host asks for a verified card is asked for once it is.",
       "inputSchema": {
         "type": "object",
         "properties": {}
@@ -13242,6 +13287,7 @@
                     "nightlyPrice": {},
                     "free": {},
                     "freeMaxNights": {},
+                    "freeCardRequired": {},
                     "cleaningFee": {},
                     "currency": {},
                     "touristTax": {},
@@ -14589,6 +14635,7 @@
                 "nightlyPrice",
                 "free",
                 "freeMaxNights",
+                "freeCardRequired",
                 "cleaningFee",
                 "currency",
                 "cancellationPolicy",
@@ -14684,6 +14731,10 @@
                     "null"
                   ],
                   "description": "The longest free stay, in nights; null for a paid listing"
+                },
+                "freeCardRequired": {
+                  "type": "boolean",
+                  "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
                 },
                 "cleaningFee": {
                   "type": "number"
@@ -17573,6 +17624,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -17673,6 +17725,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -18531,6 +18587,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -18631,6 +18688,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -19881,6 +19942,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -19981,6 +20043,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -20445,6 +20511,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -20545,6 +20612,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -22009,6 +22080,7 @@
                 "nightlyPrice",
                 "free",
                 "freeMaxNights",
+                "freeCardRequired",
                 "currency",
                 "cleaningFee",
                 "cancellationPolicy",
@@ -22061,6 +22133,10 @@
                     "null"
                   ],
                   "description": "The longest free stay, in nights; null for a paid listing"
+                },
+                "freeCardRequired": {
+                  "type": "boolean",
+                  "description": "Whether the host asks for a card verified at the provider, never charged, before a free stay"
                 },
                 "currency": {
                   "type": "string"
@@ -22596,6 +22672,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -22696,6 +22773,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -23160,6 +23241,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -23260,6 +23342,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -23800,6 +23886,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -23900,6 +23987,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -24367,6 +24458,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -24467,6 +24559,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -24934,6 +25030,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -25034,6 +25131,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -25501,6 +25602,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -25601,6 +25703,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -26026,7 +26132,7 @@
     {
       "name": "set_free_hosting",
       "title": "set free hosting",
-      "description": "Makes a listing of the host's hosted for free, or let for a price again. Free: no price is asked, nothing is paid, each stay is a request with the traveller's introduction, of at most maxNights nights (1 to 14, 3 when left out); refused with InvalidFreeStayLength otherwise. Back to a price: refused with NightlyPriceMissing while the listing has no nightly price. Answers the listing afterwards.",
+      "description": "Makes a listing of the host's hosted for free, or let for a price again. Free: no price is asked, nothing is paid, each stay is a request with the traveller's introduction, of at most maxNights nights (1 to 14, 3 when left out); refused with InvalidFreeStayLength otherwise. With cardRequired, the host asks each traveller for a card verified at the provider, never charged, before a stay (left out: no card is asked). Back to a price: refused with NightlyPriceMissing while the listing has no nightly price. Answers the listing afterwards.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -26045,6 +26151,10 @@
               "integer",
               "null"
             ]
+          },
+          "cardRequired": {
+            "type": "boolean",
+            "description": "Whether the traveller is asked for a card verified at the provider, never charged; false when left out"
           },
           "language": {
             "type": "string",
@@ -26070,6 +26180,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -26170,6 +26281,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -26637,6 +26752,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -26737,6 +26853,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -27200,6 +27320,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -27300,6 +27421,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -27763,6 +27888,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -27863,6 +27989,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -28322,6 +28452,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -28422,6 +28553,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -28886,6 +29021,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -28986,6 +29122,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -29449,6 +29589,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -29549,6 +29690,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -30027,6 +30172,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -30127,6 +30273,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -30652,6 +30802,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -30752,6 +30903,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -31351,6 +31506,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -31451,6 +31607,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -31918,6 +32078,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -32018,6 +32179,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -33454,6 +33619,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -33552,6 +33718,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -34273,6 +34443,7 @@
                 "nightlyPrice",
                 "free",
                 "freeMaxNights",
+                "freeCardRequired",
                 "currency",
                 "cleaningFee",
                 "cancellationPolicy",
@@ -34325,6 +34496,10 @@
                     "null"
                   ],
                   "description": "The longest free stay, in nights; null for a paid listing"
+                },
+                "freeCardRequired": {
+                  "type": "boolean",
+                  "description": "Whether the host asks for a card verified at the provider, never charged, before a free stay"
                 },
                 "currency": {
                   "type": "string"
@@ -34810,6 +34985,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -34910,6 +35086,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -35434,6 +35614,7 @@
           "nightlyPrice",
           "free",
           "freeMaxNights",
+          "freeCardRequired",
           "cleaningFee",
           "currency",
           "cancellationPolicy",
@@ -35534,6 +35715,10 @@
               "null"
             ],
             "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
           },
           "cleaningFee": {
             "type": "number"
@@ -36466,7 +36651,7 @@
     {
       "name": "verify_card",
       "title": "verify card",
-      "description": "Starts the traveller's card check at the provider: the card is verified on the provider's page, never charged, and a free stay (couch surfing) is asked for only once it is. Answers the check: its status and the page (checkUrl) to give the traveller, who verifies the card there themselves; a card already verified needs no page.",
+      "description": "Starts the traveller's card check at the provider: the card is verified on the provider's page, never charged, and a free stay (couch surfing) at a listing whose host asks for a verified card (freeCardRequired) is asked for only once it is. Answers the check: its status and the page (checkUrl) to give the traveller, who verifies the card there themselves; a card already verified needs no page.",
       "inputSchema": {
         "type": "object",
         "properties": {}

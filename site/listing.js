@@ -321,12 +321,12 @@
     quoteBox.innerHTML = `<h3>${T.quoteTitle}</h3>${ledger(quote, quote.currency)}
       <p class="muted small">${T.quoteValid.replace('{when}', when(quote.validUntil))} ${T.policy[quote.cancellationPolicy] || ''}${rules ? ' · ' + T.rules.times.replace('{in}', rules.checkInFrom).replace('{out}', rules.checkOutBefore) : ''}</p>
       <p class="muted small" id="countdown"></p>
-      ${listing && listing.free ? `<div class="field"><label for="introduction">${T.introduction}</label><textarea id="introduction" maxlength="2000" rows="4" required></textarea><p class="muted small">${T.introductionNote}</p></div><div class="card-check" id="card-check"></div>` : ''}
+      ${listing && listing.free ? `<div class="field"><label for="introduction">${T.introduction}</label><textarea id="introduction" maxlength="2000" rows="4" required></textarea><p class="muted small">${T.introductionNote}</p></div>${listing.freeCardRequired ? '<div class="card-check" id="card-check"></div>' : ''}` : ''}
       <div class="actions"><button class="pill-btn primary" id="book">${listing && listing.bookingMode === 'request' ? T.request : T.book}</button></div>
       <p class="muted small">${listing && listing.free ? T.freeRequestNote : listing && listing.bookingMode === 'request' ? T.requestNote : T.bookNote}</p>`;
     quoteBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
     tick();
-    if (listing && listing.free) cardCheck(auth);
+    if (listing && listing.free && listing.freeCardRequired) cardCheck(auth);
     document.getElementById('book').addEventListener('click', e =>
       busy(e.currentTarget, async () => {
         hide();

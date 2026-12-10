@@ -38,6 +38,7 @@ const listing: QuotedListing = {
   freeMaxNights: 3,
 };
 const onRequest: BookedListing = { ...listing, bookingMode: 'request', free: true };
+const asksACard: BookedListing = { ...onRequest, freeCardRequired: true };
 const stay = (checkOut = '2027-03-05') =>
   QuoteStay.create({ checkIn: '2027-03-02', checkOut, guests: 2 }).data as QuoteStay;
 const quote = (checkOut?: string) =>
@@ -51,10 +52,10 @@ const quote = (checkOut?: string) =>
     ttlSeconds: 1800,
     at: quotedAt,
   });
-const book = (introduction?: unknown, cardVerified = true) =>
+const book = (introduction?: unknown, cardVerified = false, at_ = onRequest) =>
   Booking.book({
     quote: quote().data as Quote,
-    listing: onRequest,
+    listing: at_,
     traveller,
     at,
     requestTtlSeconds: 86400,
@@ -88,9 +89,10 @@ describe('A free stay', () => {
     expect((book('  Hello, I am Ana.  ').data as Booking).introduction).toBe('Hello, I am Ana.');
   });
 
-  it('is asked for by a traveller whose card is verified, never charged: CardNotVerified otherwise', () => {
-    expect(book('Hello, I am Ana.', false).error?.type).toBe('CardNotVerified');
-    expect(book('Hello, I am Ana.', true).isSuccess()).toBe(true);
+  it('needs a card verified at the provider, never charged, only when its host asks for one: CardNotVerified otherwise', () => {
+    expect(book('Hello, I am Ana.', false).isSuccess()).toBe(true);
+    expect(book('Hello, I am Ana.', false, asksACard).error?.type).toBe('CardNotVerified');
+    expect(book('Hello, I am Ana.', true, asksACard).isSuccess()).toBe(true);
   });
 
   it('owes nothing once accepted: no payment deadline, never lapsed, and settled as a paid stay is', () => {

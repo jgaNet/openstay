@@ -50,7 +50,7 @@ const QUOTE_BOX = '#quote';
 const INTRO = 'Hello! I walk the coast and would love your sofa for two nights.';
 
 /** The fake API's state: the listing, the booking, what was sent, and the refusal the next command meets, if any. */
-function world({ free = false, refuse = null, card = 'verified' } = {}) {
+function world({ free = false, refuse = null, card = 'verified', cardRequired = true } = {}) {
   return {
     refuse,
     card,
@@ -72,6 +72,7 @@ function world({ free = false, refuse = null, card = 'verified' } = {}) {
       nightlyPrice: free ? null : 6000,
       free,
       freeMaxNights: free ? 3 : null,
+      freeCardRequired: free && cardRequired,
       cleaningFee: 0,
       currency: 'EUR',
       cancellationPolicy: 'flexible',
@@ -218,12 +219,13 @@ for (const { prefix, lang, make, done, paid, paidDone } of [
     try {
       await page.click('.free-tool summary');
       await page.fill('.free-tool input[name=maxNights]', '5');
+      await page.check('.free-tool input[name=cardRequired]');
       await page.click(`.free-tool button:has-text("${make}")`);
       await page.waitForSelector(`#alert:has-text("${done}")`);
       assert.deepEqual(w.sent.at(-1), {
         method: 'PUT',
         path: '/listings/l1/free-hosting',
-        body: { free: true, maxNights: 5 },
+        body: { free: true, maxNights: 5, cardRequired: true },
       });
       assert.match(await page.textContent('.free-tool'), /5/);
       assert.deepEqual(await axe(page, '.free-tool'), []);
@@ -304,6 +306,24 @@ test('a traveller whose card is not verified is sent to the provider’s page, a
       path: '/travellers/me/card-check',
       body: { returnTo: '/listing/?checkIn=2027-06-01&checkOut=2027-06-03#l1' },
     });
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a free listing whose host asks for no card asks the traveller for none', async () => {
+  const { page, context, w, errors } = await open('/listing/?checkIn=2027-06-01&checkOut=2027-06-03#l1', {
+    w: world({ free: true, card: null, cardRequired: false }),
+    wait: 'h1',
+  });
+  try {
+    await page.click('#ask-quote');
+    await page.waitForSelector('#introduction');
+    assert.equal(await page.$('#card-check'), null);
+    await page.fill('#introduction', INTRO);
+    await Promise.all([page.waitForURL(/\/bookings\//), page.click('#book')]);
+    assert.equal(w.sent.at(-1).path, '/bookings');
     assert.deepEqual(errors, []);
   } finally {
     await context.close();

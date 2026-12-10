@@ -3,7 +3,7 @@ context: Payments
 mcp:
   name: get_card_check
   description: >-
-    The traveller's card check: started (with the page to verify the card on), verified, or ended when its page expired. A free stay is asked for once it is verified.
+    The traveller's card check: started (with the page to verify the card on), verified, or ended when its page expired. A free stay at a listing whose host asks for a verified card is asked for once it is.
   read_only: true
   risk: L1
   approval: none

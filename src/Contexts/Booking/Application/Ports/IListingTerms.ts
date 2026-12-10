@@ -31,6 +31,8 @@ export interface ListingTerms {
   free: boolean;
   /** The longest free stay the host takes, in nights, while free; `null` while the listing is paid. */
   freeMaxNights: number | null;
+  /** Whether the host of a free listing asks the traveller for a card verified at the provider, never charged. */
+  freeCardRequired: boolean;
   cleaningFee: number;
   /** The currency every amount of the listing is in, ISO 4217: a quote is in it, and the booking made from it (ADR 86). */
   currency: string;

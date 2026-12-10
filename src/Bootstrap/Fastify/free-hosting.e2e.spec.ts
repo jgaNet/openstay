@@ -146,10 +146,14 @@ describe('Free hosting', () => {
       status: 'ERROR',
       error: 'InvalidFreeStayLength',
     });
-    expect((await h.command('PUT', `/listings/${id}/free-hosting`, { free: true }, host)).status).toBe('SUCCESS');
+    // Its host asks each traveller for a card verified at the provider, never charged.
+    expect(
+      (await h.command('PUT', `/listings/${id}/free-hosting`, { free: true, cardRequired: true }, host)).status,
+    ).toBe('SUCCESS');
     expect((await h.read(`/listings/${id}`, host)).body).toMatchObject({
       free: true,
       freeMaxNights: 3,
+      freeCardRequired: true,
       nightlyPrice: null,
       bookingMode: 'request',
     });
@@ -204,7 +208,7 @@ describe('Free hosting', () => {
     });
     const asked = { quoteId, introduction: 'Hello! I walk the coast and would love a sofa for three nights.' };
 
-    // Asked for once the traveller's card is verified at the provider, never charged.
+    // Asked for once the traveller's card is verified at the provider, never charged, as its host asks.
     expect(await h.command('POST', '/bookings', asked, traveller)).toMatchObject({
       status: 'ERROR',
       error: 'CardNotVerified',

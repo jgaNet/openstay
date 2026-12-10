@@ -202,6 +202,7 @@ describe('GET /listings', () => {
         'example',
         'free',
         'freeMaxNights',
+        'freeCardRequired',
         'hostId',
         'id',
         'language',

@@ -44,6 +44,7 @@ type Row = {
   arrival_instructions: string | null;
   nightly_price: number | null;
   free_max_nights: number | null;
+  free_card_required: boolean;
   cleaning_fee: number;
   cancellation_policy: string;
   status: string;
@@ -319,6 +320,7 @@ function toView(
     nightlyPrice: row.nightly_price,
     free: row.free_max_nights !== null,
     freeMaxNights: row.free_max_nights,
+    freeCardRequired: row.free_card_required === true,
     cleaningFee: row.cleaning_fee,
     currency: row.currency,
     cancellationPolicy: row.cancellation_policy as CancellationPolicy,

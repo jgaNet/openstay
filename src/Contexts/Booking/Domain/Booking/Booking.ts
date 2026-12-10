@@ -70,6 +70,8 @@ export interface BookedListing {
   bookingMode: string;
   /** Whether the host hosts for free (the free-hosting storm): the stay is asked for with an introduction. Left out, it is let. */
   free?: boolean;
+  /** Whether the host of a free listing asks the traveller for a card verified at the provider, never charged (the free-hosting storm). */
+  freeCardRequired?: boolean;
 }
 
 /** The longest introduction a traveller sends with a stay, in characters (the free-hosting storm). */
@@ -231,7 +233,7 @@ export class Booking extends AggregateRoot {
     termsVersion?: string | null;
     /** What the traveller wrote to introduce themselves: required for a free stay, kept for any (the free-hosting storm). */
     introduction?: unknown;
-    /** Whether the traveller verified a card at the provider, never charged: a free stay needs one (the free-hosting storm). */
+    /** Whether the traveller verified a card at the provider, never charged: a free stay whose host asks for one needs it. */
     cardVerified?: boolean;
   }): IResult<Booking> {
     if (!quote.travellerId.equals(traveller)) return Result.fail(new QuoteNotTheTravellers());
@@ -240,9 +242,11 @@ export class Booking extends AggregateRoot {
     if (listing.status !== 'published') return Result.fail(new ListingNoLongerPublished(listing.status));
     const introduced = introductionOf(introduction, listing.free === true);
     if (introduced.isFailure()) return Result.fail(introduced.error);
-    // A free stay is asked for by a traveller whose card the provider verified, never charged: it keeps out the accounts made to
-    // waste a host's nights (the free-hosting storm).
-    if (listing.free === true && !cardVerified) return Result.fail(new CardNotVerified());
+    // A free stay whose host asks for it is asked for by a traveller whose card the provider verified, never charged: it keeps out
+    // the accounts made to waste a host's nights (the free-hosting storm).
+    if (listing.free === true && listing.freeCardRequired === true && !cardVerified) {
+      return Result.fail(new CardNotVerified());
+    }
 
     const requested = listing.bookingMode === 'request';
     const expiresAt = requested ? new Date(at.getTime() + requestTtlSeconds * 1000) : null;

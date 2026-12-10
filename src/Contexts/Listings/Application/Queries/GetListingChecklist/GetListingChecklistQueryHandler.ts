@@ -331,6 +331,7 @@ export function checklistOf(
     step('pricing', 'done', {
       free: listing.free,
       freeMaxNights: listing.freeMaxNights,
+      freeCardRequired: listing.freeCardRequired,
       nightlyPrice: listing.nightlyPrice,
       cleaningFee: listing.cleaningFee,
       currency: listing.currency,

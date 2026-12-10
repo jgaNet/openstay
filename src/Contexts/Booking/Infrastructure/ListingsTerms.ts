@@ -85,6 +85,7 @@ function toTerms(listing: ListingView): ListingTerms {
     nightlyPrice: listing.nightlyPrice ?? 0,
     free: listing.free,
     freeMaxNights: listing.freeMaxNights,
+    freeCardRequired: listing.freeCardRequired,
     cleaningFee: listing.cleaningFee,
     currency: listing.currency,
     cancellationPolicy: listing.cancellationPolicy,

@@ -37,7 +37,12 @@ export class BookingModeSetEvent extends DomainEvent<{ listingId: string; mode: 
  * A host made a listing free, with the longest stay it takes, or paid again (`free` false, no longest stay): the free-hosting storm.
  * The stays asked after it are taken under it; one accepted before keeps what it was accepted under.
  */
-export class FreeHostingSetEvent extends DomainEvent<{ listingId: string; free: boolean; maxNights: number | null }> {}
+export class FreeHostingSetEvent extends DomainEvent<{
+  listingId: string;
+  free: boolean;
+  maxNights: number | null;
+  cardRequired: boolean;
+}> {}
 
 /** A host set whether the listing shows in the search: listed, or unlisted (the unlisted-listing storm). */
 export class ListingVisibilitySetEvent extends DomainEvent<{ listingId: string; visibility: string }> {}

@@ -27,7 +27,7 @@ export class SetFreeHostingCommandHandler extends CommandHandler<SetFreeHostingC
 
     let freeHosting: FreeHosting | null = null;
     if (payload.free) {
-      const created = FreeHosting.create(payload.maxNights);
+      const created = FreeHosting.create(payload.maxNights, payload.cardRequired === true);
       if (created.isFailure()) return created;
       freeHosting = created.data;
     }

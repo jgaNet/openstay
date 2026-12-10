@@ -30,6 +30,8 @@ export interface ListingView {
   free: boolean;
   /** The longest stay a free listing takes, in nights; `null` for a paid one. */
   freeMaxNights: number | null;
+  /** Whether the host of a free listing asks the traveller for a card verified at the provider, never charged; false for a paid one. */
+  freeCardRequired: boolean;
   cleaningFee: number;
   /** The currency every amount of the listing is in, ISO 4217: `EUR` until its host sets another (ADR 86). */
   currency: string;

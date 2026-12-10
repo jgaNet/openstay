@@ -69,6 +69,7 @@ function listing(id: string, overrides: Partial<ListingTerms> = {}): ListingTerm
     nightlyPrice: 10000,
     free: false,
     freeMaxNights: null,
+    freeCardRequired: false,
     currency: 'EUR',
     cleaningFee: 0,
     cancellationPolicy: 'flexible',

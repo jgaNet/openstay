@@ -221,8 +221,9 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
       paymentTtlSeconds: this.paymentTtlSeconds,
       termsVersion: terms.data,
       introduction: payload.introduction,
-      // Payments is asked only for a free stay, the one that needs a verified card (the free-hosting storm).
-      cardVerified: listing.free === true && (await this.cards.hasVerifiedCard(by.data.value)),
+      // Payments is asked only for a free stay whose host asks for a verified card (the free-hosting storm).
+      cardVerified:
+        listing.free === true && listing.freeCardRequired && (await this.cards.hasVerifiedCard(by.data.value)),
     });
     if (booking.isFailure()) return booking;
 

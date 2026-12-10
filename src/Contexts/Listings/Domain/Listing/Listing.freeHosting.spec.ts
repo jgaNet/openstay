@@ -66,7 +66,7 @@ describe('Listing hosted for free', () => {
     expect(listing.pullDomainEvents()).toEqual([
       expect.objectContaining({
         name: 'FreeHostingSetEvent',
-        payload: { listingId: listing._id.value, free: true, maxNights: 5 },
+        payload: { listingId: listing._id.value, free: true, maxNights: 5, cardRequired: false },
       }),
     ]);
   });
@@ -115,12 +115,23 @@ describe('Listing hosted for free', () => {
     expect(listing.setFreeHosting(asHost, free()).error?.type).toBe('ListingIsArchived');
   });
 
+  it('asks the traveller for a verified card, never charged, only when its host says so', () => {
+    const listing = drafted(null);
+    listing.setFreeHosting(asHost, FreeHosting.create(4, true).data as FreeHosting);
+
+    expect(listing.freeHosting?.cardRequired).toBe(true);
+    expect(listing.toSnapshot().freeCardRequired).toBe(true);
+    expect(listing.pullDomainEvents().at(-1)?.payload).toMatchObject({ maxNights: 4, cardRequired: true });
+    expect(free().cardRequired).toBe(false);
+  });
+
   it('comes back from storage as it was stored, free or not', () => {
     const listing = drafted(null);
-    listing.setFreeHosting(asHost, free(7));
+    listing.setFreeHosting(asHost, FreeHosting.create(7, true).data as FreeHosting);
 
     const again = Listing.fromSnapshot(listing.toSnapshot());
     expect(again.freeHosting?.maxNights).toBe(7);
+    expect(again.freeHosting?.cardRequired).toBe(true);
     expect(Listing.fromSnapshot({ ...listing.toSnapshot(), freeMaxNights: null }).freeHosting).toBeNull();
     expect(() => Listing.fromSnapshot({ ...listing.toSnapshot(), freeMaxNights: 40 })).toThrow();
   });

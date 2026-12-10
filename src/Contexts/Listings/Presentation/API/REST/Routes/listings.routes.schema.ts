@@ -139,7 +139,15 @@ export const SetBookingModeBodySchema = {
 export const SetFreeHostingBodySchema = {
   type: 'object',
   required: ['free'],
-  properties: { free: { type: 'boolean' }, maxNights: { type: ['integer', 'null'] } },
+  properties: {
+    free: { type: 'boolean' },
+    maxNights: { type: ['integer', 'null'] },
+    cardRequired: {
+      type: 'boolean',
+      description:
+        'Whether the traveller is asked for a card verified at the provider, never charged; false when left out',
+    },
+  },
 } as const;
 
 /** The shape only: a visibility is `listed` or `unlisted`, which is the domain's to refuse. */
@@ -315,6 +323,11 @@ const ListingProperties = {
   freeMaxNights: {
     type: ['integer', 'null'],
     description: 'The longest free stay, in nights; null for a paid listing',
+  },
+  freeCardRequired: {
+    type: 'boolean',
+    description:
+      'Whether the host of a free listing asks the traveller for a card verified at the provider, never charged',
   },
   cleaningFee: { type: 'number' },
   currency: { type: 'string' },
@@ -912,6 +925,7 @@ const ChecklistCurrentSchema = {
       'nightlyPrice',
       'free',
       'freeMaxNights',
+      'freeCardRequired',
       'cleaningFee',
       'currency',
       'touristTax',

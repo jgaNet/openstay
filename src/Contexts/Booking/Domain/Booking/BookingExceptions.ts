@@ -321,13 +321,13 @@ export class IntroductionTooLong extends Exception {
   }
 }
 
-/** A free stay is asked for by a traveller whose card the provider verified, never charged (the free-hosting storm). */
+/** A free stay whose host asks for it is asked for by a traveller whose card the provider verified, never charged (the free-hosting storm). */
 export class CardNotVerified extends Exception {
   constructor() {
     super({
       service: 'Booking',
       type: 'CardNotVerified',
-      message: 'A free stay is asked for once your card is verified; it is never charged',
+      message: 'The host asks for your card to be verified before a free stay; it is never charged',
     });
   }
 }

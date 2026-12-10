@@ -300,6 +300,7 @@
       box.innerHTML = `<details><summary>${F.title} <span class="muted small">${free ? F.on : F.off}</span></summary>
         <p class="muted small">${free ? esc(F.explainOn.replace('{n}', l.freeMaxNights)) : F.explainOff}</p>
         <form class="inline"><div class="field"><label for="free-${esc(l.id)}">${F.maxNights}</label><input id="free-${esc(l.id)}" name="maxNights" type="number" min="1" max="14" step="1" value="${free ? l.freeMaxNights : 3}" /></div>
+        <div class="field"><label><input type="checkbox" name="cardRequired" ${free && l.freeCardRequired ? 'checked' : ''} /> ${F.cardRequired}</label><p class="muted small">${F.cardNote}</p></div>
         <button class="pill-btn primary" type="submit">${free ? F.save : F.make}</button>${free ? `<button class="pill-btn" type="button" data-paid>${F.paid}</button>` : ''}</form></details>`;
       box.querySelector('details').open = box.dataset.open === '1';
       const send = (button, body) =>
@@ -313,6 +314,7 @@
           if (!made) return;
           l.free = body.free;
           l.freeMaxNights = body.free ? body.maxNights : null;
+          l.freeCardRequired = body.free ? body.cardRequired : false;
           if (body.free) l.bookingMode = 'request';
           box.dataset.open = '1';
           render();
@@ -321,7 +323,11 @@
       const form = box.querySelector('form');
       form.addEventListener('submit', e => {
         e.preventDefault();
-        send(form.querySelector('button[type=submit]'), { free: true, maxNights: Number(form.maxNights.value) });
+        send(form.querySelector('button[type=submit]'), {
+          free: true,
+          maxNights: Number(form.maxNights.value),
+          cardRequired: form.cardRequired.checked,
+        });
       });
       const paid = box.querySelector('[data-paid]');
       if (paid) paid.addEventListener('click', e => send(e.currentTarget, { free: false }));
