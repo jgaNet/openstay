@@ -40,12 +40,12 @@ describe('BankDetails', () => {
   });
 
   it.each(['', '   ', 'x'.repeat(101)])('refuse the holder %j', holder => {
-    const created = BankDetails.register({ hostId: 'h', iban: GB, holder });
+    const created = BankDetails.register({ hostId: 'h', iban: GB, holder }, new Date());
     expect(created.isFailure() && created.error.type).toBe('InvalidHolder');
   });
 
   it('take a holder of 100 characters', () => {
-    expect(BankDetails.register({ hostId: 'h', iban: GB, holder: 'x'.repeat(100) }).isSuccess()).toBe(true);
+    expect(BankDetails.register({ hostId: 'h', iban: GB, holder: 'x'.repeat(100) }, new Date()).isSuccess()).toBe(true);
   });
 
   it('keep the instant for the same IBAN with a new holder, and move it for another IBAN', () => {

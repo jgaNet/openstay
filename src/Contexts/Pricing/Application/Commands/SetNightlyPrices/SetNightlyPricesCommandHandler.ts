@@ -1,6 +1,7 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IListingPricesRepository } from '@Contexts/Pricing/Domain/ListingPrices/Ports/IListingPricesRepository';
 import { NightlyPrices } from '@Contexts/Pricing/Domain/ListingPrices/NightlyPrices';
@@ -19,6 +20,7 @@ export class SetNightlyPricesCommandHandler extends CommandHandler<SetNightlyPri
   constructor(
     private readonly prices: IListingPricesRepository,
     private readonly listings: IListingHosts,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -27,7 +29,7 @@ export class SetNightlyPricesCommandHandler extends CommandHandler<SetNightlyPri
     const by = requireSignedIn(context, 'Pricing');
     if (by.isFailure()) return by;
 
-    const nights = NightlyPrices.create(payload.prices, new Date());
+    const nights = NightlyPrices.create(payload.prices, this.clock());
     if (nights.isFailure()) return nights;
 
     const facts = await this.listings.findListing(payload.listingId, by.data.value);

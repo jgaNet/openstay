@@ -22,7 +22,7 @@ export class StartConversationCommandHandler extends CommandHandler<StartConvers
     private readonly conversations: IConversationRepository,
     private readonly listings: IListingHosts,
     private readonly bookings: ITravellerBookings,
-    private readonly clock: Clock = () => new Date(),
+    private readonly clock: Clock,
   ) {
     super();
   }

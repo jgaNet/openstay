@@ -403,7 +403,7 @@ export class Payment extends AggregateRoot {
    * payment that is not under way is nothing new, and a payment whose amount is not the one it asked for is refused. A booking that
    * lapsed or was cancelled before the money came in owes its refund now (ADR 34, ADR 35).
    */
-  receiveSucceeded(answer: { amount: unknown; fee: unknown }, at: Date = new Date()): IResult<undefined> {
+  receiveSucceeded(answer: { amount: unknown; fee: unknown }, at: Date): IResult<undefined> {
     if (!this.#isUnderWay()) return Result.ok();
     if (answer.amount !== this.#amount) {
       return Result.fail(new InvalidProviderPayment('an amount other than the one the booking owes'));
@@ -446,7 +446,7 @@ export class Payment extends AggregateRoot {
    * The booking lapsed, with nobody acting (ADR 34): it can no longer be paid. A payment already paid is refunded in what is left
    * of it; one not yet paid is marked, so that a payment that succeeds for it later is refunded too. Lapsing twice is nothing new.
    */
-  lapse(at: Date = new Date()): void {
+  lapse(at: Date): void {
     if (this.#lapsed) return;
 
     this.#lapsed = true;
@@ -468,7 +468,7 @@ export class Payment extends AggregateRoot {
    * that back at once; a payment still under way owes it when its success comes; a payment not yet made owes nothing, and so does a
    * cancellation already owed. What is owed is never more than what is left of what was paid. Cancelling again is nothing new.
    */
-  cancel(refundable: number, at: Date = new Date()): void {
+  cancel(refundable: number, at: Date): void {
     this.#cancelled = true;
     if (this.#hasSystemRefund() || refundable <= 0) return;
 
@@ -499,7 +499,7 @@ export class Payment extends AggregateRoot {
    */
   refundByHost(
     refund: { amount: unknown; reason: unknown; by: string; payoutOpened: boolean },
-    at: Date = new Date(),
+    at: Date,
   ): IResult<{ id: string }> {
     if (this.#status !== 'paid') return Result.fail(new PaymentNotPaid());
     if (refund.payoutOpened) return Result.fail(new RefundAfterPayout());
@@ -531,7 +531,7 @@ export class Payment extends AggregateRoot {
    */
   refundForClaim(
     claim: { claimId: string; amount: unknown; note: string; by: string },
-    at: Date = new Date(),
+    at: Date,
   ): IResult<PaymentRefund | null> {
     const known = this.#refunds.find(refund => refund.claimId === claim.claimId);
     if (known) return Result.ok({ ...known });
@@ -869,7 +869,7 @@ export class Payment extends AggregateRoot {
   reprice(
     amount: unknown,
     stay: { checkIn: string; touristTax: number; cardFee?: number },
-    at: Date = new Date(),
+    at: Date,
   ): IResult<undefined> {
     if (!isWholeAmount(amount) || amount <= 0) return Result.fail(new InvalidPaymentAmount(amount));
     if (this.#status !== 'due') {

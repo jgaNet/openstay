@@ -95,7 +95,7 @@ describe('Payment', () => {
     asked(payment);
 
     expect(asked(payment).isFailure()).toBe(true);
-    payment.receiveSucceeded({ amount: 12000, fee: 360 });
+    payment.receiveSucceeded({ amount: 12000, fee: 360 }, new Date());
     expect(asked(payment).isFailure()).toBe(true);
   });
 
@@ -104,7 +104,7 @@ describe('Payment', () => {
     asked(payment);
     payment.pullDomainEvents();
 
-    expect(payment.receiveSucceeded({ amount: 12000, fee: 360 }).isFailure()).toBe(false);
+    expect(payment.receiveSucceeded({ amount: 12000, fee: 360 }, new Date()).isFailure()).toBe(false);
 
     expect(payment.status).toBe('paid');
     expect(payment.fee).toBe(360);
@@ -115,9 +115,9 @@ describe('Payment', () => {
     const payment = due();
     asked(payment);
 
-    expect(payment.receiveSucceeded({ amount: 1, fee: 360 }).isFailure()).toBe(true);
-    expect(payment.receiveSucceeded({ amount: 12000, fee: 3.6 }).isFailure()).toBe(true);
-    expect(payment.receiveSucceeded({ amount: 12000, fee: -1 }).isFailure()).toBe(true);
+    expect(payment.receiveSucceeded({ amount: 1, fee: 360 }, new Date()).isFailure()).toBe(true);
+    expect(payment.receiveSucceeded({ amount: 12000, fee: 3.6 }, new Date()).isFailure()).toBe(true);
+    expect(payment.receiveSucceeded({ amount: 12000, fee: -1 }, new Date()).isFailure()).toBe(true);
     expect(payment.status).toBe('pending');
   });
 
@@ -144,19 +144,19 @@ describe('Payment', () => {
     const payment = due();
     payment.receiveFailed('nothing under way');
     expect(payment.status).toBe('due');
-    expect(payment.receiveSucceeded({ amount: 12000, fee: 0 }).isFailure()).toBe(false);
+    expect(payment.receiveSucceeded({ amount: 12000, fee: 0 }, new Date()).isFailure()).toBe(false);
     expect(payment.status).toBe('due');
   });
 
   it('follows the booking total while it is due, and keeps its amount once under way', () => {
     const payment = due();
     const stay = { checkIn: '2027-01-02', touristTax: 800 };
-    expect(payment.reprice(15000, stay).isFailure()).toBe(false);
+    expect(payment.reprice(15000, stay, new Date()).isFailure()).toBe(false);
     expect(payment.amount).toBe(15000);
-    expect(payment.reprice(0, stay).isFailure()).toBe(true);
+    expect(payment.reprice(0, stay, new Date()).isFailure()).toBe(true);
 
     asked(payment);
-    payment.reprice(16000, { checkIn: '2027-01-09', touristTax: 1600 });
+    payment.reprice(16000, { checkIn: '2027-01-09', touristTax: 1600 }, new Date());
     expect(payment.amount).toBe(15000);
     // The stay moved before the move reached Payments (ADR 141): the payout waits for the new check-in; what was paid stays.
     expect(payment.checkIn).toBe('2027-01-09');
@@ -166,18 +166,18 @@ describe('Payment', () => {
 
   it('owes back what a stay moved to a lower total no longer costs, once its payment started succeeds (ADR 141)', () => {
     const underWay = due();
-    underWay.reprice(15000, { checkIn: '2027-01-02', touristTax: 0 });
+    underWay.reprice(15000, { checkIn: '2027-01-02', touristTax: 0 }, new Date());
     asked(underWay);
     underWay.reprice(11000, { checkIn: '2027-01-02', touristTax: 0 }, new Date('2026-12-20T10:00:00Z'));
     expect(underWay.refunds).toEqual([]);
-    expect(underWay.receiveSucceeded({ amount: 15000, fee: 300 }).isSuccess()).toBe(true);
+    expect(underWay.receiveSucceeded({ amount: 15000, fee: 300 }, new Date()).isSuccess()).toBe(true);
     expect(underWay.refunds).toEqual([expect.objectContaining({ amount: 4000, by: null, status: 'owed' })]);
 
     // Paid already: owed at once. A cancellation after it still owes its own refund, never more than was paid.
     const paid = due();
-    paid.reprice(15000, { checkIn: '2027-01-02', touristTax: 0 });
+    paid.reprice(15000, { checkIn: '2027-01-02', touristTax: 0 }, new Date());
     asked(paid);
-    paid.receiveSucceeded({ amount: 15000, fee: 300 });
+    paid.receiveSucceeded({ amount: 15000, fee: 300 }, new Date());
     paid.reprice(14000, { checkIn: '2027-01-02', touristTax: 0 }, new Date('2026-12-20T10:00:00Z'));
     expect(paid.refunds.map(refund => refund.amount)).toEqual([1000]);
     paid.cancel(20000, new Date('2026-12-21T10:00:00Z'));
@@ -186,7 +186,7 @@ describe('Payment', () => {
 
   it('follows the new stay while it is due: its check-in and the tourist tax it carries (ADR 42)', () => {
     const payment = due();
-    payment.reprice(15000, { checkIn: '2027-02-10', touristTax: 1200 });
+    payment.reprice(15000, { checkIn: '2027-02-10', touristTax: 1200 }, new Date());
     expect(payment.checkIn).toBe('2027-02-10');
     expect(payment.touristTax).toBe(1200);
   });
@@ -262,7 +262,7 @@ describe('Payment', () => {
     asked(payment);
     payment.receiveRequiresAction({ amount: 12000, actionUrl: 'https://bank.test/act' });
 
-    expect(payment.receiveSucceeded({ amount: 12000, fee: 360 }).isFailure()).toBe(false);
+    expect(payment.receiveSucceeded({ amount: 12000, fee: 360 }, new Date()).isFailure()).toBe(false);
 
     expect(payment.status).toBe('paid');
     expect(payment.actionUrl).toBeNull();

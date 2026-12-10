@@ -10,7 +10,7 @@ import { Hold } from './Hold';
  */
 export class HoldOnCalendar {
   /** The calendar takes the nights of a hold just placed, refused when one of them is not free at `at`. */
-  static takeNights(calendar: ListingCalendar, hold: Hold, at: Date = new Date()): IResult<undefined> {
+  static takeNights(calendar: ListingCalendar, hold: Hold, at: Date): IResult<undefined> {
     return calendar.take(hold._id, hold.stay.nightList, { heldUntil: hold.expiresAt, heldFor: hold.travellerId, at });
   }
 

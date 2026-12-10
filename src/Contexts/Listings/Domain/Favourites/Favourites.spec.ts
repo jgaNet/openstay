@@ -10,7 +10,7 @@ describe('Favourites', () => {
   it('saves a published listing and records that it did', () => {
     const list = Favourites.forTraveller(traveller);
 
-    const changed = list.favourite({ listingId: 'listing-1', status: ListingStatus.PUBLISHED });
+    const changed = list.favourite({ at: new Date(), listingId: 'listing-1', status: ListingStatus.PUBLISHED });
 
     expect(changed.isSuccess() && changed.data).toBe(true);
     expect(list.pullDomainEvents().map(event => event.name)).toEqual(['ListingFavouritedEvent']);
@@ -21,7 +21,7 @@ describe('Favourites', () => {
     status => {
       const list = Favourites.forTraveller(traveller);
 
-      const changed = list.favourite({ listingId: 'listing-1', status });
+      const changed = list.favourite({ at: new Date(), listingId: 'listing-1', status });
 
       expect(changed.isFailure()).toBe(true);
       expect(list.pullDomainEvents()).toEqual([]);
@@ -31,10 +31,10 @@ describe('Favourites', () => {
 
   it('changes nothing when a listing already saved is saved again', () => {
     const list = Favourites.forTraveller(traveller);
-    list.favourite({ listingId: 'listing-1', status: ListingStatus.PUBLISHED });
+    list.favourite({ at: new Date(), listingId: 'listing-1', status: ListingStatus.PUBLISHED });
     list.pullDomainEvents();
 
-    const changed = list.favourite({ listingId: 'listing-1', status: ListingStatus.PUBLISHED });
+    const changed = list.favourite({ at: new Date(), listingId: 'listing-1', status: ListingStatus.PUBLISHED });
 
     expect(changed.isSuccess() && changed.data).toBe(false);
     expect(list.pullDomainEvents()).toEqual([]);
@@ -43,7 +43,7 @@ describe('Favourites', () => {
 
   it('removes a saved listing and records that it did, and changes nothing for one not saved', () => {
     const list = Favourites.forTraveller(traveller);
-    list.favourite({ listingId: 'listing-1', status: ListingStatus.PUBLISHED });
+    list.favourite({ at: new Date(), listingId: 'listing-1', status: ListingStatus.PUBLISHED });
     list.pullDomainEvents();
 
     expect(list.unfavourite('listing-2')).toBe(false);
@@ -55,10 +55,10 @@ describe('Favourites', () => {
 
   it('keeps the listings in the order they were saved, a removed one saved again last', () => {
     const list = Favourites.forTraveller(traveller);
-    list.favourite({ listingId: 'a', status: ListingStatus.PUBLISHED });
-    list.favourite({ listingId: 'b', status: ListingStatus.PUBLISHED });
+    list.favourite({ at: new Date(), listingId: 'a', status: ListingStatus.PUBLISHED });
+    list.favourite({ at: new Date(), listingId: 'b', status: ListingStatus.PUBLISHED });
     list.unfavourite('a');
-    list.favourite({ listingId: 'a', status: ListingStatus.PUBLISHED });
+    list.favourite({ at: new Date(), listingId: 'a', status: ListingStatus.PUBLISHED });
 
     expect(list.toSnapshot().listings.map(each => each.listingId)).toEqual(['b', 'a']);
   });

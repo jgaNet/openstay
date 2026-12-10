@@ -1178,7 +1178,7 @@ export class Listing extends AggregateRoot {
    * An administrator reinstates a listing moderation suspended: it is published again, found and booked as before. The note, the
    * administrator and the time of the decision are recorded with the fact, for the audit log (feature 67).
    */
-  reinstate(note: ReinstatementNote, by: Id, at: Date = new Date()): IResult<undefined> {
+  reinstate(note: ReinstatementNote, by: Id, at: Date): IResult<undefined> {
     if (this.#status !== ListingStatus.SUSPENDED || this.#suspendedBy !== SuspendedBy.MODERATION) {
       return Result.fail(new ListingNotSuspendedByModeration());
     }

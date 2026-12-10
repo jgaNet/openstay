@@ -38,7 +38,7 @@ export class Notice extends AggregateRoot {
   }
 
   /** The service accepted it. Accepting twice is nothing new: the first acceptance is the one recorded. */
-  accept(at: Date = new Date()): void {
+  accept(at: Date): void {
     if (this.#acceptedAt !== null) return;
     this.#acceptedAt = at.toISOString();
     this.record(NoticeAcceptedEvent.set({ noticeId: this._id.value }));

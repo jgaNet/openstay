@@ -61,7 +61,7 @@ export function pricingWiring(
     commands: [
       {
         event: SetNightlyPricesCommandEvent,
-        handlers: [new SetNightlyPricesCommandHandler(prices, listings)],
+        handlers: [new SetNightlyPricesCommandHandler(prices, listings, clock)],
       },
       {
         event: SetSeasonalPriceCommandEvent,

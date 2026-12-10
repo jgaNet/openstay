@@ -12,7 +12,7 @@ export const WEBHOOK_TOLERANCE_SECONDS = 300;
 export class HmacWebhookSignatures implements IWebhookSignatures {
   constructor(private readonly secret: string | undefined) {}
 
-  verify(rawBody: string, header: string | undefined, now: Date = new Date()): boolean {
+  verify(rawBody: string, header: string | undefined, now: Date): boolean {
     if (!this.secret || !header) return false;
 
     const fields = new Map<string, string>();

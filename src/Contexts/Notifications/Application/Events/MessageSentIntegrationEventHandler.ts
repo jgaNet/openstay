@@ -1,6 +1,7 @@
 import { CommandHandler, EventHandler, ExecutionContext, publishDomainEvents } from '@Architecture/Application';
 import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
 import { MessageSentIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/MessagingIntegrationEvents';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { MessageNoticeOwing } from '@Contexts/Notifications/Domain/MessageNotice/MessageNoticeOwing';
 
@@ -13,7 +14,10 @@ import { MessageNoticeOwing } from '@Contexts/Notifications/Domain/MessageNotice
  * transaction: nothing is written before the window, so the conflicting attempt has nothing to undo.
  */
 export class MessageSentIntegrationEventHandler extends EventHandler<MessageSentIntegrationEvent> {
-  constructor(private readonly owing: MessageNoticeOwing) {
+  constructor(
+    private readonly owing: MessageNoticeOwing,
+    private readonly clock: Clock,
+  ) {
     super();
   }
 
@@ -26,7 +30,7 @@ export class MessageSentIntegrationEventHandler extends EventHandler<MessageSent
       hostId: event.payload.hostId,
     };
 
-    let owed = await this.owing.owe(message);
+    let owed = await this.owing.owe(message, this.clock());
     for (
       let attempt = 1;
       owed.isFailure() &&
@@ -34,7 +38,7 @@ export class MessageSentIntegrationEventHandler extends EventHandler<MessageSent
       attempt < CommandHandler.CONFLICT_ATTEMPTS;
       attempt++
     ) {
-      owed = await this.owing.owe(message);
+      owed = await this.owing.owe(message, this.clock());
     }
     if (owed.isFailure()) return owed;
     if (owed.data) publishDomainEvents(owed.data, context);

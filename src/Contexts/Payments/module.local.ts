@@ -236,7 +236,7 @@ export function paymentsWiring(
       },
       {
         event: ApplyPayoutEventEventCommandEvent,
-        handlers: [new ApplyPayoutEventEventCommandHandler(payouts, providerEvents, ledger)],
+        handlers: [new ApplyPayoutEventEventCommandHandler(payouts, providerEvents, ledger, clock)],
       },
       {
         event: ApplyPaymentEventEventCommandEvent,
@@ -352,11 +352,11 @@ export function paymentsWiring(
       },
       {
         event: BookingLapsedIntegrationEvent,
-        handlers: [new BookingLapsedIntegrationEventHandler(payments)],
+        handlers: [new BookingLapsedIntegrationEventHandler(payments, clock)],
       },
       {
         event: BookingCancelledIntegrationEvent,
-        handlers: [new BookingCancelledIntegrationEventHandler(payments)],
+        handlers: [new BookingCancelledIntegrationEventHandler(payments, clock)],
       },
       {
         event: DonationPledgedIntegrationEvent,

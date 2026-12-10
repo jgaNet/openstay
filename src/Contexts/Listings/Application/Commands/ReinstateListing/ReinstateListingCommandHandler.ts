@@ -64,7 +64,7 @@ export class ReinstateListingCommandHandler extends CommandHandler<ReinstateList
     const listing = await this.listings.findById(payload.listingId);
     if (!listing) return Result.fail(new NotFoundException('Listings', 'Listing not found'));
 
-    const reinstated = listing.reinstate(note.data, by.data);
+    const reinstated = listing.reinstate(note.data, by.data, this.clock());
     if (reinstated.isFailure()) return reinstated;
 
     const saved = await this.listings.save(listing);

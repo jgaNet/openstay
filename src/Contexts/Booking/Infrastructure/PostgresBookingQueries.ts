@@ -1,4 +1,4 @@
-import { Clock, openStayClock } from '@SharedKernel/Application/Clock';
+import { Clock } from '@SharedKernel/Application/Clock';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { statusAt } from '@Contexts/Booking/Domain/Booking/Booking';
@@ -25,7 +25,7 @@ export class PostgresBookingQueries implements IBookingQueries {
   /** `clock` is OpenStay's now, which says whether a request is past its time (ADR 59). */
   constructor(
     private readonly database: PostgresDatabase,
-    private readonly clock: Clock = openStayClock(0),
+    private readonly clock: Clock,
   ) {}
 
   async findView(id: string): Promise<BookingView | null> {

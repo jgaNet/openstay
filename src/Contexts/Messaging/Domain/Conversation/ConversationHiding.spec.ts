@@ -18,13 +18,14 @@ const access = (by: Id): ConversationAccess => ({
 describe('Conversation hiding (an upheld report)', () => {
   const setup = () => {
     const conversation = Conversation.start({
+      sentAt: new Date(),
       listingId: 'l1',
       traveller,
       hostId: host.value,
       text: text('From the traveller'),
       bookings: [],
     }).data!;
-    conversation.send(access(host), text('From the host'));
+    conversation.send(access(host), text('From the host'), new Date());
     conversation.pullDomainEvents();
     const [fromTraveller, fromHost] = conversation.toSnapshot().messages.map(each => each.id);
     return { conversation, fromTraveller, fromHost };
@@ -75,7 +76,7 @@ describe('Conversation hiding (an upheld report)', () => {
   it('refuses a report of a hidden message, as for a message that is not there', () => {
     const { conversation, fromTraveller } = setup();
     conversation.hide(fromTraveller);
-    const reported = conversation.report(access(host), fromTraveller, ReportReason.create('Scam').data!);
+    const reported = conversation.report(access(host), fromTraveller, ReportReason.create('Scam').data!, new Date());
 
     expect(reported.isFailure()).toBe(true);
   });

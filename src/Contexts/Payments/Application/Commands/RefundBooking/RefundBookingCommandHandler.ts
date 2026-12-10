@@ -83,12 +83,15 @@ export class RefundBookingCommandHandler extends CommandHandler<RefundBookingCom
       );
     }
 
-    const refund = payment.refundByHost({
-      amount: payload.amount,
-      reason: payload.reason,
-      by: by.data.value,
-      payoutOpened: await this.payouts.hasLivePayout(payload.bookingId),
-    });
+    const refund = payment.refundByHost(
+      {
+        amount: payload.amount,
+        reason: payload.reason,
+        by: by.data.value,
+        payoutOpened: await this.payouts.hasLivePayout(payload.bookingId),
+      },
+      this.clock(),
+    );
     if (refund.isFailure()) return refund;
 
     const saved = await this.payments.save(payment);
