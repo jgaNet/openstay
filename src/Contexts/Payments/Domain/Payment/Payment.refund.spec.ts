@@ -3,6 +3,7 @@ import {
   InvalidProviderRefund,
   InvalidRefundAmount,
   InvalidRefundReason,
+  PaymentNotDue,
   PaymentNotPaid,
   RefundExceedsPaid,
 } from './PaymentExceptions';
@@ -204,6 +205,39 @@ describe('The refund of a cancelled booking, as the cancellation says it (ADR 35
     unpaid.cancel(9000);
     expect(unpaid.refunds).toEqual([]);
     expect(unpaid.status).toBe('due');
+  });
+
+  it('is no longer paid once cancelled unpaid, through the provider, by a declaration or a transfer: it owes nothing', () => {
+    const answer = {
+      id: 'pay_1',
+      amount: booking.amount,
+      reference: booking.bookingId,
+      status: 'requires_payment',
+      payUrl: 'https://provider.test/pay/pay_1',
+    };
+    const unpaid = due();
+    unpaid.cancel(0);
+    expect(unpaid.start(answer).error).toBeInstanceOf(PaymentNotDue);
+    expect(unpaid.declarePaid().error).toBeInstanceOf(PaymentNotDue);
+    expect(unpaid.status).toBe('due');
+
+    // A proof of transfer sent before the cancellation is not confirmed after it.
+    const transferred = due();
+    const sent = transferred.sendTransferProof(
+      booking.travellerId,
+      { name: 'proof.pdf', bytes: new TextEncoder().encode('%PDF-1.4 a proof') },
+      new Date('2026-12-20T10:00:00.000Z'),
+    );
+    expect(sent.isSuccess()).toBe(true);
+    transferred.cancel(9000);
+    expect(transferred.confirmTransfer(new Date('2026-12-21T10:00:00.000Z')).error).toBeInstanceOf(PaymentNotDue);
+    expect(transferred.status).toBe('due');
+
+    // A payment under way that fails after the cancellation is not started again.
+    const failed = pending(due());
+    failed.cancel(9000);
+    failed.receiveFailed('declined');
+    expect(failed.start({ ...answer, id: 'pay_2' }).error).toBeInstanceOf(PaymentNotDue);
   });
 
   it('owes nothing for a payment that fails after the cancellation', () => {
