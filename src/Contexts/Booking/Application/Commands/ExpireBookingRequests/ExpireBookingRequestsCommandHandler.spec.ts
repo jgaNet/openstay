@@ -125,8 +125,8 @@ describe('The sweep that expires requests nobody decided', () => {
     expect((await bookings.findById(waiting.booking.id))!.toSnapshot().status).toBe('requested');
 
     const after = (await calendars.findByListing('listing-1'))!;
-    expect(after.givesEveryNight(expiredOne.nights)).toBe(true);
-    expect(after.givesEveryNight(waiting.nights)).toBe(false);
+    expect(after.givesEveryNight(expiredOne.nights, new Date())).toBe(true);
+    expect(after.givesEveryNight(waiting.nights, new Date())).toBe(false);
   });
 
   it('expires nothing, and changes nothing, when no request is past its time', async () => {

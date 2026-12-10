@@ -57,7 +57,7 @@ class Answering extends CommandHandler<CommandEvent<unknown>> {
 }
 
 async function wired(commands: string[], answers: Array<() => IResult<unknown>> = []) {
-  const bus = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
+  const bus = new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() });
   const approvals = approvalsSaid();
   const handler = new Answering(answers);
   for (const name of commands) await bus.subscribe(name, handler);

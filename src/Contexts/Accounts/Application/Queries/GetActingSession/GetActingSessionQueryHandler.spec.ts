@@ -38,7 +38,7 @@ const as = (auth: { subjectId?: string; actingAdministratorId?: string }) =>
   new ExecutionContext({
     traceId: 'trace',
     auth: { role: 'USER', ...auth },
-    eventBus: new InMemoryEventBus({ eventEmitter: new EventEmitter() }),
+    eventBus: new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() }),
   });
 const typeOf = (error: unknown) => (error as { type?: string }).type;
 

@@ -21,7 +21,7 @@ function paid(): Payment {
     status: 'requires_payment',
     payUrl: 'https://provider.test/pay/pay_1',
   });
-  payment.receiveSucceeded({ amount: booking.amount, fee: 360 });
+  payment.receiveSucceeded({ amount: booking.amount, fee: 360 }, new Date());
   return payment;
 }
 

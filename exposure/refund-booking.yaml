@@ -8,7 +8,7 @@ mcp:
     approvalId from request_approval once the person granted on OpenStay's page. Money leaves for good: the refund is owed and
     asked of the provider. Answers the refund as the parties read it. Refused by name when the approval is not granted yet,
     spent, or for another amount or state (ApprovalMismatch: a refund was decided in between, so preview and ask again), and
-    when the refunds would be more than was paid.
+    when the refunds would be more than was paid, or once the booking was paid out to the host (RefundAfterPayout).
   read_only: false
   risk: L4
   approval: required

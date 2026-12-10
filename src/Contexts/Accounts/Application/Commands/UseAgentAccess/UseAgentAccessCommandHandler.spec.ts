@@ -39,7 +39,7 @@ const as = (subjectId?: string) =>
   new ExecutionContext({
     traceId: 'trace',
     auth: subjectId ? { subjectId, role: 'USER' } : {},
-    eventBus: new InMemoryEventBus({ eventEmitter: new EventEmitter() }),
+    eventBus: new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() }),
   });
 
 const call = (scopes: string[]) =>

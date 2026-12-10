@@ -1,6 +1,6 @@
 # 114. The plugin package lives in the repository and is held to the catalogue
 
-Date: 2026-11-30. **Proposed**, for the maintainer. The second slice ADR 113 announced: what a directory of plugins
+Date: 2026-11-30. **Implemented**; proposed for the maintainer. The second slice ADR 113 announced: what a directory of plugins
 installs, beside the server it reaches.
 
 ## Context

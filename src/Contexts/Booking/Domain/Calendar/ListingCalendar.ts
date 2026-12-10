@@ -356,7 +356,7 @@ export class ListingCalendar extends AggregateRoot {
   }
 
   /** The host blocks the nights of the range. Nights already blocked stay blocked, and record nothing when none changed. */
-  block(by: ListingCaller, range: NightRange, at: Date = new Date()): IResult<undefined> {
+  block(by: ListingCaller, range: NightRange, at: Date): IResult<undefined> {
     if (!this.actsForHost(by)) return Result.fail(new NotTheListingHost());
     if (range.nights().some(night => this.holds(night, at))) return Result.fail(new NightsAlreadyBooked());
 
@@ -396,10 +396,10 @@ export class ListingCalendar extends AggregateRoot {
     {
       heldUntil = null,
       heldFor = null,
-      at = new Date(),
+      at,
       for: asker = null,
       nightCap = null,
-    }: { heldUntil?: Date | null; heldFor?: Id | null; at?: Date; nightCap?: number | null } & Asker = {},
+    }: { heldUntil?: Date | null; heldFor?: Id | null; at: Date; nightCap?: number | null } & Asker,
   ): IResult<undefined> {
     if (!this.givesEveryNight(nights, at, { for: asker })) return Result.fail(new NightsNotAvailable());
     // A confirmed booking's nights count against the city's cap; a request's do not, until it is accepted (feature 93).
@@ -425,7 +425,7 @@ export class ListingCalendar extends AggregateRoot {
    * out at `at`: a request past its time is not kept, and nor is one whose nights would pass `nightCap` in a year. Records nothing;
    * the booking records that it was accepted.
    */
-  keep(bookingId: Id, at: Date = new Date(), nightCap: number | null = null): IResult<undefined> {
+  keep(bookingId: Id, at: Date, nightCap: number | null = null): IResult<undefined> {
     const mine = [...this.#booked].filter(([, taken]) => taken.bookingId === bookingId.value);
     const runOut = mine.some(([, taken]) => taken.heldUntil !== null && taken.heldUntil.getTime() <= at.getTime());
     if (mine.length === 0 || runOut) return Result.fail(new NightsNotHeld());
@@ -470,7 +470,7 @@ export class ListingCalendar extends AggregateRoot {
    * Whether none of the given nights is blocked by the host or held or taken by a booking at `at`. A night a traveller's
    * hold keeps is free `for` that traveller, and for them only.
    */
-  givesEveryNight(nights: string[], at: Date = new Date(), { for: asker = null }: Asker = {}): boolean {
+  givesEveryNight(nights: string[], at: Date, { for: asker = null }: Asker = {}): boolean {
     const imported = this.importedNights();
     return nights.every(night => !this.#blocked.has(night) && !imported.has(night) && !this.holds(night, at, asker));
   }

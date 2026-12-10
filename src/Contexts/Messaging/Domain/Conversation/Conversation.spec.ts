@@ -27,7 +27,15 @@ describe('MessageText', () => {
 
 describe('Conversation', () => {
   const start = (extra: { bookingId?: string | null; bookings?: string[] } = {}) =>
-    Conversation.start({ listingId: 'l1', traveller, hostId: host.value, text: text('Hello'), bookings: [], ...extra });
+    Conversation.start({
+      sentAt: new Date(),
+      listingId: 'l1',
+      traveller,
+      hostId: host.value,
+      text: text('Hello'),
+      bookings: [],
+      ...extra,
+    });
 
   it('starts with the conversation and the first message recorded', () => {
     const started = start();
@@ -62,7 +70,7 @@ describe('Conversation', () => {
   it('records no start when a message is written in a conversation that exists', () => {
     const conversation = start().data!;
     conversation.pullDomainEvents();
-    expect(conversation.send(access(traveller), text('Again')).isSuccess()).toBe(true);
+    expect(conversation.send(access(traveller), text('Again'), new Date()).isSuccess()).toBe(true);
     expect(conversation.pullDomainEvents().map(each => each.constructor.name)).not.toContain(
       'ConversationStartedEvent',
     );
@@ -78,7 +86,9 @@ describe('Conversation', () => {
     });
 
     const manager = Id.generate();
-    expect(conversation.send(access(manager, { managesOrganisation: true }), text('Manager')).isSuccess()).toBe(true);
+    expect(
+      conversation.send(access(manager, { managesOrganisation: true }), text('Manager'), new Date()).isSuccess(),
+    ).toBe(true);
     const [sent] = conversation.pullDomainEvents() as MessageSentEvent[];
     expect(sent.payload).toMatchObject({
       conversationId: expect.any(String),
@@ -92,6 +102,7 @@ describe('Conversation', () => {
   it('is refused to the listing’s host, and about a booking the traveller does not have', () => {
     expect(
       Conversation.start({
+        sentAt: new Date(),
         listingId: 'l1',
         traveller: host,
         hostId: host.value,
@@ -106,14 +117,14 @@ describe('Conversation', () => {
   it('takes the messages of its parties, in order, and refuses a viewer and a stranger', () => {
     const conversation = start().data!;
     conversation.pullDomainEvents();
-    expect(conversation.send(access(host), text('Answer')).isSuccess()).toBe(true);
-    expect(conversation.send(access(Id.generate(), { managesOrganisation: true }), text('Manager')).isSuccess()).toBe(
-      true,
-    );
-    expect(conversation.send(access(Id.generate(), { viewsOrganisation: true }), text('Viewer')).error?.type).toBe(
-      'ViewersDoNotWrite',
-    );
-    expect(conversation.send(access(Id.generate()), text('Stranger')).error?.type).toBe('NotFound');
+    expect(conversation.send(access(host), text('Answer'), new Date()).isSuccess()).toBe(true);
+    expect(
+      conversation.send(access(Id.generate(), { managesOrganisation: true }), text('Manager'), new Date()).isSuccess(),
+    ).toBe(true);
+    expect(
+      conversation.send(access(Id.generate(), { viewsOrganisation: true }), text('Viewer'), new Date()).error?.type,
+    ).toBe('ViewersDoNotWrite');
+    expect(conversation.send(access(Id.generate()), text('Stranger'), new Date()).error?.type).toBe('NotFound');
     expect(conversation.toSnapshot().messages.map(each => each.text)).toEqual(['Hello', 'Answer', 'Manager']);
     expect(conversation.pullDomainEvents()).toHaveLength(2);
   });

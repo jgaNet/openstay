@@ -46,7 +46,7 @@ export class NoticeWindow extends AggregateRoot {
    * then opens the window from `at`. A message the window has already decided is not decided again, so a fact a crash
    * made to arrive twice owes nothing new. Time is a parameter: the same window and the same moment give the same answer.
    */
-  admit(messageId: string, windowSeconds: number, at: Date = new Date()): boolean {
+  admit(messageId: string, windowSeconds: number, at: Date): boolean {
     if (this.#lastMessageId === messageId) return false;
     this.#lastMessageId = messageId;
 

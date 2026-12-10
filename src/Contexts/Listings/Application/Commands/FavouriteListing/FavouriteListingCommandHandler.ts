@@ -1,6 +1,7 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { Favourites } from '@Contexts/Listings/Domain/Favourites/Favourites';
 import { IFavouritesRepository } from '@Contexts/Listings/Domain/Favourites/Ports/IFavouritesRepository';
@@ -16,6 +17,7 @@ export class FavouriteListingCommandHandler extends CommandHandler<FavouriteList
   constructor(
     private readonly listings: IListingRepository,
     private readonly favourites: IFavouritesRepository,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -29,7 +31,7 @@ export class FavouriteListingCommandHandler extends CommandHandler<FavouriteList
 
     const list =
       (await this.favourites.findByTraveller(traveller.data.value)) ?? Favourites.forTraveller(traveller.data);
-    const changed = list.favourite({ listingId: payload.listingId, status: listing.status });
+    const changed = list.favourite({ listingId: payload.listingId, status: listing.status, at: this.clock() });
     if (changed.isFailure()) return changed;
     if (!changed.data) return Result.ok();
 

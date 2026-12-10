@@ -1,6 +1,6 @@
 import { EventEmitter } from 'events';
 
-import { Module } from '@Architecture/Application';
+import { Clock, Module } from '@Architecture/Application';
 import { InMemoryEventBus } from '@Architecture/Infrastructure/EventBus/InMemoryEventBus';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
@@ -12,10 +12,13 @@ import { TrackedEventBus } from '@Contexts/Tracker/Infrastructure/TrackedEventBu
  * The Tracker, wired to the database the application keeps its state in. The bus is the
  * application's: the in-process bus, decorated so that every operation is recorded.
  */
-export function trackerWiring(database: PostgresDatabase) {
+export function trackerWiring(database: PostgresDatabase, clock: Clock) {
   const operationRecords = new PostgresOperationRecords(database);
 
-  const eventBus = new TrackedEventBus(new InMemoryEventBus({ eventEmitter: new EventEmitter() }), operationRecords);
+  const eventBus = new TrackedEventBus(
+    new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock }),
+    operationRecords,
+  );
 
   const module = new Module({
     name: 'Tracker',

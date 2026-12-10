@@ -96,11 +96,11 @@ describe('Listing suspended by moderation (feature 65)', () => {
   it('refuses to reinstate a listing its host suspended, or one not suspended', () => {
     const hostSuspended = published();
     hostSuspended.suspend(asHost);
-    expect(hostSuspended.reinstate(note, admin).isFailure()).toBe(true);
+    expect(hostSuspended.reinstate(note, admin, new Date()).isFailure()).toBe(true);
     expect(hostSuspended.status).toBe(ListingStatus.SUSPENDED);
     expect(hostSuspended.pullDomainEvents().map(event => event.name)).toEqual(['ListingSuspendedEvent']);
 
-    expect(published().reinstate(note, admin).isFailure()).toBe(true);
+    expect(published().reinstate(note, admin, new Date()).isFailure()).toBe(true);
   });
 
   it('is archived by its host after moderation suspended it, with no suspension left', () => {

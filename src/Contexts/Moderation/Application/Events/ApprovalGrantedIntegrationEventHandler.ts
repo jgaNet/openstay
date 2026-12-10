@@ -7,7 +7,7 @@ import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/Integ
 import { DismissReportCommandEvent } from '@Contexts/Moderation/Application/Commands/DismissReport/DismissReportCommandEvent';
 import { UpholdReportCommandEvent } from '@Contexts/Moderation/Application/Commands/UpholdReport/UpholdReportCommandEvent';
 import { IApprovals } from '@Contexts/Moderation/Application/Ports/IApprovals';
-import { refusalOf } from '@Contexts/Moderation/Application/SettleApproval';
+import { refusalOf } from '@SharedKernel/Application/Approvals';
 import { ApprovalArgumentsMissing } from '@Contexts/Moderation/Domain/ModerationCase/ApprovalExceptions';
 
 type Arguments = Record<string, unknown>;

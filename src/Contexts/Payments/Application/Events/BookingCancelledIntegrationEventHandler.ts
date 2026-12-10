@@ -1,6 +1,7 @@
 import { EventHandler, ExecutionContext, publishDomainEvents } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
 import { BookingCancelledIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 
@@ -11,7 +12,10 @@ import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPay
  * delivered twice owes one refund. It runs in a transaction of its own.
  */
 export class BookingCancelledIntegrationEventHandler extends EventHandler<BookingCancelledIntegrationEvent> {
-  constructor(private readonly payments: IPaymentRepository) {
+  constructor(
+    private readonly payments: IPaymentRepository,
+    private readonly clock: Clock,
+  ) {
     super();
   }
 
@@ -19,7 +23,7 @@ export class BookingCancelledIntegrationEventHandler extends EventHandler<Bookin
     const payment = await this.payments.findByBooking(event.payload.bookingId);
     if (!payment) return Result.ok();
 
-    payment.cancel(event.payload.refundable);
+    payment.cancel(event.payload.refundable, this.clock());
     const saved = await this.payments.save(payment);
     if (saved.isFailure()) return saved;
 

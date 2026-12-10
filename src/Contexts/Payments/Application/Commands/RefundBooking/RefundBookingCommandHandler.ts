@@ -6,8 +6,9 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { IListingActors } from '@Contexts/Payments/Application/Ports/IListingActors';
 import { PaymentNotPaid } from '@Contexts/Payments/Domain/Payment/PaymentExceptions';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
+import { IPayoutRepository } from '@Contexts/Payments/Domain/Payout/Ports/IPayoutRepository';
 import { IApprovals } from '@Contexts/Payments/Application/Ports/IApprovals';
-import { settleApproval } from '@Contexts/Payments/Application/SettleApproval';
+import { settleApproval } from '@SharedKernel/Application/Approvals';
 import { digestOfRefund } from '@Contexts/Payments/Domain/Payment/RefundDigest';
 
 import { RefundBookingCommandEvent } from './RefundBookingCommandEvent';
@@ -25,6 +26,7 @@ import { RefundBookingCommandEvent } from './RefundBookingCommandEvent';
 export class RefundBookingCommandHandler extends CommandHandler<RefundBookingCommandEvent> {
   constructor(
     private readonly payments: IPaymentRepository,
+    private readonly payouts: IPayoutRepository,
     private readonly listingActors: IListingActors,
     private readonly approvals: IApprovals,
     private readonly clock: Clock,
@@ -81,7 +83,15 @@ export class RefundBookingCommandHandler extends CommandHandler<RefundBookingCom
       );
     }
 
-    const refund = payment.refundByHost({ amount: payload.amount, reason: payload.reason, by: by.data.value });
+    const refund = payment.refundByHost(
+      {
+        amount: payload.amount,
+        reason: payload.reason,
+        by: by.data.value,
+        payoutOpened: await this.payouts.hasLivePayout(payload.bookingId),
+      },
+      this.clock(),
+    );
     if (refund.isFailure()) return refund;
 
     const saved = await this.payments.save(payment);

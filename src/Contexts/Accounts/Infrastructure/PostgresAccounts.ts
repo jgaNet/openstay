@@ -3,6 +3,7 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { Email } from '@SharedKernel/Domain';
 
 import { Account, AccountSnapshot } from '@Contexts/Accounts/Domain/Account/Account';
+import { RECOVERY_CODE_FORMAT, recoveryCodeHash } from '@Contexts/Accounts/Domain/Account/TwoFactor';
 import { IAccounts } from '@Contexts/Accounts/Application/Ports/IAccounts';
 
 /**
@@ -173,6 +174,15 @@ function traderColumns(snapshot: AccountSnapshot): [string | null, string | null
   return trader ? [trader.legalName, trader.registrationNumber, trader.address] : [null, null, null];
 }
 
+/**
+ * The recovery codes of a row, as hashes. A row written before they were hashed kept the codes themselves: each is hashed as it is
+ * read, and the account's next save stores the hashes.
+ */
+export function storedRecoveryCodes(secret: string, column: string | null): string[] {
+  const codes: string[] = JSON.parse(column ?? '[]');
+  return codes.map(code => (RECOVERY_CODE_FORMAT.test(code) ? recoveryCodeHash(secret, code) : code));
+}
+
 function toSnapshot(row: Row): AccountSnapshot {
   return {
     id: row.id,
@@ -200,7 +210,7 @@ function toSnapshot(row: Row): AccountSnapshot {
         : {
             secret: row.two_factor_secret,
             lastStep: row.two_factor_last_step,
-            recoveryCodes: JSON.parse(row.two_factor_recovery ?? '[]'),
+            recoveryCodes: storedRecoveryCodes(row.two_factor_secret, row.two_factor_recovery),
           },
     trader:
       row.trader_legal_name === null

@@ -92,7 +92,7 @@ export function messagingWiring(
         event: MarkConversationReadCommandEvent,
         handlers: [new MarkConversationReadCommandHandler(conversations, listings)],
       },
-      { event: ReportMessageCommandEvent, handlers: [new ReportMessageCommandHandler(conversations, listings)] },
+      { event: ReportMessageCommandEvent, handlers: [new ReportMessageCommandHandler(conversations, listings, clock)] },
       {
         event: UploadAttachmentCommandEvent,
         handlers: [new UploadAttachmentCommandHandler(conversations, listings, files)],

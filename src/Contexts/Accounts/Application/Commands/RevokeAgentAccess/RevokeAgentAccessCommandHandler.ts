@@ -1,6 +1,7 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { refuseDelegated } from '@Contexts/Accounts/Application/PersonOnly';
 import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IAgentAccesses } from '@Contexts/Accounts/Application/Ports/IAgentAccesses';
@@ -22,6 +23,8 @@ export class RevokeAgentAccessCommandHandler extends CommandHandler<RevokeAgentA
   async execute({ payload }: RevokeAgentAccessCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const by = requireSignedIn(context, 'Accounts');
     if (by.isFailure()) return by;
+    const person = refuseDelegated(context);
+    if (person.isFailure()) return person;
 
     const access = await this.accesses.findById(payload.accessId);
     if (!access) {

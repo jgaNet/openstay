@@ -49,8 +49,9 @@ describe('a sent message reaches Notifications as the notice of the other side',
         { languageOf: async () => 'en' },
         900,
       ),
+      () => new Date(),
     );
-    bus = new InMemoryEventBus({ eventEmitter: new EventEmitter() });
+    bus = new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() });
     await database.migrate();
   });
 

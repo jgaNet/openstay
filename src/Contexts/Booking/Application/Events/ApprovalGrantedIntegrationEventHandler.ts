@@ -9,7 +9,7 @@ import { CancelBookingCommandEvent } from '@Contexts/Booking/Application/Command
 import { ChangeBookingDatesCommandEvent } from '@Contexts/Booking/Application/Commands/ChangeBookingDates/ChangeBookingDatesCommandEvent';
 import { AcceptBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandEvent';
 import { IApprovals } from '@Contexts/Booking/Application/Ports/IApprovals';
-import { refusalOf } from '@Contexts/Booking/Application/SettleApproval';
+import { refusalOf } from '@SharedKernel/Application/Approvals';
 import { ApprovalArgumentsMissing } from '@Contexts/Booking/Domain/Booking/ApprovalExceptions';
 
 type Arguments = Record<string, unknown>;

@@ -71,7 +71,7 @@ function wired({
   };
 }
 
-const bus = () => new InMemoryEventBus({ eventEmitter: new EventEmitter() });
+const bus = () => new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() });
 function as(auth: { subjectId?: string; actingAdministratorId?: string }) {
   const eventBus = bus();
   const published = jest.spyOn(eventBus, 'publish');

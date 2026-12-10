@@ -37,7 +37,7 @@ export class MessageNoticeOwing {
     private readonly windowSeconds: number,
   ) {}
 
-  async owe(message: SentMessage, at: Date = new Date()): Promise<IResult<Notice | null>> {
+  async owe(message: SentMessage, at: Date): Promise<IResult<Notice | null>> {
     const told = otherSide(message);
     if (told === null) return Result.ok(null);
     return this.oweTo(told, message, at);

@@ -282,3 +282,18 @@ export class ArrivalInstructionsNotYet extends Exception {
     });
   }
 }
+
+/**
+ * A booking whose arrival is settled is no longer cancelled (ADR 140): the host's payout is released at that moment, so a cancellation
+ * would refund the traveller with money the host was paid. What went wrong with a stay is a claim (ADR 118).
+ */
+export class BookingNoLongerCancellable extends Exception {
+  constructor(how: string) {
+    super({
+      service: 'Booking',
+      type: 'BookingNoLongerCancellable',
+      message: 'This stay has begun and its arrival is settled: it is no longer cancelled; open a claim instead',
+      context: { how },
+    });
+  }
+}

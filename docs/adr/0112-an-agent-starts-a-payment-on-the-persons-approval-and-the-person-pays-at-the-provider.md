@@ -1,6 +1,6 @@
 # 112. An agent starts a payment on the person's approval; the person pays at the provider
 
-Date: 2026-11-29. **Proposed**, for the maintainer. Amends ADR 104 ("and not pay") under ADR 100 (the approval), as
+Date: 2026-11-29. **Implemented**; proposed for the maintainer. Amends ADR 104 ("and not pay") under ADR 100 (the approval), as
 ADR 100 already did for publishing.
 
 ## Context

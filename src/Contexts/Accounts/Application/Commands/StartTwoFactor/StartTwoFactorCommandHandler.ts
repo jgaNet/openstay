@@ -1,6 +1,7 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { refuseDelegated } from '@Contexts/Accounts/Application/PersonOnly';
 
 import { IAccounts } from '@Contexts/Accounts/Application/Ports/IAccounts';
 import { ITwoFactorSecrets } from '@Contexts/Accounts/Application/Ports/ITwoFactorSecrets';
@@ -24,6 +25,8 @@ export class StartTwoFactorCommandHandler extends CommandHandler<StartTwoFactorC
   async execute(_: StartTwoFactorCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const by = requireSignedIn(context, 'Accounts');
     if (by.isFailure()) return by;
+    const person = refuseDelegated(context);
+    if (person.isFailure()) return person;
 
     const account = await this.accounts.findById(by.data.value);
     if (!account) return Result.fail(new NotFoundException('Accounts', 'Account not found'));

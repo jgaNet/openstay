@@ -1,6 +1,6 @@
 # 99. The MCP server is a transport, built from the same modules as HTTP
 
-Date: 2026-11-27. **Proposed**, for the maintainer; the first decision of the MCP-first brief (its §3, §13), taken before any code.
+Date: 2026-11-27. **Implemented**; proposed for the maintainer; the first decision of the MCP-first brief (its §3, §13), taken before any code.
 The analysis it rests on is the brief's first mission (audit, gaps, feasibility), delivered the same day.
 
 ## Context

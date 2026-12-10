@@ -422,6 +422,9 @@ describe('OpenStay as its own authorization server (ADR 137)', () => {
     expect(html).toContain('Autoriser cet assistant');
     expect(html).toContain('lire votre profil');
     expect(html).toContain('lire vos réservations et vos devis');
+    // A client registered on its own chose its name: the page says where it sends the person back, and that it is unverified.
+    expect(html).toContain('<strong>assistant.example</strong>');
+    expect(html).toContain('OpenStay n’a pas vérifié cet assistant');
 
     const redirect = await consent(flow.browser, html!);
     expect(redirect.searchParams.get('state')).toBe(flow.state);
@@ -587,6 +590,9 @@ describe('OpenStay as its own authorization server (ADR 137)', () => {
     const flow = (await startAuthorization(DOCUMENT_CLIENT)) as Flow;
     expect(flow.html).toContain('Doc Assistant');
     const { html } = await follow(flow.browser, await signIn(flow, 'oauth-dan@example.com'));
+    // Its host vouches for the name: the page says where it answers from, and no warning.
+    expect(html).toContain('<strong>assistant.example</strong>');
+    expect(html).not.toContain('n’a pas vérifié');
     const redirect = await consent(flow.browser, html!);
     const { status, body } = await tokenFor(DOCUMENT_CLIENT, redirect, flow.verifier);
     expect(status).toBe(200);

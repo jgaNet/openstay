@@ -10,7 +10,7 @@ import { DeclarePaidDirectlyCommandEvent } from '@Contexts/Payments/Application/
 import { ConfirmTransferCommandEvent } from '@Contexts/Payments/Application/Commands/ConfirmTransfer/ConfirmTransferCommandEvent';
 import { ApplyBankDetailsProposalCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyBankDetailsProposal/ApplyBankDetailsProposalCommandEvent';
 import { IApprovals } from '@Contexts/Payments/Application/Ports/IApprovals';
-import { refusalOf } from '@Contexts/Payments/Application/SettleApproval';
+import { refusalOf } from '@SharedKernel/Application/Approvals';
 import { ApprovalArgumentsMissing } from '@Contexts/Payments/Domain/Payment/ApprovalExceptions';
 
 type Arguments = Record<string, unknown>;

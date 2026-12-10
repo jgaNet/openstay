@@ -1,6 +1,7 @@
 import type { Adapter, AdapterPayload } from 'oidc-provider';
 
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+import { systemClock } from '@Architecture/Infrastructure/Clock/SystemClock';
 
 /** The schema the authorization server's records are kept in (ADR 137): the protocol's, beside the contexts', none of them an aggregate. */
 export const OAUTH_SCHEMA = 'oauth';
@@ -104,7 +105,8 @@ class ModelAdapter implements Adapter {
   ) {}
 
   async upsert(id: string, payload: AdapterPayload, expiresIn?: number): Promise<void> {
-    const expiresAt = expiresIn ? new Date(Date.now() + expiresIn * 1000).toISOString() : null;
+    // The authorization server's records expire on the machine's time, which the database's now() compares them to.
+    const expiresAt = expiresIn ? new Date(systemClock().getTime() + expiresIn * 1000).toISOString() : null;
     await this.database.exclusive(async () => {
       if (this.model === 'Interaction') await this.database.run('DELETE FROM oauth_records WHERE expires_at < now()');
       await this.database.run(

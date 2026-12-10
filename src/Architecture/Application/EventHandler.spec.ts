@@ -32,7 +32,7 @@ const eventBus = {
   subscribe: jest.fn(),
 } as unknown as EventBus;
 const operationFor = (payload: Greeted['payload']) =>
-  new InMemoryEventBus({ eventEmitter: new EventEmitter() }).publish(
+  new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() }).publish(
     Greeted.set(payload),
     new ExecutionContext({ traceId: 'trace', eventBus, auth: {} }),
   );
@@ -92,7 +92,7 @@ describe('a reaction', () => {
     const published = jest.fn<(...args: unknown[]) => unknown>(() => ({ settled: Promise.resolve() }));
     const bus = { connect: jest.fn(), publish: published, subscribe: jest.fn() } as unknown as EventBus;
     const operation = (payload: Greeted['payload']) =>
-      new InMemoryEventBus({ eventEmitter: new EventEmitter() }).publish(
+      new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() }).publish(
         Greeted.set(payload),
         new ExecutionContext({ traceId: 'trace', eventBus: bus, auth: {}, unitOfWork }),
       );

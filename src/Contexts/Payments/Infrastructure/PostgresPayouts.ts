@@ -97,6 +97,14 @@ export class PostgresPayouts implements IPayoutRepository {
     return this.#hydrate(rows);
   }
 
+  async hasLivePayout(bookingId: string): Promise<boolean> {
+    const row = await this.database.get<{ one: number }>(
+      'SELECT 1 AS one FROM payout_bookings WHERE booking_id = ? AND live = 1 LIMIT 1',
+      bookingId,
+    );
+    return row !== undefined && row !== null;
+  }
+
   async findByReference(reference: string): Promise<Payout[]> {
     const rows = await this.database.all<PayoutRow>(
       'SELECT * FROM payouts WHERE reference = ? ORDER BY seq ASC',

@@ -5,6 +5,7 @@ import { QuoteStay } from '@Contexts/Booking/Domain/Quote/QuoteStay';
 
 import { Booking, BookedListing } from './Booking';
 import {
+  BookingNoLongerCancellable,
   ArrivalAlreadySettled,
   ArrivalNotConfirmable,
   ArrivalNotYet,
@@ -136,6 +137,23 @@ describe('A paid stay settles its arrival once: confirmed by its traveller, or p
     expect(booking.confirmArrival(traveller, arrivesAt, dayStarts).error).toBeInstanceOf(ArrivalAlreadySettled);
 
     expect(paid('direct').presumeArrival(new Date(arrivesAt.getTime() + 2 * DAY * 1000), arrivesAt)).toBe(false);
+  });
+
+  it('is no longer cancelled once its arrival is settled, by its traveller, its host or the platform (ADR 140)', () => {
+    const booking = paid();
+    booking.confirmArrival(traveller, arrivesAt, dayStarts);
+    const later = new Date(arrivesAt.getTime() + DAY * 1000);
+    expect(booking.cancel({ id: traveller, managesOrganisation: false }, later).error).toBeInstanceOf(
+      BookingNoLongerCancellable,
+    );
+    expect(booking.cancel({ id: new Id('host-1'), managesOrganisation: false }, later).error).toBeInstanceOf(
+      BookingNoLongerCancellable,
+    );
+    expect(booking.cancelByPlatform(later).error).toBeInstanceOf(BookingNoLongerCancellable);
+    expect(booking.toSnapshot().status).toBe('confirmed');
+
+    // Before the arrival is settled, the paid stay is cancelled as it always was.
+    expect(paid().cancel({ id: traveller, managesOrganisation: false }, arrivesAt).isSuccess()).toBe(true);
   });
 
   it('keeps how it was paid and its arrival when rebuilt from storage', () => {

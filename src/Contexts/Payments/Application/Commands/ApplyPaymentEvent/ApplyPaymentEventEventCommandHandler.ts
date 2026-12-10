@@ -101,11 +101,17 @@ export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPa
     if (saved.isFailure()) return saved;
     this.publishDomainEvents(payment, context);
     if (refunded !== null) {
-      const issued = await this.issueReceipt('refund', payment, refunded, providerMoment(payload.created), context);
+      const issued = await this.issueReceipt(
+        'refund',
+        payment,
+        refunded,
+        providerMoment(payload.created, this.clock()),
+        context,
+      );
       if (issued.isFailure()) return issued;
     }
     if (payload.type === 'refund.succeeded') {
-      await this.ledger.record(refundEntries(payment, id, providerMoment(payload.created).toISOString()));
+      await this.ledger.record(refundEntries(payment, id, providerMoment(payload.created, this.clock()).toISOString()));
       await this.recordTax(payment);
     }
     return Result.ok();
@@ -130,7 +136,9 @@ export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPa
     if (saved.isFailure()) return saved;
     this.publishDomainEvents(payment, context);
     if (payload.type === 'dispute.closed' && outcome === 'lost') {
-      await this.ledger.record(disputeEntries(payment, id, amount, providerMoment(payload.created).toISOString()));
+      await this.ledger.record(
+        disputeEntries(payment, id, amount, providerMoment(payload.created, this.clock()).toISOString()),
+      );
     }
     return Result.ok();
   }
@@ -151,7 +159,7 @@ export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPa
           const waiting = payment.receiveRequiresAction({ amount, actionUrl });
           if (waiting.isFailure()) return waiting;
         } else {
-          const succeeded = payment.receiveSucceeded({ amount, fee });
+          const succeeded = payment.receiveSucceeded({ amount, fee }, this.clock());
           if (succeeded.isFailure()) return succeeded;
         }
         const saved = await this.payments.save(payment);
@@ -168,13 +176,15 @@ export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPa
             cardFee: payment.cardFee,
             at: this.clock().toISOString(),
           });
-          await this.ledger.record(paymentEntries(payment, providerMoment(payload.created).toISOString()));
+          await this.ledger.record(
+            paymentEntries(payment, providerMoment(payload.created, this.clock()).toISOString()),
+          );
           await this.recordTax(payment);
           const issued = await this.issueReceipt(
             'payment',
             payment,
             payment.amount,
-            providerMoment(payload.created),
+            providerMoment(payload.created, this.clock()),
             context,
           );
           if (issued.isFailure()) return issued;

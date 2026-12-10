@@ -11,7 +11,7 @@ import { Clock } from '@SharedKernel/Application/Clock';
 import { ITermsAcceptances } from '@Contexts/Listings/Application/Ports/ITermsAcceptances';
 import { acceptedTerms } from '@Contexts/Listings/Domain/Listing/AcceptedTerms';
 import { IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
-import { settleApproval } from '@Contexts/Listings/Application/SettleApproval';
+import { settleApproval } from '@SharedKernel/Application/Approvals';
 import { digestOfListing } from '@Contexts/Listings/Domain/Listing/ListingDigest';
 
 import { PublishListingCommandEvent } from './PublishListingCommandEvent';

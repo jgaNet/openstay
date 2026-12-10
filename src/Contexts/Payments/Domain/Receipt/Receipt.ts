@@ -48,14 +48,14 @@ export class Receipt extends AggregateRoot {
     bookingId,
     travellerId,
     amount,
-    at = new Date(),
+    at,
   }: {
     number: unknown;
     kind: unknown;
     bookingId: string;
     travellerId: string;
     amount: unknown;
-    at?: Date;
+    at: Date;
   }): IResult<Receipt> {
     if (typeof number !== 'number' || !Number.isInteger(number) || number < 1) {
       return Result.fail(new InvalidReceipt('its number is a whole number from 1'));

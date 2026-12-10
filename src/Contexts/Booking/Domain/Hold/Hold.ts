@@ -68,14 +68,14 @@ export class Hold extends AggregateRoot {
     stay,
     nightsFree,
     ttlSeconds,
-    at = new Date(),
+    at,
   }: {
     listing: QuotedListing;
     traveller: Id;
     stay: QuoteStay;
     nightsFree: boolean;
     ttlSeconds: number;
-    at?: Date;
+    at: Date;
   }): IResult<Hold> {
     const quotable = stayQuotable({ listing, traveller, stay, nightsFree, at });
     if (quotable.isFailure()) return Result.fail(quotable.error);
@@ -192,7 +192,7 @@ export class Hold extends AggregateRoot {
   }
 
   /** Whether the hold still holds its nights at `at`: neither released, nor used, nor past its time. */
-  isRunning(at: Date = new Date()): boolean {
+  isRunning(at: Date): boolean {
     return this.#status === 'held' && this.#expiresAt.getTime() > at.getTime();
   }
 
@@ -203,7 +203,7 @@ export class Hold extends AggregateRoot {
   }
 
   /** Its traveller ends the hold before its time. Refused to anyone else, and on a hold that has already ended. */
-  releaseBy(by: Id, at: Date = new Date()): IResult<undefined> {
+  releaseBy(by: Id, at: Date): IResult<undefined> {
     if (!this.#travellerId.equals(by)) return Result.fail(new HoldNotTheTravellers());
     if (!this.isRunning(at)) return Result.fail(new HoldNotRunning(this.#status));
 
@@ -218,7 +218,7 @@ export class Hold extends AggregateRoot {
    * Its traveller closed their account (ADR 52): the hold ends now, as released, with nobody's act but the closing's. Refused on
    * a hold that has already ended, as a release is.
    */
-  releaseOfClosedAccount(at: Date = new Date()): IResult<undefined> {
+  releaseOfClosedAccount(at: Date): IResult<undefined> {
     if (!this.isRunning(at)) return Result.fail(new HoldNotRunning(this.#status));
 
     this.#status = 'released';
@@ -229,7 +229,7 @@ export class Hold extends AggregateRoot {
   }
 
   /** Its traveller booked a stay sharing a night with it: the hold is used up. Refused on a hold that has ended. */
-  use(bookingId: Id, at: Date = new Date()): IResult<undefined> {
+  use(bookingId: Id, at: Date): IResult<undefined> {
     if (!this.isRunning(at)) return Result.fail(new HoldNotRunning(this.#status));
 
     this.#status = 'used';

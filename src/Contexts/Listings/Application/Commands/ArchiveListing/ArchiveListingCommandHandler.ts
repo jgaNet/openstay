@@ -7,7 +7,7 @@ import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/ILis
 import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
 import { callerOf } from '@Contexts/Listings/Application/ListingCallers';
 import { IApprovals } from '@Contexts/Listings/Application/Ports/IApprovals';
-import { settleApproval } from '@Contexts/Listings/Application/SettleApproval';
+import { settleApproval } from '@SharedKernel/Application/Approvals';
 import { digestOfListing } from '@Contexts/Listings/Domain/Listing/ListingDigest';
 
 import { ArchiveListingCommandEvent } from './ArchiveListingCommandEvent';
