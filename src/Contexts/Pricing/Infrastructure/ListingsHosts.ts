@@ -23,7 +23,8 @@ export class ListingsHosts implements IListingHosts {
     const memberOfItsOrganisation = listing.status !== ListingStatus.PUBLISHED && permission !== null;
     return {
       hostId: listing.hostId,
-      nightlyPrice: listing.nightlyPrice,
+      nightlyPrice: listing.nightlyPrice ?? 0,
+      free: listing.free,
       currency: listing.currency,
       archived: listing.status === ListingStatus.ARCHIVED,
       managesOrganisation: permission === 'owner' || permission === 'manager',

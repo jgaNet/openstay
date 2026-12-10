@@ -2,7 +2,7 @@
  * The search's query string is checked for its shape only: each parameter is text when it is given. Which
  * searches make sense (a city or an area or both, an area's four edges in range and in order, dates given in pairs,
  * a stay of a night, a number of guests of 1 or more, a highest price of 0 or more, amenities and settings from their lists, pets
- * true or false, a sort of default or rating, an example filter of `only`) is the domain's to refuse, as a 400 that names the rule.
+ * true or false, the free filter true or false, a sort of default or rating, an example filter of `only`) is the domain's to refuse, as a 400 that names the rule.
  */
 export const SearchQuerySchema = {
   type: 'object',
@@ -25,6 +25,11 @@ export const SearchQuerySchema = {
         'Comma-separated settings a listing must all have, from the closed list (seaside, countryside, city, sea-view, cabin…; ADR 122).',
     },
     pets: { type: 'string' },
+    free: {
+      type: 'string',
+      description:
+        'Set to `true` to find only the listings hosted for free: no price, a stay on request, an introduction asked.',
+    },
     sort: { type: 'string' },
     example: {
       type: 'string',
@@ -52,6 +57,8 @@ const ListingSchema = {
     'country',
     'capacity',
     'nightlyPrice',
+    'free',
+    'freeMaxNights',
     'currency',
     'cleaningFee',
     'cancellationPolicy',
@@ -72,7 +79,12 @@ const ListingSchema = {
     city: { type: 'string' },
     country: { type: 'string' },
     capacity: { type: 'number' },
-    nightlyPrice: { type: 'number' },
+    nightlyPrice: { type: 'number', description: 'In cents; 0 for a listing hosted for free' },
+    free: { type: 'boolean', description: 'Whether the host hosts for free: nothing is paid, the stay is on request' },
+    freeMaxNights: {
+      type: ['integer', 'null'],
+      description: 'The longest free stay, in nights; null for a paid listing',
+    },
     currency: { type: 'string' },
     cleaningFee: { type: 'number' },
     cancellationPolicy: { type: 'string', enum: ['flexible', 'moderate', 'strict'] },

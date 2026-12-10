@@ -218,6 +218,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
       requestTtlSeconds: this.requestTtlSeconds,
       paymentTtlSeconds: this.paymentTtlSeconds,
       termsVersion: terms.data,
+      introduction: payload.introduction,
     });
     if (booking.isFailure()) return booking;
 
@@ -236,12 +237,14 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
 
     // A request holds its nights until it expires; a confirmed booking takes them for good.
     // A confirmed stay may not pass the city's cap for a year (feature 93); a request is not refused by it.
-    const nightCap = await this.nightCaps.findNightCap(listing.city);
+    // A free stay lets nothing: its nights count towards no city's cap (the free-hosting storm).
+    const nightCap = listing.free ? null : await this.nightCaps.findNightCap(listing.city);
     const taken = calendar.take(booking.data._id, quote.stay.nightList, {
       heldUntil: booking.data.expiresAt,
       at,
       for: by.data,
       nightCap,
+      uncapped: listing.free,
     });
     if (taken.isFailure()) return taken;
 

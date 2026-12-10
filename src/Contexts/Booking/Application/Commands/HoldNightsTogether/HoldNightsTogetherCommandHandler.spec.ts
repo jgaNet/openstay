@@ -36,6 +36,8 @@ const terms = (id: string, overrides: Partial<ListingTerms> = {}): ListingTerms 
   country: 'PT',
   capacity: 2,
   nightlyPrice: 10000,
+  free: false,
+  freeMaxNights: null,
   cleaningFee: 0,
   currency: 'EUR',
   cancellationPolicy: 'flexible',

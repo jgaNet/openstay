@@ -10,7 +10,14 @@ import { IListingTerms, ListingTerms, SearchPlace } from '@Contexts/Booking/Appl
 import { SearchFilters, Stay } from '@Contexts/Booking/Domain/Search/Search';
 import { SearchListingsQueryHandler } from './SearchListingsQueryHandler';
 
-const NO_FILTERS: SearchFilters = { currency: null, maxPrice: null, amenities: [], settings: [], pets: false };
+const NO_FILTERS: SearchFilters = {
+  currency: null,
+  maxPrice: null,
+  amenities: [],
+  settings: [],
+  pets: false,
+  free: false,
+};
 
 const context = {} as ExecutionContext;
 
@@ -60,6 +67,8 @@ function listing(id: string, overrides: Partial<ListingTerms> = {}): ListingTerm
     city: 'Lisbon',
     capacity: 2,
     nightlyPrice: 10000,
+    free: false,
+    freeMaxNights: null,
     currency: 'EUR',
     cleaningFee: 0,
     cancellationPolicy: 'flexible',
@@ -210,7 +219,7 @@ describe('SearchListingsQueryHandler', () => {
       {
         place: { city: 'Lisbon', area: null },
         guests: 1,
-        filters: { currency: null, maxPrice: 12000, amenities: ['pool'], settings: [], pets: true },
+        filters: { currency: null, maxPrice: 12000, amenities: ['pool'], settings: [], pets: true, free: false },
       },
     ]);
     if (result.isFailure()) throw new Error('expected a result');

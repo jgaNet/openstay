@@ -11,6 +11,11 @@ export const BookStayBodySchema = {
       description:
         'The person’s approval of this quote (ADR 100), which a channel that requires one sends; whether it holds is the domain’s',
     },
+    introduction: {
+      type: 'string',
+      description:
+        'What the traveller writes to introduce themselves to the host: asked for a free stay, at most 2000 characters (the free-hosting storm)',
+    },
   },
 } as const;
 
@@ -392,6 +397,10 @@ export const GetBookingResSchema = {
     properties: {
       ...BookingSchema.properties,
       termsVersion: { type: ['string', 'null'] },
+      introduction: {
+        type: ['string', 'null'],
+        description: 'What the traveller wrote to introduce themselves to the host; null when they sent nothing',
+      },
       cancellationNow: {
         type: 'object',
         required: ['by', 'refundable'],

@@ -32,6 +32,7 @@ export class ListingsTerms implements IListingTerms {
         amenities: filters.amenities,
         settings: filters.settings,
         petsAllowed: filters.pets,
+        free: filters.free,
       },
       acceptLanguage,
     );
@@ -80,7 +81,10 @@ function toTerms(listing: ListingView): ListingTerms {
     city: listing.city,
     country: listing.country,
     capacity: listing.capacity,
-    nightlyPrice: listing.nightlyPrice,
+    // A free listing asks no price: Booking reads its nights at 0 (the free-hosting storm).
+    nightlyPrice: listing.nightlyPrice ?? 0,
+    free: listing.free,
+    freeMaxNights: listing.freeMaxNights,
     cleaningFee: listing.cleaningFee,
     currency: listing.currency,
     cancellationPolicy: listing.cancellationPolicy,

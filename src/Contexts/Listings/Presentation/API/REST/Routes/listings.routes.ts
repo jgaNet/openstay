@@ -19,6 +19,7 @@ import {
   DeclareTouristTaxBodySchema,
   DescribeListingBodySchema,
   SetBookingModeBodySchema,
+  SetFreeHostingBodySchema,
   SetListingVisibilityBodySchema,
   LocateListingBodySchema,
   SetStayLimitsBodySchema,
@@ -207,6 +208,12 @@ export const listingRoutes = function (
     '/listings/:id/booking-mode',
     { schema: { tags: ['listings'], body: SetBookingModeBodySchema, response: ActionResSchema } },
     controller.setBookingMode.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/free-hosting',
+    { schema: { tags: ['listings'], body: SetFreeHostingBodySchema, response: ActionResSchema } },
+    controller.setFreeHosting.bind(controller),
   );
 
   fastify.put(

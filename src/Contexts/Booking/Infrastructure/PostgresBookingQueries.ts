@@ -44,7 +44,8 @@ export class PostgresBookingQueries implements IBookingQueries {
       status: statusAt(row.status, row.expires_at, this.clock()),
       checkIn: row.check_in,
       checkInFrom: (JSON.parse(row.house_rules_json) as HouseRules).checkInFrom,
-      paid: row.paid_at !== null,
+      // A free stay owes nothing: it is settled as a paid one is (the free-hosting storm).
+      paid: row.paid_at !== null || row.owes_nothing,
       arrival: row.arrival_how && row.arrival_at ? { how: row.arrival_how, at: row.arrival_at } : null,
     };
   }
@@ -156,13 +157,19 @@ export class PostgresBookingQueries implements IBookingQueries {
 
   /**
    * Whether a booking of the traveller for the listing has a payment `paid` or `declared` (feature 53, ADR 55), whatever the booking's
-   * status now. Read from the payments Payments keeps by booking, the way Booking shows a booking's payment.
+   * status now. Read from the payments Payments keeps by booking, the way Booking shows a booking's payment. A free stay confirmed owes
+   * nothing, and counts as paid (the free-hosting storm).
    */
   async hasPaidStay(travellerId: string, listingId: string): Promise<boolean> {
     const row = await this.database.get<{ found: number }>(
       `SELECT 1 AS found FROM payments p JOIN bookings b ON b.id = p.booking_id
         WHERE b.traveller_id = ? AND b.listing_id = ? AND p.status IN ('paid', 'declared')
+       UNION ALL
+       SELECT 1 AS found FROM bookings b
+        WHERE b.traveller_id = ? AND b.listing_id = ? AND b.owes_nothing AND b.status = 'confirmed'
         LIMIT 1`,
+      travellerId,
+      listingId,
       travellerId,
       listingId,
     );
@@ -214,6 +221,7 @@ function toView(row: BookingRow, at: Date): BookingView {
     cancellationPolicy: row.cancellation_policy,
     houseRules: JSON.parse(row.house_rules_json) as HouseRules,
     termsVersion: row.terms_version,
+    introduction: row.introduction ?? null,
     status,
     ...(status === 'requested' && row.expires_at ? { expiresAt: row.expires_at } : {}),
     ...(status === 'cancelled' && row.cancelled_by && row.cancelled_at && row.refundable !== null

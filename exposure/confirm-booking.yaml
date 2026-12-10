@@ -8,7 +8,9 @@ mcp:
     takes instant bookings the stay is confirmed at once; at one in request mode it is a request the host decides on. Answers
     the booking as the traveller reads it. Refused by name when the approval is not granted yet (ApprovalNotGranted), spent,
     expired, or for another quote (ApprovalMismatch: the price or the conditions changed, so quote and ask again), and when
-    the quote expired or its nights were taken since. Send the same idempotencyKey to retry safely: it books once.
+    the quote expired or its nights were taken since. A listing hosted for free (`free`) costs nothing and is always a
+    request: send the traveller's own introduction to the host (their words, at most 2000 characters), or it is refused with
+    IntroductionMissing. Send the same idempotencyKey to retry safely: it books once.
   read_only: false
   risk: L3
   approval: required

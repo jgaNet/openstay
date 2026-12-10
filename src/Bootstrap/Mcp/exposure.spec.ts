@@ -168,6 +168,7 @@ describe('the exposure fragments', () => {
       'set_booking_window',
       'set_discounts',
       'set_extra_guest_fee',
+      'set_free_hosting',
       'set_last_minute_discount',
       'set_listing_country',
       'set_listing_currency',

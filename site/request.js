@@ -50,9 +50,10 @@
         <dl class="approval-args">
           <dt>${T.dates}</dt><dd>${day(b.checkIn)} → ${day(b.checkOut)} · ${T.nights.replace('{n}', nights)}</dd>
           <dt>${T.guests}</dt><dd>${guests}</dd>
-          <dt>${T.total}</dt><dd>${money(b.total, b.currency)}</dd>
+          <dt>${T.total}</dt><dd>${b.total === 0 ? T.freeStay : money(b.total, b.currency)}</dd>
         </dl>
       </section>
+      ${b.introduction ? `<section class="auth-card"><h2>${T.introduction}</h2><p>${esc(b.introduction)}</p></section>` : ''}
       <div id="decision"></div>`;
     // The traveller who asked reads the request here too, and answers nothing: their booking is on their own page.
     if (traveller)

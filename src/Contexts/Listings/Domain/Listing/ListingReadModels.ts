@@ -24,7 +24,12 @@ export interface ListingView {
   bedrooms: number | null;
   beds: number | null;
   bathrooms: number | null;
-  nightlyPrice: number;
+  /** The price of a night in cents; `null` while it has none, as a free listing has none (the free-hosting storm). */
+  nightlyPrice: number | null;
+  /** Whether its host offers it for nothing (couch surfing): always on request, no price, no tourist tax. */
+  free: boolean;
+  /** The longest stay a free listing takes, in nights; `null` for a paid one. */
+  freeMaxNights: number | null;
   cleaningFee: number;
   /** The currency every amount of the listing is in, ISO 4217: `EUR` until its host sets another (ADR 86). */
   currency: string;

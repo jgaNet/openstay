@@ -7,7 +7,7 @@ export interface ListingBindingContent {
   city: string;
   country: string;
   capacity: number;
-  nightlyPrice: number;
+  nightlyPrice: number | null;
   cleaningFee: number;
   currency: string;
   cancellationPolicy: string;
@@ -17,6 +17,8 @@ export interface ListingBindingContent {
   touristTax: number;
   /** Whether the search shows it; `null` to a reader who is not its host side, read as listed. */
   visibility: string | null;
+  /** The longest stay of a free listing; `null` or absent for a paid one (the free-hosting storm). */
+  freeMaxNights?: number | null;
 }
 
 /**
@@ -42,6 +44,8 @@ export function digestOfListing(content: ListingBindingContent): string {
     content.bookingMode,
     String(content.touristTax),
     ...(content.visibility === 'unlisted' ? ['unlisted'] : []),
+    // A free listing's digest says so, so that the host approves knowing it is offered for nothing; a paid one's is unchanged.
+    ...(content.freeMaxNights ? [`free:${content.freeMaxNights}`] : []),
   ].join('\n');
   return createHash('sha256').update(text, 'utf8').digest('hex');
 }

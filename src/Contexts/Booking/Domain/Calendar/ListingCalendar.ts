@@ -34,6 +34,8 @@ export interface BookedNightSnapshot {
   heldUntil: string | null;
   /** The traveller a traveller's hold keeps the night for, who may quote and book it; null for any booking. */
   heldFor?: string | null;
+  /** Whether the night is a free stay's, which counts towards no city's cap (the free-hosting storm); left out, it counts. */
+  uncapped?: boolean;
 }
 
 export interface ListingCalendarSnapshot {
@@ -127,6 +129,8 @@ interface Taken {
   bookingId: string;
   heldUntil: Date | null;
   heldFor: string | null;
+  /** A free stay's night: nothing is let, so it counts towards no city's cap (the free-hosting storm). */
+  uncapped: boolean;
 }
 
 /** Who asks for the nights: the traveller a hold keeps them for finds them free. Nobody named is anybody else. */
@@ -196,6 +200,7 @@ export class ListingCalendar extends AggregateRoot {
             bookingId: each.bookingId,
             heldUntil: each.heldUntil ? new Date(each.heldUntil) : null,
             heldFor: each.heldFor ?? null,
+            uncapped: each.uncapped ?? false,
           },
         ]),
       ),
@@ -399,14 +404,28 @@ export class ListingCalendar extends AggregateRoot {
       at,
       for: asker = null,
       nightCap = null,
-    }: { heldUntil?: Date | null; heldFor?: Id | null; at: Date; nightCap?: number | null } & Asker,
+      uncapped = false,
+    }: {
+      heldUntil?: Date | null;
+      heldFor?: Id | null;
+      at: Date;
+      nightCap?: number | null;
+      /** A free stay: its nights count towards no city's cap, and none refuses them (the free-hosting storm). */
+      uncapped?: boolean;
+    } & Asker,
   ): IResult<undefined> {
     if (!this.givesEveryNight(nights, at, { for: asker })) return Result.fail(new NightsNotAvailable());
     // A confirmed booking's nights count against the city's cap; a request's do not, until it is accepted (feature 93).
-    if (heldUntil === null && !this.withinNightCap(nights, nightCap)) return Result.fail(new NightCapReached());
+    if (heldUntil === null && !uncapped && !this.withinNightCap(nights, nightCap))
+      return Result.fail(new NightCapReached());
 
     nights.forEach(night =>
-      this.#booked.set(night, { bookingId: bookingId.value, heldUntil, heldFor: heldFor ? heldFor.value : null }),
+      this.#booked.set(night, {
+        bookingId: bookingId.value,
+        heldUntil,
+        heldFor: heldFor ? heldFor.value : null,
+        uncapped,
+      }),
     );
 
     this.record(
@@ -430,7 +449,10 @@ export class ListingCalendar extends AggregateRoot {
     const runOut = mine.some(([, taken]) => taken.heldUntil !== null && taken.heldUntil.getTime() <= at.getTime());
     if (mine.length === 0 || runOut) return Result.fail(new NightsNotHeld());
     // Accepting confirms the nights: they count against the city's cap for their years, as a confirmed booking's do (feature 93).
+    // A free stay's nights count towards no cap (the free-hosting storm).
+    const uncapped = mine.every(([, taken]) => taken.uncapped);
     if (
+      !uncapped &&
       !this.withinNightCap(
         mine.map(([night]) => night),
         nightCap,
@@ -438,7 +460,9 @@ export class ListingCalendar extends AggregateRoot {
     )
       return Result.fail(new NightCapReached());
 
-    mine.forEach(([night]) => this.#booked.set(night, { bookingId: bookingId.value, heldUntil: null, heldFor: null }));
+    mine.forEach(([night]) =>
+      this.#booked.set(night, { bookingId: bookingId.value, heldUntil: null, heldFor: null, uncapped }),
+    );
     return Result.ok();
   }
 
@@ -493,7 +517,9 @@ export class ListingCalendar extends AggregateRoot {
    * one. Records nothing (feature 93).
    */
   confirmedNightsIn(year: string): number {
-    return [...this.#booked].filter(([night, taken]) => taken.heldUntil === null && yearOf(night) === year).length;
+    return [...this.#booked].filter(
+      ([night, taken]) => taken.heldUntil === null && !taken.uncapped && yearOf(night) === year,
+    ).length;
   }
 
   /**
@@ -608,6 +634,7 @@ export class ListingCalendar extends AggregateRoot {
           bookingId: taken.bookingId,
           heldUntil: taken.heldUntil ? taken.heldUntil.toISOString() : null,
           ...(taken.heldFor !== null ? { heldFor: taken.heldFor } : {}),
+          ...(taken.uncapped ? { uncapped: true } : {}),
         })),
       calendarLink: this.#calendarLink,
       outsideCalendars: this.#outside.map(each => ({

@@ -20,6 +20,7 @@ type SearchQuerystring = {
   amenities?: string;
   settings?: string;
   pets?: string;
+  free?: string;
   sort?: string;
   example?: string;
 };
@@ -48,6 +49,7 @@ export class FastifySearchController {
       amenities,
       settings,
       pets,
+      free,
       sort,
       example,
     } = req.query;
@@ -69,6 +71,7 @@ export class FastifySearchController {
         amenities,
         settings,
         pets,
+        free,
         sort,
         example,
         acceptLanguage: req.headers['accept-language'] ?? null,

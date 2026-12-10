@@ -6,7 +6,7 @@ intent: >-
   A host makes a listing free (couch surfing): it has no price, is always on request, and takes stays of at most the
   number of nights its host sets; a traveller asks for a stay with a word introducing themselves, the host accepts or
   declines, and an accepted stay is confirmed with nothing to pay, nothing taxed and nothing refunded.
-done: false
+done: true
 hot_spots:
 - question: Where does couch surfing live?
   decision: >-
@@ -24,7 +24,8 @@ hot_spots:
     Always on request, never instant (the owner, 10 December 2026): making a listing free sets it on request, and an
     instant mode is refused while it is free (FreeListingIsOnRequest). The request carries a word introducing the
     traveller, 1 to 2,000 characters, kept on the booking and read by the host side with the request; a request without
-    one is refused (IntroductionMissing).
+    one is refused (IntroductionMissing), and one past 2,000 characters by name too (IntroductionTooLong, found while
+    writing the code: a length is a refusal of its own).
 - question: How long may a free stay be?
   decision: >-
     At most the number of nights its host sets when making it free, from 1 to 14, 3 when they say none (the owner,
@@ -53,7 +54,8 @@ hot_spots:
 - question: How do travellers find free listings?
   decision: >-
     In the search, as every listing (the owner, 10 December 2026): a result says whether the listing is free, and a filter
-    shows the free ones only.
+    shows the free ones only (`free=true`; a value other than true or false is refused, InvalidFreeFilter, as the pets
+    filter's is).
 - question: A listing made paid again, or free, with stays already accepted?
   decision: >-
     What was accepted is kept as it was accepted, as OpenStay's purpose says: a stay accepted free stays free, a stay

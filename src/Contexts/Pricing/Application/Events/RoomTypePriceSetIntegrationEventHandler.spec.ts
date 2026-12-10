@@ -13,6 +13,7 @@ const NOW = new Date('2026-11-30T10:00:00.000Z');
 const facts = (overrides: Partial<ListingFacts> = {}): ListingFacts => ({
   hostId: 'owner-1',
   nightlyPrice: 9000,
+  free: false,
   currency: 'EUR',
   archived: false,
   managesOrganisation: false,

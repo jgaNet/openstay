@@ -25,6 +25,8 @@ const draft: ListingView = {
   beds: null,
   bathrooms: null,
   nightlyPrice: 9000,
+  free: false,
+  freeMaxNights: null,
   cleaningFee: 0,
   currency: 'EUR',
   cancellationPolicy: CancellationPolicy.FLEXIBLE,

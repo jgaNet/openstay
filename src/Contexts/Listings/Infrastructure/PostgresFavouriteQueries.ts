@@ -4,7 +4,7 @@ import { FavouriteView } from '@Contexts/Listings/Domain/Favourites/FavouriteRea
 import { IFavouriteQueries } from '@Contexts/Listings/Domain/Favourites/Ports/IFavouriteQueries';
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 
-type Row = { id: string; title: string; city: string; nightly_price: number; currency: string; status: string };
+type Row = { id: string; title: string; city: string; nightly_price: number | null; currency: string; status: string };
 
 /**
  * The favourites as read models: each saved listing joined to the listings table, as it is now. A listing suspended or
@@ -27,7 +27,8 @@ export class PostgresFavouriteQueries implements IFavouriteQueries {
       id: row.id,
       title: row.title,
       city: row.city,
-      nightlyPrice: row.nightly_price,
+      // A listing hosted for free asks no price: its nights read 0 (the free-hosting storm).
+      nightlyPrice: row.nightly_price ?? 0,
       currency: row.currency,
       status: row.status as ListingStatus,
     }));

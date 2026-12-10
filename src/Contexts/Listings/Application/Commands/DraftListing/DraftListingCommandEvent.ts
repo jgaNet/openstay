@@ -5,7 +5,8 @@ export class DraftListingCommandEvent extends CommandEvent<{
   title: string;
   city: string;
   capacity: number;
-  nightlyPrice: number;
+  /** Left out or null for a listing hosted for free: it asks no price (the free-hosting storm). */
+  nightlyPrice?: number | null;
   cleaningFee: number;
   cancellationPolicy: string;
   /** The country, as its ISO 3166-1 alpha-2 code; left out, the listing is in France. */

@@ -1,0 +1,14 @@
+operation: SetFreeHosting
+context: Listings
+mcp:
+  name: set_free_hosting
+  description: >-
+    Makes a listing of the host's hosted for free, or let for a price again. Free: no price is asked, nothing is paid, each stay is a request with the traveller's introduction, of at most maxNights nights (1 to 14, 3 when left out); refused with InvalidFreeStayLength otherwise. Back to a price: refused with NightlyPriceMissing while the listing has no nightly price. Answers the listing afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

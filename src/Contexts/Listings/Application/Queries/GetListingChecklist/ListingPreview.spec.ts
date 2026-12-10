@@ -20,6 +20,8 @@ const listing: ListingView = {
   beds: 4,
   bathrooms: 1,
   nightlyPrice: 14000,
+  free: false,
+  freeMaxNights: null,
   cleaningFee: 5000,
   currency: 'EUR',
   cancellationPolicy: CancellationPolicy.MODERATE,

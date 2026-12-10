@@ -10,6 +10,7 @@ import {
   InvalidDate,
   InvalidGuests,
   InvalidMaxPrice,
+  InvalidFreeFilter,
   InvalidPets,
   NoNight,
   SearchNeedsCity,
@@ -43,6 +44,8 @@ export interface SearchFilters {
   /** The settings a listing must have every one of (ADR 122); none when none is named. */
   settings: string[];
   pets: boolean;
+  /** Only the listings hosted for free (the free-hosting storm): `false`, the default, finds them with the others. */
+  free: boolean;
 }
 
 /**
@@ -108,6 +111,7 @@ export class Search extends ValueObject<SearchDetails> {
       amenities?: unknown;
       settings?: unknown;
       pets?: unknown;
+      free?: unknown;
       sort?: unknown;
       example?: unknown;
     },
@@ -163,6 +167,7 @@ export class Search extends ValueObject<SearchDetails> {
       a.filters.maxPrice === b.filters.maxPrice &&
       a.filters.currency === b.filters.currency &&
       a.filters.pets === b.filters.pets &&
+      a.filters.free === b.filters.free &&
       a.filters.amenities.length === b.filters.amenities.length &&
       a.filters.amenities.every((name, i) => name === b.filters.amenities[i]) &&
       a.filters.settings.length === b.filters.settings.length &&
@@ -224,6 +229,7 @@ function parseFilters(
     amenities?: unknown;
     settings?: unknown;
     pets?: unknown;
+    free?: unknown;
   },
   settingNames: readonly string[],
 ): IResult<SearchFilters> {
@@ -237,12 +243,15 @@ function parseFilters(
   if (settings.isFailure()) return Result.fail(settings.error);
   const pets = parsePets(raw.pets);
   if (pets.isFailure()) return Result.fail(pets.error);
+  const free = parseFree(raw.free);
+  if (free.isFailure()) return Result.fail(free.error);
   return Result.ok({
     currency: currency ? (currency.data as Currency).code : null,
     maxPrice: maxPrice.data,
     amenities: amenities.data,
     settings: settings.data,
     pets: pets.data,
+    free: free.data,
   });
 }
 
@@ -288,6 +297,13 @@ function parsePets(raw: unknown): IResult<boolean> {
   if (raw === undefined || raw === 'false') return Result.ok(false);
   if (raw === 'true') return Result.ok(true);
   return Result.fail(new InvalidPets(raw));
+}
+
+/** Not given, or `false`: every listing, free or not. `true`: only the listings hosted for free. */
+function parseFree(raw: unknown): IResult<boolean> {
+  if (raw === undefined || raw === 'false') return Result.ok(false);
+  if (raw === 'true') return Result.ok(true);
+  return Result.fail(new InvalidFreeFilter(raw));
 }
 
 /** Not given, or `default`: the order the port gives. `rating`: the highest rating first. Any other value is refused. */

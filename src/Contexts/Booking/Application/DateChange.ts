@@ -1,5 +1,6 @@
 import { Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 
+import { stayPricesOf } from '@Contexts/Booking/Application/StayPricesOf';
 import { ICityNightCaps } from '@Contexts/Booking/Application/Ports/ICityNightCaps';
 import { IListingTerms, ListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IPaymentStatus } from '@Contexts/Booking/Application/Ports/IPaymentStatus';
@@ -77,10 +78,11 @@ export class DateChange {
       ListingCalendar.create({ listingId: booking.listingId, hostId: new Id(listing.hostId) });
     calendar.release(new Id(booking.id), { kept: true });
 
-    const priced = await this.ports.stayPrices.linesOf(
-      listing.id,
-      listing.nightlyPrice,
+    const priced = await stayPricesOf(
+      this.ports.stayPrices,
+      listing,
       {
+        nights: stay.data.nightList,
         checkIn: stay.data.checkIn,
         checkOut: stay.data.checkOut,
         guests: stay.data.guests,

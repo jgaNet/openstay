@@ -10,9 +10,11 @@ import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
  */
 export async function passCardFee(
   quote: Quote,
-  listing: { country: string; currency: string },
+  listing: { country: string; currency: string; free?: boolean },
   prices: IStayPrices,
 ): Promise<IResult<undefined>> {
+  // A free stay is paid by nobody: no card is charged, and no fee passed on (the free-hosting storm).
+  if (listing.free) return Result.ok();
   const fee = await prices.cardFeeOf(listing.country, listing.currency, quote.totalWithoutCardFee);
   if (fee.isFailure()) return Result.fail(fee.error);
   if (fee.data === null) return Result.ok();

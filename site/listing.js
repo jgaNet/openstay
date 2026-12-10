@@ -60,8 +60,9 @@
       ...['bedrooms', 'beds', 'bathrooms']
         .filter(k => typeof l[k] === 'number')
         .map(k => `${l[k]} ${T.rooms[k][l[k] > 1 ? 1 : 0]}`),
-      `${money(l.nightlyPrice, l.currency)} ${T.perNight}`,
-      l.cleaningFee ? `${T.cleaning} ${money(l.cleaningFee, l.currency)}` : T.noCleaning,
+      // A listing hosted for free asks no price: it says so, and how long a stay it takes (the free-hosting storm).
+      l.free ? T.free.replace('{n}', l.freeMaxNights) : `${money(l.nightlyPrice, l.currency)} ${T.perNight}`,
+      l.free ? '' : l.cleaningFee ? `${T.cleaning} ${money(l.cleaningFee, l.currency)}` : T.noCleaning,
       l.minNights || l.maxNights
         ? T.stayLimits.replace('{min}', l.minNights || 1).replace('{max}', l.maxNights || '∞')
         : '',
@@ -320,14 +321,18 @@
     quoteBox.innerHTML = `<h3>${T.quoteTitle}</h3>${ledger(quote, quote.currency)}
       <p class="muted small">${T.quoteValid.replace('{when}', when(quote.validUntil))} ${T.policy[quote.cancellationPolicy] || ''}${rules ? ' · ' + T.rules.times.replace('{in}', rules.checkInFrom).replace('{out}', rules.checkOutBefore) : ''}</p>
       <p class="muted small" id="countdown"></p>
+      ${listing && listing.free ? `<div class="field"><label for="introduction">${T.introduction}</label><textarea id="introduction" maxlength="2000" rows="4" required></textarea><p class="muted small">${T.introductionNote}</p></div>` : ''}
       <div class="actions"><button class="pill-btn primary" id="book">${listing && listing.bookingMode === 'request' ? T.request : T.book}</button></div>
-      <p class="muted small">${listing && listing.bookingMode === 'request' ? T.requestNote : T.bookNote}</p>`;
+      <p class="muted small">${listing && listing.free ? T.freeRequestNote : listing && listing.bookingMode === 'request' ? T.requestNote : T.bookNote}</p>`;
     quoteBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
     tick();
     document.getElementById('book').addEventListener('click', e =>
       busy(e.currentTarget, async () => {
         hide();
-        const booked = await command('/bookings', { body: { quoteId: quote.id }, auth });
+        const body = { quoteId: quote.id };
+        const intro = document.getElementById('introduction');
+        if (intro) body.introduction = intro.value;
+        const booked = await command('/bookings', { body, auth });
         if (!booked) return;
         show('ok', T.booked);
         location.href = '../bookings/' + S.keep + '#' + booked.result.id;

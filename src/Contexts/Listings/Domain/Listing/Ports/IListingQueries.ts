@@ -21,6 +21,8 @@ export interface ListingFilters {
   /** The settings a listing must have every one of (ADR 122); none filters nothing. */
   settings: string[];
   petsAllowed: boolean;
+  /** Only the listings offered for nothing (the free-hosting storm); `false` filters nothing. */
+  free?: boolean;
 }
 
 /**

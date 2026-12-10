@@ -44,6 +44,7 @@ export interface PreviewTexts {
   locale: string;
   counts: Record<'guests' | 'bedrooms' | 'beds' | 'bathrooms', [one: string, many: string]>;
   price: string;
+  free: string;
   taxCityAmount: string;
   taxCityPercent: string;
   taxHost: string;
@@ -130,6 +131,7 @@ const FR: ChecklistTexts = {
       bathrooms: ['salle de bain', 'salles de bain'],
     },
     price: 'Prix : {nightly} par nuit, ménage {cleaning}',
+    free: 'Gratuit : hébergement sans contrepartie, {max} nuits au plus, sur demande avec un message de présentation',
     taxCityAmount: 'Taxe de séjour : {amount} par voyageur et par nuit, fixée par la commune',
     taxCityPercent: 'Taxe de séjour : {percent} % du prix de la nuit par voyageur, {cap} au plus, fixée par la commune',
     taxHost: 'Taxe de séjour : {amount} par voyageur et par nuit',
@@ -216,6 +218,7 @@ const EN: ChecklistTexts = {
       bathrooms: ['bathroom', 'bathrooms'],
     },
     price: 'Price: {nightly} per night, cleaning {cleaning}',
+    free: 'Free: hosting for nothing in return, {max} nights at most, on request with an introduction',
     taxCityAmount: 'Tourist tax: {amount} per guest and night, set by the town',
     taxCityPercent: "Tourist tax: {percent}% of the night's price per guest, {cap} at most, set by the town",
     taxHost: 'Tourist tax: {amount} per guest and night',

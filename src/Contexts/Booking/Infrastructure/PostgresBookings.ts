@@ -97,6 +97,15 @@ const CURRENCY_COLUMN = `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS currency 
 const NIGHTLY_PRICES_COLUMN = `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS nightly_prices_json TEXT NOT NULL DEFAULT '[]';`;
 
 /**
+ * Free stays came after (the free-hosting storm): the introduction the traveller sent, none before, and whether the stay owes
+ * nothing, written from its lines, so that the sweeps read a free stay as settled without reading every booking's lines.
+ */
+const FREE_STAY_COLUMNS = `
+  ALTER TABLE bookings ADD COLUMN IF NOT EXISTS introduction TEXT;
+  ALTER TABLE bookings ADD COLUMN IF NOT EXISTS owes_nothing BOOLEAN NOT NULL DEFAULT FALSE;
+`;
+
+/**
  * Every change of a booking's state, with the account that made it (null for nobody) and when, in the order it happened
  * (`seq`). Written with the booking, in the same transaction. A read model of the booking's own facts (ADR 10).
  */
@@ -252,6 +261,8 @@ export type BookingRow = {
   terms_version: string | null;
   city: string | null;
   currency: string;
+  introduction: string | null;
+  owes_nothing: boolean;
   version: number;
   seq: number;
 };
@@ -276,6 +287,7 @@ export class PostgresBookings implements IBookingRepository {
         CITY_COLUMN,
         CURRENCY_COLUMN,
         NIGHTLY_PRICES_COLUMN,
+        FREE_STAY_COLUMNS,
         WAITING_INDEX,
         DUE_INDEX,
         HOST_INDEX,
@@ -316,7 +328,7 @@ export class PostgresBookings implements IBookingRepository {
   async findUnpaidPastDue(at: Date, limit: number): Promise<Booking[]> {
     const rows = await this.database.all<BookingRow>(
       `SELECT * FROM bookings
-        WHERE status = 'confirmed' AND paid_at IS NULL AND lapse_held_by IS NULL AND due_by IS NOT NULL AND due_by <= ?
+        WHERE status = 'confirmed' AND paid_at IS NULL AND NOT owes_nothing AND lapse_held_by IS NULL AND due_by IS NOT NULL AND due_by <= ?
         ORDER BY due_by COLLATE "C" ASC, seq ASC
         LIMIT ?`,
       at.toISOString(),
@@ -328,7 +340,7 @@ export class PostgresBookings implements IBookingRepository {
   async findArrivalInstructionsToDue(from: string, to: string, limit: number): Promise<Booking[]> {
     const rows = await this.database.all<BookingRow>(
       `SELECT * FROM bookings
-        WHERE status = 'confirmed' AND paid_at IS NOT NULL AND arrival_instructions_due_at IS NULL
+        WHERE status = 'confirmed' AND (paid_at IS NOT NULL OR owes_nothing) AND arrival_instructions_due_at IS NULL
           AND check_in >= ? AND check_in <= ?
         ORDER BY check_in COLLATE "C" ASC, seq ASC
         LIMIT ?`,
@@ -371,7 +383,7 @@ export class PostgresBookings implements IBookingRepository {
     if (booking.version === 0) {
       try {
         await this.database.run(
-          'INSERT INTO bookings (id, listing_id, traveller_id, host_id, city, currency, check_in, check_out, guests, children, cancellation_policy, house_rules_json, lines_json, nightly_prices_json, idempotency_key, made_at, status, expires_at, due_by, terms_version, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+          'INSERT INTO bookings (id, listing_id, traveller_id, host_id, city, currency, check_in, check_out, guests, children, cancellation_policy, house_rules_json, lines_json, nightly_prices_json, idempotency_key, made_at, status, expires_at, due_by, terms_version, introduction, owes_nothing, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           s.id,
           s.listingId,
           s.travellerId,
@@ -392,6 +404,8 @@ export class PostgresBookings implements IBookingRepository {
           s.expiresAt,
           s.dueBy,
           s.termsVersion,
+          s.introduction ?? null,
+          booking.owesNothing,
         );
       } catch (error) {
         // A unique violation: the traveller's key, or the id, already stored (PostgreSQL error 23505).
@@ -408,7 +422,7 @@ export class PostgresBookings implements IBookingRepository {
     const changes = await this.database.run(
       `UPDATE bookings
           SET status = ?, expires_at = ?, cancelled_by = ?, cancelled_at = ?, refundable = ?, paid_at = ?, lapse_held_by = ?,
-              paid_by = ?, arrival_instructions_due_at = ?, arrival_how = ?, arrival_at = ?, due_by = ?, check_in = ?, check_out = ?, lines_json = ?, nightly_prices_json = ?, version = ?
+              paid_by = ?, arrival_instructions_due_at = ?, arrival_how = ?, arrival_at = ?, due_by = ?, check_in = ?, check_out = ?, lines_json = ?, nightly_prices_json = ?, owes_nothing = ?, version = ?
         WHERE id = ? AND version = ?`,
       s.status,
       s.expiresAt,
@@ -426,6 +440,7 @@ export class PostgresBookings implements IBookingRepository {
       s.checkOut,
       JSON.stringify(s.lines),
       JSON.stringify(s.nightlyPrices),
+      booking.owesNothing,
       booking.version + 1,
       s.id,
       booking.version,
@@ -512,6 +527,7 @@ function toSnapshot(row: BookingRow, conditions: ConditionsVersionSnapshot[]): B
         ? null
         : { by: row.cancelled_by, at: row.cancelled_at, refundable: row.refundable },
     conditions,
+    introduction: row.introduction ?? null,
     version: row.version,
   };
 }

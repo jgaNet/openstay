@@ -794,3 +794,39 @@ export class InvalidPhotoContent extends Exception {
     });
   }
 }
+
+/** The longest free stay a host sets is a whole number of nights from 1 to 14 (the free-hosting storm). */
+export class InvalidFreeStayLength extends Exception {
+  constructor(maxNights: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidFreeStayLength',
+      message: 'The longest free stay is a whole number of nights from 1 to 14',
+      context: { maxNights },
+    });
+  }
+}
+
+/** A paid listing has a nightly price: it is published, or made paid again, only once it has one (the free-hosting storm). */
+export class NightlyPriceMissing extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'NightlyPriceMissing',
+      message: 'A paid listing needs a nightly price',
+      context: {},
+    });
+  }
+}
+
+/** A free listing is always booked on request: its host accepts or declines each stay (the free-hosting storm). */
+export class FreeListingIsOnRequest extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'FreeListingIsOnRequest',
+      message: 'A free listing is always booked on request',
+      context: {},
+    });
+  }
+}

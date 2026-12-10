@@ -8,6 +8,8 @@ export interface ListingFacts {
   hostId: string;
   /** The listing's own nightly price, in cents: what each night costs unless a season prices it. */
   nightlyPrice: number;
+  /** Whether the host hosts for free (the free-hosting storm): no price is set on it, and every price setting is refused. */
+  free: boolean;
   /** The currency every price of the listing is in, ISO 4217 (ADR 86). */
   currency: string;
   /** Whether the listing is archived: its prices change no more. */

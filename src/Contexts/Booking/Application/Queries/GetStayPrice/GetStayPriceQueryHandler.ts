@@ -2,6 +2,7 @@ import { QueryHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { Clock } from '@SharedKernel/Application/Clock';
 
+import { cardFeeOfStay, stayPricesOf } from '@Contexts/Booking/Application/StayPricesOf';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
@@ -51,10 +52,11 @@ export class GetStayPriceQueryHandler extends QueryHandler<IListingTerms, GetSta
     const calendar = await this.calendars.findByListing(listing.id);
     const nightsFree = calendar ? calendar.givesEveryNight(stay.data.nightList, at) : true;
 
-    const priced = await this.stayPrices.linesOf(
-      listing.id,
-      listing.nightlyPrice,
+    const priced = await stayPricesOf(
+      this.stayPrices,
+      listing,
       {
+        nights: stay.data.nightList,
         checkIn: stay.data.checkIn,
         checkOut: stay.data.checkOut,
         guests: stay.data.guests,
@@ -71,7 +73,7 @@ export class GetStayPriceQueryHandler extends QueryHandler<IListingTerms, GetSta
     const total = totalOf(
       stayLines({ listing, stay: stay.data, prices: priced.data.lines, touristTax: priced.data.touristTax }),
     );
-    const cardFee = await this.stayPrices.cardFeeOf(listing.country, listing.currency, total);
+    const cardFee = await cardFeeOfStay(this.stayPrices, listing, total);
     if (cardFee.isFailure()) return Result.fail(cardFee.error);
 
     return priceStay({

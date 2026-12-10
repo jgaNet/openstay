@@ -32,6 +32,9 @@ const HELD_UNTIL_COLUMN = `ALTER TABLE booked_nights ADD COLUMN IF NOT EXISTS he
 /** The traveller's holds came after: a night taken before them is no traveller's hold, which is NULL. */
 const HELD_FOR_COLUMN = `ALTER TABLE booked_nights ADD COLUMN IF NOT EXISTS held_for TEXT;`;
 
+/** Free stays came after (the free-hosting storm): a night taken before them was let, and counts towards the city's cap. */
+const UNCAPPED_COLUMN = `ALTER TABLE booked_nights ADD COLUMN IF NOT EXISTS uncapped BOOLEAN NOT NULL DEFAULT FALSE;`;
+
 /**
  * The secret address of a calendar came last (feature 95): a calendar made before it has none, which is NULL. Unique, so that
  * one address reads one calendar; NULLs do not clash.
@@ -111,6 +114,7 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         CALENDARS_SCHEMA,
         HELD_UNTIL_COLUMN,
         HELD_FOR_COLUMN,
+        UNCAPPED_COLUMN,
         CALENDAR_LINK_COLUMN,
         OUTSIDE_CALENDARS_SCHEMA,
         CONFLICTS_SCHEMA,
@@ -131,8 +135,9 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
       booking_id: string;
       held_until: string | null;
       held_for: string | null;
+      uncapped: boolean;
     }>(
-      'SELECT night, booking_id, held_until, held_for FROM booked_nights WHERE listing_id = ? ORDER BY night COLLATE "C"',
+      'SELECT night, booking_id, held_until, held_for, uncapped FROM booked_nights WHERE listing_id = ? ORDER BY night COLLATE "C"',
       listingId,
     );
     const outside = await this.database.all<{
@@ -176,6 +181,7 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         bookingId: each.booking_id,
         heldUntil: each.held_until,
         heldFor: each.held_for,
+        ...(each.uncapped ? { uncapped: true } : {}),
       })),
       calendarLink: row.calendar_link,
       outsideCalendars: outside.map(each => ({
@@ -250,12 +256,13 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
     await this.database.run('DELETE FROM booked_nights WHERE listing_id = ?', s.listingId);
     for (const each of s.bookedNights) {
       await this.database.run(
-        'INSERT INTO booked_nights (listing_id, night, booking_id, held_until, held_for) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO booked_nights (listing_id, night, booking_id, held_until, held_for, uncapped) VALUES (?, ?, ?, ?, ?, ?)',
         s.listingId,
         each.night,
         each.bookingId,
         each.heldUntil,
         each.heldFor ?? null,
+        each.uncapped ?? false,
       );
     }
 
