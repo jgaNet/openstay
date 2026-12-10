@@ -54,7 +54,14 @@ export class ChangeBookingDatesCommandHandler extends CommandHandler<ChangeBooki
       if (prepared.isFailure()) return super.handle(operation);
       digest = digestOfDateChange(prepared.data.binding);
     }
-    const used = await this.approvals.use(payload.approvalId, accountId, 'ChangeBookingDates', digest, this.clock());
+    const used = await this.approvals.use(
+      payload.approvalId,
+      accountId,
+      'ChangeBookingDates',
+      { id: payload.bookingId, arguments: { checkIn: payload.checkIn, checkOut: payload.checkOut } },
+      digest,
+      this.clock(),
+    );
     if (used.isFailure()) return operation.failed(used.error);
 
     const changed = await super.handle(operation);

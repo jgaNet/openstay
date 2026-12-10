@@ -34,6 +34,7 @@ export class MergeSettingProposalCommandHandler extends CommandHandler<MergeSett
       operation,
       this.approvals,
       'MergeSettingProposal',
+      { id: operation.event.payload.proposalId, arguments: { into: operation.event.payload.into } },
       async () => {
         const proposal = await this.proposals.findById(operation.event.payload.proposalId);
         return proposal

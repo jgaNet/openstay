@@ -20,7 +20,7 @@ import { GRANT_CLAIM, SESSION_EPOCH_CLAIM } from '@Contexts/Accounts/Infrastruct
 import { codePage, consentPage, languageOf, messagePage, signInPage } from '@Bootstrap/OAuth/interactionPages';
 import { PendingSignIns } from '@Bootstrap/OAuth/pendingSignIns';
 import { PostgresOAuthStore } from '@Bootstrap/OAuth/PostgresOAuthStore';
-import { SignInAttempts } from '@Bootstrap/OAuth/signInAttempts';
+import { SignInAttempts } from '@Contexts/Accounts/Presentation/SignInAttempts';
 
 /** Where the authorization server answers, under the issuer's origin (ADR 137). */
 export const OAUTH_ROUTES = {

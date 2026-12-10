@@ -52,7 +52,14 @@ export class DeclarePaidDirectlyCommandHandler extends CommandHandler<DeclarePai
           transferStatus: payment.transfer?.status ?? null,
         })
       : '';
-    const used = await this.approvals.use(payload.approvalId, accountId, 'DeclarePaidDirectly', digest, this.clock());
+    const used = await this.approvals.use(
+      payload.approvalId,
+      accountId,
+      'DeclarePaidDirectly',
+      { id: payload.bookingId, arguments: {} },
+      digest,
+      this.clock(),
+    );
     if (used.isFailure()) return operation.failed(used.error);
 
     const decided = await super.handle(operation);

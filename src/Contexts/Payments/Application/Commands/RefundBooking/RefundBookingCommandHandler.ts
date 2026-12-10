@@ -48,7 +48,14 @@ export class RefundBookingCommandHandler extends CommandHandler<RefundBookingCom
           refundable: payment.refundable,
         })
       : '';
-    const used = await this.approvals.use(payload.approvalId, accountId, 'RefundBooking', digest, this.clock());
+    const used = await this.approvals.use(
+      payload.approvalId,
+      accountId,
+      'RefundBooking',
+      { id: payload.bookingId, arguments: { amount: payload.amount, reason: payload.reason } },
+      digest,
+      this.clock(),
+    );
     if (used.isFailure()) return operation.failed(used.error);
 
     const refunded = await super.handle(operation);

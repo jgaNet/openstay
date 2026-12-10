@@ -1090,12 +1090,13 @@ describe('the MCP channel', () => {
           operation: 'ChangeBookingDates',
           intentionId: bookingId,
           digest: intention.digest,
+          // The dates the person reads on the page, and the only ones the approval runs with.
+          arguments: { checkIn: '2027-11-02', checkOut: '2027-11-04' },
           expiresAt: new Date(Date.now() + 1800_000).toISOString(),
         },
       }),
     ) as { id: string };
     // Other dates than the ones the person will approve: a mismatch, by name.
-    await command('POST', `/accounts/me/approvals/${approval.id}/grant`, undefined, traveller.token);
     expect(
       refusal(
         await client.callTool({
@@ -1104,6 +1105,7 @@ describe('the MCP channel', () => {
         }),
       ),
     ).toMatchObject({ error: 'ApprovalMismatch' });
+    await command('POST', `/accounts/me/approvals/${approval.id}/grant`, undefined, traveller.token);
     const changed = await client.callTool({
       name: 'change_booking_dates',
       arguments: { bookingId, checkIn: '2027-11-02', checkOut: '2027-11-04', approvalId: approval.id },

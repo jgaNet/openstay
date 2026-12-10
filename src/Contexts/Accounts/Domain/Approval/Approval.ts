@@ -284,14 +284,35 @@ export class Approval extends AggregateRoot {
   /**
    * The operation runs on the approval: refused to another account (NotYourApproval), once the person refused it
    * (ApprovalRefused), twice (ApprovalAlreadyUsed: an operation that ran, or one running now, whatever the thing is now), for
-   * another operation or an intention whose digest is not the one approved (ApprovalMismatch), before the person granted (ApprovalNotGranted), and after the
-   * expiry (ApprovalExpired). Records `ApprovalUsed`.
+   * another operation, another intention, arguments other than the ones the person read, or an intention whose digest is not the
+   * one approved (ApprovalMismatch), before the person granted (ApprovalNotGranted), and after the expiry (ApprovalExpired).
+   * The digest is handed by whoever asked, and only the operation's context can compute it; the arguments are what the person read
+   * on the page. Each argument the operation runs with is the one approved, so that an approval read for one amount never runs for
+   * another, whichever digest it was asked with. Records `ApprovalUsed`.
    */
-  use({ by, operation, digest, at }: { by: Id; operation: string; digest: string; at: Date }): IResult<undefined> {
+  use({
+    by,
+    operation,
+    intentionId,
+    arguments: args,
+    digest,
+    at,
+  }: {
+    by: Id;
+    operation: string;
+    intentionId: string;
+    /** The arguments the operation runs with, beside its intention, by the names the approval carries them under. */
+    arguments: Record<string, unknown>;
+    digest: string;
+    at: Date;
+  }): IResult<undefined> {
     if (!this.#accountId.equals(by)) return Result.fail(new NotYourApproval());
     if (this.#refusedAt) return Result.fail(new ApprovalRefused());
     if (this.#usedAt || this.#executedAt) return Result.fail(new ApprovalAlreadyUsed());
-    if (operation !== this.#operation || digest !== this.#digest) return Result.fail(new ApprovalMismatch());
+    if (operation !== this.#operation || intentionId !== this.#intentionId || digest !== this.#digest) {
+      return Result.fail(new ApprovalMismatch());
+    }
+    if (!sameArguments(args, this.#arguments)) return Result.fail(new ApprovalMismatch());
     if (!this.#grantedAt) return Result.fail(new ApprovalNotGranted());
     if (this.expired(at)) return Result.fail(new ApprovalExpired(this.#expiresAt.toISOString()));
 
@@ -446,4 +467,26 @@ export class Approval extends AggregateRoot {
       version: this.version,
     };
   }
+}
+
+/**
+ * Whether each argument an operation runs with is the one the approval carries under that name: compared as JSON values, whatever
+ * the order of an object's keys. An argument the operation runs with and the approval does not carry differs; one the approval
+ * carries and the operation does not run with is no part of what runs.
+ */
+function sameArguments(running: Record<string, unknown>, approved: Record<string, unknown>): boolean {
+  return Object.entries(running).every(
+    ([name, value]) =>
+      value === undefined || (Object.hasOwn(approved, name) && canonical(value) === canonical(approved[name])),
+  );
+}
+
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, inner: unknown) =>
+    inner && typeof inner === 'object' && !Array.isArray(inner)
+      ? Object.fromEntries(
+          Object.entries(inner as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+        )
+      : inner,
+  );
 }

@@ -47,14 +47,17 @@ export class MessageAccountsCommandHandler extends CommandHandler<MessageAccount
     operation: IOperation<MessageAccountsCommandEvent>,
   ): Promise<IOperation<MessageAccountsCommandEvent>> {
     const { audience, text } = operation.event.payload;
+    const accountIds = Array.isArray(audience?.accountIds) ? audience.accountIds.map(String) : [];
     return runOnApproval(
       operation,
       this.approvals,
       'MessageAccounts',
+      // The accounts are named only for an audience that lists them; the approval carries none for any other.
+      { id: String(audience?.kind ?? ''), arguments: { text, ...(accountIds.length ? { accountIds } : {}) } },
       async () =>
         digestOfBroadcast({
           kind: String(audience?.kind ?? ''),
-          accountIds: Array.isArray(audience?.accountIds) ? audience.accountIds.map(String) : [],
+          accountIds,
           text: String(text ?? ''),
         }),
       this.clock(),

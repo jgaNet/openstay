@@ -67,7 +67,14 @@ export class AcceptBookingRequestCommandHandler extends CommandHandler<AcceptBoo
         }),
       });
     }
-    const used = await this.approvals.use(payload.approvalId, accountId, 'AcceptBookingRequest', digest, this.clock());
+    const used = await this.approvals.use(
+      payload.approvalId,
+      accountId,
+      'AcceptBookingRequest',
+      { id: payload.bookingId, arguments: {} },
+      digest,
+      this.clock(),
+    );
     if (used.isFailure()) return operation.failed(used.error);
 
     const accepted = await super.handle(operation);

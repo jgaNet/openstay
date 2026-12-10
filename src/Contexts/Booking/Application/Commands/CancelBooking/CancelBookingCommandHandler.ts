@@ -46,6 +46,7 @@ export class CancelBookingCommandHandler extends CommandHandler<CancelBookingCom
       approval.id,
       approval.accountId,
       'CancelBooking',
+      { id: operation.event.payload.bookingId, arguments: {} },
       approval.digest,
       this.clock(),
     );

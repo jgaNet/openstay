@@ -56,6 +56,7 @@ export class ApplyBankDetailsProposalCommandHandler extends CommandHandler<Apply
       payload.approvalId,
       accountId,
       'ApplyBankDetailsProposal',
+      { id: payload.proposalId, arguments: {} },
       digest,
       this.clock(),
     );

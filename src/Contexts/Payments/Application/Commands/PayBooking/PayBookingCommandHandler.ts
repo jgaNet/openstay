@@ -58,7 +58,14 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
           transferStatus: payment.transfer?.status ?? null,
         })
       : '';
-    const used = await this.approvals.use(payload.approvalId, accountId, 'PayBooking', digest, this.clock());
+    const used = await this.approvals.use(
+      payload.approvalId,
+      accountId,
+      'PayBooking',
+      { id: payload.bookingId, arguments: {} },
+      digest,
+      this.clock(),
+    );
     if (used.isFailure()) return operation.failed(used.error);
 
     const started = await super.handle(operation);
@@ -78,6 +85,8 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
     // A booking that lapsed is no longer paid: a payment that succeeds for it is refunded (ADR 34).
     if (payment.lapsed) return Result.fail(new PaymentBookingLapsed());
     if (payment.status === 'paid') return Result.fail(new PaymentAlreadyPaid());
+    // A booking cancelled before it was paid owes nothing (ADR 35): the provider is not asked for it.
+    if (payment.cancelled && payment.status === 'due') return Result.fail(new PaymentNotDue());
     // A booking the host declared paid directly is not paid through OpenStay: the provider is not asked for it (ADR 40).
     if (payment.status === 'declared') return Result.fail(new PaymentDeclaredDirectly());
     if (payment.status === 'pending' || payment.status === 'requires_action') return Result.ok(offerOf(payment));

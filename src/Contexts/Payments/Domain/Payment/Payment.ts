@@ -326,7 +326,8 @@ export class Payment extends AggregateRoot {
     payUrl: unknown;
   }): IResult<undefined> {
     if (this.#status === 'paid') return Result.fail(new PaymentAlreadyPaid());
-    if (this.#status !== 'due') return Result.fail(new PaymentNotDue());
+    // A booking cancelled before it was paid owes nothing (ADR 35): it is no longer paid.
+    if (this.#status !== 'due' || this.#cancelled) return Result.fail(new PaymentNotDue());
     if (this.transferAwaitsHost) return Result.fail(new PaymentTransferAwaitingHost());
     if (typeof answer.id !== 'string' || answer.id.trim() === '') {
       return Result.fail(new InvalidProviderPayment('no payment id'));
@@ -711,15 +712,15 @@ export class Payment extends AggregateRoot {
   }
 
   /**
-   * The host says the booking was paid directly, outside OpenStay (ADR 40). Only a due payment is declared: one under way, paid or
-   * lapsed is refused, and one already declared is nothing new. A declared payment is never verified, and the provider never moves it.
+   * The host says the booking was paid directly, outside OpenStay (ADR 40). Only a due payment is declared: one under way, paid,
+   * lapsed or cancelled is refused, and one already declared is nothing new. A declared payment is never verified, and the provider never moves it.
    * Records `PaymentDeclared`.
    */
   declarePaid(): IResult<undefined> {
     if (this.#status === 'declared') return Result.ok();
     if (this.#status === 'paid') return Result.fail(new PaymentAlreadyPaid());
     if (this.#lapsed) return Result.fail(new PaymentBookingLapsed());
-    if (this.#status !== 'due') return Result.fail(new PaymentNotDue());
+    if (this.#status !== 'due' || this.#cancelled) return Result.fail(new PaymentNotDue());
 
     this.#status = 'declared';
     this.record(
@@ -782,6 +783,7 @@ export class Payment extends AggregateRoot {
     if (this.#status === 'paid') return Result.fail(new PaymentAlreadyPaid());
     if (this.#lapsed) return Result.fail(new PaymentBookingLapsed());
     if (this.#status !== 'due' && this.#status !== 'declared') return Result.fail(new PaymentNotDue());
+    if (this.#status === 'due' && this.#cancelled) return Result.fail(new PaymentNotDue());
 
     if (this.#status === 'due') {
       this.#status = 'declared';

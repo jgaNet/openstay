@@ -1,7 +1,8 @@
 /**
- * The sign-in of the authorization server, held against guessing (ADR 137): past `limit` failures in `windowMs` for one email,
+ * A sign-in held against guessing, by whichever door the person comes in — the API's `POST /v1/accounts/login` and the
+ * authorization server's page (ADR 137) count in the same instance, so that one is no way around the other. Past `limit` failures in `windowMs` for one email,
  * the sign-in of that email is refused for the rest of the window with the same answer as a wrong password, before the
- * password is checked. A success forgets the failures. Counted by email and not by address: behind the platform's proxy every
+ * password is checked. A wrong password counts, and so does a second proof that does not prove the sign-in. A success forgets the failures. Counted by email and not by address: behind the platform's proxy every
  * person reaches the server from the same few addresses, and counting those would refuse everyone after a stranger's
  * mistakes. Kept in this process's memory: each instance counts its own, which slows guessing down without being a promise
  * across instances.

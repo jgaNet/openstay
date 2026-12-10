@@ -106,6 +106,14 @@ describe('Accounts as a resource server: POST /v1/accounts/links, GET /v1/accoun
     expect(listed[0]).toMatchObject({ issuer: ISSUER, subject: 'auth0|ana' });
     expect(typeof listed[0].linkedAt).toBe('string');
 
+    // The router decodes the path before it matches a route: the prefix spelled with escapes is the API all the same, and an
+    // agent's token is declined on it as on the plain one.
+    for (const path of ['/%761/accounts/me', '/v%31/accounts/me', '/%76%31/accounts/me']) {
+      const encoded = await fetch(`${app.address}${path}`, { headers: { authorization: `Bearer ${delegated}` } });
+      expect(encoded.status).toBe(403);
+      expect(await encoded.json()).toMatchObject({ error: 'DelegatedTokenNotAccepted' });
+    }
+
     // Seen again: the same link, nothing linked twice.
     expect((await request('GET', '/accounts/me', undefined, delegated)).status).toBe(403);
     expect(

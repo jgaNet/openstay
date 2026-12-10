@@ -38,6 +38,7 @@ export class RefuseListingVerificationCommandHandler extends CommandHandler<Refu
       operation,
       this.approvals,
       'RefuseListingVerification',
+      { id: operation.event.payload.listingId, arguments: { reason: operation.event.payload.reason } },
       async () => {
         const listing = await this.listings.findById(operation.event.payload.listingId);
         return listing

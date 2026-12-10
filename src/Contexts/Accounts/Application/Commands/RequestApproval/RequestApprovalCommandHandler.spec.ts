@@ -138,7 +138,14 @@ describe('RequestApprovalCommandHandler and GrantApprovalCommandHandler', () => 
     const second = (await request.execute(ask(), as(ana))).data as RequestedApproval;
     await grant.execute(GrantApprovalCommandEvent.set({ approvalId: second.id }), as(ana));
     const approval = approvals.all[1];
-    approval.use({ by: new Id(ana), operation: 'BookStay', digest: 'abc', at: at() });
+    approval.use({
+      by: new Id(ana),
+      operation: 'BookStay',
+      intentionId: 'quote-1',
+      arguments: {},
+      digest: 'abc',
+      at: at(),
+    });
     approval.settleFailed({ by: new Id(ana), error: { name: 'NightsAlreadyTaken', status: 422 }, at: at() });
     expect(approval.status(at())).toBe('failed');
     expect((await retry.execute(RetryApprovalCommandEvent.set({ approvalId: second.id }), as(ana))).isSuccess()).toBe(

@@ -7,6 +7,12 @@ import { IResult } from '@Architecture/Domain';
 export type ApprovalOutcome =
   { status: 'executed'; result: unknown } | { status: 'failed'; error: { name: string; status: number } };
 
+/** What an operation runs on: the intention's id, and the arguments beside it, by name (ADR 119). */
+export interface ApprovalIntention {
+  id: string;
+  arguments: Record<string, unknown>;
+}
+
 /**
  * Uses an approval, gives it back and settles it, for the context whose operation runs on it, which asks through its own port
  * (ADR 100, ADR 119). Each call runs in a transaction of Accounts' own, begun before or after the operation's: that one holds the
@@ -15,7 +21,18 @@ export type ApprovalOutcome =
  * names it in its own words.
  */
 export interface IApprovalUses {
-  use(approvalId: string, accountId: string, operation: string, digest: string, at: Date): Promise<IResult<undefined>>;
+  /**
+   * Uses an approval for `operation` on `intention` — its id and the arguments the operation runs with beside it, by the names the
+   * approval carries them under — and the digest of the thing as it is now.
+   */
+  use(
+    approvalId: string,
+    accountId: string,
+    operation: string,
+    intention: ApprovalIntention,
+    digest: string,
+    at: Date,
+  ): Promise<IResult<undefined>>;
   /** Gives an approval back when the operation it was used for failed with no rule's refusal: it may be used once more. */
   giveBack(approvalId: string, accountId: string): Promise<IResult<undefined>>;
   /**

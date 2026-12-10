@@ -3,7 +3,11 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { PostgresUnitOfWork } from '@Architecture/Infrastructure/Postgres/PostgresUnitOfWork';
 
 import { Approval } from '@Contexts/Accounts/Domain/Approval/Approval';
-import { ApprovalOutcome, IApprovalUses } from '@Contexts/Accounts/Domain/Approval/Ports/IApprovalUses';
+import {
+  ApprovalIntention,
+  ApprovalOutcome,
+  IApprovalUses,
+} from '@Contexts/Accounts/Domain/Approval/Ports/IApprovalUses';
 
 import { PostgresApprovals } from './PostgresApprovals';
 
@@ -23,9 +27,23 @@ export class PostgresApprovalUses implements IApprovalUses {
     this.approvals = new PostgresApprovals(database);
   }
 
-  use(approvalId: string, accountId: string, operation: string, digest: string, at: Date): Promise<IResult<undefined>> {
+  use(
+    approvalId: string,
+    accountId: string,
+    operation: string,
+    intention: ApprovalIntention,
+    digest: string,
+    at: Date,
+  ): Promise<IResult<undefined>> {
     return this.#inOwnTransaction(approvalId, approval =>
-      approval.use({ by: new Id(accountId), operation, digest, at }),
+      approval.use({
+        by: new Id(accountId),
+        operation,
+        intentionId: intention.id,
+        arguments: intention.arguments,
+        digest,
+        at,
+      }),
     );
   }
 

@@ -166,6 +166,50 @@ describe('POST /v1/accounts/login with two-factor sign-in on', () => {
   });
 });
 
+describe('POST /v1/accounts/login held against guessing (ADR 137)', () => {
+  it('refuses an email past five failed passwords as a wrong password, even with the right one, and forgets them on a success', async () => {
+    const email = 'guessed-password@example.com';
+    await signedIn(email);
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const wrong = await post('/accounts/login', { email, password: `guess-${attempt}` });
+      expect(wrong.status).toBe(401);
+    }
+    const right = await post('/accounts/login', { email, password: 'a-long-password' });
+    expect(right.status).toBe(401);
+    expect(((await right.json()) as { error: string }).error).toBe('SignInRefused');
+
+    // Another email is not held for this one's failures.
+    const other = 'not-guessed@example.com';
+    await signedIn(other);
+    expect((await post('/accounts/login', { email: other, password: 'a-long-password' })).status).toBe(200);
+  });
+
+  it('counts second proofs that do not prove the sign-in, not the right password asked for its second proof', async () => {
+    const email = 'guessed-code@example.com';
+    const token = await signedIn(email);
+    const { secret } = await turnedOn(token);
+
+    // Asked for the second proof alone: nothing counted, however many times.
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const alone = await post('/accounts/login', { email, password: 'a-long-password' });
+      expect(await alone.json()).toEqual({ twoFactorRequired: true });
+    }
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const wrong = await post('/accounts/login', {
+        email,
+        password: 'a-long-password',
+        recoveryCode: `WRONG${attempt}`,
+      });
+      expect(await wrong.json()).toEqual({ twoFactorRequired: true });
+    }
+    // Past the limit, even the right code is answered as a wrong password, before it is checked: no code is spent.
+    const held = await post('/accounts/login', { email, password: 'a-long-password', code: codeOf(secret, 1) });
+    expect(held.status).toBe(401);
+    expect(((await held.json()) as { error: string }).error).toBe('SignInRefused');
+  });
+});
+
 describe('POST /v1/accounts/me/2fa/disable', () => {
   it('turns it off with an unused recovery code, and the token from before still works', async () => {
     const email = 'turned-off@example.com';

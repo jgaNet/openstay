@@ -35,6 +35,7 @@ export class DismissReportCommandHandler extends CommandHandler<DismissReportCom
       operation,
       this.approvals,
       'DismissReport',
+      { id: operation.event.payload.reportId, arguments: { note: operation.event.payload.note } },
       async () => {
         const { reportId } = operation.event.payload;
         const moderationCase = (await this.cases.findByReport(reportId))?.toSnapshot();

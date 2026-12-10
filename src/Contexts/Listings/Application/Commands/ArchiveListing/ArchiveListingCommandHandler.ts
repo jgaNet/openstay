@@ -35,7 +35,14 @@ export class ArchiveListingCommandHandler extends CommandHandler<ArchiveListingC
 
     const listing = await this.listings.findById(payload.listingId);
     const digest = listing ? digestOfListing(listing.toSnapshot()) : '';
-    const used = await this.approvals.use(payload.approvalId, accountId, 'ArchiveListing', digest, this.clock());
+    const used = await this.approvals.use(
+      payload.approvalId,
+      accountId,
+      'ArchiveListing',
+      { id: payload.listingId, arguments: {} },
+      digest,
+      this.clock(),
+    );
     if (used.isFailure()) return operation.failed(used.error);
 
     const archived = await super.handle(operation);
