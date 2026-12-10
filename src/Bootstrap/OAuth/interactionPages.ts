@@ -39,6 +39,9 @@ const TEXTS = {
     wrongCode: 'Ce code est incorrect ou déjà utilisé.',
     consentTitle: 'Autoriser cet assistant ?',
     consentLead: (client: string) => `<strong>${client}</strong> pourra, pour votre compte :`,
+    consentOrigin: (host: string) => `Il renverra vers <strong>${host}</strong>.`,
+    consentUnverified:
+      'OpenStay n’a pas vérifié cet assistant : son nom est celui qu’il se donne. Ne l’autorisez que si vous reconnaissez cette adresse.',
     consentNote:
       'Les opérations qui vous engagent (réserver, payer, publier, annuler) vous demandent toujours votre accord sur OpenStay. Vous pouvez retirer cet accès à tout moment depuis votre compte.',
     allow: 'Autoriser',
@@ -68,6 +71,9 @@ const TEXTS = {
     wrongCode: 'This code is wrong or already used.',
     consentTitle: 'Allow this assistant?',
     consentLead: (client: string) => `<strong>${client}</strong> will be able, for your account, to:`,
+    consentOrigin: (host: string) => `It will send you back to <strong>${host}</strong>.`,
+    consentUnverified:
+      'OpenStay has not verified this assistant: its name is the one it gives itself. Only allow it if you recognise this address.',
     consentNote:
       'Operations that commit you (booking, paying, publishing, cancelling) still ask for your approval on OpenStay. You can remove this access at any time from your account.',
     allow: 'Allow',
@@ -240,16 +246,32 @@ export interface ConsentPage extends Site {
   abort: string;
   csrf: string;
   client: string;
+  /** The host the assistant answers from: its metadata document's, or the one its redirect goes to. */
+  origin: string;
+  /** Whether that host vouches for the name (a metadata document), or the name is only what the client registered. */
+  verified: boolean;
   scopes: string[];
 }
 
-export function consentPage({ language, action, abort, csrf, client, scopes, site }: ConsentPage): string {
+export function consentPage({
+  language,
+  action,
+  abort,
+  csrf,
+  client,
+  origin,
+  verified,
+  scopes,
+  site,
+}: ConsentPage): string {
   const t = TEXTS[language];
   const items = scopes.map(scope => `<li>${escape(SCOPES[language][scope] ?? scope)}</li>`).join('');
   return page(
     language,
     t.consentTitle,
     `<p class="lede">${t.consentLead(escape(client))}</p>
+${origin ? `<p class="fine">${t.consentOrigin(escape(origin))}</p>` : ''}
+${verified ? '' : `<p class="fine">${t.consentUnverified}</p>`}
 <ul class="scopes">${items}</ul>
 <p class="fine">${t.consentNote}</p>
 <form method="post" action="${escape(action)}"><input type="hidden" name="csrf" value="${escape(csrf)}"><button class="submit" type="submit">${t.allow}</button></form>
