@@ -82,7 +82,7 @@
       : '';
     const where = withCountry && s.country ? `<span>${esc(country(s.country))}</span>` : '';
     return `<li class="stamp ink-${h % 5} shape-${(h >> 3) % 3}" style="--stamp-tilt:${tilt}deg;--stamp-order:${order}">
-      <span class="plane" aria-hidden="true">✈</span><strong>${esc(s.city)}</strong>${where}<span class="month">${esc(month(s.month))}</span>${ribbon}</li>`;
+      <strong>${esc(s.city)}</strong>${where}<span class="month">${esc(month(s.month))}</span>${ribbon}</li>`;
   }
 
   // The photo is read with the bearer token, never from a public address: its bytes become an object URL the card shows.
