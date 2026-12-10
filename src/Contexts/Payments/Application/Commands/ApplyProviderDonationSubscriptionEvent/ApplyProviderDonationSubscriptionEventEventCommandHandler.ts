@@ -3,7 +3,10 @@ import { IResult, Result } from '@Architecture/Domain';
 import { Clock } from '@SharedKernel/Application/Clock';
 
 import { ApplyProviderDonationSubscriptionEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationSubscriptionEvent/ApplyProviderDonationSubscriptionEventEventCommandEvent';
+import { IDonationLedger } from '@Contexts/Payments/Application/Ports/IDonationLedger';
 import { IProviderFeeLedger } from '@Contexts/Payments/Application/Ports/IProviderFeeLedger';
+import { monthlyDonationEntries } from '@Contexts/Payments/Application/Statement/DonationEntries';
+import { providerMoment } from '@Contexts/Payments/Application/Statement/StatementEntries';
 import { DonationSubscription } from '@Contexts/Payments/Domain/DonationSubscription/DonationSubscription';
 import { IDonationSubscriptionRepository } from '@Contexts/Payments/Domain/DonationSubscription/Ports/IDonationSubscriptionRepository';
 
@@ -12,7 +15,8 @@ const REFERENCE_PREFIX = 'monthly-donation:';
 /**
  * Applies the provider's `subscription.charged` and `subscription.ended` to the monthly donation's subscription it is about (ADR 139),
  * found by the reference the provider keeps on it, or else by the provider's subscription id. A month taken is said once as a donation,
- * and its fee is kept in the fee ledger in the same transaction, at the moment OpenStay learned of it, as a donation's fee is (ADR 83);
+ * and its fee is kept in the fee ledger in the same transaction, at the moment OpenStay learned of it, as a donation's fee is (ADR 83),
+ * and its charge and fee in the donations' ledger at the moment the provider gave, so the day's reconciliation counts them (ADR 41);
  * an end the donor did not ask for lapses it. A repeated webhook changes nothing: a charge counts once, and an ended subscription stays
  * as it ended.
  */
@@ -22,6 +26,7 @@ export class ApplyProviderDonationSubscriptionEventEventCommandHandler extends C
 
   constructor(
     private readonly subscriptions: IDonationSubscriptionRepository,
+    private readonly ledger: IDonationLedger,
     private readonly fees: IProviderFeeLedger,
     private readonly clock: Clock,
   ) {
@@ -67,6 +72,12 @@ export class ApplyProviderDonationSubscriptionEventEventCommandHandler extends C
       fee: fee as number,
       at: this.clock().toISOString(),
     });
+    await this.ledger.record(
+      monthlyDonationEntries(
+        { invoice: id as string, reference: subscription.reference, amount: amount as number, fee: fee as number },
+        providerMoment(payload.created).toISOString(),
+      ),
+    );
     return Result.ok();
   }
 

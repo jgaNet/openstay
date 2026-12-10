@@ -281,7 +281,12 @@ export function paymentsWiring(
       {
         event: ApplyProviderDonationSubscriptionEventEventCommandEvent,
         handlers: [
-          new ApplyProviderDonationSubscriptionEventEventCommandHandler(donationSubscriptions, providerFees, clock),
+          new ApplyProviderDonationSubscriptionEventEventCommandHandler(
+            donationSubscriptions,
+            donationLedger,
+            providerFees,
+            clock,
+          ),
         ],
       },
       {

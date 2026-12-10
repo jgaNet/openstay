@@ -350,13 +350,22 @@ export class StripePaymentProvider implements IPaymentProvider {
       if (!Array.isArray(data)) return Result.fail(new PaymentProviderUnavailable('Stripe answered no transactions'));
       for (const entry of data as StripeObject[]) {
         const source = child(entry, 'source');
-        // A dispute names its charge, which alone carries the booking: read it, the one case worth a second request.
+        // A dispute names its charge, which alone carries the booking, and a month of a monthly donation is charged by an invoice,
+        // whose subscription alone carries the pledge (ADR 139): read it, the two cases worth a second request.
         const disputed =
           text(source, 'object') === 'dispute' && text(source, 'charge')
             ? await this.stripe.get(`/v1/charges/${encodeURIComponent(text(source, 'charge') as string)}`)
             : undefined;
         if (disputed?.isFailure()) return Result.fail(disputed.error);
-        transactions.push(...movementsOf(entry, disputed?.data));
+        const invoiced =
+          text(source, 'object') === 'charge' &&
+          !text(child(source, 'metadata'), 'reference') &&
+          !text(source, 'transfer_group') &&
+          text(source, 'invoice')
+            ? await this.stripe.get(`/v1/invoices/${encodeURIComponent(text(source, 'invoice') as string)}`)
+            : undefined;
+        if (invoiced?.isFailure()) return Result.fail(invoiced.error);
+        transactions.push(...movementsOf(entry, disputed?.data, invoiced?.data));
       }
       if (page.data.has_more !== true || data.length === 0) break;
       startingAfter = text(data[data.length - 1], 'id');
@@ -385,9 +394,13 @@ export function accountStatus(account: StripeObject): 'pending' | 'enabled' | 'd
 /**
  * A balance transaction as the movements reconciliation compares (ADR 41): a charge and its fee, a refund, a payout to a host (a
  * transfer), a dispute; each matched by the booking its source carries, in `metadata.reference` or as its transfer group (a
- * dispute's, by its charge's). Anything else is not followed.
+ * dispute's, by its charge's; a month of a monthly donation's, by its invoice's subscription, ADR 139). Anything else is not followed.
  */
-export function movementsOf(entry: StripeObject, disputedCharge?: StripeObject): ProviderTransaction[] {
+export function movementsOf(
+  entry: StripeObject,
+  disputedCharge?: StripeObject,
+  invoice?: StripeObject,
+): ProviderTransaction[] {
   const source = child(entry, 'source');
   const at = new Date((amount(entry, 'created') ?? 0) * 1000).toISOString();
   const currency = (text(entry, 'currency') ?? 'eur').toUpperCase();
@@ -401,7 +414,9 @@ export function movementsOf(entry: StripeObject, disputedCharge?: StripeObject):
   switch (text(entry, 'type')) {
     case 'charge':
     case 'payment': {
-      const reference = referenceOf(source);
+      const reference =
+        referenceOf(source) ??
+        (invoice ? text(child(child(invoice, 'subscription_details'), 'metadata'), 'reference') : undefined);
       if (!reference) return [];
       const movements: ProviderTransaction[] = [{ ...base, id, type: 'charge', amount: gross, reference }];
       if (fee > 0) movements.push({ ...base, id: `${id}:fee`, type: 'fee', amount: -fee, reference });

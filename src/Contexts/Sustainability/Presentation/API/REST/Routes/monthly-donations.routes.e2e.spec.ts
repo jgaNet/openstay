@@ -12,6 +12,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  * and the donor is offered a notice. Every refusal the pledge can return is named here.
  */
 const SECRET = 'whsec_monthly_donations_test';
+const ADMIN = 'monthly-admin@example.com';
 
 type Call = { path: string; body: Record<string, unknown>; idempotencyKey: string | undefined };
 const calls: Call[] = [];
@@ -31,6 +32,10 @@ beforeAll(async () => {
     req.on('end', () => {
       const body = (raw === '' ? {} : JSON.parse(raw)) as Record<string, unknown>;
       const path = req.url ?? '';
+      if (path.startsWith('/transactions')) {
+        res.writeHead(200, { 'content-type': 'application/json' }).end('[]');
+        return;
+      }
       calls.push({ path, body, idempotencyKey: req.headers['idempotency-key'] as string | undefined });
       if (path === '/subscriptions') {
         const id = `cs_${calls.length}`;
@@ -58,6 +63,7 @@ beforeAll(async () => {
     paymentProviderUrl: `http://127.0.0.1:${(provider.address() as AddressInfo).port}`,
     paymentProviderKey: 'provider-key',
     paymentWebhookSecret: SECRET,
+    adminEmails: ADMIN,
     notifyUrl: `http://127.0.0.1:${(notices.address() as AddressInfo).port}/notify`,
   });
   await app.start(0);
@@ -255,6 +261,21 @@ describe('Monthly donations (ADR 139)', () => {
     for (const donation of donations) {
       expect(donation).toMatchObject({ amount: 1000, status: 'paid', fee: 40, monthlyDonationId: id });
     }
+  });
+
+  it('writes each month paid in the donations’ ledger, so the day’s reconciliation counts it under the pledge', async () => {
+    const donor = await account(api, 'monthly-ledger@example.com');
+    const admin = await account(api, ADMIN);
+    const id = await active(donor.token);
+
+    const day = new Date().toISOString().slice(0, 10);
+    const response = await request(api, 'GET', `/admin/reconciliation?date=${day}`, undefined, admin.token);
+    expect(response.status).toBe(200);
+    const { mismatches } = (await response.json()) as { mismatches: { type: string; reference: string }[] };
+    expect(mismatches.filter(mismatch => mismatch.reference === `monthly-donation:${id}`)).toEqual([
+      { type: 'charge', reference: `monthly-donation:${id}`, currency: 'EUR', provider: null, openstay: 1000 },
+      { type: 'fee', reference: `monthly-donation:${id}`, currency: 'EUR', provider: null, openstay: -40 },
+    ]);
   });
 
   it('changes the amount at the provider from the next month, only once the pledge runs and only by its donor', async () => {
