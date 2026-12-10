@@ -1,0 +1,295 @@
+// The traveller's passport (ADR 144), in a real browser (Chromium, through Playwright): the page in both languages, on a phone and on
+// a desktop, in the light and the dark scheme — the card a host sees, built from what the API answers, with only the elements
+// shown; an element shown or hidden; the description, the photo and the preferences sent as the API takes them; a refusal in the
+// page's words; a visitor who is not signed in sent to sign in and back — with axe's WCAG 2.2 AA rules. The API is a fake answered
+// here: nothing outside is reached. `yarn test:site`; SCREENSHOTS=<dir> also writes a screenshot of each page and scheme.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile, mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { extname, join, normalize } from 'node:path';
+import { chromium } from 'playwright';
+
+const require = createRequire(import.meta.url);
+const SITE = join(process.cwd(), 'site');
+const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
+const SHOTS = process.env.SCREENSHOTS || '';
+const API = 'https://api.openstay.exostic.com/v1';
+
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.xml': 'application/xml', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json' }; // prettier-ignore
+
+let server;
+let origin;
+let browser;
+
+before(async () => {
+  server = createServer(async (req, res) => {
+    let path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
+    if (path.endsWith('/')) path += 'index.html';
+    try {
+      const body = await readFile(join(SITE, path));
+      res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' });
+      res.end(body);
+    } catch {
+      res.writeHead(404, { 'content-type': 'text/html' });
+      res.end(await readFile(join(SITE, '404.html')));
+    }
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  origin = `http://127.0.0.1:${server.address().port}`;
+  browser = await chromium.launch();
+});
+
+after(async () => {
+  await browser?.close();
+  await new Promise(r => server?.close(r));
+});
+
+const PHONE = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true };
+const DESKTOP = { viewport: { width: 1280, height: 900 } };
+
+// A 1×1 PNG, the photo the fake API answers.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'); // prettier-ignore
+
+/** The fake API's state: the traveller's passport, what was sent, and the refusal the next command meets, if any. */
+function world({ refuse = null } = {}) {
+  return {
+    refuse,
+    dialogs: [],
+    sent: [],
+    passport: {
+      accountId: 't1',
+      opened: true,
+      firstName: 'Camille',
+      lastName: 'durand',
+      presentation: 'Infirmière, j’aime les villes à pied.',
+      languages: ['français', 'anglais'],
+      city: 'Lyon',
+      photo: { id: 'p1', url: '/accounts/passport-photos/p1' },
+      shown: ['photo', 'presentation', 'stamps'],
+      visas: { emailVerified: true, twoFactor: false },
+      stamps: [
+        { bookingId: 'b2', city: 'Porto', country: 'PT', month: '2026-11' },
+        { bookingId: 'b1', city: 'Lisbonne', country: 'PT', month: '2026-04' },
+      ],
+      since: '2026-04',
+      preferences: { adults: 2, children: 0, pet: false, settings: ['sea-view'], currency: null },
+    },
+  };
+}
+
+function answer(w, method, url, body, request) {
+  const [path] = url.slice(API.length).split('?');
+  const json = (status, data) => ({ status, data });
+  const refused = () => (w.refuse ? json(200, null) && { status: 202, data: { operationId: 'refused' } } : null);
+  const done = () => ({ status: 202, data: { operationId: 'ok' } });
+  if (method === 'GET' && path === '/conversations/unread') return json(200, { total: 0 });
+  if (method === 'GET' && path === '/accounts/me/passport') return json(200, w.passport);
+  if (method === 'GET' && path === '/accounts/t1/guest-reviews') return json(200, [{ rating: 5 }, { rating: 4 }]);
+  if (method === 'GET' && path === '/accounts/passport-photos/p1') return { status: 200, image: PNG };
+  if (method === 'GET' && path === '/listing-settings')
+    return json(200, [
+      {
+        family: 'view',
+        label: 'Vue',
+        settings: [
+          { name: 'sea-view', label: 'Vue mer' },
+          { name: 'garden', label: 'Jardin' },
+        ],
+      },
+    ]);
+  if (method === 'GET' && path === '/operations/ok') return json(200, { status: 'SUCCESS', result: null });
+  if (method === 'GET' && path === '/operations/refused') return json(200, { status: 'ERROR', error: w.refuse });
+  if (path.startsWith('/accounts/me/passport')) {
+    w.sent.push({ method, path, body: body ?? (request.postDataBuffer() ? 'bytes' : undefined) });
+    const no = refused();
+    if (no) return no;
+    if (path === '/accounts/me/passport/visibility') {
+      const shown = new Set(w.passport.shown);
+      for (const [k, v] of Object.entries(body.shown)) {
+        if (v) shown.add(k);
+        else shown.delete(k);
+      }
+      w.passport.shown = [...shown];
+    }
+    if (path === '/accounts/me/passport' && method === 'PUT') Object.assign(w.passport, body);
+    if (path === '/accounts/me/passport/preferences') w.passport.preferences = body;
+    return done();
+  }
+  return json(404, { message: 'Not found' });
+}
+
+/** A page of a new context, signed in unless `signedIn` is false, with every outside request answered by the fake API or mocked. */
+async function open(
+  path,
+  { device = DESKTOP, colorScheme = 'light', w = world(), wait, notifications, dialogs = true, signedIn = true } = {},
+) {
+  const context = await browser.newContext({ ...device, colorScheme });
+  // Headless Chromium answers every page that notifications are denied: a test of a browser that has not asked yet says so.
+  if (notifications)
+    await context.addInitScript(
+      state => Object.defineProperty(Notification, 'permission', { get: () => state }),
+      notifications,
+    );
+  await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async route => {
+    const request = route.request();
+    const url = request.url();
+    if (url.startsWith(API)) {
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204 });
+      let body;
+      try {
+        body = request.postData() ? JSON.parse(request.postData()) : undefined;
+      } catch {
+        body = undefined;
+      }
+      const { status, data, image } = answer(w, request.method(), url, body, request);
+      if (image) return route.fulfill({ status, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: image }); // prettier-ignore
+      return route.fulfill({
+        status,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: data === undefined || data === null ? '' : JSON.stringify(data),
+      });
+    }
+    if (/fonts\.(googleapis|gstatic)\.com/.test(url))
+      return route.fulfill({ status: 200, contentType: 'text/css', body: '' });
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '<title>mocked</title>' });
+  });
+  if (signedIn) await context.addInitScript(() => localStorage.setItem('openstay.token', 'a-token'));
+  const page = await context.newPage();
+  page.on('dialog', dialog => (w.dialogs.push(dialog.message()), dialogs ? dialog.accept() : dialog.dismiss()));
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const response = await page.goto(`${origin}${path}`);
+  if (wait) await page.waitForSelector(wait);
+  return { page, context, response, errors, w };
+}
+
+async function axe(page) {
+  await page.addScriptTag({ content: AXE });
+  return page.evaluate(async () => {
+    const result = await window.axe.run(document, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] },
+    });
+    return result.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`);
+  });
+}
+
+async function fits(page) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 0, `the page is ${overflow}px wider than the screen`);
+}
+
+async function shot(page, name) {
+  if (!SHOTS) return;
+  await mkdir(SHOTS, { recursive: true });
+  await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
+}
+
+for (const { path, lang, h1, since, month } of [
+  { path: '/passport/', lang: 'fr', h1: 'Mon passeport', since: /depuis avril 2026/, month: /avril 2026/ },
+  { path: '/en/passport/', lang: 'en', h1: 'My passport', since: /since April 2026/, month: /April 2026/ },
+]) {
+  for (const [deviceName, device] of [
+    ['phone', PHONE],
+    ['desktop', DESKTOP],
+  ]) {
+    for (const colorScheme of ['light', 'dark']) {
+      test(`${path} on a ${deviceName}, ${colorScheme}: the card a host sees and its settings, fits, and passes axe`, async () => {
+        const { page, context, response, errors } = await open(path, { device, colorScheme, wait: '#card-body h2' });
+        try {
+          assert.equal(response.status(), 200);
+          assert.equal(await page.getAttribute('html', 'lang'), lang);
+          assert.equal((await page.textContent('h1')).trim(), h1);
+          // The name as a host reads it, the photo shown, the city and the date hidden, the stamps shown.
+          assert.equal((await page.textContent('#card-body h2')).trim(), 'Camille D.');
+          assert.equal(await page.locator('#card-body img.face').count(), 1);
+          assert.doesNotMatch(await page.textContent('#card-body'), /Lyon/);
+          assert.doesNotMatch(await page.textContent('#card-body'), since);
+          assert.equal(await page.locator('#card-body .stamp').count(), 2);
+          assert.equal(await page.locator('.switch[aria-pressed=true]').count(), 3);
+          assert.match(await page.textContent('#carnet'), month);
+          assert.equal(await page.inputValue('#adults'), '2');
+          assert.equal(await page.isChecked('#settings input[value=sea-view]'), true);
+          await fits(page);
+          assert.deepEqual(await axe(page), []);
+          assert.deepEqual(errors, []);
+          await shot(page, `passport-${lang}-${deviceName}-${colorScheme}`);
+        } finally {
+          await context.close();
+        }
+      });
+    }
+  }
+}
+
+test('a traveller shows the city to a host, and the card shows it', async () => {
+  const { page, context, w, errors } = await open('/passport/', { wait: '#card-body h2' });
+  try {
+    await page.click('.switch[data-element=city]');
+    await page.waitForFunction(() => document.querySelector('#card-body').textContent.includes('Lyon'));
+    assert.deepEqual(w.sent, [
+      { method: 'PUT', path: '/accounts/me/passport/visibility', body: { shown: { city: true } } },
+    ]);
+    assert.equal(await page.getAttribute('.switch[data-element=city]', 'aria-pressed'), 'true');
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a traveller describes themself, the languages split as typed, and sets their preferences', async () => {
+  const { page, context, w, errors } = await open('/passport/', { wait: '#card-body h2' });
+  try {
+    await page.fill('#languages', 'français,  espagnol , ');
+    await page.fill('#city', 'Nantes');
+    await page.click('#describe-save');
+    await page.waitForSelector('#alert.ok');
+    assert.deepEqual(w.sent[0].body, {
+      firstName: 'Camille',
+      lastName: 'durand',
+      presentation: 'Infirmière, j’aime les villes à pied.',
+      languages: ['français', 'espagnol'],
+      city: 'Nantes',
+    });
+
+    await page.fill('#children', '1');
+    await page.check('input[name=pet]');
+    await page.check('#settings input[value=garden]');
+    await page.selectOption('#currency', 'CHF');
+    await page.click('#preferences-save');
+    await page.waitForFunction(() => document.querySelector('#alert').className.includes('ok'));
+    assert.deepEqual(w.sent.at(-1), {
+      method: 'PUT',
+      path: '/accounts/me/passport/preferences',
+      body: { adults: 2, children: 1, pet: true, settings: ['sea-view', 'garden'], currency: 'CHF' },
+    });
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a photo is sent as its bytes, and a refusal is said in the page’s words', async () => {
+  const { page, context, w, errors } = await open('/passport/', { wait: '#card-body h2', w: world({ refuse: 'PassportPhotoRefused' }) }); // prettier-ignore
+  try {
+    await page.setInputFiles('#photo-file', { name: 'me.png', mimeType: 'image/png', buffer: PNG });
+    await page.waitForSelector('#alert.error');
+    assert.match(await page.textContent('#alert'), /JPEG, PNG ou WebP de 5 Mo au plus/);
+    assert.deepEqual(w.sent, [{ method: 'PUT', path: '/accounts/me/passport/photo', body: 'bytes' }]);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a visitor who is not signed in is sent to sign in, and back to the passport', async () => {
+  const { page, context } = await open('/en/passport/', { signedIn: false });
+  try {
+    await page.waitForURL(/\/en\/login\//);
+    assert.match(page.url(), /next=%2Fen%2Fpassport%2F/);
+  } finally {
+    await context.close();
+  }
+});

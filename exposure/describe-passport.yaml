@@ -1,0 +1,17 @@
+operation: DescribePassport
+context: Accounts
+mcp:
+  name: describe_passport
+  description: >-
+    Describes the signed-in traveller on their passport, every field at once: firstName (1 to 40 characters), lastName (at
+    most 40; a host reads its initial only), presentation (at most 500), languages (at most 10) and city (at most 80). Write
+    only what the person gave; answers the passport as it now stands. Refusals: InvalidPassportName,
+    PassportPresentationTooLong, InvalidPassportLanguages, InvalidPassportCity.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [profile:write]
+execution:
+  idempotent: true

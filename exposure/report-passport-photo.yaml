@@ -1,0 +1,15 @@
+operation: ReportPassportPhoto
+context: Accounts
+mcp:
+  name: report_passport_photo
+  description: >-
+    Reports the photo of a traveller's passport (accountId) to moderation, with a reason (1 to 500 characters), for a host it
+    is shown to. Answers the report's id. Refusals: PassportNotShared, NoPassportPhoto, AlreadyReported, InvalidReportReason.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

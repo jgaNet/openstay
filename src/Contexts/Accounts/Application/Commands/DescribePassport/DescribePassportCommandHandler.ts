@@ -1,9 +1,9 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
-import { IResult, Result } from '@Architecture/Domain';
+import { Id, IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IPassportRepository } from '@Contexts/Accounts/Domain/Passport/Ports/IPassportRepository';
-import { passportOf } from '@Contexts/Accounts/Application/Passports';
+import { TravellerPassport } from '@Contexts/Accounts/Domain/Passport/TravellerPassport';
 
 import { DescribePassportCommandEvent } from './DescribePassportCommandEvent';
 
@@ -20,7 +20,9 @@ export class DescribePassportCommandHandler extends CommandHandler<DescribePassp
     const by = requireSignedIn(context, 'Accounts');
     if (by.isFailure()) return by;
 
-    const passport = await passportOf(this.passports, by.data.value);
+    // A passport is opened by its traveller's first change (ADR 144).
+    const passport =
+      (await this.passports.findByAccount(by.data.value)) ?? TravellerPassport.openFor(new Id(by.data.value));
     const described = passport.describe(payload);
     if (described.isFailure()) return described;
 

@@ -1648,3 +1648,74 @@ for (const theme of ['light', 'dark']) {
     await context.close();
   });
 }
+
+/** A passport as show_my_passport answers it: the traveller's own, every element and its visibility. */
+const passport = (overrides = {}) => ({
+  accountId: 'account-1',
+  firstName: 'Camille',
+  lastName: 'Martin',
+  presentation: 'J’aime les maisons calmes. <b>pas de balise</b>',
+  languages: ['fr', 'en'],
+  city: 'Lyon',
+  since: '2025-04',
+  photo: null,
+  shown: ['presentation', 'languages'],
+  visas: { emailVerified: true, twoFactor: false },
+  stamps: [
+    { city: 'Annecy', month: '2026-08' },
+    { city: 'Biarritz', month: '2025-04' },
+  ],
+  preferences: { adults: 2, children: 1, pet: true, settings: ['Wi-Fi'], currency: 'EUR' },
+  ...overrides,
+});
+
+test('the passport: the card as the host sees it, the stamps, the preferences; a switch shows an element through set_passport_visibility', async () => {
+  const { page, frame, view, context } = await open({
+    view: 'traveller-passport',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(passport()),
+    input: {},
+    tools: { set_passport_visibility: answered(passport({ shown: ['presentation', 'languages', 'city'] })) },
+  });
+  await frame.locator('h1', { hasText: 'Mon passeport' }).waitFor();
+  const card = frame.locator('section.pass');
+  assert.match(await card.textContent(), /Camille M\./);
+  assert.match(await card.textContent(), /<b>pas de balise<\/b>/);
+  assert.doesNotMatch(await card.textContent(), /Lyon/);
+  assert.match(await card.textContent(), /Double authentification — à obtenir/);
+  assert.deepEqual(await frame.locator('ul.stamps').last().locator('strong').allTextContents(), ['Annecy', 'Biarritz']);
+  assert.match(await frame.locator('dl.prefs').textContent(), /2 adultes, 1 enfant/);
+  const city = frame.locator('[data-element="city"]');
+  assert.equal(await city.getAttribute('aria-pressed'), 'false');
+  await city.click();
+  await frame.locator('section.pass', { hasText: 'Lyon' }).waitFor();
+  assert.equal(await city.getAttribute('aria-pressed'), 'true');
+  const calls = (await page.evaluate(() => window.__log)).filter(message => message.method === 'tools/call');
+  assert.deepEqual(calls.at(-1).params, { name: 'set_passport_visibility', arguments: { shown: { city: true } } });
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'passport-desktop-light');
+  await context.close();
+});
+
+test('the passport on a phone, dark, in English: fits the width, says what is missing, and passes axe', async () => {
+  const { page, frame, view, context } = await open(
+    {
+      view: 'traveller-passport',
+      context: { theme: 'dark', locale: 'en-GB' },
+      result: answered(passport({ firstName: null, lastName: null, stamps: [], preferences: null })),
+      input: {},
+    },
+    { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true }, colorScheme: 'dark' },
+  );
+  await frame.locator('h1', { hasText: 'My passport' }).waitFor();
+  assert.match(await frame.locator('section.pass').textContent(), /OpenStay traveller/);
+  assert.match(await frame.locator('main').textContent(), /No stamp yet/);
+  assert.match(await frame.locator('main').textContent(), /No preference saved/);
+  const overflow = await view.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'passport-phone-dark');
+  await context.close();
+});

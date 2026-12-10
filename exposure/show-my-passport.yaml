@@ -1,0 +1,17 @@
+operation: GetMyPassport
+context: Accounts
+mcp:
+  name: show_my_passport
+  description: >-
+    Shows the signed-in traveller their passport as a card where the client renders views: what a host they ask to stay with
+    sees of it, their stamps and their travel preferences. Answers the passport as get_my_passport does. It changes nothing:
+    describe_passport, set_passport_visibility and set_travel_preferences do.
+  read_only: true
+  risk: L1
+  approval: none
+  ui: traveller-passport
+security:
+  caller: signed-in
+  scopes: [profile:read]
+execution:
+  idempotent: true

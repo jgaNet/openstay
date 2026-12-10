@@ -18,7 +18,7 @@ const typeOf = (result: { isFailure(): boolean; error?: { type: string } }) =>
 
 describe('TravellerPassport', () => {
   it('is opened empty, with every element hidden, and records that it was', () => {
-    const passport = TravellerPassport.open(account);
+    const passport = TravellerPassport.openFor(account);
 
     expect(passport.pullDomainEvents().map(event => event.name)).toEqual(['PassportOpenedEvent']);
     expect(passport.toSnapshot()).toMatchObject({
@@ -31,7 +31,7 @@ describe('TravellerPassport', () => {
   });
 
   it('keeps a description trimmed, its languages once each in the order given', () => {
-    const passport = TravellerPassport.open(account);
+    const passport = TravellerPassport.openFor(account);
     passport.pullDomainEvents();
 
     expect(passport.describe(described).isSuccess()).toBe(true);
@@ -53,7 +53,7 @@ describe('TravellerPassport', () => {
     [{ languages: [''] }, 'InvalidPassportLanguages'],
     [{ city: 'x'.repeat(81) }, 'InvalidPassportCity'],
   ])('refuses a description with %j, by name', (change, type) => {
-    const passport = TravellerPassport.open(account);
+    const passport = TravellerPassport.openFor(account);
     passport.pullDomainEvents();
 
     expect(typeOf(passport.describe({ ...described, ...change }))).toBe(type);
@@ -62,7 +62,7 @@ describe('TravellerPassport', () => {
   });
 
   it('shows the elements chosen and keeps the others as they were, recording only a change', () => {
-    const passport = TravellerPassport.open(account);
+    const passport = TravellerPassport.openFor(account);
     passport.pullDomainEvents();
 
     expect(passport.setVisibility({ photo: true, stamps: true }).isSuccess()).toBe(true);
@@ -78,13 +78,13 @@ describe('TravellerPassport', () => {
   });
 
   it('refuses an element the passport does not have', () => {
-    const passport = TravellerPassport.open(account);
+    const passport = TravellerPassport.openFor(account);
 
     expect(typeOf(passport.setVisibility({ email: true }))).toBe('UnknownPassportElement');
   });
 
   it('replaces a photo, answers the one it replaced, and a removal of none is refused', () => {
-    const passport = TravellerPassport.open(account);
+    const passport = TravellerPassport.openFor(account);
 
     expect(passport.setPhoto('photo-1', at)).toBeNull();
     expect(passport.setPhoto('photo-2', at)).toBe('photo-1');
@@ -94,7 +94,7 @@ describe('TravellerPassport', () => {
   });
 
   it('takes one report of a photo per account, never by its own traveller, with a reason', () => {
-    const passport = TravellerPassport.open(account);
+    const passport = TravellerPassport.openFor(account);
     passport.setPhoto('photo-1', at);
     passport.pullDomainEvents();
 
@@ -116,7 +116,7 @@ describe('TravellerPassport', () => {
   });
 
   it('lets a new photo be reported again by an account that reported the one before', () => {
-    const passport = TravellerPassport.open(account);
+    const passport = TravellerPassport.openFor(account);
     passport.setPhoto('photo-1', at);
     passport.reportPhoto({ reporterId: 'host-1', reason: 'Not a person', at });
     passport.setPhoto('photo-2', at);
@@ -125,7 +125,7 @@ describe('TravellerPassport', () => {
   });
 
   it('removes the photo an upheld report was about once, and leaves a newer one', () => {
-    const passport = TravellerPassport.open(account);
+    const passport = TravellerPassport.openFor(account);
     passport.setPhoto('photo-1', at);
     passport.pullDomainEvents();
 
@@ -139,7 +139,7 @@ describe('TravellerPassport', () => {
   });
 
   it('keeps preferences whose settings are in the list and whose currency OpenStay prices in', () => {
-    const passport = TravellerPassport.open(account);
+    const passport = TravellerPassport.openFor(account);
     const known = ['wifi', 'kitchen'];
 
     expect(
@@ -163,7 +163,7 @@ describe('TravellerPassport', () => {
     [{ settings: ['sauna'] }, 'UnknownPreferredSetting'],
     [{ currency: 'USD' }, 'InvalidCurrency'],
   ])('refuses preferences with %j, by name', (change, type) => {
-    const passport = TravellerPassport.open(account);
+    const passport = TravellerPassport.openFor(account);
     const preferences = { adults: 2, children: 0, pet: false, settings: [], currency: null, ...change };
 
     expect(typeOf(passport.setPreferences(preferences, ['wifi']))).toBe(type);
@@ -171,7 +171,7 @@ describe('TravellerPassport', () => {
   });
 
   it('erases everything with the account, answering the photo whose bytes go', () => {
-    const passport = TravellerPassport.open(account);
+    const passport = TravellerPassport.openFor(account);
     passport.describe(described);
     passport.setPhoto('photo-1', at);
     passport.setVisibility({ photo: true });
@@ -181,7 +181,7 @@ describe('TravellerPassport', () => {
   });
 
   it('is rebuilt from storage as it was saved, recording nothing, and throws on an element it does not have', () => {
-    const passport = TravellerPassport.open(account);
+    const passport = TravellerPassport.openFor(account);
     passport.describe(described);
     passport.setPhoto('photo-1', at);
     const snapshot = passport.toSnapshot();

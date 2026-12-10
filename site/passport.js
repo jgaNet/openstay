@@ -1,0 +1,274 @@
+// The traveller's passport (ADR 144): the card a host the traveller asked sees, built from GET /accounts/me/passport, beside what
+// makes it — which elements a host sees (PUT …/visibility), the description (PUT /accounts/me/passport), the photo (PUT …/photo,
+// the bytes; POST …/photo/remove), the stamps of the completed stays, and the travel preferences (PUT …/preferences), never shown.
+// The page decides nothing: every value is the API's to refuse, and a refusal is shown in the page's words.
+(() => {
+  const T = window.OPENSTAY_UI;
+  const S = window.OpenStay;
+  const esc = S.esc;
+  const alertBox = document.getElementById('alert');
+  const here = location.pathname;
+  const loginHref = () => '../login/?next=' + encodeURIComponent(here) + S.keep.replace('?', '&');
+  const { show, hide, command, busy } = S.page({
+    T,
+    alertBox,
+    loginHref: '../login/',
+    onSignedOut: () => (location.href = loginHref()),
+  });
+  const $ = id => document.getElementById(id);
+  const ELEMENTS = ['photo', 'presentation', 'languages', 'city', 'since', 'stamps'];
+
+  document.querySelectorAll('a[data-keep]').forEach(a => a.setAttribute('href', a.getAttribute('href') + S.keep));
+  if (!S.api) {
+    show('notice', T.prelaunch);
+    document.querySelectorAll('button, input, select, textarea').forEach(each => (each.disabled = true));
+    return;
+  }
+  const auth = S.token.get();
+  if (!auth) return void (location.href = loginHref());
+  $('signout')?.addEventListener('click', () => {
+    S.token.clear();
+    location.href = '../' + S.keep;
+  });
+
+  let passport = null;
+  let photoUrl = null;
+  let rating = null;
+
+  const month = ym => {
+    if (!ym) return '';
+    const [y, m] = ym.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(T.locale, {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+  };
+  const country = code => {
+    try {
+      return code ? new Intl.DisplayNames([T.locale], { type: 'region' }).of(code) : '';
+    } catch {
+      return code || '';
+    }
+  };
+
+  // The photo is read with the bearer token, never from a public address: its bytes become an object URL the card shows.
+  async function loadPhoto() {
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    photoUrl = null;
+    if (!passport.photo) return;
+    const response = await fetch(S.api + passport.photo.url, { headers: { authorization: 'Bearer ' + auth } });
+    if (response.ok) photoUrl = URL.createObjectURL(await response.blob());
+  }
+
+  async function loadRating() {
+    const r = await S.call('/accounts/' + encodeURIComponent(passport.accountId) + '/guest-reviews', { auth });
+    const list =
+      r.status === 200 && Array.isArray(r.data) ? r.data.filter(each => typeof each.rating === 'number') : [];
+    rating = list.length
+      ? { average: list.reduce((n, each) => n + each.rating, 0) / list.length, count: list.length }
+      : null;
+  }
+
+  // The card as a host sees it: the name and the visas always, each other element only when it is shown.
+  function card() {
+    const p = passport;
+    const shown = new Set(p.shown);
+    const initial = [...(p.lastName || '')][0];
+    const name = p.firstName ? p.firstName + (initial ? ' ' + initial.toUpperCase() + '.' : '') : T.noName;
+    const letters = ((p.firstName || '?')[0] + (initial || '')).toUpperCase();
+    const face =
+      shown.has('photo') && photoUrl
+        ? `<img class="face" src="${photoUrl}" alt="${esc(T.photoAlt)}" />`
+        : `<div class="face" aria-hidden="true">${esc(letters)}</div>`;
+    const where = [
+      shown.has('city') && p.city ? esc(p.city) : '',
+      shown.has('since') && p.since ? esc(T.since.replace('{month}', month(p.since))) : '',
+    ].filter(Boolean);
+    const visa = (on, label) =>
+      `<span class="visa${on ? '' : ' missing'}">${on ? '✓' : '·'} ${esc(label)}${on ? '' : ' — ' + esc(T.visaMissing)}</span>`;
+    const stamps =
+      shown.has('stamps') && p.stamps.length
+        ? `<ul class="stamps" aria-label="${esc(T.stampsTitle)}">${p.stamps
+            .slice(0, 6)
+            .map(s => `<li class="stamp"><strong>${esc(s.city)}</strong>${esc(month(s.month))}</li>`)
+            .join('')}</ul>`
+        : '';
+    $('card-body').innerHTML = `
+      ${face}
+      <h2>${esc(name)}</h2>
+      ${where.length ? `<p class="where">${where.join(' · ')}</p>` : ''}
+      <div class="visas">${visa(p.visas.emailVerified, T.visaEmail)}${visa(p.visas.twoFactor, T.visaTwoFactor)}</div>
+      ${shown.has('presentation') && p.presentation ? `<p class="bio">${esc(p.presentation)}</p>` : ''}
+      ${shown.has('languages') && p.languages.length ? `<p class="speaks">${esc(T.speaks)} <strong>${esc(p.languages.join(', '))}</strong></p>` : ''}
+      <p class="rating">${
+        rating
+          ? `★ <strong>${rating.average.toLocaleString(T.locale, { maximumFractionDigits: 1 })}</strong> · ${esc(T.reviews.replace('{count}', rating.count))}`
+          : esc(T.noReviews)
+      }</p>
+      ${stamps}`;
+  }
+
+  function toggles() {
+    const shown = new Set(passport.shown);
+    $('toggles').innerHTML =
+      T.always
+        .map(
+          label => `<li class="always"><span>${esc(label)}</span><span class="tag">${esc(T.alwaysShown)}</span></li>`,
+        )
+        .join('') +
+      ELEMENTS.map(
+        id => `<li><span>${esc(T.elements[id][0])}<span class="hint">${esc(T.elements[id][1])}</span></span>
+          <button type="button" class="switch" data-element="${id}" aria-pressed="${shown.has(id)}"
+            aria-label="${esc(T.showToHost.replace('{element}', T.elements[id][0]))}"></button></li>`,
+      ).join('');
+  }
+
+  function form() {
+    const f = $('form-describe').elements;
+    f.firstName.value = passport.firstName;
+    f.lastName.value = passport.lastName;
+    f.presentation.value = passport.presentation;
+    f.languages.value = passport.languages.join(', ');
+    f.city.value = passport.city;
+    $('photo-remove').hidden = !passport.photo;
+    const prefs = passport.preferences || { adults: 1, children: 0, pet: false, settings: [], currency: null };
+    const g = $('form-preferences').elements;
+    g.adults.value = prefs.adults;
+    g.children.value = prefs.children;
+    g.pet.checked = prefs.pet;
+    g.currency.value = prefs.currency || '';
+    document.querySelectorAll('#settings input').forEach(box => (box.checked = prefs.settings.includes(box.value)));
+  }
+
+  function carnet() {
+    $('carnet').innerHTML = passport.stamps.length
+      ? `<ul class="stamps">${passport.stamps
+          .map(
+            s =>
+              `<li class="stamp"><strong>${esc(s.city)}</strong>${esc(country(s.country))}<br />${esc(month(s.month))}</li>`,
+          )
+          .join('')}</ul>`
+      : `<p class="muted">${esc(T.noStamps)}</p>`;
+  }
+
+  async function settings() {
+    const r = await S.call('/listing-settings', { language: T.locale.slice(0, 2) });
+    if (r.status !== 200 || !Array.isArray(r.data)) return;
+    $('settings').innerHTML =
+      `<legend>${esc(T.lookingFor)}</legend>` +
+      r.data
+        .flatMap(family => family.settings)
+        .map(
+          s =>
+            `<label class="chip"><input type="checkbox" name="settings" value="${esc(s.name)}" />${esc(s.label)}</label>`,
+        )
+        .join('');
+  }
+
+  async function refresh() {
+    const r = await S.call('/accounts/me/passport', { auth });
+    if (r.status === 401) return void (S.token.clear(), (location.href = loginHref()));
+    if (r.status !== 200) return void show('error', T.network);
+    passport = r.data;
+    await Promise.all([loadPhoto(), loadRating()]);
+    card();
+    toggles();
+    form();
+    carnet();
+  }
+
+  $('toggles').addEventListener('click', e => {
+    const button = e.target.closest('button.switch');
+    if (!button) return;
+    hide();
+    const on = button.getAttribute('aria-pressed') !== 'true';
+    busy(button, async () => {
+      const done = await command('/accounts/me/passport/visibility', {
+        method: 'PUT',
+        body: { shown: { [button.dataset.element]: on } },
+        auth,
+      });
+      if (done) await refresh();
+      $('toggles').querySelector(`[data-element="${button.dataset.element}"]`)?.focus();
+    });
+  });
+
+  $('form-describe').addEventListener('submit', e => {
+    e.preventDefault();
+    hide();
+    const f = e.target.elements;
+    busy($('describe-save'), async () => {
+      const done = await command('/accounts/me/passport', {
+        method: 'PUT',
+        auth,
+        body: {
+          firstName: f.firstName.value,
+          lastName: f.lastName.value,
+          presentation: f.presentation.value,
+          languages: f.languages.value
+            .split(',')
+            .map(each => each.trim())
+            .filter(Boolean),
+          city: f.city.value,
+        },
+      });
+      if (done) {
+        await refresh();
+        show('ok', T.saved);
+      }
+    });
+  });
+
+  $('photo-file').addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    hide();
+    busy($('photo-pick'), async () => {
+      const done = await command('/accounts/me/passport/photo', { method: 'PUT', auth, raw: file });
+      e.target.value = '';
+      if (done) {
+        await refresh();
+        show('ok', T.photoSaved);
+      }
+    });
+  });
+  $('photo-pick').addEventListener('click', () => $('photo-file').click());
+  $('photo-remove').addEventListener('click', e => {
+    hide();
+    busy(e.currentTarget, async () => {
+      const done = await command('/accounts/me/passport/photo/remove', { auth });
+      if (done) {
+        await refresh();
+        show('ok', T.photoRemoved);
+      }
+    });
+  });
+
+  $('form-preferences').addEventListener('submit', e => {
+    e.preventDefault();
+    hide();
+    const g = e.target.elements;
+    busy($('preferences-save'), async () => {
+      const done = await command('/accounts/me/passport/preferences', {
+        method: 'PUT',
+        auth,
+        body: {
+          adults: Number(g.adults.value),
+          children: Number(g.children.value),
+          pet: g.pet.checked,
+          settings: [...document.querySelectorAll('#settings input:checked')].map(box => box.value),
+          currency: g.currency.value || null,
+        },
+      });
+      if (done) {
+        await refresh();
+        show('ok', T.saved);
+      }
+    });
+  });
+
+  settings()
+    .then(refresh)
+    .catch(() => show('error', T.network));
+})();

@@ -1,18 +1,9 @@
-import { Id } from '@Architecture/Domain';
-
 import { IAccountQueries } from '@Contexts/Accounts/Domain/Account/Ports/IAccountQueries';
 import { IOrganisationQueries } from '@Contexts/Accounts/Domain/Organisation/Ports/IOrganisationQueries';
-import { IPassportRepository } from '@Contexts/Accounts/Domain/Passport/Ports/IPassportRepository';
 import { StampView } from '@Contexts/Accounts/Domain/Passport/PassportReadModels';
-import { TravellerPassport } from '@Contexts/Accounts/Domain/Passport/TravellerPassport';
 import { IListingPlaces } from '@Contexts/Accounts/Application/Ports/IListingPlaces';
 import { IOrganisationListings } from '@Contexts/Accounts/Application/Ports/IOrganisationListings';
 import { ITravellerStays, TravellerStay } from '@Contexts/Accounts/Application/Ports/ITravellerStays';
-
-/** The account's passport, or a new one opened for it: a passport is opened by its traveller's first change (ADR 144). */
-export async function passportOf(passports: IPassportRepository, accountId: string): Promise<TravellerPassport> {
-  return (await passports.findByAccount(accountId)) ?? TravellerPassport.open(new Id(accountId));
-}
 
 /** The statuses of a booking under which its host may read its traveller's passport: a request, and a stay booked (ADR 144). */
 const ASKED = new Set<TravellerStay['status']>(['requested', 'confirmed']);

@@ -1,0 +1,165 @@
+import { CommandEvent, IResult, Result } from '@Architecture/Domain';
+import { Application, awaitOperation, ExecutionContext, OperationStatus } from '@Architecture/Application';
+
+import { DescribePassportCommandEvent } from '@Contexts/Accounts/Application/Commands/DescribePassport/DescribePassportCommandEvent';
+import { ReportPassportPhotoCommandEvent } from '@Contexts/Accounts/Application/Commands/ReportPassportPhoto/ReportPassportPhotoCommandEvent';
+import { SetPassportVisibilityCommandEvent } from '@Contexts/Accounts/Application/Commands/SetPassportVisibility/SetPassportVisibilityCommandEvent';
+import { SetTravelPreferencesCommandEvent } from '@Contexts/Accounts/Application/Commands/SetTravelPreferences/SetTravelPreferencesCommandEvent';
+import { GetMyPassportQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyPassport/GetMyPassportQueryHandler';
+import { GetPassportPhotoQueryHandler } from '@Contexts/Accounts/Application/Queries/GetPassportPhoto/GetPassportPhotoQueryHandler';
+import { GetTravellerPassportQueryHandler } from '@Contexts/Accounts/Application/Queries/GetTravellerPassport/GetTravellerPassportQueryHandler';
+import {
+  DescribePassportBodySchema,
+  GetMyPassportResSchema,
+  GetTravellerPassportResSchema,
+  ReportPassportPhotoBodySchema,
+  SetPassportVisibilityBodySchema,
+  SetTravelPreferencesBodySchema,
+} from '@Contexts/Accounts/Presentation/API/REST/Routes/passport.routes.schema';
+
+import { PendingOperation, withId, type JsonSchema, type Operation } from './table';
+
+/**
+ * The traveller's passport (ADR 144) on the MCP channel: the traveller reads it, as data or as a card where the client renders
+ * views, describes it, chooses what a host sees and sets their travel preferences; a host reads the passport of a traveller who
+ * asked them, and may report its photo. A view never sees a token, so the photo is answered inline, as a data URL of its bytes
+ * (a JPEG of at most 480 pixels a side), to whom the passport shows it; its address stays the API's.
+ */
+type Input = Record<string, unknown>;
+const NOTHING: JsonSchema = { type: 'object', properties: {} };
+
+const PHOTO: JsonSchema = {
+  type: 'object',
+  required: ['id', 'url'],
+  properties: {
+    id: { type: 'string' },
+    url: { type: 'string', description: 'The API address of its bytes, read with the bearer token' },
+    dataUrl: { type: 'string', description: 'The photo itself, inline, for a view to show' },
+  },
+};
+
+/** The route's answer schema, with the photo as the channel answers it. */
+function withInlinePhoto(schemas: unknown, nullable: boolean): JsonSchema {
+  const ok = (schemas as { 200: JsonSchema })[200];
+  const properties = { ...(ok.properties as Record<string, unknown>) };
+  properties.photo = nullable ? { anyOf: [PHOTO, { type: 'null' }] } : PHOTO;
+  return { ...ok, properties };
+}
+
+async function inlinePhoto<T extends { photo?: { id: string; url: string } | null }>(
+  view: T,
+  context: ExecutionContext,
+  application: Application,
+): Promise<T> {
+  if (!view.photo) return view;
+  const bytes = await application
+    .getModule('Accounts')
+    .getQuery(GetPassportPhotoQueryHandler)
+    .handle({ photoId: view.photo.id }, context);
+  if (bytes.isFailure()) return view;
+  const dataUrl = `data:${bytes.data.type};base64,${Buffer.from(bytes.data.bytes).toString('base64')}`;
+  return { ...view, photo: { ...view.photo, dataUrl } };
+}
+
+const readMine = async (context: ExecutionContext, application: Application): Promise<IResult<unknown>> => {
+  const result = await application.getModule('Accounts').getQuery(GetMyPassportQueryHandler).handle(undefined, context);
+  return result.isFailure() ? result : Result.ok(await inlinePhoto(result.data, context, application));
+};
+
+async function publishThen(
+  command: CommandEvent<unknown>,
+  context: ExecutionContext,
+  after: (result: unknown) => Promise<IResult<unknown>>,
+): Promise<IResult<unknown>> {
+  const operation = await awaitOperation(context.eventBus.publish(command, context));
+  if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
+  if (operation.status !== OperationStatus.SUCCESS) return Result.fail(new PendingOperation(operation.id));
+  return after(operation.result?.data);
+}
+
+const MINE = withInlinePhoto(GetMyPassportResSchema, true);
+
+/** A change of the traveller's own passport, answered with the passport as it now stands. */
+const change = (name: string, input: JsonSchema, build: (input: Input) => CommandEvent<unknown>): Operation => ({
+  name,
+  kind: 'command',
+  context: 'Accounts',
+  anonymous: false,
+  idempotent: true,
+  input,
+  output: MINE,
+  command: build,
+  async run(input, context, application) {
+    return publishThen(build(input), context, () => readMine(context, application));
+  },
+});
+
+export const passportOperations: Operation[] = [
+  {
+    name: 'GetMyPassport',
+    kind: 'query',
+    context: 'Accounts',
+    anonymous: false,
+    idempotent: true,
+    input: NOTHING,
+    output: MINE,
+    run: (_input, context, application) => readMine(context, application),
+  },
+  {
+    name: 'GetTravellerPassport',
+    kind: 'query',
+    context: 'Accounts',
+    anonymous: false,
+    idempotent: true,
+    input: { type: 'object', required: ['accountId'], properties: { accountId: { type: 'string' } } },
+    output: withInlinePhoto(GetTravellerPassportResSchema, false),
+    async run(input, context, application) {
+      const result = await application
+        .getModule('Accounts')
+        .getQuery(GetTravellerPassportQueryHandler)
+        .handle({ accountId: String(input.accountId) }, context);
+      return result.isFailure() ? result : Result.ok(await inlinePhoto(result.data, context, application));
+    },
+  },
+  change('DescribePassport', DescribePassportBodySchema as unknown as JsonSchema, input =>
+    DescribePassportCommandEvent.set({
+      firstName: String(input.firstName),
+      lastName: String(input.lastName),
+      presentation: String(input.presentation),
+      languages: (input.languages as unknown[]).map(String),
+      city: String(input.city),
+    }),
+  ),
+  change('SetPassportVisibility', SetPassportVisibilityBodySchema as unknown as JsonSchema, input =>
+    SetPassportVisibilityCommandEvent.set({ shown: input.shown as Record<string, boolean> }),
+  ),
+  change('SetTravelPreferences', SetTravelPreferencesBodySchema as unknown as JsonSchema, input =>
+    SetTravelPreferencesCommandEvent.set({
+      adults: input.adults as number,
+      children: input.children as number,
+      pet: Boolean(input.pet),
+      settings: (input.settings as unknown[]).map(String),
+      currency: input.currency === null ? null : String(input.currency),
+    }),
+  ),
+  {
+    name: 'ReportPassportPhoto',
+    kind: 'command',
+    context: 'Accounts',
+    anonymous: false,
+    idempotent: false,
+    input: withId('accountId', ReportPassportPhotoBodySchema as unknown as JsonSchema),
+    output: {
+      type: 'object',
+      required: ['reportId'],
+      properties: { reportId: { type: 'string', description: 'The report Moderation opens' } },
+    },
+    command: input =>
+      ReportPassportPhotoCommandEvent.set({ accountId: String(input.accountId), reason: String(input.reason) }),
+    async run(input, context) {
+      return publishThen(this.command!(input), context, async result =>
+        Result.ok({ reportId: (result as { id: string }).id }),
+      );
+    },
+  },
+];

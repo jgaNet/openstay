@@ -4,10 +4,11 @@ import { Clock } from '@SharedKernel/Application/Clock';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IPassportRepository } from '@Contexts/Accounts/Domain/Passport/Ports/IPassportRepository';
+import { TravellerPassport } from '@Contexts/Accounts/Domain/Passport/TravellerPassport';
 import { PassportPhotoFile } from '@Contexts/Accounts/Domain/Passport/PassportPhotoFile';
 import { IPassportPhotoFiles } from '@Contexts/Accounts/Application/Ports/IPassportPhotoFiles';
 import { IPassportPhotoNormaliser } from '@Contexts/Accounts/Application/Ports/IPassportPhotoNormaliser';
-import { passportOf, passportPhotoUrl } from '@Contexts/Accounts/Application/Passports';
+import { passportPhotoUrl } from '@Contexts/Accounts/Application/Passports';
 
 import { SetPassportPhotoCommandEvent } from './SetPassportPhotoCommandEvent';
 
@@ -31,12 +32,14 @@ export class SetPassportPhotoCommandHandler extends CommandHandler<SetPassportPh
     if (by.isFailure()) return by;
 
     const bytes = new Uint8Array(payload.bytes);
-    const file = PassportPhotoFile.create(bytes);
+    const file = PassportPhotoFile.from(bytes);
     if (file.isFailure()) return file;
     const normalised = await this.normaliser.normalise({ type: file.data.type, bytes });
     if (normalised.isFailure()) return normalised;
 
-    const passport = await passportOf(this.passports, by.data.value);
+    // A passport is opened by its traveller's first change (ADR 144).
+    const passport =
+      (await this.passports.findByAccount(by.data.value)) ?? TravellerPassport.openFor(new Id(by.data.value));
     const photoId = Id.generate().value;
     const replaced = passport.setPhoto(photoId, this.clock());
 

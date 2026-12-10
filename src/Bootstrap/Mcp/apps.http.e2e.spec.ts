@@ -257,6 +257,7 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
       'show_host_dashboard',
       'show_listing_photos',
       'show_listing_preview',
+      'show_my_passport',
       'show_quote',
       'show_search_results',
     ]);
@@ -912,5 +913,39 @@ describe('the listing editor, an MCP Apps view that acts, over POST /mcp', () =>
     expect(content.mimeType).toBe(UI_MIME_TYPE);
     expect(content._meta.ui.csp).toEqual({ connectDomains: [], resourceDomains: [new URL(app.address).origin] });
     expect(content.text).not.toMatch(/publish_listing|request_approval|set_arrival_instructions/);
+  });
+});
+
+describe('the traveller passport, an MCP Apps view, over POST /mcp', () => {
+  const PASSPORT = 'ui://openstay/traveller-passport-v1.html';
+  type Answered = { isError?: boolean; structuredContent: Record<string, unknown> & { shown: string[] } };
+  const reader = (email: string, scopes: string) => `delegated:auth0|reader-${++serial}:${email}:chatgpt:${scopes}`;
+  const called = async (name: string, args: Record<string, unknown>, token?: string) =>
+    (await rpc('tools/call', { name, arguments: args }, token)).result as Answered;
+
+  it('answers the traveller their own passport, as get_my_passport does, and the view changes what the host sees', async () => {
+    const traveller = await account(['traveller']);
+    const tools = ((await rpc('tools/list', {})).result as { tools: Tool[] }).tools;
+    expect(tools.find(tool => tool.name === 'show_my_passport')!._meta).toMatchObject({
+      ui: { resourceUri: PASSPORT },
+      securitySchemes: [{ type: 'oauth2', scopes: ['profile:read'] }],
+    });
+    const shown = await called('show_my_passport', {}, reader(traveller.email, 'profile:read'));
+    expect(shown.isError).toBeFalsy();
+    expect(shown.structuredContent).toMatchObject({ shown: [], stamps: [] });
+    expect(shown.structuredContent).toEqual(
+      (await called('get_my_passport', {}, reader(traveller.email, 'profile:read'))).structuredContent,
+    );
+
+    const changed = await called(
+      'set_passport_visibility',
+      { shown: { city: true } },
+      reader(traveller.email, 'profile:write'),
+    );
+    expect(changed.isError).toBeFalsy();
+    expect(changed.structuredContent.shown).toEqual(['city']);
+
+    expect((await called('show_my_passport', {})).isError).toBe(true);
+    expect((await called('show_my_passport', {}, reader(traveller.email, 'booking:read'))).isError).toBe(true);
   });
 });

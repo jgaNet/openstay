@@ -467,7 +467,8 @@ relationships:
       An organisation is a set of accounts and what each may do; the listings it holds are Listings' fact, kept on the
       listing. Accounts asks which listings an organisation holds through a port it owns (OrganisationListings),
       answered from Listings' read model when the organisation is read (ADR 26). A traveller's export also gathers the listings they saved
-      (TravellerFavourites), asked the same way (ADR 51).
+      (TravellerFavourites), asked the same way (ADR 51). A traveller's passport names the city of each stay they completed
+      (ListingPlaces) and refuses a preferred setting the shared list does not name (ListingSettingNames) (ADR 144).
   - upstream: Accounts
     downstream: Booking
     patterns: [customer-supplier, anti-corruption-layer]
@@ -615,7 +616,6 @@ relationships:
     downstream: Accounts
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
-    planned: true
     why: >-
       An upheld report of a traveller's passport photo must take the photo off the passport, and only Accounts keeps the passport.
       Moderation says that a decision was upheld, in its own words, once per subject; Accounts removes the photo by moderation and
@@ -715,7 +715,8 @@ relationships:
     mechanism: owned-port
     why: >-
       A traveller's export gathers their bookings, quotes and holds (TravellerBookings), and closing an account is refused while a stay is to come;
-      Accounts asks Booking through ports it owns (J4 session, features 49 and 50).
+      Accounts asks Booking through ports it owns (J4 session, features 49 and 50). A traveller's passport is shown to the
+      hosts they asked to stay with and stamped with the stays they completed (TravellerStays, ADR 144).
   - upstream: Payments
     downstream: Accounts
     patterns: [customer-supplier, anti-corruption-layer]

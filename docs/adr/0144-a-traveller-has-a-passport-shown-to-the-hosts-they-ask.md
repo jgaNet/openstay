@@ -1,7 +1,8 @@
 # 144. A traveller has a passport, shown to the hosts they ask to stay with and to nobody else, and it keeps no identity document
 
-Date: 2026-12-10. **Proposed**; decided with the maintainer in the storm of the same day
-(`conventions/storms/traveller-passport.yaml`). Depends on ADR 52 (closing an account), ADR 67 (upholding a report) and
+Date: 2026-12-10. **Accepted**; decided with the maintainer in the storm of the same day
+(`conventions/storms/traveller-passport.yaml`), and carried by its first version the same day (see *What the first
+version settled*). Depends on ADR 52 (closing an account), ADR 67 (upholding a report) and
 ADR 106 (a sensitive document is kept no longer than the decision it serves).
 
 ## Context
@@ -30,14 +31,15 @@ keeps.
 - **A host sees it from the request on, and only then.** A host, or a member of the listing's organisation, who has a
   request, a quote awaiting acceptance or a booking of the traveller on one of their listings reads the presented face
   (`GetTravellerPassport`); anyone else is refused (`PassportNotShared`, 403). Accounts asks Booking through a port it
-  owns (`TravellerHosts`), over the existing relationship Booking → Accounts. The passport has no public page and is
+  owns (`TravellerStays`), over the existing relationship Booking → Accounts. An administrator may read it too, to
+  moderate its photo. The passport has no public page and is
   never indexed.
 - **Minimal by default, element by element.** The first name and initial, the visas and the reviews by hosts are always
   shown to such a host. The photo, the presentation, the languages, the city, the date joined and the stamps are each
   shown only once the traveller chooses to show them (`SetPassportVisibility`). The travel preferences are never shown.
 - **What is derived is never declared.** A visa is a check the account passed (an email verified, two-factor sign-in
   on). A stamp is one completed stay (checked out, not cancelled), with the city, the country and the month, read from
-  Booking through `TravellerBookings` when the passport is read. The reviews are read from Reviews where the passport is
+  Booking through `TravellerStays` when the passport is read. The reviews are read from Reviews where the passport is
   shown, by the site and the assistants; Accounts keeps no copy of any of them.
 - **The photo is a file of Accounts, and can be reported.** Sent as a file, normalised as a listing photo is (one size,
   one format, its metadata removed), kept behind a port Accounts owns (`PassportPhotoFiles`), replaced by the next one,
@@ -62,3 +64,23 @@ keeps.
 - Moderation gains a fourth kind of subject, and Accounts its first reaction to a decision of Moderation.
 - The surfaces follow: a page `/passport/` on the site, a view of the passport in the assistants (`show_my_passport`)
   and a tool for the host's side, linked from the host's booking views; Booking's own reads are unchanged.
+
+## What the first version settled
+
+Writing the first version answered questions the storm had left to it; the storm file says the same.
+
+- **One port to Booking, `TravellerStays`.** Who may read a passport and which stays stamp it are two readings of the
+  same list — the traveller's bookings, each with its listing, its host, its status and its dates — so Accounts asks
+  Booking for that list once, instead of the two ports (`TravellerHosts`, `TravellerBookings`) the storm named. A host
+  reads the passport while a booking of theirs is requested or confirmed; a member of the organisation that holds the
+  listing reads it on the same terms.
+- **The place of a stamp is Listings'.** The city and the country of a stay are asked of Listings through
+  `ListingPlaces`, beside `ListingSettingNames`, over the relationship Listings → Accounts.
+- **"Traveller since" is the month of the first completed stay**, not the date the account was opened: it says what
+  OpenStay knows of the traveller's travels, and it is derived as the stamps are.
+- **The photo is private and read at its own address**, `GET /accounts/passport-photos/{param}` (`GetPassportPhoto`), by
+  whoever may read the passport, and by a host only while the traveller shows it. Its bytes are kept by Accounts in its
+  own store, never on a public address; the assistants receive it inlined in the passport's answer.
+- **The display currency is refused by the shared kernel's rule**, `InvalidCurrency`, as every other currency is.
+- **The host's name on the card is the first name and the initial of the last name** (`Camille M.`); a passport with no
+  name says none.

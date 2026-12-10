@@ -119,7 +119,7 @@ export class TravellerPassport extends AggregateRoot {
   }
 
   /** Opens an account's passport, empty and with every element hidden. Its identity is generated here. */
-  static open(accountId: Id): TravellerPassport {
+  static openFor(accountId: Id): TravellerPassport {
     const passport = new TravellerPassport(
       Id.generate(),
       accountId,

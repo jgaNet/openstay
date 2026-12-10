@@ -20,7 +20,7 @@ export class PassportPhotoFile {
     readonly size: number,
   ) {}
 
-  static create(bytes: Uint8Array): IResult<PassportPhotoFile> {
+  static from(bytes: Uint8Array): IResult<PassportPhotoFile> {
     if (bytes.length < 1 || bytes.length > PassportPhotoFile.MAX_BYTES) {
       return Result.fail(new PassportPhotoRefused('size'));
     }

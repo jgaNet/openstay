@@ -1,10 +1,10 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
-import { IResult, Result } from '@Architecture/Domain';
+import { Id, IResult, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 
 import { IPassportRepository } from '@Contexts/Accounts/Domain/Passport/Ports/IPassportRepository';
+import { TravellerPassport } from '@Contexts/Accounts/Domain/Passport/TravellerPassport';
 import { IListingSettingNames } from '@Contexts/Accounts/Application/Ports/IListingSettingNames';
-import { passportOf } from '@Contexts/Accounts/Application/Passports';
 
 import { SetTravelPreferencesCommandEvent } from './SetTravelPreferencesCommandEvent';
 
@@ -24,7 +24,9 @@ export class SetTravelPreferencesCommandHandler extends CommandHandler<SetTravel
     const by = requireSignedIn(context, 'Accounts');
     if (by.isFailure()) return by;
 
-    const passport = await passportOf(this.passports, by.data.value);
+    // A passport is opened by its traveller's first change (ADR 144).
+    const passport =
+      (await this.passports.findByAccount(by.data.value)) ?? TravellerPassport.openFor(new Id(by.data.value));
     const set = passport.setPreferences(payload, await this.settings.names());
     if (set.isFailure()) return set;
 
