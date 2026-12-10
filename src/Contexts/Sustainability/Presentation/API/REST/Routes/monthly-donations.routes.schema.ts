@@ -28,7 +28,7 @@ const MonthlyDonationProperties = {
   amount: { type: 'integer' },
   public: { type: 'boolean' },
   name: { type: ['string', 'null'] },
-  status: { type: 'string', enum: ['pending', 'active', 'stopped', 'lapsed'] },
+  status: { type: 'string', enum: ['pending', 'active', 'stopped', 'lapsed', 'abandoned'] },
   payUrl: { type: ['string', 'null'] },
   monthsPaid: { type: 'integer' },
   createdAt: { type: 'string' },

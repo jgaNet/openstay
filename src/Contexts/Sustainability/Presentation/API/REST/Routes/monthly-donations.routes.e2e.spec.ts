@@ -365,6 +365,32 @@ describe('Monthly donations (ADR 139)', () => {
     ).toHaveLength(0);
   });
 
+  it('is abandoned when the page of its first month expires unpaid, and nobody is told', async () => {
+    const donor = await account(api, 'monthly-abandon@example.com');
+    const id = await pledged(donor.token);
+    await until(
+      () => read(id, donor.token),
+      found => found.payUrl !== null,
+    );
+
+    expect(
+      await webhook('subscription.ended', {
+        subscription: 'cs_unknown',
+        reference: `monthly-donation:${id}`,
+        reason: 'expired',
+      }),
+    ).toBe(200);
+    const abandoned = await until(
+      () => read(id, donor.token),
+      found => found.status === 'abandoned',
+    );
+    expect(abandoned).toMatchObject({ status: 'abandoned', monthsPaid: 0 });
+    expect(abandoned.endedAt).not.toBeNull();
+
+    await new Promise(resolve => setTimeout(resolve, 200));
+    expect(offers.filter(offer => offer.accountId === donor.id)).toHaveLength(0);
+  });
+
   it('lapses when the provider gives up, and offers its donor a notice', async () => {
     const donor = await account(api, 'monthly-lapse@example.com');
     const id = await active(donor.token);

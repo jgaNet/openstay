@@ -15,6 +15,7 @@ import { accountStatus } from '@Contexts/Payments/Infrastructure/StripePaymentPr
  * | ------------------------------------------------------------- | ------------------- |
  * | `checkout.session.completed` (paid), `…async_payment_succeeded` | `payment.succeeded` |
  * | `checkout.session.async_payment_failed`, `…expired`           | `payment.failed`    |
+ * | `checkout.session.expired` of a subscription                  | `subscription.ended` |
  * | `refund.created`/`refund.updated`/`refund.failed`, by status  | `refund.succeeded` / `refund.failed` |
  * | `charge.dispute.created`, `charge.dispute.closed`             | `dispute.created`, `dispute.closed` |
  * | `transfer.created`                                            | `payout.paid`       |
@@ -106,6 +107,17 @@ export class StripeWebhooks implements IProviderWebhooks {
       case 'checkout.session.async_payment_failed':
         return { type: 'payment.failed', data: { id: text(object, 'id'), reason: 'async_payment_failed' } };
       case 'checkout.session.expired':
+        // The page of a monthly donation's first month expired unpaid: the subscription never began, and the pledge is given up (ADR 139).
+        if (text(object, 'mode') === 'subscription') {
+          return {
+            type: 'subscription.ended',
+            data: {
+              subscription: text(object, 'id'),
+              reference: text(child(object, 'metadata'), 'reference'),
+              reason: 'expired',
+            },
+          };
+        }
         return { type: 'payment.failed', data: { id: text(object, 'id'), reason: 'expired' } };
 
       case 'refund.created':

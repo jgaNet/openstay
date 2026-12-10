@@ -7,6 +7,7 @@ import {
 
 import { MONTHLY_DONATION_STATUSES, MonthlyDonationSnapshot, MonthlyDonationStatus } from './DTOs';
 import {
+  MonthlyDonationAbandonedEvent,
   MonthlyDonationActivatedEvent,
   MonthlyDonationAmountChangedEvent,
   MonthlyDonationLapsedEvent,
@@ -19,7 +20,7 @@ import { MonthlyDonationEnded, MonthlyDonationNotActive, MonthlyDonationNotYours
  * A monthly donation (ADR 139): an account's pledge to give OpenStay an amount every month through the provider. It is never a booking's
  * money and never a commission. Its id is born here, when it is pledged; it is `pending` until the provider takes a first month, then
  * `active`. Its donor stops it, or changes its amount from the next month on; the provider may give up a month it cannot take, and it
- * lapses. `stopped` and `lapsed` are ended, and final. Each month the provider takes is a donation of its own, which the pledge counts
+ * lapses, or, if it never ran, is abandoned. `stopped`, `lapsed` and `abandoned` are ended, and final. Each month the provider takes is a donation of its own, which the pledge counts
  * once by the provider's charge id.
  */
 export class MonthlyDonation extends AggregateRoot {
@@ -147,10 +148,21 @@ export class MonthlyDonation extends AggregateRoot {
     return true;
   }
 
-  /** The provider gave up: the pledge lapses, and its donor is told. One that is already ended changes nothing and records nothing. */
+  /**
+   * The provider gave up: a pledge that ran lapses, and its donor is told; one whose first month was never paid (its page expired) is
+   * abandoned, and nobody is told. One that is already ended changes nothing and records nothing.
+   */
   lapse(input: { at: Date }): void {
     if (this.#isEnded()) return;
     const at = input.at.toISOString();
+    if (this.#status === 'pending') {
+      this.#status = 'abandoned';
+      this.#endedAt = at;
+      this.record(
+        MonthlyDonationAbandonedEvent.set({ monthlyDonationId: this._id.value, accountId: this.#accountId, at }),
+      );
+      return;
+    }
     this.#status = 'lapsed';
     this.#endedAt = at;
     this.record(
@@ -177,7 +189,7 @@ export class MonthlyDonation extends AggregateRoot {
   }
 
   #isEnded(): boolean {
-    return this.#status === 'stopped' || this.#status === 'lapsed';
+    return this.#status === 'stopped' || this.#status === 'lapsed' || this.#status === 'abandoned';
   }
 
   get accountId(): string {

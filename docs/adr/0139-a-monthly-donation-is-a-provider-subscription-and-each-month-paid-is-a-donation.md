@@ -12,7 +12,8 @@ pledge, what a month the provider cannot take means, and that the donor is told 
 
 - **A monthly donation is Sustainability's** (`MonthlyDonation`, `POST /monthly-donations`): its donor, its amount in cents (at least
   100, as a donation's), whether it is public and its name. It is `pending` until the provider takes a first month, then `active`;
-  `stopped` by its donor or `lapsed` when the provider gives up are both ended, and final. Its id is born when it is pledged, and every
+  `stopped` by its donor, `lapsed` when the provider gives up a pledge that ran, or `abandoned` when it gives up one whose first month
+  was never paid, are ended, and final. Its id is born when it is pledged, and every
   later fact about it carries that id (DOMAIN-IDENTITY).
 - **The provider takes each month, as a subscription.** Sustainability says `MonthlyDonationPledged`; Payments opens a
   `DonationSubscription` of its own, asked of the provider once under `monthly-donation:<id>` and the monthly donation's own
@@ -39,7 +40,10 @@ pledge, what a month the provider cannot take means, and that the donor is told 
 
 - The provider port gains three requests: open a subscription, change its amount, end it. A provider without subscriptions refuses
   them, and a pledge is refused by name without a provider (`NoPaymentProvider`), as a donation is.
-- A pledge whose first page is abandoned stays `pending`; its donor may stop it.
+- A pledge whose first page is abandoned is `abandoned` once the provider's page expires (a day, at Stripe: `checkout.session.expired`
+  in subscription mode is read as the subscription ended); its donor gave nothing and is not told. OpenStay runs no sweep of its own.
+- Each month paid writes its charge and its fee in the donations' ledger under `monthly-donation:<id>`, and the provider's side of
+  reconciliation finds that reference through the charge's invoice and its subscription (ADR 41).
 - A donation's view names the monthly donation it came from (`monthlyDonationId`, null for a one-off donation).
 - Notifications learns a fact of Sustainability's for the first time; it reads only the integration event, through an anti-corruption
   handler, and nothing of the donation's money.

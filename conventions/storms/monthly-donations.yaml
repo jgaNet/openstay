@@ -45,6 +45,11 @@ hotSpots:
     Refused by name (MonthlyDonationNotActive), found while writing the code and kept by the owner's decision that a new amount
     is taken from the next month on: a pledge with no month paid has no next month at the provider yet. Its donor stops it and
     pledges again (ADR 139).
+- question: A pledge whose first month is never paid?
+  decision: >-
+    Abandoned (MonthlyDonationAbandoned), not lapsed, when the provider gives it up: Stripe's page of the first month expires
+    after a day unpaid, and that expiry ends the subscription that never began. Its donor gave nothing and is not told; the
+    pledge is ended, and they may pledge again. No sweep of OpenStay's own decides it (the owner, 10 December 2026, ADR 139).
 contexts:
 - id: Sustainability
   commands:
@@ -75,6 +80,7 @@ contexts:
     route: GET /monthly-donations/mine
   events:
   - DonationReceived
+  - MonthlyDonationAbandoned
   - MonthlyDonationActivated
   - MonthlyDonationAmountChanged
   - MonthlyDonationLapsed
@@ -106,6 +112,7 @@ contexts:
     kind: integration-event
     publishes: []
     events:
+    - MonthlyDonationAbandoned
     - MonthlyDonationLapsed
   - 'on': MonthlyDonationLapsed
     kind: domain-event

@@ -3,6 +3,7 @@ import { DonationReceivedEvent } from '@Contexts/Sustainability/Domain/Donation/
 
 import { MonthlyDonation } from './MonthlyDonation';
 import {
+  MonthlyDonationAbandonedEvent,
   MonthlyDonationActivatedEvent,
   MonthlyDonationAmountChangedEvent,
   MonthlyDonationLapsedEvent,
@@ -144,6 +145,18 @@ describe('MonthlyDonation', () => {
     stopped.lapse({ at: later });
     expect(stopped.toSnapshot().status).toBe('stopped');
     expect(stopped.pullDomainEvents()).toHaveLength(0);
+  });
+
+  it('is abandoned, not lapsed, when the provider gives up before a first month is paid, and is then ended', () => {
+    const monthly = pledged();
+    monthly.lapse({ at: later });
+
+    expect(monthly.toSnapshot()).toMatchObject({ status: 'abandoned', endedAt: '2027-01-10T10:00:00.000Z' });
+    const events = monthly.pullDomainEvents();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toBeInstanceOf(MonthlyDonationAbandonedEvent);
+    expect(refusal(monthly.stop({ by: 'donor', at }))).toBe('MonthlyDonationEnded');
+    expect(refusal(monthly.changeAmount({ by: 'donor', amount: 2000, at }))).toBe('MonthlyDonationEnded');
   });
 
   it('counts a month taken after a stop as money given, and stays stopped', () => {

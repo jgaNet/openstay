@@ -101,6 +101,25 @@ describe("StripeWebhooks, Stripe's events in OpenStay's words", () => {
     });
   });
 
+  it('reads the expired page of a monthly donation’s first month as its subscription ended, under its pledge (ADR 139)', async () => {
+    const webhooks = webhooksWith();
+    const expired = signed(
+      event('checkout.session.expired', {
+        id: 'cs_3',
+        mode: 'subscription',
+        metadata: { reference: 'monthly-donation:md_1' },
+      }),
+    );
+    expect(await webhooks.read(expired.body, expired.headers, now)).toMatchObject({
+      events: [
+        {
+          type: 'subscription.ended',
+          data: { subscription: 'cs_3', reference: 'monthly-donation:md_1', reason: 'expired' },
+        },
+      ],
+    });
+  });
+
   it('reads a refund by its status, with the booking and the session it carries', async () => {
     const webhooks = webhooksWith();
     const refund = (type: string, status: string) =>

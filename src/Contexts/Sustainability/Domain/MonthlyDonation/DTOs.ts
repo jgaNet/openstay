@@ -1,11 +1,17 @@
 /**
- * A monthly donation's status (ADR 139): `pending` until the provider takes a first month, then `active`; `stopped` by its donor or
- * `lapsed` when the provider gave up are both ended, and final.
+ * A monthly donation's status (ADR 139): `pending` until the provider takes a first month, then `active`; `stopped` by its donor,
+ * `lapsed` when the provider gave up a pledge that ran, or `abandoned` when its first month was never paid, are ended, and final.
  */
-export type MonthlyDonationStatus = 'pending' | 'active' | 'stopped' | 'lapsed';
+export type MonthlyDonationStatus = 'pending' | 'active' | 'stopped' | 'lapsed' | 'abandoned';
 
 /** Every status a monthly donation can have. */
-export const MONTHLY_DONATION_STATUSES: readonly MonthlyDonationStatus[] = ['pending', 'active', 'stopped', 'lapsed'];
+export const MONTHLY_DONATION_STATUSES: readonly MonthlyDonationStatus[] = [
+  'pending',
+  'active',
+  'stopped',
+  'lapsed',
+  'abandoned',
+];
 
 /** A monthly donation as it is kept, with the version it was read at. */
 export interface MonthlyDonationSnapshot {

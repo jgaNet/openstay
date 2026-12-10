@@ -30,6 +30,16 @@ export class MonthlyDonationAmountChangedEvent extends DomainEvent<{
   at: string;
 }> {}
 
+/**
+ * The provider gave up a pledge whose first month was never paid (its page expired): the monthly donation is abandoned. Its donor gave
+ * nothing, and nobody is told (ADR 139).
+ */
+export class MonthlyDonationAbandonedEvent extends DomainEvent<{
+  monthlyDonationId: string;
+  accountId: string;
+  at: string;
+}> {}
+
 /** The provider gave up a month it could not take: the monthly donation lapsed, and its donor is told (ADR 139). */
 export class MonthlyDonationLapsedEvent extends DomainEvent<{
   monthlyDonationId: string;

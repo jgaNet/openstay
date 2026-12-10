@@ -5,7 +5,10 @@ import { MonthlyDonationLapsedIntegrationEvent } from '@SharedKernel/Application
 
 import { IMonthlyDonationRepository } from '@Contexts/Sustainability/Domain/MonthlyDonation/Ports/IMonthlyDonationRepository';
 
-/** Payments' word that the provider gave up a monthly donation: it lapses, unless its donor already stopped it (ADR 139). */
+/**
+ * Payments' word that the provider gave up a monthly donation: it lapses, or is abandoned if its first month was never paid, unless its
+ * donor already stopped it (ADR 139).
+ */
 export class MonthlyDonationLapsedIntegrationEventHandler extends EventHandler<MonthlyDonationLapsedIntegrationEvent> {
   constructor(
     private readonly monthlyDonations: IMonthlyDonationRepository,
