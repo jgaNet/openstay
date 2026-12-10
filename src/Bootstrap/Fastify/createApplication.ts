@@ -168,6 +168,7 @@ import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/a
 import { SignInAttempts } from '@Contexts/Accounts/Presentation/SignInAttempts';
 import { actingRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/acting.routes';
 import { traderRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/trader.routes';
+import { passportRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/passport.routes';
 import { IEmailVerificationCodes } from '@Contexts/Accounts/Application/Ports/IEmailVerificationCodes';
 import { RandomEmailVerificationCodes } from '@Contexts/Accounts/Infrastructure/RandomEmailVerificationCodes';
 import { organisationRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/organisations.routes';
@@ -175,6 +176,9 @@ import { BookingsOfTravellers } from '@Contexts/Accounts/Infrastructure/Bookings
 import { FavouritesOfTravellers } from '@Contexts/Accounts/Infrastructure/FavouritesOfTravellers';
 import { ReceiptsOfTravellers } from '@Contexts/Accounts/Infrastructure/ReceiptsOfTravellers';
 import { StaysOfAccounts } from '@Contexts/Accounts/Infrastructure/StaysOfAccounts';
+import { StaysOfTravellers } from '@Contexts/Accounts/Infrastructure/StaysOfTravellers';
+import { PlacesOfListings } from '@Contexts/Accounts/Infrastructure/PlacesOfListings';
+import { SettingNamesOfListings } from '@Contexts/Accounts/Infrastructure/SettingNamesOfListings';
 import { PostgresBookingQueries } from '@Contexts/Booking/Infrastructure/PostgresBookingQueries';
 import { PostgresQuoteQueries } from '@Contexts/Booking/Infrastructure/PostgresQuoteQueries';
 import { PostgresHoldQueries } from '@Contexts/Booking/Infrastructure/PostgresHoldQueries';
@@ -519,6 +523,12 @@ export async function createApplication({
     new ReceiptsOfTravellers(new PostgresReceiptQueries(database)),
     // Closing an account is refused while a stay is to come, which Booking's read model answers (ADR 52).
     new StaysOfAccounts(new PostgresBookingQueries(database, clock)),
+    // A traveller's passport reads their bookings from Booking, and where listings are and their settings from Listings (ADR 144).
+    {
+      stays: new StaysOfTravellers(new PostgresBookingQueries(database, clock)),
+      places: new PlacesOfListings(new PostgresListingQueries(database)),
+      settingNames: new SettingNamesOfListings(new PostgresListingQueries(database)),
+    },
     adminEmails,
     clock,
     emailCodeTtlSeconds,
@@ -858,6 +868,7 @@ export async function createApplication({
     .registerRoutes('/', approvalRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', organisationRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', traderRoutes, { accountsModule: accounts.module })
+    .registerRoutes('/', passportRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', listingRoutes, { listingsModule: listings.module })
     .registerRoutes('/', favouriteRoutes, { listingsModule: listings.module })
     .registerRoutes('/', pricingRoutes, { pricingModule: pricing })

@@ -10,6 +10,7 @@ import {
   MessageReportedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/MessagingIntegrationEvents';
 import { ReviewReportedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ReviewIntegrationEvents';
+import { PassportPhotoReportedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
 import { Clock } from '@SharedKernel/Application/Clock';
 
 import { ReportListingCommandEvent } from '@Contexts/Moderation/Application/Commands/ReportListing/ReportListingCommandEvent';
@@ -22,6 +23,7 @@ import { BookingCancelledIntegrationEventHandler } from '@Contexts/Moderation/Ap
 import { ConversationStartedIntegrationEventHandler } from '@Contexts/Moderation/Application/Events/ConversationStartedIntegrationEventHandler';
 import { MessageReportedIntegrationEventHandler } from '@Contexts/Moderation/Application/Events/MessageReportedIntegrationEventHandler';
 import { ReviewReportedIntegrationEventHandler } from '@Contexts/Moderation/Application/Events/ReviewReportedIntegrationEventHandler';
+import { PassportPhotoReportedIntegrationEventHandler } from '@Contexts/Moderation/Application/Events/PassportPhotoReportedIntegrationEventHandler';
 import { ReportUpheldHandler } from '@Contexts/Moderation/Application/Events/ReportUpheldHandler';
 import { ReportUpheldDecisionHandler } from '@Contexts/Moderation/Application/Events/ReportUpheldDecisionHandler';
 import { ReportDismissedHandler } from '@Contexts/Moderation/Application/Events/ReportDismissedHandler';
@@ -90,6 +92,10 @@ export function moderationWiring(
       },
       { event: MessageReportedIntegrationEvent, handlers: [new MessageReportedIntegrationEventHandler(cases)] },
       { event: ReviewReportedIntegrationEvent, handlers: [new ReviewReportedIntegrationEventHandler(cases)] },
+      {
+        event: PassportPhotoReportedIntegrationEvent,
+        handlers: [new PassportPhotoReportedIntegrationEventHandler(cases)],
+      },
       { event: BookingCancelledIntegrationEvent, handlers: [new BookingCancelledIntegrationEventHandler(watches)] },
       {
         event: ConversationStartedIntegrationEvent,

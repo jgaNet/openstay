@@ -17,6 +17,14 @@ function handler(known = true) {
     { favouritesOf: note('favourites') },
     { receiptsOf: note('receipts') },
     () => new Date('2026-11-12T10:00:00.000Z'),
+    {
+      findByAccount: (id: string) => {
+        asked.push(`passport:${id}`);
+        return Promise.resolve(null);
+      },
+      findByPhoto: () => Promise.resolve(null),
+      findPhoto: () => Promise.resolve(null),
+    },
   );
 }
 
@@ -27,8 +35,18 @@ describe('ExportMyDataQueryHandler', () => {
     const result = await handler().handle({}, signedIn('a-1'));
 
     expect(result.isSuccess()).toBe(true);
-    expect(result.data).toEqual({ account, bookings: [], quotes: [], holds: [], favourites: [], receipts: [] });
-    expect(asked.sort()).toEqual(['bookings:a-1', 'favourites:a-1', 'holds:a-1', 'quotes:a-1', 'receipts:a-1'].sort());
+    expect(result.data).toEqual({
+      account,
+      bookings: [],
+      quotes: [],
+      holds: [],
+      favourites: [],
+      receipts: [],
+      passport: null,
+    });
+    expect(asked.sort()).toEqual(
+      ['bookings:a-1', 'favourites:a-1', 'holds:a-1', 'passport:a-1', 'quotes:a-1', 'receipts:a-1'].sort(),
+    );
   });
 
   it('refuses a caller who is not signed in', async () => {

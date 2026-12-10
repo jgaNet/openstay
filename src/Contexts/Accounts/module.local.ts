@@ -55,6 +55,35 @@ import { UnmarkAccountAsDemoCommandEvent } from '@Contexts/Accounts/Application/
 import { UnmarkAccountAsDemoCommandHandler } from '@Contexts/Accounts/Application/Commands/UnmarkAccountAsDemo/UnmarkAccountAsDemoCommandHandler';
 import { AccountMarkedAsDemoHandler } from '@Contexts/Accounts/Application/Events/AccountMarkedAsDemoHandler';
 import { AccountUnmarkedAsDemoHandler } from '@Contexts/Accounts/Application/Events/AccountUnmarkedAsDemoHandler';
+import { DescribePassportCommandEvent } from '@Contexts/Accounts/Application/Commands/DescribePassport/DescribePassportCommandEvent';
+import { DescribePassportCommandHandler } from '@Contexts/Accounts/Application/Commands/DescribePassport/DescribePassportCommandHandler';
+import { SetPassportVisibilityCommandEvent } from '@Contexts/Accounts/Application/Commands/SetPassportVisibility/SetPassportVisibilityCommandEvent';
+import { SetPassportVisibilityCommandHandler } from '@Contexts/Accounts/Application/Commands/SetPassportVisibility/SetPassportVisibilityCommandHandler';
+import { SetPassportPhotoCommandEvent } from '@Contexts/Accounts/Application/Commands/SetPassportPhoto/SetPassportPhotoCommandEvent';
+import { SetPassportPhotoCommandHandler } from '@Contexts/Accounts/Application/Commands/SetPassportPhoto/SetPassportPhotoCommandHandler';
+import { RemovePassportPhotoCommandEvent } from '@Contexts/Accounts/Application/Commands/RemovePassportPhoto/RemovePassportPhotoCommandEvent';
+import { RemovePassportPhotoCommandHandler } from '@Contexts/Accounts/Application/Commands/RemovePassportPhoto/RemovePassportPhotoCommandHandler';
+import { SetTravelPreferencesCommandEvent } from '@Contexts/Accounts/Application/Commands/SetTravelPreferences/SetTravelPreferencesCommandEvent';
+import { SetTravelPreferencesCommandHandler } from '@Contexts/Accounts/Application/Commands/SetTravelPreferences/SetTravelPreferencesCommandHandler';
+import { ReportPassportPhotoCommandEvent } from '@Contexts/Accounts/Application/Commands/ReportPassportPhoto/ReportPassportPhotoCommandEvent';
+import { ReportPassportPhotoCommandHandler } from '@Contexts/Accounts/Application/Commands/ReportPassportPhoto/ReportPassportPhotoCommandHandler';
+import { GetMyPassportQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyPassport/GetMyPassportQueryHandler';
+import { GetTravellerPassportQueryHandler } from '@Contexts/Accounts/Application/Queries/GetTravellerPassport/GetTravellerPassportQueryHandler';
+import { GetPassportPhotoQueryHandler } from '@Contexts/Accounts/Application/Queries/GetPassportPhoto/GetPassportPhotoQueryHandler';
+import { PassportPhotoReportedHandler } from '@Contexts/Accounts/Application/Events/PassportPhotoReportedHandler';
+import { ErasePassportOnAccountClosedHandler } from '@Contexts/Accounts/Application/Events/ErasePassportOnAccountClosedHandler';
+import { PassportReportUpheldIntegrationEventHandler } from '@Contexts/Accounts/Application/Events/PassportReportUpheldIntegrationEventHandler';
+import { PassportReaders } from '@Contexts/Accounts/Application/Passports';
+import { IListingPlaces } from '@Contexts/Accounts/Application/Ports/IListingPlaces';
+import { IListingSettingNames } from '@Contexts/Accounts/Application/Ports/IListingSettingNames';
+import { IPassportPhotoNormaliser } from '@Contexts/Accounts/Application/Ports/IPassportPhotoNormaliser';
+import { ITravellerStays } from '@Contexts/Accounts/Application/Ports/ITravellerStays';
+import { PassportPhotoReportedEvent } from '@Contexts/Accounts/Domain/Passport/PassportEvents';
+import { PostgresPassports } from '@Contexts/Accounts/Infrastructure/PostgresPassports';
+import { PostgresPassportQueries } from '@Contexts/Accounts/Infrastructure/PostgresPassportQueries';
+import { PostgresPassportPhotoFiles } from '@Contexts/Accounts/Infrastructure/PostgresPassportPhotoFiles';
+import { SharpPassportPhotoNormaliser } from '@Contexts/Accounts/Infrastructure/SharpPassportPhotoNormaliser';
+import { ReportUpheldIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ModerationIntegrationEvents';
 import { PostgresAccountQueries } from '@Contexts/Accounts/Infrastructure/PostgresAccountQueries';
 import { PostgresAccounts } from '@Contexts/Accounts/Infrastructure/PostgresAccounts';
 import { PostgresOrganisationQueries } from '@Contexts/Accounts/Infrastructure/PostgresOrganisationQueries';
@@ -175,7 +204,17 @@ import { PostgresActingSessionQueries } from '@Contexts/Accounts/Infrastructure/
  * request, at `clock`; the MCP transport asks GetActingSession, as the administrator, at each call.
  * `passwordResetTokens` proposes the tokens a password reset link carries, 32 random bytes (ADR 128); a link works for
  * PASSWORD_RESET_TTL_SECONDS, half an hour.
+ * `passport` holds what the traveller's passport asks other contexts (ADR 144), each through a port Accounts owns: the traveller's
+ * bookings (Booking), where listings are and the names of their settings (Listings); its photos are normalised by `normaliser`.
  */
+/** What a passport asks of Booking and Listings, and how its photos are normalised (ADR 144). */
+export interface PassportSources {
+  stays: ITravellerStays;
+  places: IListingPlaces;
+  settingNames: IListingSettingNames;
+  normaliser?: IPassportPhotoNormaliser;
+}
+
 /** How long a password reset link works: half an hour (ADR 128). */
 export const PASSWORD_RESET_TTL_SECONDS = 1800;
 
@@ -186,6 +225,7 @@ export function accountsWiring(
   travellerFavourites: ITravellerFavourites,
   travellerReceipts: ITravellerReceipts,
   staysToCome: IStaysToCome,
+  passport: PassportSources,
   administratorEmails: string,
   clock: Clock,
   emailCodeTtlSeconds: number,
@@ -214,6 +254,15 @@ export function accountsWiring(
   const approvalQueries = new PostgresApprovalQueries(database);
   const actingSessions = new PostgresActingSessions(database);
   const actingSessionQueries = new PostgresActingSessionQueries(database);
+  const passports = new PostgresPassports(database);
+  const passportQueries = new PostgresPassportQueries(database);
+  const passportPhotos = new PostgresPassportPhotoFiles(database);
+  const passportReaders = new PassportReaders(
+    passport.stays,
+    accountQueries,
+    organisationQueries,
+    organisationListings,
+  );
 
   const module = new Module({
     name: 'Accounts',
@@ -313,9 +362,38 @@ export function accountsWiring(
         event: EndActingAsCommandEvent,
         handlers: [new EndActingAsCommandHandler(actingSessions, accountQueries, clock)],
       },
+      { event: DescribePassportCommandEvent, handlers: [new DescribePassportCommandHandler(passports)] },
+      { event: SetPassportVisibilityCommandEvent, handlers: [new SetPassportVisibilityCommandHandler(passports)] },
+      {
+        event: SetPassportPhotoCommandEvent,
+        handlers: [
+          new SetPassportPhotoCommandHandler(
+            passports,
+            passportPhotos,
+            passport.normaliser ?? new SharpPassportPhotoNormaliser(),
+            clock,
+          ),
+        ],
+      },
+      {
+        event: RemovePassportPhotoCommandEvent,
+        handlers: [new RemovePassportPhotoCommandHandler(passports, passportPhotos)],
+      },
+      {
+        event: SetTravelPreferencesCommandEvent,
+        handlers: [new SetTravelPreferencesCommandHandler(passports, passport.settingNames)],
+      },
+      {
+        event: ReportPassportPhotoCommandEvent,
+        handlers: [new ReportPassportPhotoCommandHandler(passports, passportReaders, clock)],
+      },
     ],
     domainEvents: [
-      { event: AccountClosedEvent, handlers: [new AccountClosedHandler()] },
+      {
+        event: AccountClosedEvent,
+        handlers: [new AccountClosedHandler(), new ErasePassportOnAccountClosedHandler(passports, passportPhotos)],
+      },
+      { event: PassportPhotoReportedEvent, handlers: [new PassportPhotoReportedHandler()] },
       { event: TermsPublishedEvent, handlers: [new TermsPublishedHandler()] },
       { event: EmailVerificationRequestedEvent, handlers: [new EmailVerificationRequestedHandler()] },
       { event: PasswordResetRequestedEvent, handlers: [new PasswordResetRequestedHandler()] },
@@ -336,10 +414,33 @@ export function accountsWiring(
       { event: ActingStartedEvent, handlers: [new ActingStartedHandler()] },
       { event: ActingEndedEvent, handlers: [new ActingEndedHandler()] },
     ],
+    integrationEvents: [
+      {
+        event: ReportUpheldIntegrationEvent,
+        handlers: [new PassportReportUpheldIntegrationEventHandler(passports, passportPhotos)],
+      },
+    ],
     queries: [
       new GetAccountQueryHandler(accountQueries),
       new GetMyAccountQueryHandler(accountQueries),
-      new ExportMyDataQueryHandler(accountQueries, travellerBookings, travellerFavourites, travellerReceipts, clock),
+      new ExportMyDataQueryHandler(
+        accountQueries,
+        travellerBookings,
+        travellerFavourites,
+        travellerReceipts,
+        clock,
+        passportQueries,
+      ),
+      new GetMyPassportQueryHandler(passportQueries, accountQueries, passport.stays, passport.places, clock),
+      new GetTravellerPassportQueryHandler(
+        passportQueries,
+        accountQueries,
+        passportReaders,
+        passport.stays,
+        passport.places,
+        clock,
+      ),
+      new GetPassportPhotoQueryHandler(passportQueries, passportReaders),
       new GetOrganisationQueryHandler(organisationQueries, organisationListings),
       new GetMyOrganisationsQueryHandler(organisationQueries, organisationListings),
       new GetTraderInformationQueryHandler(accountQueries),
