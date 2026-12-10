@@ -3,7 +3,7 @@ export interface DonationLedgerEntry {
   fact: string;
   at: string;
   type: 'charge' | 'fee';
-  /** The reference the provider was sent: `donation:<donationId>`. */
+  /** The reference the provider was sent: `donation:<donationId>`, or `monthly-donation:<id>` for a month of a pledge (ADR 139). */
   reference: string;
   amount: number;
 }

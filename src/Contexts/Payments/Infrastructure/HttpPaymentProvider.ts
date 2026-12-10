@@ -6,6 +6,7 @@ import {
   ProviderPayment,
   ProviderPayout,
   ProviderRefund,
+  ProviderSubscription,
   ProviderTransaction,
 } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { PaymentProviderUnavailable } from '@Contexts/Payments/Application/PaymentExceptions';
@@ -108,6 +109,81 @@ export class HttpPaymentProvider implements IPaymentProvider {
         status: body.status as string,
         payUrl: body.payUrl as string,
       });
+    } catch (error) {
+      return Result.fail(new PaymentProviderUnavailable(error instanceof Error ? error.message : 'no answer'));
+    }
+  }
+
+  async createSubscription({
+    amount,
+    currency,
+    reference,
+    idempotencyKey,
+  }: {
+    amount: number;
+    currency: string;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<ProviderSubscription>> {
+    const answered = await this.#post('/subscriptions', { amount, currency, reference }, idempotencyKey);
+    if (answered.isFailure()) return Result.fail(answered.error);
+    const body = answered.data as Partial<ProviderSubscription> | null;
+    if (body === null || typeof body !== 'object') {
+      return Result.fail(new PaymentProviderUnavailable('the provider answered a subscription it did not describe'));
+    }
+    // The subscription's own checks are the aggregate's: the answer is handed on as the provider gave it (ADR 139).
+    return Result.ok({ id: body.id as string, status: body.status as string, payUrl: body.payUrl as string });
+  }
+
+  async changeSubscriptionAmount({
+    subscription,
+    amount,
+    currency,
+    idempotencyKey,
+  }: {
+    subscription: string;
+    amount: number;
+    currency: string;
+    idempotencyKey: string;
+  }): Promise<IResult<undefined>> {
+    const answered = await this.#post(
+      `/subscriptions/${encodeURIComponent(subscription)}/amount`,
+      { amount, currency },
+      idempotencyKey,
+    );
+    return answered.isFailure() ? Result.fail(answered.error) : Result.ok(undefined);
+  }
+
+  async endSubscription({
+    subscription,
+    idempotencyKey,
+  }: {
+    subscription: string;
+    idempotencyKey: string;
+  }): Promise<IResult<undefined>> {
+    const answered = await this.#post(`/subscriptions/${encodeURIComponent(subscription)}/end`, {}, idempotencyKey);
+    return answered.isFailure() ? Result.fail(answered.error) : Result.ok(undefined);
+  }
+
+  /** A request that creates or changes something, with its idempotency key: the provider's JSON answer, or a failed Result. */
+  async #post(path: string, body: unknown, idempotencyKey: string): Promise<IResult<unknown>> {
+    try {
+      const response = await fetch(`${this.baseUrl.replace(/\/+$/, '')}${path}`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${this.key}`,
+          'content-type': 'application/json',
+          'idempotency-key': idempotencyKey,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => undefined);
+        return Result.fail(new PaymentProviderUnavailable(`the provider answered ${response.status}`));
+      }
+      const text = await response.text();
+      return Result.ok(text === '' ? null : (JSON.parse(text) as unknown));
     } catch (error) {
       return Result.fail(new PaymentProviderUnavailable(error instanceof Error ? error.message : 'no answer'));
     }

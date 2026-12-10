@@ -103,6 +103,7 @@ import { BookingTravellerBookings } from '@Contexts/Sustainability/Infrastructur
 import { PaymentsDonationPayments } from '@Contexts/Sustainability/Infrastructure/PaymentsDonationPayments';
 import { donationRoutes } from '@Contexts/Sustainability/Presentation/API/REST/Routes/donations.routes';
 import { transparencyRoutes } from '@Contexts/Sustainability/Presentation/API/REST/Routes/transparency.routes';
+import { monthlyDonationRoutes } from '@Contexts/Sustainability/Presentation/API/REST/Routes/monthly-donations.routes';
 import { BookingMonthlyBookings } from '@Contexts/Sustainability/Infrastructure/BookingMonthlyBookings';
 import { PaymentsProviderFees } from '@Contexts/Sustainability/Infrastructure/PaymentsProviderFees';
 import { AccountsAdministrators as SustainabilityAccountsAdministrators } from '@Contexts/Sustainability/Infrastructure/AccountsAdministrators';
@@ -874,6 +875,7 @@ export async function createApplication({
     .registerRoutes('/', claimRoutes, { supportModule: support })
     .registerRoutes('/', ticketRoutes, { supportModule: support })
     .registerRoutes('/', donationRoutes, { sustainabilityModule: sustainability })
+    .registerRoutes('/', monthlyDonationRoutes, { sustainabilityModule: sustainability })
     .registerRoutes('/', transparencyRoutes, { sustainabilityModule: sustainability })
     .registerRoutes('/', noticePreferenceRoutes, { notificationsModule: notifications.module })
     .registerRoutes('/', pushSubscriptionRoutes, { notificationsModule: notifications.module })

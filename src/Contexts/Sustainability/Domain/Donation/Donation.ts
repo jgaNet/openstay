@@ -5,6 +5,7 @@ import {
   DonationFailedEvent,
   DonationPaidEvent,
   DonationPledgedEvent,
+  DonationReceivedEvent,
 } from '@Contexts/Sustainability/Domain/Donation/Events/DonationEvents';
 import { InvalidDonationAmount, InvalidDonationName } from './DonationExceptions';
 
@@ -20,6 +21,7 @@ export class Donation extends AggregateRoot {
   readonly #public: boolean;
   readonly #name: string | null;
   readonly #createdAt: string;
+  readonly #monthlyDonationId: string | null;
   #status: DonationStatus;
   #fee: number;
   #paidAt: string | null;
@@ -35,6 +37,7 @@ export class Donation extends AggregateRoot {
     this.#status = s.status;
     this.#fee = s.fee;
     this.#paidAt = s.paidAt;
+    this.#monthlyDonationId = s.monthlyDonationId;
   }
 
   /**
@@ -72,6 +75,7 @@ export class Donation extends AggregateRoot {
       status: 'pending',
       fee: 0,
       paidAt: null,
+      monthlyDonationId: null,
     });
     donation.record(
       DonationPledgedEvent.set({
@@ -79,6 +83,49 @@ export class Donation extends AggregateRoot {
         accountId: input.accountId,
         bookingId: input.bookingId,
         amount: input.amount,
+        at,
+      }),
+    );
+    return Result.ok(donation);
+  }
+
+  /**
+   * One month of a monthly donation, which the provider took (ADR 139): a donation of its own, paid at once with the provider's fee,
+   * naming the monthly donation and carrying its donor's choice to be shown by name. The amount is what the provider took. It opens no
+   * payment, and is never given beside a booking.
+   */
+  static receive(input: {
+    accountId: string;
+    monthlyDonationId: string;
+    amount: number;
+    fee: number;
+    public: boolean;
+    name: string | null;
+    at: Date;
+  }): IResult<Donation> {
+    if (!Number.isInteger(input.amount) || input.amount <= 0) {
+      return Result.fail(new InvalidDonationAmount(input.amount));
+    }
+    const at = input.at.toISOString();
+    const donation = new Donation(Id.generate(), 0, {
+      accountId: input.accountId,
+      amount: input.amount,
+      bookingId: null,
+      public: input.public,
+      name: input.public ? input.name : null,
+      createdAt: at,
+      status: 'paid',
+      fee: input.fee,
+      paidAt: at,
+      monthlyDonationId: input.monthlyDonationId,
+    });
+    donation.record(
+      DonationReceivedEvent.set({
+        donationId: donation._id.value,
+        accountId: input.accountId,
+        monthlyDonationId: input.monthlyDonationId,
+        amount: input.amount,
+        fee: input.fee,
         at,
       }),
     );
@@ -140,6 +187,7 @@ export class Donation extends AggregateRoot {
       fee: this.#fee,
       createdAt: this.#createdAt,
       paidAt: this.#paidAt,
+      monthlyDonationId: this.#monthlyDonationId,
     };
   }
 }

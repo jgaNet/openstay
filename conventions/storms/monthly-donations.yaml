@@ -1,0 +1,197 @@
+# Monthly donations, as the session of 10 December 2026 decided it: a second source of OpenStay's own money beside the
+# one-off donation (feature 80, ADR 82), never a booking's money and never a commission.
+schemaVersion: 1
+feature: monthly-donations
+intent: >-
+  A signed-in account pledges to give OpenStay an amount every month through the provider, changes the amount or stops
+  it; each month the provider takes is one paid donation, never a booking's money and never a commission.
+done: true
+hotSpots:
+- question: Who takes the money each month?
+  decision: >-
+    The provider, as a subscription (the owner, 10 December 2026). Sustainability's MonthlyDonationPledged opens a
+    DonationSubscription of Payments' own, asked of the provider once; the provider takes each month, handles strong
+    authentication and retries a failed month itself, and its webhook says each month paid, with its fee, and when it
+    gave up. OpenStay schedules no charge of its own. The page the donor pays at is read through the port
+    DonationPayments Sustainability already owns, as a one-off donation's is. No provider configured refuses the
+    pledge by name (NoPaymentProvider), as a one-off donation is refused.
+- question: How does a month paid count in the figures?
+  decision: >-
+    As one ordinary donation, paid, with the provider's fee (the owner, 10 December 2026). The MonthlyDonation holds
+    the pledge (its donor, its amount, whether it is public and its name, its state); each month the provider says paid
+    is a Donation of its own, recorded paid at once (DonationReceived) with the monthly donation named, so that
+    transparency, the public donors and the donor's own donations count it with nothing changed. It never opens a
+    payment of its own: DonationPledged is the one-off donation's fact, not this one's.
+- question: What may the donor do with a pledge?
+  decision: >-
+    Stop it, and change its amount (the owner, 10 December 2026). Stopping takes no month after it; the months already
+    paid stay given and nothing is refunded. A new amount is taken from the next month on. Only its donor may stop or
+    change it (MonthlyDonationNotYours); a pledge that is stopped or lapsed is ended and refuses both
+    (MonthlyDonationEnded). An amount is at least 100 cents, as a one-off donation's (InvalidDonationAmount); a public
+    pledge carries a name of 1 to 100 characters (InvalidDonationName), and each month's donation carries its choice.
+    A monthly donation is never given beside a booking.
+- question: A month the provider cannot take?
+  decision: >-
+    The provider retries; the month is no donation. When the provider gives up, the pledge lapses
+    (MonthlyDonationLapsed) and its donor may pledge again (the owner, 10 December 2026). The donor sees the state on
+    their own monthly donations.
+- question: Is the donor told by OpenStay that a pledge lapsed?
+  decision: >-
+    Yes (the owner, 10 December 2026), through a new relationship Sustainability → Notifications declared first (ADR 139).
+    Sustainability says MonthlyDonationInterrupted in its public words, with the monthly donation's id, its donor and its
+    amount; Notifications owes the donor one notice under that id, in their language, which cannot be turned off.
+- question: Changing the amount of a pledge whose first month is not paid?
+  decision: >-
+    Refused by name (MonthlyDonationNotActive), found while writing the code and kept by the owner's decision that a new amount
+    is taken from the next month on: a pledge with no month paid has no next month at the provider yet. Its donor stops it and
+    pledges again (ADR 139).
+- question: A pledge whose first month is never paid?
+  decision: >-
+    Abandoned (MonthlyDonationAbandoned), not lapsed, when the provider gives it up: Stripe's page of the first month expires
+    after a day unpaid, and that expiry ends the subscription that never began. Its donor gave nothing and is not told; the
+    pledge is ended, and they may pledge again. No sweep of OpenStay's own decides it (the owner, 10 December 2026, ADR 139).
+contexts:
+- id: Sustainability
+  commands:
+  - name: PledgeMonthlyDonation
+    actor: a signed-in account
+    route: POST /monthly-donations
+    aggregate: MonthlyDonation
+    events:
+    - MonthlyDonationPledged
+  - name: StopMonthlyDonation
+    actor: a signed-in account
+    route: POST /monthly-donations/{id}/stop
+    aggregate: MonthlyDonation
+    events:
+    - MonthlyDonationStopped
+  - name: ChangeMonthlyDonationAmount
+    actor: a signed-in account
+    route: POST /monthly-donations/{id}/change-amount
+    aggregate: MonthlyDonation
+    events:
+    - MonthlyDonationAmountChanged
+  queries:
+  - name: GetMonthlyDonation
+    actor: a signed-in account
+    route: GET /monthly-donations/{id}
+  - name: GetMyMonthlyDonations
+    actor: a signed-in account
+    route: GET /monthly-donations/mine
+  events:
+  - DonationReceived
+  - MonthlyDonationAbandoned
+  - MonthlyDonationActivated
+  - MonthlyDonationAmountChanged
+  - MonthlyDonationLapsed
+  - MonthlyDonationPledged
+  - MonthlyDonationStopped
+  policies:
+  - 'on': MonthlyDonationPledged
+    kind: domain-event
+    publishes:
+    - MonthlyDonationPledged
+    events: []
+  - 'on': MonthlyDonationStopped
+    kind: domain-event
+    publishes:
+    - MonthlyDonationStopped
+    events: []
+  - 'on': MonthlyDonationAmountChanged
+    kind: domain-event
+    publishes:
+    - MonthlyDonationAmountChanged
+    events: []
+  - 'on': MonthlyDonationCharged
+    kind: integration-event
+    publishes: []
+    events:
+    - DonationReceived
+    - MonthlyDonationActivated
+  - 'on': MonthlyDonationLapsed
+    kind: integration-event
+    publishes: []
+    events:
+    - MonthlyDonationAbandoned
+    - MonthlyDonationLapsed
+  - 'on': MonthlyDonationLapsed
+    kind: domain-event
+    publishes:
+    - MonthlyDonationInterrupted
+    events: []
+- id: Notifications
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': MonthlyDonationInterrupted
+    kind: integration-event
+    publishes: []
+    events:
+    - NoticeOwed
+- id: Payments
+  commands:
+  - name: ApplyProviderDonationSubscriptionEvent
+    actor: anyone
+    route: POST /payments/webhook
+    aggregate: DonationSubscription
+    events:
+    - DonationSubscriptionCharged
+    - DonationSubscriptionLapsed
+  queries: []
+  events:
+  - DonationSubscriptionAmountChanged
+  - DonationSubscriptionCancelled
+  - DonationSubscriptionCharged
+  - DonationSubscriptionLapsed
+  - DonationSubscriptionStarted
+  policies:
+  - 'on': MonthlyDonationPledged
+    kind: integration-event
+    publishes: []
+    events:
+    - DonationSubscriptionStarted
+  - 'on': MonthlyDonationStopped
+    kind: integration-event
+    publishes: []
+    events:
+    - DonationSubscriptionCancelled
+  - 'on': MonthlyDonationAmountChanged
+    kind: integration-event
+    publishes: []
+    events:
+    - DonationSubscriptionAmountChanged
+  - 'on': DonationSubscriptionCharged
+    kind: domain-event
+    publishes:
+    - MonthlyDonationCharged
+    events: []
+  - 'on': DonationSubscriptionLapsed
+    kind: domain-event
+    publishes:
+    - MonthlyDonationLapsed
+    events: []
+links:
+- mechanism: integration-event
+  upstream: Sustainability
+  downstream: Payments
+  contracts:
+  - MonthlyDonationAmountChanged
+  - MonthlyDonationPledged
+  - MonthlyDonationStopped
+- mechanism: integration-event
+  upstream: Payments
+  downstream: Sustainability
+  contracts:
+  - MonthlyDonationCharged
+  - MonthlyDonationLapsed
+- mechanism: owned-port
+  upstream: Payments
+  downstream: Sustainability
+  contracts:
+  - DonationPayments
+- mechanism: integration-event
+  upstream: Sustainability
+  downstream: Notifications
+  contracts:
+  - MonthlyDonationInterrupted

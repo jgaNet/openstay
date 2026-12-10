@@ -360,6 +360,35 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
       };
     }
 
+    case 'monthly-donation-interrupted': {
+      const amount = money(notice.amount, 'EUR', lang);
+      return lang === 'fr'
+        ? {
+            subject: 'Votre don mensuel s’est interrompu',
+            blocks: [
+              paragraph(
+                `Le prestataire de paiement n'a pas pu prélever votre don mensuel de ${amount} et a cessé de réessayer : ` +
+                  `il ne sera plus prélevé. Les mois déjà donnés restent acquis à OpenStay. Merci pour votre soutien.`,
+              ),
+              action(
+                'Reprendre un don mensuel',
+                page('donate/'),
+                'Si vous le souhaitez, vous pouvez en reprendre un :',
+              ),
+            ],
+          }
+        : {
+            subject: 'Your monthly donation stopped',
+            blocks: [
+              paragraph(
+                `The payment provider could not take your monthly donation of ${amount} and stopped trying: ` +
+                  `it will no longer be taken. The months you already gave stay with OpenStay. Thank you for your support.`,
+              ),
+              action('Start a monthly donation again', page('donate/'), 'If you wish, you can start a new one:'),
+            ],
+          };
+    }
+
     case 'password-reset': {
       // The token is in the fragment: it never reaches a server's logs, nor a page's referrer (ADR 128).
       const link = `${page('reset/')}#account=${encodeURIComponent(notice.accountId)}&token=${encodeURIComponent(notice.token)}`;
@@ -604,6 +633,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
       return { accountId: notice.accountId, address: notice.email };
     case 'password-reset':
     case 'password-changed':
+    case 'monthly-donation-interrupted':
       return { accountId: notice.accountId };
     case 'booking-confirmed':
     case 'booking-requested':

@@ -2,6 +2,7 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 
 import { ApplyPayoutEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPayoutEvent/ApplyPayoutEventEventCommandEvent';
 import { ApplyPaymentEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyPaymentEvent/ApplyPaymentEventEventCommandEvent';
+import { ApplyProviderDonationSubscriptionEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationSubscriptionEvent/ApplyProviderDonationSubscriptionEventEventCommandEvent';
 import { ApplyProviderDonationEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationEvent/ApplyProviderDonationEventEventCommandEvent';
 import {
   ApplyProviderEventEventCommandEvent,
@@ -73,6 +74,17 @@ export class FastifyWebhookController {
         req.executionContext,
       );
       if ((await donation.settled) === false) {
+        return false;
+      }
+    }
+
+    // A month of a monthly donation taken, or its subscription ended, is applied to the subscription it names (ADR 139).
+    if (event.type === 'subscription.charged' || event.type === 'subscription.ended') {
+      const subscription = req.executionContext.eventBus.publish(
+        ApplyProviderDonationSubscriptionEventEventCommandEvent.set(event),
+        req.executionContext,
+      );
+      if ((await subscription.settled) === false) {
         return false;
       }
     }

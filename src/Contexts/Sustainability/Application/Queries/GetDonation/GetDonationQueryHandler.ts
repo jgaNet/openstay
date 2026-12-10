@@ -40,5 +40,6 @@ export function toView(record: DonationRecord, payUrl: string | null): DonationV
     status: record.status,
     payUrl,
     fee: record.fee,
+    monthlyDonationId: record.monthlyDonationId,
   };
 }

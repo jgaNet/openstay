@@ -18,6 +18,16 @@ export interface ProviderPayment {
   payUrl: string;
 }
 
+/**
+ * A monthly donation's subscription as the provider answers it when it is opened, as it is: the subscription aggregate checks it (ADR
+ * 139). `id` is what the provider opened (Stripe's Checkout Session), `payUrl` the page its first month is paid at.
+ */
+export interface ProviderSubscription {
+  id: string;
+  status: string;
+  payUrl: string;
+}
+
 /** The refund as the provider answers it, as it is: the payment aggregate checks it, and nothing here decides a rule (ADR 34). */
 export interface ProviderRefund {
   id: string;
@@ -73,6 +83,35 @@ export interface IPaymentProvider {
     reference: string;
     idempotencyKey: string;
   }): Promise<IResult<ProviderPayment>>;
+
+  /**
+   * Opens a subscription that takes `amount` (cents) every month under `reference` (`monthly-donation:<id>`), paid first on the page it
+   * answers (ADR 139). The provider takes each month and retries one it could not take. The same `idempotencyKey` sent again gives the
+   * first subscription again, never a second one.
+   */
+  createSubscription(request: {
+    amount: number;
+    currency: string;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<ProviderSubscription>>;
+
+  /**
+   * Has the subscription `subscription` (an id `createSubscription` or a charge of it gave) take `amount` (cents) from the next month
+   * on, with nothing prorated (ADR 139).
+   */
+  changeSubscriptionAmount(request: {
+    subscription: string;
+    amount: number;
+    currency: string;
+    idempotencyKey: string;
+  }): Promise<IResult<undefined>>;
+
+  /**
+   * Ends the subscription `subscription` at its donor's word: no month is taken after the one paid, and none is refunded; a page whose
+   * first month is not paid is closed (ADR 139). Ending one already ended is no failure.
+   */
+  endSubscription(request: { subscription: string; idempotencyKey: string }): Promise<IResult<undefined>>;
 
   /**
    * Asks for the refund of `amount` (cents) of the provider payment `payment`, under `reference`, which is the booking's id: the whole

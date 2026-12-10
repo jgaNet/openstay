@@ -11,6 +11,8 @@ export interface DonationRecord {
   status: DonationStatus;
   fee: number;
   createdAt: string;
+  /** The monthly donation it is one month of, or null for a donation given once (ADR 139). */
+  monthlyDonationId: string | null;
 }
 
 /** A donation as the donor reads it (request 80): `payUrl` is null until the provider answered; `fee` is 0 until paid. */
@@ -23,6 +25,8 @@ export interface DonationView {
   status: DonationStatus;
   payUrl: string | null;
   fee: number;
+  /** The monthly donation it is one month of, or null for a donation given once (ADR 139). */
+  monthlyDonationId: string | null;
 }
 
 /** A donor as the public reads them (request 81): a name and an amount, nothing that says who gave beyond the name they chose. */

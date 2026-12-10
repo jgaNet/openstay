@@ -180,6 +180,18 @@ export interface PasswordChangedNoticeBody {
 }
 
 /**
+ * A monthly donation that lapsed, told to its donor (ADR 139): the provider could not take a month of `amount` (cents of euro) and gave
+ * up, so no month is taken any more. Its id is the monthly donation's, which Sustainability announced: a pledge owes one notice ever.
+ * It cannot be turned off: the donor did not ask for it to end.
+ */
+export interface MonthlyDonationInterruptedNoticeBody {
+  kind: 'monthly-donation-interrupted';
+  accountId: string;
+  amount: number;
+  lang: string;
+}
+
+/**
  * What a notice says, fixed when it is made: every attempt to deliver it sends this body under the notice's own id, so the
  * service recognises a repeat. The kind names which fields the body has.
  */
@@ -196,7 +208,8 @@ export type NoticeBody =
   | AdministratorActingNoticeBody
   | SettingProposalNoticeBody
   | PasswordResetNoticeBody
-  | PasswordChangedNoticeBody;
+  | PasswordChangedNoticeBody
+  | MonthlyDonationInterruptedNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */
 export type WithoutLanguage<T> = T extends unknown ? Omit<T, 'lang'> : never;

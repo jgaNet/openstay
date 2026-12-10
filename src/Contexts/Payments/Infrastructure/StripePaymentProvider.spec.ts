@@ -235,6 +235,27 @@ describe('StripePaymentProvider', () => {
 });
 
 describe('movementsOf', () => {
+  it('reads a month of a monthly donation by the pledge its invoice’s subscription carries (ADR 139)', () => {
+    const month = movementsOf(
+      {
+        id: 'txn_m',
+        type: 'charge',
+        amount: 1000,
+        fee: 40,
+        currency: 'eur',
+        created: 1,
+        source: { id: 'ch_m', object: 'charge', invoice: 'in_1' },
+      },
+      undefined,
+      { id: 'in_1', subscription_details: { metadata: { reference: 'monthly-donation:md_1' } } },
+    );
+
+    expect(month).toEqual([
+      expect.objectContaining({ type: 'charge', amount: 1000, reference: 'monthly-donation:md_1' }),
+      expect.objectContaining({ type: 'fee', amount: -40, reference: 'monthly-donation:md_1' }),
+    ]);
+  });
+
   it('reads a refund and a transfer by the booking they carry, and leaves out what OpenStay did not make', () => {
     const refund = movementsOf({
       id: 'txn_r',

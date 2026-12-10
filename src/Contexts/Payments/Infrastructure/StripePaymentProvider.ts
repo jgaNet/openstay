@@ -6,6 +6,7 @@ import {
   ProviderPayment,
   ProviderPayout,
   ProviderRefund,
+  ProviderSubscription,
   ProviderTransaction,
 } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import { PaymentProviderUnavailable } from '@Contexts/Payments/Application/PaymentExceptions';
@@ -25,7 +26,8 @@ export interface StripePaymentProviderOptions {
  * Stripe Connect as OpenStay's payment provider (docs/brief.md §4.7, ADR 31). Stripe holds the money, OpenStay never does (brief §4.7):
  * - a host's payout account is an Express connected account, onboarded on Stripe's own pages;
  * - a payment is a Checkout Session, whose id is the provider's payment id and whose page is the one to pay on;
- * - a refund is a Refund of the session's PaymentIntent, a payout a Transfer to the host's connected account.
+ * - a refund is a Refund of the session's PaymentIntent, a payout a Transfer to the host's connected account;
+ * - a monthly donation is a Checkout Session in subscription mode, whose Subscription carries the reference (ADR 139).
  * Every answer is handed on in OpenStay's words for the aggregates to check: a request Stripe accepted is `pending` (a payment
  * `requires_payment`) until a webhook says how it ended, as with every provider.
  */
@@ -111,6 +113,140 @@ export class StripePaymentProvider implements IPaymentProvider {
       status: status === 'open' ? 'requires_payment' : (status ?? 'unknown'),
       payUrl: text(session.data, 'url') as string,
     });
+  }
+
+  async createSubscription({
+    amount: monthly,
+    currency,
+    reference,
+    idempotencyKey,
+  }: {
+    amount: number;
+    currency: string;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<ProviderSubscription>> {
+    const returnUrl = this.options.checkoutReturnUrl.replace('{reference}', encodeURIComponent(reference));
+    const session = await this.stripe.post(
+      '/v1/checkout/sessions',
+      {
+        mode: 'subscription',
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: currency.toLowerCase(),
+              unit_amount: monthly,
+              recurring: { interval: 'month' },
+              product_data: { name: 'OpenStay monthly donation' },
+            },
+          },
+        ],
+        client_reference_id: reference,
+        metadata: { reference },
+        // The Subscription keeps the reference, and its invoices and its end say it back (ADR 139).
+        subscription_data: { metadata: { reference } },
+        success_url: returnUrl,
+        cancel_url: returnUrl,
+      },
+      idempotencyKey,
+    );
+    if (session.isFailure()) return Result.fail(session.error);
+    return Result.ok({
+      id: text(session.data, 'id') as string,
+      status: text(session.data, 'status') ?? 'unknown',
+      payUrl: text(session.data, 'url') as string,
+    });
+  }
+
+  async changeSubscriptionAmount({
+    subscription,
+    amount: monthly,
+    currency,
+    idempotencyKey,
+  }: {
+    subscription: string;
+    amount: number;
+    currency: string;
+    idempotencyKey: string;
+  }): Promise<IResult<undefined>> {
+    const id = await this.#subscriptionOf(subscription);
+    if (id.isFailure()) return Result.fail(id.error);
+    if (id.data === undefined) {
+      return Result.fail(new PaymentProviderUnavailable('The subscription has no first month paid at Stripe yet'));
+    }
+    const current = await this.stripe.get(`/v1/subscriptions/${encodeURIComponent(id.data)}`);
+    if (current.isFailure()) return Result.fail(current.error);
+    const items = child(current.data, 'items').data;
+    const item = Array.isArray(items) ? (items[0] as StripeObject | undefined) : undefined;
+    const itemId = item ? text(item, 'id') : undefined;
+    const product = item ? text(child(item, 'price'), 'product') : undefined;
+    if (!itemId || !product)
+      return Result.fail(new PaymentProviderUnavailable('Stripe answered a subscription with no item'));
+
+    // The new amount is the next month's: nothing of the month already paid is prorated (ADR 139).
+    const updated = await this.stripe.post(
+      `/v1/subscriptions/${encodeURIComponent(id.data)}`,
+      {
+        items: [
+          {
+            id: itemId,
+            price_data: {
+              currency: currency.toLowerCase(),
+              product,
+              unit_amount: monthly,
+              recurring: { interval: 'month' },
+            },
+          },
+        ],
+        proration_behavior: 'none',
+      },
+      idempotencyKey,
+    );
+    return updated.isFailure() ? Result.fail(updated.error) : Result.ok(undefined);
+  }
+
+  async endSubscription({
+    subscription,
+    idempotencyKey,
+  }: {
+    subscription: string;
+    idempotencyKey: string;
+  }): Promise<IResult<undefined>> {
+    if (subscription.startsWith('cs_')) {
+      // A page whose first month is not paid is closed; one that was paid names the subscription to end.
+      const session = await this.stripe.get(`/v1/checkout/sessions/${encodeURIComponent(subscription)}`);
+      if (session.isFailure()) return Result.fail(session.error);
+      if (text(session.data, 'status') === 'open') {
+        const expired = await this.stripe.post(
+          `/v1/checkout/sessions/${encodeURIComponent(subscription)}/expire`,
+          {},
+          idempotencyKey,
+        );
+        return expired.isFailure() ? Result.fail(expired.error) : Result.ok(undefined);
+      }
+      const paid = text(session.data, 'subscription');
+      return paid ? this.#cancelAtPeriodEnd(paid, idempotencyKey) : Result.ok(undefined);
+    }
+    return this.#cancelAtPeriodEnd(subscription, idempotencyKey);
+  }
+
+  /** No month is taken after the one already paid, and none is refunded: Stripe ends the subscription when that month ends. */
+  async #cancelAtPeriodEnd(subscription: string, idempotencyKey: string): Promise<IResult<undefined>> {
+    const cancelled = await this.stripe.post(
+      `/v1/subscriptions/${encodeURIComponent(subscription)}`,
+      { cancel_at_period_end: true },
+      idempotencyKey,
+    );
+    return cancelled.isFailure() ? Result.fail(cancelled.error) : Result.ok(undefined);
+  }
+
+  /** The Subscription an id names: itself, or the one a Checkout Session opened once paid; undefined when none was opened yet. */
+  async #subscriptionOf(id: string): Promise<IResult<string | undefined>> {
+    if (!id.startsWith('cs_')) return Result.ok(id);
+    const session = await this.stripe.get(`/v1/checkout/sessions/${encodeURIComponent(id)}`);
+    if (session.isFailure()) return Result.fail(session.error);
+    return Result.ok(text(session.data, 'subscription'));
   }
 
   async refund({
@@ -214,13 +350,22 @@ export class StripePaymentProvider implements IPaymentProvider {
       if (!Array.isArray(data)) return Result.fail(new PaymentProviderUnavailable('Stripe answered no transactions'));
       for (const entry of data as StripeObject[]) {
         const source = child(entry, 'source');
-        // A dispute names its charge, which alone carries the booking: read it, the one case worth a second request.
+        // A dispute names its charge, which alone carries the booking, and a month of a monthly donation is charged by an invoice,
+        // whose subscription alone carries the pledge (ADR 139): read it, the two cases worth a second request.
         const disputed =
           text(source, 'object') === 'dispute' && text(source, 'charge')
             ? await this.stripe.get(`/v1/charges/${encodeURIComponent(text(source, 'charge') as string)}`)
             : undefined;
         if (disputed?.isFailure()) return Result.fail(disputed.error);
-        transactions.push(...movementsOf(entry, disputed?.data));
+        const invoiced =
+          text(source, 'object') === 'charge' &&
+          !text(child(source, 'metadata'), 'reference') &&
+          !text(source, 'transfer_group') &&
+          text(source, 'invoice')
+            ? await this.stripe.get(`/v1/invoices/${encodeURIComponent(text(source, 'invoice') as string)}`)
+            : undefined;
+        if (invoiced?.isFailure()) return Result.fail(invoiced.error);
+        transactions.push(...movementsOf(entry, disputed?.data, invoiced?.data));
       }
       if (page.data.has_more !== true || data.length === 0) break;
       startingAfter = text(data[data.length - 1], 'id');
@@ -249,9 +394,13 @@ export function accountStatus(account: StripeObject): 'pending' | 'enabled' | 'd
 /**
  * A balance transaction as the movements reconciliation compares (ADR 41): a charge and its fee, a refund, a payout to a host (a
  * transfer), a dispute; each matched by the booking its source carries, in `metadata.reference` or as its transfer group (a
- * dispute's, by its charge's). Anything else is not followed.
+ * dispute's, by its charge's; a month of a monthly donation's, by its invoice's subscription, ADR 139). Anything else is not followed.
  */
-export function movementsOf(entry: StripeObject, disputedCharge?: StripeObject): ProviderTransaction[] {
+export function movementsOf(
+  entry: StripeObject,
+  disputedCharge?: StripeObject,
+  invoice?: StripeObject,
+): ProviderTransaction[] {
   const source = child(entry, 'source');
   const at = new Date((amount(entry, 'created') ?? 0) * 1000).toISOString();
   const currency = (text(entry, 'currency') ?? 'eur').toUpperCase();
@@ -265,7 +414,9 @@ export function movementsOf(entry: StripeObject, disputedCharge?: StripeObject):
   switch (text(entry, 'type')) {
     case 'charge':
     case 'payment': {
-      const reference = referenceOf(source);
+      const reference =
+        referenceOf(source) ??
+        (invoice ? text(child(child(invoice, 'subscription_details'), 'metadata'), 'reference') : undefined);
       if (!reference) return [];
       const movements: ProviderTransaction[] = [{ ...base, id, type: 'charge', amount: gross, reference }];
       if (fee > 0) movements.push({ ...base, id: `${id}:fee`, type: 'fee', amount: -fee, reference });

@@ -1448,3 +1448,20 @@
 .team-link {
   margin: 12px 4px 0;
 }
+
+/* Supporting OpenStay (ADR 139): one monthly donation, its state and what its donor may do. */
+.monthly {
+  border-top: 1px solid var(--line);
+  padding: 14px 0 4px;
+}
+.monthly:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.monthly h3 {
+  font-size: 1.05rem;
+  margin: 0 0 4px;
+}
+.monthly .actions {
+  margin: 10px 0;
+}
