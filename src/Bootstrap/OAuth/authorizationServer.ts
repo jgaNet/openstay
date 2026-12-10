@@ -405,6 +405,11 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
         return epoch === null ? undefined : { [SESSION_EPOCH_CLAIM]: epoch, [GRANT_CLAIM]: grantId };
       },
       issueRefreshToken: async (_ctx, client) => client.grantTypeAllowed('refresh_token'),
+      // A connection outlives the sign-in it was made in (ten minutes): its refresh token lasts thirty days unused, whether or
+      // not the client asked for offline_access, which assistants do not. The library would otherwise tie the code, and every
+      // token refreshed from it, to that session, and the assistant would be disconnected an hour later. What ends a connection
+      // is the person's: a revocation, a password changed or every session ended (the epoch, ADR 68), never the sign-in page.
+      expiresWithSession: async () => false,
       rotateRefreshToken: true,
       ttl: {
         AccessToken: ACCESS_TOKEN_SECONDS,
