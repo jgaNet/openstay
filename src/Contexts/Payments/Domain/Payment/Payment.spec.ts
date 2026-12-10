@@ -158,8 +158,30 @@ describe('Payment', () => {
     asked(payment);
     payment.reprice(16000, { checkIn: '2027-01-09', touristTax: 1600 });
     expect(payment.amount).toBe(15000);
-    expect(payment.checkIn).toBe('2027-01-02');
+    // The stay moved before the move reached Payments (ADR 141): the payout waits for the new check-in; what was paid stays.
+    expect(payment.checkIn).toBe('2027-01-09');
     expect(payment.touristTax).toBe(800);
+    expect(payment.refunds).toEqual([]);
+  });
+
+  it('owes back what a stay moved to a lower total no longer costs, once its payment started succeeds (ADR 141)', () => {
+    const underWay = due();
+    underWay.reprice(15000, { checkIn: '2027-01-02', touristTax: 0 });
+    asked(underWay);
+    underWay.reprice(11000, { checkIn: '2027-01-02', touristTax: 0 }, new Date('2026-12-20T10:00:00Z'));
+    expect(underWay.refunds).toEqual([]);
+    expect(underWay.receiveSucceeded({ amount: 15000, fee: 300 }).isSuccess()).toBe(true);
+    expect(underWay.refunds).toEqual([expect.objectContaining({ amount: 4000, by: null, status: 'owed' })]);
+
+    // Paid already: owed at once. A cancellation after it still owes its own refund, never more than was paid.
+    const paid = due();
+    paid.reprice(15000, { checkIn: '2027-01-02', touristTax: 0 });
+    asked(paid);
+    paid.receiveSucceeded({ amount: 15000, fee: 300 });
+    paid.reprice(14000, { checkIn: '2027-01-02', touristTax: 0 }, new Date('2026-12-20T10:00:00Z'));
+    expect(paid.refunds.map(refund => refund.amount)).toEqual([1000]);
+    paid.cancel(20000, new Date('2026-12-21T10:00:00Z'));
+    expect(paid.refunds.map(refund => refund.amount)).toEqual([1000, 14000]);
   });
 
   it('follows the new stay while it is due: its check-in and the tourist tax it carries (ADR 42)', () => {

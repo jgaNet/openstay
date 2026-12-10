@@ -348,7 +348,7 @@ export function paymentsWiring(
       },
       {
         event: BookingDatesChangedIntegrationEvent,
-        handlers: [new BookingDatesChangedIntegrationEventHandler(payments)],
+        handlers: [new BookingDatesChangedIntegrationEventHandler(payments, clock)],
       },
       {
         event: BookingLapsedIntegrationEvent,
