@@ -13,6 +13,7 @@ mcp:
     answer also gives a summary (remainingSlots among it), the listing's photos in order and its status, which this tool never
     changes: it does not publish. The host, or a manager of its organisation, may; anyone else, an archived listing or no file is
     refused whole. In a client that does not pass files, use open_photo_upload_link instead.
+    Afterwards, call show_listing_photos so that the host sees the photos as they are, where the client renders views.
   file_params: [photos]
   open_world: true
   read_only: false

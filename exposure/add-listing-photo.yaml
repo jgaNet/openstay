@@ -12,6 +12,7 @@ mcp:
     organisation, may; anyone else is refused. A photo this tool cannot take (a file in a client that does not pass files,
     on the host's device, behind a private link) goes through an upload link instead: open_photo_upload_link, whose url the
     host opens on their device — a PhotoUrlNotAllowed or PhotoUnreachable refusal already carries one, as uploadPage.
+    Afterwards, call show_listing_photos so that the host sees the photos as they are, where the client renders views.
   file_params: [file]
   read_only: false
   risk: L2

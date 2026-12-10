@@ -5,6 +5,7 @@ mcp:
   description: >-
     The nights of an accommodation between two dates (from inclusive, to exclusive, YYYY-MM-DD), each with whether it
     is available; a night blocked by an outside calendar says so. A range that makes no sense is refused by name.
+    To show the person the nights, call show_availability with the same range: the same nights, as a calendar where the client renders views, from which they can pick dates.
   read_only: true
   risk: L0
   approval: none

@@ -4,6 +4,7 @@ mcp:
   name: get_quote
   description: >-
     One quote of the signed-in traveller, by its id: its listing, dates, guests, lines and total in the listing's currency's minor unit, its validity and its digest; the total shown indicatively in another currency when display names one (CHF, EUR, GBP, JPY). Someone else's quote is refused by name.
+    To show the person a quote, call show_quote: the same quote, as a summary where the client renders views.
   read_only: true
   risk: L1
   approval: none

@@ -7,6 +7,7 @@ mcp:
     and its file is removed from the store afterwards. A photo the accommodation does not have is refused by name
     (PhotoNotFound). It answers the photos left, in order. The host, or a manager of its organisation, may; anyone else is
     refused.
+    Afterwards, call show_listing_photos so that the host sees the photos as they are, where the client renders views.
   read_only: false
   risk: L2
   approval: none

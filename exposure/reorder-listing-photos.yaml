@@ -7,6 +7,7 @@ mcp:
     being the cover shown on the accommodation's page and cards. An order that is not exactly the accommodation's photos
     is refused by name (InvalidPhotoOrder). It answers the photos in their new order. The host, or a manager of its
     organisation, may; anyone else is refused.
+    Afterwards, call show_listing_photos so that the host sees the photos as they are, where the client renders views.
   read_only: false
   risk: L2
   approval: none

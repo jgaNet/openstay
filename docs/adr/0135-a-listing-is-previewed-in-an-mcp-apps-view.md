@@ -238,3 +238,18 @@ What the extension says (the specification, stable since 2026-01-26; OpenAI's Ap
   cancelling, accepting or declining a request, a preview, adding photos, publishing. The suite's host refuses a content that is
   not a list, as a checking host does, and a case runs the view under ChatGPT's bridge.
 - The views are served at `ui://openstay/<view>-v4.html`, since a copy cached at v3 would keep the request a host refuses.
+
+## Amendment: each tool that reads what a view shows names the view (9 December 2026)
+
+In ChatGPT the views were seldom shown. The model chose the tool that reads (`search_accommodations`, `check_availability`,
+`get_quote`, …), which keeps no view, and the only text that sent it to the view's tool was the last paragraph of the server's
+instructions. A client cuts those instructions short, and ChatGPT chooses its tools mainly from their descriptions.
+
+- **Each tool that reads what a view shows names that view's tool in its own description.** For example: « To show the person
+  what a search finds, call show_search_results with the same criteria ». The pairs are search_accommodations →
+  show_search_results, check_availability → show_availability, get_booking → show_booking, get_quote and
+  create_booking_quote → show_quote, get_host_bookings → show_host_dashboard, and get_accommodation_details →
+  show_listing_preview. The photo tools (add, upload, remove, reorder) name show_listing_photos. A test holds each pair.
+- **The instructions say it near their start**, where a client that cuts them still keeps it: where the client renders views,
+  what the person asks to see is shown with the `show_` tool, and the other tools are for what the model reads and chains.
+- The tool that reads keeps no view: the decision above stands. Nothing changes in the views or their URIs.
