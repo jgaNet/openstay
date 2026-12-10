@@ -31,6 +31,7 @@ export const GuestReviewBodySchema = {
   properties: {
     rating: { type: 'integer' },
     comment: { type: 'string' },
+    appreciation: { type: ['string', 'null'] },
   },
 };
 

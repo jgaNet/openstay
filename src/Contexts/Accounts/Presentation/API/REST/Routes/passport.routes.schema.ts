@@ -1,0 +1,155 @@
+/** The shapes of the passport's routes (ADR 145). Only shapes: every value is the passport's to refuse (API-BODY-SHAPE). */
+export const AcceptedResSchema = {
+  202: {
+    description: 'Accepted: the outcome is the operation result at GET /v1/operations/{operationId}',
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+  },
+} as const;
+
+export const DescribePassportBodySchema = {
+  type: 'object',
+  required: ['firstName', 'lastName', 'presentation', 'languages', 'city'],
+  properties: {
+    firstName: { type: 'string' },
+    lastName: { type: 'string' },
+    presentation: { type: 'string' },
+    languages: { type: 'array', items: { type: 'string' } },
+    city: { type: 'string' },
+  },
+} as const;
+
+/** Each key an element of the passport, each value whether a host sees it; which keys exist is the passport's to say. */
+export const SetPassportVisibilityBodySchema = {
+  type: 'object',
+  required: ['shown'],
+  properties: { shown: { type: 'object', additionalProperties: { type: 'boolean' } } },
+} as const;
+
+export const SetTravelPreferencesBodySchema = {
+  type: 'object',
+  required: ['adults', 'children', 'pet', 'settings', 'currency'],
+  properties: {
+    adults: { type: 'number' },
+    children: { type: 'number' },
+    pet: { type: 'boolean' },
+    settings: { type: 'array', items: { type: 'string' } },
+    currency: { type: ['string', 'null'] },
+  },
+} as const;
+
+export const ReportPassportPhotoBodySchema = {
+  type: 'object',
+  required: ['reason'],
+  properties: { reason: { type: 'string' } },
+} as const;
+
+const visas = {
+  type: 'object',
+  required: ['emailVerified', 'twoFactor'],
+  properties: { emailVerified: { type: 'boolean' }, twoFactor: { type: 'boolean' } },
+} as const;
+
+const photo = {
+  type: 'object',
+  required: ['id', 'url'],
+  properties: { id: { type: 'string' }, url: { type: 'string' } },
+} as const;
+
+const stamps = {
+  type: 'array',
+  items: {
+    type: 'object',
+    required: ['bookingId', 'city', 'country', 'month', 'appreciation'],
+    properties: {
+      bookingId: { type: 'string' },
+      city: { type: 'string' },
+      country: { type: ['string', 'null'] },
+      month: { type: 'string' },
+      appreciation: { type: ['string', 'null'] },
+    },
+  },
+} as const;
+
+const refusal = {
+  type: 'object',
+  required: ['error', 'message'],
+  properties: { error: { type: 'string' }, message: { type: 'string' } },
+} as const;
+
+/** The traveller's own passport: every element, which a host sees, the visas, the stamps and the preferences. */
+export const GetMyPassportResSchema = {
+  200: {
+    type: 'object',
+    required: [
+      'accountId',
+      'opened',
+      'firstName',
+      'lastName',
+      'presentation',
+      'languages',
+      'city',
+      'photo',
+      'shown',
+      'visas',
+      'stamps',
+      'since',
+      'preferences',
+    ],
+    properties: {
+      accountId: { type: 'string' },
+      opened: { type: 'boolean' },
+      firstName: { type: 'string' },
+      lastName: { type: 'string' },
+      presentation: { type: 'string' },
+      languages: { type: 'array', items: { type: 'string' } },
+      city: { type: 'string' },
+      photo: { anyOf: [photo, { type: 'null' }] },
+      shown: { type: 'array', items: { type: 'string' } },
+      visas,
+      stamps,
+      since: { type: ['string', 'null'] },
+      preferences: {
+        anyOf: [
+          {
+            type: 'object',
+            required: ['adults', 'children', 'pet', 'settings', 'currency'],
+            properties: {
+              adults: { type: 'number' },
+              children: { type: 'number' },
+              pet: { type: 'boolean' },
+              settings: { type: 'array', items: { type: 'string' } },
+              currency: { type: ['string', 'null'] },
+            },
+          },
+          { type: 'null' },
+        ],
+      },
+    },
+  },
+  401: refusal,
+  404: refusal,
+} as const;
+
+/** A traveller's passport as a host reads it: the name and the visas always, each other element only when shown. */
+export const GetTravellerPassportResSchema = {
+  200: {
+    type: 'object',
+    required: ['accountId', 'name', 'visas'],
+    properties: {
+      accountId: { type: 'string' },
+      name: { type: ['string', 'null'] },
+      visas,
+      photo,
+      presentation: { type: 'string' },
+      languages: { type: 'array', items: { type: 'string' } },
+      city: { type: 'string' },
+      since: { type: ['string', 'null'] },
+      stamps,
+    },
+  },
+  401: refusal,
+  403: refusal,
+  404: refusal,
+} as const;

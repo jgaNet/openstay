@@ -1,0 +1,16 @@
+operation: SetTravelPreferences
+context: Accounts
+mcp:
+  name: set_travel_preferences
+  description: >-
+    Sets the signed-in traveller's travel preferences, private, which prefill a search and a booking: adults (1 to 16),
+    children (0 to 16), pet, settings they look for (names from get_listing_settings) and the currency prices are shown in
+    (or null). Answers the passport as it now stands. Refusals: InvalidTravelGuests, UnknownPreferredSetting, InvalidCurrency.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [profile:write]
+execution:
+  idempotent: true

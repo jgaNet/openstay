@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mon passeport OpenStay</title>
+    <meta name="description" content="Votre passeport OpenStay : ce que voient les hôtes à qui vous demandez un séjour, vos tampons et vos préférences de voyage." />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="canonical" href="https://openstay.exostic.com/passport/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/passport/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/passport/" />
+    <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/passport/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../brand/openstay-icon-256.png" />
+    <meta name="apple-mobile-web-app-title" content="OpenStay" />
+    <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../home.css" />
+    <link rel="stylesheet" href="../account.css" />
+    <link rel="stylesheet" href="../passport.css" />
+  </head>
+  <body data-page="passport">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Principal">
+          <a href="../">Accueil</a>
+          <a href="../bookings/" data-keep>Mes réservations</a>
+          <a href="../messages/" data-keep data-unread>Messages</a>
+          <a href="../account/" data-keep>Mon compte</a>
+          <a href="../en/passport/" lang="en" hreflang="en">English</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button">Se déconnecter</button>
+      </div>
+    </header>
+    <main class="passport">
+      <h1>Mon passeport</h1>
+      <p class="lede">Ce que voient les hôtes à qui vous demandez un séjour, et votre carnet de voyage. Votre passeport n'est jamais public : aucune page, aucun moteur de recherche ne le montre.</p>
+      <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+      <div class="passport-grid">
+        <section class="passport-card" aria-label="Aperçu du passeport">
+          <div class="pp-cover">
+            <span class="kicker">PASSEPORT OPENSTAY</span>
+            <p>Tel que le voit l'hôte d'une demande ou d'une réservation</p>
+          </div>
+          <div class="pp-body" id="card-body"></div>
+        </section>
+
+        <div class="passport-side">
+          <section class="auth-card" aria-labelledby="sees-title">
+            <h2 id="sees-title">Ce que l'hôte voit</h2>
+            <p class="lede">Seulement l'hôte d'une de vos demandes ou réservations. Rien d'autre n'est montré tant que vous ne le choisissez pas.</p>
+            <ul class="toggles" id="toggles"></ul>
+            <p class="muted">Vos préférences de voyage ne sont jamais montrées.</p>
+          </section>
+
+          <section class="auth-card" aria-labelledby="desc-title">
+            <h2 id="desc-title">Votre présentation</h2>
+            <form id="form-describe">
+              <div class="row">
+                <div class="field"><label for="firstName">Prénom</label><input id="firstName" name="firstName" type="text" autocomplete="given-name" /></div>
+                <div class="field"><label for="lastName">Nom (l'hôte n'en voit que l'initiale)</label><input id="lastName" name="lastName" type="text" autocomplete="family-name" /></div>
+              </div>
+              <div class="field">
+                <label for="presentation">Quelques lignes sur vous</label>
+                <textarea id="presentation" name="presentation" rows="3" aria-describedby="presentation-hint"></textarea>
+                <span class="hint" id="presentation-hint">500 caractères au plus.</span>
+              </div>
+              <div class="row">
+                <div class="field">
+                  <label for="languages">Langues parlées</label>
+                  <input id="languages" name="languages" type="text" aria-describedby="languages-hint" />
+                  <span class="hint" id="languages-hint">Séparées par des virgules.</span>
+                </div>
+                <div class="field"><label for="city">Ville</label><input id="city" name="city" type="text" autocomplete="address-level2" /></div>
+              </div>
+              <button class="pill-btn primary" id="describe-save" type="submit">Enregistrer</button>
+            </form>
+          </section>
+
+          <section class="auth-card" aria-labelledby="photo-title">
+            <h2 id="photo-title">Photo</h2>
+            <p class="lede">Un portrait aide l'hôte à vous accueillir. Elle est redressée, réduite et débarrassée de ses métadonnées (lieu, appareil) ; JPEG, PNG ou WebP de 5 Mo au plus.</p>
+            <div class="actions">
+              <input id="photo-file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+              <button class="pill-btn" id="photo-pick" type="button">Choisir une photo</button>
+              <button class="pill-btn" id="photo-remove" type="button" hidden>Retirer la photo</button>
+            </div>
+          </section>
+
+          <section class="auth-card" aria-labelledby="carnet-title">
+            <h2 id="carnet-title">Tampons</h2>
+            <p class="lede">Un tampon par séjour terminé. Personne ne les déclare : ils viennent de vos séjours.</p>
+            <div id="carnet"></div>
+          </section>
+
+          <section class="auth-card" aria-labelledby="prefs-title">
+            <h2 id="prefs-title">Préférences de voyage</h2>
+            <p class="lede">Toujours privées. Elles préremplissent vos recherches et vos demandes, sur le site comme dans votre assistant.</p>
+            <form id="form-preferences">
+              <div class="row">
+                <div class="field"><label for="adults">Adultes</label><input id="adults" name="adults" type="number" min="1" max="16" step="1" /></div>
+                <div class="field"><label for="children">Enfants</label><input id="children" name="children" type="number" min="0" max="16" step="1" /></div>
+              </div>
+              <label class="check"><input type="checkbox" name="pet" />Je voyage avec un animal</label>
+              <fieldset class="chips" id="settings"></fieldset>
+              <div class="field" style="max-width:280px">
+                <label for="currency">Devise d'affichage</label>
+                <select id="currency" name="currency">
+                  <option value="">Celle de chaque logement</option>
+                  <option value="EUR">EUR</option>
+                  <option value="CHF">CHF</option>
+                  <option value="GBP">GBP</option>
+                  <option value="JPY">JPY</option>
+                </select>
+              </div>
+              <button class="pill-btn primary" id="preferences-save" type="submit">Enregistrer</button>
+            </form>
+          </section>
+        </div>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"prelaunch": "OpenStay est en pré-lancement : les comptes ouvriront avec les premières annonces.", "working": "Un instant…", "badShape": "La demande est mal formée.", "network": "Impossible de joindre OpenStay. Vérifiez votre connexion et réessayez.", "stillPending": "Toujours en cours ; rechargez la page dans un instant.", "saved": "Enregistré.", "photoSaved": "Photo enregistrée.", "photoRemoved": "Photo retirée.", "locale": "fr-FR", "noName": "Voyageur OpenStay", "photoAlt": "Photo du voyageur", "since": "Voyage avec OpenStay depuis {month}", "visaEmail": "Visa · e-mail vérifié", "visaTwoFactor": "Visa · double authentification", "visaMissing": "à obtenir", "speaks": "Parle", "reviews": "{count} avis d'hôtes", "noReviews": "Pas encore d'avis d'hôtes", "appreciations": {"exemplary": "Exemplaire", "careful": "Soin du logement", "spotless": "Impeccable", "quiet": "Tout en discrétion", "follows-house-rules": "Règles respectées", "on-time": "Toujours à l’heure", "great-communicator": "Communication au top", "easy-going": "Flexible", "self-sufficient": "Autonome", "warm": "Plein de chaleur", "fun": "Fun", "bon-vivant": "Bon vivant", "curious": "Curiosité", "thoughtful": "Plein d’attentions", "welcome-back": "Bienvenue à nouveau", "lovely-family": "Famille au top"}, "stampsTitle": "Tampons", "noStamps": "Pas encore de tampon : le premier arrive à la fin de votre premier séjour.", "lookingFor": "Ce que je cherche", "always": ["Prénom et initiale", "Visas", "Avis des hôtes"], "alwaysShown": "Toujours montré", "showToHost": "Montrer à l'hôte : {element}", "elements": {"photo": ["Photo", "Votre visage aide l'hôte à vous accueillir"], "presentation": ["Présentation", "Quelques lignes sur vous"], "languages": ["Langues", "Les langues que vous parlez"], "city": ["Ville", "D'où vous venez"], "since": ["Voyageur depuis", "Le mois de votre premier séjour"], "stamps": ["Tampons", "Vos séjours terminés, ville, mois et appréciation de l’hôte"]}, "errors": {"InvalidPassportName": "Le prénom a de 1 à 40 caractères, le nom 40 au plus.", "PassportPresentationTooLong": "La présentation a 500 caractères au plus.", "InvalidPassportLanguages": "10 langues au plus, de 1 à 30 caractères chacune.", "InvalidPassportCity": "La ville a 80 caractères au plus.", "UnknownPassportElement": "Cet élément n'existe pas.", "PassportPhotoRefused": "Cette photo n'est pas acceptée : une image JPEG, PNG ou WebP de 5 Mo au plus.", "NoPassportPhoto": "Il n'y a pas de photo.", "InvalidTravelGuests": "De 1 à 16 adultes et de 0 à 16 enfants.", "UnknownPreferredSetting": "Ce critère n'existe plus ; rechargez la page.", "InvalidCurrency": "Cette devise n'est pas proposée.", "AccountIsSuspended": "Ce compte est suspendu.", "unknown": "Refusé : {name}."}};
+    </script>
+    <script src="../api.js"></script>
+    <script src="../ink-stamp.js"></script>
+    <script src="../passport.js"></script>
+  </body>
+</html>

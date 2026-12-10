@@ -1,3 +1,4 @@
+import { APPRECIATIONS } from './Appreciation';
 import { StayReviews } from './StayReviews';
 import { addDays, isInReviewWindow, isPublished } from './ReviewWindow';
 import { GuestReviewedEvent, ReviewRepliedEvent, StayReviewedEvent } from './StayReviewEvents';
@@ -154,6 +155,32 @@ describe('StayReviews: the host reviews the guest', () => {
     expect(opened().reviewByGuest(guestReview({ rating: 0 })).error!.type).toBe('InvalidRating');
     expect(opened().reviewByGuest(guestReview({ rating: 5.5 })).error!.type).toBe('InvalidRating');
     expect(opened().reviewByGuest(guestReview({ comment: 'Short.' })).error!.type).toBe('COMMENT_TOO_SHORT');
+  });
+});
+
+describe('StayReviews: the host gives the guest an appreciation (ADR 146)', () => {
+  it('keeps one appreciation of the closed list, or none', () => {
+    const given = opened();
+    expect(given.reviewByGuest(guestReview({ appreciation: 'bon-vivant' })).isFailure()).toBe(false);
+    expect(given.toSnapshot().guest).toMatchObject({ appreciation: 'bon-vivant' });
+    const none = opened();
+    none.reviewByGuest(guestReview());
+    expect(none.toSnapshot().guest).toMatchObject({ appreciation: null });
+    for (const each of APPRECIATIONS)
+      expect(
+        opened()
+          .reviewByGuest(guestReview({ appreciation: each }))
+          .isFailure(),
+      ).toBe(false);
+    expect(APPRECIATIONS).toHaveLength(16);
+  });
+
+  it('refuses a word that is not in the list, and writes nothing', () => {
+    const reviews = opened();
+    expect(reviews.reviewByGuest(guestReview({ appreciation: 'rude' })).error!.type).toBe('UnknownAppreciation');
+    expect(reviews.reviewByGuest(guestReview({ appreciation: 'Fun' })).error!.type).toBe('UnknownAppreciation');
+    expect(reviews.toSnapshot().guest).toBeNull();
+    expect(reviews.pullDomainEvents()).toEqual([]);
   });
 });
 

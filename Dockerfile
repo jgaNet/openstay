@@ -2,7 +2,8 @@
 # (the path aliases of tsconfig.json resolve at load), so there is no build step: tsx is a dependency of the server, and the
 # image installs the dependencies alone, none of the tooling (tests, linters, browsers): the image is that install and the files
 # the server reads — src, the exposure fragments the MCP catalogue is loaded from (process.cwd()/exposure), and the MCP
-# Apps views it serves (process.cwd()/mcp-apps, read when the server starts: without them it does not start).
+# Apps views it serves (process.cwd()/mcp-apps, read when the server starts: without them it does not start), with the one file of
+# the site a view inlines (site/ink-stamp.js, the passport's stamps).
 FROM node:24-slim
 
 WORKDIR /app
@@ -14,6 +15,7 @@ RUN yarn install --frozen-lockfile --non-interactive --production && yarn cache 
 COPY tsconfig.json ./
 COPY exposure ./exposure
 COPY mcp-apps ./mcp-apps
+COPY site/ink-stamp.js ./site/ink-stamp.js
 COPY src ./src
 
 ENV HOST=0.0.0.0 \

@@ -55,6 +55,7 @@ export class ReviewGuestCommandHandler extends CommandHandler<ReviewGuestCommand
       at,
       rating: payload.rating,
       comment: payload.comment,
+      appreciation: payload.appreciation ?? null,
     });
     if (id.isFailure()) return id;
 

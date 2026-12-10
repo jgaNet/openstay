@@ -91,6 +91,8 @@ const REFUSAL_STATUS: Record<string, number> = {
   AccountEmailNotVerified: 403,
   // A client the account revoked proves nothing from then on (ADR 104).
   AccessRevoked: 401,
+  // A passport is shown only to the hosts its traveller asked to stay with: anyone else signed in is refused (ADR 145).
+  PassportNotShared: 403,
 };
 
 export interface FastifyApplicationOptions {

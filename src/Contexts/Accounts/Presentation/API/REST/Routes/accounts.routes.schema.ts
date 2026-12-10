@@ -199,7 +199,7 @@ const ExportListSchema = { type: 'array', items: { type: 'object', additionalPro
 export const ExportMyDataResSchema = {
   200: {
     type: 'object',
-    required: ['account', 'bookings', 'quotes', 'holds', 'favourites', 'receipts'],
+    required: ['account', 'bookings', 'quotes', 'holds', 'favourites', 'receipts', 'passport'],
     properties: {
       account: {
         type: 'object',
@@ -215,6 +215,8 @@ export const ExportMyDataResSchema = {
       holds: ExportListSchema,
       favourites: ExportListSchema,
       receipts: ExportListSchema,
+      // The passport as it is kept, preferences included, or null (ADR 145).
+      passport: { anyOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }] },
     },
   },
   401: RefusedSchema,

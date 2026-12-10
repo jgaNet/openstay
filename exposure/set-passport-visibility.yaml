@@ -1,0 +1,17 @@
+operation: SetPassportVisibility
+context: Accounts
+mcp:
+  name: set_passport_visibility
+  description: >-
+    Chooses which elements of the signed-in traveller's passport a host they ask sees: shown maps an element (photo,
+    presentation, languages, city, since, stamps) to true or false; the others keep their choice. Every element is hidden
+    until the person shows it; the name, the visas and the reviews by hosts are always shown, the preferences never. Answers
+    the passport as it now stands. Refusal: UnknownPassportElement.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [profile:write]
+execution:
+  idempotent: true

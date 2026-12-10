@@ -1,5 +1,6 @@
 import { AggregateRoot, Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
 
+import { isAppreciation } from './Appreciation';
 import { isInReviewWindow, isPublished } from './ReviewWindow';
 import {
   GuestReviewInput,
@@ -27,6 +28,7 @@ import {
   ReviewNotReplyable,
   StayAlreadyReviewed,
   StayDidNotTakePlace,
+  UnknownAppreciation,
 } from './StayReviewExceptions';
 import { REVIEW_RULES, checkReportReason, checkReviewText } from './ReviewRules';
 
@@ -120,6 +122,9 @@ export class StayReviews extends AggregateRoot {
     if (!isRating(input.rating)) return Result.fail(new InvalidRating('rating', input.rating));
     const comment = checkReviewText(input.comment);
     if (comment.isFailure()) return Result.fail(comment.error);
+    const appreciation = input.appreciation ?? null;
+    if (appreciation !== null && !isAppreciation(appreciation))
+      return Result.fail(new UnknownAppreciation(appreciation));
 
     const id = Id.generate().value;
     this.#data = {
@@ -129,6 +134,7 @@ export class StayReviews extends AggregateRoot {
         authorId: input.authorId,
         rating: input.rating,
         comment: input.comment,
+        appreciation,
         createdAt: input.at.toISOString(),
         removed: false,
       },

@@ -1,0 +1,17 @@
+operation: GetMyPassport
+context: Accounts
+mcp:
+  name: get_my_passport
+  description: >-
+    The signed-in traveller's own passport: first name, last name, presentation, languages, city, photo, which of them a
+    host sees (shown), the visas the account earned (email verified, two-factor), the stamps of the completed stays, the
+    month of the first one (since) and the travel preferences, which prefill a search and a booking. To show the person their
+    passport, call show_my_passport: the same passport, as a card where the client renders views.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [profile:read]
+execution:
+  idempotent: true

@@ -137,6 +137,7 @@ describe('GET /v1/accounts/me/export', () => {
       holds: [],
       favourites: [],
       receipts: [],
+      passport: null,
     });
   });
 

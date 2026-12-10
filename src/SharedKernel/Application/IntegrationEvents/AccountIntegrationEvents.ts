@@ -54,3 +54,20 @@ export class PasswordResetRequestedIntegrationEvent extends IntegrationEvent<{
  * the notice is built on; `at` is when it changed, an ISO-8601 string.
  */
 export class PasswordChangedIntegrationEvent extends IntegrationEvent<{ id: string; accountId: string; at: string }> {}
+
+/**
+ * A host reported the photo of a traveller's passport (ADR 145). `reportId` is the report's id, born in Accounts and kept by
+ * Moderation, which opens the report on it. `photoId` is the photo reported, the subject Moderation decides on and names again
+ * in ReportUpheld; `accountId` is the traveller whose passport it is, `reporterId` the account that reported it, `reason` what
+ * they said (1 to 500 characters) and `reportedAt` when, as an ISO 8601 instant.
+ */
+export interface PassportPhotoReportedPayload {
+  reportId: string;
+  photoId: string;
+  accountId: string;
+  reporterId: string;
+  reason: string;
+  reportedAt: string;
+}
+
+export class PassportPhotoReportedIntegrationEvent extends IntegrationEvent<PassportPhotoReportedPayload> {}

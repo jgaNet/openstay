@@ -8,7 +8,7 @@ export const ReportParamsSchema = {
 /** A report as the queue lists it: its subject, who reported it and why, and when. `details` is a listing's, else `null`. */
 const QueueItemProperties = {
   id: { type: 'string' },
-  kind: { type: 'string', enum: ['message', 'review', 'listing'] },
+  kind: { type: 'string', enum: ['message', 'review', 'listing', 'passport-photo'] },
   subjectId: { type: 'string' },
   reporterId: { type: 'string' },
   reason: { type: 'string' },
