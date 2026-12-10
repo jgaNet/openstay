@@ -188,8 +188,8 @@ async function shot(page, name) {
 }
 
 for (const { path, lang, h1, since, month } of [
-  { path: '/passport/', lang: 'fr', h1: 'Mon passeport', since: /depuis avril 2026/, month: /avril 2026/ },
-  { path: '/en/passport/', lang: 'en', h1: 'My passport', since: /since April 2026/, month: /April 2026/ },
+  { path: '/passport/', lang: 'fr', h1: 'Mon passeport', since: /depuis avril 2026/, month: /avr\. 2026/ },
+  { path: '/en/passport/', lang: 'en', h1: 'My passport', since: /since April 2026/, month: /Apr 2026/ },
 ]) {
   for (const [deviceName, device] of [
     ['phone', PHONE],

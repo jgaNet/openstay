@@ -164,10 +164,10 @@
           let passport = answer;
           let busy = null;
           let refusal = null;
-          const month = ym => {
+          const month = (ym, length = 'long') => {
             if (!ym) return '';
             const [y, m] = ym.split('-').map(Number);
-            return new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
+            return new Intl.DateTimeFormat(lang, { month: length, year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
           };
 
           async function flip(element) {
@@ -225,7 +225,7 @@
               'li',
               { class: `stamp ink-${h % 5} shape-${(h >> 3) % 3}`, style: `--tilt:${((h >> 5) % 17) - 8}deg;--order:${order}` },
               el('strong', { text: s.city }),
-              el('span', { class: 'month', text: month(s.month) }),
+              el('span', { class: 'month', text: month(s.month, 'short') }),
               words ? el('span', { class: 'ribbon' }, el('span', { 'aria-hidden': 'true', text: `${SIGNS[s.appreciation] || '★'} ` }), words) : null,
             );
           };

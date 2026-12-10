@@ -1686,6 +1686,11 @@ test('the passport: the card as the host sees it, the stamps, the preferences; a
   assert.deepEqual(await frame.locator('ul.stamps').last().locator('strong').allTextContents(), ['Annecy', 'Biarritz']);
   // The appreciation its host gave, on a ribbon across the stamp of that stay (ADR 145).
   assert.deepEqual(await frame.locator('ul.stamps').last().locator('.ribbon').allTextContents(), ['🎉 Fun']);
+  // On a stamp, the month is short, where room is scarce.
+  assert.deepEqual(await frame.locator('ul.stamps').last().locator('.month').allTextContents(), [
+    'août 2026',
+    'avr. 2025',
+  ]);
   assert.match(await frame.locator('dl.prefs').textContent(), /2 adultes, 1 enfant/);
   const city = frame.locator('[data-element="city"]');
   assert.equal(await city.getAttribute('aria-pressed'), 'false');
