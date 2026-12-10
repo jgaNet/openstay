@@ -10,6 +10,7 @@ import { ConfirmTwoFactorCommandEvent } from '@Contexts/Accounts/Application/Com
 import { DisableTwoFactorCommandEvent } from '@Contexts/Accounts/Application/Commands/DisableTwoFactor/DisableTwoFactorCommandEvent';
 import { ITokens } from '@Contexts/Accounts/Application/Ports/ITokens';
 import { TwoFactorRequired } from '@Contexts/Accounts/Domain/Account/TwoFactorExceptions';
+import { SignInAttempts } from '@Contexts/Accounts/Presentation/SignInAttempts';
 import { SignUpCommandEvent } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandEvent';
 import { CloseAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/CloseAccount/CloseAccountCommandEvent';
 import { SuspendAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/SuspendAccount/SuspendAccountCommandEvent';
@@ -39,10 +40,12 @@ interface SignedInAccount {
 export class FastifyAccountController {
   #module: Module;
   #tokens: ITokens;
+  #attempts: SignInAttempts;
 
-  constructor({ module, tokens }: { module: Module; tokens: ITokens }) {
+  constructor({ module, tokens, attempts }: { module: Module; tokens: ITokens; attempts?: SignInAttempts }) {
     this.#module = module;
     this.#tokens = tokens;
+    this.#attempts = attempts ?? new SignInAttempts();
   }
 
   /** Accepted at once; the new account's id is the operation's result. The language is `en` when it is left out (feature 86). */
@@ -57,12 +60,18 @@ export class FastifyAccountController {
    * Signing in is a command anyone may send (request 77), answered here at once. The operation keeps the account and its session epoch,
    * never the token: the token is issued here. A wrong password is `401 { error, message }`; a missing or wrong second proof is
    * `401 { twoFactorRequired: true }`, and no token either way. Past the deadline the answer is the operation, as a command's is.
+   * Held against guessing (ADR 137): a wrong password counts against the email, and so does a second proof that does not prove
+   * the sign-in; past the limit the email is answered as a wrong password, before anything is checked.
    */
   async signIn(
     req: FastifyRequest<{ Body: { email: string; password: string; code?: string; recoveryCode?: string } }>,
     reply: FastifyReply,
   ) {
     const { email, password, code, recoveryCode } = req.body;
+    if (!this.#attempts.allowed(email)) {
+      const refused = new SignInRefused();
+      return reply.code(401).send({ error: refused.type, message: refused.message });
+    }
     const operation = await awaitOperation(
       req.executionContext.eventBus.publish(
         SignInCommandEvent.set({ email, password, code, recoveryCode }),
@@ -72,12 +81,20 @@ export class FastifyAccountController {
 
     if (operation.status === OperationStatus.SUCCESS && operation.result?.isSuccess()) {
       const signedIn = operation.result.data as SignedInAccount;
+      this.#attempts.succeeded(email);
       return { token: await this.#tokens.issue(signedIn.accountId, signedIn.sessionEpoch) };
     }
     if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) {
       const error = operation.result.error;
-      if (error instanceof TwoFactorRequired) return reply.code(401).send({ twoFactorRequired: true });
-      if (error instanceof SignInRefused) return reply.code(401).send({ error: error.type, message: error.message });
+      // The password was right: asked for the second proof alone, nothing is counted; a proof given that does not prove it is.
+      if (error instanceof TwoFactorRequired) {
+        if (code !== undefined || recoveryCode !== undefined) this.#attempts.failed(email);
+        return reply.code(401).send({ twoFactorRequired: true });
+      }
+      if (error instanceof SignInRefused) {
+        this.#attempts.failed(email);
+        return reply.code(401).send({ error: error.type, message: error.message });
+      }
       if (!Exception.isException(error)) return reply.code(500).send({ message: 'The command failed' });
       return reply.code(422).send({ error: error.type, message: error.message });
     }

@@ -1,4 +1,4 @@
-import { SignInAttempts } from './signInAttempts';
+import { SignInAttempts } from './SignInAttempts';
 
 describe('The sign-in of the authorization server, held against guessing (ADR 137)', () => {
   it('refuses an email past five failures in fifteen minutes, whatever its case, and only that email', () => {

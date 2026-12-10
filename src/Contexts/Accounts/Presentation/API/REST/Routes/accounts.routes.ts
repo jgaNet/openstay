@@ -9,6 +9,7 @@ import {
   TermsParamsSchema,
   TermsResSchema,
 } from '@Contexts/Accounts/Presentation/API/REST/Routes/terms.routes.schema';
+import { SignInAttempts } from '@Contexts/Accounts/Presentation/SignInAttempts';
 import { FastifyAccountController } from '@Contexts/Accounts/Presentation/API/REST/Controllers/FastifyAccountController';
 import {
   AdminAccountParamsSchema,
@@ -42,10 +43,10 @@ import {
 /** Mounted from the root, with full paths, as Listings' and Booking's are (ADR 16, ADR 26). */
 export const accountRoutes = function (
   fastify: FastifyInstance,
-  { accountsModule, tokens }: { accountsModule: Module; tokens: ITokens },
+  { accountsModule, tokens, attempts }: { accountsModule: Module; tokens: ITokens; attempts?: SignInAttempts },
   done: () => void,
 ) {
-  const controller = new FastifyAccountController({ module: accountsModule, tokens });
+  const controller = new FastifyAccountController({ module: accountsModule, tokens, attempts });
 
   fastify.post(
     '/accounts',

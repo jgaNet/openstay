@@ -163,6 +163,7 @@ import { PricingStayPrices } from '@Contexts/Booking/Infrastructure/PricingStayP
 import { PostgresPromotionCodeUses } from '@Contexts/Pricing/Infrastructure/PostgresPromotionCodeUses';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes';
+import { SignInAttempts } from '@Contexts/Accounts/Presentation/SignInAttempts';
 import { actingRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/acting.routes';
 import { traderRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/trader.routes';
 import { IEmailVerificationCodes } from '@Contexts/Accounts/Application/Ports/IEmailVerificationCodes';
@@ -344,6 +345,7 @@ export async function createApplication({
   oauthSigningKeys = process.env.OAUTH_SIGNING_KEYS || undefined,
   mcpAuthorizationServer = process.env.MCP_AUTHORIZATION_SERVER || undefined,
   oauthFetch,
+  signInAttempts = new SignInAttempts(),
   openaiAppsChallenge = process.env.OPENAI_APPS_CHALLENGE || undefined,
 }: {
   logger?: Logger;
@@ -430,6 +432,8 @@ export async function createApplication({
   mcpAuthorizationServer?: string;
   /** What fetches a client's metadata document, for a suite that gives its own network. */
   oauthFetch?: typeof fetch;
+  /** The failed sign-ins counted against guessing, the API's and the authorization server's page alike (ADR 137). */
+  signInAttempts?: SignInAttempts;
 } = {}): Promise<FastifyApplication> {
   // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
@@ -841,7 +845,11 @@ export async function createApplication({
     .registerModule(notifications.module)
     .registerModule(regulations.module)
     .registerRoutes('/operations', operationRoutes, { operationsModule: tracker.module })
-    .registerRoutes('/', accountRoutes, { accountsModule: accounts.module, tokens: accounts.tokens })
+    .registerRoutes('/', accountRoutes, {
+      accountsModule: accounts.module,
+      tokens: accounts.tokens,
+      attempts: signInAttempts,
+    })
     .registerRoutes('/', actingRoutes, { accountsModule: accounts.module, tokens: accounts.tokens })
     .registerRoutes('/', accountLinkRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', agentAccessRoutes, { accountsModule: accounts.module })
@@ -931,6 +939,7 @@ export async function createApplication({
       // The site is the first web origin (production's config.env lists it first): the pages link to it.
       ...(webOrigins[0] ? { site: webOrigins[0] } : {}),
       ...(oauthFetch ? { fetch: oauthFetch } : {}),
+      attempts: signInAttempts,
     });
   }
 
