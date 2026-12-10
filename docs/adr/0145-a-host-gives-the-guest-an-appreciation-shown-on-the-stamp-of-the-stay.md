@@ -21,6 +21,8 @@ traveller is rather than on how they stayed, a word no moderation reads in time.
   `bon-vivant`, `curious`, `thoughtful`, `welcome-back`, `lovely-family`. Any other value is refused by the domain
   (`UnknownAppreciation`), behind the 202 as every value is (API-BODY-SHAPE). The words a person reads (French, English)
   and the sign beside each are the screens'; the API carries the code.
+  In French they are written in a neutral form, words that do not vary or that name how the stay went (Soin du logement,
+  Toujours à l'heure, Plein de chaleur, Curiosité…), so that no traveller is given a gender; English needs no change.
 - **It is shown on the stamp of that stay once the review is published**, as Reviews publishes it (both reviews written,
   or the window closed, ADR 60). Accounts asks Reviews through a port it owns, `StayAppreciations`, answered from Reviews'
   read model when the passport is read; Accounts keeps no copy. This is **a new relationship, Reviews → Accounts**
