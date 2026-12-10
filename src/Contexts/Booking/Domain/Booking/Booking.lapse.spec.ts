@@ -112,6 +112,22 @@ describe('A booking owes its payment by a deadline, and lapses past it (ADR 34)'
     expect(booking.toSnapshot().status).toBe('confirmed');
   });
 
+  it('is not marked paid, and nobody is told so, when the money comes in after it lapsed or was cancelled', () => {
+    const lapsed = confirmed();
+    lapsed.lapse(later);
+    lapsed.pullDomainEvents();
+    lapsed.markPaid(new Date(later.getTime() + 1000), 'card');
+    expect(lapsed.toSnapshot().paidAt).toBeNull();
+    expect(lapsed.pullDomainEvents()).toEqual([]);
+
+    const cancelled = confirmed();
+    cancelled.cancel({ id: traveller, managesOrganisation: false }, at);
+    cancelled.pullDomainEvents();
+    cancelled.markPaid(new Date(at.getTime() + 1000), 'card');
+    expect(cancelled.toSnapshot().paidAt).toBeNull();
+    expect(cancelled.pullDomainEvents()).toEqual([]);
+  });
+
   it('is no longer cancelled, changed or paid once lapsed, and a waiting request does not lapse', () => {
     const booking = confirmed();
     booking.lapse(later);

@@ -400,10 +400,13 @@ export class Booking extends AggregateRoot {
 
   /**
    * Payments says the booking was paid, by card or directly to the host. The first time records `BookingMarkedPaid`; the same word
-   * again is nothing new. The booking's status does not change: a paid booking is still confirmed (ADR 32).
+   * again is nothing new. The booking's status does not change: a paid booking is still confirmed (ADR 32). A booking no longer
+   * confirmed — lapsed or cancelled before the money came in — is not marked: Payments refunds what it owes back (ADR 34, ADR 35), and
+   * nobody is told the stay was paid.
    */
   markPaid(at: Date, method: PaidBy): void {
     if (this.#snapshot.paidAt !== null) return;
+    if (this.#snapshot.status !== 'confirmed') return;
 
     this.#snapshot = { ...this.#snapshot, paidAt: at.toISOString(), paidBy: method };
     this.record(
