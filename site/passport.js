@@ -53,22 +53,42 @@
     }
   };
 
+  // A day on the welcome stamp, as a real stamp dates it (« 11 déc. 2026 »).
+  const day = ymd => {
+    const [y, m, d] = ymd.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(T.locale, {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+  };
+
   // The stamps, inked by site/ink-stamp.js (ADR 146): each one's shape, ink and tilt come from its stay; the host's appreciation
-  // on its band, the month in small where the shape has room. Built as nodes, never as markup.
-  function stampList(list, withCountry) {
+  // on its band, the month in small where the shape has room. The welcome stamp (ADR 145), dated the day it was stamped, comes
+  // last, as the oldest: every host sees it. Built as nodes, never as markup.
+  function stampList(list, withCountry, welcome) {
     const ul = document.createElement('ul');
     ul.className = withCountry ? 'stamps' : 'stamps small';
     ul.setAttribute('aria-label', T.stampsTitle);
-    list.forEach((s, order) => {
-      const inked = OpenStayInkStamp.inkStamp({
-        key: s.bookingId,
-        city: s.city,
-        country: withCountry ? country(s.country) : '',
-        month: month(s.month, 'short'),
-        appreciation: s.appreciation,
-        words: (s.appreciation && T.appreciations[s.appreciation]) || null,
-        locale: T.locale,
-      });
+    const items = [...list, ...(welcome ? [{ welcome }] : [])];
+    items.forEach((s, order) => {
+      const inked = s.welcome
+        ? OpenStayInkStamp.welcomeStamp({
+            key: passport.accountId,
+            words: T.welcome,
+            day: day(s.welcome.on),
+            locale: T.locale,
+          })
+        : OpenStayInkStamp.inkStamp({
+            key: s.bookingId,
+            city: s.city,
+            country: withCountry ? country(s.country) : '',
+            month: month(s.month, 'short'),
+            appreciation: s.appreciation,
+            words: (s.appreciation && T.appreciations[s.appreciation]) || null,
+            locale: T.locale,
+          });
       const li = document.createElement('li');
       li.className = `stamp ink-${inked.ink}`;
       li.dataset.shape = inked.kind;
@@ -139,7 +159,8 @@
           ? `★ <strong>${rating.average.toLocaleString(T.locale, { maximumFractionDigits: 1 })}</strong> · ${esc(T.reviews.replace('{count}', rating.count))}`
           : esc(T.noReviews)
       }</p>`;
-    if (shown.has('stamps') && p.stamps.length) $('card-body').append(stampList(p.stamps.slice(0, 6), false));
+    const stays = shown.has('stamps') ? p.stamps.slice(0, p.welcome ? 5 : 6) : [];
+    if (stays.length || p.welcome) $('card-body').append(stampList(stays, false, p.welcome));
   }
 
   function toggles() {
@@ -175,8 +196,13 @@
   }
 
   function carnet() {
-    if (passport.stamps.length) $('carnet').replaceChildren(stampList(passport.stamps, true));
-    else $('carnet').innerHTML = `<p class="muted">${esc(T.noStamps)}</p>`;
+    const note = document.createElement('p');
+    note.className = 'muted';
+    note.textContent = T.noStamps;
+    $('carnet').replaceChildren(
+      ...(passport.stamps.length || passport.welcome ? [stampList(passport.stamps, true, passport.welcome)] : []),
+      ...(passport.stamps.length ? [] : [note]),
+    );
   }
 
   async function settings() {

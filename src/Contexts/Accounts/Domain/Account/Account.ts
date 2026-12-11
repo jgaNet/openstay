@@ -8,6 +8,7 @@ import { AccountRegisteredEvent } from './AccountRegistered';
 import { AccountRole, AccountRoles } from './AccountRoles';
 import { AccountLanguage, LanguageSetEvent } from './AccountLanguage';
 import { TermsAcceptedEvent } from './AccountTerms';
+import { AccountWelcomedEvent, isDay } from './AccountWelcome';
 import {
   AccountIsSuspended,
   AccountNotSuspended,
@@ -105,6 +106,8 @@ export interface AccountSnapshot {
   demo: boolean;
   /** The link asked for to set a new password, null (or absent, before ADR 128) when none is waiting. */
   passwordReset?: PendingPasswordReset | null;
+  /** The day its welcome stamp was stamped (ADR 145), `YYYY-MM-DD`; null (or absent) for an account made before the stamp, until it is stamped. */
+  welcomedOn?: string | null;
   version: number;
 }
 
@@ -140,6 +143,7 @@ export class Account extends AggregateRoot {
   #termsAccepted: string | null;
   #demo = false;
   #passwordReset: PendingPasswordReset | null = null;
+  #welcomedOn: string | null = null;
 
   private constructor(
     id: Id,
@@ -174,19 +178,23 @@ export class Account extends AggregateRoot {
 
   /**
    * Makes an account. It reads in `language`, which is `en` unless the sign-up gave one (feature 86); the value object has already
-   * checked it, so registering cannot fail for it.
+   * checked it, so registering cannot fail for it. It is given its welcome stamp on `today`, the day it registers (ADR 145): a day
+   * that is not one is a programming error.
    */
   static register({
     email,
     passwordHash,
     roles,
     language = AccountLanguage.default(),
+    today,
   }: {
     email: Email;
     passwordHash: string;
     roles: AccountRoles;
     language?: AccountLanguage;
+    today: string;
   }): Account {
+    if (!isDay(today)) throw new Error(`An account cannot register on ${today}`);
     const account = new Account(
       Id.generate(),
       email,
@@ -203,6 +211,7 @@ export class Account extends AggregateRoot {
       null,
       0,
     );
+    account.#welcomedOn = today;
     account.record(
       AccountRegisteredEvent.set({ accountId: account._id.value, email: email.value, roles: roles.value }),
     );
@@ -258,6 +267,9 @@ export class Account extends AggregateRoot {
     }
     if (typeof snapshot.demo !== 'boolean')
       throw new Error(`Account ${snapshot.id} holds no word on being a demo account`);
+    const welcomedOn = snapshot.welcomedOn ?? null;
+    if (welcomedOn !== null && !isDay(welcomedOn))
+      throw new Error(`Account ${snapshot.id} holds an invalid welcome stamp`);
 
     const account = new Account(
       new Id(snapshot.id),
@@ -277,7 +289,27 @@ export class Account extends AggregateRoot {
     );
     account.#demo = snapshot.demo;
     account.#passwordReset = passwordReset;
+    account.#welcomedOn = welcomedOn;
     return account;
+  }
+
+  /**
+   * The account is given its welcome stamp on `today` (ADR 145), as an account made before the stamp is, once: an account stamped
+   * already keeps the day it was stamped, and nothing is recorded. Refused when the account is closed: its passport is no one's.
+   */
+  welcome({ today }: { today: string }): IResult<undefined> {
+    if (!isDay(today)) throw new Error(`An account cannot be welcomed on ${today}`);
+    if (this.isClosed) return Result.fail(new AccountIsClosed());
+    if (this.#welcomedOn !== null) return Result.ok();
+
+    this.#welcomedOn = today;
+    this.record(AccountWelcomedEvent.set({ accountId: this._id.value, on: today }));
+    return Result.ok();
+  }
+
+  /** The day the account's welcome stamp was stamped, `YYYY-MM-DD`, or null until it is (ADR 145). */
+  get welcomedOn(): string | null {
+    return this.#welcomedOn;
   }
 
   /**
@@ -737,6 +769,7 @@ export class Account extends AggregateRoot {
       termsAccepted: this.#termsAccepted,
       demo: this.#demo,
       passwordReset: this.#passwordReset === null ? null : { ...this.#passwordReset },
+      welcomedOn: this.#welcomedOn,
       version: this.version,
     };
   }

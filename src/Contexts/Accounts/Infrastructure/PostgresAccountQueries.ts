@@ -46,6 +46,14 @@ export class PostgresAccountQueries implements IAccountQueries {
     return row ? toView(row) : null;
   }
 
+  async findWelcomedOn(id: string): Promise<string | null> {
+    const row = await this.database.get<{ welcomed_on: string | null }>(
+      'SELECT welcomed_on FROM accounts WHERE id = ? AND email IS NOT NULL',
+      id,
+    );
+    return row?.welcomed_on ?? null;
+  }
+
   async findViewByEmail(email: Email): Promise<AccountView | null> {
     const row = await this.database.get<ViewRow>(
       'SELECT id, email, roles, email_verified, two_factor_secret FROM accounts WHERE email = ?',

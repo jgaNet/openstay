@@ -15,6 +15,13 @@ export interface StampView {
   appreciation: string | null;
 }
 
+/**
+ * The welcome stamp (ADR 145): the first stamp of every passport, dated the day it was stamped — the day the account signed up, or for
+ * an account made before the stamp, the day it was given — `YYYY-MM-DD`. It is no stay: it says how long the account has been with
+ * OpenStay at most, and a host always sees it, like the visas. Null for the moment an account made before it is not stamped yet.
+ */
+export type WelcomeView = { on: string } | null;
+
 /** The checks the account passed, shown as visas: derived from the account, never declared (ADR 145). */
 export interface VisasView {
   emailVerified: boolean;
@@ -42,6 +49,7 @@ export interface MyPassportView {
   photo: PassportPhotoView | null;
   shown: PassportElement[];
   visas: VisasView;
+  welcome: WelcomeView;
   stamps: StampView[];
   since: string | null;
   preferences: TravelPreferences | null;
@@ -49,12 +57,14 @@ export interface MyPassportView {
 
 /**
  * A passport as a host reads it (GetTravellerPassport): the name as the first name and the initial of the last, and the visas,
- * always; each other element only when its traveller chose to show it, absent otherwise. Never the preferences.
+ * always, and the welcome stamp; each other element only when its traveller chose to show it, absent otherwise. Never the
+ * preferences.
  */
 export interface TravellerPassportView {
   accountId: string;
   name: string | null;
   visas: VisasView;
+  welcome: WelcomeView;
   photo?: PassportPhotoView;
   presentation?: string;
   languages?: string[];

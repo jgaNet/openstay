@@ -34,6 +34,7 @@
       .stamp.ink-2 { --ink: light-dark(#3730a3, #a5b4fc); }
       .stamp.ink-3 { --ink: light-dark(#86198f, #f0abfc); }
       .stamp.ink-4 { --ink: light-dark(#8a4b00, #fcd34d); }
+      .stamp.ink-welcome { --ink: light-dark(#0b6b5f, #5eead4); }
       .stamps.small .stamp { max-width: 92px; }
       .stamp:hover { animation: stamp-wiggle 500ms ease-in-out; }
       @keyframes stamp-in { from { opacity: 0; transform: rotate(var(--tilt, -4deg)) scale(1.6); } to { opacity: 1; transform: rotate(var(--tilt, -4deg)) scale(1); } }
@@ -95,7 +96,7 @@
             speaks: 'Parle',
             since: month => `Voyage avec OpenStay depuis ${month}`,
             hostSees: 'Ce que l’hôte voit',
-            hostSeesNote: 'Seulement l’hôte d’une de vos demandes ou réservations. Le prénom, les visas et les avis des hôtes sont toujours montrés.',
+            hostSeesNote: 'Seulement l’hôte d’une de vos demandes ou réservations. Le prénom, les visas, le tampon de bienvenue et les avis des hôtes sont toujours montrés.',
             elements: { photo: 'Photo', presentation: 'Présentation', languages: 'Langues', city: 'Ville', since: 'Voyageur depuis', stamps: 'Tampons' },
             show: element => `Montrer à l’hôte : ${element}`,
             shownNow: element => `${element} : montré à l’hôte.`,
@@ -106,8 +107,9 @@
             photoHiddenState: 'Cachée aux hôtes : ils voient votre initiale.',
             showPhoto: 'Montrer ma photo aux hôtes',
             stamps: 'Tampons',
+            welcome: 'Bienvenue',
             appreciations: {"exemplary": "Exemplaire", "careful": "Soin du logement", "spotless": "Impeccable", "quiet": "Tout en discrétion", "follows-house-rules": "Règles respectées", "on-time": "Toujours à l’heure", "great-communicator": "Communication au top", "easy-going": "Flexible", "self-sufficient": "Autonome", "warm": "Plein de chaleur", "fun": "Fun", "bon-vivant": "Bon vivant", "curious": "Curiosité", "thoughtful": "Plein d’attentions", "welcome-back": "Bienvenue à nouveau", "lovely-family": "Famille au top"},
-            noStamps: 'Pas encore de tampon : le premier arrive à la fin du premier séjour.',
+            noStamps: 'Pas encore de tampon de séjour : le premier arrive à la fin du premier séjour.',
             preferences: 'Préférences de voyage (privées)',
             noPreferences: 'Aucune préférence enregistrée.',
             party: (adults, children) => `${adults} adulte${adults > 1 ? 's' : ''}${children ? `, ${children} enfant${children > 1 ? 's' : ''}` : ''}`,
@@ -142,7 +144,7 @@
             speaks: 'Speaks',
             since: month => `Travelling with OpenStay since ${month}`,
             hostSees: 'What the host sees',
-            hostSeesNote: 'Only the host of one of your requests or bookings. The first name, the visas and the reviews by hosts are always shown.',
+            hostSeesNote: 'Only the host of one of your requests or bookings. The first name, the visas, the welcome stamp and the reviews by hosts are always shown.',
             elements: { photo: 'Photo', presentation: 'About', languages: 'Languages', city: 'City', since: 'Travelling since', stamps: 'Stamps' },
             show: element => `Show the host: ${element}`,
             shownNow: element => `${element}: shown to the host.`,
@@ -153,8 +155,9 @@
             photoHiddenState: 'Hidden from hosts: they see your initial.',
             showPhoto: 'Show my photo to hosts',
             stamps: 'Stamps',
+            welcome: 'Welcome',
             appreciations: {"exemplary": "Exemplary", "careful": "Careful", "spotless": "Spotless", "quiet": "Quiet", "follows-house-rules": "Follows the house rules", "on-time": "On time", "great-communicator": "Great communicator", "easy-going": "Easy-going", "self-sufficient": "Self-sufficient", "warm": "Warm", "fun": "Fun", "bon-vivant": "Bon vivant", "curious": "Curious", "thoughtful": "Thoughtful", "welcome-back": "Welcome back anytime", "lovely-family": "Lovely family"},
-            noStamps: 'No stamp yet: the first comes at the end of the first stay.',
+            noStamps: 'No stay stamp yet: the first comes at the end of the first stay.',
             preferences: 'Travel preferences (private)',
             noPreferences: 'No preference saved.',
             party: (adults, children) => `${adults} adult${adults > 1 ? 's' : ''}${children ? `, ${children} child${children > 1 ? 'ren' : ''}` : ''}`,
@@ -182,6 +185,16 @@
             return new Intl.DateTimeFormat(lang, { month: length, year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
           };
 
+          // A day on the welcome stamp, as a real stamp dates it (« 11 déc. 2026 »).
+          const day = ymd => {
+            const [y, m, d] = ymd.split('-').map(Number);
+            return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)));
+          };
+          // The welcome stamp (ADR 145): the oldest, so the last; dated the day it was stamped, in a shape and an ink of its own.
+          const welcomeStamp = (on, order) => {
+            const inked = OpenStayInkStamp.welcomeStamp({ key: passport.accountId, words: t.welcome, day: day(on), locale: lang });
+            return el('li', { class: 'stamp ink-welcome', 'data-shape': inked.kind, style: `--tilt:${inked.tilt}deg;--order:${order}` }, inked.svg);
+          };
           const country = code => {
             try {
               return code ? new Intl.DisplayNames([lang], { type: 'region' }).of(code) : '';
@@ -231,7 +244,7 @@
                 el('div', { class: 'visas' }, visa(p.visas.emailVerified, t.visaEmail), visa(p.visas.twoFactor, t.visaTwoFactor)),
                 shown.has('presentation') && p.presentation ? el('p', { text: p.presentation }) : null,
                 shown.has('languages') && p.languages.length ? el('p', { class: 'muted', text: `${t.speaks} ${p.languages.join(', ')}` }) : null,
-                shown.has('stamps') && p.stamps.length ? stamps(p.stamps.slice(0, 6), true) : null,
+                stamps(shown.has('stamps') ? p.stamps.slice(0, p.welcome ? 5 : 6) : [], true),
               ),
             );
           }
@@ -253,8 +266,16 @@
               inked.svg,
             );
           };
+          // The stays' stamps, then the welcome stamp, which every host sees; nothing when there is neither.
           const stamps = (list, small) =>
-            el('ul', { class: small ? 'stamps small' : 'stamps', 'aria-label': t.stamps }, list.map((s, i) => stamp(s, i, !small)));
+            list.length || passport.welcome
+              ? el(
+                  'ul',
+                  { class: small ? 'stamps small' : 'stamps', 'aria-label': t.stamps },
+                  list.map((s, i) => stamp(s, i, !small)),
+                  passport.welcome ? welcomeStamp(passport.welcome.on, list.length) : null,
+                )
+              : null;
 
           // The traveller always sees their own photo, shown to hosts or not: the card is the host's view, and would show the initial alone.
           function ownPhoto() {
@@ -314,7 +335,8 @@
                 ),
               ),
               el('h2', { text: t.stamps }),
-              p.stamps.length ? stamps(p.stamps) : el('p', { class: 'muted', text: t.noStamps }),
+              stamps(p.stamps),
+              p.stamps.length ? null : el('p', { class: 'muted', text: t.noStamps }),
               el('h2', { text: t.preferences }),
               prefs
                 ? el(

@@ -66,6 +66,12 @@ hotSpots:
 - question: Where does the host see it?
   decision: 'Read on its own (GetTravellerPassport), not inside the booking: the host''s booking views on the site and in
     the assistants link to it, so Booking''s reads stay as they are.'
+- question: A welcome stamp? (the maintainer, 11 December 2026)
+  decision: 'Yes: every passport opens with one, dated the day it was stamped, as a real stamp is — the day the account
+    signs up, and for an account made before it, whose sign-up day nothing kept, the day of the first start after it
+    (WelcomeAccounts, run at startup as MarkDemoAccounts is); the account keeps the day (AccountWelcomed). Every host who
+    may read the passport sees it, as the name and the visas: it tells how new the account may be, and reassures. It is no
+    stay: a shape and an ink of its own, the last as the oldest; "traveller since" stays the first stay''s month (ADR 145).'
 contexts:
 - id: Accounts
   commands:

@@ -1,6 +1,6 @@
 import { IAccountQueries } from '@Contexts/Accounts/Domain/Account/Ports/IAccountQueries';
 import { IOrganisationQueries } from '@Contexts/Accounts/Domain/Organisation/Ports/IOrganisationQueries';
-import { StampView } from '@Contexts/Accounts/Domain/Passport/PassportReadModels';
+import { StampView, WelcomeView } from '@Contexts/Accounts/Domain/Passport/PassportReadModels';
 import { IListingPlaces } from '@Contexts/Accounts/Application/Ports/IListingPlaces';
 import { IStayAppreciations } from '@Contexts/Accounts/Application/Ports/IStayAppreciations';
 import { IOrganisationListings } from '@Contexts/Accounts/Application/Ports/IOrganisationListings';
@@ -66,6 +66,12 @@ export async function stampsOf(
     appreciation: said.get(each.bookingId) ?? null,
   }));
   return { stamps, since: stamps.length > 0 ? stamps[stamps.length - 1].month : null };
+}
+
+/** The welcome stamp of a passport (ADR 145): the day it was stamped, or null for an account made before it and not stamped yet. */
+export async function welcomeOf(accounts: IAccountQueries, accountId: string): Promise<WelcomeView> {
+  const on = await accounts.findWelcomedOn(accountId);
+  return on === null ? null : { on };
 }
 
 /** The address a passport photo is read at: its id is in it, so a new photo is a new address. */

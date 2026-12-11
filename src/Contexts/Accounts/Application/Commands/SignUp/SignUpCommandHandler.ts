@@ -1,5 +1,6 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
+import { Clock, dayOf } from '@SharedKernel/Application/Clock';
 import { Email } from '@SharedKernel/Domain';
 
 import { Account } from '@Contexts/Accounts/Domain/Account/Account';
@@ -15,7 +16,8 @@ import { SignUpCommandEvent } from './SignUpCommandEvent';
 /**
  * Makes an account. Anyone may ask. The rules are the value objects' (the email's format, the
  * password's length, the roles) and the one fact of the collection, that no account uses the email
- * already, which the store answers. The answer is the new account's id.
+ * already, which the store answers. The account is given its welcome stamp on the day it signs up, from the one clock (ADR 145).
+ * The answer is the new account's id.
  */
 export class SignUpCommandHandler extends CommandHandler<SignUpCommandEvent> {
   /** Anyone may sign up: there is nobody signed in yet (docs/adr/0053). */
@@ -24,6 +26,7 @@ export class SignUpCommandHandler extends CommandHandler<SignUpCommandEvent> {
   constructor(
     private readonly accounts: IAccounts,
     private readonly hasher: IPasswordHasher,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -50,6 +53,7 @@ export class SignUpCommandHandler extends CommandHandler<SignUpCommandEvent> {
       passwordHash: await this.hasher.hash(password.data.value),
       roles: roles.data,
       language: language.data,
+      today: dayOf(this.clock()),
     });
 
     const saved = await this.accounts.save(account);

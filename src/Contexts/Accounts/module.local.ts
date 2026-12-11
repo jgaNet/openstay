@@ -51,6 +51,8 @@ import { MarkAccountAsDemoCommandEvent } from '@Contexts/Accounts/Application/Co
 import { MarkAccountAsDemoCommandHandler } from '@Contexts/Accounts/Application/Commands/MarkAccountAsDemo/MarkAccountAsDemoCommandHandler';
 import { MarkDemoAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkDemoAccounts/MarkDemoAccountsCommandEvent';
 import { MarkDemoAccountsCommandHandler } from '@Contexts/Accounts/Application/Commands/MarkDemoAccounts/MarkDemoAccountsCommandHandler';
+import { WelcomeAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/WelcomeAccounts/WelcomeAccountsCommandEvent';
+import { WelcomeAccountsCommandHandler } from '@Contexts/Accounts/Application/Commands/WelcomeAccounts/WelcomeAccountsCommandHandler';
 import { UnmarkAccountAsDemoCommandEvent } from '@Contexts/Accounts/Application/Commands/UnmarkAccountAsDemo/UnmarkAccountAsDemoCommandEvent';
 import { UnmarkAccountAsDemoCommandHandler } from '@Contexts/Accounts/Application/Commands/UnmarkAccountAsDemo/UnmarkAccountAsDemoCommandHandler';
 import { AccountMarkedAsDemoHandler } from '@Contexts/Accounts/Application/Events/AccountMarkedAsDemoHandler';
@@ -269,7 +271,7 @@ export function accountsWiring(
   const module = new Module({
     name: 'Accounts',
     commands: [
-      { event: SignUpCommandEvent, handlers: [new SignUpCommandHandler(accounts, hasher)] },
+      { event: SignUpCommandEvent, handlers: [new SignUpCommandHandler(accounts, hasher, clock)] },
       {
         event: SignInCommandEvent,
         handlers: [new SignInCommandHandler(accounts, hasher, twoFactorCodes, clock, machineClock)],
@@ -310,6 +312,8 @@ export function accountsWiring(
       },
       // The demo accounts the configuration names (DEMO_EMAILS) are marked at startup by the composition root.
       { event: MarkDemoAccountsCommandEvent, handlers: [new MarkDemoAccountsCommandHandler(accounts, clock)] },
+      // The accounts made before the welcome stamp are stamped at startup by the composition root (ADR 145).
+      { event: WelcomeAccountsCommandEvent, handlers: [new WelcomeAccountsCommandHandler(accounts, clock)] },
       {
         event: UnmarkAccountAsDemoCommandEvent,
         handlers: [new UnmarkAccountAsDemoCommandHandler(accounts, accountQueries, clock)],

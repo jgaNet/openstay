@@ -52,6 +52,9 @@ function accountsWith(...accounts: Account[]): IAccounts {
     async findById(id: string) {
       return accounts.find(account => account._id.value === id) ?? null;
     },
+    async findIdsNotWelcomed() {
+      return [];
+    },
     async save() {
       return Result.ok();
     },
@@ -77,6 +80,7 @@ function linksInMemory(): IAccountLinks & { all: AccountLink[] } {
 
 function registered(email: string, verified: boolean): Account {
   const account = Account.register({
+    today: '2026-01-15',
     email: Email.create(email).data!,
     passwordHash: 'hash',
     roles: AccountRoles.create(['traveller']).data!,

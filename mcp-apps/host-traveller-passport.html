@@ -34,6 +34,7 @@
       .stamp.ink-2 { --ink: light-dark(#3730a3, #a5b4fc); }
       .stamp.ink-3 { --ink: light-dark(#86198f, #f0abfc); }
       .stamp.ink-4 { --ink: light-dark(#8a4b00, #fcd34d); }
+      .stamp.ink-welcome { --ink: light-dark(#0b6b5f, #5eead4); }
       .stamps.small .stamp { max-width: 92px; }
       .stamp:hover { animation: stamp-wiggle 500ms ease-in-out; }
       @keyframes stamp-in { from { opacity: 0; transform: rotate(var(--tilt, -4deg)) scale(1.6); } to { opacity: 1; transform: rotate(var(--tilt, -4deg)) scale(1); } }
@@ -85,13 +86,14 @@
             speaks: 'Parle',
             since: month => `Voyage avec OpenStay depuis ${month}`,
             stamps: 'Tampons',
+            welcome: 'Bienvenue',
             appreciations: {"exemplary": "Exemplaire", "careful": "Soin du logement", "spotless": "Impeccable", "quiet": "Tout en discrétion", "follows-house-rules": "Règles respectées", "on-time": "Toujours à l’heure", "great-communicator": "Communication au top", "easy-going": "Flexible", "self-sufficient": "Autonome", "warm": "Plein de chaleur", "fun": "Fun", "bon-vivant": "Bon vivant", "curious": "Curiosité", "thoughtful": "Plein d’attentions", "welcome-back": "Bienvenue à nouveau", "lovely-family": "Famille au top"},
-            noStamps: 'Aucun tampon montré.',
+            noStamps: 'Aucun tampon de séjour montré.',
             reviews: 'Avis des hôtes',
             noReviews: 'Pas encore d’avis d’hôte.',
             noReviewsRead: 'Les avis des hôtes n’ont pas pu être lus.',
             rating: (average, count) => `${average.toLocaleString('fr', { maximumFractionDigits: 1 })} / 5 · ${count} avis`,
-            note: 'Ce que le voyageur a écrit est montré tel quel. Le voyageur choisit ce qu’il montre, hors prénom et visas.',
+            note: 'Ce que le voyageur a écrit est montré tel quel. Le voyageur choisit ce qu’il montre, hors prénom, visas et tampon de bienvenue, daté du jour où il a été apposé.',
             write: 'Écrire au voyageur',
             ask: { write: name => `Je voudrais écrire à ${name}, le voyageur de ce passeport.` },
           },
@@ -116,13 +118,14 @@
             speaks: 'Speaks',
             since: month => `Travelling with OpenStay since ${month}`,
             stamps: 'Stamps',
+            welcome: 'Welcome',
             appreciations: {"exemplary": "Exemplary", "careful": "Careful", "spotless": "Spotless", "quiet": "Quiet", "follows-house-rules": "Follows the house rules", "on-time": "On time", "great-communicator": "Great communicator", "easy-going": "Easy-going", "self-sufficient": "Self-sufficient", "warm": "Warm", "fun": "Fun", "bon-vivant": "Bon vivant", "curious": "Curious", "thoughtful": "Thoughtful", "welcome-back": "Welcome back anytime", "lovely-family": "Lovely family"},
-            noStamps: 'No stamp shown.',
+            noStamps: 'No stay stamp shown.',
             reviews: 'Reviews by hosts',
             noReviews: 'No review by a host yet.',
             noReviewsRead: 'The reviews by hosts could not be read.',
             rating: (average, count) => `${average.toLocaleString('en', { maximumFractionDigits: 1 })} / 5 · ${count} review${count > 1 ? 's' : ''}`,
-            note: 'What the traveller wrote is shown as it is. The traveller chooses what they show, apart from the first name and the visas.',
+            note: 'What the traveller wrote is shown as it is. The traveller chooses what they show, apart from the first name, the visas and the welcome stamp, dated the day it was stamped.',
             write: 'Write to the traveller',
             ask: { write: name => `I would like to write to ${name}, the traveller of this passport.` },
           },
@@ -137,6 +140,16 @@
             if (!ym) return '';
             const [y, m] = ym.split('-').map(Number);
             return new Intl.DateTimeFormat(lang, { month: length, year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
+          };
+          // A day on the welcome stamp, as a real stamp dates it (« 11 déc. 2026 »).
+          const day = ymd => {
+            const [y, m, d] = ymd.split('-').map(Number);
+            return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)));
+          };
+          // The welcome stamp (ADR 145): the oldest, so the last; dated the day it was stamped, in a shape and an ink of its own.
+          const welcomeStamp = (on, order) => {
+            const inked = OpenStayInkStamp.welcomeStamp({ key: p.accountId, words: t.welcome, day: day(on), locale: lang });
+            return el('li', { class: 'stamp ink-welcome', 'data-shape': inked.kind, style: `--tilt:${inked.tilt}deg;--order:${order}` }, inked.svg);
           };
           const country = code => {
             try {
@@ -220,9 +233,10 @@
                 el('div', { class: 'side', 'data-section': 'reviews' }, el('h2', { text: t.reviews }), reviewsBlock()),
               ),
               el('h2', { text: t.stamps }),
-              stamps.length
-                ? el('ul', { class: 'stamps', 'aria-label': t.stamps }, stamps.map((s, i) => stamp(s, i)))
-                : el('p', { class: 'muted', text: t.noStamps }),
+              stamps.length || p.welcome
+                ? el('ul', { class: 'stamps', 'aria-label': t.stamps }, stamps.map((s, i) => stamp(s, i)), p.welcome ? welcomeStamp(p.welcome.on, stamps.length) : null)
+                : null,
+              stamps.length ? null : el('p', { class: 'muted', text: t.noStamps }),
               el('p', { class: 'muted', text: t.note }),
               toolbar(el('button', { type: 'button', 'data-action': 'write', onclick: async () => status((await message(t.ask.write(name))) ? '' : t.failed), text: t.write })),
             );

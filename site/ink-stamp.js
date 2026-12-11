@@ -1,4 +1,4 @@
-// The ink stamp of a completed stay (ADR 145, 146): one of ten shapes, inked by hand, the city, the country when there is room,
+// The ink stamp of a completed stay (ADR 145, 146), and the welcome stamp every passport opens with (ADR 145): one of ten shapes, inked by hand, the city, the country when there is room,
 // the appreciation its host gave on the band and the month in small where the shape has room (on the band when there is no
 // appreciation). Drawn as SVG in currentColor, so the page's ink classes colour it, and built node by node from text, never
 // from markup. Shared by the passport page and the show_my_passport view, which inlines this file (mcp-apps/…, apps.ts).
@@ -230,5 +230,56 @@
     return { svg: element, label, kind, ink: (h >> 4) % 5, tilt: ((h >> 7) % 19) - 9 };
   }
 
-  root.OpenStayInkStamp = { inkStamp, SIGNS };
+  // A star of `n` points between the radii `outer` and `inner`: the edge of the welcome stamp, which no stay's stamp has.
+  const star = (n, outer, inner) =>
+    Array.from({ length: n * 2 }, (_, i) => {
+      const r = i % 2 ? inner : outer;
+      const a = -Math.PI / 2 + (i * Math.PI) / n;
+      return `${round(80 + r * Math.cos(a))},${round(80 + r * Math.sin(a))}`;
+    }).join(' ');
+
+  /**
+   * The welcome stamp (ADR 145): the first stamp of every passport, dated the day it was stamped, as a real one is. Its shape is its
+   * own (a star's edge, the words on arcs, the date in the middle), so it is never taken for a stay's. `key` (the account, for its
+   * tilt), `words` (« Bienvenue », in the page's language), `day` (the date, written in the page's language, « 11 déc. 2026 »),
+   * `locale`. Answers what inkStamp answers, its shape `welcome` and its ink `welcome`.
+   */
+  function welcomeStamp({ key, words, day, locale }) {
+    const h = hash(`welcome:${key}`);
+    const up = value => String(value).toLocaleUpperCase(locale);
+    const id = `ink-stamp-${++next}`;
+    const label = [words, 'OpenStay', day].join(', ');
+    const rough = `url(#${id}-rough)`;
+    const date = up(day);
+    const element = svg('svg', { viewBox: '0 0 160 160', role: 'img', 'aria-label': label }, [
+      svg('filter', { id: `${id}-rough` }, [
+        svg('feTurbulence', { type: 'fractalNoise', baseFrequency: 0.9, numOctaves: 2, seed: h % 9, result: 'noise' }),
+        svg('feDisplacementMap', { in: 'SourceGraphic', in2: 'noise', scale: 2.2 }),
+        svg('feComponentTransfer', {}, [svg('feFuncA', { type: 'discrete', tableValues: '0 1 1 1 1 0.85 1 1' })]),
+      ]),
+      svg('g', { filter: rough, fill: 'none', stroke: 'currentColor' }, [
+        polygon(star(24, 77, 70), 3),
+        circle(64, 1.5),
+        circle(38, 1.5, '3 3'),
+      ]),
+      svg('g', { filter: rough, fill: 'currentColor', 'font-weight': 800, 'text-anchor': 'middle' }, [
+        svg('defs', {}, [
+          svg('path', { id: `${id}t`, d: 'M 32 80 A 48 48 0 0 1 128 80' }),
+          svg('path', { id: `${id}b`, d: 'M 30 80 A 50 50 0 0 0 130 80' }),
+        ]),
+        svg('text', { 'font-size': length(words) > 10 ? 11 : 13, 'letter-spacing': 2 }, [
+          svg('textPath', { href: `#${id}t`, startOffset: '50%' }, up(words)),
+        ]),
+        svg('text', { 'font-size': 9, 'letter-spacing': 3, 'font-weight': 700, dy: 8 }, [
+          svg('textPath', { href: `#${id}b`, startOffset: '50%' }, '✦ OPENSTAY ✦'),
+        ]),
+        text(72, 14, '✈'),
+        svg('rect', { x: 36, y: 78, width: 88, height: 16, rx: 2 }),
+        text(89.5, fit(date, 80, 10, 0.8), date, { class: 'on-ink', 'letter-spacing': 0.8 }),
+      ]),
+    ]);
+    return { svg: element, label, kind: 'welcome', ink: 'welcome', tilt: (h % 13) - 6 };
+  }
+
+  root.OpenStayInkStamp = { inkStamp, welcomeStamp, SIGNS };
 })(typeof window === 'undefined' ? globalThis : window);

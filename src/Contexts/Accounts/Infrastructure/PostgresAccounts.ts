@@ -9,7 +9,8 @@ import { IAccounts } from '@Contexts/Accounts/Application/Ports/IAccounts';
 /**
  * A closed account keeps its row with no email and no password (ADR 52): a UNIQUE column takes any number of NULLs, so the
  * email is free again. The ALTERs bring a database created before closing, and before suspending (ADR 68), to the same shape;
- * an account made before demo accounts is none, `0`, until an administrator marks it as one.
+ * an account made before demo accounts is none, `0`, until an administrator marks it as one; an account made before the welcome
+ * stamp has none, NULL, until it is stamped at the next start (ADR 145).
  */
 export const ACCOUNTS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS accounts (
@@ -39,10 +40,11 @@ export const ACCOUNTS_SCHEMA = `
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS terms_accepted TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS demo INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS password_reset_json TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS welcomed_on TEXT;
 `;
 
 const COLUMNS =
-  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, terms_accepted, demo, password_reset_json, version';
+  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, terms_accepted, demo, password_reset_json, welcomed_on, version';
 
 type Row = {
   id: string;
@@ -67,6 +69,7 @@ type Row = {
   language: string;
   terms_accepted: string | null;
   password_reset_json: string | null;
+  welcomed_on: string | null;
   version: number;
 };
 
@@ -89,12 +92,20 @@ export class PostgresAccounts implements IAccounts {
     return row ? Account.fromSnapshot(toSnapshot(row)) : null;
   }
 
+  /** The open accounts with no welcome stamp yet: those made before it, stamped at the next start (ADR 145). */
+  async findIdsNotWelcomed(): Promise<string[]> {
+    const rows = await this.database.all<{ id: string }>(
+      'SELECT id FROM accounts WHERE welcomed_on IS NULL AND email IS NOT NULL ORDER BY id',
+    );
+    return rows.map(row => row.id);
+  }
+
   async save(account: Account): Promise<IResult<undefined>> {
     const snapshot = account.toSnapshot();
 
     if (account.version === 0) {
       await this.database.run(
-        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, terms_accepted, demo, password_reset_json, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, terms_accepted, demo, password_reset_json, welcomed_on, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         snapshot.id,
         snapshot.email,
         snapshot.passwordHash,
@@ -109,13 +120,14 @@ export class PostgresAccounts implements IAccounts {
         snapshot.termsAccepted,
         flag(snapshot.demo),
         resetColumn(snapshot),
+        snapshot.welcomedOn ?? null,
         1,
       );
       return Result.ok();
     }
 
     const changes = await this.database.run(
-      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, trader_legal_name = ?, trader_registration_number = ?, trader_address = ?, language = ?, terms_accepted = ?, demo = ?, password_reset_json = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, trader_legal_name = ?, trader_registration_number = ?, trader_address = ?, language = ?, terms_accepted = ?, demo = ?, password_reset_json = ?, welcomed_on = ?, version = ? WHERE id = ? AND version = ?',
       snapshot.email,
       snapshot.passwordHash,
       JSON.stringify(snapshot.roles),
@@ -129,6 +141,7 @@ export class PostgresAccounts implements IAccounts {
       snapshot.termsAccepted,
       flag(snapshot.demo),
       resetColumn(snapshot),
+      snapshot.welcomedOn ?? null,
       account.version + 1,
       snapshot.id,
       account.version,
@@ -192,6 +205,7 @@ function toSnapshot(row: Row): AccountSnapshot {
     suspended: row.suspended === 1,
     demo: row.demo === 1,
     passwordReset: row.password_reset_json === null ? null : JSON.parse(row.password_reset_json),
+    welcomedOn: row.welcomed_on,
     sessionEpoch: row.session_epoch,
     emailVerified: row.email_verified === 1,
     emailCode:

@@ -69,6 +69,7 @@ function world({ refuse = null } = {}) {
       photo: { id: 'p1', url: '/accounts/passport-photos/p1' },
       shown: ['photo', 'presentation', 'stamps'],
       visas: { emailVerified: true, twoFactor: false },
+      welcome: { on: '2026-03-14' },
       stamps: [
         { bookingId: 'b2', city: 'Porto', country: 'PT', month: '2026-11', appreciation: 'bon-vivant' },
         { bookingId: 'b1', city: 'Lisbonne', country: 'PT', month: '2026-04', appreciation: null },
@@ -209,13 +210,17 @@ for (const { path, lang, h1, since, month } of [
           assert.equal(await page.locator('#card-body img.face').count(), 1);
           assert.doesNotMatch(await page.textContent('#card-body'), /Lyon/);
           assert.doesNotMatch(await page.textContent('#card-body'), since);
-          assert.equal(await page.locator('#card-body .stamp').count(), 2);
+          assert.equal(await page.locator('#card-body .stamp').count(), 3);
           // Ink stamps: the appreciation its host gave on the band, the month in small; the country on the carnet's (ADR 146).
           const labels = async where =>
             page
               .locator(`${where} .stamp svg[role=img]`)
               .evaluateAll(all => all.map(each => each.getAttribute('aria-label')));
-          const [porto, lisbon] = await labels('#carnet');
+          const [porto, lisbon, welcome] = await labels('#carnet');
+          // The welcome stamp, the oldest, last: dated the day it was stamped, in a shape and an ink of its own (ADR 145).
+          assert.equal(welcome, lang === 'fr' ? 'Bienvenue, OpenStay, 14 mars 2026' : 'Welcome, OpenStay, 14 Mar 2026');
+          assert.equal(await page.locator('#carnet .stamp').last().getAttribute('data-shape'), 'welcome');
+          assert.match(await page.locator('#carnet .stamp').last().getAttribute('class'), /ink-welcome/);
           assert.match(
             porto,
             lang === 'fr' ? /^Porto, Portugal, Bon vivant, nov\. 2026$/ : /^Porto, Portugal, Bon vivant, Nov 2026$/,
@@ -225,8 +230,8 @@ for (const { path, lang, h1, since, month } of [
           assert.deepEqual(
             await labels('#card-body'),
             lang === 'fr'
-              ? ['Porto, Bon vivant, nov. 2026', 'Lisbonne, avr. 2026']
-              : ['Porto, Bon vivant, Nov 2026', 'Lisbonne, Apr 2026'],
+              ? ['Porto, Bon vivant, nov. 2026', 'Lisbonne, avr. 2026', 'Bienvenue, OpenStay, 14 mars 2026']
+              : ['Porto, Bon vivant, Nov 2026', 'Lisbonne, Apr 2026', 'Welcome, OpenStay, 14 Mar 2026'],
           );
           assert.equal(await page.locator('.switch[aria-pressed=true]').count(), 3);
           assert.match(lisbon, month);
@@ -244,6 +249,25 @@ for (const { path, lang, h1, since, month } of [
     }
   }
 }
+
+test('the welcome stamp is on the card whatever the traveller hides, and the only stamp of a passport with no stay yet', async () => {
+  const w = world();
+  Object.assign(w.passport, { shown: [], stamps: [], since: null });
+  const { page, context, errors } = await open('/passport/', { wait: '#card-body h2', w });
+  try {
+    assert.deepEqual(
+      await page
+        .locator('#card-body .stamp svg[role=img]')
+        .evaluateAll(all => all.map(each => each.getAttribute('aria-label'))),
+      ['Bienvenue, OpenStay, 14 mars 2026'],
+    );
+    assert.equal(await page.locator('#carnet .stamp').count(), 1);
+    assert.match(await page.textContent('#carnet'), /Pas encore de tampon de séjour/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
 
 test('a traveller shows the city to a host, and the card shows it', async () => {
   const { page, context, w, errors } = await open('/passport/', { wait: '#card-body h2' });

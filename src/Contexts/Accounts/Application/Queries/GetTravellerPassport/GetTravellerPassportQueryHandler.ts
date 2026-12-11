@@ -10,7 +10,7 @@ import { TravellerPassportView } from '@Contexts/Accounts/Domain/Passport/Passpo
 import { IListingPlaces } from '@Contexts/Accounts/Application/Ports/IListingPlaces';
 import { IStayAppreciations } from '@Contexts/Accounts/Application/Ports/IStayAppreciations';
 import { ITravellerStays } from '@Contexts/Accounts/Application/Ports/ITravellerStays';
-import { PassportReaders, passportPhotoUrl, stampsOf } from '@Contexts/Accounts/Application/Passports';
+import { PassportReaders, passportPhotoUrl, stampsOf, welcomeOf } from '@Contexts/Accounts/Application/Passports';
 
 /** The name a host reads: the first name and the initial of the last, or null before the traveller gives one. */
 function nameOf(firstName: string, lastName: string): string | null {
@@ -58,6 +58,7 @@ export class GetTravellerPassportQueryHandler extends QueryHandler<
       accountId,
       name: nameOf(passport?.firstName ?? '', passport?.lastName ?? ''),
       visas: { emailVerified: account.emailVerified, twoFactor: account.twoFactor },
+      welcome: await welcomeOf(this.accounts, accountId),
     };
     if (!passport) return Result.ok(view);
 

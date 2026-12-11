@@ -24,6 +24,7 @@ const ADMIN = 'admin-1';
 
 function host(): Account {
   const account = Account.register({
+    today: '2026-01-15',
     email: Email.create('host@example.com').data!,
     passwordHash: 'hash',
     roles: AccountRoles.create(['host']).data!,
