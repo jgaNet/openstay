@@ -438,12 +438,15 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 'OpenStay, ce sont des séjours chez l’habitant sans commission : ni pour vous, ni pour l’hôte. ' +
                   'Le prix affiché est le prix payé, et la part de la plateforme est écrite. Elle vaut zéro.',
               ),
+              paragraph('Pour voyager :'),
               paragraph(
-                'Pour voyager : 1. Cherchez une ville, vos dates et vos voyageurs ; chaque résultat montre le total du séjour. ' +
-                  '2. Demandez un devis : le prix et les conditions sont figés trente minutes. ' +
-                  '3. Réservez : selon le logement, c’est confirmé tout de suite ou l’hôte accepte votre demande. ' +
-                  'Chaque séjour terminé ajoute un tampon à votre passeport.',
+                '1. Cherchez une ville, vos dates et vos voyageurs ; chaque résultat montre le total du séjour.',
               ),
+              paragraph('2. Demandez un devis : le prix et les conditions sont figés trente minutes.'),
+              paragraph(
+                '3. Réservez : selon le logement, c’est confirmé tout de suite ou l’hôte accepte votre demande.',
+              ),
+              paragraph('Chaque séjour terminé ajoute un tampon à votre passeport.'),
               paragraph(
                 'Pour héberger : décrivez votre logement, fixez vos prix et vos dates, puis recevez vos voyageurs. ' +
                   'Vous gardez tout ce qu’ils paient.',
@@ -455,7 +458,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
               action(
                 'Compléter mon passeport',
                 page('passport/'),
-                'Présentez-vous aux hôtes, en choisissant ce qu’ils voient :',
+                'Présentez-vous aux hôtes, en choisissant ce qu’ils voient',
               ),
             ],
           }
@@ -470,12 +473,11 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 'OpenStay is stays in people’s homes with no commission, neither for you nor for the host. ' +
                   'The price you see is the price you pay, and the platform’s share is written down. It is zero.',
               ),
-              paragraph(
-                'To travel: 1. Search a city, your dates and your party; each result shows the total of the stay. ' +
-                  '2. Ask for a quote: the price and the conditions hold for thirty minutes. ' +
-                  '3. Book: depending on the place, it is confirmed at once or the host accepts your request. ' +
-                  'Each stay you complete adds a stamp to your passport.',
-              ),
+              paragraph('To travel:'),
+              paragraph('1. Search a city, your dates and your party; each result shows the total of the stay.'),
+              paragraph('2. Ask for a quote: the price and the conditions hold for thirty minutes.'),
+              paragraph('3. Book: depending on the place, it is confirmed at once or the host accepts your request.'),
+              paragraph('Each stay you complete adds a stamp to your passport.'),
               paragraph(
                 'To host: describe your place, set your prices and dates, then welcome your guests. ' +
                   'You keep everything they pay.',
@@ -484,7 +486,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 'You can do everything on the site, or by asking your assistant (ChatGPT, Claude…), which never books ' +
                   'or publishes without your approval.',
               ),
-              action('Complete my passport', page('passport/'), 'Introduce yourself to hosts, choosing what they see:'),
+              action('Complete my passport', page('passport/'), 'Introduce yourself to hosts, choosing what they see'),
             ],
           };
     }
