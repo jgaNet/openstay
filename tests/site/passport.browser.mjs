@@ -115,6 +115,8 @@ function answer(w, method, url, body, request) {
     }
     if (path === '/accounts/me/passport' && method === 'PUT') Object.assign(w.passport, body);
     if (path === '/accounts/me/passport/preferences') w.passport.preferences = body;
+    if (path === '/accounts/me/passport/photo' && method === 'PUT')
+      w.passport.photo = { id: 'p1', url: '/accounts/passport-photos/p1' };
     return done();
   }
   return json(404, { message: 'Not found' });
@@ -297,6 +299,59 @@ test('a photo is sent as its bytes, and a refusal is said in the page’s words'
     await page.waitForSelector('#alert.error');
     assert.match(await page.textContent('#alert'), /JPEG, PNG ou WebP de 5 Mo au plus/);
     assert.deepEqual(w.sent, [{ method: 'PUT', path: '/accounts/me/passport/photo', body: 'bytes' }]);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+// The report: a photo saved, and the card still on the initial, after a reload too. The card is the host's view and the photo is
+// hidden from hosts until shown; the traveller sees their own photo in its panel, is told hosts do not, and can show it there.
+test('a saved photo stays visible to its traveller after a reload, hidden from hosts until shown', async () => {
+  const w = world();
+  w.passport.photo = null;
+  w.passport.shown = ['presentation'];
+  const { page, context, errors } = await open('/passport/', { wait: '#card-body h2', w });
+  try {
+    assert.equal(await page.isVisible('#photo-own'), false);
+    await page.setInputFiles('#photo-file', { name: 'me.png', mimeType: 'image/png', buffer: PNG });
+    await page.waitForSelector('#alert.ok');
+    assert.match(await page.textContent('#alert'), /Elle reste cachée aux hôtes tant que vous ne la montrez pas/);
+    const loaded = () => page.$eval('#photo-preview', img => img.complete && img.naturalWidth > 0);
+    await page.waitForFunction(() => document.querySelector('#photo-preview')?.naturalWidth > 0);
+    assert.match(await page.textContent('#photo-state'), /Cachée aux hôtes/);
+    assert.equal(await page.locator('#card-body img.face').count(), 0);
+
+    await page.reload();
+    await page.waitForSelector('#card-body h2');
+    await page.waitForFunction(() => document.querySelector('#photo-preview')?.naturalWidth > 0);
+    assert.equal(await loaded(), true);
+    assert.equal(await page.isVisible('#photo-own'), true);
+
+    await page.click('#photo-show');
+    await page.waitForSelector('#card-body img.face');
+    assert.equal(await page.$eval('#card-body img.face', img => img.naturalWidth > 0), true);
+    assert.match(await page.textContent('#photo-state'), /Les hôtes à qui vous faites une demande la voient/);
+    assert.equal(await page.isVisible('#photo-show'), false);
+    assert.deepEqual(w.passport.shown.sort(), ['photo', 'presentation']);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+// The passport answers the photo inline (dataUrl), as the API does: the page shows it without reading the bytes again.
+test('a photo the passport answers inline is shown as it is', async () => {
+  const w = world();
+  w.passport.photo = {
+    id: 'p1',
+    url: '/accounts/passport-photos/none',
+    dataUrl: 'data:image/png;base64,' + PNG.toString('base64'),
+  };
+  const { page, context, errors } = await open('/passport/', { wait: '#card-body img.face', w });
+  try {
+    assert.equal(await page.$eval('#card-body img.face', img => img.src.startsWith('data:image/png')), true);
+    assert.equal(await page.$eval('#photo-preview', img => img.src.startsWith('data:image/png')), true);
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
