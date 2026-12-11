@@ -49,9 +49,10 @@
       .side h2 { font-size: 1rem; margin: 0 0 6px; }
       ul.switches { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
       ul.switches li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--os-border); border-radius: var(--os-radius); }
-      .switch { width: 44px; height: 26px; border-radius: 999px; border: 0; padding: 3px; display: flex; justify-content: flex-start; background: light-dark(#71717a, #52525b); cursor: pointer; flex: none; }
+      /* A switch, not a button: the shared min-height would stretch it and leave the thumb at its top. */
+      .switch { box-sizing: border-box; width: 44px; height: 26px; min-height: 0; border-radius: 999px; border: 0; padding: 3px; display: flex; align-items: center; justify-content: flex-start; background: light-dark(#71717a, #52525b); cursor: pointer; flex: none; }
       .switch[aria-pressed='true'] { justify-content: flex-end; background: var(--os-accent); }
-      .switch::after { content: ''; width: 20px; height: 20px; border-radius: 999px; background: #fff; }
+      .switch::after { content: ''; width: 20px; height: 20px; flex: none; border-radius: 999px; background: #fff; }
       .switch:disabled { opacity: 0.6; }
       .own-photo { display: flex; gap: 12px; align-items: center; margin: 0 0 12px; padding: 8px 10px; border: 1px solid var(--os-border); border-radius: var(--os-radius); }
       .own-photo .face { width: 56px; height: 56px; border-width: 0; flex: none; }

@@ -1697,6 +1697,14 @@ test('the passport: the card as the host sees it, the stamps, the preferences; a
   assert.match(await frame.locator('dl.prefs').textContent(), /2 adultes, 1 enfant/);
   const city = frame.locator('[data-element="city"]');
   assert.equal(await city.getAttribute('aria-pressed'), 'false');
+  // A switch keeps its size, whatever a button's shared height, and its thumb sits in its middle.
+  assert.deepEqual(
+    await city.evaluate(button => {
+      const thumb = getComputedStyle(button, '::after');
+      return [button.getBoundingClientRect().height, getComputedStyle(button).alignItems, thumb.height];
+    }),
+    [26, 'center', '20px'],
+  );
   await city.click();
   await frame.locator('section.pass', { hasText: 'Lyon' }).waitFor();
   assert.equal(await city.getAttribute('aria-pressed'), 'true');
