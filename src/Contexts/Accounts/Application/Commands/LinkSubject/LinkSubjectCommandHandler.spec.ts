@@ -52,6 +52,9 @@ function accountsWith(...accounts: Account[]): IAccounts {
     async findById(id: string) {
       return accounts.find(account => account._id.value === id) ?? null;
     },
+    async findIdsNotWelcomed() {
+      return [];
+    },
     async save() {
       return Result.ok();
     },

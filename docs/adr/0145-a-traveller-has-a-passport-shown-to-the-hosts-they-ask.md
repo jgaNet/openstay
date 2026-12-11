@@ -84,3 +84,21 @@ Writing the first version answered questions the storm had left to it; the storm
 - **The display currency is refused by the shared kernel's rule**, `InvalidCurrency`, as every other currency is.
 - **The host's name on the card is the first name and the initial of the last name** (`Camille M.`); a passport with no
   name says none.
+
+## The welcome stamp (2026-12-11)
+
+Decided with the maintainer on 2026-12-11, after the first version.
+
+- **A passport receives its welcome stamp the day its email is verified**, dated that day, as a real stamp is: the first
+  `VerifyEmail` that succeeds stamps it, and for an account whose email was verified before the stamp existed (and whose
+  day of verification nothing kept), the day of the first start after it (`WelcomeAccounts`, run by the composition root
+  as `MarkDemoAccounts` is), never a day guessed from another trace. An account whose email is not verified has no stamp
+  yet. The account keeps the day (`AccountWelcomed`); stamping it again changes nothing.
+- **The stamp sends a welcome email** that explains simply how OpenStay works (no commission, searching, quoting and
+  booking, hosting, the assistants that act only on the person's approval). Accounts publishes `AccountWelcomed` as an
+  integration event, Notifications owes the notice once by the event's id, in the account's language, as it does the
+  other account notices (the Accounts → Notifications relationship already carries them). The welcome is no preference:
+  it is sent once, as the email verification code is.
+- **Every host who may read the passport sees it**, as the first name and the visas: it tells a host how new the account
+  may be, and reassures them. It is no stay: its shape and its ink are its own, it is the oldest and so the last, and
+  "traveller since" stays the month of the first completed stay.

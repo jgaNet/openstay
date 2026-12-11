@@ -16,6 +16,8 @@ import {
  */
 export interface IAccountQueries {
   findView(id: string): Promise<AccountView | null>;
+  /** The day the open account's welcome stamp was stamped, `YYYY-MM-DD` (ADR 145); null before it is, or for no open account. */
+  findWelcomedOn(id: string): Promise<string | null>;
   /** The account with this email, or null when none has it: how a member is brought in by its email. */
   findViewByEmail(email: Email): Promise<AccountView | null>;
   /** The account with this email as an administrator finds it, to act as it (ADR 125); null when none has it, a closed one included. */

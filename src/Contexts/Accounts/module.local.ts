@@ -51,6 +51,8 @@ import { MarkAccountAsDemoCommandEvent } from '@Contexts/Accounts/Application/Co
 import { MarkAccountAsDemoCommandHandler } from '@Contexts/Accounts/Application/Commands/MarkAccountAsDemo/MarkAccountAsDemoCommandHandler';
 import { MarkDemoAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkDemoAccounts/MarkDemoAccountsCommandEvent';
 import { MarkDemoAccountsCommandHandler } from '@Contexts/Accounts/Application/Commands/MarkDemoAccounts/MarkDemoAccountsCommandHandler';
+import { WelcomeAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/WelcomeAccounts/WelcomeAccountsCommandEvent';
+import { WelcomeAccountsCommandHandler } from '@Contexts/Accounts/Application/Commands/WelcomeAccounts/WelcomeAccountsCommandHandler';
 import { UnmarkAccountAsDemoCommandEvent } from '@Contexts/Accounts/Application/Commands/UnmarkAccountAsDemo/UnmarkAccountAsDemoCommandEvent';
 import { UnmarkAccountAsDemoCommandHandler } from '@Contexts/Accounts/Application/Commands/UnmarkAccountAsDemo/UnmarkAccountAsDemoCommandHandler';
 import { AccountMarkedAsDemoHandler } from '@Contexts/Accounts/Application/Events/AccountMarkedAsDemoHandler';
@@ -105,6 +107,8 @@ import { SetLanguageCommandHandler } from '@Contexts/Accounts/Application/Comman
 import { EmailVerificationRequestedHandler } from '@Contexts/Accounts/Application/Events/EmailVerificationRequestedHandler';
 import { PasswordResetRequestedHandler } from '@Contexts/Accounts/Application/Events/PasswordResetRequestedHandler';
 import { PasswordResetHandler } from '@Contexts/Accounts/Application/Events/PasswordResetHandler';
+import { AccountWelcomedHandler } from '@Contexts/Accounts/Application/Events/AccountWelcomedHandler';
+import { AccountWelcomedEvent } from '@Contexts/Accounts/Domain/Account/AccountWelcome';
 import { PasswordResetEvent, PasswordResetRequestedEvent } from '@Contexts/Accounts/Domain/Account/PasswordReset';
 import { RequestPasswordResetCommandEvent } from '@Contexts/Accounts/Application/Commands/RequestPasswordReset/RequestPasswordResetCommandEvent';
 import { RequestPasswordResetCommandHandler } from '@Contexts/Accounts/Application/Commands/RequestPasswordReset/RequestPasswordResetCommandHandler';
@@ -310,6 +314,8 @@ export function accountsWiring(
       },
       // The demo accounts the configuration names (DEMO_EMAILS) are marked at startup by the composition root.
       { event: MarkDemoAccountsCommandEvent, handlers: [new MarkDemoAccountsCommandHandler(accounts, clock)] },
+      // The accounts made before the welcome stamp are stamped at startup by the composition root (ADR 145).
+      { event: WelcomeAccountsCommandEvent, handlers: [new WelcomeAccountsCommandHandler(accounts, clock)] },
       {
         event: UnmarkAccountAsDemoCommandEvent,
         handlers: [new UnmarkAccountAsDemoCommandHandler(accounts, accountQueries, clock)],
@@ -400,6 +406,8 @@ export function accountsWiring(
       { event: EmailVerificationRequestedEvent, handlers: [new EmailVerificationRequestedHandler()] },
       { event: PasswordResetRequestedEvent, handlers: [new PasswordResetRequestedHandler()] },
       { event: PasswordResetEvent, handlers: [new PasswordResetHandler()] },
+      // The welcome stamp is announced, for Notifications to send the welcome email (ADR 145).
+      { event: AccountWelcomedEvent, handlers: [new AccountWelcomedHandler()] },
       {
         event: AccountSuspendedEvent,
         handlers: [new AccountSuspendedHandler(), new AccountSuspensionDecidedHandler()],

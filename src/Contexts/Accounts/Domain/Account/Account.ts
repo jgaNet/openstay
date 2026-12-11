@@ -8,6 +8,7 @@ import { AccountRegisteredEvent } from './AccountRegistered';
 import { AccountRole, AccountRoles } from './AccountRoles';
 import { AccountLanguage, LanguageSetEvent } from './AccountLanguage';
 import { TermsAcceptedEvent } from './AccountTerms';
+import { AccountWelcomedEvent, EmailNotVerifiedYet, isDay } from './AccountWelcome';
 import {
   AccountIsSuspended,
   AccountNotSuspended,
@@ -105,6 +106,8 @@ export interface AccountSnapshot {
   demo: boolean;
   /** The link asked for to set a new password, null (or absent, before ADR 128) when none is waiting. */
   passwordReset?: PendingPasswordReset | null;
+  /** The day its welcome stamp was stamped (ADR 145), `YYYY-MM-DD`; null (or absent) for an account made before the stamp, until it is stamped. */
+  welcomedOn?: string | null;
   version: number;
 }
 
@@ -140,6 +143,7 @@ export class Account extends AggregateRoot {
   #termsAccepted: string | null;
   #demo = false;
   #passwordReset: PendingPasswordReset | null = null;
+  #welcomedOn: string | null = null;
 
   private constructor(
     id: Id,
@@ -174,7 +178,7 @@ export class Account extends AggregateRoot {
 
   /**
    * Makes an account. It reads in `language`, which is `en` unless the sign-up gave one (feature 86); the value object has already
-   * checked it, so registering cannot fail for it.
+   * checked it, so registering cannot fail for it. Its welcome stamp waits for its email to be verified (ADR 145).
    */
   static register({
     email,
@@ -258,6 +262,9 @@ export class Account extends AggregateRoot {
     }
     if (typeof snapshot.demo !== 'boolean')
       throw new Error(`Account ${snapshot.id} holds no word on being a demo account`);
+    const welcomedOn = snapshot.welcomedOn ?? null;
+    if (welcomedOn !== null && !isDay(welcomedOn))
+      throw new Error(`Account ${snapshot.id} holds an invalid welcome stamp`);
 
     const account = new Account(
       new Id(snapshot.id),
@@ -277,7 +284,33 @@ export class Account extends AggregateRoot {
     );
     account.#demo = snapshot.demo;
     account.#passwordReset = passwordReset;
+    account.#welcomedOn = welcomedOn;
     return account;
+  }
+
+  /**
+   * The account is given its welcome stamp on `today` (ADR 145), as an account made before the stamp, whose email is verified, is at
+   * the next start: an account stamped already keeps the day it was stamped, and nothing is recorded. Refused when the account is
+   * closed (its passport is no one's) and while its email is not verified: the stamp comes with the verification.
+   */
+  welcome({ today }: { today: string }): IResult<undefined> {
+    if (!isDay(today)) throw new Error(`An account cannot be welcomed on ${today}`);
+    if (this.isClosed) return Result.fail(new AccountIsClosed());
+    if (!this.#emailVerified) return Result.fail(new EmailNotVerifiedYet());
+    this.#stamp(today);
+    return Result.ok();
+  }
+
+  /** Stamps the welcome stamp once, on `day`, and records it under a new id, the one its welcome email is sent under. */
+  #stamp(day: string): void {
+    if (this.#welcomedOn !== null) return;
+    this.#welcomedOn = day;
+    this.record(AccountWelcomedEvent.set({ id: Id.generate().value, accountId: this._id.value, on: day }));
+  }
+
+  /** The day the account's welcome stamp was stamped, `YYYY-MM-DD`, or null until it is (ADR 145). */
+  get welcomedOn(): string | null {
+    return this.#welcomedOn;
   }
 
   /**
@@ -446,6 +479,8 @@ export class Account extends AggregateRoot {
     this.#emailVerified = true;
     this.#emailCode = null;
     this.record(EmailVerifiedEvent.set({ accountId: this._id.value, email: this.#email.value, at: at.toISOString() }));
+    // The first verified email opens the passport with its welcome stamp, dated that day (ADR 145); a later one changes nothing.
+    this.#stamp(at.toISOString().slice(0, 10));
     return Result.ok();
   }
 
@@ -737,6 +772,7 @@ export class Account extends AggregateRoot {
       termsAccepted: this.#termsAccepted,
       demo: this.#demo,
       passwordReset: this.#passwordReset === null ? null : { ...this.#passwordReset },
+      welcomedOn: this.#welcomedOn,
       version: this.version,
     };
   }

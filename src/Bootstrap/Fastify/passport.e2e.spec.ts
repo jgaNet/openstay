@@ -1,3 +1,4 @@
+import { Client } from 'pg';
 import sharp from 'sharp';
 
 import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
@@ -133,7 +134,15 @@ describe('A traveller passport (ADR 145)', () => {
     const empty = (await (await request('GET', '/accounts/me/passport', undefined, traveller.token)).json()) as {
       opened: boolean;
     };
-    expect(empty).toMatchObject({ accountId: traveller.id, opened: false, shown: [], stamps: [], since: null });
+    expect(empty).toMatchObject({
+      accountId: traveller.id,
+      opened: false,
+      shown: [],
+      // No welcome stamp until the email is verified.
+      welcome: null,
+      stamps: [],
+      since: null,
+    });
     expect((await request('GET', '/accounts/me/passport')).status).toBe(401);
 
     expect((await command('PUT', '/accounts/me/passport', DESCRIPTION, traveller.token)).status).toBe('SUCCESS');
@@ -185,6 +194,7 @@ describe('A traveller passport (ADR 145)', () => {
       accountId: traveller.id,
       name: 'Camille D.',
       visas: { emailVerified: false, twoFactor: false },
+      welcome: null,
       presentation: 'Calm traveller, I love old towns.',
       languages: ['Français', 'English'],
     });
@@ -193,6 +203,32 @@ describe('A traveller passport (ADR 145)', () => {
     expect(refused.status).toBe(403);
     expect(await refused.json()).toMatchObject({ error: 'PassportNotShared' });
     expect((await request('GET', `/accounts/${traveller.id}/passport`)).status).toBe(401);
+  });
+
+  it('gives a verified account made before the welcome stamp its stamp at the next start, dated that day, and keeps it after', async () => {
+    await start(0);
+    const traveller = await account('passport-welcome-1@example.com', ['traveller']);
+    await app.stop();
+    // As an account whose email was verified before the stamp existed: verified, and no stamp stored.
+    const database = new Client({ connectionString: databaseUrl });
+    await database.connect();
+    await database.query('UPDATE accounts.accounts SET email_verified = 1, welcomed_on = NULL WHERE id = $1', [
+      traveller.id,
+    ]);
+    await database.end();
+
+    await start(3);
+    const welcomed = async () =>
+      (
+        (await (await request('GET', '/accounts/me/passport', undefined, traveller.token)).json()) as {
+          welcome: unknown;
+        }
+      ).welcome;
+    expect(await welcomed()).toEqual({ on: day(3) });
+
+    await app.stop();
+    await start(10);
+    expect(await welcomed()).toEqual({ on: day(3) });
   });
 
   it('keeps a photo normalised, served only to whom the passport shows it, and replaces it', async () => {

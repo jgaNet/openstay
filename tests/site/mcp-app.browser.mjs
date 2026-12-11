@@ -1662,6 +1662,7 @@ const passport = (overrides = {}) => ({
   photo: null,
   shown: ['presentation', 'languages'],
   visas: { emailVerified: true, twoFactor: false },
+  welcome: { on: '2025-03-14' },
   stamps: [
     { bookingId: 'b2', city: 'Annecy', country: 'FR', month: '2026-08', appreciation: 'fun' },
     { bookingId: 'b1', city: 'Biarritz', country: 'FR', month: '2025-04', appreciation: null },
@@ -1691,9 +1692,17 @@ test('the passport: the card as the host sees it, the stamps, the preferences; a
       .last()
       .locator('svg[role=img]')
       .evaluateAll(all => all.map(each => each.getAttribute('aria-label'))),
-    ['Annecy, France, Fun, août 2026', 'Biarritz, France, avr. 2025'],
+    ['Annecy, France, Fun, août 2026', 'Biarritz, France, avr. 2025', 'Bienvenue, OpenStay, 14 mars 2025'],
   );
   assert.match(await frame.locator('ul.stamps').last().locator('.stamp').first().textContent(), /🎉 FUN/);
+  // The welcome stamp is on the card a host sees, though the traveller shows no stamp (ADR 145).
+  assert.deepEqual(
+    await frame
+      .locator('section.pass svg[role=img]')
+      .evaluateAll(all => all.map(each => each.getAttribute('aria-label'))),
+    ['Bienvenue, OpenStay, 14 mars 2025'],
+  );
+  assert.equal(await frame.locator('section.pass .stamp').getAttribute('data-shape'), 'welcome');
   assert.match(await frame.locator('dl.prefs').textContent(), /2 adultes, 1 enfant/);
   const city = frame.locator('[data-element="city"]');
   assert.equal(await city.getAttribute('aria-pressed'), 'false');
@@ -1752,6 +1761,7 @@ const hostPassport = (overrides = {}) => ({
   accountId: 'account-1',
   name: 'Camille M.',
   visas: { emailVerified: true, twoFactor: false },
+  welcome: { on: '2025-03-14' },
   photo: { id: 'p1', url: '/accounts/passport-photos/p1', dataUrl: PHOTO },
   presentation: 'J’aime les maisons calmes. <b>pas de balise</b>',
   languages: ['fr', 'en'],
@@ -1803,7 +1813,7 @@ test('the passport as the host reads it: the card, the stamps and the reviews by
   assert.match(await frame.locator('ul.reviews').textContent(), /Parfait\./);
   assert.deepEqual(
     await frame.locator('ul.stamps svg[role=img]').evaluateAll(all => all.map(each => each.getAttribute('aria-label'))),
-    ['Annecy, France, Fun, août 2026'],
+    ['Annecy, France, Fun, août 2026', 'Bienvenue, OpenStay, 14 mars 2025'],
   );
   const calls = (await page.evaluate(() => window.__log)).filter(message => message.method === 'tools/call');
   assert.deepEqual(calls.at(-1).params, { name: 'get_guest_reviews', arguments: { travellerId: 'account-1' } });
@@ -1822,6 +1832,7 @@ test('the passport as the host reads it, on a phone, dark, in English: what the 
         accountId: 'account-1',
         name: 'Camille M.',
         visas: { emailVerified: false, twoFactor: false },
+        welcome: { on: '2026-12-11' },
       }),
       input: { accountId: 'account-1' },
       tools: { get_guest_reviews: answered({ items: [] }) },
@@ -1831,7 +1842,11 @@ test('the passport as the host reads it, on a phone, dark, in English: what the 
   await frame.locator('h1', { hasText: 'Traveller passport' }).waitFor();
   assert.equal(await frame.locator('section.pass img').count(), 0);
   assert.match(await frame.locator('section.pass .face').textContent(), /CM/);
-  assert.match(await frame.locator('main').textContent(), /No stamp shown/);
+  assert.match(await frame.locator('main').textContent(), /No stay stamp shown/);
+  assert.deepEqual(
+    await frame.locator('ul.stamps svg[role=img]').evaluateAll(all => all.map(each => each.getAttribute('aria-label'))),
+    ['Welcome, OpenStay, Dec 11, 2026'],
+  );
   await frame.locator('main', { hasText: 'No review by a host yet' }).waitFor();
   const overflow = await view.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -1854,7 +1869,7 @@ test('the passport on a phone, dark, in English: fits the width, says what is mi
   );
   await frame.locator('h1', { hasText: 'My passport' }).waitFor();
   assert.match(await frame.locator('section.pass').textContent(), /OpenStay traveller/);
-  assert.match(await frame.locator('main').textContent(), /No stamp yet/);
+  assert.match(await frame.locator('main').textContent(), /No stay stamp yet/);
   assert.match(await frame.locator('main').textContent(), /No preference saved/);
   const overflow = await view.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

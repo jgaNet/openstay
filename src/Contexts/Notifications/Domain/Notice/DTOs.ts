@@ -192,6 +192,18 @@ export interface MonthlyDonationInterruptedNoticeBody {
 }
 
 /**
+ * The welcome email (ADR 145), told to an account once its email is first verified and its passport given its welcome stamp, dated
+ * `on` (`YYYY-MM-DD`): it says simply how OpenStay works. Its id is the stamping's, which Accounts announced: an account owes one ever.
+ * It is not a preference: it comes once, when the account starts.
+ */
+export interface WelcomeNoticeBody {
+  kind: 'welcome';
+  accountId: string;
+  on: string;
+  lang: string;
+}
+
+/**
  * What a notice says, fixed when it is made: every attempt to deliver it sends this body under the notice's own id, so the
  * service recognises a repeat. The kind names which fields the body has.
  */
@@ -209,7 +221,8 @@ export type NoticeBody =
   | SettingProposalNoticeBody
   | PasswordResetNoticeBody
   | PasswordChangedNoticeBody
-  | MonthlyDonationInterruptedNoticeBody;
+  | MonthlyDonationInterruptedNoticeBody
+  | WelcomeNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */
 export type WithoutLanguage<T> = T extends unknown ? Omit<T, 'lang'> : never;

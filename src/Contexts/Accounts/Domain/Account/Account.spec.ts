@@ -3,6 +3,8 @@ import { Email } from '@SharedKernel/Domain';
 import { Account } from './Account';
 import { AccountClosedEvent } from './AccountClosed';
 import { AccountRegisteredEvent } from './AccountRegistered';
+import { AccountWelcomedEvent, EmailNotVerifiedYet } from './AccountWelcome';
+import { AccountIsClosed } from './AccountClosureExceptions';
 import { AccountReinstatedEvent, AccountSuspendedEvent } from './AccountSuspension';
 import { AccountRole, AccountRoles } from './AccountRoles';
 import { Password } from './Password';
@@ -59,6 +61,7 @@ describe('Account', () => {
       termsAccepted: null,
       demo: false,
       passwordReset: null,
+      welcomedOn: '2026-01-15',
       version: 3,
     };
 
@@ -66,6 +69,45 @@ describe('Account', () => {
     expect(account.pullDomainEvents()).toEqual([]);
     expect(account.toSnapshot()).toEqual(snapshot);
     expect(() => Account.fromSnapshot({ ...snapshot, roles: [] })).toThrow();
+    expect(() => Account.fromSnapshot({ ...snapshot, welcomedOn: '2026-02-30' })).toThrow();
+    // An account made before the welcome stamp holds none.
+    expect(Account.fromSnapshot({ ...snapshot, welcomedOn: undefined }).welcomedOn).toBeNull();
+  });
+
+  it('is given its welcome stamp the day its email is first verified, and an older verified account once, on the day it is given', () => {
+    const roles = AccountRoles.create(['traveller']).data!;
+    const at = new Date('2026-01-15T10:00:00Z');
+    const registered = Account.register({ email: Email.create('a@example.com').data!, passwordHash: 'hash', roles });
+    expect(registered.welcomedOn).toBeNull();
+    registered.pullDomainEvents();
+
+    // Not before the email is verified: the stamp comes with it.
+    expect(registered.welcome({ today: '2026-01-15' }).error).toBeInstanceOf(EmailNotVerifiedYet);
+    registered.requestEmailVerification({ code: '424242', at, validForSeconds: 2 * 86_400 });
+    registered.pullDomainEvents();
+    expect(registered.verifyEmail({ code: '424242', at: new Date('2026-01-16T09:00:00Z') }).isSuccess()).toBe(true);
+    expect(registered.welcomedOn).toBe('2026-01-16');
+    const recorded = registered.pullDomainEvents();
+    expect(recorded.map(event => event.constructor.name)).toEqual(['EmailVerifiedEvent', 'AccountWelcomedEvent']);
+    expect(recorded[1].payload).toEqual({ id: expect.any(String), accountId: registered._id.value, on: '2026-01-16' });
+
+    const older = Account.fromSnapshot({ ...registered.toSnapshot(), welcomedOn: null });
+    expect(older.welcome({ today: '2026-12-11' }).isSuccess()).toBe(true);
+    expect(older.welcomedOn).toBe('2026-12-11');
+    const [welcomed] = older.pullDomainEvents();
+    expect(welcomed).toBeInstanceOf(AccountWelcomedEvent);
+    expect(welcomed.payload).toMatchObject({ accountId: older._id.value, on: '2026-12-11' });
+    expect(() => older.welcome({ today: 'today' })).toThrow();
+
+    // Stamped already: it keeps its day, and nothing is recorded.
+    expect(older.welcome({ today: '2026-12-12' }).isSuccess()).toBe(true);
+    expect(older.welcomedOn).toBe('2026-12-11');
+    expect(older.pullDomainEvents()).toEqual([]);
+
+    // A closed account is no one's to welcome.
+    const closed = Account.fromSnapshot({ ...registered.toSnapshot(), welcomedOn: null });
+    closed.close({ staysToCome: false });
+    expect(closed.welcome({ today: '2026-12-11' }).error).toBeInstanceOf(AccountIsClosed);
   });
 
   it('closes with no stay to come: its email and password go, and AccountClosed is recorded', () => {

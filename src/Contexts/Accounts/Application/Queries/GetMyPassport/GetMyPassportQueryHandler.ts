@@ -9,7 +9,7 @@ import { MyPassportView } from '@Contexts/Accounts/Domain/Passport/PassportReadM
 import { IListingPlaces } from '@Contexts/Accounts/Application/Ports/IListingPlaces';
 import { IStayAppreciations } from '@Contexts/Accounts/Application/Ports/IStayAppreciations';
 import { ITravellerStays } from '@Contexts/Accounts/Application/Ports/ITravellerStays';
-import { passportPhotoUrl, stampsOf } from '@Contexts/Accounts/Application/Passports';
+import { passportPhotoUrl, stampsOf, welcomeOf } from '@Contexts/Accounts/Application/Passports';
 
 /**
  * The signed-in traveller reads their own passport, and nobody else's (ADR 145): every element, which of them a host sees, the
@@ -53,6 +53,7 @@ export class GetMyPassportQueryHandler extends QueryHandler<IPassportQueries, vo
       photo: passport?.photo ? { id: passport.photo.id, url: passportPhotoUrl(passport.photo.id) } : null,
       shown: passport?.shown ?? [],
       visas: { emailVerified: account.emailVerified, twoFactor: account.twoFactor },
+      welcome: await welcomeOf(this.accounts, accountId),
       stamps,
       since,
       preferences: passport?.preferences ?? null,

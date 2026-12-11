@@ -12,7 +12,16 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  * service receives it under that id, refused once and then accepted, with the same code each time.
  */
 
-type Offer = { id: string; kind: string; accountId: string; email: string; code: string; answered: number };
+type Offer = {
+  id: string;
+  kind: string;
+  accountId: string;
+  email?: string;
+  code?: string;
+  on?: string;
+  lang?: string;
+  answered: number;
+};
 
 /** The outside service, as a stand-in on this machine: it answers 503 to the first offer of each notice and 202 after. */
 const offers: Offer[] = [];
@@ -124,5 +133,43 @@ describe('Accounts → Notifications', () => {
       answered: 503,
     });
     expect(mine[1].code).toEqual(mine[0].code);
+  }, 20_000);
+
+  it('sends the welcome email once the email is verified, and once only, as the passport is stamped (ADR 145)', async () => {
+    const token = await account('owner-welcome@example.com', ['traveller']);
+    const asked = await command('POST', '/accounts/me/email/verify-request', undefined, token);
+    await untilOffered(asked.result!.id, 202);
+    const code = offers.find(offer => offer.id === asked.result!.id)!.code;
+
+    const passport = async () =>
+      (await (await request('GET', '/accounts/me/passport', undefined, token)).json()) as {
+        accountId: string;
+        welcome: unknown;
+      };
+    // Not before the email is verified: no stamp, and no welcome email.
+    const before = await passport();
+    expect(before.welcome).toBeNull();
+    expect(offers.some(offer => offer.kind === 'welcome' && offer.accountId === before.accountId)).toBe(false);
+
+    expect((await command('POST', '/accounts/me/email/verify', { code }, token)).status).toBe('SUCCESS');
+    const { accountId, welcome } = await passport();
+    const today = new Date().toISOString().slice(0, 10);
+    expect(welcome).toEqual({ on: today });
+
+    let welcomed: Offer[] = [];
+    for (let attempt = 0; attempt < 400 && !welcomed.some(offer => offer.answered === 202); attempt++) {
+      await sleep(25);
+      welcomed = offers.filter(offer => offer.kind === 'welcome' && offer.accountId === accountId);
+    }
+    expect(welcomed.map(offer => offer.answered)).toEqual([503, 202]);
+    expect(welcomed[0]).toEqual({
+      id: expect.any(String),
+      kind: 'welcome',
+      accountId,
+      on: today,
+      lang: 'en',
+      answered: 503,
+    });
+    expect(welcomed[1].id).toBe(welcomed[0].id);
   }, 20_000);
 });

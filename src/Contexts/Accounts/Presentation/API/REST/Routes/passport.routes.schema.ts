@@ -51,6 +51,11 @@ const visas = {
   properties: { emailVerified: { type: 'boolean' }, twoFactor: { type: 'boolean' } },
 } as const;
 
+/** The welcome stamp (ADR 145): the day it was stamped, `YYYY-MM-DD`; null while an account made before it is not stamped yet. */
+const welcome = {
+  anyOf: [{ type: 'object', required: ['on'], properties: { on: { type: 'string' } } }, { type: 'null' }],
+} as const;
+
 const photo = {
   type: 'object',
   required: ['id', 'url'],
@@ -93,6 +98,7 @@ export const GetMyPassportResSchema = {
       'photo',
       'shown',
       'visas',
+      'welcome',
       'stamps',
       'since',
       'preferences',
@@ -108,6 +114,7 @@ export const GetMyPassportResSchema = {
       photo: { anyOf: [photo, { type: 'null' }] },
       shown: { type: 'array', items: { type: 'string' } },
       visas,
+      welcome,
       stamps,
       since: { type: ['string', 'null'] },
       preferences: {
@@ -132,15 +139,16 @@ export const GetMyPassportResSchema = {
   404: refusal,
 } as const;
 
-/** A traveller's passport as a host reads it: the name and the visas always, each other element only when shown. */
+/** A traveller's passport as a host reads it: the name, the visas and the welcome stamp always, each other element only when shown. */
 export const GetTravellerPassportResSchema = {
   200: {
     type: 'object',
-    required: ['accountId', 'name', 'visas'],
+    required: ['accountId', 'name', 'visas', 'welcome'],
     properties: {
       accountId: { type: 'string' },
       name: { type: ['string', 'null'] },
       visas,
+      welcome,
       photo,
       presentation: { type: 'string' },
       languages: { type: 'array', items: { type: 'string' } },

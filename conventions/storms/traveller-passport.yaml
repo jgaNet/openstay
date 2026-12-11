@@ -66,6 +66,14 @@ hotSpots:
 - question: Where does the host see it?
   decision: 'Read on its own (GetTravellerPassport), not inside the booking: the host''s booking views on the site and in
     the assistants link to it, so Booking''s reads stay as they are.'
+- question: A welcome stamp? (the maintainer, 11 December 2026)
+  decision: 'Yes: a passport receives it the day its email is verified, dated that day, as a real stamp is (the maintainer,
+    11 December 2026: it comes when the email is verified); an account verified before it, whose day of verification nothing
+    kept, receives it the day of the first start after it (WelcomeAccounts, run at startup as MarkDemoAccounts is); the
+    account keeps the day (AccountWelcomed). The stamp sends a welcome email that explains simply how OpenStay works,
+    through the existing Accounts → Notifications relationship, once by the event''s id. Every host who may read the
+    passport sees it, as the name and the visas: it tells how new the account may be, and reassures. It is no stay: a shape
+    and an ink of its own, the last as the oldest; "traveller since" stays the first stay''s month (ADR 145).'
 contexts:
 - id: Accounts
   commands:

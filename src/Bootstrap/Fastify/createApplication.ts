@@ -222,6 +222,7 @@ import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/Account
 
 import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
 import { MarkDemoAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkDemoAccounts/MarkDemoAccountsCommandEvent';
+import { WelcomeAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/WelcomeAccounts/WelcomeAccountsCommandEvent';
 import { LapseUnpaidBookingsCommandEvent } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandEvent';
 import { SendArrivalInstructionsCommandEvent } from '@Contexts/Booking/Application/Commands/SendArrivalInstructions/SendArrivalInstructionsCommandEvent';
 import { PresumeArrivalsCommandEvent } from '@Contexts/Booking/Application/Commands/PresumeArrivals/PresumeArrivalsCommandEvent';
@@ -1042,5 +1043,13 @@ export async function createApplication({
       logger.info('DEMO_EMAILS marked', marking.result?.data as Record<string, unknown>);
     else logger.error('DEMO_EMAILS could not be marked', marking.result?.error);
   }
+  // The accounts made before the welcome stamp are given it now, dated today, as a real stamp is (ADR 145). Nothing in it stops the start.
+  const welcoming = await awaitOperation(
+    app.getEventBus().publish(WelcomeAccountsCommandEvent.set({}), app.executionContext('startup')),
+  );
+  if (welcoming.status === OperationStatus.SUCCESS) {
+    const { welcomed } = welcoming.result?.data as { welcomed: string[] };
+    if (welcomed.length) logger.info('Welcome stamps given', { accounts: welcomed.length });
+  } else logger.error('Welcome stamps could not be given', welcoming.result?.error);
   return app;
 }

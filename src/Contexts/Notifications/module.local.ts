@@ -14,6 +14,7 @@ import { StayPaidIntegrationEventHandler } from '@Contexts/Notifications/Applica
 import { ArrivalInstructionsDueIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/ArrivalInstructionsDueIntegrationEventHandler';
 import { ArrivalNoticeOwing } from '@Contexts/Notifications/Domain/ArrivalNotice/ArrivalNoticeOwing';
 import {
+  AccountWelcomedIntegrationEvent,
   EmailVerificationRequestedIntegrationEvent,
   PasswordChangedIntegrationEvent,
   PasswordResetRequestedIntegrationEvent,
@@ -21,6 +22,8 @@ import {
 import { PasswordResetRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/PasswordResetRequestedIntegrationEventHandler';
 import { PasswordChangedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/PasswordChangedIntegrationEventHandler';
 import { PasswordNoticeOwing } from '@Contexts/Notifications/Domain/PasswordNotice/PasswordNoticeOwing';
+import { AccountWelcomedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/AccountWelcomedIntegrationEventHandler';
+import { WelcomeNoticeOwing } from '@Contexts/Notifications/Domain/WelcomeNotice/WelcomeNoticeOwing';
 import { CalendarConflictFoundIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 import {
   MessageSentIntegrationEvent,
@@ -120,6 +123,7 @@ export function notificationsWiring(
   const arrivalOwing = new ArrivalNoticeOwing(notices, languages);
   const actingOwing = new ActingNoticeOwing(notices, languages);
   const passwordOwing = new PasswordNoticeOwing(notices, languages);
+  const welcomeOwing = new WelcomeNoticeOwing(notices, languages);
   const monthlyDonationOwing = new MonthlyDonationNoticeOwing(notices, languages);
   const subscriptions = new PostgresPushSubscriptions(database);
 
@@ -199,6 +203,11 @@ export function notificationsWiring(
       {
         event: PasswordChangedIntegrationEvent,
         handlers: [new PasswordChangedIntegrationEventHandler(passwordOwing)],
+      },
+      // The welcome stamp owes the account the welcome email (ADR 145).
+      {
+        event: AccountWelcomedIntegrationEvent,
+        handlers: [new AccountWelcomedIntegrationEventHandler(welcomeOwing)],
       },
       {
         event: CalendarConflictFoundIntegrationEvent,
