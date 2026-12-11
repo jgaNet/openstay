@@ -1,7 +1,8 @@
 // The ink stamp of a completed stay (ADR 145, 146), and the welcome stamp every passport opens with (ADR 145): one of ten shapes, inked by hand, the city, the country when there is room,
 // the appreciation its host gave on the band and the month in small where the shape has room (on the band when there is no
 // appreciation). Drawn as SVG in currentColor, so the page's ink classes colour it, and built node by node from text, never
-// from markup. Shared by the passport page and the show_my_passport view, which inlines this file (mcp-apps/…, apps.ts).
+// from markup. Shared by the passport page, the passport views, which inline this file (mcp-apps/…, apps.ts), and the welcome
+// email, whose server runs it where there is no page and sends the welcome stamp as an image (WelcomeStampImage.ts).
 (function (root) {
   'use strict';
 
@@ -33,13 +34,29 @@
   const length = text => (segmenter ? [...segmenter.segment(text)].length : [...text].length);
   let next = 0;
 
-  // One SVG node: its attributes, then its children (nodes) or its text.
+  // One SVG node: its attributes, then its children (nodes) or its text. In a page, an element; where there is no page (the
+  // server, which draws the welcome stamp of the welcome email, ADR 145), the same node as plain data, which `markup` writes.
   const svg = (tag, attributes = {}, content = []) => {
+    const kept = Object.entries(attributes).filter(([, value]) => value !== null);
+    if (typeof document === 'undefined')
+      return { tag, attributes: kept.map(([name, value]) => [name, String(value)]), content };
     const node = document.createElementNS(SVG, tag);
-    for (const [name, value] of Object.entries(attributes)) if (value !== null) node.setAttribute(name, String(value));
+    for (const [name, value] of kept) node.setAttribute(name, String(value));
     if (typeof content === 'string') node.textContent = content;
     else node.append(...content);
     return node;
+  };
+  const escapeXml = value =>
+    String(value).replace(
+      /[&<>"']/g,
+      c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+    );
+  // A node drawn where there is no page, written as an SVG document's text, every word escaped.
+  const markup = node => {
+    const attributes = node.attributes.map(([name, value]) => ` ${name}="${escapeXml(value)}"`).join('');
+    const open = node.tag === 'svg' ? `svg xmlns="${SVG}"${attributes}` : `${node.tag}${attributes}`;
+    const inside = typeof node.content === 'string' ? escapeXml(node.content) : node.content.map(markup).join('');
+    return `<${open}>${inside}</${node.tag}>`;
   };
   const round = value => Number(value.toFixed(1));
   const poly = (n, r, turn = 0) =>
@@ -240,7 +257,7 @@
 
   /**
    * The welcome stamp (ADR 145): the first stamp of every passport, dated the day it was stamped, as a real one is. Its shape is its
-   * own (a star's edge, the words on arcs, the date in the middle), so it is never taken for a stay's. `key` (the account, for its
+   * own (a star's edge, the words on arcs, the house of the logo, the date in the middle), so it is never taken for a stay's. `key` (the account, for its
    * tilt), `words` (« Bienvenue », in the page's language), `day` (the date, written in the page's language, « 11 déc. 2026 »),
    * `locale`. Answers what inkStamp answers, its shape `welcome` and its ink `welcome`.
    */
@@ -273,7 +290,12 @@
         svg('text', { 'font-size': 9, 'letter-spacing': 3, 'font-weight': 700, dy: 8 }, [
           svg('textPath', { href: `#${id}b`, startOffset: '50%' }, '✦ OPENSTAY ✦'),
         ]),
-        text(72, 14, '✈'),
+        // The house of OpenStay's logo (site/brand/openstay-icon.svg): its roof, its walls and its round door, inked as the rest.
+        svg('g', { transform: 'translate(64 50.5)', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.6 }, [
+          svg('path', { d: 'M6 16 16 7l10 9', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
+          svg('path', { d: 'M9.5 14.5V25h13V14.5', 'stroke-linejoin': 'round' }),
+          svg('circle', { cx: 16, cy: 19, r: 2.6, fill: 'currentColor', stroke: 'none' }),
+        ]),
         svg('rect', { x: 36, y: 78, width: 88, height: 16, rx: 2 }),
         text(89.5, fit(date, 80, 10, 0.8), date, { class: 'on-ink', 'letter-spacing': 0.8 }),
       ]),
@@ -281,5 +303,5 @@
     return { svg: element, label, kind: 'welcome', ink: 'welcome', tilt: (h % 13) - 6 };
   }
 
-  root.OpenStayInkStamp = { inkStamp, welcomeStamp, SIGNS };
+  root.OpenStayInkStamp = { inkStamp, welcomeStamp, markup, SIGNS };
 })(typeof window === 'undefined' ? globalThis : window);

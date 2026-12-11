@@ -1,4 +1,5 @@
 import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
+import { WelcomeStamp } from '@Contexts/Notifications/Infrastructure/WelcomeStampImage';
 
 /** A notice as an email reads it: its subject, its plain text, and the same text laid out in the site's design. */
 export interface NoticeEmail {
@@ -17,7 +18,8 @@ const languageOf = (lang: string): Lang => (lang.toLowerCase().startsWith('fr') 
  * things: a paragraph; a code to type, set apart; a quote of what someone wrote (a host's instructions, an administrator's
  * reason), set apart and never read as markup; the page where the person acts, as a link in the text and a button in the
  * HTML, with the sentence that leads to it and a reference line beside it when there is one; a stamp (the passport's welcome
- * stamp, ADR 145), drawn in the HTML with borders and text alone — no image a mailbox would block — and a line in the text.
+ * stamp, ADR 145): the passport's own drawing, as an image the email carries inside it when the sender gives one (`stampImage`),
+ * and otherwise drawn in the HTML with borders and text alone; a line in the text.
  */
 type Block =
   | { kind: 'paragraph'; text: string }
@@ -42,12 +44,34 @@ const action = (label: string, url: string, sentence?: string): Block => ({ kind
  * instructions are told to the traveller the site shows them to, the day they become theirs (ADR 118). The HTML says the same,
  * in the site's colours and type (`site/home.css`), with the site's logo served from the site itself.
  */
-export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
+export function noticeEmail(notice: NoticeToSend, site: string, stampImage?: string): NoticeEmail {
   const lang = languageOf(notice.lang);
   const root = site.replace(/\/+$/, '');
   const page = (path: string) => `${root}${lang === 'en' ? '/en' : ''}/${path}`;
   const content = contentOf(notice, lang, page);
-  return { subject: content.subject, text: textOf(content, lang), html: htmlOf(content, lang, root, page('')) };
+  return {
+    subject: content.subject,
+    text: textOf(content, lang),
+    html: htmlOf(content, lang, root, page(''), stampImage),
+  };
+}
+
+/**
+ * The stamp a notice's email shows, as the passport draws it (`site/ink-stamp.js`): the welcome stamp of a welcome notice, its
+ * words and its day as the passport page writes them in the account's language; null for every other notice.
+ */
+export function welcomeStampOf(notice: NoticeToSend): WelcomeStamp | null {
+  if (notice.kind !== 'welcome') return null;
+  const lang = languageOf(notice.lang);
+  const locale = lang === 'fr' ? 'fr-FR' : 'en-GB';
+  const [y, m, d] = notice.on.split('-').map(Number);
+  const day = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(locale, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  return { accountId: notice.accountId, words: lang === 'fr' ? 'Bienvenue' : 'Welcome', day, locale };
 }
 
 function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => string): NoticeContent {
@@ -619,7 +643,13 @@ const DISPLAY_FONT = "'Plus Jakarta Sans', Inter, -apple-system, 'Segoe UI', Rob
  * The HTML: one card on the site's background, the logo and the name above it, the subject as its title, the blocks, and the
  * signature below it — tables and inline styles, which every client reads; the first paragraph is the preview a mailbox shows.
  */
-function htmlOf({ subject, blocks }: NoticeContent, lang: Lang, root: string, home: string): string {
+function htmlOf(
+  { subject, blocks }: NoticeContent,
+  lang: Lang,
+  root: string,
+  home: string,
+  stampImage?: string,
+): string {
   const c = COLOURS;
   const text = `margin:0 0 16px;font-family:${BODY_FONT};font-size:15px;line-height:1.6;color:${c.ink};`;
   const first = blocks.find(block => block.kind === 'paragraph');
@@ -641,6 +671,13 @@ function htmlOf({ subject, blocks }: NoticeContent, lang: Lang, root: string, ho
             `white-space:pre-wrap;">${escape(block.text)}</p>`
           );
         case 'stamp': {
+          const said = escape([block.words, 'OpenStay', block.day].join(', '));
+          if (stampImage)
+            return (
+              `<p style="margin:4px 0 20px;text-align:center;">` +
+              `<img src="${escape(stampImage)}" width="180" height="180" alt="${said}" ` +
+              `style="display:inline-block;width:180px;height:180px;border:0;"></p>`
+            );
           const ink = c.stampInk;
           const up = (part: string) => escape(part.toLocaleUpperCase(lang));
           const line = (size: number, spacing: number, weight: number, content: string, extra = '') =>
@@ -648,10 +685,10 @@ function htmlOf({ subject, blocks }: NoticeContent, lang: Lang, root: string, ho
             `letter-spacing:${spacing}px;color:${ink};${extra}">${content}</div>`;
           return (
             `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px auto 24px;">` +
-            `<tr><td role="img" aria-label="${escape([block.words, 'OpenStay', block.day].join(', '))}" align="center" ` +
+            `<tr><td role="img" aria-label="${said}" align="center" ` +
             `style="width:150px;height:150px;border:4px double ${ink};border-radius:50%;text-align:center;vertical-align:middle;">` +
             line(15, 3, 800, up(block.words)) +
-            line(16, 0, 400, '✈', 'margin:4px 0;') +
+            line(18, 0, 700, '⌂', 'margin:2px 0;') +
             `<div style="display:inline-block;margin:2px 0 6px;padding:3px 8px;background:${ink};border-radius:2px;` +
             `font-family:${DISPLAY_FONT};font-size:11px;line-height:1.3;font-weight:800;letter-spacing:1px;color:#ffffff;">` +
             `${up(block.day)}</div>` +
