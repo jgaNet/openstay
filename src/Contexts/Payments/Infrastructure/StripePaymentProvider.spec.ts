@@ -58,6 +58,20 @@ describe('StripePaymentProvider', () => {
     expect(sent[1].params.get('account')).toBe('acct_1');
   });
 
+  it("asks a new onboarding link of the account each time, Stripe's serving once", async () => {
+    const { provider, sent } = providerWith({
+      'POST /v1/account_links': { url: 'https://connect.stripe.com/setup/e/acct_1/again' },
+    });
+
+    const link = await provider.onboardingLink({ account: 'acct_1' });
+
+    expect(link.isSuccess()).toBe(true);
+    expect(link.data).toBe('https://connect.stripe.com/setup/e/acct_1/again');
+    expect(sent[0].params.get('account')).toBe('acct_1');
+    expect(sent[0].params.get('type')).toBe('account_onboarding');
+    expect(sent[0].params.get('refresh_url')).toBe(options.onboardingReturnUrl);
+  });
+
   it('asks a payment as a Checkout Session for the booking, which waits for the traveller on its page', async () => {
     const { provider, sent } = providerWith({
       'POST /v1/checkout/sessions': {
@@ -316,9 +330,15 @@ describe('movementsOf', () => {
 });
 
 describe('accountStatus', () => {
-  it('is enabled once charges and payouts are, disabled when Stripe rejected it, pending otherwise', () => {
-    expect(accountStatus({ charges_enabled: true, payouts_enabled: true })).toBe('enabled');
+  it('is enabled once its transfers capability is active and its payouts are, disabled when Stripe rejected it, pending otherwise', () => {
+    expect(accountStatus({ capabilities: { transfers: 'active' }, payouts_enabled: true })).toBe('enabled');
     expect(accountStatus({ requirements: { disabled_reason: 'rejected.fraud' } })).toBe('disabled');
-    expect(accountStatus({ charges_enabled: true, payouts_enabled: false })).toBe('pending');
+    expect(accountStatus({ capabilities: { transfers: 'active' }, payouts_enabled: false })).toBe('pending');
+    expect(accountStatus({ capabilities: { transfers: 'pending' }, payouts_enabled: true })).toBe('pending');
+  });
+
+  it('is enabled for an account that may receive transfers and never charges itself, as OpenStay opens them', () => {
+    const onboarded = { charges_enabled: false, payouts_enabled: true, capabilities: { transfers: 'active' } };
+    expect(accountStatus(onboarded)).toBe('enabled');
   });
 });

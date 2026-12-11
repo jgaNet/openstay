@@ -70,6 +70,19 @@ export class HttpPaymentProvider implements IPaymentProvider {
     }
   }
 
+  /** The provider over HTTP answers the account opened under the same key again, with the link to complete it as it stands now. */
+  async onboardingLink({
+    reference,
+    idempotencyKey,
+  }: {
+    account: string;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<string>> {
+    const opened = await this.openAccount({ reference, idempotencyKey });
+    return opened.isFailure() ? Result.fail(opened.error) : Result.ok(opened.data.onboardingUrl);
+  }
+
   async createPayment({
     amount,
     currency,

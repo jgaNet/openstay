@@ -18,6 +18,10 @@ export class NoPaymentProvider implements IPaymentProvider {
     return Result.fail(new PaymentProviderNotConfigured());
   }
 
+  async onboardingLink(): Promise<IResult<string>> {
+    return Result.fail(new PaymentProviderNotConfigured());
+  }
+
   async createPayment(): Promise<IResult<ProviderPayment>> {
     return Result.fail(new PaymentProviderNotConfigured());
   }

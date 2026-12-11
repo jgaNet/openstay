@@ -83,6 +83,13 @@ export interface IPaymentProvider {
   openAccount(request: { reference: string; idempotencyKey: string }): Promise<IResult<ProviderAccount>>;
 
   /**
+   * A new link to the page where the host completes the onboarding of the account `account`, opened under `reference` and
+   * `idempotencyKey`. The provider's link is short-lived and serves once (Stripe's lives minutes), so a host who comes back is
+   * given a new one each time, never the one the account was opened with.
+   */
+  onboardingLink(request: { account: string; reference: string; idempotencyKey: string }): Promise<IResult<string>>;
+
+  /**
    * Asks for a payment of `amount` (cents) under `reference`, which is the booking's id. The same `idempotencyKey` sent again gives
    * the first payment again, never a second one (ADR 32).
    */

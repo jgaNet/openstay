@@ -17,6 +17,7 @@ let provider: Server;
 let providerUrl: string;
 let providerCalls: { path: string; authorization?: string; idempotencyKey?: string }[];
 let accountsByKey: Map<string, unknown>;
+let linksAsked = 0;
 
 beforeAll(async () => {
   accountsByKey = new Map();
@@ -46,7 +47,11 @@ beforeAll(async () => {
           onboardingUrl: `https://provider.test/onboard/${id}`,
         });
       }
-      response.writeHead(201, { 'content-type': 'application/json' }).end(JSON.stringify(accountsByKey.get(key)));
+      // Each answer carries a new link, as a provider whose link serves once gives: the account is the same one.
+      const account = accountsByKey.get(key) as { id: string };
+      linksAsked += 1;
+      const answer = { ...account, onboardingUrl: `https://provider.test/onboard/${account.id}/${linksAsked}` };
+      response.writeHead(201, { 'content-type': 'application/json' }).end(JSON.stringify(answer));
     });
   });
   await new Promise<void>(resolve => provider.listen(0, '127.0.0.1', resolve));
@@ -153,25 +158,48 @@ describe('POST /v1/hosts/me/payout-account and GET /v1/hosts/me/payout-account',
     expect((await readAccount(token)).status).toBe(404);
   });
 
-  it('opens the host account pending, with the onboarding link as the provider gave it, and gives the same one again', async () => {
+  it('opens the host account pending, with the onboarding link the provider gave, and the same account again', async () => {
     const token = await signUpAndSignIn('host.two@example.com', ['host']);
-    const providerCallsBefore = providerCalls.filter(call => call.path === '/accounts').length;
+    const accountsBefore = accountsByKey.size;
 
     const outcome = await openAccount(token);
     const provided = lastProviderAccount();
     expect(outcome).toMatchObject({
       status: 'SUCCESS',
-      result: { id: expect.any(String), status: 'pending', onboardingUrl: provided.onboardingUrl },
+      result: { id: expect.any(String), status: 'pending', onboardingUrl: expect.stringContaining(provided.id) },
     });
 
     const again = await openAccount(token);
-    expect(again.result).toEqual(outcome.result);
-    // The provider was asked once for this host: the second request was answered from the account already open.
-    expect(providerCalls.filter(call => call.path === '/accounts')).toHaveLength(providerCallsBefore + 1);
+    expect(again.result).toMatchObject({ id: (outcome.result as { id: string }).id, status: 'pending' });
+    // One account was opened for this host, under its key: the second request found it.
+    expect(accountsByKey.size).toBe(accountsBefore + 1);
+    expect(
+      new Set(
+        providerCalls
+          .filter(call => call.path === '/accounts')
+          .slice(-2)
+          .map(call => call.idempotencyKey),
+      ).size,
+    ).toBe(1);
 
     const read = await readAccount(token);
     expect(read.status).toBe(200);
-    expect(await read.json()).toEqual(outcome.result);
+    expect(await read.json()).toMatchObject({ id: (outcome.result as { id: string }).id, status: 'pending' });
+  });
+
+  it("gives a pending account a new onboarding link at each read, the provider's serving once, and none once enabled", async () => {
+    const token = await signUpAndSignIn('host.links@example.com', ['host']);
+    const opened = (await openAccount(token)).result as { onboardingUrl: string };
+
+    const first = (await (await readAccount(token)).json()) as { onboardingUrl: string };
+    const second = (await (await readAccount(token)).json()) as { onboardingUrl: string };
+    expect(new Set([opened.onboardingUrl, first.onboardingUrl, second.onboardingUrl]).size).toBe(3);
+
+    const enabled = signed(accountUpdated(lastProviderAccount().id, 'enabled', 'evt_links_enabled'));
+    expect((await deliver(enabled.raw, enabled.header)).status).toBe(200);
+    const callsBefore = providerCalls.length;
+    expect(await (await readAccount(token)).json()).toMatchObject({ status: 'enabled' });
+    expect(providerCalls).toHaveLength(callsBefore);
   });
 
   it('refuses an account that is not a host, reading or opening it', async () => {

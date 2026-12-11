@@ -446,7 +446,7 @@ export function paymentsWiring(
       },
     ],
     queries: [
-      new GetPayoutAccountQueryHandler(accountQueries, hosts),
+      new GetPayoutAccountQueryHandler(accountQueries, hosts, provider),
       new GetCardCheckQueryHandler(new PostgresCardCheckQueries(database)),
       new GetPayoutScheduleQueryHandler(accountQueries, hosts),
       new GetBankDetailsQueryHandler(bankDetailsQueries, hosts, listingVerification),

@@ -180,7 +180,14 @@ describe("StripeWebhooks, Stripe's events in OpenStay's words", () => {
   it("reads a transfer as the host's payout paid, and an account's state as enabled once it can be paid", async () => {
     const webhooks = webhooksWith();
     const transfer = signed(event('transfer.created', { id: 'tr_1', amount: 9000, currency: 'eur' }));
-    const account = signed(event('account.updated', { id: 'acct_1', charges_enabled: true, payouts_enabled: true }));
+    const account = signed(
+      event('account.updated', {
+        id: 'acct_1',
+        charges_enabled: false,
+        payouts_enabled: true,
+        capabilities: { transfers: 'active' },
+      }),
+    );
 
     expect(await webhooks.read(transfer.body, transfer.headers, now)).toMatchObject({
       events: [{ type: 'payout.paid', data: { id: 'tr_1', amount: 9000, currency: 'EUR' } }],

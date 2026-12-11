@@ -58,8 +58,16 @@ export class StripePaymentProvider implements IPaymentProvider {
     const id = text(account.data, 'id');
     if (!id) return Result.fail(new PaymentProviderUnavailable('Stripe answered an account with no id'));
 
+    const link = await this.onboardingLink({ account: id });
+    if (link.isFailure()) return Result.fail(link.error);
+
+    return Result.ok({ id, status: accountStatus(account.data), onboardingUrl: link.data });
+  }
+
+  /** An Account Link of the account's onboarding: single-use and alive a few minutes, so one is asked each time the host needs it. */
+  async onboardingLink({ account }: { account: string }): Promise<IResult<string>> {
     const link = await this.stripe.post('/v1/account_links', {
-      account: id,
+      account,
       type: 'account_onboarding',
       refresh_url: this.options.onboardingReturnUrl,
       return_url: this.options.onboardingReturnUrl,
@@ -67,8 +75,7 @@ export class StripePaymentProvider implements IPaymentProvider {
     if (link.isFailure()) return Result.fail(link.error);
     const url = text(link.data, 'url');
     if (!url) return Result.fail(new PaymentProviderUnavailable('Stripe answered an onboarding link with no url'));
-
-    return Result.ok({ id, status: accountStatus(account.data), onboardingUrl: url });
+    return Result.ok(url);
   }
 
   async createPayment({
@@ -420,9 +427,14 @@ export class StripePaymentProvider implements IPaymentProvider {
   }
 }
 
-/** A connected account in OpenStay's words: enabled once it may be paid out, disabled when Stripe disabled it, pending otherwise. */
+/**
+ * A connected account in OpenStay's words: enabled once it may be paid out, disabled when Stripe disabled it, pending otherwise.
+ * The account is opened with the `transfers` capability alone (it never takes a payment itself), so `charges_enabled` stays false
+ * for good: what says it may be paid out is its `transfers` capability active and its payouts enabled (ADR 147).
+ */
 export function accountStatus(account: StripeObject): 'pending' | 'enabled' | 'disabled' {
-  if (account.charges_enabled === true && account.payouts_enabled === true) return 'enabled';
+  if (text(child(account, 'capabilities'), 'transfers') === 'active' && account.payouts_enabled === true)
+    return 'enabled';
   const disabledReason = text(child(account, 'requirements'), 'disabled_reason');
   if (disabledReason && disabledReason.startsWith('rejected')) return 'disabled';
   return 'pending';
