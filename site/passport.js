@@ -80,13 +80,25 @@
     return ul;
   }
 
-  // The photo is read with the bearer token, never from a public address: its bytes become an object URL the card shows.
+  // The photo is never at a public address: the passport answers it inline (dataUrl); otherwise its bytes are read with the
+  // bearer token and become an object URL.
   async function loadPhoto() {
-    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    if (photoUrl && photoUrl.startsWith('blob:')) URL.revokeObjectURL(photoUrl);
     photoUrl = null;
     if (!passport.photo) return;
+    if (passport.photo.dataUrl) return void (photoUrl = passport.photo.dataUrl);
     const response = await fetch(S.api + passport.photo.url, { headers: { authorization: 'Bearer ' + auth } });
     if (response.ok) photoUrl = URL.createObjectURL(await response.blob());
+  }
+
+  // The traveller's own photo, always shown to them beside its button, with whether hosts see it: the card above shows it only
+  // when it is shown to hosts, as a host would see it.
+  function ownPhoto() {
+    const shownToHosts = passport.shown.includes('photo');
+    $('photo-own').hidden = !photoUrl;
+    if (photoUrl) $('photo-preview').src = photoUrl;
+    $('photo-state').textContent = photoUrl ? (shownToHosts ? T.photoShownState : T.photoHiddenState) : '';
+    $('photo-show').hidden = !photoUrl || shownToHosts;
   }
 
   async function loadRating() {
@@ -188,6 +200,7 @@
     passport = r.data;
     await Promise.all([loadPhoto(), loadRating()]);
     card();
+    ownPhoto();
     toggles();
     form();
     carnet();
@@ -206,6 +219,19 @@
       });
       if (done) await refresh();
       $('toggles').querySelector(`[data-element="${button.dataset.element}"]`)?.focus();
+    });
+  });
+
+  // From the photo's own panel, the same choice as the switch « Photo »: show it to hosts.
+  $('photo-show').addEventListener('click', e => {
+    hide();
+    busy(e.currentTarget, async () => {
+      const done = await command('/accounts/me/passport/visibility', {
+        method: 'PUT',
+        body: { shown: { photo: true } },
+        auth,
+      });
+      if (done) await refresh();
     });
   });
 
@@ -244,7 +270,7 @@
       e.target.value = '';
       if (done) {
         await refresh();
-        show('ok', T.photoSaved);
+        show('ok', passport.shown.includes('photo') ? T.photoSaved : T.photoSavedHidden);
       }
     });
   });
