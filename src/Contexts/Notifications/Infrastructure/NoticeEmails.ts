@@ -1,4 +1,5 @@
 import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
+import { WelcomeStamp } from '@Contexts/Notifications/Infrastructure/WelcomeStampImage';
 
 /** A notice as an email reads it: its subject, its plain text, and the same text laid out in the site's design. */
 export interface NoticeEmail {
@@ -16,13 +17,16 @@ const languageOf = (lang: string): Lang => (lang.toLowerCase().startsWith('fr') 
  * What an email says, once, as blocks both of its forms are rendered from, so that the text and the HTML never say two
  * things: a paragraph; a code to type, set apart; a quote of what someone wrote (a host's instructions, an administrator's
  * reason), set apart and never read as markup; the page where the person acts, as a link in the text and a button in the
- * HTML, with the sentence that leads to it and a reference line beside it when there is one.
+ * HTML, with the sentence that leads to it and a reference line beside it when there is one; a stamp (the passport's welcome
+ * stamp, ADR 145): the passport's own drawing, as an image the email carries inside it when the sender gives one (`stampImage`),
+ * and otherwise drawn in the HTML with borders and text alone; a line in the text.
  */
 type Block =
   | { kind: 'paragraph'; text: string }
   | { kind: 'code'; code: string }
   | { kind: 'quote'; text: string; indented?: boolean }
-  | { kind: 'action'; label: string; url: string; sentence?: string; reference?: { label: string; url: string } };
+  | { kind: 'action'; label: string; url: string; sentence?: string; reference?: { label: string; url: string } }
+  | { kind: 'stamp'; words: string; day: string };
 
 interface NoticeContent {
   subject: string;
@@ -30,6 +34,7 @@ interface NoticeContent {
 }
 
 const paragraph = (text: string): Block => ({ kind: 'paragraph', text });
+const stamp = (words: string, day: string): Block => ({ kind: 'stamp', words, day });
 const action = (label: string, url: string, sentence?: string): Block => ({ kind: 'action', label, url, sentence });
 
 /**
@@ -39,12 +44,34 @@ const action = (label: string, url: string, sentence?: string): Block => ({ kind
  * instructions are told to the traveller the site shows them to, the day they become theirs (ADR 118). The HTML says the same,
  * in the site's colours and type (`site/home.css`), with the site's logo served from the site itself.
  */
-export function noticeEmail(notice: NoticeToSend, site: string): NoticeEmail {
+export function noticeEmail(notice: NoticeToSend, site: string, stampImage?: string): NoticeEmail {
   const lang = languageOf(notice.lang);
   const root = site.replace(/\/+$/, '');
   const page = (path: string) => `${root}${lang === 'en' ? '/en' : ''}/${path}`;
   const content = contentOf(notice, lang, page);
-  return { subject: content.subject, text: textOf(content, lang), html: htmlOf(content, lang, root, page('')) };
+  return {
+    subject: content.subject,
+    text: textOf(content, lang),
+    html: htmlOf(content, lang, root, page(''), stampImage),
+  };
+}
+
+/**
+ * The stamp a notice's email shows, as the passport draws it (`site/ink-stamp.js`): the welcome stamp of a welcome notice, its
+ * words and its day as the passport page writes them in the account's language; null for every other notice.
+ */
+export function welcomeStampOf(notice: NoticeToSend): WelcomeStamp | null {
+  if (notice.kind !== 'welcome') return null;
+  const lang = languageOf(notice.lang);
+  const locale = lang === 'fr' ? 'fr-FR' : 'en-GB';
+  const [y, m, d] = notice.on.split('-').map(Number);
+  const day = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(locale, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  return { accountId: notice.accountId, words: lang === 'fr' ? 'Bienvenue' : 'Welcome', day, locale };
 }
 
 function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => string): NoticeContent {
@@ -434,16 +461,20 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 `Votre adresse e-mail est vérifiée : votre passeport OpenStay a reçu son tampon de bienvenue, daté du ${on}. ` +
                   `Les hôtes à qui vous demanderez un séjour le verront.`,
               ),
+              stamp('Bienvenue', on),
               paragraph(
                 'OpenStay, ce sont des séjours chez l’habitant sans commission : ni pour vous, ni pour l’hôte. ' +
                   'Le prix affiché est le prix payé, et la part de la plateforme est écrite. Elle vaut zéro.',
               ),
+              paragraph('Pour voyager :'),
               paragraph(
-                'Pour voyager : 1. Cherchez une ville, vos dates et vos voyageurs ; chaque résultat montre le total du séjour. ' +
-                  '2. Demandez un devis : le prix et les conditions sont figés trente minutes. ' +
-                  '3. Réservez : selon le logement, c’est confirmé tout de suite ou l’hôte accepte votre demande. ' +
-                  'Chaque séjour terminé ajoute un tampon à votre passeport.',
+                '1. Cherchez une ville, vos dates et vos voyageurs ; chaque résultat montre le total du séjour.',
               ),
+              paragraph('2. Demandez un devis : le prix et les conditions sont figés trente minutes.'),
+              paragraph(
+                '3. Réservez : selon le logement, c’est confirmé tout de suite ou l’hôte accepte votre demande.',
+              ),
+              paragraph('Chaque séjour terminé ajoute un tampon à votre passeport.'),
               paragraph(
                 'Pour héberger : décrivez votre logement, fixez vos prix et vos dates, puis recevez vos voyageurs. ' +
                   'Vous gardez tout ce qu’ils paient.',
@@ -455,7 +486,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
               action(
                 'Compléter mon passeport',
                 page('passport/'),
-                'Présentez-vous aux hôtes, en choisissant ce qu’ils voient :',
+                'Présentez-vous aux hôtes, en choisissant ce qu’ils voient',
               ),
             ],
           }
@@ -466,16 +497,16 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 `Your email address is verified: your OpenStay passport has its welcome stamp, dated ${on}. ` +
                   `The hosts you ask to stay with will see it.`,
               ),
+              stamp('Welcome', on),
               paragraph(
                 'OpenStay is stays in people’s homes with no commission, neither for you nor for the host. ' +
                   'The price you see is the price you pay, and the platform’s share is written down. It is zero.',
               ),
-              paragraph(
-                'To travel: 1. Search a city, your dates and your party; each result shows the total of the stay. ' +
-                  '2. Ask for a quote: the price and the conditions hold for thirty minutes. ' +
-                  '3. Book: depending on the place, it is confirmed at once or the host accepts your request. ' +
-                  'Each stay you complete adds a stamp to your passport.',
-              ),
+              paragraph('To travel:'),
+              paragraph('1. Search a city, your dates and your party; each result shows the total of the stay.'),
+              paragraph('2. Ask for a quote: the price and the conditions hold for thirty minutes.'),
+              paragraph('3. Book: depending on the place, it is confirmed at once or the host accepts your request.'),
+              paragraph('Each stay you complete adds a stamp to your passport.'),
               paragraph(
                 'To host: describe your place, set your prices and dates, then welcome your guests. ' +
                   'You keep everything they pay.',
@@ -484,7 +515,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 'You can do everything on the site, or by asking your assistant (ChatGPT, Claude…), which never books ' +
                   'or publishes without your approval.',
               ),
-              action('Complete my passport', page('passport/'), 'Introduce yourself to hosts, choosing what they see:'),
+              action('Complete my passport', page('passport/'), 'Introduce yourself to hosts, choosing what they see'),
             ],
           };
     }
@@ -568,6 +599,8 @@ function textOf({ blocks }: NoticeContent, lang: Lang): string {
         return `    ${block.code}`;
       case 'quote':
         return block.indented ? `    ${block.text}` : block.text;
+      case 'stamp':
+        return `    ✦ ${[block.words, 'OpenStay', block.day].map(part => part.toLocaleUpperCase(lang)).join(' · ')} ✦`;
       case 'action':
         return (
           (block.reference ? `${block.reference.label}${colon}${block.reference.url}\n` : '') +
@@ -601,6 +634,7 @@ const COLOURS = {
   teal: '#0f766e',
   tealInk: '#0a4f4a',
   tealSoft: '#dcf1ed',
+  stampInk: '#0b6b5f',
 } as const;
 const BODY_FONT = "Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const DISPLAY_FONT = "'Plus Jakarta Sans', Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
@@ -609,7 +643,13 @@ const DISPLAY_FONT = "'Plus Jakarta Sans', Inter, -apple-system, 'Segoe UI', Rob
  * The HTML: one card on the site's background, the logo and the name above it, the subject as its title, the blocks, and the
  * signature below it — tables and inline styles, which every client reads; the first paragraph is the preview a mailbox shows.
  */
-function htmlOf({ subject, blocks }: NoticeContent, lang: Lang, root: string, home: string): string {
+function htmlOf(
+  { subject, blocks }: NoticeContent,
+  lang: Lang,
+  root: string,
+  home: string,
+  stampImage?: string,
+): string {
   const c = COLOURS;
   const text = `margin:0 0 16px;font-family:${BODY_FONT};font-size:15px;line-height:1.6;color:${c.ink};`;
   const first = blocks.find(block => block.kind === 'paragraph');
@@ -630,6 +670,32 @@ function htmlOf({ subject, blocks }: NoticeContent, lang: Lang, root: string, ho
             `border-radius:4px 12px 12px 4px;font-family:${BODY_FONT};font-size:15px;line-height:1.6;color:${c.ink};` +
             `white-space:pre-wrap;">${escape(block.text)}</p>`
           );
+        case 'stamp': {
+          const said = escape([block.words, 'OpenStay', block.day].join(', '));
+          if (stampImage)
+            return (
+              `<p style="margin:4px 0 20px;text-align:center;">` +
+              `<img src="${escape(stampImage)}" width="180" height="180" alt="${said}" ` +
+              `style="display:inline-block;width:180px;height:180px;border:0;"></p>`
+            );
+          const ink = c.stampInk;
+          const up = (part: string) => escape(part.toLocaleUpperCase(lang));
+          const line = (size: number, spacing: number, weight: number, content: string, extra = '') =>
+            `<div style="font-family:${DISPLAY_FONT};font-size:${size}px;line-height:1.2;font-weight:${weight};` +
+            `letter-spacing:${spacing}px;color:${ink};${extra}">${content}</div>`;
+          return (
+            `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px auto 24px;">` +
+            `<tr><td role="img" aria-label="${said}" align="center" ` +
+            `style="width:150px;height:150px;border:4px double ${ink};border-radius:50%;text-align:center;vertical-align:middle;">` +
+            line(15, 3, 800, up(block.words)) +
+            line(18, 0, 700, '⌂', 'margin:2px 0;') +
+            `<div style="display:inline-block;margin:2px 0 6px;padding:3px 8px;background:${ink};border-radius:2px;` +
+            `font-family:${DISPLAY_FONT};font-size:11px;line-height:1.3;font-weight:800;letter-spacing:1px;color:#ffffff;">` +
+            `${up(block.day)}</div>` +
+            line(9, 3, 700, '✦ OPENSTAY ✦') +
+            `</td></tr></table>`
+          );
+        }
         case 'action':
           return (
             (block.sentence ? `<p style="${text}">${escape(block.sentence)}.</p>` : '') +

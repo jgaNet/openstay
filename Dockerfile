@@ -3,8 +3,13 @@
 # image installs the dependencies alone, none of the tooling (tests, linters, browsers): the image is that install and the files
 # the server reads — src, the exposure fragments the MCP catalogue is loaded from (process.cwd()/exposure), and the MCP
 # Apps views it serves (process.cwd()/mcp-apps, read when the server starts: without them it does not start), with the one file of
-# the site a view inlines (site/ink-stamp.js, the passport's stamps).
+# the site a view inlines (site/ink-stamp.js, the passport's stamps), which also draws the welcome stamp of the welcome email,
+# in the type the image installs (Inter, and DejaVu Sans for the signs Inter lacks: WelcomeStampImage.ts).
 FROM node:24-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends fonts-inter fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 

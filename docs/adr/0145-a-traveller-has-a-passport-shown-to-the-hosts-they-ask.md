@@ -99,6 +99,11 @@ Decided with the maintainer on 2026-12-11, after the first version.
   integration event, Notifications owes the notice once by the event's id, in the account's language, as it does the
   other account notices (the Accounts → Notifications relationship already carries them). The welcome is no preference:
   it is sent once, as the email verification code is.
+- **The email shows the stamp as the passport draws it**: the server runs the passport's own drawing
+  (`site/ink-stamp.js`, where there is no page), draws it as a PNG with resvg — which follows the words along their arcs,
+  as librsvg does not — in Inter and DejaVu Sans (the image installs both), and carries it inside the email (`cid:`), since
+  most mailboxes show no SVG and block the images an email fetches. Where it cannot be drawn (no type), the email draws the
+  stamp in HTML, with borders and text alone, and the text says it in a line.
 - **Every host who may read the passport sees it**, as the first name and the visas: it tells a host how new the account
   may be, and reassures them. It is no stay: its shape and its ink are its own, it is the oldest and so the last, and
   "traveller since" stays the month of the first completed stay.

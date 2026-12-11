@@ -2,11 +2,12 @@ import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeS
 
 import { noticeEmail } from './NoticeEmails';
 import { OutgoingEmail, SmtpNoticeService } from './SmtpNoticeService';
+import { StampImage } from './WelcomeStampImage';
 
 const SITE = 'https://openstay.test/';
 const FROM = 'OpenStay <openstay@exostic.test>';
 
-function serviceWith(addresses: Record<string, string>, fails = false) {
+function serviceWith(addresses: Record<string, string>, fails = false, stampImage?: StampImage) {
   const sent: OutgoingEmail[] = [];
   const service = new SmtpNoticeService(
     async email => {
@@ -16,6 +17,7 @@ function serviceWith(addresses: Record<string, string>, fails = false) {
     { addressOf: async (accountId: string) => addresses[accountId] ?? null },
     FROM,
     SITE,
+    stampImage,
   );
   return { service, sent };
 }
@@ -64,6 +66,50 @@ describe('SmtpNoticeService', () => {
     expect(sent[0]).toMatchObject({ to: 'host@example.com', subject: 'A booking request is waiting for you' });
     // The request's own page, where its host accepts or declines it.
     expect(sent[0].text).toContain('https://openstay.test/en/request/#bk-1');
+  });
+
+  it('carries the welcome stamp inside the welcome email, drawn as the passport draws it, and shows it from there (ADR 145)', async () => {
+    const { service, sent } = serviceWith({ 'acc-1': 'camille@example.com' });
+
+    expect(await service.send({ id: 'w-1', kind: 'welcome', accountId: 'acc-1', on: '2026-12-11', lang: 'fr' })).toBe(
+      true,
+    );
+
+    const [email] = sent;
+    expect(email.attachments).toHaveLength(1);
+    const [image] = email.attachments!;
+    expect(image).toMatchObject({
+      filename: 'welcome-stamp.png',
+      contentType: 'image/png',
+      cid: 'welcome-stamp.w-1@exostic.test',
+    });
+    expect(image.content.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    expect(email.html).toContain('<img src="cid:welcome-stamp.w-1@exostic.test" width="180" height="180"');
+    expect(email.html).toContain('alt="Bienvenue, OpenStay, 11 décembre 2026"');
+    expect(email.html).not.toContain('role="img"');
+  });
+
+  it('draws the welcome stamp in HTML when it cannot be drawn as an image, and sends nothing attached', async () => {
+    const { service, sent } = serviceWith({ 'acc-1': 'camille@example.com' }, false, async () => null);
+
+    await service.send({ id: 'w-2', kind: 'welcome', accountId: 'acc-1', on: '2026-12-11', lang: 'en' });
+
+    expect(sent[0].attachments).toBeUndefined();
+    expect(sent[0].html).not.toContain('cid:');
+    expect(sent[0].html).toContain('role="img" aria-label="Welcome, OpenStay, 11 December 2026"');
+  });
+
+  it('attaches nothing to any other notice', async () => {
+    const drawn: unknown[] = [];
+    const { service, sent } = serviceWith({ 'acc-1': 'camille@example.com' }, false, async stamp => {
+      drawn.push(stamp);
+      return Buffer.from('never');
+    });
+
+    await service.send(verification);
+
+    expect(drawn).toEqual([]);
+    expect(sent[0].attachments).toBeUndefined();
   });
 
   it('is not accepted when the SMTP server refuses, so that the notice is offered again', async () => {
