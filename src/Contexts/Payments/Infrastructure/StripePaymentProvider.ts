@@ -2,6 +2,7 @@ import { IResult, Result } from '@Architecture/Domain';
 
 import {
   IPaymentProvider,
+  ProviderPayoutSession,
   ProviderAccount,
   ProviderCardCheck,
   ProviderPayment,
@@ -18,8 +19,13 @@ export interface StripePaymentProviderOptions {
   checkoutReturnUrl: string;
   /** Where Stripe Checkout sends the traveller back once their card is verified, or not: `{path}` is the path they asked for (the free-hosting storm). */
   cardCheckReturnUrl: string;
-  /** Where Stripe's onboarding sends a host back when they finish, and when the link expired. */
+  /** Where Stripe's onboarding sends a host back when they finish, and when the link expired: the site's Payouts page. */
   onboardingReturnUrl: string;
+  /**
+   * The platform's publishable key (`pk_…`), with which the Payouts page loads Stripe's embedded components; without it, the page
+   * sends the host to the onboarding link instead (the payouts-page storm).
+   */
+  publishableKey?: string;
   /** The published fee of a card payment: a share of the amount, in percent, and a fixed part in minor units (feature 90). */
   feePercent: number;
   feeFixed: number;
@@ -76,6 +82,44 @@ export class StripePaymentProvider implements IPaymentProvider {
     const url = text(link.data, 'url');
     if (!url) return Result.fail(new PaymentProviderUnavailable('Stripe answered an onboarding link with no url'));
     return Result.ok(url);
+  }
+
+  /**
+   * An Account Session of the host's account, for the Payouts page's embedded components: onboarding, the account's management (its
+   * bank account included), its payouts to the bank and Stripe's notices. Its client secret serves once and expires soon, so one is
+   * asked at each page. Should Stripe refuse the full set, the onboarding alone is asked, which every connected account takes;
+   * without a publishable key the page cannot load the components, and the host is given the onboarding link.
+   */
+  async payoutSession({ account }: { account: string }): Promise<IResult<ProviderPayoutSession>> {
+    const publishableKey = this.options.publishableKey;
+    if (!publishableKey) {
+      const link = await this.onboardingLink({ account });
+      return link.isFailure() ? Result.fail(link.error) : Result.ok({ kind: 'link', url: link.data });
+    }
+
+    let session = await this.stripe.post('/v1/account_sessions', { account, components: PAYOUT_COMPONENTS });
+    if (session.isFailure()) {
+      session = await this.stripe.post('/v1/account_sessions', {
+        account,
+        components: { account_onboarding: PAYOUT_COMPONENTS.account_onboarding },
+      });
+    }
+    if (session.isFailure()) return Result.fail(session.error);
+
+    const clientSecret = text(session.data, 'client_secret');
+    const expiresAt = amount(session.data, 'expires_at');
+    if (!clientSecret || expiresAt === undefined) {
+      return Result.fail(new PaymentProviderUnavailable('Stripe answered an account session with no client secret'));
+    }
+    const enabled = child(session.data, 'components');
+    const components = Object.keys(enabled).filter(name => child(enabled, name).enabled === true);
+    return Result.ok({
+      kind: 'embedded',
+      publishableKey,
+      clientSecret,
+      expiresAt: new Date(expiresAt * 1000).toISOString(),
+      components,
+    });
   }
 
   async createPayment({
@@ -426,6 +470,17 @@ export class StripePaymentProvider implements IPaymentProvider {
     return text(found.data.data[0], 'latest_charge');
   }
 }
+
+/**
+ * The embedded components the Payouts page shows (the payouts-page storm): the onboarding, the account's management with its bank
+ * account, its payouts to the bank, and Stripe's notices. Stripe asks the host to sign in to it where a component needs it.
+ */
+const PAYOUT_COMPONENTS = {
+  account_onboarding: { enabled: true, features: { external_account_collection: true } },
+  account_management: { enabled: true, features: { external_account_collection: true } },
+  payouts: { enabled: true },
+  notification_banner: { enabled: true, features: { external_account_collection: true } },
+};
 
 /**
  * A connected account in OpenStay's words: enabled once it may be paid out, disabled when Stripe disabled it, pending otherwise.

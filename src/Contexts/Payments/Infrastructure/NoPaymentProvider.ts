@@ -6,6 +6,7 @@ import {
   ProviderCardCheck,
   ProviderPayment,
   ProviderPayout,
+  ProviderPayoutSession,
   ProviderRefund,
   ProviderSubscription,
   ProviderTransaction,
@@ -19,6 +20,10 @@ export class NoPaymentProvider implements IPaymentProvider {
   }
 
   async onboardingLink(): Promise<IResult<string>> {
+    return Result.fail(new PaymentProviderNotConfigured());
+  }
+
+  async payoutSession(): Promise<IResult<ProviderPayoutSession>> {
     return Result.fail(new PaymentProviderNotConfigured());
   }
 

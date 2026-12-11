@@ -202,10 +202,29 @@ describe('POST /v1/hosts/me/payout-account and GET /v1/hosts/me/payout-account',
     expect(providerCalls).toHaveLength(callsBefore);
   });
 
+  it('answers the Payouts page a session: the provider over HTTP gives its onboarding link; none before the account is opened', async () => {
+    const token = await signUpAndSignIn('host.session@example.com', ['host']);
+    const readSession = () =>
+      fetch(`${api}/hosts/me/payout-account/session`, { headers: { authorization: `Bearer ${token}` } });
+
+    expect((await fetch(`${api}/hosts/me/payout-account/session`)).status).toBe(401);
+    expect((await readSession()).status).toBe(404);
+
+    await openAccount(token);
+    const read = await readSession();
+    expect(read.status).toBe(200);
+    expect(await read.json()).toEqual({ kind: 'link', url: expect.stringContaining(lastProviderAccount().id) });
+  });
+
   it('refuses an account that is not a host, reading or opening it', async () => {
     const traveller = await signUpAndSignIn('traveller@example.com', ['traveller']);
 
     expect((await readAccount(traveller)).status).toBe(403);
+    const session = await fetch(`${api}/hosts/me/payout-account/session`, {
+      headers: { authorization: `Bearer ${traveller}` },
+    });
+    expect(session.status).toBe(403);
+    expect(await session.json()).toMatchObject({ error: 'NotAHost' });
     expect(await openAccount(traveller)).toMatchObject({ status: 'ERROR' });
   });
 });

@@ -2,7 +2,7 @@
 schemaVersion: 1
 feature: payouts-page
 intent: A host sets up, follows and manages how they are paid from a Payouts page on the site, without leaving it.
-done: false
+done: true
 hotSpots:
 - question: Where does the host complete Stripe's onboarding (identity, bank account)?
   decision: In OpenStay's Payouts page, with Stripe Connect's embedded components; the host never leaves the site. The
@@ -25,9 +25,10 @@ hotSpots:
 - question: What does the page show without Stripe?
   decision: With the provider over HTTP, the provider's onboarding link, as today; with no provider, that payouts are not
     configured, a refusal by name (PaymentProviderNotConfigured), never a server error.
-- question: Can an Express account be onboarded and managed with the embedded components? To be checked in Stripe's test
-    mode before the page is merged; if the management component needs more of the platform than an Express account gives,
-    the page would show the onboarding and the provider's own dashboard link instead.
+- question: Can an Express account be onboarded and managed with the embedded components?
+  decision: Decided so that it does not matter (the owner, 11 December 2026, ADR 148) — the session asks every component and,
+    should Stripe refuse them, the onboarding alone, which every connected account takes; the page shows only the components
+    the session gives. Trying it in Stripe's test mode is still owed, and blocks nothing.
 contexts:
 - id: Payments
   commands: []

@@ -85,6 +85,7 @@ import { ITouristTaxLedger } from '@Contexts/Payments/Application/Ports/ITourist
 import { PostgresTouristTaxLedger } from '@Contexts/Payments/Infrastructure/PostgresTouristTaxLedger';
 import { PostgresTouristTaxQueries } from '@Contexts/Payments/Infrastructure/PostgresTouristTaxQueries';
 import { GetPayoutAccountQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutAccount/GetPayoutAccountQueryHandler';
+import { GetPayoutSessionQueryHandler } from '@Contexts/Payments/Application/Queries/GetPayoutSession/GetPayoutSessionQueryHandler';
 import { IHosts } from '@Contexts/Payments/Application/Ports/IHosts';
 import { IAdministrators } from '@Contexts/Payments/Application/Ports/IAdministrators';
 import { ReconcileQueryHandler } from '@Contexts/Payments/Application/Queries/Reconcile/ReconcileQueryHandler';
@@ -447,6 +448,7 @@ export function paymentsWiring(
     ],
     queries: [
       new GetPayoutAccountQueryHandler(accountQueries, hosts, provider),
+      new GetPayoutSessionQueryHandler(accountQueries, hosts, provider),
       new GetCardCheckQueryHandler(new PostgresCardCheckQueries(database)),
       new GetPayoutScheduleQueryHandler(accountQueries, hosts),
       new GetBankDetailsQueryHandler(bankDetailsQueries, hosts, listingVerification),
