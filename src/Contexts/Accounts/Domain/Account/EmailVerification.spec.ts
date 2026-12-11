@@ -17,7 +17,6 @@ const TTL = 900;
 
 function registered(email = 'alice@example.com'): Account {
   return Account.register({
-    today: '2026-01-15',
     email: Email.create(email).data!,
     passwordHash: 'hash',
     roles: AccountRoles.create(['traveller']).data!,

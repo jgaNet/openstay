@@ -417,6 +417,78 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
           };
     }
 
+    case 'welcome': {
+      // Simply how OpenStay works (ADR 145): what the home page says, in a few lines, then the passport and the search.
+      const [y, m, d] = notice.on.split('-').map(Number);
+      const on = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      });
+      return lang === 'fr'
+        ? {
+            subject: 'Bienvenue sur OpenStay',
+            blocks: [
+              paragraph(
+                `Votre adresse e-mail est vérifiée : votre passeport OpenStay a reçu son tampon de bienvenue, daté du ${on}. ` +
+                  `Les hôtes à qui vous demanderez un séjour le verront.`,
+              ),
+              paragraph(
+                'OpenStay, ce sont des séjours chez l’habitant sans commission : ni pour vous, ni pour l’hôte. ' +
+                  'Le prix affiché est le prix payé, et la part de la plateforme est écrite. Elle vaut zéro.',
+              ),
+              paragraph(
+                'Pour voyager : 1. Cherchez une ville, vos dates et vos voyageurs ; chaque résultat montre le total du séjour. ' +
+                  '2. Demandez un devis : le prix et les conditions sont figés trente minutes. ' +
+                  '3. Réservez : selon le logement, c’est confirmé tout de suite ou l’hôte accepte votre demande. ' +
+                  'Chaque séjour terminé ajoute un tampon à votre passeport.',
+              ),
+              paragraph(
+                'Pour héberger : décrivez votre logement, fixez vos prix et vos dates, puis recevez vos voyageurs. ' +
+                  'Vous gardez tout ce qu’ils paient.',
+              ),
+              paragraph(
+                'Vous pouvez tout faire sur le site, ou en le demandant à votre assistant (ChatGPT, Claude…), qui ne réserve ' +
+                  'ni ne publie jamais sans votre accord.',
+              ),
+              action(
+                'Compléter mon passeport',
+                page('passport/'),
+                'Présentez-vous aux hôtes, en choisissant ce qu’ils voient :',
+              ),
+            ],
+          }
+        : {
+            subject: 'Welcome to OpenStay',
+            blocks: [
+              paragraph(
+                `Your email address is verified: your OpenStay passport has its welcome stamp, dated ${on}. ` +
+                  `The hosts you ask to stay with will see it.`,
+              ),
+              paragraph(
+                'OpenStay is stays in people’s homes with no commission, neither for you nor for the host. ' +
+                  'The price you see is the price you pay, and the platform’s share is written down. It is zero.',
+              ),
+              paragraph(
+                'To travel: 1. Search a city, your dates and your party; each result shows the total of the stay. ' +
+                  '2. Ask for a quote: the price and the conditions hold for thirty minutes. ' +
+                  '3. Book: depending on the place, it is confirmed at once or the host accepts your request. ' +
+                  'Each stay you complete adds a stamp to your passport.',
+              ),
+              paragraph(
+                'To host: describe your place, set your prices and dates, then welcome your guests. ' +
+                  'You keep everything they pay.',
+              ),
+              paragraph(
+                'You can do everything on the site, or by asking your assistant (ChatGPT, Claude…), which never books ' +
+                  'or publishes without your approval.',
+              ),
+              action('Complete my passport', page('passport/'), 'Introduce yourself to hosts, choosing what they see:'),
+            ],
+          };
+    }
+
     case 'password-changed': {
       const at = arrivalTime(notice.at, 'UTC', lang);
       return lang === 'fr'
@@ -634,6 +706,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'password-reset':
     case 'password-changed':
     case 'monthly-donation-interrupted':
+    case 'welcome':
       return { accountId: notice.accountId };
     case 'booking-confirmed':
     case 'booking-requested':

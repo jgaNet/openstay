@@ -24,7 +24,6 @@ const codeOf = (step: number) => codeAt(SECRET, step);
 
 function signedUp(): Account {
   return Account.register({
-    today: '2026-01-15',
     email: Email.create('two-factor@example.com').data as Email,
     passwordHash: 'hash',
     roles: AccountRoles.create(['traveller']).data as AccountRoles,

@@ -13,15 +13,14 @@ import { IAccounts } from '@Contexts/Accounts/Application/Ports/IAccounts';
 import { WelcomeAccountsCommandEvent } from './WelcomeAccountsCommandEvent';
 import { WelcomeAccountsCommandHandler } from './WelcomeAccountsCommandHandler';
 
-/** An account as one made before the welcome stamp is read: none. */
+/** An account as one made before the welcome stamp is read: its email verified, and no stamp. */
 function older(email: string): Account {
   const registered = Account.register({
-    today: '2025-03-01',
     email: Email.create(email).data!,
     passwordHash: 'hash',
     roles: AccountRoles.create(['traveller']).data!,
   });
-  return Account.fromSnapshot({ ...registered.toSnapshot(), welcomedOn: null });
+  return Account.fromSnapshot({ ...registered.toSnapshot(), emailVerified: true, welcomedOn: null });
 }
 
 describe('WelcomeAccountsCommandHandler', () => {

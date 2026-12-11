@@ -8,7 +8,7 @@ import { AccountRegisteredEvent } from './AccountRegistered';
 import { AccountRole, AccountRoles } from './AccountRoles';
 import { AccountLanguage, LanguageSetEvent } from './AccountLanguage';
 import { TermsAcceptedEvent } from './AccountTerms';
-import { AccountWelcomedEvent, isDay } from './AccountWelcome';
+import { AccountWelcomedEvent, EmailNotVerifiedYet, isDay } from './AccountWelcome';
 import {
   AccountIsSuspended,
   AccountNotSuspended,
@@ -178,23 +178,19 @@ export class Account extends AggregateRoot {
 
   /**
    * Makes an account. It reads in `language`, which is `en` unless the sign-up gave one (feature 86); the value object has already
-   * checked it, so registering cannot fail for it. It is given its welcome stamp on `today`, the day it registers (ADR 145): a day
-   * that is not one is a programming error.
+   * checked it, so registering cannot fail for it. Its welcome stamp waits for its email to be verified (ADR 145).
    */
   static register({
     email,
     passwordHash,
     roles,
     language = AccountLanguage.default(),
-    today,
   }: {
     email: Email;
     passwordHash: string;
     roles: AccountRoles;
     language?: AccountLanguage;
-    today: string;
   }): Account {
-    if (!isDay(today)) throw new Error(`An account cannot register on ${today}`);
     const account = new Account(
       Id.generate(),
       email,
@@ -211,7 +207,6 @@ export class Account extends AggregateRoot {
       null,
       0,
     );
-    account.#welcomedOn = today;
     account.record(
       AccountRegisteredEvent.set({ accountId: account._id.value, email: email.value, roles: roles.value }),
     );
@@ -294,17 +289,23 @@ export class Account extends AggregateRoot {
   }
 
   /**
-   * The account is given its welcome stamp on `today` (ADR 145), as an account made before the stamp is, once: an account stamped
-   * already keeps the day it was stamped, and nothing is recorded. Refused when the account is closed: its passport is no one's.
+   * The account is given its welcome stamp on `today` (ADR 145), as an account made before the stamp, whose email is verified, is at
+   * the next start: an account stamped already keeps the day it was stamped, and nothing is recorded. Refused when the account is
+   * closed (its passport is no one's) and while its email is not verified: the stamp comes with the verification.
    */
   welcome({ today }: { today: string }): IResult<undefined> {
     if (!isDay(today)) throw new Error(`An account cannot be welcomed on ${today}`);
     if (this.isClosed) return Result.fail(new AccountIsClosed());
-    if (this.#welcomedOn !== null) return Result.ok();
-
-    this.#welcomedOn = today;
-    this.record(AccountWelcomedEvent.set({ accountId: this._id.value, on: today }));
+    if (!this.#emailVerified) return Result.fail(new EmailNotVerifiedYet());
+    this.#stamp(today);
     return Result.ok();
+  }
+
+  /** Stamps the welcome stamp once, on `day`, and records it under a new id, the one its welcome email is sent under. */
+  #stamp(day: string): void {
+    if (this.#welcomedOn !== null) return;
+    this.#welcomedOn = day;
+    this.record(AccountWelcomedEvent.set({ id: Id.generate().value, accountId: this._id.value, on: day }));
   }
 
   /** The day the account's welcome stamp was stamped, `YYYY-MM-DD`, or null until it is (ADR 145). */
@@ -478,6 +479,8 @@ export class Account extends AggregateRoot {
     this.#emailVerified = true;
     this.#emailCode = null;
     this.record(EmailVerifiedEvent.set({ accountId: this._id.value, email: this.#email.value, at: at.toISOString() }));
+    // The first verified email opens the passport with its welcome stamp, dated that day (ADR 145); a later one changes nothing.
+    this.#stamp(at.toISOString().slice(0, 10));
     return Result.ok();
   }
 

@@ -107,6 +107,8 @@ import { SetLanguageCommandHandler } from '@Contexts/Accounts/Application/Comman
 import { EmailVerificationRequestedHandler } from '@Contexts/Accounts/Application/Events/EmailVerificationRequestedHandler';
 import { PasswordResetRequestedHandler } from '@Contexts/Accounts/Application/Events/PasswordResetRequestedHandler';
 import { PasswordResetHandler } from '@Contexts/Accounts/Application/Events/PasswordResetHandler';
+import { AccountWelcomedHandler } from '@Contexts/Accounts/Application/Events/AccountWelcomedHandler';
+import { AccountWelcomedEvent } from '@Contexts/Accounts/Domain/Account/AccountWelcome';
 import { PasswordResetEvent, PasswordResetRequestedEvent } from '@Contexts/Accounts/Domain/Account/PasswordReset';
 import { RequestPasswordResetCommandEvent } from '@Contexts/Accounts/Application/Commands/RequestPasswordReset/RequestPasswordResetCommandEvent';
 import { RequestPasswordResetCommandHandler } from '@Contexts/Accounts/Application/Commands/RequestPasswordReset/RequestPasswordResetCommandHandler';
@@ -271,7 +273,7 @@ export function accountsWiring(
   const module = new Module({
     name: 'Accounts',
     commands: [
-      { event: SignUpCommandEvent, handlers: [new SignUpCommandHandler(accounts, hasher, clock)] },
+      { event: SignUpCommandEvent, handlers: [new SignUpCommandHandler(accounts, hasher)] },
       {
         event: SignInCommandEvent,
         handlers: [new SignInCommandHandler(accounts, hasher, twoFactorCodes, clock, machineClock)],
@@ -404,6 +406,8 @@ export function accountsWiring(
       { event: EmailVerificationRequestedEvent, handlers: [new EmailVerificationRequestedHandler()] },
       { event: PasswordResetRequestedEvent, handlers: [new PasswordResetRequestedHandler()] },
       { event: PasswordResetEvent, handlers: [new PasswordResetHandler()] },
+      // The welcome stamp is announced, for Notifications to send the welcome email (ADR 145).
+      { event: AccountWelcomedEvent, handlers: [new AccountWelcomedHandler()] },
       {
         event: AccountSuspendedEvent,
         handlers: [new AccountSuspendedHandler(), new AccountSuspensionDecidedHandler()],

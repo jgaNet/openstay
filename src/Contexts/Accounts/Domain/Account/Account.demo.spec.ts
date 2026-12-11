@@ -9,7 +9,6 @@ const typeOf = (error: unknown) => (error as { type?: string }).type;
 
 function registered(roles: string[] = ['host']): Account {
   const account = Account.register({
-    today: '2026-01-15',
     email: Email.create('host@example.com').data!,
     passwordHash: 'hash',
     roles: AccountRoles.create(roles).data!,

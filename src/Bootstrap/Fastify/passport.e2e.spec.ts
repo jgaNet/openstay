@@ -138,7 +138,8 @@ describe('A traveller passport (ADR 145)', () => {
       accountId: traveller.id,
       opened: false,
       shown: [],
-      welcome: { on: day(0) },
+      // No welcome stamp until the email is verified.
+      welcome: null,
       stamps: [],
       since: null,
     });
@@ -193,7 +194,7 @@ describe('A traveller passport (ADR 145)', () => {
       accountId: traveller.id,
       name: 'Camille D.',
       visas: { emailVerified: false, twoFactor: false },
-      welcome: { on: day(0) },
+      welcome: null,
       presentation: 'Calm traveller, I love old towns.',
       languages: ['Français', 'English'],
     });
@@ -204,14 +205,16 @@ describe('A traveller passport (ADR 145)', () => {
     expect((await request('GET', `/accounts/${traveller.id}/passport`)).status).toBe(401);
   });
 
-  it('gives an account made before the welcome stamp its stamp at the next start, dated that day, and keeps it after', async () => {
+  it('gives a verified account made before the welcome stamp its stamp at the next start, dated that day, and keeps it after', async () => {
     await start(0);
     const traveller = await account('passport-welcome-1@example.com', ['traveller']);
     await app.stop();
-    // As an account made before the stamp is stored: none.
+    // As an account whose email was verified before the stamp existed: verified, and no stamp stored.
     const database = new Client({ connectionString: databaseUrl });
     await database.connect();
-    await database.query('UPDATE accounts.accounts SET welcomed_on = NULL WHERE id = $1', [traveller.id]);
+    await database.query('UPDATE accounts.accounts SET email_verified = 1, welcomed_on = NULL WHERE id = $1', [
+      traveller.id,
+    ]);
     await database.end();
 
     await start(3);

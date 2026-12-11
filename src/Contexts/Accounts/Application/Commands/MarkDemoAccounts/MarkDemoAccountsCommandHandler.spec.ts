@@ -21,7 +21,6 @@ const NOW = new Date('2026-12-06T10:00:00.000Z');
 
 function account(email: string, roles: string[]): Account {
   const it = Account.register({
-    today: '2026-01-15',
     email: Email.create(email).data!,
     passwordHash: 'hash',
     roles: AccountRoles.create(roles).data!,

@@ -10,7 +10,7 @@ import { IAccounts } from '@Contexts/Accounts/Application/Ports/IAccounts';
  * A closed account keeps its row with no email and no password (ADR 52): a UNIQUE column takes any number of NULLs, so the
  * email is free again. The ALTERs bring a database created before closing, and before suspending (ADR 68), to the same shape;
  * an account made before demo accounts is none, `0`, until an administrator marks it as one; an account made before the welcome
- * stamp has none, NULL, until it is stamped at the next start (ADR 145).
+ * stamp has none, NULL, until it is stamped at the next start once its email is verified (ADR 145).
  */
 export const ACCOUNTS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS accounts (
@@ -92,10 +92,10 @@ export class PostgresAccounts implements IAccounts {
     return row ? Account.fromSnapshot(toSnapshot(row)) : null;
   }
 
-  /** The open accounts with no welcome stamp yet: those made before it, stamped at the next start (ADR 145). */
+  /** The open accounts whose email is verified and that have no welcome stamp yet: those made before it (ADR 145). */
   async findIdsNotWelcomed(): Promise<string[]> {
     const rows = await this.database.all<{ id: string }>(
-      'SELECT id FROM accounts WHERE welcomed_on IS NULL AND email IS NOT NULL ORDER BY id',
+      'SELECT id FROM accounts WHERE welcomed_on IS NULL AND email IS NOT NULL AND email_verified = 1 ORDER BY id',
     );
     return rows.map(row => row.id);
   }

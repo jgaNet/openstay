@@ -20,7 +20,6 @@ const typeOf = (error: unknown) => (error as { type?: string }).type;
 
 function registered(): Account {
   const account = Account.register({
-    today: '2026-01-15',
     email: Email.create('forgot@example.com').data!,
     passwordHash: 'old-hash',
     roles: AccountRoles.create(['traveller']).data!,

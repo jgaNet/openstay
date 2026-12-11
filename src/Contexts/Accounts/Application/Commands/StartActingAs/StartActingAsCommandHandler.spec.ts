@@ -32,7 +32,6 @@ const OTHER_ADMIN = 'admin-2';
 
 function account(email: string, { twoFactor = false, closed = false } = {}): Account {
   const registered = Account.register({
-    today: '2026-01-15',
     email: Email.create(email).data!,
     passwordHash: 'hash',
     roles: AccountRoles.create(['host']).data!,

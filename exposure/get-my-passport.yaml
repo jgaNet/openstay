@@ -4,7 +4,7 @@ mcp:
   name: get_my_passport
   description: >-
     The signed-in traveller's own passport: first name, last name, presentation, languages, city, photo, which of them a
-    host sees (shown), the visas the account earned (email verified, two-factor), the welcome stamp (welcome.on, the day it was stamped, shown to every host), the stamps of the completed stays, the
+    host sees (shown), the visas the account earned (email verified, two-factor), the welcome stamp (welcome.on, the day the email was verified, shown to every host; null until then), the stamps of the completed stays, the
     month of the first one (since) and the travel preferences, which prefill a search and a booking. To show the person their
     passport, call show_my_passport: the same passport, as a card where the client renders views.
   read_only: true

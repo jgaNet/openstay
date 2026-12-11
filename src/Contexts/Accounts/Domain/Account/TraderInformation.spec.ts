@@ -30,7 +30,6 @@ const traderOf = (value: TraderInformationValue) => TraderInformation.create(val
 /** An account as it is after its sign-up is saved: the registration is no longer pending. */
 function accountWith(roles: string[]): Account {
   const account = Account.register({
-    today: '2026-01-15',
     email: Email.create('trader@example.com').data as Email,
     passwordHash: 'hash',
     roles: AccountRoles.create(roles).data as AccountRoles,

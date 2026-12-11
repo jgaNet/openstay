@@ -235,6 +235,10 @@ function columnsOf(body: NoticeBody) {
     const rest = { accountId: body.accountId, amount: body.amount };
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
   }
+  if (body.kind === 'welcome') {
+    const rest = { accountId: body.accountId, on: body.on };
+    return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
+  }
   if (body.kind === 'password-changed') {
     const rest = { accountId: body.accountId, at: body.at };
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
@@ -314,7 +318,12 @@ function columnsOf(body: NoticeBody) {
 /** The body is rebuilt in the field order it is sent in, so the service receives the same JSON every time. */
 function toSnapshot(row: NoticeRow): NoticeSnapshot {
   const lang = row.lang;
-  if (row.kind === 'password-reset' || row.kind === 'password-changed' || row.kind === 'monthly-donation-interrupted') {
+  if (
+    row.kind === 'password-reset' ||
+    row.kind === 'password-changed' ||
+    row.kind === 'monthly-donation-interrupted' ||
+    row.kind === 'welcome'
+  ) {
     const fields = JSON.parse(row.body_json!) as Record<string, string | number>;
     return {
       id: row.id,

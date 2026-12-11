@@ -3,7 +3,7 @@ import { Email } from '@SharedKernel/Domain';
 import { Account } from './Account';
 import { AccountClosedEvent } from './AccountClosed';
 import { AccountRegisteredEvent } from './AccountRegistered';
-import { AccountWelcomedEvent } from './AccountWelcome';
+import { AccountWelcomedEvent, EmailNotVerifiedYet } from './AccountWelcome';
 import { AccountIsClosed } from './AccountClosureExceptions';
 import { AccountReinstatedEvent, AccountSuspendedEvent } from './AccountSuspension';
 import { AccountRole, AccountRoles } from './AccountRoles';
@@ -35,7 +35,7 @@ describe('Account', () => {
     const email = Email.create('Alice@Example.com').data!;
     const roles = AccountRoles.create(['host']).data!;
 
-    const account = Account.register({ email, passwordHash: 'hash', roles, today: '2026-01-15' });
+    const account = Account.register({ email, passwordHash: 'hash', roles });
     const [event] = account.pullDomainEvents();
 
     expect(account.version).toBe(0);
@@ -74,26 +74,30 @@ describe('Account', () => {
     expect(Account.fromSnapshot({ ...snapshot, welcomedOn: undefined }).welcomedOn).toBeNull();
   });
 
-  it('is given its welcome stamp the day it registers, and an account made before it once, on the day it is given', () => {
+  it('is given its welcome stamp the day its email is first verified, and an older verified account once, on the day it is given', () => {
     const roles = AccountRoles.create(['traveller']).data!;
-    const registered = Account.register({
-      email: Email.create('a@example.com').data!,
-      passwordHash: 'hash',
-      roles,
-      today: '2026-01-15',
-    });
-    expect(registered.welcomedOn).toBe('2026-01-15');
-    expect(registered.pullDomainEvents()).toEqual([expect.any(AccountRegisteredEvent)]);
-    expect(() =>
-      Account.register({ email: Email.create('b@example.com').data!, passwordHash: 'hash', roles, today: 'today' }),
-    ).toThrow();
+    const at = new Date('2026-01-15T10:00:00Z');
+    const registered = Account.register({ email: Email.create('a@example.com').data!, passwordHash: 'hash', roles });
+    expect(registered.welcomedOn).toBeNull();
+    registered.pullDomainEvents();
+
+    // Not before the email is verified: the stamp comes with it.
+    expect(registered.welcome({ today: '2026-01-15' }).error).toBeInstanceOf(EmailNotVerifiedYet);
+    registered.requestEmailVerification({ code: '424242', at, validForSeconds: 2 * 86_400 });
+    registered.pullDomainEvents();
+    expect(registered.verifyEmail({ code: '424242', at: new Date('2026-01-16T09:00:00Z') }).isSuccess()).toBe(true);
+    expect(registered.welcomedOn).toBe('2026-01-16');
+    const recorded = registered.pullDomainEvents();
+    expect(recorded.map(event => event.constructor.name)).toEqual(['EmailVerifiedEvent', 'AccountWelcomedEvent']);
+    expect(recorded[1].payload).toEqual({ id: expect.any(String), accountId: registered._id.value, on: '2026-01-16' });
 
     const older = Account.fromSnapshot({ ...registered.toSnapshot(), welcomedOn: null });
     expect(older.welcome({ today: '2026-12-11' }).isSuccess()).toBe(true);
     expect(older.welcomedOn).toBe('2026-12-11');
     const [welcomed] = older.pullDomainEvents();
     expect(welcomed).toBeInstanceOf(AccountWelcomedEvent);
-    expect(welcomed.payload).toEqual({ accountId: older._id.value, on: '2026-12-11' });
+    expect(welcomed.payload).toMatchObject({ accountId: older._id.value, on: '2026-12-11' });
+    expect(() => older.welcome({ today: 'today' })).toThrow();
 
     // Stamped already: it keeps its day, and nothing is recorded.
     expect(older.welcome({ today: '2026-12-12' }).isSuccess()).toBe(true);
@@ -108,7 +112,6 @@ describe('Account', () => {
 
   it('closes with no stay to come: its email and password go, and AccountClosed is recorded', () => {
     const account = Account.register({
-      today: '2026-01-15',
       email: Email.create('alice@example.com').data!,
       passwordHash: 'hash',
       roles: AccountRoles.create(['traveller']).data!,
@@ -124,7 +127,6 @@ describe('Account', () => {
 
   it('refuses to close while a stay is to come, and changes nothing', () => {
     const account = Account.register({
-      today: '2026-01-15',
       email: Email.create('alice@example.com').data!,
       passwordHash: 'hash',
       roles: AccountRoles.create(['host']).data!,
