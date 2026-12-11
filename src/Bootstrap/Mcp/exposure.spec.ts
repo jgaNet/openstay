@@ -197,6 +197,7 @@ describe('the exposure fragments', () => {
       'show_my_passport',
       'show_quote',
       'show_search_results',
+      'show_traveller_passport',
       'start_acting_as',
       'start_conversation',
       'stop_acting_as',
@@ -477,6 +478,7 @@ describe('the exposure fragments', () => {
       'show_my_passport',
       'show_quote',
       'show_search_results',
+      'show_traveller_passport',
     ]);
   });
 
@@ -494,6 +496,7 @@ describe('the exposure fragments', () => {
       remove_listing_photo: 'show_listing_photos',
       reorder_listing_photos: 'show_listing_photos',
       get_my_passport: 'show_my_passport',
+      get_traveller_passport: 'show_traveller_passport',
     };
     const described = Object.fromEntries(exposures.map(exposure => [exposure.mcp.name, exposure.mcp.description]));
     for (const [tool, view] of Object.entries(twins))

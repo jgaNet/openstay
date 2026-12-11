@@ -54,10 +54,11 @@ before(async () => {
     const url = new URL(req.url, 'http://x');
     const view = url.pathname.match(/^\/views\/([a-z-]+)\.html$/);
     if (view && VIEWS[view[1]]) {
-      // The policy a host builds from the resource's metadata: resourceDomains → img-src, connectDomains [] → connect-src 'none'.
+      // The policy a host builds from the resource's metadata: resourceDomains → img-src, beside the data: images the MCP Apps
+      // default policy allows (the passport's photo, answered inline); connectDomains [] → connect-src 'none'.
       res.writeHead(200, {
         'content-type': 'text/html; charset=utf-8',
-        'content-security-policy': `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src ${photoOrigin}; connect-src 'none'; frame-src 'none'; base-uri 'self'`,
+        'content-security-policy': `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: ${photoOrigin}; connect-src 'none'; frame-src 'none'; base-uri 'self'`,
       });
       return res.end(VIEWS[view[1]].html);
     }
@@ -1704,6 +1705,132 @@ test('the passport: the card as the host sees it, the stamps, the preferences; a
   await view.evaluate(() => Promise.all(document.getAnimations().map(each => each.finished)));
   assert.deepEqual(await axe(view), []);
   await shot(page, 'passport-desktop-light');
+  await context.close();
+});
+
+/** A 1×1 PNG, inline as the passport answers a photo. */
+const PHOTO =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+test('the passport: the traveller sees their own photo while it is hidden from hosts, and shows it in one gesture', async () => {
+  const photo = { id: 'p1', url: '/accounts/passport-photos/p1', dataUrl: PHOTO };
+  const { page, frame, view, context } = await open({
+    view: 'traveller-passport',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(passport({ photo })),
+    input: {},
+    tools: { set_passport_visibility: answered(passport({ photo, shown: ['presentation', 'languages', 'photo'] })) },
+  });
+  await frame.locator('h1', { hasText: 'Mon passeport' }).waitFor();
+  const own = frame.locator('.own-photo');
+  assert.equal(await own.getAttribute('data-photo'), 'hidden');
+  assert.ok((await own.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth))) > 0);
+  assert.match(await own.textContent(), /Cachée aux hôtes/);
+  assert.equal(await frame.locator('section.pass img').count(), 0);
+  await frame.locator('[data-action="show-photo"]').click();
+  await frame.locator('section.pass img.face').waitFor();
+  assert.equal(await own.getAttribute('data-photo'), 'shown');
+  assert.equal(await frame.locator('[data-action="show-photo"]').count(), 0);
+  const calls = (await page.evaluate(() => window.__log)).filter(message => message.method === 'tools/call');
+  assert.deepEqual(calls.at(-1).params, { name: 'set_passport_visibility', arguments: { shown: { photo: true } } });
+  await view.evaluate(() => Promise.all(document.getAnimations().map(each => each.finished)));
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'passport-own-photo');
+  await context.close();
+});
+
+/** A passport as show_traveller_passport answers it to a host: what the traveller shows, nothing else. */
+const hostPassport = (overrides = {}) => ({
+  accountId: 'account-1',
+  name: 'Camille M.',
+  visas: { emailVerified: true, twoFactor: false },
+  photo: { id: 'p1', url: '/accounts/passport-photos/p1', dataUrl: PHOTO },
+  presentation: 'J’aime les maisons calmes. <b>pas de balise</b>',
+  languages: ['fr', 'en'],
+  city: 'Lyon',
+  stamps: [{ bookingId: 'b2', city: 'Annecy', country: 'FR', month: '2026-08', appreciation: 'fun' }],
+  ...overrides,
+});
+
+test('the passport as the host reads it: the card, the stamps and the reviews by hosts read through get_guest_reviews', async () => {
+  const { page, frame, view, context } = await open({
+    view: 'host-traveller-passport',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered(hostPassport()),
+    input: { accountId: 'account-1' },
+    tools: {
+      get_guest_reviews: answered({
+        items: [
+          {
+            id: 'r1',
+            bookingId: 'b2',
+            authorId: 'h1',
+            rating: 5,
+            comment: 'Parfait.',
+            appreciation: 'fun',
+            createdAt: '2026-08-12T10:00:00Z',
+          },
+          {
+            id: 'r2',
+            bookingId: 'b1',
+            authorId: 'h2',
+            rating: 4,
+            comment: null,
+            appreciation: null,
+            createdAt: '2025-04-12T10:00:00Z',
+          },
+        ],
+      }),
+    },
+  });
+  await frame.locator('h1', { hasText: 'Passeport du voyageur' }).waitFor();
+  const card = frame.locator('section.pass');
+  assert.match(await card.textContent(), /Camille M\./);
+  assert.match(await card.textContent(), /<b>pas de balise<\/b>/);
+  assert.match(await card.textContent(), /Lyon/);
+  assert.match(await card.textContent(), /Double authentification — pas encore/);
+  assert.ok((await card.locator('img.face').evaluate(img => img.decode().then(() => img.naturalWidth))) > 0);
+  await frame.locator('p.rating').waitFor();
+  assert.match(await frame.locator('p.rating').textContent(), /4,5 \/ 5 · 2 avis/);
+  assert.match(await frame.locator('ul.reviews').textContent(), /Parfait\./);
+  assert.deepEqual(
+    await frame.locator('ul.stamps svg[role=img]').evaluateAll(all => all.map(each => each.getAttribute('aria-label'))),
+    ['Annecy, France, Fun, août 2026'],
+  );
+  const calls = (await page.evaluate(() => window.__log)).filter(message => message.method === 'tools/call');
+  assert.deepEqual(calls.at(-1).params, { name: 'get_guest_reviews', arguments: { travellerId: 'account-1' } });
+  await view.evaluate(() => Promise.all(document.getAnimations().map(each => each.finished)));
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'host-passport-desktop-light');
+  await context.close();
+});
+
+test('the passport as the host reads it, on a phone, dark, in English: what the traveller hides is absent, and it fits', async () => {
+  const { page, frame, view, context } = await open(
+    {
+      view: 'host-traveller-passport',
+      context: { theme: 'dark', locale: 'en-GB' },
+      result: answered({
+        accountId: 'account-1',
+        name: 'Camille M.',
+        visas: { emailVerified: false, twoFactor: false },
+      }),
+      input: { accountId: 'account-1' },
+      tools: { get_guest_reviews: answered({ items: [] }) },
+    },
+    { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true }, colorScheme: 'dark' },
+  );
+  await frame.locator('h1', { hasText: 'Traveller passport' }).waitFor();
+  assert.equal(await frame.locator('section.pass img').count(), 0);
+  assert.match(await frame.locator('section.pass .face').textContent(), /CM/);
+  assert.match(await frame.locator('main').textContent(), /No stamp shown/);
+  await frame.locator('main', { hasText: 'No review by a host yet' }).waitFor();
+  const overflow = await view.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'host-passport-phone-dark');
   await context.close();
 });
 
