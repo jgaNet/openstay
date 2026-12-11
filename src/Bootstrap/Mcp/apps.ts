@@ -143,6 +143,15 @@ export const VIEWS: View[] = [
     file: join('mcp-apps', 'traveller-passport.html'),
     omit: [],
   },
+  {
+    name: 'host-traveller-passport',
+    uri: 'ui://openstay/host-traveller-passport-v1.html',
+    title: 'Traveller passport, for the host',
+    description:
+      'The passport of a traveller who asked to stay, as their host reads it: the name and the visas, each element the traveller shows, their stamps and the reviews hosts left on them',
+    file: join('mcp-apps', 'host-traveller-passport.html'),
+    omit: [],
+  },
 ];
 
 export const viewNamed = (name: string): View | undefined => VIEWS.find(view => view.name === name);

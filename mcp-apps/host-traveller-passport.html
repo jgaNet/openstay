@@ -1,0 +1,253 @@
+<!doctype html>
+<!--
+  OpenStay's traveller passport as a host reads it, an MCP Apps view (ADR 145, ADR 135): the passport show_traveller_passport answers
+  for a host of one of the traveller's requests or bookings — the name and the initial and the visas always, each other element only
+  when the traveller shows it — with the stamps of their completed stays and the reviews hosts left on them (get_guest_reviews, read
+  through the host). Presentation only: every value is the one OpenStay answered, the photo inline as the tool answered it, text the
+  traveller wrote is shown as text, and a refusal is named by its rule. What every view shares is inlined.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>OpenStay</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      main { max-width: 760px; }
+      .layout { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+      .pass { flex: 1 1 260px; max-width: 320px; border: 1px solid var(--os-border); border-radius: 18px; overflow: hidden; }
+      .pass .cover { background: light-dark(#0a4f4a, #0c3b37); color: #fff; padding: 12px 16px 44px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.14em; }
+      .pass .inside { padding: 0 16px 16px; margin-top: -36px; position: relative; }
+      .face { width: 72px; height: 72px; border-radius: 999px; border: 4px solid var(--os-bg); background: light-dark(#0a4f4a, #134e4a); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 1.4rem; object-fit: cover; }
+      .pass h2 { margin: 8px 0 2px; font-size: 1.25rem; }
+      .visas { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+      .visa { border: 1.5px solid var(--os-accent); color: var(--os-text); border-radius: 8px; padding: 2px 8px; font-size: 0.78rem; font-weight: 600; }
+      .visa[data-missing] { border-style: dashed; border-color: var(--os-border); color: var(--os-muted); }
+      /* The stamps (ADR 146): ink stamps in ten shapes (site/ink-stamp.js), each in its own ink and tilt (from its stay); the host's appreciation on the band, the month in small where the shape has room. */
+      .stamps { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px 10px; list-style: none; padding: 4px 2px; margin: 10px 0 0; }
+      .stamps.small { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px 6px; }
+      .stamp { --ink: light-dark(#0a5c55, #5eead4); justify-self: center; width: 100%; max-width: 120px; color: var(--ink); transform: rotate(var(--tilt, -4deg)); animation: stamp-in 420ms cubic-bezier(0.2, 1.6, 0.4, 1) both; animation-delay: calc(var(--order, 0) * 70ms); }
+      .stamp svg { display: block; width: 100%; height: auto; overflow: visible; opacity: 0.94; }
+      .stamp .on-ink { fill: var(--os-bg); }
+      .stamp.ink-1 { --ink: light-dark(#a3341f, #fca5a5); }
+      .stamp.ink-2 { --ink: light-dark(#3730a3, #a5b4fc); }
+      .stamp.ink-3 { --ink: light-dark(#86198f, #f0abfc); }
+      .stamp.ink-4 { --ink: light-dark(#8a4b00, #fcd34d); }
+      .stamps.small .stamp { max-width: 92px; }
+      .stamp:hover { animation: stamp-wiggle 500ms ease-in-out; }
+      @keyframes stamp-in { from { opacity: 0; transform: rotate(var(--tilt, -4deg)) scale(1.6); } to { opacity: 1; transform: rotate(var(--tilt, -4deg)) scale(1); } }
+      @keyframes stamp-wiggle { 0%, 100% { transform: rotate(var(--tilt, -4deg)); } 30% { transform: rotate(calc(var(--tilt, -4deg) - 6deg)) scale(1.04); } 60% { transform: rotate(calc(var(--tilt, -4deg) + 4deg)); } }
+      @media (max-width: 480px) {
+        .stamps { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px 6px; }
+        .stamps.small { grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); }
+        .stamp { max-width: 96px; }
+        .stamps.small .stamp { max-width: 76px; }
+      }
+      @media (prefers-reduced-motion: reduce) { .stamp, .stamp:hover { animation: none; } }
+      .side { flex: 999 1 300px; min-width: 0; }
+      .side h2 { font-size: 1rem; margin: 0 0 6px; }
+      .rating { font-size: 1.6rem; font-weight: 800; margin: 0; }
+      ul.reviews { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
+      ul.reviews li { padding: 8px 10px; border: 1px solid var(--os-border); border-radius: var(--os-radius); }
+      ul.reviews p { margin: 4px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 260px"></div>
+      <p class="muted">Chargement…</p>
+    </main>
+    <script data-include="shared/view.js"></script>
+    <script data-include="site/ink-stamp.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const TEXTS = {
+          fr: {
+            loading: 'Chargement du passeport…',
+            refreshing: 'Actualisation…',
+            refresh: 'Actualiser',
+            refreshed: 'Passeport actualisé.',
+            fullscreen: 'Plein écran',
+            exitFullscreen: 'Quitter le plein écran',
+            refused: 'OpenStay a refusé',
+            failed: 'L’opération n’a pas abouti.',
+            cancelled: 'La lecture a été annulée.',
+            colon: ' : ',
+            title: 'Passeport du voyageur',
+            kicker: 'PASSEPORT OPENSTAY',
+            noName: 'Voyageur OpenStay',
+            photoAlt: 'Photo du voyageur',
+            visaEmail: 'E-mail vérifié',
+            visaTwoFactor: 'Double authentification',
+            notYet: 'pas encore',
+            speaks: 'Parle',
+            since: month => `Voyage avec OpenStay depuis ${month}`,
+            stamps: 'Tampons',
+            appreciations: {"exemplary": "Exemplaire", "careful": "Soin du logement", "spotless": "Impeccable", "quiet": "Tout en discrétion", "follows-house-rules": "Règles respectées", "on-time": "Toujours à l’heure", "great-communicator": "Communication au top", "easy-going": "Flexible", "self-sufficient": "Autonome", "warm": "Plein de chaleur", "fun": "Fun", "bon-vivant": "Bon vivant", "curious": "Curiosité", "thoughtful": "Plein d’attentions", "welcome-back": "Bienvenue à nouveau", "lovely-family": "Famille au top"},
+            noStamps: 'Aucun tampon montré.',
+            reviews: 'Avis des hôtes',
+            noReviews: 'Pas encore d’avis d’hôte.',
+            noReviewsRead: 'Les avis des hôtes n’ont pas pu être lus.',
+            rating: (average, count) => `${average.toLocaleString('fr', { maximumFractionDigits: 1 })} / 5 · ${count} avis`,
+            note: 'Ce que le voyageur a écrit est montré tel quel. Le voyageur choisit ce qu’il montre, hors prénom et visas.',
+            write: 'Écrire au voyageur',
+            ask: { write: name => `Je voudrais écrire à ${name}, le voyageur de ce passeport.` },
+          },
+          en: {
+            loading: 'Loading the passport…',
+            refreshing: 'Refreshing…',
+            refresh: 'Refresh',
+            refreshed: 'Passport refreshed.',
+            fullscreen: 'Full screen',
+            exitFullscreen: 'Exit full screen',
+            refused: 'OpenStay refused',
+            failed: 'The operation did not complete.',
+            cancelled: 'The read was cancelled.',
+            colon: ': ',
+            title: 'Traveller passport',
+            kicker: 'OPENSTAY PASSPORT',
+            noName: 'OpenStay traveller',
+            photoAlt: 'The traveller’s photo',
+            visaEmail: 'Email verified',
+            visaTwoFactor: 'Two-factor authentication',
+            notYet: 'not yet',
+            speaks: 'Speaks',
+            since: month => `Travelling with OpenStay since ${month}`,
+            stamps: 'Stamps',
+            appreciations: {"exemplary": "Exemplary", "careful": "Careful", "spotless": "Spotless", "quiet": "Quiet", "follows-house-rules": "Follows the house rules", "on-time": "On time", "great-communicator": "Great communicator", "easy-going": "Easy-going", "self-sufficient": "Self-sufficient", "warm": "Warm", "fun": "Fun", "bon-vivant": "Bon vivant", "curious": "Curious", "thoughtful": "Thoughtful", "welcome-back": "Welcome back anytime", "lovely-family": "Lovely family"},
+            noStamps: 'No stamp shown.',
+            reviews: 'Reviews by hosts',
+            noReviews: 'No review by a host yet.',
+            noReviewsRead: 'The reviews by hosts could not be read.',
+            rating: (average, count) => `${average.toLocaleString('en', { maximumFractionDigits: 1 })} / 5 · ${count} review${count > 1 ? 's' : ''}`,
+            note: 'What the traveller wrote is shown as it is. The traveller chooses what they show, apart from the first name and the visas.',
+            write: 'Write to the traveller',
+            ask: { write: name => `I would like to write to ${name}, the traveller of this passport.` },
+          },
+        };
+
+        function render(answer, kit, { refreshed }) {
+          const { el, fill, toolbar, status, message, call, t } = kit;
+          const lang = document.documentElement.lang || 'fr';
+          const p = answer;
+          let reviews = null;
+          const month = (ym, length = 'long') => {
+            if (!ym) return '';
+            const [y, m] = ym.split('-').map(Number);
+            return new Intl.DateTimeFormat(lang, { month: length, year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
+          };
+          const country = code => {
+            try {
+              return code ? new Intl.DisplayNames([lang], { type: 'region' }).of(code) : '';
+            } catch {
+              return code || '';
+            }
+          };
+          const name = p.name || t.noName;
+
+          // The host's card: the passport answers only what the traveller shows, so whatever is present is drawn.
+          function card() {
+            const letters = (p.name || '?').split(/\s+/).map(word => [...word][0] || '').join('').slice(0, 2).toUpperCase();
+            const face = el('div', { class: 'face', 'aria-hidden': 'true', text: letters });
+            const photo = p.photo && p.photo.dataUrl ? el('img', { class: 'face', src: p.photo.dataUrl, alt: t.photoAlt, onerror: e => e.target.replaceWith(face) }) : face;
+            const where = [p.city || '', p.since ? t.since(month(p.since)) : ''].filter(Boolean);
+            const visa = (on, label) => el('span', { class: 'visa', ...(on ? {} : { 'data-missing': '' }), text: on ? `✓ ${label}` : `${label} — ${t.notYet}` });
+            return el(
+              'section',
+              { class: 'pass', 'aria-label': t.title },
+              el('div', { class: 'cover', text: t.kicker }),
+              el(
+                'div',
+                { class: 'inside' },
+                photo,
+                el('h2', { text: name }),
+                where.length ? el('p', { class: 'muted', text: where.join(' · ') }) : null,
+                el('div', { class: 'visas' }, visa(p.visas.emailVerified, t.visaEmail), visa(p.visas.twoFactor, t.visaTwoFactor)),
+                p.presentation ? el('p', { text: p.presentation }) : null,
+                p.languages && p.languages.length ? el('p', { class: 'muted', text: `${t.speaks} ${p.languages.join(', ')}` }) : null,
+              ),
+            );
+          }
+
+          // A stamp is inked by site/ink-stamp.js (ADR 146): its shape, ink and tilt come from its stay.
+          const stamp = (s, order) => {
+            const inked = OpenStayInkStamp.inkStamp({
+              key: s.bookingId,
+              city: s.city,
+              country: country(s.country),
+              month: month(s.month, 'short'),
+              appreciation: s.appreciation,
+              words: (s.appreciation && t.appreciations[s.appreciation]) || null,
+              locale: lang,
+            });
+            return el('li', { class: `stamp ink-${inked.ink}`, 'data-shape': inked.kind, style: `--tilt:${inked.tilt}deg;--order:${order}` }, inked.svg);
+          };
+
+          function reviewsBlock() {
+            if (reviews === null) return el('div', { class: 'skeleton', style: 'height: 60px' });
+            if (reviews === false) return el('p', { class: 'muted', text: t.noReviewsRead });
+            if (!reviews.length) return el('p', { class: 'muted', text: t.noReviews });
+            const average = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length;
+            return [
+              el('p', { class: 'rating', text: t.rating(average, reviews.length) }),
+              el(
+                'ul',
+                { class: 'reviews' },
+                reviews.slice(0, 5).map(r =>
+                  el(
+                    'li',
+                    {},
+                    el('strong', { text: `${'★'.repeat(r.rating)}${'☆'.repeat(Math.max(0, 5 - r.rating))}` }),
+                    r.appreciation && t.appreciations[r.appreciation] ? el('span', { class: 'muted', text: ` · ${t.appreciations[r.appreciation]}` }) : null,
+                    r.comment ? el('p', { text: r.comment }) : null,
+                  ),
+                ),
+              ),
+            ];
+          }
+
+          function draw() {
+            const stamps = Array.isArray(p.stamps) ? p.stamps : [];
+            fill(
+              document.getElementById('app'),
+              el('h1', { text: t.title }),
+              el(
+                'div',
+                { class: 'layout' },
+                card(),
+                el('div', { class: 'side', 'data-section': 'reviews' }, el('h2', { text: t.reviews }), reviewsBlock()),
+              ),
+              el('h2', { text: t.stamps }),
+              stamps.length
+                ? el('ul', { class: 'stamps', 'aria-label': t.stamps }, stamps.map((s, i) => stamp(s, i)))
+                : el('p', { class: 'muted', text: t.noStamps }),
+              el('p', { class: 'muted', text: t.note }),
+              toolbar(el('button', { type: 'button', 'data-action': 'write', onclick: async () => status((await message(t.ask.write(name))) ? '' : t.failed), text: t.write })),
+            );
+          }
+
+          draw();
+          if (refreshed) status(t.refreshed);
+          call('get_guest_reviews', { travellerId: p.accountId }).then(answered => {
+            reviews = answered && Array.isArray(answered.items) ? answered.items : false;
+            draw();
+          });
+        }
+
+        openstayView({
+          appName: 'openstay-host-traveller-passport',
+          tool: 'show_traveller_passport',
+          texts: TEXTS,
+          argsOf: (passport, input) => {
+            const accountId = (passport && passport.accountId) || (input && input.accountId);
+            return accountId ? { accountId } : null;
+          },
+          isAnswer: passport => passport && typeof passport.accountId === 'string' && passport.visas && !Array.isArray(passport.shown),
+          render,
+        });
+      })();
+    </script>
+  </body>
+</html>

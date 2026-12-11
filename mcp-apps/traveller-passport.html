@@ -49,10 +49,14 @@
       .side h2 { font-size: 1rem; margin: 0 0 6px; }
       ul.switches { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
       ul.switches li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--os-border); border-radius: var(--os-radius); }
-      .switch { width: 44px; height: 26px; border-radius: 999px; border: 0; padding: 3px; display: flex; justify-content: flex-start; background: light-dark(#71717a, #52525b); cursor: pointer; flex: none; }
+      /* A switch, not a button: the shared min-height would stretch it and leave the thumb at its top. */
+      .switch { box-sizing: border-box; width: 44px; height: 26px; min-height: 0; border-radius: 999px; border: 0; padding: 3px; display: flex; align-items: center; justify-content: flex-start; background: light-dark(#71717a, #52525b); cursor: pointer; flex: none; }
       .switch[aria-pressed='true'] { justify-content: flex-end; background: var(--os-accent); }
-      .switch::after { content: ''; width: 20px; height: 20px; border-radius: 999px; background: #fff; }
+      .switch::after { content: ''; width: 20px; height: 20px; flex: none; border-radius: 999px; background: #fff; }
       .switch:disabled { opacity: 0.6; }
+      .own-photo { display: flex; gap: 12px; align-items: center; margin: 0 0 12px; padding: 8px 10px; border: 1px solid var(--os-border); border-radius: var(--os-radius); }
+      .own-photo .face { width: 56px; height: 56px; border-width: 0; flex: none; }
+      .own-photo p { margin: 0 0 6px; }
       dl.prefs { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
       dl.prefs dt { color: var(--os-muted); }
       dl.prefs dd { margin: 0; }
@@ -97,6 +101,10 @@
             shownNow: element => `${element} : montré à l’hôte.`,
             hiddenNow: element => `${element} : caché à l’hôte.`,
             working: 'Enregistrement…',
+            myPhoto: 'Votre photo',
+            photoShownState: 'Montrée aux hôtes à qui vous faites une demande.',
+            photoHiddenState: 'Cachée aux hôtes : ils voient votre initiale.',
+            showPhoto: 'Montrer ma photo aux hôtes',
             stamps: 'Tampons',
             appreciations: {"exemplary": "Exemplaire", "careful": "Soin du logement", "spotless": "Impeccable", "quiet": "Tout en discrétion", "follows-house-rules": "Règles respectées", "on-time": "Toujours à l’heure", "great-communicator": "Communication au top", "easy-going": "Flexible", "self-sufficient": "Autonome", "warm": "Plein de chaleur", "fun": "Fun", "bon-vivant": "Bon vivant", "curious": "Curiosité", "thoughtful": "Plein d’attentions", "welcome-back": "Bienvenue à nouveau", "lovely-family": "Famille au top"},
             noStamps: 'Pas encore de tampon : le premier arrive à la fin du premier séjour.',
@@ -140,6 +148,10 @@
             shownNow: element => `${element}: shown to the host.`,
             hiddenNow: element => `${element}: hidden from the host.`,
             working: 'Saving…',
+            myPhoto: 'Your photo',
+            photoShownState: 'Shown to the hosts you ask to stay with.',
+            photoHiddenState: 'Hidden from hosts: they see your initial.',
+            showPhoto: 'Show my photo to hosts',
             stamps: 'Stamps',
             appreciations: {"exemplary": "Exemplary", "careful": "Careful", "spotless": "Spotless", "quiet": "Quiet", "follows-house-rules": "Follows the house rules", "on-time": "On time", "great-communicator": "Great communicator", "easy-going": "Easy-going", "self-sufficient": "Self-sufficient", "warm": "Warm", "fun": "Fun", "bon-vivant": "Bon vivant", "curious": "Curious", "thoughtful": "Thoughtful", "welcome-back": "Welcome back anytime", "lovely-family": "Lovely family"},
             noStamps: 'No stamp yet: the first comes at the end of the first stay.',
@@ -244,6 +256,24 @@
           const stamps = (list, small) =>
             el('ul', { class: small ? 'stamps small' : 'stamps', 'aria-label': t.stamps }, list.map((s, i) => stamp(s, i, !small)));
 
+          // The traveller always sees their own photo, shown to hosts or not: the card is the host's view, and would show the initial alone.
+          function ownPhoto() {
+            const p = passport;
+            if (!p.photo || !p.photo.dataUrl) return null;
+            const shown = p.shown.includes('photo');
+            return el(
+              'div',
+              { class: 'own-photo', 'data-photo': shown ? 'shown' : 'hidden' },
+              el('img', { class: 'face', src: p.photo.dataUrl, alt: t.myPhoto }),
+              el(
+                'div',
+                {},
+                el('p', { class: 'muted', text: shown ? t.photoShownState : t.photoHiddenState }),
+                shown ? null : el('button', { type: 'button', 'data-action': 'show-photo', disabled: busy !== null, onclick: () => flip('photo'), text: t.showPhoto }),
+              ),
+            );
+          }
+
           function draw() {
             const p = passport;
             const prefs = p.preferences;
@@ -258,6 +288,7 @@
                 el(
                   'div',
                   { class: 'side' },
+                  ownPhoto(),
                   el('h2', { text: t.hostSees }),
                   el('p', { class: 'muted', text: t.hostSeesNote }),
                   el(

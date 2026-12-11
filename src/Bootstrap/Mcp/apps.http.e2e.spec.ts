@@ -260,6 +260,7 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
       'show_my_passport',
       'show_quote',
       'show_search_results',
+      'show_traveller_passport',
     ]);
     // No view is handed what is private to a listing, what binds an approval, the other party's contact or a credential, at any depth.
     const keys = (schema: unknown): string[] =>
@@ -947,5 +948,51 @@ describe('the traveller passport, an MCP Apps view, over POST /mcp', () => {
 
     expect((await called('show_my_passport', {})).isError).toBe(true);
     expect((await called('show_my_passport', {}, reader(traveller.email, 'booking:read'))).isError).toBe(true);
+  });
+});
+
+describe('the traveller passport as the host reads it, an MCP Apps view, over POST /mcp', () => {
+  const PASSPORT = 'ui://openstay/host-traveller-passport-v1.html';
+  type Answered = { isError?: boolean; structuredContent: Record<string, unknown> };
+  const reader = (email: string, scopes: string) => `delegated:auth0|reader-${++serial}:${email}:chatgpt:${scopes}`;
+  const called = async (name: string, args: Record<string, unknown>, token?: string) =>
+    (await rpc('tools/call', { name, arguments: args }, token)).result as Answered;
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+
+  it('answers the host of a request the passport get_traveller_passport answers, and anyone else the refusal', async () => {
+    const owner = await host(`Passeport-${Date.now()}`);
+    await command(`/listings/${owner.listingId}/publish`, undefined, owner.token);
+    const traveller = await account(['traveller']);
+    const accountId = (
+      (await (await request('GET', '/accounts/me', undefined, traveller.token)).json()) as { id: string }
+    ).id;
+    const quoteId = (
+      await command(
+        '/quotes',
+        { listingId: owner.listingId, checkIn: day(20), checkOut: day(23), guests: 2 },
+        traveller.token,
+      )
+    ).result!.id;
+    await command('/bookings', { quoteId }, traveller.token);
+    await called('set_passport_visibility', { shown: { city: true } }, reader(traveller.email, 'profile:write'));
+
+    const tools = ((await rpc('tools/list', {})).result as { tools: Tool[] }).tools;
+    expect(tools.find(tool => tool.name === 'show_traveller_passport')!._meta).toMatchObject({
+      ui: { resourceUri: PASSPORT },
+      securitySchemes: [{ type: 'oauth2', scopes: ['booking:read'] }],
+    });
+    const shown = await called('show_traveller_passport', { accountId }, reader(owner.email, 'booking:read'));
+    expect(shown.isError).toBeFalsy();
+    expect(shown.structuredContent).toMatchObject({ accountId, visas: { emailVerified: true } });
+    expect(shown.structuredContent).not.toHaveProperty('shown');
+    expect(shown.structuredContent).toEqual(
+      (await called('get_traveller_passport', { accountId }, reader(owner.email, 'booking:read'))).structuredContent,
+    );
+
+    const stranger = await account(['host']);
+    expect(
+      (await called('show_traveller_passport', { accountId }, reader(stranger.email, 'booking:read'))).isError,
+    ).toBe(true);
+    expect((await called('show_traveller_passport', { accountId })).isError).toBe(true);
   });
 });

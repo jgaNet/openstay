@@ -272,8 +272,11 @@
 }
 .switch {
   flex: none;
+  box-sizing: border-box;
   width: 48px;
   height: 28px;
+  min-height: 0;
+  align-items: center;
   border-radius: 999px;
   border: 0;
   padding: 3px;
