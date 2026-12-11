@@ -259,7 +259,8 @@ const NOTICE_DELIVERY_MS = 1_000;
  * The payment provider is Stripe Connect when `STRIPE_SECRET_KEY` is set (docs/brief.md §4.7, ADR 31): its webhooks are signed with
  * `STRIPE_WEBHOOK_SECRET` (the platform endpoint's and the Connect endpoint's secrets, comma-separated), Checkout sends the
  * traveller back to `STRIPE_CHECKOUT_RETURN_URL` (`<first web origin>/bookings/{reference}` when not set) and onboarding a host to
- * `STRIPE_ONBOARDING_RETURN_URL` (`<first web origin>/`); a card's fee is `STRIPE_FEE_PERCENT` % (1.5) plus `STRIPE_FEE_FIXED` minor
+ * `STRIPE_ONBOARDING_RETURN_URL` (`<first web origin>/host/payouts/`, the Payouts page); the Payouts page loads Stripe's embedded components
+ * with `STRIPE_PUBLISHABLE_KEY`, and sends the host to the onboarding link without it; a card's fee is `STRIPE_FEE_PERCENT` % (1.5) plus `STRIPE_FEE_FIXED` minor
  * units (25). Otherwise it is the provider at `PAYMENT_PROVIDER_URL`, signed with `PAYMENT_WEBHOOK_SECRET`, or none.
  * A code to verify an email stays valid for `EMAIL_CODE_TTL_SECONDS` (900 when not set), and Accounts makes the code from the
  * randomness the root gives: six digits, kept by the account until it is spent (request 76).
@@ -325,6 +326,7 @@ export async function createApplication({
     .filter(Boolean),
   stripeCheckoutReturnUrl = process.env.STRIPE_CHECKOUT_RETURN_URL || undefined,
   stripeOnboardingReturnUrl = process.env.STRIPE_ONBOARDING_RETURN_URL || undefined,
+  stripePublishableKey = process.env.STRIPE_PUBLISHABLE_KEY || undefined,
   stripeFeePercent = Number(process.env.STRIPE_FEE_PERCENT || 1.5),
   stripeFeeFixed = Number(process.env.STRIPE_FEE_FIXED || 25),
   adminEmails = process.env.ADMIN_EMAILS || '',
@@ -395,6 +397,7 @@ export async function createApplication({
   stripeWebhookSecrets?: string[];
   stripeCheckoutReturnUrl?: string;
   stripeOnboardingReturnUrl?: string;
+  stripePublishableKey?: string;
   stripeFeePercent?: number;
   stripeFeeFixed?: number;
   adminEmails?: string;
@@ -617,7 +620,8 @@ export async function createApplication({
   const paymentProvider = stripe
     ? new StripePaymentProvider(stripe, {
         checkoutReturnUrl: stripeCheckoutReturnUrl ?? `${frontEnd}/bookings/{reference}`,
-        onboardingReturnUrl: stripeOnboardingReturnUrl ?? `${frontEnd}/`,
+        onboardingReturnUrl: stripeOnboardingReturnUrl ?? `${frontEnd}/host/payouts/`,
+        publishableKey: stripePublishableKey,
         cardCheckReturnUrl: `${frontEnd}{path}`,
         feePercent: stripeFeePercent,
         feeFixed: stripeFeeFixed,

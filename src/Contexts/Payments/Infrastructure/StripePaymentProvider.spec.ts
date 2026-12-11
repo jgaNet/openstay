@@ -1,6 +1,6 @@
 import { encode, STRIPE_API_VERSION, StripeApi } from './StripeApi';
 import { accountStatus, movementsOf, StripePaymentProvider } from './StripePaymentProvider';
-import { fakeStripe } from './StripeTesting';
+import { fakeStripe, SentRequest, StripeRefusal } from './StripeTesting';
 
 const options = {
   checkoutReturnUrl: 'https://openstay.test/bookings/{reference}',
@@ -56,6 +56,84 @@ describe('StripePaymentProvider', () => {
     expect(sent[0].params.get('metadata[reference]')).toBe('acc_9');
     expect(sent[0].idempotencyKey).toBe('key-1');
     expect(sent[1].params.get('account')).toBe('acct_1');
+  });
+
+  it("asks a new onboarding link of the account each time, Stripe's serving once", async () => {
+    const { provider, sent } = providerWith({
+      'POST /v1/account_links': { url: 'https://connect.stripe.com/setup/e/acct_1/again' },
+    });
+
+    const link = await provider.onboardingLink({ account: 'acct_1' });
+
+    expect(link.isSuccess()).toBe(true);
+    expect(link.data).toBe('https://connect.stripe.com/setup/e/acct_1/again');
+    expect(sent[0].params.get('account')).toBe('acct_1');
+    expect(sent[0].params.get('type')).toBe('account_onboarding');
+    expect(sent[0].params.get('refresh_url')).toBe(options.onboardingReturnUrl);
+  });
+
+  it("opens the Payouts page's embedded components in an Account Session of the host's account", async () => {
+    const stripe = fakeStripe({
+      'POST /v1/account_sessions': {
+        client_secret: 'accs_secret_1',
+        expires_at: 1765500000,
+        components: { account_onboarding: { enabled: true }, payouts: { enabled: true }, payments: { enabled: false } },
+      },
+    });
+    const provider = new StripePaymentProvider(new StripeApi('sk_test_unit', stripe.fetcher), {
+      ...options,
+      publishableKey: 'pk_test_1',
+    });
+
+    const session = await provider.payoutSession({ account: 'acct_1' });
+
+    expect(session.data).toEqual({
+      kind: 'embedded',
+      publishableKey: 'pk_test_1',
+      clientSecret: 'accs_secret_1',
+      expiresAt: new Date(1765500000 * 1000).toISOString(),
+      components: ['account_onboarding', 'payouts'],
+    });
+    expect(stripe.sent[0].params.get('account')).toBe('acct_1');
+    expect(stripe.sent[0].params.get('components[account_onboarding][enabled]')).toBe('true');
+    expect(stripe.sent[0].params.get('components[account_management][features][external_account_collection]')).toBe(
+      'true',
+    );
+    expect(stripe.sent[0].params.get('components[payouts][enabled]')).toBe('true');
+    expect(stripe.sent[0].params.get('components[notification_banner][enabled]')).toBe('true');
+  });
+
+  it('asks the onboarding alone when Stripe refuses the full set of components', async () => {
+    const stripe = fakeStripe({
+      'POST /v1/account_sessions': (request: SentRequest) =>
+        request.params.has('components[payouts][enabled]')
+          ? new StripeRefusal('payouts is not available for this account')
+          : {
+              client_secret: 'accs_secret_2',
+              expires_at: 1765500000,
+              components: { account_onboarding: { enabled: true } },
+            },
+    });
+    const provider = new StripePaymentProvider(new StripeApi('sk_test_unit', stripe.fetcher), {
+      ...options,
+      publishableKey: 'pk_test_1',
+    });
+
+    const session = await provider.payoutSession({ account: 'acct_1' });
+
+    expect(session.data).toMatchObject({ kind: 'embedded', components: ['account_onboarding'] });
+    expect(stripe.sent).toHaveLength(2);
+  });
+
+  it('gives the onboarding link when no publishable key lets the page load the components', async () => {
+    const { provider, sent } = providerWith({
+      'POST /v1/account_links': { url: 'https://connect.stripe.com/setup/e/acct_1' },
+    });
+
+    const session = await provider.payoutSession({ account: 'acct_1' });
+
+    expect(session.data).toEqual({ kind: 'link', url: 'https://connect.stripe.com/setup/e/acct_1' });
+    expect(sent.map(request => request.path)).toEqual(['/v1/account_links']);
   });
 
   it('asks a payment as a Checkout Session for the booking, which waits for the traveller on its page', async () => {
@@ -316,9 +394,15 @@ describe('movementsOf', () => {
 });
 
 describe('accountStatus', () => {
-  it('is enabled once charges and payouts are, disabled when Stripe rejected it, pending otherwise', () => {
-    expect(accountStatus({ charges_enabled: true, payouts_enabled: true })).toBe('enabled');
+  it('is enabled once its transfers capability is active and its payouts are, disabled when Stripe rejected it, pending otherwise', () => {
+    expect(accountStatus({ capabilities: { transfers: 'active' }, payouts_enabled: true })).toBe('enabled');
     expect(accountStatus({ requirements: { disabled_reason: 'rejected.fraud' } })).toBe('disabled');
-    expect(accountStatus({ charges_enabled: true, payouts_enabled: false })).toBe('pending');
+    expect(accountStatus({ capabilities: { transfers: 'active' }, payouts_enabled: false })).toBe('pending');
+    expect(accountStatus({ capabilities: { transfers: 'pending' }, payouts_enabled: true })).toBe('pending');
+  });
+
+  it('is enabled for an account that may receive transfers and never charges itself, as OpenStay opens them', () => {
+    const onboarded = { charges_enabled: false, payouts_enabled: true, capabilities: { transfers: 'active' } };
+    expect(accountStatus(onboarded)).toBe('enabled');
   });
 });

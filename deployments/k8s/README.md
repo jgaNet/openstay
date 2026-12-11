@@ -52,7 +52,8 @@ Then push to `main`, or run the `deploy` workflow by hand.
 Set `STRIPE_SECRET_KEY` in `openstay-secrets` and OpenStay pays through Stripe Connect instead of `PAYMENT_PROVIDER_URL`
 (`src/Contexts/Payments/Infrastructure/StripePaymentProvider.ts`). In the Stripe dashboard (test mode first):
 
-1. **Connect** → enable it, Express accounts: a host's payout account is one, onboarded on Stripe's pages.
+1. **Connect** → enable it, Express accounts: a host's payout account is one, onboarded in OpenStay's Payouts page with Connect's
+   embedded components (ADR 148), or on Stripe's pages from the assistant's link.
 2. **Developers → Webhooks**: two endpoints, both at `https://api.openstay.exostic.com/v1/payments/webhook` (every route is under `API_PREFIX`):
    - *Your account*: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
      `checkout.session.async_payment_failed`, `checkout.session.expired`, `refund.created`, `refund.updated`,
@@ -63,8 +64,8 @@ Set `STRIPE_SECRET_KEY` in `openstay-secrets` and OpenStay pays through Stripe C
    Create both at API version **`2024-06-20`**, the version OpenStay pins on every request (`STRIPE_API_VERSION`): an
    endpoint's version is fixed when it is made, and an account opened years ago defaults to an old one whose events have
    other shapes.
-3. A **restricted key** (`rk_live_…`) is enough, with: Checkout Sessions, Refunds, Transfers, Connect → Accounts and Account
-   Links in *Write*; Balance, Balance transactions, Charges, Disputes, PaymentIntents in *Read*.
+3. A **restricted key** (`rk_live_…`) is enough, with: Checkout Sessions, Refunds, Transfers, Connect → Accounts, Account
+   Links and Account Sessions in *Write*; Balance, Balance transactions, Charges, Disputes, PaymentIntents in *Read*.
 4. Into `openstay-secrets`:
 
    ```env
@@ -72,7 +73,9 @@ Set `STRIPE_SECRET_KEY` in `openstay-secrets` and OpenStay pays through Stripe C
    STRIPE_WEBHOOK_SECRET=whsec_platform...,whsec_connect...
    # optional
    STRIPE_CHECKOUT_RETURN_URL=https://openstay.exostic.com/bookings/{reference}
-   STRIPE_ONBOARDING_RETURN_URL=https://openstay.exostic.com/
+   STRIPE_ONBOARDING_RETURN_URL=https://openstay.exostic.com/host/payouts/
+   # the platform's publishable key: the Payouts page loads Stripe's embedded components with it, and gives the link without it
+   STRIPE_PUBLISHABLE_KEY=pk_test_...
    STRIPE_FEE_PERCENT=1.5
    STRIPE_FEE_FIXED=25
    ```

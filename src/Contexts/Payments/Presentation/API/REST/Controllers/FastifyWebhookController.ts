@@ -37,12 +37,19 @@ export class FastifyWebhookController {
       return reply.code(400).send({ message: 'The body is not an event of the provider' });
     }
     if (reading.outcome === 'unavailable') {
+      // The reason (Stripe's refusal, a fee not known yet) is the server's to log: the provider is answered without it.
+      req.executionContext.logger?.warn(`A provider webhook could not be read: ${reading.reason}`, {
+        traceId: req.executionContext.traceId,
+      });
       return reply.code(500).send({ message: 'The event could not be read; the provider will send it again' });
     }
 
     for (const event of reading.events) {
       const applied = await this.#apply(event, req);
       if (!applied) {
+        req.executionContext.logger?.warn(`A provider webhook could not be applied: ${event.type} ${event.id}`, {
+          traceId: req.executionContext.traceId,
+        });
         return reply.code(500).send({ message: 'The event could not be applied; the provider will send it again' });
       }
     }

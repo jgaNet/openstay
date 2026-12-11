@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My OpenStay payouts</title>
+    <meta name="description" content="Your payout account, its schedule and your payouts." />
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href="https://openstay.exostic.com/en/host/payouts/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/host/payouts/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/host/payouts/" />
+    <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/host/payouts/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../../../favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="../../../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../../../brand/openstay-icon-256.png" />
+    <meta name="apple-mobile-web-app-title" content="OpenStay" />
+    <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../../../home.css" />
+    <link rel="stylesheet" href="../../../account.css" />
+  </head>
+  <body data-page="payouts">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="../../">Home</a>
+          <a href="../../messages/" data-keep data-unread>Messages</a>
+          <a href="../../bookings/" data-keep>My bookings</a>
+          <a href="../../account/" data-keep>My account</a>
+          <a href="../../../host/payouts/" lang="fr" hreflang="fr">Français</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button">Sign out</button>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="account-col">
+        <h1>My payouts</h1>
+        <p class="lede">Your payout account, when you are paid, and what OpenStay paid you.</p>
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <section class="auth-card" id="account"></section>
+        <div id="provider"></div>
+        <section class="auth-card" id="schedule" hidden></section>
+        <section class="auth-card" id="payouts" hidden></section>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "en-GB", "stripeLocale": "en-GB", "loginHref": "../../login/", "homeHref": "../../", "signupHref": "../../signup/?role=host", "bookingsHref": "../../bookings/", "prelaunch": "OpenStay is in pre-launch: payouts will open with the first hosts.", "loading": "Loading…", "working": "One moment…", "network": "OpenStay cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; reload in a moment.", "notAHost": "Your account does not have the host role.", "becomeHost": "Become a host", "why": "To receive the money of your stays paid by card, open your payout account. You complete it right here: your identity and bank account, checked by Stripe, our payment provider. OpenStay neither sees nor keeps them.", "open": "Receive my payouts", "status": {"pending": "to complete", "enabled": "enabled", "disabled": "disabled"}, "statusNote": {"pending": "Complete your onboarding below: your payouts start as soon as Stripe has approved it.", "enabled": "Your payouts are paid to your bank account.", "disabled": "Stripe disabled this account; your payouts are waiting. The notices below say what to do."}, "linkNote": "Your onboarding is done on our payment provider's page.", "complete": "Complete my onboarding", "providerUnreachable": "Stripe's form could not be loaded. Reload the page in a moment.", "parts": {"account_onboarding": "Your onboarding", "account_management": "Your account", "payouts": "Transfers to your bank", "notification_banner": ""}, "scheduleTitle": "When are you paid?", "scheduleNote": "A stay's money is released once the traveller's arrival is confirmed, or 24 hours after the arrival time; it is then paid to you on this schedule.", "daily": "Every day", "weekly": "Once a week", "weekday": "On", "save": "Save", "saved": "Payout schedule saved.", "weekdays": {"monday": "Monday", "tuesday": "Tuesday", "wednesday": "Wednesday", "thursday": "Thursday", "friday": "Friday", "saturday": "Saturday", "sunday": "Sunday"}, "payoutsTitle": "Your payouts", "payoutsNote": "What OpenStay paid you, stay by stay, the provider's fee taken off; OpenStay takes no commission.", "noPayouts": "No payout yet.", "columns": {"at": "Date", "amount": "Amount", "status": "Status", "bookings": "Bookings"}, "payoutStatus": {"pending": "in progress", "paid": "paid", "failed": "failed, will be retried"}, "errors": {"PaymentProviderNotConfigured": "Payouts are not configured on this server yet.", "PaymentProviderUnavailable": "Our payment provider is not answering; try again in a moment.", "NotAHost": "Your account does not have the host role.", "NotFound": "You have no payout account yet.", "InvalidPayoutSchedule": "Choose every day or once a week.", "InvalidWeekday": "Choose a day of the week.", "unknown": "Refused: {name}."}};
+    </script>
+    <script src="../../../api.js"></script>
+    <script src="../../../payouts.js"></script>
+  </body>
+</html>

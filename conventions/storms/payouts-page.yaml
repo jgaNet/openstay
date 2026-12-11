@@ -1,0 +1,41 @@
+# The host's payouts on the site, with Stripe's onboarding in OpenStay's own page, as the session of 11 December 2026 decided it.
+schemaVersion: 1
+feature: payouts-page
+intent: A host sets up, follows and manages how they are paid from a Payouts page on the site, without leaving it.
+done: true
+hotSpots:
+- question: Where does the host complete Stripe's onboarding (identity, bank account)?
+  decision: In OpenStay's Payouts page, with Stripe Connect's embedded components; the host never leaves the site. The
+    assistant, which cannot show a form, keeps the provider's onboarding link (ADR 147), whose expired link brings the host
+    back to the Payouts page instead of the home page.
+- question: When is the payout account opened?
+  decision: When the host asks for it, on a button of the Payouts page (OpenPayoutAccount, as today); a host who only looks
+    opens nothing at the provider.
+- question: What does the Payouts page show besides the onboarding?
+  decision: The account's state and the payout schedule (daily, or weekly on a day); the payouts OpenStay made to the host,
+    by booking (GetMyPayouts); and the management of the provider's account (bank account, details, the provider's own
+    payouts to the bank and its notices), with the provider's embedded components.
+- question: Who manages the payouts of a listing an organisation manages?
+  decision: The host alone, for themselves, as today; a manager of the organisation does not (a new rule of access on bank
+    details would be a decision of its own).
+- question: Is opening the provider's form in the page a fact OpenStay keeps?
+  decision: No. The page reads a short-lived session of the provider for the host's account (GetPayoutSession), asked of the
+    provider at each read and recorded nowhere; what the host changes in the form, the provider says by its webhook, as
+    today.
+- question: What does the page show without Stripe?
+  decision: With the provider over HTTP, the provider's onboarding link, as today; with no provider, that payouts are not
+    configured, a refusal by name (PaymentProviderNotConfigured), never a server error.
+- question: Can an Express account be onboarded and managed with the embedded components?
+  decision: Decided so that it does not matter (the owner, 11 December 2026, ADR 148) — the session asks every component and,
+    should Stripe refuse them, the onboarding alone, which every connected account takes; the page shows only the components
+    the session gives. Trying it in Stripe's test mode is still owed, and blocks nothing.
+contexts:
+- id: Payments
+  commands: []
+  queries:
+  - name: GetPayoutSession
+    actor: a signed-in account
+    route: GET /hosts/me/payout-account/session
+  events: []
+  policies: []
+links: []

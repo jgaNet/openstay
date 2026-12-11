@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mes reversements OpenStay</title>
+    <meta name="description" content="Votre compte de reversement, son rythme et vos reversements." />
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href="https://openstay.exostic.com/host/payouts/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/host/payouts/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/host/payouts/" />
+    <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/host/payouts/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="../../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../../brand/openstay-icon-256.png" />
+    <meta name="apple-mobile-web-app-title" content="OpenStay" />
+    <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../../home.css" />
+    <link rel="stylesheet" href="../../account.css" />
+  </head>
+  <body data-page="payouts">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Principal">
+          <a href="../../">Accueil</a>
+          <a href="../../messages/" data-keep data-unread>Messages</a>
+          <a href="../../bookings/" data-keep>Mes réservations</a>
+          <a href="../../account/" data-keep>Mon compte</a>
+          <a href="../../en/host/payouts/" lang="en" hreflang="en">English</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button">Se déconnecter</button>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="account-col">
+        <h1>Mes reversements</h1>
+        <p class="lede">Votre compte de reversement, quand vous êtes payé, et ce qu'OpenStay vous a versé.</p>
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <section class="auth-card" id="account"></section>
+        <div id="provider"></div>
+        <section class="auth-card" id="schedule" hidden></section>
+        <section class="auth-card" id="payouts" hidden></section>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "fr-FR", "stripeLocale": "fr-FR", "loginHref": "../../login/", "homeHref": "../../", "signupHref": "../../signup/?role=host", "bookingsHref": "../../bookings/", "prelaunch": "OpenStay est en pré-lancement : les reversements ouvriront avec les premiers hôtes.", "loading": "Chargement…", "working": "Un instant…", "network": "Impossible de joindre OpenStay. Vérifiez votre connexion et réessayez.", "badShape": "La demande est mal formée.", "stillPending": "Toujours en cours ; rechargez dans un instant.", "notAHost": "Votre compte n'a pas le rôle hôte.", "becomeHost": "Devenir hôte", "why": "Pour recevoir l'argent de vos séjours payés par carte, ouvrez votre compte de reversement. Vous le complétez ici même : identité et compte bancaire, vérifiés par Stripe, notre prestataire de paiement. OpenStay ne voit ni ne garde ces informations.", "open": "Recevoir mes reversements", "status": {"pending": "à compléter", "enabled": "activé", "disabled": "désactivé"}, "statusNote": {"pending": "Complétez votre inscription ci-dessous : vos reversements commencent dès que Stripe l'a validée.", "enabled": "Vos reversements sont versés sur votre compte bancaire.", "disabled": "Stripe a désactivé ce compte ; vos reversements attendent. Les alertes ci-dessous disent quoi faire."}, "linkNote": "Votre inscription se fait sur la page de notre prestataire de paiement.", "complete": "Compléter mon inscription", "providerUnreachable": "Le formulaire de Stripe n'a pas pu être chargé. Rechargez la page dans un instant.", "parts": {"account_onboarding": "Votre inscription", "account_management": "Votre compte", "payouts": "Virements vers votre banque", "notification_banner": ""}, "scheduleTitle": "Quand êtes-vous payé ?", "scheduleNote": "L'argent d'un séjour est libéré une fois l'arrivée du voyageur confirmée, ou 24 h après l'heure d'arrivée ; il vous est ensuite versé à ce rythme.", "daily": "Chaque jour", "weekly": "Une fois par semaine", "weekday": "Le", "save": "Enregistrer", "saved": "Rythme de reversement enregistré.", "weekdays": {"monday": "lundi", "tuesday": "mardi", "wednesday": "mercredi", "thursday": "jeudi", "friday": "vendredi", "saturday": "samedi", "sunday": "dimanche"}, "payoutsTitle": "Vos reversements", "payoutsNote": "Ce qu'OpenStay vous a versé, séjour par séjour, frais du prestataire déduits ; OpenStay ne prend pas de commission.", "noPayouts": "Pas encore de reversement.", "columns": {"at": "Date", "amount": "Montant", "status": "État", "bookings": "Réservations"}, "payoutStatus": {"pending": "en cours", "paid": "versé", "failed": "échoué, sera retenté"}, "errors": {"PaymentProviderNotConfigured": "Les reversements ne sont pas encore configurés sur ce serveur.", "PaymentProviderUnavailable": "Notre prestataire de paiement ne répond pas ; réessayez dans un instant.", "NotAHost": "Votre compte n'a pas le rôle hôte.", "NotFound": "Vous n'avez pas encore de compte de reversement.", "InvalidPayoutSchedule": "Choisissez chaque jour ou une fois par semaine.", "InvalidWeekday": "Choisissez un jour de la semaine.", "unknown": "Refusé : {name}."}};
+    </script>
+    <script src="../../api.js"></script>
+    <script src="../../payouts.js"></script>
+  </body>
+</html>

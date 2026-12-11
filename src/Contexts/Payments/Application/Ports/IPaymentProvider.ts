@@ -7,6 +7,15 @@ export interface ProviderAccount {
   onboardingUrl: string;
 }
 
+/**
+ * How a host completes and manages their account in OpenStay's own page: a short-lived session of the provider's embedded
+ * components (Stripe Connect's Account Session, its client secret single-use and soon expired), or, from a provider that has none,
+ * the link to its onboarding page (the payouts-page storm).
+ */
+export type ProviderPayoutSession =
+  | { kind: 'embedded'; publishableKey: string; clientSecret: string; expiresAt: string; components: string[] }
+  | { kind: 'link'; url: string };
+
 /** The payment as the provider answers it, as it is: the payment aggregate checks it, and nothing here decides a rule. */
 export interface ProviderPayment {
   id: string;
@@ -81,6 +90,23 @@ export interface IPaymentProvider {
    * Opens an account for `reference`. The same `idempotencyKey` sent again gives the first account again, never a second one.
    */
   openAccount(request: { reference: string; idempotencyKey: string }): Promise<IResult<ProviderAccount>>;
+
+  /**
+   * A new link to the page where the host completes the onboarding of the account `account`, opened under `reference` and
+   * `idempotencyKey`. The provider's link is short-lived and serves once (Stripe's lives minutes), so a host who comes back is
+   * given a new one each time, never the one the account was opened with.
+   */
+  onboardingLink(request: { account: string; reference: string; idempotencyKey: string }): Promise<IResult<string>>;
+
+  /**
+   * A session in which the host completes and manages the account `account` in OpenStay's page, asked each time the page is
+   * opened and kept nowhere: the provider's embedded components where it has them, its onboarding link otherwise.
+   */
+  payoutSession(request: {
+    account: string;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<ProviderPayoutSession>>;
 
   /**
    * Asks for a payment of `amount` (cents) under `reference`, which is the booking's id. The same `idempotencyKey` sent again gives
