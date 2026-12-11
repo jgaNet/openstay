@@ -32,6 +32,17 @@ import { accountStatus } from '@Contexts/Payments/Infrastructure/StripePaymentPr
  * The provider's payment is the Checkout Session: an event about its PaymentIntent is brought back to it, asking Stripe when the
  * event does not say. Every other event is read as nothing to apply.
  */
+/** Why an event could not be read from Stripe yet: said in the reading, so that the server's log tells it, and Stripe sends it again. */
+class Unavailable {
+  constructor(readonly reason: string) {}
+}
+
+/** What Stripe said when it refused, as the client keeps it in the exception's context, or the exception's own message. */
+function whyRefused(error: { message: string; context?: unknown }): string {
+  const reason = (error.context as { reason?: unknown } | undefined)?.reason;
+  return typeof reason === 'string' ? reason : error.message;
+}
+
 export class StripeWebhooks implements IProviderWebhooks {
   constructor(
     private readonly secrets: string[],
@@ -59,8 +70,7 @@ export class StripeWebhooks implements IProviderWebhooks {
 
     try {
       const data = await this.#translate(type, object);
-      if (data === 'unavailable')
-        return { outcome: 'unavailable', reason: `${type} could not be completed from Stripe` };
+      if (data instanceof Unavailable) return { outcome: 'unavailable', reason: `${type} ${id}: ${data.reason}` };
       if (!data) return { outcome: 'events', events: [] };
       const event: ProviderEvent = { id, type: data.type, created: amount(body, 'created') ?? 0, data: data.data };
       return { outcome: 'events', events: [event] };
@@ -96,7 +106,7 @@ export class StripeWebhooks implements IProviderWebhooks {
   async #translate(
     type: string,
     object: StripeObject,
-  ): Promise<{ type: string; data: Record<string, unknown> } | null | 'unavailable'> {
+  ): Promise<{ type: string; data: Record<string, unknown> } | null | Unavailable> {
     switch (type) {
       case 'checkout.session.completed':
         // A monthly donation's first month is said by its first invoice paid, not by its page (ADR 139).
@@ -166,7 +176,7 @@ export class StripeWebhooks implements IProviderWebhooks {
       case 'charge.dispute.created':
       case 'charge.dispute.closed': {
         const session = await this.#sessionOf(text(object, 'payment_intent'));
-        if (session === 'unavailable') return 'unavailable';
+        if (session instanceof Unavailable) return session;
         const status = text(object, 'status');
         return {
           type: type === 'charge.dispute.created' ? 'dispute.created' : 'dispute.closed',
@@ -211,16 +221,17 @@ export class StripeWebhooks implements IProviderWebhooks {
   }
 
   /** A paid session as OpenStay's `payment.succeeded`: its amount, and Stripe's fee, read from the charge's balance transaction. */
-  async #succeeded(session: StripeObject): Promise<{ type: string; data: Record<string, unknown> } | 'unavailable'> {
+  async #succeeded(session: StripeObject): Promise<{ type: string; data: Record<string, unknown> } | Unavailable> {
     const paymentIntent = text(session, 'payment_intent');
-    if (!paymentIntent) return 'unavailable';
+    if (!paymentIntent) return new Unavailable(`the session ${text(session, 'id')} has no PaymentIntent`);
     const intent = await this.stripe.get(`/v1/payment_intents/${encodeURIComponent(paymentIntent)}`, {
       expand: ['latest_charge.balance_transaction'],
     });
-    if (intent.isFailure()) return 'unavailable';
+    if (intent.isFailure())
+      return new Unavailable(`reading the PaymentIntent ${paymentIntent}: ${whyRefused(intent.error)}`);
     // The fee is known once the charge's balance transaction exists; until then the event is sent again.
     const fee = amount(child(child(intent.data, 'latest_charge'), 'balance_transaction'), 'fee');
-    if (fee === undefined) return 'unavailable';
+    if (fee === undefined) return new Unavailable(`the fee of the PaymentIntent ${paymentIntent} is not known yet`);
     return {
       type: 'payment.succeeded',
       data: { id: text(session, 'id'), amount: amount(session, 'amount_total'), fee },
@@ -232,9 +243,7 @@ export class StripeWebhooks implements IProviderWebhooks {
    * the Subscription's, and Stripe's fee is read from its charge's balance transaction. An invoice of nothing, or of no subscription, is
    * nothing to apply.
    */
-  async #charged(
-    invoice: StripeObject,
-  ): Promise<{ type: string; data: Record<string, unknown> } | null | 'unavailable'> {
+  async #charged(invoice: StripeObject): Promise<{ type: string; data: Record<string, unknown> } | null | Unavailable> {
     const subscription = text(invoice, 'subscription');
     const paid = amount(invoice, 'amount_paid') ?? 0;
     if (!subscription || paid <= 0) return null;
@@ -242,18 +251,19 @@ export class StripeWebhooks implements IProviderWebhooks {
     let reference = text(child(child(invoice, 'subscription_details'), 'metadata'), 'reference');
     if (!reference) {
       const found = await this.stripe.get(`/v1/subscriptions/${encodeURIComponent(subscription)}`);
-      if (found.isFailure()) return 'unavailable';
+      if (found.isFailure())
+        return new Unavailable(`reading the subscription ${subscription}: ${whyRefused(found.error)}`);
       reference = text(child(found.data, 'metadata'), 'reference');
     }
     const charge = text(invoice, 'charge');
-    if (!charge) return 'unavailable';
+    if (!charge) return new Unavailable(`the invoice ${text(invoice, 'id')} has no charge`);
     const charged = await this.stripe.get(`/v1/charges/${encodeURIComponent(charge)}`, {
       expand: ['balance_transaction'],
     });
-    if (charged.isFailure()) return 'unavailable';
+    if (charged.isFailure()) return new Unavailable(`reading the charge ${charge}: ${whyRefused(charged.error)}`);
     // The fee is known once the charge's balance transaction exists; until then the event is sent again.
     const fee = amount(child(charged.data, 'balance_transaction'), 'fee');
-    if (fee === undefined) return 'unavailable';
+    if (fee === undefined) return new Unavailable(`the fee of the charge ${charge} is not known yet`);
     return {
       type: 'subscription.charged',
       data: { id: text(invoice, 'id'), subscription, reference, amount: paid, fee },
@@ -261,10 +271,14 @@ export class StripeWebhooks implements IProviderWebhooks {
   }
 
   /** The Checkout Session a PaymentIntent was paid in: the provider's payment as OpenStay knows it. */
-  async #sessionOf(paymentIntent: string | undefined): Promise<string | undefined | 'unavailable'> {
+  async #sessionOf(paymentIntent: string | undefined): Promise<string | undefined | Unavailable> {
     if (!paymentIntent) return undefined;
     const sessions = await this.stripe.get('/v1/checkout/sessions', { payment_intent: paymentIntent, limit: 1 });
-    if (sessions.isFailure()) return 'unavailable';
+    if (sessions.isFailure()) {
+      return new Unavailable(
+        `finding the session of the PaymentIntent ${paymentIntent}: ${whyRefused(sessions.error)}`,
+      );
+    }
     const data = sessions.data.data;
     return Array.isArray(data) && data.length > 0 ? text(data[0], 'id') : undefined;
   }
