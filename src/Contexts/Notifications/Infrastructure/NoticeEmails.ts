@@ -16,13 +16,15 @@ const languageOf = (lang: string): Lang => (lang.toLowerCase().startsWith('fr') 
  * What an email says, once, as blocks both of its forms are rendered from, so that the text and the HTML never say two
  * things: a paragraph; a code to type, set apart; a quote of what someone wrote (a host's instructions, an administrator's
  * reason), set apart and never read as markup; the page where the person acts, as a link in the text and a button in the
- * HTML, with the sentence that leads to it and a reference line beside it when there is one.
+ * HTML, with the sentence that leads to it and a reference line beside it when there is one; a stamp (the passport's welcome
+ * stamp, ADR 145), drawn in the HTML with borders and text alone — no image a mailbox would block — and a line in the text.
  */
 type Block =
   | { kind: 'paragraph'; text: string }
   | { kind: 'code'; code: string }
   | { kind: 'quote'; text: string; indented?: boolean }
-  | { kind: 'action'; label: string; url: string; sentence?: string; reference?: { label: string; url: string } };
+  | { kind: 'action'; label: string; url: string; sentence?: string; reference?: { label: string; url: string } }
+  | { kind: 'stamp'; words: string; day: string };
 
 interface NoticeContent {
   subject: string;
@@ -30,6 +32,7 @@ interface NoticeContent {
 }
 
 const paragraph = (text: string): Block => ({ kind: 'paragraph', text });
+const stamp = (words: string, day: string): Block => ({ kind: 'stamp', words, day });
 const action = (label: string, url: string, sentence?: string): Block => ({ kind: 'action', label, url, sentence });
 
 /**
@@ -434,6 +437,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 `Votre adresse e-mail est vérifiée : votre passeport OpenStay a reçu son tampon de bienvenue, daté du ${on}. ` +
                   `Les hôtes à qui vous demanderez un séjour le verront.`,
               ),
+              stamp('Bienvenue', on),
               paragraph(
                 'OpenStay, ce sont des séjours chez l’habitant sans commission : ni pour vous, ni pour l’hôte. ' +
                   'Le prix affiché est le prix payé, et la part de la plateforme est écrite. Elle vaut zéro.',
@@ -469,6 +473,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 `Your email address is verified: your OpenStay passport has its welcome stamp, dated ${on}. ` +
                   `The hosts you ask to stay with will see it.`,
               ),
+              stamp('Welcome', on),
               paragraph(
                 'OpenStay is stays in people’s homes with no commission, neither for you nor for the host. ' +
                   'The price you see is the price you pay, and the platform’s share is written down. It is zero.',
@@ -570,6 +575,8 @@ function textOf({ blocks }: NoticeContent, lang: Lang): string {
         return `    ${block.code}`;
       case 'quote':
         return block.indented ? `    ${block.text}` : block.text;
+      case 'stamp':
+        return `    ✦ ${[block.words, 'OpenStay', block.day].map(part => part.toLocaleUpperCase(lang)).join(' · ')} ✦`;
       case 'action':
         return (
           (block.reference ? `${block.reference.label}${colon}${block.reference.url}\n` : '') +
@@ -603,6 +610,7 @@ const COLOURS = {
   teal: '#0f766e',
   tealInk: '#0a4f4a',
   tealSoft: '#dcf1ed',
+  stampInk: '#0b6b5f',
 } as const;
 const BODY_FONT = "Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const DISPLAY_FONT = "'Plus Jakarta Sans', Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
@@ -632,6 +640,25 @@ function htmlOf({ subject, blocks }: NoticeContent, lang: Lang, root: string, ho
             `border-radius:4px 12px 12px 4px;font-family:${BODY_FONT};font-size:15px;line-height:1.6;color:${c.ink};` +
             `white-space:pre-wrap;">${escape(block.text)}</p>`
           );
+        case 'stamp': {
+          const ink = c.stampInk;
+          const up = (part: string) => escape(part.toLocaleUpperCase(lang));
+          const line = (size: number, spacing: number, weight: number, content: string, extra = '') =>
+            `<div style="font-family:${DISPLAY_FONT};font-size:${size}px;line-height:1.2;font-weight:${weight};` +
+            `letter-spacing:${spacing}px;color:${ink};${extra}">${content}</div>`;
+          return (
+            `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px auto 24px;">` +
+            `<tr><td role="img" aria-label="${escape([block.words, 'OpenStay', block.day].join(', '))}" align="center" ` +
+            `style="width:150px;height:150px;border:4px double ${ink};border-radius:50%;text-align:center;vertical-align:middle;">` +
+            line(15, 3, 800, up(block.words)) +
+            line(16, 0, 400, '✈', 'margin:4px 0;') +
+            `<div style="display:inline-block;margin:2px 0 6px;padding:3px 8px;background:${ink};border-radius:2px;` +
+            `font-family:${DISPLAY_FONT};font-size:11px;line-height:1.3;font-weight:800;letter-spacing:1px;color:#ffffff;">` +
+            `${up(block.day)}</div>` +
+            line(9, 3, 700, '✦ OPENSTAY ✦') +
+            `</td></tr></table>`
+          );
+        }
         case 'action':
           return (
             (block.sentence ? `<p style="${text}">${escape(block.sentence)}.</p>` : '') +
