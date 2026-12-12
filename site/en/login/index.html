@@ -37,7 +37,7 @@
     <main class="wrap auth">
       <section class="auth-card" aria-labelledby="title">
         <h1 id="title">Sign in</h1>
-        <p class="lede">With the email and password of your account.</p>
+        <p class="lede" id="lede">With the email and password of your account.</p>
         <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
         <div id="signed" class="signed" hidden>
           <p><b>You are signed in</b></p>
@@ -46,13 +46,15 @@
           <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="pill-btn primary" href="../account/">My account</a><button class="linkbtn" id="signout" type="button">Sign out</button></div>
         </div>
         <form id="form" novalidate="">
-            <div class="field">
-              <label for="email">Email</label>
-              <input id="email" name="email" type="email" autocomplete="username" required inputmode="email" />
-            </div>
-            <div class="field">
-              <label for="password">Password</label>
-              <div class="pw"><input id="password" name="password" type="password" autocomplete="current-password" required /><button type="button">Show</button></div>
+            <div id="credentials">
+              <div class="field">
+                <label for="email">Email</label>
+                <input id="email" name="email" type="email" autocomplete="username" required inputmode="email" />
+              </div>
+              <div class="field">
+                <label for="password">Password</label>
+                <div class="pw"><input id="password" name="password" type="password" autocomplete="current-password" required /><button type="button">Show</button></div>
+              </div>
             </div>
             <div class="field" id="twofactor" hidden>
               <label for="code">Verification code</label>
@@ -60,13 +62,14 @@
               <span class="hint">The six-digit code from your app, or a recovery code.</span>
             </div>
             <button class="submit" id="submit" type="submit">Sign in</button>
+            <p class="switch" id="back-line" hidden><button class="linkbtn" id="back" type="button">Use another account</button></p>
           </form>
           <p class="switch"><a href="../reset/">Forgot your password?</a></p>
           <p class="switch">No account yet? <a href="../signup/">Create one</a></p>
       </section>
     </main>
     <script>
-      window.OPENSTAY_UI = {"prelaunch": "OpenStay is in pre-launch: sign-up and sign-in open with the first listings. This page's code is ready; it lacks the API address.", "working": "One moment…", "show": "Show", "hide": "Hide", "mismatch": "The two passwords are not the same.", "badShape": "The form is incomplete or malformed.", "stillPending": "Your sign-up is still being processed; try signing in in a moment.", "created": "Account created. You are signed in.", "createdSignIn": "Account created. Sign in with your email and password.", "welcome": "Welcome.", "needCode": "Enter the code from your authenticator app, or a recovery code.", "badCredentials": "Wrong email or password.", "network": "OpenStay cannot be reached. Check your connection and try again.", "errors": {"EmailAlreadyUsed": "An account already uses this email. <a href=\"../login/\">Sign in?</a>", "PasswordTooShort": "The password has at least 8 characters.", "InvalidRoles": "Choose at least one role: traveller, host, or both.", "InvalidEmailFormat": "This email is not well formed.", "unknown": "Refused: {name}."}, "rolesLine": roles => roles.length ? 'Roles: ' + roles.join(', ') : ''};
+      window.OPENSTAY_UI = {"prelaunch": "OpenStay is in pre-launch: sign-up and sign-in open with the first listings. This page's code is ready; it lacks the API address.", "working": "One moment…", "show": "Show", "hide": "Hide", "mismatch": "The two passwords are not the same.", "badShape": "The form is incomplete or malformed.", "stillPending": "Your sign-up is still being processed; try signing in in a moment.", "created": "Account created. You are signed in.", "createdSignIn": "Account created. Sign in with your email and password.", "welcome": "Welcome.", "needCode": "Enter the code from your authenticator app, or a recovery code.", "codeTitle": "Two-step verification", "codeLede": "Your account is protected by two-factor authentication. Enter the code from your app for {email}.", "verify": "Verify", "back": "Use another account", "wrongCode": "This code is not the right one. Enter the one your app shows now, or a recovery code.", "badCredentials": "Wrong email or password.", "network": "OpenStay cannot be reached. Check your connection and try again.", "errors": {"EmailAlreadyUsed": "An account already uses this email. <a href=\"../login/\">Sign in?</a>", "PasswordTooShort": "The password has at least 8 characters.", "InvalidRoles": "Choose at least one role: traveller, host, or both.", "InvalidEmailFormat": "This email is not well formed.", "unknown": "Refused: {name}."}, "rolesLine": roles => roles.length ? 'Roles: ' + roles.join(', ') : ''};
     </script>
     <script src="../../api.js"></script>
     <script src="../../account.js"></script>
