@@ -37,9 +37,9 @@ const listings = {
 } as never;
 
 async function withPage(pages: InMemoryHostPages, owner: HostPageOwner, by: string) {
-  const page = HostPage.open({
+  const page = HostPage.openFor({
     owner,
-    name: HostPageName.create(`page-${owner.id}`).data as HostPageName,
+    name: HostPageName.from(`page-${owner.id}`).data as HostPageName,
     by: { id: new Id(by), managesOrganisation: owner.kind === 'organisation' },
     nameTaken: false,
     ownerHasPage: false,

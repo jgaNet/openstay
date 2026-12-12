@@ -26,31 +26,31 @@ export const hostPageRoutes = function (
   fastify.post(
     '/host-pages',
     { schema: { tags: ['host-pages'], body: OpenHostPageBodySchema, response: ActionResSchema } },
-    controller.open.bind(controller),
+    controller.openPage.bind(controller),
   );
 
   fastify.put(
     '/host-pages/:id/name',
     { schema: { tags: ['host-pages'], body: RenameHostPageBodySchema, response: ActionResSchema } },
-    controller.rename.bind(controller),
+    controller.renamePage.bind(controller),
   );
 
   fastify.put(
     '/host-pages/:id/listings',
     { schema: { tags: ['host-pages'], body: PickHostPageListingsBodySchema, response: ActionResSchema } },
-    controller.pick.bind(controller),
+    controller.pickPageListings.bind(controller),
   );
 
   fastify.get(
     '/host-pages/mine',
     { schema: { tags: ['host-pages'], response: GetMyHostPagesResSchema } },
-    controller.getMine.bind(controller),
+    controller.readMyPages.bind(controller),
   );
 
   fastify.get(
     '/host-pages/:name',
     { schema: { tags: ['host-pages'], response: GetHostPageResSchema } },
-    controller.get.bind(controller),
+    controller.readPage.bind(controller),
   );
 
   done();

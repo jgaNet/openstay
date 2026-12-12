@@ -28,7 +28,7 @@ export class OpenHostPageCommandHandler extends CommandHandler<OpenHostPageComma
     const by = requireSignedIn(context, 'Listings');
     if (by.isFailure()) return by;
 
-    const name = HostPageName.create(payload.name);
+    const name = HostPageName.from(payload.name);
     if (name.isFailure()) return name;
 
     const organisationId = payload.organisationId === undefined ? null : new Id(payload.organisationId);
@@ -36,7 +36,7 @@ export class OpenHostPageCommandHandler extends CommandHandler<OpenHostPageComma
       ? { kind: 'organisation', id: organisationId.value }
       : { kind: 'account', id: by.data.value };
 
-    const page = HostPage.open({
+    const page = HostPage.openFor({
       owner,
       name: name.data,
       by: await callerOf(organisationId, by.data, this.collaborators),

@@ -15,7 +15,7 @@ export class HostPageName extends ValueObject<string> {
   static readonly MIN_LENGTH = 3;
   static readonly MAX_LENGTH = 40;
 
-  static create(raw: unknown): IResult<HostPageName> {
+  static from(raw: unknown): IResult<HostPageName> {
     if (
       typeof raw !== 'string' ||
       raw.length < HostPageName.MIN_LENGTH ||

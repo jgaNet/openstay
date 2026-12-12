@@ -21,9 +21,9 @@ const collaborators = {
 } as never;
 
 async function withPage(pages: InMemoryHostPages, owner: HostPageOwner, name: string, by: string) {
-  const page = HostPage.open({
+  const page = HostPage.openFor({
     owner,
-    name: HostPageName.create(name).data as HostPageName,
+    name: HostPageName.from(name).data as HostPageName,
     by: { id: new Id(by), managesOrganisation: owner.kind === 'organisation' },
     nameTaken: false,
     ownerHasPage: false,

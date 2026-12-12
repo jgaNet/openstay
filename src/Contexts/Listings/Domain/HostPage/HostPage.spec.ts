@@ -9,13 +9,13 @@ const stranger = { id: new Id('someone-else'), managesOrganisation: false };
 const manager = { id: new Id('manager-1'), managesOrganisation: true };
 
 const name = (raw: string) => {
-  const made = HostPageName.create(raw);
+  const made = HostPageName.from(raw);
   if (made.isFailure()) throw new Error(`${raw} is not a name`);
   return made.data;
 };
 
 const opened = (owner: HostPageOwner = { kind: 'account', id: 'host-1' }, by = host) => {
-  const page = HostPage.open({ owner, name: name('casa-azul'), by, ...FREE });
+  const page = HostPage.openFor({ owner, name: name('casa-azul'), by, ...FREE });
   if (page.isFailure()) throw new Error('the page did not open');
   page.data.pullDomainEvents();
   return page.data;
@@ -35,13 +35,13 @@ const listing = (id: string, overrides: Partial<ShowableListing> = {}): Showable
 
 describe('HostPageName', () => {
   it.each(['abc', 'casa-azul', 'gite-2', '123', 'a'.repeat(40), 'a-b-c'])('takes %s', raw => {
-    expect(HostPageName.create(raw).isSuccess()).toBe(true);
+    expect(HostPageName.from(raw).isSuccess()).toBe(true);
   });
 
   it.each(['ab', 'a'.repeat(41), 'Casa', 'casa_azul', 'casa azul', '-casa', 'casa-', 'gîte', 'mine', '', 42, null])(
     'refuses %p as InvalidHostPageName',
     raw => {
-      const made = HostPageName.create(raw);
+      const made = HostPageName.from(raw);
       expect(made.isFailure() && made.error.type).toBe('InvalidHostPageName');
     },
   );
@@ -49,7 +49,7 @@ describe('HostPageName', () => {
 
 describe('HostPage', () => {
   it('opens an account’s own page, generates its id and records that it was opened, nothing picked yet', () => {
-    const page = HostPage.open({
+    const page = HostPage.openFor({
       owner: { kind: 'account', id: 'host-1' },
       name: name('casa-azul'),
       by: host,
@@ -70,14 +70,14 @@ describe('HostPage', () => {
 
   it('opens an organisation’s page for its owner or a manager, and refuses anyone else as NotAllowedForOrganisation', () => {
     const owner = { kind: 'organisation' as const, id: 'org-1' };
-    expect(HostPage.open({ owner, name: name('casa-azul'), by: manager, ...FREE }).isSuccess()).toBe(true);
+    expect(HostPage.openFor({ owner, name: name('casa-azul'), by: manager, ...FREE }).isSuccess()).toBe(true);
 
-    const refused = HostPage.open({ owner, name: name('casa-azul'), by: stranger, ...FREE });
+    const refused = HostPage.openFor({ owner, name: name('casa-azul'), by: stranger, ...FREE });
     expect(refused.isFailure() && refused.error.type).toBe('NotAllowedForOrganisation');
   });
 
   it('refuses to open another account’s page', () => {
-    const refused = HostPage.open({
+    const refused = HostPage.openFor({
       owner: { kind: 'account', id: 'host-1' },
       name: name('casa-azul'),
       by: stranger,
@@ -103,11 +103,11 @@ describe('HostPage', () => {
 
   it('refuses an owner who has a page already, then a name taken, and a taken name for a rename, never to a stranger', () => {
     const owner = { kind: 'account' as const, id: 'host-1' };
-    const twice = HostPage.open({ owner, name: name('casa-azul'), by: host, nameTaken: true, ownerHasPage: true });
+    const twice = HostPage.openFor({ owner, name: name('casa-azul'), by: host, nameTaken: true, ownerHasPage: true });
     expect(twice.isFailure() && twice.error.type).toBe('OwnerAlreadyHasHostPage');
-    const taken = HostPage.open({ owner, name: name('casa-azul'), by: host, nameTaken: true, ownerHasPage: false });
+    const taken = HostPage.openFor({ owner, name: name('casa-azul'), by: host, nameTaken: true, ownerHasPage: false });
     expect(taken.isFailure() && taken.error.type).toBe('HostPageNameTaken');
-    const notTheirs = HostPage.open({
+    const notTheirs = HostPage.openFor({
       owner,
       name: name('casa-azul'),
       by: stranger,

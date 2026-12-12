@@ -25,7 +25,7 @@ export class RenameHostPageCommandHandler extends CommandHandler<RenameHostPageC
     const by = requireSignedIn(context, 'Listings');
     if (by.isFailure()) return by;
 
-    const name = HostPageName.create(payload.name);
+    const name = HostPageName.from(payload.name);
     if (name.isFailure()) return name;
 
     const page = await this.pages.findById(payload.pageId);

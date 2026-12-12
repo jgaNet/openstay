@@ -26,9 +26,9 @@ beforeEach(async () => {
 afterEach(() => database.close());
 
 const opened = (owner: HostPageOwner, name: string) =>
-  HostPage.open({
+  HostPage.openFor({
     owner,
-    name: HostPageName.create(name).data as HostPageName,
+    name: HostPageName.from(name).data as HostPageName,
     by: { id: new Id(owner.id), managesOrganisation: true },
     nameTaken: false,
     ownerHasPage: false,
@@ -61,13 +61,13 @@ describe('PostgresHostPages', () => {
     const second = (await pages.findById(page._id.value))!;
     const by = { id: new Id('host-1'), managesOrganisation: false };
 
-    first.rename(by, HostPageName.create('autre').data as HostPageName, { nameTaken: false });
+    first.rename(by, HostPageName.from('autre').data as HostPageName, { nameTaken: false });
     expect((await pages.save(first)).isSuccess()).toBe(true);
-    second.rename(by, HostPageName.create('encore').data as HostPageName, { nameTaken: false });
+    second.rename(by, HostPageName.from('encore').data as HostPageName, { nameTaken: false });
     expect((await pages.save(second)).isFailure()).toBe(true);
 
     const third = (await pages.findById(page._id.value))!;
-    third.rename(by, HostPageName.create('maison').data as HostPageName, { nameTaken: false });
+    third.rename(by, HostPageName.from('maison').data as HostPageName, { nameTaken: false });
     expect((await pages.save(third)).isFailure()).toBe(true);
     expect(await pages.isNameTaken('casa-azul')).toBe(false);
   });

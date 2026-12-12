@@ -106,7 +106,7 @@ export class HostPage extends AggregateRoot {
    * owner or one of its managers. An owner with a page already, and a name another page has, are refused, in that order, and
    * only to a caller who may open it. Its identity is generated here, and its opening recorded.
    */
-  static open({
+  static openFor({
     owner,
     name,
     by,
@@ -132,7 +132,7 @@ export class HostPage extends AggregateRoot {
 
   /** Rebuilds a page from storage. It records nothing, and throws on corrupted data: that is a programming error, not a refusal. */
   static fromSnapshot(snapshot: HostPageSnapshot): HostPage {
-    const name = HostPageName.create(snapshot.name);
+    const name = HostPageName.from(snapshot.name);
     if (name.isFailure()) throw new Error(`HostPage ${snapshot.id} holds a name that is not one: ${snapshot.name}`);
     if (snapshot.ownerKind !== 'account' && snapshot.ownerKind !== 'organisation') {
       throw new Error(`HostPage ${snapshot.id} holds an owner of no kind: ${String(snapshot.ownerKind)}`);
