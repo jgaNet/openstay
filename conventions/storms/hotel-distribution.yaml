@@ -5,7 +5,7 @@ intent: >-
   (Channex first): its owners connect the establishment and map its room types and rate; what the channel manager sends for
   each type and night — the rooms free, the rate, the restrictions — closes or opens units, prices them and restricts them;
   and every booking made on OpenStay, its change of dates and its cancellation are told back, prepaid through OpenStay.
-done: false
+done: true
 hotSpots:
 - question: Where does the connection live?
   decision: >-
@@ -57,6 +57,13 @@ hotSpots:
 - question: >-
     How does a hotel allow OpenStay on Channex's side, and what does a reservation look like there? To be read in Channex's
     documentation and tried on a test property before the adapter is written; the domain does not depend on it.
+  decision: >-
+    As an Open Channel, read in Channex's documentation (decided on 12 December 2026, as the code was integrated): the hotel adds
+    OpenStay to its property in Channex, and both directions carry the configured api-key header (OpenStay's to Channex, and
+    Channex's to OpenStay's webhook). A reservation is sent with OpenStay's booking id as its reservation id, the payment collected
+    by OpenStay, one room per booking with its nightly prices. Not yet tried on a Channex test property: what the documentation
+    leaves open (whether a range's last day is included, where a change and a cancellation are sent) is to be checked there, in
+    the adapter only.
 contexts:
 - id: Distribution
   commands:
