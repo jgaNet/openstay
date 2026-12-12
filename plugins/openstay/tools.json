@@ -2389,6 +2389,59 @@
       }
     },
     {
+      "name": "cancel_outside_stay",
+      "title": "cancel outside stay",
+      "description": "Cancels a stay the host recorded by hand (stayId), which frees its nights in the listing's calendar. A stay imported from an outside calendar is refused by name (ImportedStayNotCancellable): it ends when its event leaves that calendar. Refused by name too for a caller who is not its host (NotTheStayHost) and a stay already cancelled (OutsideStayCancelled).",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "stayId"
+        ],
+        "properties": {
+          "stayId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "done",
+          "stayId"
+        ],
+        "properties": {
+          "done": {
+            "type": "boolean"
+          },
+          "stayId": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Cancel outside stay…",
+        "openai/toolInvocation/invoked": "Cancel outside stay: done",
+        "openstay/context": "Booking",
+        "openstay/operation": "CancelOutsideStay",
+        "openstay/risk": "L2",
+        "openstay/approval": "none"
+      }
+    },
+    {
       "name": "change_booking_dates",
       "title": "change booking dates",
       "description": "Moves a confirmed booking to other dates, for the traveller who made it, on the person's approval: bookingId, the checkIn and checkOut as previewed with preview_date_change, and the approvalId from request_approval once the person granted on OpenStay's page. The booking keeps its policy, house rules and guests, and owes the new total; a booking whose payment started keeps its dates. Answers the booking as the traveller reads it. Refused by name when the approval is not granted yet, spent, or bound to other dates, another price or a booking that changed in between (ApprovalMismatch: preview and ask again), and for everything a quote for those dates would refuse.",
@@ -3461,6 +3514,98 @@
         "openai/toolInvocation/invoked": "Clear seasonal prices: done",
         "openstay/context": "Pricing",
         "openstay/operation": "ClearSeasonalPrices",
+        "openstay/risk": "L2",
+        "openstay/approval": "none"
+      }
+    },
+    {
+      "name": "complete_outside_stay",
+      "title": "complete outside stay",
+      "description": "Completes a stay taken elsewhere (stayId), imported from an outside calendar or recorded by hand: its channel, the guest's name, the guests, the amount with its currency, the notes; a field left out keeps its value, null clears it. Its nights never change here. Refused by name for a value not allowed (InvalidOutsideChannel, InvalidOutsideGuestName, InvalidOutsideGuests, InvalidOutsideAmount, OutsideAmountWithoutCurrency, InvalidCurrency, InvalidOutsideNotes), a cancelled stay (OutsideStayCancelled), or a caller who is not its host (NotTheStayHost).",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "stayId"
+        ],
+        "properties": {
+          "stayId": {
+            "type": "string"
+          },
+          "channel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "One of airbnb, bookingCom, vrbo, phone, direct, other"
+          },
+          "guestName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "guests": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "In the currency's minor unit"
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 4217: CHF, EUR, GBP or JPY"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "done",
+          "stayId"
+        ],
+        "properties": {
+          "done": {
+            "type": "boolean"
+          },
+          "stayId": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Complete outside stay…",
+        "openai/toolInvocation/invoked": "Complete outside stay: done",
+        "openstay/context": "Booking",
+        "openstay/operation": "CompleteOutsideStay",
         "openstay/risk": "L2",
         "openstay/approval": "none"
       }
@@ -11827,6 +11972,72 @@
       }
     },
     {
+      "name": "get_channel_tourist_taxes",
+      "title": "get channel tourist taxes",
+      "description": "Every channel a stay is let through elsewhere, with whether it collects the tourist tax for the host.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Every channel, in the list order, with whether it collects the tourist tax for the host",
+            "items": {
+              "type": "object",
+              "required": [
+                "channel",
+                "collects"
+              ],
+              "properties": {
+                "channel": {
+                  "type": "string",
+                  "enum": [
+                    "airbnb",
+                    "bookingCom",
+                    "vrbo",
+                    "phone",
+                    "direct",
+                    "other"
+                  ]
+                },
+                "collects": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "payment:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Get channel tourist taxes…",
+        "openai/toolInvocation/invoked": "Get channel tourist taxes: done",
+        "openstay/context": "Booking",
+        "openstay/operation": "GetChannelTouristTaxes",
+        "openstay/risk": "L1",
+        "openstay/approval": "none"
+      }
+    },
+    {
       "name": "get_claim",
       "title": "get claim",
       "description": "One claim: what the traveller asks, the host side's answer, and the decision and refund once an administrator decided.",
@@ -12470,340 +12681,467 @@
         "properties": {
           "items": {
             "type": "array",
-            "description": "Requested and confirmed bookings, by check-in date, then listing id, then booking id",
+            "description": "Requested and confirmed bookings, and the stays taken elsewhere, each marked by `elsewhere`, by check-in date, then listing id, then id",
             "items": {
-              "type": "object",
-              "required": [
-                "id",
-                "listingId",
-                "travellerId",
-                "hostId",
-                "checkIn",
-                "checkOut",
-                "guests",
-                "lines",
-                "nightlyPrices",
-                "total",
-                "currency",
-                "cancellationPolicy",
-                "houseRules",
-                "status"
-              ],
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "listingId": {
-                  "type": "string"
-                },
-                "travellerId": {
-                  "type": "string"
-                },
-                "hostId": {
-                  "type": "string"
-                },
-                "checkIn": {
-                  "type": "string"
-                },
-                "checkOut": {
-                  "type": "string"
-                },
-                "guests": {
-                  "type": "number"
-                },
-                "children": {
-                  "type": "number"
-                },
-                "lines": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "required": [
-                      "label",
-                      "for",
-                      "amount"
-                    ],
-                    "properties": {
-                      "label": {
-                        "type": "string"
-                      },
-                      "for": {
-                        "type": "string",
-                        "enum": [
-                          "host",
-                          "external",
-                          "platform"
-                        ]
-                      },
-                      "amount": {
-                        "type": "number"
-                      }
-                    }
-                  }
-                },
-                "nightlyPrices": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "required": [
-                      "date",
-                      "price"
-                    ],
-                    "properties": {
-                      "date": {
-                        "type": "string",
-                        "description": "The night, YYYY-MM-DD"
-                      },
-                      "price": {
-                        "type": "number",
-                        "description": "The price of the night, in cents"
-                      }
-                    }
-                  },
-                  "description": "The price of each night, in date order, before any discount: they add up to the nights line"
-                },
-                "total": {
-                  "type": "number"
-                },
-                "currency": {
-                  "type": "string"
-                },
-                "cancellationPolicy": {
-                  "type": "string"
-                },
-                "houseRules": {
+              "anyOf": [
+                {
                   "type": "object",
                   "required": [
-                    "pets",
-                    "smoking",
-                    "events",
-                    "checkInFrom",
-                    "checkOutBefore"
-                  ],
-                  "properties": {
-                    "pets": {
-                      "type": "boolean"
-                    },
-                    "smoking": {
-                      "type": "boolean"
-                    },
-                    "events": {
-                      "type": "boolean"
-                    },
-                    "checkInFrom": {
-                      "type": "string"
-                    },
-                    "checkOutBefore": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "status": {
-                  "type": "string",
-                  "enum": [
-                    "requested",
-                    "confirmed",
-                    "declined",
-                    "expired",
-                    "cancelled",
-                    "lapsed"
-                  ]
-                },
-                "expiresAt": {
-                  "type": "string",
-                  "description": "Only a request waiting for its host has one"
-                },
-                "payment": {
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "required": [
+                    "id",
+                    "listingId",
+                    "travellerId",
+                    "hostId",
+                    "checkIn",
+                    "checkOut",
+                    "guests",
+                    "lines",
+                    "nightlyPrices",
+                    "total",
+                    "currency",
+                    "cancellationPolicy",
+                    "houseRules",
                     "status",
-                    "amount",
-                    "fee",
-                    "verified",
-                    "disputed",
-                    "transfer"
+                    "elsewhere"
                   ],
                   "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "listingId": {
+                      "type": "string"
+                    },
+                    "travellerId": {
+                      "type": "string"
+                    },
+                    "hostId": {
+                      "type": "string"
+                    },
+                    "checkIn": {
+                      "type": "string"
+                    },
+                    "checkOut": {
+                      "type": "string"
+                    },
+                    "guests": {
+                      "type": "number"
+                    },
+                    "children": {
+                      "type": "number"
+                    },
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "label",
+                          "for",
+                          "amount"
+                        ],
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "for": {
+                            "type": "string",
+                            "enum": [
+                              "host",
+                              "external",
+                              "platform"
+                            ]
+                          },
+                          "amount": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "nightlyPrices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "date",
+                          "price"
+                        ],
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                            "description": "The night, YYYY-MM-DD"
+                          },
+                          "price": {
+                            "type": "number",
+                            "description": "The price of the night, in cents"
+                          }
+                        }
+                      },
+                      "description": "The price of each night, in date order, before any discount: they add up to the nights line"
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "cancellationPolicy": {
+                      "type": "string"
+                    },
+                    "houseRules": {
+                      "type": "object",
+                      "required": [
+                        "pets",
+                        "smoking",
+                        "events",
+                        "checkInFrom",
+                        "checkOutBefore"
+                      ],
+                      "properties": {
+                        "pets": {
+                          "type": "boolean"
+                        },
+                        "smoking": {
+                          "type": "boolean"
+                        },
+                        "events": {
+                          "type": "boolean"
+                        },
+                        "checkInFrom": {
+                          "type": "string"
+                        },
+                        "checkOutBefore": {
+                          "type": "string"
+                        }
+                      }
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
-                        "due",
-                        "pending",
-                        "requires_action",
-                        "paid",
-                        "declared"
-                      ],
-                      "description": "Due until paid; pending while a payment is under way; requires_action while the traveller must act at the bank; declared when the host says it was paid directly, outside OpenStay"
+                        "requested",
+                        "confirmed",
+                        "declined",
+                        "expired",
+                        "cancelled",
+                        "lapsed"
+                      ]
                     },
-                    "verified": {
-                      "type": "boolean",
-                      "description": "True only when the provider said the payment succeeded; a declared payment is never verified"
-                    },
-                    "disputed": {
-                      "type": "boolean",
-                      "description": "True while the traveller's bank disputes the payment; the host's payout is held until the dispute closes"
-                    },
-                    "dispute": {
-                      "type": "object",
-                      "required": [
-                        "outcome"
-                      ],
-                      "properties": {
-                        "outcome": {
-                          "type": "string",
-                          "enum": [
-                            "won",
-                            "lost"
-                          ],
-                          "description": "How the dispute closed: won lets the payout go ahead, lost takes the disputed amount back"
-                        }
-                      },
-                      "description": "Only once a dispute on the payment has closed"
-                    },
-                    "amount": {
-                      "type": "number",
-                      "description": "What the booking owes, in cents"
-                    },
-                    "fee": {
-                      "type": "number",
-                      "description": "The provider's fee for the payment, in cents; 0 until it is paid"
-                    },
-                    "actionUrl": {
+                    "expiresAt": {
                       "type": "string",
-                      "description": "The page the traveller acts on; present only while the payment requires their action"
+                      "description": "Only a request waiting for its host has one"
                     },
-                    "dueBy": {
-                      "type": "string",
-                      "description": "When the payment is due by, an ISO 8601 time; present once the booking is confirmed"
-                    },
-                    "refunded": {
-                      "type": "number",
-                      "description": "What has been refunded to the traveller so far, in cents; 0 until the provider says a refund was made"
-                    },
-                    "transfer": {
+                    "payment": {
                       "type": [
                         "object",
                         "null"
                       ],
                       "required": [
                         "status",
-                        "proof",
-                        "at"
+                        "amount",
+                        "fee",
+                        "verified",
+                        "disputed",
+                        "transfer"
                       ],
                       "properties": {
                         "status": {
                           "type": "string",
                           "enum": [
-                            "proof-sent",
-                            "confirmed-by-host",
-                            "contested",
-                            "unconfirmed"
+                            "due",
+                            "pending",
+                            "requires_action",
+                            "paid",
+                            "declared"
                           ],
-                          "description": "proof-sent while the host side checks; unconfirmed once nobody did in time; confirmed-by-host or contested once the host side said"
+                          "description": "Due until paid; pending while a payment is under way; requires_action while the traveller must act at the bank; declared when the host says it was paid directly, outside OpenStay"
                         },
-                        "proof": {
+                        "verified": {
+                          "type": "boolean",
+                          "description": "True only when the provider said the payment succeeded; a declared payment is never verified"
+                        },
+                        "disputed": {
+                          "type": "boolean",
+                          "description": "True while the traveller's bank disputes the payment; the host's payout is held until the dispute closes"
+                        },
+                        "dispute": {
                           "type": "object",
                           "required": [
-                            "id",
-                            "name",
-                            "type",
-                            "size"
+                            "outcome"
                           ],
                           "properties": {
-                            "id": {
-                              "type": "string"
-                            },
-                            "name": {
-                              "type": "string"
-                            },
-                            "type": {
+                            "outcome": {
                               "type": "string",
-                              "description": "application/pdf, image/jpeg or image/png"
-                            },
-                            "size": {
-                              "type": "number",
-                              "description": "In bytes"
+                              "enum": [
+                                "won",
+                                "lost"
+                              ],
+                              "description": "How the dispute closed: won lets the payout go ahead, lost takes the disputed amount back"
                             }
-                          }
+                          },
+                          "description": "Only once a dispute on the payment has closed"
+                        },
+                        "amount": {
+                          "type": "number",
+                          "description": "What the booking owes, in cents"
+                        },
+                        "fee": {
+                          "type": "number",
+                          "description": "The provider's fee for the payment, in cents; 0 until it is paid"
+                        },
+                        "actionUrl": {
+                          "type": "string",
+                          "description": "The page the traveller acts on; present only while the payment requires their action"
+                        },
+                        "dueBy": {
+                          "type": "string",
+                          "description": "When the payment is due by, an ISO 8601 time; present once the booking is confirmed"
+                        },
+                        "refunded": {
+                          "type": "number",
+                          "description": "What has been refunded to the traveller so far, in cents; 0 until the provider says a refund was made"
+                        },
+                        "transfer": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "required": [
+                            "status",
+                            "proof",
+                            "at"
+                          ],
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "proof-sent",
+                                "confirmed-by-host",
+                                "contested",
+                                "unconfirmed"
+                              ],
+                              "description": "proof-sent while the host side checks; unconfirmed once nobody did in time; confirmed-by-host or contested once the host side said"
+                            },
+                            "proof": {
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "name",
+                                "type",
+                                "size"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "type": "string",
+                                  "description": "application/pdf, image/jpeg or image/png"
+                                },
+                                "size": {
+                                  "type": "number",
+                                  "description": "In bytes"
+                                }
+                              }
+                            },
+                            "at": {
+                              "type": "string",
+                              "description": "When the proof was sent, an ISO 8601 time"
+                            }
+                          },
+                          "description": "The traveller's proof of a direct transfer; null while none was sent. Never makes the payment verified"
+                        }
+                      },
+                      "description": "The payment of the booking; null for a request still waiting for its host (single booking reads only)"
+                    },
+                    "cancellation": {
+                      "type": "object",
+                      "required": [
+                        "by",
+                        "at",
+                        "refundable"
+                      ],
+                      "properties": {
+                        "by": {
+                          "type": "string",
+                          "enum": [
+                            "traveller",
+                            "host",
+                            "platform"
+                          ],
+                          "description": "Who cancelled the booking: the traveller, the host, or the platform when the host was suspended"
                         },
                         "at": {
                           "type": "string",
-                          "description": "When the proof was sent, an ISO 8601 time"
+                          "description": "When it was cancelled, an ISO instant"
+                        },
+                        "refundable": {
+                          "type": "number",
+                          "description": "What the cancellation owes back, in cents"
                         }
                       },
-                      "description": "The traveller's proof of a direct transfer; null while none was sent. Never makes the payment verified"
+                      "description": "Only a cancelled booking has one"
+                    },
+                    "refund": {
+                      "type": "object",
+                      "required": [
+                        "amount",
+                        "status"
+                      ],
+                      "properties": {
+                        "amount": {
+                          "type": "number",
+                          "description": "What is owed back, in cents"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "owed",
+                            "pending",
+                            "refunded"
+                          ],
+                          "description": "Owed until OpenStay asks the provider for it; pending while the provider refunds it; refunded once the provider says so"
+                        }
+                      },
+                      "description": "Only a cancelled booking has one"
+                    },
+                    "contact": {
+                      "type": "object",
+                      "required": [
+                        "email"
+                      ],
+                      "properties": {
+                        "email": {
+                          "type": "string",
+                          "description": "The other party's email"
+                        }
+                      },
+                      "description": "Only a booking confirmed, or cancelled once confirmed, has one: the other party's email"
+                    },
+                    "elsewhere": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ],
+                      "description": "A booking made on OpenStay"
                     }
-                  },
-                  "description": "The payment of the booking; null for a request still waiting for its host (single booking reads only)"
+                  }
                 },
-                "cancellation": {
+                {
                   "type": "object",
                   "required": [
-                    "by",
-                    "at",
-                    "refundable"
+                    "id",
+                    "listingId",
+                    "source",
+                    "checkIn",
+                    "checkOut",
+                    "nights",
+                    "channel",
+                    "guestName",
+                    "guests",
+                    "amount",
+                    "currency",
+                    "notes",
+                    "status",
+                    "stayed",
+                    "guestErased",
+                    "elsewhere"
                   ],
                   "properties": {
-                    "by": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "listingId": {
+                      "type": "string"
+                    },
+                    "source": {
                       "type": "string",
                       "enum": [
-                        "traveller",
-                        "host",
-                        "platform"
+                        "imported",
+                        "recorded"
                       ],
-                      "description": "Who cancelled the booking: the traveller, the host, or the platform when the host was suspended"
+                      "description": "imported: an event of an outside calendar; recorded: by the host, by hand"
                     },
-                    "at": {
-                      "type": "string",
-                      "description": "When it was cancelled, an ISO instant"
+                    "checkIn": {
+                      "type": "string"
                     },
-                    "refundable": {
-                      "type": "number",
-                      "description": "What the cancellation owes back, in cents"
-                    }
-                  },
-                  "description": "Only a cancelled booking has one"
-                },
-                "refund": {
-                  "type": "object",
-                  "required": [
-                    "amount",
-                    "status"
-                  ],
-                  "properties": {
+                    "checkOut": {
+                      "type": "string"
+                    },
+                    "nights": {
+                      "type": "integer"
+                    },
+                    "channel": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "airbnb",
+                        "bookingCom",
+                        "vrbo",
+                        "phone",
+                        "direct",
+                        "other",
+                        null
+                      ]
+                    },
+                    "guestName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Erased three years after the stay ended"
+                    },
+                    "guests": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
                     "amount": {
-                      "type": "number",
-                      "description": "What is owed back, in cents"
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "currency": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "notes": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "status": {
                       "type": "string",
                       "enum": [
-                        "owed",
-                        "pending",
-                        "refunded"
+                        "active",
+                        "ended",
+                        "cancelled"
                       ],
-                      "description": "Owed until OpenStay asks the provider for it; pending while the provider refunds it; refunded once the provider says so"
+                      "description": "ended: its event left its calendar; cancelled: by its host (recorded by hand only)"
+                    },
+                    "stayed": {
+                      "type": "boolean",
+                      "description": "Whether it counts in the figures: it stands, or it was stayed"
+                    },
+                    "guestErased": {
+                      "type": "boolean"
+                    },
+                    "elsewhere": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ],
+                      "description": "A stay taken elsewhere (the outside-stays storm)"
                     }
-                  },
-                  "description": "Only a cancelled booking has one"
-                },
-                "contact": {
-                  "type": "object",
-                  "required": [
-                    "email"
-                  ],
-                  "properties": {
-                    "email": {
-                      "type": "string",
-                      "description": "The other party's email"
-                    }
-                  },
-                  "description": "Only a booking confirmed, or cancelled once confirmed, has one: the other party's email"
+                  }
                 }
-              }
+              ]
             }
           }
         }
@@ -12865,6 +13203,7 @@
                 "listingId",
                 "availableNights",
                 "bookedNights",
+                "elsewhereNights",
                 "occupancy"
               ],
               "properties": {
@@ -12872,14 +13211,20 @@
                   "type": "string"
                 },
                 "availableNights": {
-                  "type": "integer"
+                  "type": "integer",
+                  "description": "The nights not blocked by the host"
                 },
                 "bookedNights": {
-                  "type": "integer"
+                  "type": "integer",
+                  "description": "Among them, the nights booked here"
+                },
+                "elsewhereNights": {
+                  "type": "integer",
+                  "description": "Among them, the nights taken elsewhere and not here"
                 },
                 "occupancy": {
                   "type": "integer",
-                  "description": "A whole percentage of availableNights, rounded down; 0 when there are none"
+                  "description": "A whole percentage of availableNights, the nights booked here and elsewhere, rounded down; 0 when there are none"
                 }
               }
             }
@@ -16182,6 +16527,7 @@
         "required": [
           "year",
           "nights",
+          "elsewhereNights",
           "cap"
         ],
         "properties": {
@@ -16190,6 +16536,10 @@
           },
           "nights": {
             "type": "integer"
+          },
+          "elsewhereNights": {
+            "type": "integer",
+            "description": "The nights booked elsewhere in the year and not here: the cap counts them beside the nights booked here"
           },
           "cap": {
             "type": [
@@ -16363,6 +16713,239 @@
         "openai/toolInvocation/invoked": "Get organisation: done",
         "openstay/context": "Accounts",
         "openstay/operation": "GetOrganisation",
+        "openstay/risk": "L1",
+        "openstay/approval": "none"
+      }
+    },
+    {
+      "name": "get_outside_earnings",
+      "title": "get outside earnings",
+      "description": "What the host said their stays taken elsewhere were let for in a year (year, four digits), by arrival month and currency, optionally in one currency (currency, ISO 4217). Never what OpenStay paid out: those are the host's earnings.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "year"
+        ],
+        "properties": {
+          "year": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "What the host said the stays taken elsewhere were let for, by arrival month and currency; never what OpenStay moved",
+            "items": {
+              "type": "object",
+              "required": [
+                "month",
+                "currency",
+                "amount",
+                "stays"
+              ],
+              "properties": {
+                "month": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "stays": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "payment:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Get outside earnings…",
+        "openai/toolInvocation/invoked": "Get outside earnings: done",
+        "openstay/context": "Booking",
+        "openstay/operation": "GetOutsideEarnings",
+        "openstay/risk": "L1",
+        "openstay/approval": "none"
+      }
+    },
+    {
+      "name": "get_outside_stays",
+      "title": "get outside stays",
+      "description": "The stays taken elsewhere at a listing of the host's (listingId), by arrival: those imported from its outside calendars and those recorded by hand, each with its channel, guest's name (erased three years after the stay), guests, amount, currency, notes and status (active, ended when its event left its calendar, cancelled).",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "listingId"
+        ],
+        "properties": {
+          "listingId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "The stays taken elsewhere at the listing, by arrival",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "listingId",
+                "source",
+                "checkIn",
+                "checkOut",
+                "nights",
+                "channel",
+                "guestName",
+                "guests",
+                "amount",
+                "currency",
+                "notes",
+                "status",
+                "stayed",
+                "guestErased"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "listingId": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "imported",
+                    "recorded"
+                  ],
+                  "description": "imported: an event of an outside calendar; recorded: by the host, by hand"
+                },
+                "checkIn": {
+                  "type": "string"
+                },
+                "checkOut": {
+                  "type": "string"
+                },
+                "nights": {
+                  "type": "integer"
+                },
+                "channel": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "airbnb",
+                    "bookingCom",
+                    "vrbo",
+                    "phone",
+                    "direct",
+                    "other",
+                    null
+                  ]
+                },
+                "guestName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Erased three years after the stay ended"
+                },
+                "guests": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "amount": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "currency": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "notes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "ended",
+                    "cancelled"
+                  ],
+                  "description": "ended: its event left its calendar; cancelled: by its host (recorded by hand only)"
+                },
+                "stayed": {
+                  "type": "boolean",
+                  "description": "Whether it counts in the figures: it stands, or it was stayed"
+                },
+                "guestErased": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Get outside stays…",
+        "openai/toolInvocation/invoked": "Get outside stays: done",
+        "openstay/context": "Booking",
+        "openstay/operation": "GetOutsideStays",
         "openstay/risk": "L1",
         "openstay/approval": "none"
       }
@@ -17355,6 +17938,87 @@
         "openai/toolInvocation/invoked": "Get tourist tax collected: done",
         "openstay/context": "Payments",
         "openstay/operation": "GetTouristTaxCollected",
+        "openstay/risk": "L1",
+        "openstay/approval": "none"
+      }
+    },
+    {
+      "name": "get_tourist_tax_to_declare",
+      "title": "get tourist tax to declare",
+      "description": "The tourist tax the host has to declare for a year (year, four digits): the nights of their stays taken elsewhere through a channel that does not collect it, by city and month, with the guest-nights and the amount at the city's rate.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "year"
+        ],
+        "properties": {
+          "year": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "The nights of the stays taken elsewhere whose channel does not collect the tourist tax, per city and month, with the amount at the city's rate",
+            "items": {
+              "type": "object",
+              "required": [
+                "city",
+                "month",
+                "nights",
+                "guestNights",
+                "currency",
+                "amount"
+              ],
+              "properties": {
+                "city": {
+                  "type": "string"
+                },
+                "month": {
+                  "type": "string"
+                },
+                "nights": {
+                  "type": "integer"
+                },
+                "guestNights": {
+                  "type": "integer"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "payment:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Get tourist tax to declare…",
+        "openai/toolInvocation/invoked": "Get tourist tax to declare: done",
+        "openstay/context": "Booking",
+        "openstay/operation": "GetTouristTaxToDeclare",
         "openstay/risk": "L1",
         "openstay/approval": "none"
       }
@@ -21720,6 +22384,212 @@
       }
     },
     {
+      "name": "record_outside_stay",
+      "title": "record outside stay",
+      "description": "Records by hand a stay the host let elsewhere (by phone, directly, on another site) at a listing of theirs: its nights (from included, to excluded, YYYY-MM-DD) are taken in the listing's calendar, and the host may say its channel (airbnb, bookingCom, vrbo, phone, direct, other), the guest's name, the guests, the amount with its currency, and notes. Refused by name when a night is already taken (NightsNotAvailable), a value is not allowed (InvalidOutsideChannel, InvalidOutsideGuestName, InvalidOutsideGuests, InvalidOutsideAmount, OutsideAmountWithoutCurrency, InvalidCurrency, InvalidOutsideNotes), or the caller is not the listing's host (NotTheStayHost). Answers the listing's stays taken elsewhere.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "listingId",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "listingId": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "description": "The first night, YYYY-MM-DD"
+          },
+          "to": {
+            "type": "string",
+            "description": "The day after the last night, YYYY-MM-DD"
+          },
+          "channel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "One of airbnb, bookingCom, vrbo, phone, direct, other"
+          },
+          "guestName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "guests": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "In the currency's minor unit"
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 4217: CHF, EUR, GBP or JPY"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "The stays taken elsewhere at the listing, by arrival",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "listingId",
+                "source",
+                "checkIn",
+                "checkOut",
+                "nights",
+                "channel",
+                "guestName",
+                "guests",
+                "amount",
+                "currency",
+                "notes",
+                "status",
+                "stayed",
+                "guestErased"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "listingId": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "imported",
+                    "recorded"
+                  ],
+                  "description": "imported: an event of an outside calendar; recorded: by the host, by hand"
+                },
+                "checkIn": {
+                  "type": "string"
+                },
+                "checkOut": {
+                  "type": "string"
+                },
+                "nights": {
+                  "type": "integer"
+                },
+                "channel": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "airbnb",
+                    "bookingCom",
+                    "vrbo",
+                    "phone",
+                    "direct",
+                    "other",
+                    null
+                  ]
+                },
+                "guestName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Erased three years after the stay ended"
+                },
+                "guests": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "amount": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "currency": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "notes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "ended",
+                    "cancelled"
+                  ],
+                  "description": "ended: its event left its calendar; cancelled: by its host (recorded by hand only)"
+                },
+                "stayed": {
+                  "type": "boolean",
+                  "description": "Whether it counts in the figures: it stands, or it was stayed"
+                },
+                "guestErased": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Record outside stay…",
+        "openai/toolInvocation/invoked": "Record outside stay: done",
+        "openstay/context": "Booking",
+        "openstay/operation": "RecordOutsideStay",
+        "openstay/risk": "L2",
+        "openstay/approval": "none"
+      }
+    },
+    {
       "name": "refund_booking",
       "title": "refund booking",
       "description": "Refunds part of a paid booking to the traveller, for the host of the listing or a manager of its organisation, on the person's approval: bookingId, the amount in cents and the reason as previewed with preview_refund, and the approvalId from request_approval once the person granted on OpenStay's page. Money leaves for good: the refund is owed and asked of the provider. Answers the refund as the parties read it. Refused by name when the approval is not granted yet, spent, or for another amount or state (ApprovalMismatch: a refund was decided in between, so preview and ask again), and when the refunds would be more than was paid, or once the booking was paid out to the host (RefundAfterPayout).",
@@ -25722,6 +26592,84 @@
         "openai/toolInvocation/invoked": "Set booking window: done",
         "openstay/context": "Listings",
         "openstay/operation": "SetBookingWindow",
+        "openstay/risk": "L2",
+        "openstay/approval": "none"
+      }
+    },
+    {
+      "name": "set_channel_tourist_tax",
+      "title": "set channel tourist tax",
+      "description": "Says whether a channel (airbnb, bookingCom, vrbo, phone, direct, other) collects the tourist tax for the host's stays let through it (collects): the tax of the stays of a channel that does not is the host's to declare. Airbnb collects by default, the others do not. Refused by name for a channel not in the list (InvalidOutsideChannel) and a caller who is not a host (NotAHost). Answers every channel with its setting.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "channel",
+          "collects"
+        ],
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "collects": {
+            "type": "boolean",
+            "description": "Whether the channel collects the tourist tax for the host"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Every channel, in the list order, with whether it collects the tourist tax for the host",
+            "items": {
+              "type": "object",
+              "required": [
+                "channel",
+                "collects"
+              ],
+              "properties": {
+                "channel": {
+                  "type": "string",
+                  "enum": [
+                    "airbnb",
+                    "bookingCom",
+                    "vrbo",
+                    "phone",
+                    "direct",
+                    "other"
+                  ]
+                },
+                "collects": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "payment:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Set channel tourist tax…",
+        "openai/toolInvocation/invoked": "Set channel tourist tax: done",
+        "openstay/context": "Booking",
+        "openstay/operation": "SetChannelTouristTax",
         "openstay/risk": "L2",
         "openstay/approval": "none"
       }
@@ -34351,327 +35299,467 @@
         "properties": {
           "items": {
             "type": "array",
-            "description": "Requested and confirmed bookings, by check-in date, then listing id, then booking id",
+            "description": "Requested and confirmed bookings, and the stays taken elsewhere, each marked by `elsewhere`, by check-in date, then listing id, then id",
             "items": {
-              "type": "object",
-              "required": [
-                "id",
-                "listingId",
-                "travellerId",
-                "hostId",
-                "checkIn",
-                "checkOut",
-                "guests",
-                "lines",
-                "nightlyPrices",
-                "total",
-                "currency",
-                "cancellationPolicy",
-                "houseRules",
-                "status"
-              ],
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "listingId": {
-                  "type": "string"
-                },
-                "travellerId": {
-                  "type": "string"
-                },
-                "hostId": {
-                  "type": "string"
-                },
-                "checkIn": {
-                  "type": "string"
-                },
-                "checkOut": {
-                  "type": "string"
-                },
-                "guests": {
-                  "type": "number"
-                },
-                "children": {
-                  "type": "number"
-                },
-                "lines": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "required": [
-                      "label",
-                      "for",
-                      "amount"
-                    ],
-                    "properties": {
-                      "label": {
-                        "type": "string"
-                      },
-                      "for": {
-                        "type": "string",
-                        "enum": [
-                          "host",
-                          "external",
-                          "platform"
-                        ]
-                      },
-                      "amount": {
-                        "type": "number"
-                      }
-                    }
-                  }
-                },
-                "nightlyPrices": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "required": [
-                      "date",
-                      "price"
-                    ],
-                    "properties": {
-                      "date": {
-                        "type": "string",
-                        "description": "The night, YYYY-MM-DD"
-                      },
-                      "price": {
-                        "type": "number",
-                        "description": "The price of the night, in cents"
-                      }
-                    }
-                  },
-                  "description": "The price of each night, in date order, before any discount: they add up to the nights line"
-                },
-                "total": {
-                  "type": "number"
-                },
-                "currency": {
-                  "type": "string"
-                },
-                "cancellationPolicy": {
-                  "type": "string"
-                },
-                "houseRules": {
+              "anyOf": [
+                {
                   "type": "object",
                   "required": [
-                    "pets",
-                    "smoking",
-                    "events",
-                    "checkInFrom",
-                    "checkOutBefore"
-                  ],
-                  "properties": {
-                    "pets": {
-                      "type": "boolean"
-                    },
-                    "smoking": {
-                      "type": "boolean"
-                    },
-                    "events": {
-                      "type": "boolean"
-                    },
-                    "checkInFrom": {
-                      "type": "string"
-                    },
-                    "checkOutBefore": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "status": {
-                  "type": "string",
-                  "enum": [
-                    "requested",
-                    "confirmed",
-                    "declined",
-                    "expired",
-                    "cancelled",
-                    "lapsed"
-                  ]
-                },
-                "expiresAt": {
-                  "type": "string",
-                  "description": "Only a request waiting for its host has one"
-                },
-                "payment": {
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "required": [
+                    "id",
+                    "listingId",
+                    "travellerId",
+                    "hostId",
+                    "checkIn",
+                    "checkOut",
+                    "guests",
+                    "lines",
+                    "nightlyPrices",
+                    "total",
+                    "currency",
+                    "cancellationPolicy",
+                    "houseRules",
                     "status",
-                    "amount",
-                    "fee",
-                    "verified",
-                    "disputed",
-                    "transfer"
+                    "elsewhere"
                   ],
                   "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "listingId": {
+                      "type": "string"
+                    },
+                    "travellerId": {
+                      "type": "string"
+                    },
+                    "hostId": {
+                      "type": "string"
+                    },
+                    "checkIn": {
+                      "type": "string"
+                    },
+                    "checkOut": {
+                      "type": "string"
+                    },
+                    "guests": {
+                      "type": "number"
+                    },
+                    "children": {
+                      "type": "number"
+                    },
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "label",
+                          "for",
+                          "amount"
+                        ],
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "for": {
+                            "type": "string",
+                            "enum": [
+                              "host",
+                              "external",
+                              "platform"
+                            ]
+                          },
+                          "amount": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "nightlyPrices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "date",
+                          "price"
+                        ],
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                            "description": "The night, YYYY-MM-DD"
+                          },
+                          "price": {
+                            "type": "number",
+                            "description": "The price of the night, in cents"
+                          }
+                        }
+                      },
+                      "description": "The price of each night, in date order, before any discount: they add up to the nights line"
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "cancellationPolicy": {
+                      "type": "string"
+                    },
+                    "houseRules": {
+                      "type": "object",
+                      "required": [
+                        "pets",
+                        "smoking",
+                        "events",
+                        "checkInFrom",
+                        "checkOutBefore"
+                      ],
+                      "properties": {
+                        "pets": {
+                          "type": "boolean"
+                        },
+                        "smoking": {
+                          "type": "boolean"
+                        },
+                        "events": {
+                          "type": "boolean"
+                        },
+                        "checkInFrom": {
+                          "type": "string"
+                        },
+                        "checkOutBefore": {
+                          "type": "string"
+                        }
+                      }
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
-                        "due",
-                        "pending",
-                        "requires_action",
-                        "paid",
-                        "declared"
-                      ],
-                      "description": "Due until paid; pending while a payment is under way; requires_action while the traveller must act at the bank; declared when the host says it was paid directly, outside OpenStay"
+                        "requested",
+                        "confirmed",
+                        "declined",
+                        "expired",
+                        "cancelled",
+                        "lapsed"
+                      ]
                     },
-                    "verified": {
-                      "type": "boolean",
-                      "description": "True only when the provider said the payment succeeded; a declared payment is never verified"
-                    },
-                    "disputed": {
-                      "type": "boolean",
-                      "description": "True while the traveller's bank disputes the payment; the host's payout is held until the dispute closes"
-                    },
-                    "dispute": {
-                      "type": "object",
-                      "required": [
-                        "outcome"
-                      ],
-                      "properties": {
-                        "outcome": {
-                          "type": "string",
-                          "enum": [
-                            "won",
-                            "lost"
-                          ],
-                          "description": "How the dispute closed: won lets the payout go ahead, lost takes the disputed amount back"
-                        }
-                      },
-                      "description": "Only once a dispute on the payment has closed"
-                    },
-                    "amount": {
-                      "type": "number",
-                      "description": "What the booking owes, in cents"
-                    },
-                    "fee": {
-                      "type": "number",
-                      "description": "The provider's fee for the payment, in cents; 0 until it is paid"
-                    },
-                    "actionUrl": {
+                    "expiresAt": {
                       "type": "string",
-                      "description": "The page the traveller acts on; present only while the payment requires their action"
+                      "description": "Only a request waiting for its host has one"
                     },
-                    "dueBy": {
-                      "type": "string",
-                      "description": "When the payment is due by, an ISO 8601 time; present once the booking is confirmed"
-                    },
-                    "refunded": {
-                      "type": "number",
-                      "description": "What has been refunded to the traveller so far, in cents; 0 until the provider says a refund was made"
-                    },
-                    "transfer": {
+                    "payment": {
                       "type": [
                         "object",
                         "null"
                       ],
                       "required": [
                         "status",
-                        "proof",
-                        "at"
+                        "amount",
+                        "fee",
+                        "verified",
+                        "disputed",
+                        "transfer"
                       ],
                       "properties": {
                         "status": {
                           "type": "string",
                           "enum": [
-                            "proof-sent",
-                            "confirmed-by-host",
-                            "contested",
-                            "unconfirmed"
+                            "due",
+                            "pending",
+                            "requires_action",
+                            "paid",
+                            "declared"
                           ],
-                          "description": "proof-sent while the host side checks; unconfirmed once nobody did in time; confirmed-by-host or contested once the host side said"
+                          "description": "Due until paid; pending while a payment is under way; requires_action while the traveller must act at the bank; declared when the host says it was paid directly, outside OpenStay"
                         },
-                        "proof": {
+                        "verified": {
+                          "type": "boolean",
+                          "description": "True only when the provider said the payment succeeded; a declared payment is never verified"
+                        },
+                        "disputed": {
+                          "type": "boolean",
+                          "description": "True while the traveller's bank disputes the payment; the host's payout is held until the dispute closes"
+                        },
+                        "dispute": {
                           "type": "object",
                           "required": [
-                            "id",
-                            "name",
-                            "type",
-                            "size"
+                            "outcome"
                           ],
                           "properties": {
-                            "id": {
-                              "type": "string"
-                            },
-                            "name": {
-                              "type": "string"
-                            },
-                            "type": {
+                            "outcome": {
                               "type": "string",
-                              "description": "application/pdf, image/jpeg or image/png"
-                            },
-                            "size": {
-                              "type": "number",
-                              "description": "In bytes"
+                              "enum": [
+                                "won",
+                                "lost"
+                              ],
+                              "description": "How the dispute closed: won lets the payout go ahead, lost takes the disputed amount back"
                             }
-                          }
+                          },
+                          "description": "Only once a dispute on the payment has closed"
+                        },
+                        "amount": {
+                          "type": "number",
+                          "description": "What the booking owes, in cents"
+                        },
+                        "fee": {
+                          "type": "number",
+                          "description": "The provider's fee for the payment, in cents; 0 until it is paid"
+                        },
+                        "actionUrl": {
+                          "type": "string",
+                          "description": "The page the traveller acts on; present only while the payment requires their action"
+                        },
+                        "dueBy": {
+                          "type": "string",
+                          "description": "When the payment is due by, an ISO 8601 time; present once the booking is confirmed"
+                        },
+                        "refunded": {
+                          "type": "number",
+                          "description": "What has been refunded to the traveller so far, in cents; 0 until the provider says a refund was made"
+                        },
+                        "transfer": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "required": [
+                            "status",
+                            "proof",
+                            "at"
+                          ],
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "proof-sent",
+                                "confirmed-by-host",
+                                "contested",
+                                "unconfirmed"
+                              ],
+                              "description": "proof-sent while the host side checks; unconfirmed once nobody did in time; confirmed-by-host or contested once the host side said"
+                            },
+                            "proof": {
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "name",
+                                "type",
+                                "size"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "type": "string",
+                                  "description": "application/pdf, image/jpeg or image/png"
+                                },
+                                "size": {
+                                  "type": "number",
+                                  "description": "In bytes"
+                                }
+                              }
+                            },
+                            "at": {
+                              "type": "string",
+                              "description": "When the proof was sent, an ISO 8601 time"
+                            }
+                          },
+                          "description": "The traveller's proof of a direct transfer; null while none was sent. Never makes the payment verified"
+                        }
+                      },
+                      "description": "The payment of the booking; null for a request still waiting for its host (single booking reads only)"
+                    },
+                    "cancellation": {
+                      "type": "object",
+                      "required": [
+                        "by",
+                        "at",
+                        "refundable"
+                      ],
+                      "properties": {
+                        "by": {
+                          "type": "string",
+                          "enum": [
+                            "traveller",
+                            "host",
+                            "platform"
+                          ],
+                          "description": "Who cancelled the booking: the traveller, the host, or the platform when the host was suspended"
                         },
                         "at": {
                           "type": "string",
-                          "description": "When the proof was sent, an ISO 8601 time"
+                          "description": "When it was cancelled, an ISO instant"
+                        },
+                        "refundable": {
+                          "type": "number",
+                          "description": "What the cancellation owes back, in cents"
                         }
                       },
-                      "description": "The traveller's proof of a direct transfer; null while none was sent. Never makes the payment verified"
+                      "description": "Only a cancelled booking has one"
+                    },
+                    "refund": {
+                      "type": "object",
+                      "required": [
+                        "amount",
+                        "status"
+                      ],
+                      "properties": {
+                        "amount": {
+                          "type": "number",
+                          "description": "What is owed back, in cents"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "owed",
+                            "pending",
+                            "refunded"
+                          ],
+                          "description": "Owed until OpenStay asks the provider for it; pending while the provider refunds it; refunded once the provider says so"
+                        }
+                      },
+                      "description": "Only a cancelled booking has one"
+                    },
+                    "contact": {
+                      "type": "object",
+                      "required": [
+                        "email"
+                      ],
+                      "properties": {
+                        "email": {
+                          "type": "string",
+                          "description": "The other party's email"
+                        }
+                      },
+                      "description": "Only a booking confirmed, or cancelled once confirmed, has one: the other party's email"
+                    },
+                    "elsewhere": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ],
+                      "description": "A booking made on OpenStay"
                     }
-                  },
-                  "description": "The payment of the booking; null for a request still waiting for its host (single booking reads only)"
+                  }
                 },
-                "cancellation": {
+                {
                   "type": "object",
                   "required": [
-                    "by",
-                    "at",
-                    "refundable"
+                    "id",
+                    "listingId",
+                    "source",
+                    "checkIn",
+                    "checkOut",
+                    "nights",
+                    "channel",
+                    "guestName",
+                    "guests",
+                    "amount",
+                    "currency",
+                    "notes",
+                    "status",
+                    "stayed",
+                    "guestErased",
+                    "elsewhere"
                   ],
                   "properties": {
-                    "by": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "listingId": {
+                      "type": "string"
+                    },
+                    "source": {
                       "type": "string",
                       "enum": [
-                        "traveller",
-                        "host",
-                        "platform"
+                        "imported",
+                        "recorded"
                       ],
-                      "description": "Who cancelled the booking: the traveller, the host, or the platform when the host was suspended"
+                      "description": "imported: an event of an outside calendar; recorded: by the host, by hand"
                     },
-                    "at": {
-                      "type": "string",
-                      "description": "When it was cancelled, an ISO instant"
+                    "checkIn": {
+                      "type": "string"
                     },
-                    "refundable": {
-                      "type": "number",
-                      "description": "What the cancellation owes back, in cents"
-                    }
-                  },
-                  "description": "Only a cancelled booking has one"
-                },
-                "refund": {
-                  "type": "object",
-                  "required": [
-                    "amount",
-                    "status"
-                  ],
-                  "properties": {
+                    "checkOut": {
+                      "type": "string"
+                    },
+                    "nights": {
+                      "type": "integer"
+                    },
+                    "channel": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "airbnb",
+                        "bookingCom",
+                        "vrbo",
+                        "phone",
+                        "direct",
+                        "other",
+                        null
+                      ]
+                    },
+                    "guestName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Erased three years after the stay ended"
+                    },
+                    "guests": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
                     "amount": {
-                      "type": "number",
-                      "description": "What is owed back, in cents"
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "currency": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "notes": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "status": {
                       "type": "string",
                       "enum": [
-                        "owed",
-                        "pending",
-                        "refunded"
+                        "active",
+                        "ended",
+                        "cancelled"
                       ],
-                      "description": "Owed until OpenStay asks the provider for it; pending while the provider refunds it; refunded once the provider says so"
+                      "description": "ended: its event left its calendar; cancelled: by its host (recorded by hand only)"
+                    },
+                    "stayed": {
+                      "type": "boolean",
+                      "description": "Whether it counts in the figures: it stands, or it was stayed"
+                    },
+                    "guestErased": {
+                      "type": "boolean"
+                    },
+                    "elsewhere": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ],
+                      "description": "A stay taken elsewhere (the outside-stays storm)"
                     }
-                  },
-                  "description": "Only a cancelled booking has one"
+                  }
                 }
-              }
+              ]
             }
           }
         }

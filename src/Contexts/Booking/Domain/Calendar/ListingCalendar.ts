@@ -62,6 +62,11 @@ export interface ListingCalendarSnapshot {
   conflicts?: CalendarConflictSnapshot[];
   /** The conflicts already announced, each with the identity its notice is kept under, ever (feature 97). */
   announcedConflicts?: AnnouncedConflictSnapshot[];
+  /**
+   * The nights booked elsewhere that no outside event holds now (the outside-stays storm): each night a stay recorded by hand takes, with
+   * its stay, and each past night an outside event held before it left its calendar, with none, kept since it was stayed.
+   */
+  elsewhereNights?: ElsewhereNightSnapshot[];
   /** As stored: a version is never trusted to be the next one. */
   version: number;
 }
@@ -106,6 +111,20 @@ export interface CalendarConflictSnapshot {
   from: string;
   to: string;
   checkIn: string;
+}
+
+/** A night booked elsewhere: the stay recorded by hand that takes it, or null for a past night an outside event held (the outside-stays storm). */
+export interface ElsewhereNightSnapshot {
+  night: string;
+  stayId: string | null;
+}
+
+/** An event an outside calendar holds, as its last successful fetch read it, with the calendar's address (the outside-stays storm). */
+export interface FollowedEvent {
+  url: string;
+  uid: string;
+  start: string;
+  end: string;
 }
 
 /** A conflict announced once: its calendar, its event's UID and its booking, with the identity its notice is kept under (feature 97). */
@@ -183,6 +202,7 @@ export class ListingCalendar extends AggregateRoot {
   #outside: OutsideCalendar[];
   #conflicts: CalendarConflictSnapshot[];
   #announced: AnnouncedConflictSnapshot[];
+  readonly #elsewhere: Map<string, string | null>;
 
   private constructor(
     id: Id,
@@ -195,8 +215,10 @@ export class ListingCalendar extends AggregateRoot {
     conflicts: CalendarConflictSnapshot[],
     announced: AnnouncedConflictSnapshot[],
     version: number,
+    elsewhere: Map<string, string | null> = new Map(),
   ) {
     super(id, version);
+    this.#elsewhere = elsewhere;
     this.#outside = outside;
     this.#conflicts = conflicts;
     this.#announced = announced;
@@ -244,11 +266,24 @@ export class ListingCalendar extends AggregateRoot {
       (snapshot.conflicts ?? []).map(each => ({ ...each })),
       (snapshot.announcedConflicts ?? []).map(each => ({ ...each })),
       snapshot.version,
+      new Map((snapshot.elsewhereNights ?? []).map(each => [each.night, each.stayId])),
     );
   }
 
   get listingId(): string {
     return this.#listingId;
+  }
+
+  /** The host the listing had when the calendar was made, which a listing keeps for good. */
+  get hostId(): Id {
+    return this.#hostId;
+  }
+
+  /** Every event the outside calendars hold as their last successful fetch read it, calendar by calendar, in the order of each file. */
+  outsideEvents(): FollowedEvent[] {
+    return this.#outside.flatMap(calendar =>
+      calendar.events.map(event => ({ url: calendar.url, uid: event.uid, start: event.start, end: event.end })),
+    );
   }
 
   /** The secret address the calendar is read at, or null while none was made. */
@@ -310,6 +345,7 @@ export class ListingCalendar extends AggregateRoot {
     if (!this.actsForHost(by)) return Result.fail(new NotTheListingHost());
 
     const before = this.importedNights();
+    const eventsBefore = this.eventNights();
     const kept = new Map(this.#outside.map(each => [each.url, each]));
     this.#outside = urls.value.map(
       url =>
@@ -327,6 +363,7 @@ export class ListingCalendar extends AggregateRoot {
     // An address no longer followed ends its conflicts at once; one linked again waits for the next sweep (feature 97).
     this.#conflicts = this.#conflicts.filter(conflict => this.#outside.some(each => each.url === conflict.url));
     this.record(OutsideCalendarsLinkedEvent.set({ listingId: this.#listingId, calendars: this.#outside.length }));
+    this.keepPastNights(eventsBefore, at);
     this.recordImportedChange(before, at);
     return Result.ok();
   }
@@ -367,9 +404,11 @@ export class ListingCalendar extends AggregateRoot {
     }
 
     const before = this.importedNights();
+    const eventsBefore = this.eventNights();
     calendar.lastSyncAt = at;
     calendar.nights = nights;
     calendar.events = events;
+    this.keepPastNights(eventsBefore, at);
     this.recordImportedChange(before, at);
   }
 
@@ -415,6 +454,59 @@ export class ListingCalendar extends AggregateRoot {
     );
   }
 
+  /** Every night of every event the outside calendars hold as last read, past ones included: nights booked elsewhere (the outside-stays storm). */
+  private eventNights(): Set<string> {
+    const nights = new Set<string>();
+    for (const calendar of this.#outside) {
+      for (const event of calendar.events) {
+        for (
+          let day = parseDay(event.start) as Date;
+          nightOf(day) < event.end;
+          day = new Date(day.getTime() + DAY_MS)
+        ) {
+          nights.add(nightOf(day));
+        }
+      }
+    }
+    return nights;
+  }
+
+  /**
+   * A past night an outside event held before `at` and none holds now was stayed: it stays booked elsewhere, so that the city's cap counts
+   * it when its event leaves the calendar (the outside-stays storm). A night to come that no event holds any more was cancelled elsewhere.
+   */
+  private keepPastNights(before: Set<string>, at: Date): void {
+    const today = nightOf(at);
+    const after = this.eventNights();
+    for (const night of before) {
+      if (night < today && !after.has(night) && !this.#elsewhere.has(night)) this.#elsewhere.set(night, null);
+    }
+  }
+
+  /** The nights booked elsewhere: every night an outside event holds as last read, and every night kept or taken by a stay recorded by hand. */
+  private nightsElsewhere(): Set<string> {
+    const nights = this.eventNights();
+    this.#elsewhere.forEach((_, night) => nights.add(night));
+    return nights;
+  }
+
+  /**
+   * A stay the host records by hand takes the nights of its range, all or none, as a host's block would (the outside-stays storm): a
+   * night blocked, held, taken or booked elsewhere at `at` refuses them all. Records nothing: the stay records that it was recorded.
+   */
+  takeElsewhere(stayId: string, nights: string[], at: Date): IResult<undefined> {
+    if (!this.givesEveryNight(nights, at)) return Result.fail(new NightsNotAvailable());
+    nights.forEach(night => this.#elsewhere.set(night, stayId));
+    return Result.ok();
+  }
+
+  /** The nights a stay recorded by hand took are free again: it was cancelled. Records nothing; answers whether any was freed. */
+  freeElsewhere(stayId: string): boolean {
+    const freed = [...this.#elsewhere].filter(([, id]) => id === stayId).map(([night]) => night);
+    freed.forEach(night => this.#elsewhere.delete(night));
+    return freed.length > 0;
+  }
+
   /** The nights some outside calendar's event blocks. */
   private importedNights(): Set<string> {
     const nights = new Set<string>();
@@ -458,7 +550,8 @@ export class ListingCalendar extends AggregateRoot {
   /** The host blocks the nights of the range. Nights already blocked stay blocked, and record nothing when none changed. */
   block(by: ListingCaller, range: NightRange, at: Date): IResult<undefined> {
     if (!this.actsForHost(by)) return Result.fail(new NotTheListingHost());
-    if (range.nights().some(night => this.holds(night, at))) return Result.fail(new NightsAlreadyBooked());
+    if (range.nights().some(night => this.holds(night, at) || this.takenElsewhere(night)))
+      return Result.fail(new NightsAlreadyBooked());
 
     const fresh = range.nights().filter(night => !this.#blocked.has(night));
     if (fresh.length === 0) return Result.ok();
@@ -591,7 +684,18 @@ export class ListingCalendar extends AggregateRoot {
    */
   givesEveryNight(nights: string[], at: Date, { for: asker = null }: Asker = {}): boolean {
     const imported = this.importedNights();
-    return nights.every(night => !this.#blocked.has(night) && !imported.has(night) && !this.holds(night, at, asker));
+    return nights.every(
+      night =>
+        !this.#blocked.has(night) &&
+        !imported.has(night) &&
+        !this.takenElsewhere(night) &&
+        !this.holds(night, at, asker),
+    );
+  }
+
+  /** Whether a stay recorded by hand takes the night (the outside-stays storm). */
+  private takenElsewhere(night: string): boolean {
+    return typeof this.#elsewhere.get(night) === 'string';
   }
 
   /**
@@ -602,7 +706,7 @@ export class ListingCalendar extends AggregateRoot {
     const imported = this.importedNights();
     return nights.map(date => ({
       date,
-      available: !this.#blocked.has(date) && !imported.has(date) && !this.holds(date, at),
+      available: !this.#blocked.has(date) && !imported.has(date) && !this.takenElsewhere(date) && !this.holds(date, at),
       source: imported.has(date) ? 'import' : null,
     }));
   }
@@ -622,6 +726,32 @@ export class ListingCalendar extends AggregateRoot {
    * may take, and how many of those a confirmed booking takes. A confirmed night is one taken with no hold; a night a
    * request or a traveller's hold keeps is neither. Records nothing.
    */
+  /**
+   * The nights a stay taken elsewhere takes in a calendar year that no confirmed booking here takes (the outside-stays storm): with
+   * `confirmedNightsIn`, the nights the city's cap counts. Records nothing.
+   */
+  elsewhereNightsIn(year: string): number {
+    return [...this.nightsElsewhere()].filter(night => yearOf(night) === year && !this.confirmedHere(night)).length;
+  }
+
+  /** Whether a confirmed booking that counts towards the city's cap takes the night. */
+  private confirmedHere(night: string): boolean {
+    const taken = this.#booked.get(night);
+    return taken !== undefined && taken.heldUntil === null && !taken.uncapped;
+  }
+
+  /**
+   * What the nights of the range say of the host's occupancy (the outside-stays storm): how many are not blocked by the host, how many of
+   * those a confirmed booking takes, and how many a stay taken elsewhere takes and no confirmed booking. Records nothing.
+   */
+  hostOccupancy(nights: string[]): { available: number; booked: number; elsewhere: number } {
+    const elsewhere = this.nightsElsewhere();
+    const open = nights.filter(night => !this.#blocked.has(night) || elsewhere.has(night));
+    const booked = open.filter(night => this.#booked.get(night)?.heldUntil === null).length;
+    const outside = open.filter(night => elsewhere.has(night) && this.#booked.get(night)?.heldUntil !== null).length;
+    return { available: open.length, booked, elsewhere: outside };
+  }
+
   occupancy(nights: string[]): { notBlocked: number; confirmed: number } {
     const imported = this.importedNights();
     const open = nights.filter(night => !this.#blocked.has(night) && !imported.has(night));
@@ -744,6 +874,9 @@ export class ListingCalendar extends AggregateRoot {
       })),
       conflicts: this.#conflicts.map(each => ({ ...each })),
       announcedConflicts: this.#announced.map(each => ({ ...each })),
+      elsewhereNights: [...this.#elsewhere]
+        .sort(([a], [b]) => ascending(a, b))
+        .map(([night, stayId]) => ({ night, stayId })),
       version: this.version,
     };
   }
@@ -755,9 +888,16 @@ export class ListingCalendar extends AggregateRoot {
   private withinNightCap(nights: string[], nightCap: number | null): boolean {
     if (nightCap === null) return true;
     const years = [...new Set(nights.map(yearOf))];
-    return years.every(
-      year => this.confirmedNightsIn(year) + nights.filter(night => yearOf(night) === year).length <= nightCap,
-    );
+    // The nights booked elsewhere count beside OpenStay's own, since it is the same home; a night counts once (the outside-stays storm).
+    const elsewhere = this.nightsElsewhere();
+    return years.every(year => {
+      const counted = new Set([...elsewhere].filter(night => yearOf(night) === year));
+      this.#booked.forEach((_, night) => {
+        if (yearOf(night) === year && this.confirmedHere(night)) counted.add(night);
+      });
+      nights.filter(night => yearOf(night) === year).forEach(night => counted.add(night));
+      return counted.size <= nightCap;
+    });
   }
 
   /**

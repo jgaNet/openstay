@@ -1,0 +1,14 @@
+operation: GetChannelTouristTaxes
+context: Booking
+mcp:
+  name: get_channel_tourist_taxes
+  description: >-
+    Every channel a stay is let through elsewhere, with whether it collects the tourist tax for the host.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:read]
+execution:
+  idempotent: true

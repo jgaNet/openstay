@@ -1,4 +1,5 @@
 import { BookingSchema } from '@Contexts/Booking/Presentation/API/REST/Routes/bookings.routes.schema';
+import { OutsideStaySchema } from '@Contexts/Booking/Presentation/API/REST/Routes/outside-stays.routes.schema';
 
 /** A range of nights: from the first night, up to the day after the last (not included). Shape only; the domain refuses a range that makes no sense. */
 export const HostRangeQuerySchema = {
@@ -21,8 +22,32 @@ const RefusedRangeSchema = {
 export const ListHostBookingsResSchema = {
   200: {
     type: 'array',
-    description: 'Requested and confirmed bookings, by check-in date, then listing id, then booking id',
-    items: BookingSchema,
+    description:
+      'Requested and confirmed bookings, and the stays taken elsewhere, each marked by `elsewhere`, by check-in date, then listing id, then id',
+    items: {
+      anyOf: [
+        {
+          ...BookingSchema,
+          required: [...BookingSchema.required, 'elsewhere'],
+          properties: {
+            ...BookingSchema.properties,
+            elsewhere: { type: 'boolean', enum: [false], description: 'A booking made on OpenStay' },
+          },
+        },
+        {
+          ...OutsideStaySchema,
+          required: [...OutsideStaySchema.required, 'elsewhere'],
+          properties: {
+            ...OutsideStaySchema.properties,
+            elsewhere: {
+              type: 'boolean',
+              enum: [true],
+              description: 'A stay taken elsewhere (the outside-stays storm)',
+            },
+          },
+        },
+      ],
+    },
   },
   ...RefusedRangeSchema,
 } as const;
@@ -33,14 +58,16 @@ export const GetHostOccupancyResSchema = {
     description: 'One listing per entry, in listing id order, whatever its state',
     items: {
       type: 'object',
-      required: ['listingId', 'availableNights', 'bookedNights', 'occupancy'],
+      required: ['listingId', 'availableNights', 'bookedNights', 'elsewhereNights', 'occupancy'],
       properties: {
         listingId: { type: 'string' },
-        availableNights: { type: 'integer' },
-        bookedNights: { type: 'integer' },
+        availableNights: { type: 'integer', description: 'The nights not blocked by the host' },
+        bookedNights: { type: 'integer', description: 'Among them, the nights booked here' },
+        elsewhereNights: { type: 'integer', description: 'Among them, the nights taken elsewhere and not here' },
         occupancy: {
           type: 'integer',
-          description: 'A whole percentage of availableNights, rounded down; 0 when there are none',
+          description:
+            'A whole percentage of availableNights, the nights booked here and elsewhere, rounded down; 0 when there are none',
         },
       },
     },

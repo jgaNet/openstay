@@ -110,6 +110,19 @@ const OUTSIDE_CALENDAR_HEALTH_COLUMNS = [
   `ALTER TABLE outside_calendars ADD COLUMN IF NOT EXISTS outage_id TEXT;`,
 ].join('\n');
 
+/**
+ * The nights booked elsewhere came after (the outside-stays storm): a row per night a stay recorded by hand takes, with its stay, and per
+ * past night an outside event held before it left its calendar, with none. Kept apart from the host's blocks and from the bookings'.
+ */
+const ELSEWHERE_NIGHTS_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS elsewhere_nights (
+    listing_id TEXT NOT NULL,
+    night TEXT NOT NULL,
+    stay_id TEXT,
+    PRIMARY KEY (listing_id, night)
+  );
+`;
+
 type Row = { id: string; listing_id: string; host_id: string; version: number; calendar_link: string | null };
 
 /**
@@ -130,6 +143,7 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         OUTSIDE_CALENDARS_SCHEMA,
         CONFLICTS_SCHEMA,
         OUTSIDE_CALENDAR_HEALTH_COLUMNS,
+        ELSEWHERE_NIGHTS_SCHEMA,
       ].join('\n'),
     );
   }
@@ -186,6 +200,10 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
       'SELECT url, uid, booking_id, id FROM announced_conflicts WHERE listing_id = ?',
       listingId,
     );
+    const elsewhere = await this.database.all<{ night: string; stay_id: string | null }>(
+      'SELECT night, stay_id FROM elsewhere_nights WHERE listing_id = ? ORDER BY night COLLATE "C"',
+      listingId,
+    );
     return ListingCalendar.fromSnapshot({
       id: row.id,
       listingId: row.listing_id,
@@ -225,6 +243,7 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         bookingId: each.booking_id,
         id: each.id,
       })),
+      elsewhereNights: elsewhere.map(each => ({ night: each.night, stayId: each.stay_id })),
       version: row.version,
     });
   }
@@ -281,6 +300,16 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         each.heldUntil,
         each.heldFor ?? null,
         each.uncapped ?? false,
+      );
+    }
+
+    await this.database.run('DELETE FROM elsewhere_nights WHERE listing_id = ?', s.listingId);
+    for (const each of s.elsewhereNights ?? []) {
+      await this.database.run(
+        'INSERT INTO elsewhere_nights (listing_id, night, stay_id) VALUES (?, ?, ?)',
+        s.listingId,
+        each.night,
+        each.stayId,
       );
     }
 

@@ -52,6 +52,7 @@ import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/Postgr
 import { AccountsAdministrators as ListingsAccountsAdministrators } from '@Contexts/Listings/Infrastructure/AccountsAdministrators';
 import { bookingWiring } from '@Contexts/Booking/module.local';
 import { CityNightCapsOfRegulations } from '@Contexts/Booking/Infrastructure/CityNightCapsOfRegulations';
+import { CityTouristTaxesOfRegulations } from '@Contexts/Booking/Infrastructure/CityTouristTaxesOfRegulations';
 import { AccountsAdministrators as ModerationAccountsAdministrators } from '@Contexts/Moderation/Infrastructure/AccountsAdministrators';
 import { ListingsHosts as ModerationListingsHosts } from '@Contexts/Moderation/Infrastructure/ListingsHosts';
 import { moderationWiring } from '@Contexts/Moderation/module.local';
@@ -203,8 +204,10 @@ import { hostRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/hosts
 import { calendarRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes';
 import { calendarLinkRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar-link.routes';
 import { importedCalendarsRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/imported-calendars.routes';
+import { outsideStaysRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/outside-stays.routes';
 import { calendarConflictsRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar-conflicts.routes';
 import { SyncOutsideCalendarsCommandEvent } from '@Contexts/Booking/Application/Commands/SyncOutsideCalendars/SyncOutsideCalendarsCommandEvent';
+import { EraseOutsideGuestsCommandEvent } from '@Contexts/Booking/Application/Commands/EraseOutsideGuests/EraseOutsideGuestsCommandEvent';
 import { holdRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/holds.routes';
 import { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes';
 import { AccountsHosts as BookingAccountsHosts } from '@Contexts/Booking/Infrastructure/AccountsHosts';
@@ -707,6 +710,9 @@ export async function createApplication({
     // A free stay is asked for by a traveller whose card Payments verified, never charged; Booking asks from Payments' read model
     // (the free-hosting storm).
     new PaymentsTravellerCards(new PostgresCardCheckQueries(database)),
+    // The tax a host has to declare for the stays taken elsewhere is read at the city's rate, which Booking asks Regulations for, from
+    // Regulations' read model (the outside-stays storm).
+    new CityTouristTaxesOfRegulations(regulations.queries),
   );
   // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
   // it is wired all the same: what needs the provider is refused, and the rest runs as before.
@@ -915,6 +921,7 @@ export async function createApplication({
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarLinkRoutes, { bookingModule: booking })
     .registerRoutes('/', importedCalendarsRoutes, { bookingModule: booking })
+    .registerRoutes('/', outsideStaysRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarConflictsRoutes, { bookingModule: booking })
     .registerRoutes('/', quoteRoutes, { bookingModule: booking })
     .registerRoutes('/', holdRoutes, { bookingModule: booking })
@@ -1012,6 +1019,7 @@ export async function createApplication({
       RequestOwedRefundsCommandEvent.set({}),
       RequestOwedPayoutsCommandEvent.set({}),
       SyncOutsideCalendarsCommandEvent.set({}),
+      EraseOutsideGuestsCommandEvent.set({}),
     ]) {
       app.getEventBus().publish(command, app.executionContext('jobs'));
     }

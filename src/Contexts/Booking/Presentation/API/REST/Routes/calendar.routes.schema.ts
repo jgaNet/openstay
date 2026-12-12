@@ -65,10 +65,15 @@ export const NightsBookedQuerySchema = {
 export const GetNightsBookedResSchema = {
   200: {
     type: 'object',
-    required: ['year', 'nights', 'cap'],
+    required: ['year', 'nights', 'elsewhereNights', 'cap'],
     properties: {
       year: { type: 'integer' },
       nights: { type: 'integer' },
+      elsewhereNights: {
+        type: 'integer',
+        description:
+          'The nights booked elsewhere in the year and not here: the cap counts them beside the nights booked here',
+      },
       cap: { type: ['integer', 'null'] },
     },
   },

@@ -157,6 +157,29 @@ import { PostgresQuotes } from '@Contexts/Booking/Infrastructure/PostgresQuotes'
 import { Clock } from '@SharedKernel/Application/Clock';
 import { ApprovalGrantedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/ApprovalGrantedIntegrationEventHandler';
 import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ApprovalIntegrationEvents';
+import { RecordOutsideStayCommandEvent } from '@Contexts/Booking/Application/Commands/RecordOutsideStay/RecordOutsideStayCommandEvent';
+import { RecordOutsideStayCommandHandler } from '@Contexts/Booking/Application/Commands/RecordOutsideStay/RecordOutsideStayCommandHandler';
+import { CompleteOutsideStayCommandEvent } from '@Contexts/Booking/Application/Commands/CompleteOutsideStay/CompleteOutsideStayCommandEvent';
+import { CompleteOutsideStayCommandHandler } from '@Contexts/Booking/Application/Commands/CompleteOutsideStay/CompleteOutsideStayCommandHandler';
+import { CancelOutsideStayCommandEvent } from '@Contexts/Booking/Application/Commands/CancelOutsideStay/CancelOutsideStayCommandEvent';
+import { CancelOutsideStayCommandHandler } from '@Contexts/Booking/Application/Commands/CancelOutsideStay/CancelOutsideStayCommandHandler';
+import { SetChannelTouristTaxCommandEvent } from '@Contexts/Booking/Application/Commands/SetChannelTouristTax/SetChannelTouristTaxCommandEvent';
+import { SetChannelTouristTaxCommandHandler } from '@Contexts/Booking/Application/Commands/SetChannelTouristTax/SetChannelTouristTaxCommandHandler';
+import { EraseOutsideGuestsCommandEvent } from '@Contexts/Booking/Application/Commands/EraseOutsideGuests/EraseOutsideGuestsCommandEvent';
+import { EraseOutsideGuestsCommandHandler } from '@Contexts/Booking/Application/Commands/EraseOutsideGuests/EraseOutsideGuestsCommandHandler';
+import { ImportedNightsBlockedHandler } from '@Contexts/Booking/Application/Events/ImportedNightsBlockedHandler';
+import { ImportedNightsReleasedHandler } from '@Contexts/Booking/Application/Events/ImportedNightsReleasedHandler';
+import { GetOutsideStaysQueryHandler } from '@Contexts/Booking/Application/Queries/GetOutsideStays/GetOutsideStaysQueryHandler';
+import { GetOutsideEarningsQueryHandler } from '@Contexts/Booking/Application/Queries/GetOutsideEarnings/GetOutsideEarningsQueryHandler';
+import { GetTouristTaxToDeclareQueryHandler } from '@Contexts/Booking/Application/Queries/GetTouristTaxToDeclare/GetTouristTaxToDeclareQueryHandler';
+import { GetChannelTouristTaxesQueryHandler } from '@Contexts/Booking/Application/Queries/GetChannelTouristTaxes/GetChannelTouristTaxesQueryHandler';
+import { ICityTouristTaxes } from '@Contexts/Booking/Application/Ports/ICityTouristTaxes';
+import { PostgresOutsideStays } from '@Contexts/Booking/Infrastructure/PostgresOutsideStays';
+import { PostgresHostChannels } from '@Contexts/Booking/Infrastructure/PostgresHostChannels';
+import {
+  ImportedNightsBlockedEvent,
+  ImportedNightsReleasedEvent,
+} from '@Contexts/Booking/Domain/Calendar/CalendarEvents';
 
 /**
  * The Booking context, wired to the database the application keeps its state in, to the terms of the listings it asks
@@ -189,6 +212,9 @@ import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/Integ
  * An imported event that shares a night with a confirmed booking is a conflict (feature 97): the sweep recognises it, the booking stands,
  * and CalendarConflictFound tells Notifications of it once per calendar, event and booking (docs/adr/0095-an-imported-event-on-booked-nights-leaves-the-booking-standing-and-the-host-is-told-once.md).
  * A few units of a Hotels room type blocked by their type block each unit listing's calendar here, as its host would (the hotels storm).
+ * A stay taken elsewhere (the outside-stays storm) is born from each event an outside calendar holds, through the policies on the imported
+ * nights, or recorded by hand on free nights the calendar takes; its nights count in the city's cap, and its host completes it. The tax to
+ * declare reads each city's rate through `touristTaxes`, from Regulations; a sweep erases a guest's name three years after the stay ended.
  */
 export function bookingWiring(
   database: PostgresDatabase,
@@ -211,6 +237,7 @@ export function bookingWiring(
   termsAcceptances: ITermsAcceptances,
   approvals: IApprovals,
   cards: ITravellerCards,
+  touristTaxes: ICityTouristTaxes,
   outsideCalendars: IOutsideCalendars = new HttpOutsideCalendars(),
 ): Module {
   if (!Number.isInteger(quoteTtlSeconds) || quoteTtlSeconds < 1) {
@@ -241,6 +268,8 @@ export function bookingWiring(
   const demoHosts: IDemoHosts = new PostgresDemoHosts(database);
   const calendarExports = new PostgresCalendarExports(database);
   const linkSecrets: ICalendarLinkSecrets = new RandomCalendarLinkSecrets();
+  const outsideStays = new PostgresOutsideStays(database);
+  const hostChannels = new PostgresHostChannels(database);
   /** What a change of dates reads, for the command and for its preview alike (ADR 100). */
   const dateChange = new DateChange({
     listings: listingTerms,
@@ -397,6 +426,26 @@ export function bookingWiring(
         event: PresumeArrivalsCommandEvent,
         handlers: [new PresumeArrivalsCommandHandler(bookings, listingTerms, clock)],
       },
+      {
+        event: RecordOutsideStayCommandEvent,
+        handlers: [new RecordOutsideStayCommandHandler(listingTerms, calendars, outsideStays, collaborators, clock)],
+      },
+      {
+        event: CompleteOutsideStayCommandEvent,
+        handlers: [new CompleteOutsideStayCommandHandler(outsideStays, listingTerms, collaborators)],
+      },
+      {
+        event: CancelOutsideStayCommandEvent,
+        handlers: [new CancelOutsideStayCommandHandler(outsideStays, calendars, listingTerms, collaborators)],
+      },
+      {
+        event: SetChannelTouristTaxCommandEvent,
+        handlers: [new SetChannelTouristTaxCommandHandler(hostChannels, hosts)],
+      },
+      {
+        event: EraseOutsideGuestsCommandEvent,
+        handlers: [new EraseOutsideGuestsCommandHandler(outsideStays, clock)],
+      },
     ],
     domainEvents: [
       {
@@ -460,6 +509,15 @@ export function bookingWiring(
         event: ArrivalPresumedEvent,
         handlers: [new ArrivalPresumedHandler()],
       },
+      // Each event an outside calendar holds is a stay taken elsewhere, followed by its UID (the outside-stays storm).
+      {
+        event: ImportedNightsBlockedEvent,
+        handlers: [new ImportedNightsBlockedHandler(calendars, outsideStays)],
+      },
+      {
+        event: ImportedNightsReleasedEvent,
+        handlers: [new ImportedNightsReleasedHandler(calendars, outsideStays, clock)],
+      },
     ],
     integrationEvents: [
       {
@@ -484,7 +542,7 @@ export function bookingWiring(
       },
       {
         event: AccountClosedIntegrationEvent,
-        handlers: [new AccountClosedIntegrationEventHandler(holds, calendars, clock)],
+        handlers: [new AccountClosedIntegrationEventHandler(holds, calendars, clock, outsideStays)],
       },
       {
         event: AccountSuspendedIntegrationEvent,
@@ -530,13 +588,17 @@ export function bookingWiring(
       new GetMyBookingsQueryHandler(bookingQueries),
       new GetListingBookingsQueryHandler(bookingQueries, listingTerms, collaborators),
       new GetMyHoldsQueryHandler(new PostgresHoldQueries(database), clock),
-      new GetHostBookingsQueryHandler(bookingQueries, hosts),
+      new GetHostBookingsQueryHandler(bookingQueries, hosts, outsideStays),
       new GetHostOccupancyQueryHandler(listingTerms, calendars, hosts),
       new GetNightsBookedQueryHandler(listingTerms, calendars, collaborators, nightCaps),
       new GetCalendarLinkQueryHandler(listingTerms, calendars, collaborators, linkSecrets),
       new ExportCalendarQueryHandler(calendarExports, clock),
       new GetImportedCalendarsQueryHandler(listingTerms, calendars, collaborators),
       new GetCalendarConflictsQueryHandler(listingTerms, calendars, collaborators),
+      new GetOutsideStaysQueryHandler(outsideStays, listingTerms, collaborators),
+      new GetOutsideEarningsQueryHandler(outsideStays, hosts),
+      new GetTouristTaxToDeclareQueryHandler(outsideStays, hosts, listingTerms, hostChannels, touristTaxes),
+      new GetChannelTouristTaxesQueryHandler(hostChannels, hosts),
     ],
   });
 }
