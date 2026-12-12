@@ -4,7 +4,7 @@ intent: >-
   A host who keeps Airbnb, or a hotel's management system, beside OpenStay knows each outside calendar is still followed: each
   link says why its last fetch failed, the host is told once when a link has not answered for six hours and once when it
   answers again, and a listing that follows outside calendars is advised to take bookings on request.
-done: false
+done: true
 hotSpots:
 - question: How long without an answer before the host is told?
   decision: >-
