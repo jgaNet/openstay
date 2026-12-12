@@ -608,3 +608,180 @@ describe('Payments → Support', () => {
     });
   });
 });
+
+/** A second venue, its host reading French, asked for by two renters: the pairs this feature crosses, each found by its own id. */
+let secondHost: Person;
+let stranger: Person;
+let renter: Person;
+let refusedRenter: Person;
+let barn: string;
+/** Held the day before, from day 40 to day 41: the damage claimed on it reads its stay through Booking. */
+let barnBooking: string;
+/** Refused on its card the day before, from day 42 to day 43: both sides are told, the host in French. */
+let refusedBooking: string;
+
+/** A request for the barn: quoted for its people and its sleepers, asked for a birthday, with a message. */
+async function askBarn(by: Person, from: number, to: number): Promise<string> {
+  const quoted = await command(
+    'POST',
+    '/quotes',
+    { listingId: barn, checkIn: day(from), checkOut: day(to), guests: 50, sleepers: 2 },
+    by.token,
+  );
+  expect(quoted.status).toBe('SUCCESS');
+  const asked = await command(
+    'POST',
+    '/bookings',
+    { quoteId: quoted.result!.id, eventType: 'birthday', introduction: 'A fiftieth birthday, two of us sleep there.' },
+    by.token,
+  );
+  expect(asked.status).toBe('SUCCESS');
+  return asked.result!.id;
+}
+
+describe('Accounts → Listings', () => {
+  it('makes a listing an event venue for the host account that drafted it, and for no other account', async () => {
+    secondHost = await account('event-venues-second-host@example.com', ['host']);
+    stranger = await account('event-venues-stranger@example.com', ['host']);
+    renter = await account('event-venues-renter@example.com', ['traveller']);
+    refusedRenter = await account('event-venues-refused-renter@example.com', ['traveller']);
+    expect((await command('PUT', '/accounts/me/language', { language: 'fr' }, secondHost.token)).status).toBe(
+      'SUCCESS',
+    );
+
+    barn = (
+      await command(
+        'POST',
+        '/listings',
+        {
+          title: 'The barn',
+          city: CITY,
+          capacity: 4,
+          nightlyPrice: 30000,
+          cleaningFee: 0,
+          cancellationPolicy: 'flexible',
+        },
+        secondHost.token,
+      )
+    ).result!.id;
+    const settings = { venue: true, attendees: 80, sleeps: 4, eventTypes: ['seminar', 'birthday'], deposit: 30000 };
+    expect(await command('PUT', `/listings/${barn}/event-venue`, settings, stranger.token)).toMatchObject({
+      status: 'ERROR',
+    });
+    expect((await command('PUT', `/listings/${barn}/event-venue`, settings, secondHost.token)).status).toBe('SUCCESS');
+    expect((await read(`/listings/${barn}`, secondHost.token)).body).toMatchObject({
+      id: barn,
+      hostId: secondHost.id,
+      bookingMode: 'request',
+      eventVenue: { attendees: 80, sleeps: 4, eventTypes: ['birthday', 'seminar'], deposit: 30000 },
+    });
+    expect((await command('POST', `/listings/${barn}/publish`, undefined, secondHost.token)).status).toBe('SUCCESS');
+  });
+});
+
+describe('Booking → Notifications', () => {
+  it('tells the host of the request for an event and the renter of its acceptance, about the very booking', async () => {
+    await verifyCard(renter);
+    declined.add(await verifyCard(refusedRenter));
+    barnBooking = await askBarn(renter, 40, 41);
+    refusedBooking = await askBarn(refusedRenter, 42, 43);
+    expect((await read(`/bookings/${barnBooking}`, renter.token)).body).toMatchObject({
+      status: 'requested',
+      event: { type: 'birthday', attendees: 50, sleepers: 2, deposit: 30000 },
+    });
+
+    await waitFor(
+      async () => offers.filter(offer => offer.kind === 'booking-requested' && offer.bookingId === barnBooking),
+      found => found.some(offer => offer.hostId === secondHost.id && offer.lang === 'fr'),
+    );
+    for (const bookingId of [barnBooking, refusedBooking]) {
+      expect((await command('POST', `/bookings/${bookingId}/accept`, undefined, secondHost.token)).status).toBe(
+        'SUCCESS',
+      );
+      expect((await command('POST', `/bookings/${bookingId}/declare-paid`, undefined, secondHost.token)).status).toBe(
+        'SUCCESS',
+      );
+    }
+    await waitFor(
+      async () => offers.filter(offer => offer.kind === 'booking-accepted' && offer.bookingId === barnBooking),
+      found => found.some(offer => Object.values(offer).includes(renter.id)),
+    );
+  });
+});
+
+describe('Accounts → Payments', () => {
+  it('lets the renter and the host account of the venue read the deposit the booking asked for, and no other host', async () => {
+    const asked = await depositUntil(barnBooking, renter.token, 'requested');
+    expect(asked).toMatchObject({ bookingId: barnBooking, amount: 30000, holdOn: day(39), releaseOn: day(44) });
+    expect((await read(`/bookings/${barnBooking}/deposit`, secondHost.token)).body).toMatchObject({
+      bookingId: barnBooking,
+    });
+    expect((await read(`/bookings/${barnBooking}/deposit`, stranger.token)).status).toBe(404);
+  });
+});
+
+describe('Booking → Support', () => {
+  it("opens the host's damage claim on the very stay Booking answers, and refuses it to the renter and to another host", async () => {
+    await at(39);
+    await depositUntil(barnBooking, renter.token, 'held');
+    const claim = { amount: 10000, description: 'A door off its hinges' };
+    expect(await act('POST', `/bookings/${barnBooking}/damage-claims`, claim, renter.token)).toMatchObject({
+      error: 'NotAllowed',
+    });
+    expect(await act('POST', `/bookings/${barnBooking}/damage-claims`, claim, stranger.token)).toMatchObject({
+      status: 'ERROR',
+    });
+    const opened = await act('POST', `/bookings/${barnBooking}/damage-claims`, claim, secondHost.token);
+    expect(opened.status).toBe('SUCCESS');
+    expect((await read(`/claims/${opened.result!.id}`, secondHost.token)).body).toMatchObject({
+      id: opened.result!.id,
+      bookingId: barnBooking,
+      kind: 'damage',
+      openedBy: 'host',
+      amount: 10000,
+    });
+  });
+});
+
+describe('Listings → Payments', () => {
+  it('lets the host of the venue keep the event without the deposit the card refused, and no other host', async () => {
+    await at(41);
+    await depositUntil(refusedBooking, refusedRenter.token, 'hold-failed');
+    expect(await command('POST', `/bookings/${refusedBooking}/deposit/waive`, undefined, stranger.token)).toMatchObject(
+      { status: 'ERROR' },
+    );
+    expect(
+      await command('POST', `/bookings/${refusedBooking}/deposit/waive`, undefined, secondHost.token),
+    ).toMatchObject({ status: 'SUCCESS', result: { bookingId: refusedBooking, status: 'waived' } });
+  });
+});
+
+describe('Accounts → Notifications', () => {
+  it('tells each side of a refused hold in the language their account reads', async () => {
+    const told = await waitFor(
+      async () => offers.filter(offer => offer.kind === 'deposit-hold-failed' && offer.bookingId === refusedBooking),
+      found => found.length >= 2,
+    );
+    expect(told.find(offer => offer.accountId === secondHost.id)).toMatchObject({ side: 'host', lang: 'fr' });
+    expect(told.find(offer => offer.accountId === refusedRenter.id)).toMatchObject({ side: 'traveller' });
+  });
+});
+
+describe('Booking → Moderation', () => {
+  it('counts the accepted events the renter cancels, and flags the account the requests answered', async () => {
+    for (let n = 0; n < 4; n++) {
+      const bookingId = await askBarn(renter, 50 + n * 4, 51 + n * 4);
+      expect((await command('POST', `/bookings/${bookingId}/accept`, undefined, secondHost.token)).status).toBe(
+        'SUCCESS',
+      );
+      expect((await command('POST', `/bookings/${bookingId}/cancel`, undefined, renter.token)).status).toBe('SUCCESS');
+    }
+    const flagged = await waitFor(
+      async () => (await read<{ accountId: string; kind: string }[]>('/admin/flags', admin.token)).body,
+      flags => flags.some(flag => flag.accountId === renter.id),
+    );
+    expect(flagged.filter(flag => flag.accountId === renter.id)).toMatchObject([
+      { accountId: renter.id, kind: 'many-cancellations' },
+    ]);
+  });
+});
