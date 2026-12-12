@@ -1,4 +1,5 @@
 # 147. A pending payout account is read with a new onboarding link, and is enabled once it may receive transfers
+> Amended by ADR 152: a Stripe account is opened with `card_payments` requested beside `transfers`, since Stripe opens transfers alone only for a platform it approved; it is still enabled by its transfers and payouts, never by `charges_enabled`.
 
 Date: 2026-12-11. **Accepted**, by the maintainer, when a host asked to be paid through Stripe. Amends ADR 31 (one payout account
 per host, which only the provider moves).
