@@ -11,6 +11,8 @@ import {
   InvalidGuests,
   InvalidMaxPrice,
   InvalidFreeFilter,
+  InvalidVenuesFilter,
+  InvalidEventTypeFilter,
   InvalidPets,
   NoNight,
   SearchNeedsCity,
@@ -46,6 +48,10 @@ export interface SearchFilters {
   pets: boolean;
   /** Only the listings hosted for free (the free-hosting storm): `false`, the default, finds them with the others. */
   free: boolean;
+  /** Only the event venues (the event-venues storm): `false`, the default, finds them with the homes. */
+  venues: boolean;
+  /** Only the venues that take this event (the event-venues storm); `null` filters nothing. */
+  eventType: string | null;
 }
 
 /**
@@ -112,6 +118,8 @@ export class Search extends ValueObject<SearchDetails> {
       settings?: unknown;
       pets?: unknown;
       free?: unknown;
+      venues?: unknown;
+      eventType?: unknown;
       sort?: unknown;
       example?: unknown;
     },
@@ -168,6 +176,8 @@ export class Search extends ValueObject<SearchDetails> {
       a.filters.currency === b.filters.currency &&
       a.filters.pets === b.filters.pets &&
       a.filters.free === b.filters.free &&
+      a.filters.venues === b.filters.venues &&
+      a.filters.eventType === b.filters.eventType &&
       a.filters.amenities.length === b.filters.amenities.length &&
       a.filters.amenities.every((name, i) => name === b.filters.amenities[i]) &&
       a.filters.settings.length === b.filters.settings.length &&
@@ -230,6 +240,8 @@ function parseFilters(
     settings?: unknown;
     pets?: unknown;
     free?: unknown;
+    venues?: unknown;
+    eventType?: unknown;
   },
   settingNames: readonly string[],
 ): IResult<SearchFilters> {
@@ -245,6 +257,10 @@ function parseFilters(
   if (pets.isFailure()) return Result.fail(pets.error);
   const free = parseFree(raw.free);
   if (free.isFailure()) return Result.fail(free.error);
+  const venues = parseVenues(raw.venues);
+  if (venues.isFailure()) return Result.fail(venues.error);
+  const eventType = parseEventType(raw.eventType);
+  if (eventType.isFailure()) return Result.fail(eventType.error);
   return Result.ok({
     currency: currency ? (currency.data as Currency).code : null,
     maxPrice: maxPrice.data,
@@ -252,6 +268,8 @@ function parseFilters(
     settings: settings.data,
     pets: pets.data,
     free: free.data,
+    venues: venues.data,
+    eventType: eventType.data,
   });
 }
 
@@ -304,6 +322,23 @@ function parseFree(raw: unknown): IResult<boolean> {
   if (raw === undefined || raw === 'false') return Result.ok(false);
   if (raw === 'true') return Result.ok(true);
   return Result.fail(new InvalidFreeFilter(raw));
+}
+
+/** Not given, or `false`: homes and venues. `true`: only the event venues (the event-venues storm). */
+function parseVenues(raw: unknown): IResult<boolean> {
+  if (raw === undefined || raw === 'false') return Result.ok(false);
+  if (raw === 'true') return Result.ok(true);
+  return Result.fail(new InvalidVenuesFilter(raw));
+}
+
+/**
+ * Not given: no event. Given: the name of one event, as `GET /event-types` lists them, which keeps only the venues that take it (the
+ * event-venues storm). A name that is no event's finds no venue.
+ */
+function parseEventType(raw: unknown): IResult<string | null> {
+  if (raw === undefined) return Result.ok(null);
+  if (typeof raw !== 'string' || !/^[a-z]+(-[a-z]+)*$/.test(raw)) return Result.fail(new InvalidEventTypeFilter(raw));
+  return Result.ok(raw);
 }
 
 /** Not given, or `default`: the order the port gives. `rating`: the highest rating first. Any other value is refused. */

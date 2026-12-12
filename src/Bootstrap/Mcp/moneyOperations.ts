@@ -33,6 +33,10 @@ import {
   RequestInvoiceBodySchema,
 } from '@Contexts/Payments/Presentation/API/REST/Routes/invoices.routes.schema';
 import { VerifyCardCommandEvent } from '@Contexts/Payments/Application/Commands/VerifyCard/VerifyCardCommandEvent';
+import { RetryDepositHoldCommandEvent } from '@Contexts/Payments/Application/Commands/RetryDepositHold/RetryDepositHoldCommandEvent';
+import { WaiveDepositCommandEvent } from '@Contexts/Payments/Application/Commands/WaiveDeposit/WaiveDepositCommandEvent';
+import { GetDepositQueryHandler } from '@Contexts/Payments/Application/Queries/GetDeposit/GetDepositQueryHandler';
+import { GetDepositResSchema } from '@Contexts/Payments/Presentation/API/REST/Routes/deposits.routes.schema';
 import { GetCardCheckQueryHandler } from '@Contexts/Payments/Application/Queries/GetCardCheck/GetCardCheckQueryHandler';
 import { GetCardCheckResSchema } from '@Contexts/Payments/Presentation/API/REST/Routes/card-check.routes.schema';
 import { OpenPayoutAccountCommandEvent } from '@Contexts/Payments/Application/Commands/OpenPayoutAccount/OpenPayoutAccountCommandEvent';
@@ -144,6 +148,9 @@ const DONE = (field: string): JsonSchema => ({
 const readPayment = (application: Application, context: ExecutionContext, bookingId: string) =>
   application.getModule('Payments').getQuery(GetBookingPaymentQueryHandler).handle({ bookingId }, context);
 
+const readDeposit = (application: Application, context: ExecutionContext, bookingId: string) =>
+  application.getModule('Payments').getQuery(GetDepositQueryHandler).handle({ bookingId }, context);
+
 const query = (
   name: string,
   context: string,
@@ -229,9 +236,17 @@ export const moneyOperations: Operation[] = [
     context: 'Payments',
     anonymous: false,
     idempotent: false,
-    input: NOTHING,
+    input: {
+      type: 'object',
+      properties: {
+        another: {
+          type: 'boolean',
+          description: "Verify another card, when the provider could not hold a venue's deposit on the one verified",
+        },
+      },
+    },
     output: answer(GetCardCheckResSchema as unknown as Answers),
-    command: () => VerifyCardCommandEvent.set({}),
+    command: input => VerifyCardCommandEvent.set({ another: input.another === true }),
     async run(input, context, application) {
       return publishThen(this.command!, input, context, () =>
         application.getModule('Payments').getQuery(GetCardCheckQueryHandler).handle(undefined, context),
@@ -246,6 +261,44 @@ export const moneyOperations: Operation[] = [
     (_input, context, application) =>
       application.getModule('Payments').getQuery(GetCardCheckQueryHandler).handle(undefined, context),
   ),
+  // An event venue's deposit (the event-venues storm): read by both sides, held again by the traveller, waived by the host side.
+  query(
+    'GetDeposit',
+    'Payments',
+    ONE('bookingId'),
+    GetDepositResSchema as unknown as Answers,
+    (input, context, application) => readDeposit(application, context, String(input.bookingId)),
+  ),
+  {
+    name: 'RetryDepositHold',
+    kind: 'command',
+    context: 'Payments',
+    anonymous: false,
+    idempotent: false,
+    input: ONE('bookingId'),
+    output: answer(GetDepositResSchema as unknown as Answers),
+    command: input => RetryDepositHoldCommandEvent.set({ bookingId: String(input.bookingId) }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        readDeposit(application, context, String(input.bookingId)),
+      );
+    },
+  },
+  {
+    name: 'WaiveDeposit',
+    kind: 'command',
+    context: 'Payments',
+    anonymous: false,
+    idempotent: false,
+    input: ONE('bookingId'),
+    output: answer(GetDepositResSchema as unknown as Answers),
+    command: input => WaiveDepositCommandEvent.set({ bookingId: String(input.bookingId) }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        readDeposit(application, context, String(input.bookingId)),
+      );
+    },
+  },
   // How the host is paid.
   {
     name: 'OpenPayoutAccount',

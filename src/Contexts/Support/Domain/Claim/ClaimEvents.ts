@@ -1,11 +1,12 @@
 import { DomainEvent } from '@Architecture/Domain';
 
-import { DecisionOutcome, OpenedBy } from './DTOs';
+import { ClaimKind, DecisionOutcome, OpenedBy } from './DTOs';
 
 /** A claim was opened on a stay that took place, by one side of it. */
 export class ClaimOpenedEvent extends DomainEvent<{
   claimId: string;
   bookingId: string;
+  kind: ClaimKind;
   openedBy: OpenedBy;
   amount: number;
   at: string;
@@ -26,6 +27,7 @@ export class ClaimAnsweredEvent extends DomainEvent<{
 export class ClaimDecidedEvent extends DomainEvent<{
   claimId: string;
   bookingId: string;
+  kind: ClaimKind;
   outcome: DecisionOutcome;
   note: string;
   amount: number | null;

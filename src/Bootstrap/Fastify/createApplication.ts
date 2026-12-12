@@ -70,6 +70,8 @@ import { PostgresClaimQueries } from '@Contexts/Support/Infrastructure/PostgresC
 import { PostgresTicketQueries } from '@Contexts/Support/Infrastructure/PostgresTicketQueries';
 import { reviewsWiring } from '@Contexts/Reviews/module.local';
 import { PaymentsClaimRefunds } from '@Contexts/Support/Infrastructure/PaymentsClaimRefunds';
+import { PaymentsHeldDeposits } from '@Contexts/Support/Infrastructure/PaymentsHeldDeposits';
+import { PostgresDepositQueries } from '@Contexts/Payments/Infrastructure/PostgresDeposits';
 import { supportWiring } from '@Contexts/Support/module.local';
 import { claimRoutes } from '@Contexts/Support/Presentation/API/REST/Routes/claims.routes';
 import { ticketRoutes } from '@Contexts/Support/Presentation/API/REST/Routes/tickets.routes';
@@ -131,6 +133,9 @@ import { StripeWebhooks } from '@Contexts/Payments/Infrastructure/StripeWebhooks
 import { bankDetailsRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/bank-details.routes';
 import { payoutRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payouts.routes';
 import { cardCheckRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/card-check.routes';
+import { depositRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/deposits.routes';
+import { HoldDepositsCommandEvent } from '@Contexts/Payments/Application/Commands/HoldDeposits/HoldDepositsCommandEvent';
+import { ReleaseDepositsCommandEvent } from '@Contexts/Payments/Application/Commands/ReleaseDeposits/ReleaseDepositsCommandEvent';
 import { PostgresCardCheckQueries } from '@Contexts/Payments/Infrastructure/PostgresCardChecks';
 import { PaymentsTravellerCards } from '@Contexts/Booking/Infrastructure/PaymentsTravellerCards';
 import { receiptRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/receipts.routes';
@@ -784,6 +789,8 @@ export async function createApplication({
     new SupportAccountsAdministrators(accounts.accountQueries),
     // A claim shows the refund its decision made, as Payments' read model says it (request 72, ADR 75).
     new PaymentsClaimRefunds(new PostgresPaymentQueries(database, clock, transferConfirmDays)),
+    // A host's damage claim is made against the deposit Payments holds, as its read model says it (the event-venues storm).
+    new PaymentsHeldDeposits(new PostgresDepositQueries(database)),
     clock,
   );
   // Backoffice writes down every administrator decision another context announces, and an administrator reads them by subject (ADR 70).
@@ -919,6 +926,7 @@ export async function createApplication({
     .registerRoutes('/', hostRoutes, { bookingModule: booking })
     .registerRoutes('/', payoutRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', cardCheckRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', depositRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', payoutPauseRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', receiptRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', invoiceRoutes, { paymentsModule: payments.module })
@@ -998,7 +1006,8 @@ export async function createApplication({
   // slow machine, found no table yet and aborted that transaction (CI, 28 November).
   // The jobs send their commands on a timer, as nobody, every `jobsIntervalSeconds`: the requests whose time has passed expire, the
   // bookings not paid by their deadline lapse, the refunds owed are asked of the provider again, and the payouts owed to hosts are asked
-  // of the provider (ADR 37), and the outside calendars the listings follow are fetched (feature 96). The Tracker records each run
+  // of the provider (ADR 37), and the outside calendars the listings follow are fetched (feature 96); the event venues' deposits are held the
+  // day before their event and let go of after it (the event-venues storm). The Tracker records each run
   // like any operation. The timer does not keep the process alive, and it is stopped before the file is closed (ADR 34).
   // Each command gets a context of its own: a context runs one transaction at a time, and the commands run concurrently.
   const jobs = setInterval(() => {
@@ -1010,6 +1019,8 @@ export async function createApplication({
       RequestOwedRefundsCommandEvent.set({}),
       RequestOwedPayoutsCommandEvent.set({}),
       SyncOutsideCalendarsCommandEvent.set({}),
+      HoldDepositsCommandEvent.set({}),
+      ReleaseDepositsCommandEvent.set({}),
     ]) {
       app.getEventBus().publish(command, app.executionContext('jobs'));
     }

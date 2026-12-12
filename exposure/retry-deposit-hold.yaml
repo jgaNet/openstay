@@ -1,0 +1,14 @@
+operation: RetryDepositHold
+context: Payments
+mcp:
+  name: retry_deposit_hold
+  description: >-
+    Asks again, for the traveller of an event venue's booking, for the deposit the provider could not hold, on the card verified since (verify_card with another: true starts the check of another card). Only after a failed hold (DepositHoldNotFailed), and only with a verified card (NoVerifiedCard). Answers the deposit: held, or failed again with the provider's reason.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:write]
+execution:
+  idempotent: false

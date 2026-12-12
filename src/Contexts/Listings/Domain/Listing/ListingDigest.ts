@@ -21,6 +21,8 @@ export interface ListingBindingContent {
   freeMaxNights?: number | null;
   /** Whether the host of a free listing asks for a verified card; absent or false otherwise. */
   freeCardRequired?: boolean;
+  /** What the listing is as an event venue; `null` or absent for a home (the event-venues storm). */
+  eventVenue?: { attendees: number; sleeps: number; eventTypes: string[]; deposit: number } | null;
 }
 
 /**
@@ -50,6 +52,12 @@ export function digestOfListing(content: ListingBindingContent): string {
     ...(content.freeMaxNights ? [`free:${content.freeMaxNights}`] : []),
     // A host who asks for a verified card approves knowing it; a listing that asks none keeps the digest it had.
     ...(content.freeMaxNights && content.freeCardRequired ? ['card'] : []),
+    // A venue's digest says what it receives and the deposit it asks; a home keeps the digest it had (the event-venues storm).
+    ...(content.eventVenue
+      ? [
+          `venue:${content.eventVenue.attendees}:${content.eventVenue.sleeps}:${content.eventVenue.eventTypes.join(',')}:${content.eventVenue.deposit}`,
+        ]
+      : []),
   ].join('\n');
   return createHash('sha256').update(text, 'utf8').digest('hex');
 }

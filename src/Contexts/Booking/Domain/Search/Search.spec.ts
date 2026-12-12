@@ -10,7 +10,16 @@ describe('Search', () => {
       area: null,
       stay: null,
       guests: 1,
-      filters: { currency: null, maxPrice: null, amenities: [], settings: [], pets: false, free: false },
+      filters: {
+        currency: null,
+        maxPrice: null,
+        amenities: [],
+        settings: [],
+        pets: false,
+        free: false,
+        venues: false,
+        eventType: null,
+      },
       sort: 'default',
       examples: 'none',
     });
@@ -31,6 +40,8 @@ describe('Search', () => {
       settings: [],
       pets: true,
       free: false,
+      venues: false,
+      eventType: null,
     });
   });
 
@@ -56,6 +67,8 @@ describe('Search', () => {
       settings: [],
       pets: false,
       free: false,
+      venues: false,
+      eventType: null,
     });
   });
 

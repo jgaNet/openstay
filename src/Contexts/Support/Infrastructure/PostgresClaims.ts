@@ -3,7 +3,7 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 
 import { ClaimAlreadyOpen } from '@Contexts/Support/Domain/Claim/ClaimExceptions';
 import { Claim } from '@Contexts/Support/Domain/Claim/Claim';
-import { ClaimSnapshot, ClaimStatus, DecisionOutcome, OpenedBy } from '@Contexts/Support/Domain/Claim/DTOs';
+import { ClaimKind, ClaimSnapshot, ClaimStatus, DecisionOutcome, OpenedBy } from '@Contexts/Support/Domain/Claim/DTOs';
 import { IClaimRepository } from '@Contexts/Support/Domain/Claim/Ports/IClaimRepository';
 
 import { SUPPORT_SCHEMA } from './SupportSchema';
@@ -12,6 +12,7 @@ import { SUPPORT_SCHEMA } from './SupportSchema';
 export type ClaimRow = {
   id: string;
   booking_id: string;
+  kind: ClaimKind | null;
   opened_by: OpenedBy;
   opened_by_id: string;
   amount: number;
@@ -35,6 +36,7 @@ export function snapshotOf(row: ClaimRow): ClaimSnapshot {
     id: row.id,
     version: row.version,
     bookingId: row.booking_id,
+    kind: row.kind ?? 'stay',
     openedBy: row.opened_by,
     openedById: row.opened_by_id,
     amount: row.amount,
@@ -86,10 +88,11 @@ export class PostgresClaims implements IClaimRepository {
       const changes =
         s.version === 0
           ? await this.database.run(
-              `INSERT INTO claims (id, booking_id, opened_by, opened_by_id, amount, description, created_at, status, version)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+              `INSERT INTO claims (id, booking_id, kind, opened_by, opened_by_id, amount, description, created_at, status, version)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
               s.id,
               s.bookingId,
+              s.kind ?? 'stay',
               s.openedBy,
               s.openedById,
               s.amount,

@@ -150,6 +150,42 @@ export const SetFreeHostingBodySchema = {
   },
 } as const;
 
+/** The shape only: how many people, which events and what deposit are the domain's to refuse (the event-venues storm). */
+export const SetEventVenueBodySchema = {
+  type: 'object',
+  required: ['venue'],
+  properties: {
+    venue: {
+      type: 'boolean',
+      description: 'Whether the listing is let as an event venue; false makes it a home again',
+    },
+    attendees: { type: 'integer', description: 'The people it receives, 1 to 10,000' },
+    sleeps: { type: 'integer', description: 'The people it sleeps, 0 to 16; 0 when left out' },
+    eventTypes: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'The events it takes, from GET /event-types; one at least',
+    },
+    deposit: {
+      type: 'integer',
+      description:
+        "The deposit held on the renter's card, in the listing's currency's minor unit, 0 to 3,000 of its major unit",
+    },
+  },
+} as const;
+
+/** The closed list of events a venue may take, in the reader's language (the event-venues storm). */
+export const GetEventTypesResSchema = {
+  200: {
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['name', 'label'],
+      properties: { name: { type: 'string' }, label: { type: 'string' } },
+    },
+  },
+} as const;
+
 /** The shape only: a visibility is `listed` or `unlisted`, which is the domain's to refuse. */
 export const SetListingVisibilityBodySchema = {
   type: 'object',
@@ -328,6 +364,18 @@ const ListingProperties = {
     type: 'boolean',
     description:
       'Whether the host of a free listing asks the traveller for a card verified at the provider, never charged',
+  },
+  eventVenue: {
+    type: ['object', 'null'],
+    description:
+      'What the listing is as an event venue: the people it receives, those it sleeps, the events it takes, the deposit; null for a home',
+    required: ['attendees', 'sleeps', 'eventTypes', 'deposit'],
+    properties: {
+      attendees: { type: 'integer' },
+      sleeps: { type: 'integer' },
+      eventTypes: { type: 'array', items: { type: 'string' } },
+      deposit: { type: 'integer' },
+    },
   },
   cleaningFee: { type: 'number' },
   currency: { type: 'string' },

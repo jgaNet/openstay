@@ -28,6 +28,7 @@ const draft: ListingView = {
   free: false,
   freeMaxNights: null,
   freeCardRequired: false,
+  eventVenue: null,
   cleaningFee: 0,
   currency: 'EUR',
   cancellationPolicy: CancellationPolicy.FLEXIBLE,

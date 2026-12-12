@@ -416,6 +416,55 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
           };
     }
 
+    case 'deposit-hold-failed': {
+      const amount = money(notice.amount, notice.currency, lang);
+      const booking = page(`bookings/#${encodeURIComponent(notice.bookingId)}`);
+      if (notice.side === 'traveller') {
+        return lang === 'fr'
+          ? {
+              subject: 'La caution de votre événement n’a pas pu être bloquée',
+              blocks: [
+                paragraph(
+                  `Le prestataire de paiement n’a pas pu bloquer la caution de ${amount} sur votre carte, la veille de votre ` +
+                    `événement. Faites vérifier une autre carte, puis redemandez le blocage depuis votre réservation ; l’hôte en est prévenu.`,
+                ),
+                action('Voir ma réservation', booking),
+              ],
+            }
+          : {
+              subject: 'The deposit for your event could not be held',
+              blocks: [
+                paragraph(
+                  `The payment provider could not hold the deposit of ${amount} on your card, the day before your event. Have ` +
+                    `another card verified, then ask for the hold again from your booking; the host has been told.`,
+                ),
+                action('See my booking', booking),
+              ],
+            };
+      }
+      return lang === 'fr'
+        ? {
+            subject: 'La caution d’un événement n’a pas pu être bloquée',
+            blocks: [
+              paragraph(
+                `Le prestataire de paiement n’a pas pu bloquer la caution de ${amount} sur la carte du voyageur, la veille de ` +
+                  `l’événement. Le voyageur peut faire vérifier une autre carte ; vous pouvez aussi annuler, ou garder l’événement sans caution.`,
+              ),
+              action('Voir la réservation', booking),
+            ],
+          }
+        : {
+            subject: 'The deposit for an event could not be held',
+            blocks: [
+              paragraph(
+                `The payment provider could not hold the deposit of ${amount} on the traveller's card, the day before the event. ` +
+                  `The traveller may have another card verified; you may also cancel, or keep the event without a deposit.`,
+              ),
+              action('See the booking', booking),
+            ],
+          };
+    }
+
     case 'invoice-awaiting-host': {
       const details = page('host/#invoicing');
       return lang === 'fr'
@@ -823,6 +872,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'monthly-donation-interrupted':
     case 'welcome':
     case 'invoice-issued':
+    case 'deposit-hold-failed':
       return { accountId: notice.accountId };
     case 'booking-confirmed':
     case 'booking-requested':

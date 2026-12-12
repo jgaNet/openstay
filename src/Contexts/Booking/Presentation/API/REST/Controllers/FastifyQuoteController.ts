@@ -13,6 +13,7 @@ type QuoteBody = {
   checkOut: string;
   guests: number;
   children?: number;
+  sleepers?: number;
   code?: string;
 };
 
@@ -59,11 +60,18 @@ export class FastifyQuoteController {
   async price(
     req: FastifyRequest<{
       Params: { id: string };
-      Querystring: { checkIn?: string; checkOut?: string; guests?: string; children?: string; code?: string };
+      Querystring: {
+        checkIn?: string;
+        checkOut?: string;
+        guests?: string;
+        children?: string;
+        sleepers?: string;
+        code?: string;
+      };
     }>,
     reply: FastifyReply,
   ) {
-    const { checkIn, checkOut, guests, children, code } = req.query;
+    const { checkIn, checkOut, guests, children, sleepers, code } = req.query;
     const result = await this.#module.getQuery(GetStayPriceQueryHandler).handle(
       {
         listingId: req.params.id,
@@ -71,6 +79,7 @@ export class FastifyQuoteController {
         checkOut,
         guests: guests === undefined ? undefined : Number(guests),
         children: children === undefined ? undefined : Number(children),
+        sleepers: sleepers === undefined ? undefined : Number(sleepers),
         code,
       },
       req.executionContext,

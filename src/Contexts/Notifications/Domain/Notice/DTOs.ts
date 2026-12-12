@@ -215,6 +215,21 @@ export interface InvoiceIssuedNoticeBody {
 }
 
 /**
+ * The notice that the provider could not hold an event venue's deposit (the event-venues storm): told to the traveller (`side`
+ * `traveller`), who may have another card verified and ask again, and to the host (`host`), who may cancel or keep the event without it;
+ * once each per failed hold. `amount` is in the minor unit of `currency`.
+ */
+export interface DepositHoldFailedNoticeBody {
+  kind: 'deposit-hold-failed';
+  accountId: string;
+  bookingId: string;
+  side: 'traveller' | 'host';
+  amount: number;
+  currency: string;
+  lang: string;
+}
+
+/**
  * The welcome email (ADR 145), told to an account once its email is first verified and its passport given its welcome stamp, dated
  * `on` (`YYYY-MM-DD`): it says simply how OpenStay works. Its id is the stamping's, which Accounts announced: an account owes one ever.
  * It is not a preference: it comes once, when the account starts.
@@ -247,6 +262,7 @@ export type NoticeBody =
   | MonthlyDonationInterruptedNoticeBody
   | InvoiceAwaitingHostNoticeBody
   | InvoiceIssuedNoticeBody
+  | DepositHoldFailedNoticeBody
   | WelcomeNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */

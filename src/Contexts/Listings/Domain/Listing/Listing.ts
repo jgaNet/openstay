@@ -18,6 +18,8 @@ import {
   NoTextInLanguage,
   NotYourListing,
   FreeListingIsOnRequest,
+  VenueIsNotFree,
+  VenueIsOnRequest,
   NightlyPriceMissing,
   RegistrationNumberDoesNotMatch,
   RegistrationNumberRequired,
@@ -64,6 +66,7 @@ import {
   ProposedSettingSettledEvent,
   BookingModeSetEvent,
   FreeHostingSetEvent,
+  EventVenueSetEvent,
   ListingVisibilitySetEvent,
   HouseRulesDeclaredEvent,
   ListingArchivedEvent,
@@ -102,6 +105,7 @@ import {
 import { ListingStatus } from './ListingStatus';
 import { RegistrationNumber } from './RegistrationNumber';
 import { FreeHosting } from './FreeHosting';
+import { EventVenue } from './EventVenue';
 import { CityRegistrationRule } from './CityRegistrationRule';
 import { StayLimits } from './StayLimits';
 import { TouristTax } from './TouristTax';
@@ -218,6 +222,11 @@ export interface ListingSnapshot {
   freeMaxNights?: number | null;
   /** Whether the host of a free listing asks the traveller for a card verified at the provider, never charged; false otherwise. */
   freeCardRequired?: boolean;
+  /**
+   * What the listing is as an event venue (the event-venues storm): the people it receives, those it sleeps, the events it takes and the
+   * deposit its host asks, in the listing's currency's minor unit; `null` or left out for a listing that is not one.
+   */
+  eventVenue?: { attendees: number; sleeps: number; eventTypes: string[]; deposit: number } | null;
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -283,6 +292,7 @@ export class Listing extends AggregateRoot {
   #proposedSettings: ProposedSetting[] = [];
   #photoUploadLink: { secret: string; expiresAt: Date } | null = null;
   #freeHosting: FreeHosting | null = null;
+  #eventVenue: EventVenue | null = null;
 
   private constructor(
     id: Id,
@@ -561,6 +571,11 @@ export class Listing extends AggregateRoot {
       const freeHosting = FreeHosting.create(snapshot.freeMaxNights, snapshot.freeCardRequired === true);
       if (freeHosting.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid free stay length`);
       listing.#freeHosting = freeHosting.data;
+    }
+    if (snapshot.eventVenue !== undefined && snapshot.eventVenue !== null) {
+      const venue = EventVenue.declare(snapshot.eventVenue, snapshot.currency);
+      if (venue.isFailure()) throw new Error(`Listing ${snapshot.id} holds an invalid event venue`);
+      listing.#eventVenue = venue.data;
     }
     listing.#proposedSettings = snapshot.proposedSettings.map(each => {
       const wording = SettingWording.from(each.wording);
@@ -949,6 +964,7 @@ export class Listing extends AggregateRoot {
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
     if (this.#freeHosting && mode.name !== 'request') return Result.fail(new FreeListingIsOnRequest());
+    if (this.#eventVenue && mode.name !== 'request') return Result.fail(new VenueIsOnRequest());
 
     this.#bookingMode = mode;
     this.record(BookingModeSetEvent.set({ listingId: this._id.value, mode: mode.name }));
@@ -965,6 +981,7 @@ export class Listing extends AggregateRoot {
     if (owned.isFailure()) return owned;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
     if (!freeHosting && this.#description.value.nightlyPrice === null) return Result.fail(new NightlyPriceMissing());
+    if (freeHosting && this.#eventVenue) return Result.fail(new VenueIsNotFree());
 
     this.#freeHosting = freeHosting;
     if (freeHosting) {
@@ -981,6 +998,41 @@ export class Listing extends AggregateRoot {
       }),
     );
     return Result.ok();
+  }
+
+  /**
+   * The host side makes the listing an event venue, or a home again (`null`), at any time until it is archived (the event-venues
+   * storm). A venue is never free, and is on request from then on; a listing made a home again stays on request until its host sets
+   * another mode. The bookings already made keep what they were made under.
+   */
+  setEventVenue(by: ListingCaller, venue: EventVenue | null): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    if (venue && this.#freeHosting) return Result.fail(new VenueIsNotFree());
+
+    this.#eventVenue = venue;
+    if (venue) {
+      const request = BookingMode.create('request');
+      if (request.isFailure()) return request;
+      this.#bookingMode = request.data;
+    }
+    this.record(
+      EventVenueSetEvent.set({
+        listingId: this._id.value,
+        venue: venue !== null,
+        attendees: venue?.attendees ?? null,
+        sleeps: venue?.sleeps ?? null,
+        eventTypes: venue?.eventTypes ?? [],
+        deposit: venue?.deposit ?? null,
+      }),
+    );
+    return Result.ok();
+  }
+
+  /** What the listing is as an event venue; `null` for a listing that is not one (the event-venues storm). */
+  get eventVenue(): EventVenue | null {
+    return this.#eventVenue;
   }
 
   /** Whether the listing is offered for nothing, and the longest stay it takes then; `null` for a paid listing. */
@@ -1193,8 +1245,10 @@ export class Listing extends AggregateRoot {
     if (!this.#freeHosting && this.#description.value.nightlyPrice === null) {
       return Result.fail(new NightlyPriceMissing());
     }
-    // Free hosting is not a let: a city's registration number is asked of a let only (the free-hosting storm).
-    if (!this.#freeHosting && !cityRule.accepts(this.#registrationNumber?.value.number ?? null)) {
+    // Free hosting is not a let: a city's registration number is asked of a let only (the free-hosting storm). A venue that sleeps
+    // nobody lets no bed either (the event-venues storm).
+    const lets = !this.#freeHosting && (this.#eventVenue === null || this.#eventVenue.sleeps > 0);
+    if (lets && !cityRule.accepts(this.#registrationNumber?.value.number ?? null)) {
       return Result.fail(
         this.#registrationNumber ? new RegistrationNumberDoesNotMatch() : new RegistrationNumberRequired(),
       );
@@ -1666,6 +1720,14 @@ export class Listing extends AggregateRoot {
       arrivalInstructions: this.#arrivalInstructions?.text ?? null,
       freeMaxNights: this.#freeHosting?.maxNights ?? null,
       freeCardRequired: this.#freeHosting?.cardRequired ?? false,
+      eventVenue: this.#eventVenue
+        ? {
+            attendees: this.#eventVenue.attendees,
+            sleeps: this.#eventVenue.sleeps,
+            eventTypes: this.#eventVenue.eventTypes,
+            deposit: this.#eventVenue.deposit,
+          }
+        : null,
       version: this.version,
     };
   }

@@ -45,6 +45,10 @@ type Row = {
   nightly_price: number | null;
   free_max_nights: number | null;
   free_card_required: boolean;
+  venue_attendees: number | null;
+  venue_sleeps: number | null;
+  venue_event_types_json: string | null;
+  venue_deposit: number | null;
   cleaning_fee: number;
   cancellation_policy: string;
   status: string;
@@ -270,19 +274,22 @@ export class PostgresListingQueries implements IListingQueries {
     const priceClause =
       filters.maxNightlyPrice === null ? '' : 'AND (free_max_nights IS NOT NULL OR nightly_price <= ?)';
     const freeClause = filters.free ? 'AND free_max_nights IS NOT NULL' : '';
+    // A venue is found with the homes, and the guests a search names are the people it receives (the event-venues storm).
+    const venuesClause = filters.venues || filters.eventType ? 'AND venue_attendees IS NOT NULL' : '';
     if (filters.maxNightlyPrice !== null) params.push(filters.maxNightlyPrice);
     const petsClause = filters.petsAllowed ? 'AND pets = 1' : '';
     const areaClause = place.area ? 'AND latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?' : '';
     if (place.area) params.push(place.area.south, place.area.north, place.area.west, place.area.east);
     const rows = await this.database.all<Row>(
       `SELECT * FROM listings
-        WHERE status = 'published' AND unlisted = 0 AND visibility IS DISTINCT FROM 'unlisted' AND capacity >= ? ${currencyClause} ${priceClause} ${freeClause} ${petsClause} ${areaClause}
+        WHERE status = 'published' AND unlisted = 0 AND visibility IS DISTINCT FROM 'unlisted' AND COALESCE(venue_attendees, capacity) >= ? ${currencyClause} ${priceClause} ${freeClause} ${venuesClause} ${petsClause} ${areaClause}
         ORDER BY currency COLLATE "C" ASC, CASE WHEN free_max_nights IS NOT NULL THEN 0 ELSE nightly_price END ASC, first_published_at COLLATE "C" ASC NULLS FIRST, id COLLATE "C" ASC`,
       ...params,
     );
     const wanted = place.city === null ? null : place.city.toLowerCase();
     return (await this.toViews(rows, acceptLanguage))
       .filter(listing => wanted === null || listing.city.toLowerCase() === wanted)
+      .filter(listing => !filters.eventType || (listing.eventVenue?.eventTypes ?? []).includes(filters.eventType))
       .filter(listing => filters.amenities.every(name => listing.amenities.includes(name)))
       .filter(listing => filters.settings.every(name => listing.settings.includes(name)));
   }
@@ -321,6 +328,15 @@ function toView(
     free: row.free_max_nights !== null,
     freeMaxNights: row.free_max_nights,
     freeCardRequired: row.free_card_required === true,
+    eventVenue:
+      row.venue_attendees === null
+        ? null
+        : {
+            attendees: row.venue_attendees,
+            sleeps: row.venue_sleeps ?? 0,
+            eventTypes: JSON.parse(row.venue_event_types_json ?? '[]') as string[],
+            deposit: row.venue_deposit ?? 0,
+          },
     cleaningFee: row.cleaning_fee,
     currency: row.currency,
     cancellationPolicy: row.cancellation_policy as CancellationPolicy,

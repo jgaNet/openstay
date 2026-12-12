@@ -12,7 +12,7 @@ import { VerifyCardCommandEvent } from './VerifyCardCommandEvent';
  * Starts the signed-in traveller's card check at the provider, never charged (the free-hosting storm). A traveller whose card is
  * verified, or whose check is under way, gets it back with no second call to the provider; one whose last page expired starts a new
  * attempt. Each attempt is asked once, under a key of the account and the attempt, so a retry after a crash finds the provider's first
- * page. The answer is the check's status and the page the card is verified on.
+ * page. A verified traveller asking for `another` card starts a new attempt too (the event-venues storm). The answer is the check's status and the page the card is verified on.
  */
 export class VerifyCardCommandHandler extends CommandHandler<VerifyCardCommandEvent> {
   constructor(
@@ -28,7 +28,8 @@ export class VerifyCardCommandHandler extends CommandHandler<VerifyCardCommandEv
     const accountId = by.data.value;
 
     const existing = await this.checks.findByAccount(accountId);
-    if (existing && existing.status !== 'ended') return Result.ok(existing.toView());
+    const another = payload.another === true && existing?.status === 'verified';
+    if (existing && existing.status !== 'ended' && !another) return Result.ok(existing.toView());
 
     const opened = await this.provider.createCardCheck({
       reference: CardCheck.referenceOf(accountId),
@@ -40,7 +41,7 @@ export class VerifyCardCommandHandler extends CommandHandler<VerifyCardCommandEv
 
     let check: CardCheck;
     if (existing) {
-      const restarted = existing.restartCheck(page);
+      const restarted = existing.restartCheck(page, another);
       if (restarted.isFailure()) return restarted;
       check = existing;
     } else {

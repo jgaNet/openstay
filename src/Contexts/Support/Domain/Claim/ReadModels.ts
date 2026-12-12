@@ -1,4 +1,4 @@
-import { ClaimAnswer, ClaimDecision, ClaimStatus, OpenedBy } from './DTOs';
+import { ClaimAnswer, ClaimDecision, ClaimKind, ClaimStatus, OpenedBy } from './DTOs';
 
 /**
  * A refund made of a claim's decision, as Payments says it: the amount refunded or owed, and where it is. `owed` is decided but not yet
@@ -17,6 +17,8 @@ export interface ClaimRefundView {
 export interface ClaimView {
   id: string;
   bookingId: string;
+  /** `damage` for a host's claim against an event venue's deposit, `stay` otherwise (the event-venues storm). */
+  kind: ClaimKind;
   openedBy: OpenedBy;
   amount: number;
   description: string;

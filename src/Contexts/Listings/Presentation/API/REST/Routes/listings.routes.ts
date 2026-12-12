@@ -20,6 +20,8 @@ import {
   DescribeListingBodySchema,
   SetBookingModeBodySchema,
   SetFreeHostingBodySchema,
+  SetEventVenueBodySchema,
+  GetEventTypesResSchema,
   SetListingVisibilityBodySchema,
   LocateListingBodySchema,
   SetStayLimitsBodySchema,
@@ -214,6 +216,18 @@ export const listingRoutes = function (
     '/listings/:id/free-hosting',
     { schema: { tags: ['listings'], body: SetFreeHostingBodySchema, response: ActionResSchema } },
     controller.setFreeHosting.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/event-venue',
+    { schema: { tags: ['listings'], body: SetEventVenueBodySchema, response: ActionResSchema } },
+    controller.setEventVenue.bind(controller),
+  );
+
+  fastify.get(
+    '/event-types',
+    { schema: { tags: ['listings'], response: GetEventTypesResSchema } },
+    controller.eventTypes.bind(controller),
   );
 
   fastify.put(

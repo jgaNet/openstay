@@ -12,4 +12,6 @@ export class BookStayCommandEvent extends CommandEvent<{
   approvalId?: string;
   /** What the traveller writes to introduce themselves to the host: asked for a free stay (the free-hosting storm). */
   introduction?: string;
+  /** At an event venue, the event it is asked for: one it takes (the event-venues storm). */
+  eventType?: string;
 }> {}

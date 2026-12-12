@@ -1,0 +1,14 @@
+operation: GetDeposit
+context: Payments
+mcp:
+  name: get_deposit
+  description: >-
+    The deposit of an event venue's booking, by the booking's id, as its traveller and its host side read it: its amount (in the currency's minor unit), where it is (requested, held, hold-failed, released, waived, captured), the day it is held on (the day before the event) and the day it is released on (three days after), why its hold failed, and what a damage took.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:read]
+execution:
+  idempotent: true

@@ -163,6 +163,24 @@ import { ApplyCardCheckEventEventCommandEvent } from '@Contexts/Payments/Applica
 import { ApplyCardCheckEventEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyCardCheckEvent/ApplyCardCheckEventEventCommandHandler';
 import { GetCardCheckQueryHandler } from '@Contexts/Payments/Application/Queries/GetCardCheck/GetCardCheckQueryHandler';
 import { PostgresCardCheckQueries, PostgresCardChecks } from '@Contexts/Payments/Infrastructure/PostgresCardChecks';
+import { PostgresDepositQueries, PostgresDeposits } from '@Contexts/Payments/Infrastructure/PostgresDeposits';
+import { HoldDepositsCommandEvent } from '@Contexts/Payments/Application/Commands/HoldDeposits/HoldDepositsCommandEvent';
+import { HoldDepositsCommandHandler } from '@Contexts/Payments/Application/Commands/HoldDeposits/HoldDepositsCommandHandler';
+import { ReleaseDepositsCommandEvent } from '@Contexts/Payments/Application/Commands/ReleaseDeposits/ReleaseDepositsCommandEvent';
+import { ReleaseDepositsCommandHandler } from '@Contexts/Payments/Application/Commands/ReleaseDeposits/ReleaseDepositsCommandHandler';
+import { RetryDepositHoldCommandEvent } from '@Contexts/Payments/Application/Commands/RetryDepositHold/RetryDepositHoldCommandEvent';
+import { RetryDepositHoldCommandHandler } from '@Contexts/Payments/Application/Commands/RetryDepositHold/RetryDepositHoldCommandHandler';
+import { WaiveDepositCommandEvent } from '@Contexts/Payments/Application/Commands/WaiveDeposit/WaiveDepositCommandEvent';
+import { WaiveDepositCommandHandler } from '@Contexts/Payments/Application/Commands/WaiveDeposit/WaiveDepositCommandHandler';
+import { GetDepositQueryHandler } from '@Contexts/Payments/Application/Queries/GetDeposit/GetDepositQueryHandler';
+import { BookingAcceptedDepositHandler } from '@Contexts/Payments/Application/Events/BookingAcceptedDepositHandler';
+import { BookingCancelledDepositHandler } from '@Contexts/Payments/Application/Events/BookingCancelledDepositHandler';
+import { BookingLapsedDepositHandler } from '@Contexts/Payments/Application/Events/BookingLapsedDepositHandler';
+import { ClaimOpenedDepositHandler } from '@Contexts/Payments/Application/Events/ClaimOpenedDepositHandler';
+import { DepositCaptureDecidedHandler } from '@Contexts/Payments/Application/Events/DepositCaptureDecidedHandler';
+import { DepositHoldFailedHandler } from '@Contexts/Payments/Application/Events/DepositHoldFailedHandler';
+import { DepositHoldFailedEvent } from '@Contexts/Payments/Domain/Deposit/DepositEvents';
+import { DepositCaptureDecidedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/DepositIntegrationEvents';
 import {
   MonthlyDonationAmountChangedIntegrationEvent,
   MonthlyDonationPledgedIntegrationEvent,
@@ -241,6 +259,8 @@ export function paymentsWiring(
   const donationLedger = new PostgresDonationLedger(database);
   const donationSubscriptions = new PostgresDonationSubscriptions(database);
   const cardChecks = new PostgresCardChecks(database);
+  // The event venues' deposits, held on the traveller's verified card around the event (the event-venues storm).
+  const deposits = new PostgresDeposits(database);
   // The provider's fees, kept at OpenStay's clock for the transparency figures (feature 82, ADR 83).
   const providerFees = new PostgresProviderFees(database);
   // The bookings declared paid directly, kept at OpenStay's clock for the payment costs (feature 83, ADR 84).
@@ -265,6 +285,22 @@ export function paymentsWiring(
       {
         event: VerifyCardCommandEvent,
         handlers: [new VerifyCardCommandHandler(cardChecks, provider)],
+      },
+      {
+        event: HoldDepositsCommandEvent,
+        handlers: [new HoldDepositsCommandHandler(deposits, cardChecks, provider, clock)],
+      },
+      {
+        event: ReleaseDepositsCommandEvent,
+        handlers: [new ReleaseDepositsCommandHandler(deposits, accounts, provider, clock)],
+      },
+      {
+        event: RetryDepositHoldCommandEvent,
+        handlers: [new RetryDepositHoldCommandHandler(deposits, cardChecks, provider, clock)],
+      },
+      {
+        event: WaiveDepositCommandEvent,
+        handlers: [new WaiveDepositCommandHandler(deposits, listingActors, clock)],
       },
       {
         event: ApplyCardCheckEventEventCommandEvent,
@@ -395,6 +431,10 @@ export function paymentsWiring(
     ],
     domainEvents: [
       {
+        event: DepositHoldFailedEvent,
+        handlers: [new DepositHoldFailedHandler()],
+      },
+      {
         event: PayoutsPausedEvent,
         handlers: [new PayoutsPausedHandler()],
       },
@@ -462,7 +502,7 @@ export function paymentsWiring(
       },
       {
         event: BookingAcceptedIntegrationEvent,
-        handlers: [new BookingAcceptedIntegrationEventHandler(payments)],
+        handlers: [new BookingAcceptedIntegrationEventHandler(payments), new BookingAcceptedDepositHandler(deposits)],
       },
       {
         event: BookingDatesChangedIntegrationEvent,
@@ -470,11 +510,17 @@ export function paymentsWiring(
       },
       {
         event: BookingLapsedIntegrationEvent,
-        handlers: [new BookingLapsedIntegrationEventHandler(payments, clock)],
+        handlers: [
+          new BookingLapsedIntegrationEventHandler(payments, clock),
+          new BookingLapsedDepositHandler(deposits, provider, clock),
+        ],
       },
       {
         event: BookingCancelledIntegrationEvent,
-        handlers: [new BookingCancelledIntegrationEventHandler(payments, clock)],
+        handlers: [
+          new BookingCancelledIntegrationEventHandler(payments, clock),
+          new BookingCancelledDepositHandler(deposits, provider, clock),
+        ],
       },
       {
         event: DonationPledgedIntegrationEvent,
@@ -502,17 +548,22 @@ export function paymentsWiring(
       },
       {
         event: ClaimOpenedIntegrationEvent,
-        handlers: [new ClaimOpenedIntegrationEventHandler(payments)],
+        handlers: [new ClaimOpenedIntegrationEventHandler(payments), new ClaimOpenedDepositHandler(deposits)],
       },
       {
         event: ClaimDecidedIntegrationEvent,
         handlers: [new ClaimDecidedIntegrationEventHandler(payments)],
+      },
+      {
+        event: DepositCaptureDecidedIntegrationEvent,
+        handlers: [new DepositCaptureDecidedHandler(deposits, accounts, provider, clock)],
       },
     ],
     queries: [
       new GetPayoutAccountQueryHandler(accountQueries, hosts, provider),
       new GetPayoutSessionQueryHandler(accountQueries, hosts, provider),
       new GetCardCheckQueryHandler(new PostgresCardCheckQueries(database)),
+      new GetDepositQueryHandler(new PostgresDepositQueries(database), listingActors),
       new GetPayoutScheduleQueryHandler(accountQueries, hosts),
       new GetBankDetailsQueryHandler(bankDetailsQueries, hosts, listingVerification),
       new GetBankDetailsProposalQueryHandler(bankDetailsProposalQueries, bankDetailsQueries, hosts, clock),

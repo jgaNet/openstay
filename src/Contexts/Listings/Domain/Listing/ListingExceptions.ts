@@ -830,3 +830,87 @@ export class FreeListingIsOnRequest extends Exception {
     });
   }
 }
+
+/** A venue receives a whole number of people from 1 to 10,000 (the event-venues storm). */
+export class InvalidAttendees extends Exception {
+  constructor(attendees: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidAttendees',
+      message: 'A venue receives a whole number of people from 1 to 10,000',
+      context: { attendees },
+    });
+  }
+}
+
+/** A venue sleeps a whole number of people from 0 to 16 (the event-venues storm). */
+export class InvalidSleepers extends Exception {
+  constructor(sleeps: unknown) {
+    super({
+      service: 'Listings',
+      type: 'InvalidSleepers',
+      message: 'A venue sleeps a whole number of people from 0 to 16',
+      context: { sleeps },
+    });
+  }
+}
+
+/** An event type that is not one of the closed list (the event-venues storm). */
+export class UnknownEventType extends Exception {
+  constructor(eventType: unknown) {
+    super({
+      service: 'Listings',
+      type: 'UnknownEventType',
+      message: 'An event type is one of the list OpenStay gives',
+      context: { eventType },
+    });
+  }
+}
+
+/** A venue takes one event type at least (the event-venues storm). */
+export class NoEventTypeTaken extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'NoEventTypeTaken',
+      message: 'A venue takes one event type at least',
+      context: {},
+    });
+  }
+}
+
+/** A deposit is a whole amount from 0 to 3,000 of the listing's currency, in its minor unit (the event-venues storm). */
+export class InvalidDeposit extends Exception {
+  constructor(deposit: unknown, max: number) {
+    super({
+      service: 'Listings',
+      type: 'InvalidDeposit',
+      message: 'A deposit is a whole amount from 0 to 3,000 of the listing currency',
+      context: { deposit, max },
+    });
+  }
+}
+
+/** A venue is never let for free, and a free listing is never a venue (the event-venues storm). */
+export class VenueIsNotFree extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'VenueIsNotFree',
+      message: 'An event venue is never free',
+      context: {},
+    });
+  }
+}
+
+/** A venue is always booked on request (the event-venues storm). */
+export class VenueIsOnRequest extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'VenueIsOnRequest',
+      message: 'An event venue is always booked on request',
+      context: {},
+    });
+  }
+}

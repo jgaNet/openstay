@@ -19,6 +19,8 @@ import { FavouriteListingCommandEvent } from '@Contexts/Listings/Application/Com
 import { UnfavouriteListingCommandEvent } from '@Contexts/Listings/Application/Commands/UnfavouriteListing/UnfavouriteListingCommandEvent';
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
 import { SetFreeHostingCommandEvent } from '@Contexts/Listings/Application/Commands/SetFreeHosting/SetFreeHostingCommandEvent';
+import { SetEventVenueCommandEvent } from '@Contexts/Listings/Application/Commands/SetEventVenue/SetEventVenueCommandEvent';
+import { GetEventTypesQueryHandler } from '@Contexts/Listings/Application/Queries/GetEventTypes/GetEventTypesQueryHandler';
 import { SetListingVisibilityCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingVisibility/SetListingVisibilityCommandEvent';
 import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Commands/PublishListing/PublishListingCommandEvent';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
@@ -302,6 +304,35 @@ export class FastifyListingController {
         cardRequired: req.body.cardRequired,
       }),
     );
+  }
+
+  /** Accepted at once: the venue is checked by the domain when the operation runs; a value it does not hold is its error. */
+  async setEventVenue(
+    req: FastifyRequest<{
+      Params: { id: string };
+      Body: { venue: boolean; attendees?: number; sleeps?: number; eventTypes?: string[]; deposit?: number };
+    }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      SetEventVenueCommandEvent.set({
+        listingId: req.params.id,
+        venue: req.body.venue,
+        attendees: req.body.attendees,
+        sleeps: req.body.sleeps,
+        eventTypes: req.body.eventTypes,
+        deposit: req.body.deposit,
+      }),
+    );
+  }
+
+  /** The closed list of events a venue may take, in the reader's language (the event-venues storm). */
+  async eventTypes(req: FastifyRequest, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(GetEventTypesQueryHandler)
+      .handle({ acceptLanguage: req.headers['accept-language'] ?? null }, req.executionContext);
+    if (result.isFailure()) return reply.code(400).send({ message: result.error.message });
+    return result.data;
   }
 
   /** Accepted at once: the visibility is checked by the domain when the operation runs; a value it does not hold is its error. */

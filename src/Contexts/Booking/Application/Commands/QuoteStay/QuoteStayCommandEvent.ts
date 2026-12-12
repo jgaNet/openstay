@@ -11,5 +11,7 @@ export class QuoteStayCommandEvent extends CommandEvent<{
   guests: number;
   /** How many of the guests are children, younger than the age the city exempts; 0 when none (feature 91). */
   children?: number;
+  /** How many of the guests sleep, at an event venue; 0 when none (the event-venues storm). */
+  sleepers?: number;
   code?: string;
 }> {}

@@ -9,6 +9,7 @@ export const ClaimParamsSchema = {
 const ClaimProperties = {
   id: { type: 'string' },
   bookingId: { type: 'string' },
+  kind: { type: 'string', enum: ['stay', 'damage'] },
   openedBy: { type: 'string', enum: ['traveller', 'host'] },
   amount: { type: 'number' },
   description: { type: 'string' },
@@ -48,6 +49,7 @@ const ClaimDetailProperties = {
 const CLAIM_REQUIRED = [
   'id',
   'bookingId',
+  'kind',
   'openedBy',
   'amount',
   'description',

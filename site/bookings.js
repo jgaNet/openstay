@@ -153,6 +153,17 @@
       <section class="auth-card"><h3>${T.total}</h3><table class="ledger-table tabular"><tbody>${lines}<tr class="total"><td>${T.totalLine}</td><td>${money(b.total, b.currency)}</td></tr></tbody></table>
         <p class="muted small">${T.policy}: ${esc(b.cancellationPolicy)}</p></section>
       ${b.introduction ? `<section class="auth-card"><h3>${T.introduction}</h3><p>${esc(b.introduction)}</p></section>` : ''}
+      ${
+        b.event
+          ? `<section class="auth-card"><h3>${T.event.title}</h3><p>${esc(
+              T.event.line
+                .replace('{type}', T.event.types[b.event.type] || b.event.type)
+                .replace('{n}', b.event.attendees)
+                .replace('{sleepers}', b.event.sleepers),
+            )}</p></section>`
+          : ''
+      }
+      <section class="auth-card" id="deposit" hidden></section>
       <section class="auth-card" id="pay-card"><h3>${T.paymentTitle}</h3>${payBlock}</section>
       <section class="auth-card" id="arrival" hidden></section>
       <section class="auth-card" id="receipts" hidden><h3>${T.receipts}</h3><ul id="receipts-list"></ul></section>
@@ -178,8 +189,44 @@
     );
     if (p && p.status === 'due' && !p.transfer) transferBlock(id).catch(() => null);
     receipts(id, b.currency).catch(() => null);
+    if (b.event && b.event.deposit > 0 && b.status === 'confirmed') deposit(id).catch(() => null);
     // A paid stay has an invoice, the host's, asked for here and read on its own printable page (ADR 149); a free one has none.
     if (p && (p.status === 'paid' || p.status === 'declared') && b.total > 0) invoice(id).catch(() => null);
+  }
+
+  // ---- an event venue's deposit: where it is, and, when the card refused it, another card and the hold asked again ----
+  async function deposit(id) {
+    const box = document.getElementById('deposit');
+    const D = T.deposit;
+    const r = await S.call('/bookings/' + encodeURIComponent(id) + '/deposit', { auth });
+    if (r.status !== 200 || !r.data) return;
+    const d = r.data;
+    const said = (D.status[d.status] || d.status)
+      .replace('{amount}', money(d.amount, d.currency))
+      .replace('{holdOn}', day(d.holdOn))
+      .replace('{releaseOn}', day(d.releaseOn))
+      .replace('{captured}', money(d.captured || 0, d.currency));
+    box.hidden = false;
+    box.innerHTML = `<h3>${D.title}</h3><p>${esc(said)}</p>${d.failure ? `<p class="muted small">${esc(D.reason.replace('{reason}', d.failure))}</p>` : ''}
+      ${d.status === 'hold-failed' ? `<p class="small">${D.retryNote}</p><div class="actions"><button class="pill-btn" type="button" id="another-card">${D.anotherCard}</button><button class="pill-btn primary" type="button" id="retry-hold">${D.retry}</button></div>` : ''}`;
+    document.getElementById('another-card')?.addEventListener('click', e =>
+      busy(e.currentTarget, async () => {
+        hide();
+        const returnTo = location.pathname + location.search + location.hash;
+        const started = await command('/travellers/me/card-check', { body: { returnTo, another: true }, auth });
+        if (!started) return;
+        if (started.result.checkUrl) location.href = started.result.checkUrl;
+      }),
+    );
+    document.getElementById('retry-hold')?.addEventListener('click', e =>
+      busy(e.currentTarget, async () => {
+        hide();
+        const made = await command('/bookings/' + encodeURIComponent(id) + '/deposit/hold', { body: {}, auth });
+        if (!made) return;
+        show(made.result.status === 'held' ? 'ok' : 'error', made.result.status === 'held' ? D.held : D.failedAgain);
+        deposit(id);
+      }),
+    );
   }
 
   // ---- the traveller's protections on this booking, and the claim once the stay took place ----------------------
