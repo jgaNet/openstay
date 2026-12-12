@@ -254,7 +254,9 @@ describe('Stays taken elsewhere', () => {
     const after = await read<{ channel: string; collects: boolean }[]>('/hosts/me/channels', host);
     expect(after.body.filter(each => each.collects).map(each => each.channel)).toEqual(['vrbo']);
   });
+});
 
+describe('Regulations → Booking (CityNightCaps, CityTouristTaxes)', () => {
   it('answers what the host earned elsewhere by month and the tax they declare, by city and month, for the channels that do not collect it', async () => {
     const admin = await account(ADMIN, ['host']);
     const host = await account('host-outside-4@example.com', ['host']);
@@ -343,5 +345,49 @@ describe('Stays taken elsewhere', () => {
     expect(await read(`/listings/${id}/nights-booked?year=2027`, host)).toMatchObject({
       body: { nights: 2, elsewhereNights: 3, cap: 5 },
     });
+  });
+});
+
+describe('Listings → Booking (ListingTerms)', () => {
+  it('records a stay taken elsewhere at the listing the listing request answered, and reads it there by that id', async () => {
+    const host = await account('host-outside-6@example.com', ['host']);
+    const listingId = await listing(host, 'Faro');
+
+    const stayId = (
+      await command('POST', `/listings/${listingId}/outside-stays`, { from: '2027-08-01', to: '2027-08-03' }, host)
+    ).result!.id;
+    const stays = await read<{ id: string; listingId: string }[]>(`/listings/${listingId}/outside-stays`, host);
+    expect(stays.body).toEqual([expect.objectContaining({ id: stayId, listingId })]);
+    expect((await read(`/listings/unknown-listing/outside-stays`, host)).status).toBe(404);
+  });
+});
+
+describe('Accounts → Booking (Collaborators, Hosts)', () => {
+  it('answers the host the sign-up made with the stays taken elsewhere they recorded, and refuses an account that is not a host', async () => {
+    const host = await account('host-outside-7@example.com', ['host']);
+    const traveller = await account('traveller-outside-7@example.com', ['traveller']);
+    const hostId = (await read<{ id: string }>('/accounts/me', host)).body.id;
+    expect(hostId).toEqual(expect.any(String));
+    const listingId = await listing(host, 'Evora');
+
+    const stayId = (
+      await command('POST', `/listings/${listingId}/outside-stays`, { from: '2027-09-01', to: '2027-09-04' }, host)
+    ).result!.id;
+    const hosted = await read<{ id: string; elsewhere: boolean }[]>(
+      '/hosts/me/bookings?from=2027-09-01&to=2027-09-30',
+      host,
+    );
+    expect(hosted.body).toEqual([expect.objectContaining({ id: stayId, elsewhere: true })]);
+
+    expect((await read('/hosts/me/channels', traveller)).status).toBe(403);
+    expect((await read('/hosts/me/outside-earnings?year=2027', traveller)).status).toBe(403);
+    expect(
+      await command(
+        'POST',
+        `/listings/${listingId}/outside-stays`,
+        { from: '2027-10-01', to: '2027-10-02' },
+        traveller,
+      ),
+    ).toMatchObject({ status: 'ERROR', error: 'NotTheStayHost' });
   });
 });
