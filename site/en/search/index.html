@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Search for a place to stay — OpenStay</title>
+    <meta name="description" content="Search for a home or a hotel room on OpenStay: the city or the map, the dates, the guests and what matters to you, with the total price of the stay and 0% commission." />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://openstay.exostic.com/en/search/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/search/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/search/" />
+    <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/search/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="../../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../../brand/openstay-icon-256.png" />
+    <meta name="apple-mobile-web-app-title" content="OpenStay" />
+    <!-- The API this page talks to; empty, the page answers from the examples. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../../home.css" />
+    <link rel="stylesheet" href="../../account.css" />
+    <link rel="stylesheet" href="../../search.css" />
+  </head>
+  <body data-page="search">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe9f5"/><stop offset="1" stop-color="#f4f1e6"/></linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3aa0b5"/><stop offset="1" stop-color="#1a6f84"/></linearGradient>
+    <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8c9a2"/><stop offset="1" stop-color="#e9e2d6"/></linearGradient>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f2a44"/><stop offset="1" stop-color="#4a5a86"/></linearGradient>
+    <linearGradient id="field" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dcefe0"/><stop offset="1" stop-color="#f3f0e4"/></linearGradient>
+    <symbol id="sc-sea" viewBox="0 0 200 190"><rect width="200" height="190" fill="url(#sky)"/><rect y="118" width="200" height="72" fill="url(#sea)"/><circle cx="150" cy="56" r="20" fill="#fff3c4"/><path d="M0 124q30-8 60 0t60 0 60 0 20 0v10H0z" fill="#fff" opacity=".35"/><path d="M30 118l26-30 26 30z" fill="#f1e6cf"/><rect x="48" y="96" width="16" height="22" fill="#e6d7b8"/></symbol>
+    <symbol id="sc-mount" viewBox="0 0 200 190"><rect width="200" height="190" fill="url(#dusk)"/><path d="M0 150L60 70l40 50 30-38 70 68v40H0z" fill="#6b7f8c"/><path d="M60 70l18 24-18 10-18-10z" fill="#fff"/><path d="M130 82l12 16-12 6-12-6z" fill="#fff"/><path d="M80 150l20-24 20 24z" fill="#4e3f33"/><rect x="95" y="138" width="10" height="12" fill="#f5c76a"/></symbol>
+    <symbol id="sc-city" viewBox="0 0 200 190"><rect width="200" height="190" fill="url(#night)"/><g fill="#2d3a5c"><rect x="10" y="90" width="34" height="100"/><rect x="52" y="60" width="28" height="130"/><rect x="88" y="100" width="40" height="90"/><rect x="136" y="50" width="24" height="140"/><rect x="166" y="110" width="30" height="80"/></g><g fill="#ffd98a"><rect x="16" y="100" width="6" height="8"/><rect x="30" y="118" width="6" height="8"/><rect x="60" y="72" width="6" height="8"/><rect x="66" y="110" width="6" height="8"/><rect x="96" y="112" width="6" height="8"/><rect x="112" y="140" width="6" height="8"/><rect x="142" y="64" width="6" height="8"/><rect x="148" y="96" width="6" height="8"/><rect x="174" y="124" width="6" height="8"/></g><circle cx="40" cy="36" r="12" fill="#fff6d6"/></symbol>
+    <symbol id="sc-field" viewBox="0 0 200 190"><rect width="200" height="190" fill="url(#field)"/><ellipse cx="100" cy="190" rx="160" ry="60" fill="#9fcf9a"/><path d="M70 130l30-30 30 30z" fill="#b85c4a"/><rect x="80" y="130" width="40" height="30" fill="#f4e9d2"/><rect x="95" y="142" width="10" height="18" fill="#6b4a3a"/><circle cx="40" cy="120" r="14" fill="#6aa96a"/><rect x="38" y="130" width="4" height="18" fill="#5a4030"/><circle cx="160" cy="112" r="18" fill="#7bb27a"/><rect x="158" y="126" width="4" height="22" fill="#5a4030"/></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="ic-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></symbol>
+    <symbol id="ic-heart" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10A4.5 4.5 0 0 1 12 8a4.5 4.5 0 0 1 7.5 2.5c0 5.4-7.5 10-7.5 10z" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="ic-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="../">Home</a>
+          <a href="./" aria-current="page">Search</a>
+          <a href="../messages/" data-keep data-unread>Messages</a>
+          <a href="../bookings/" data-keep>My bookings</a>
+          <a href="../account/" data-keep>My account</a>
+          <a href="../../search/" lang="fr" hreflang="fr" id="other-lang">Français</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap search-page" id="main">
+      <h1>Search for a stay</h1>
+      <p class="lede">The homes and hotel rooms free for your stay, with the total price: nights, cleaning and tourist tax included, 0% commission.</p>
+      <form class="search-form" id="search-form" role="search" novalidate>
+        <div class="search-fields">
+          <div class="field grow">
+            <label for="city">Destination</label>
+            <input id="city" name="city" type="search" autocomplete="off" placeholder="City, for example Lisbon" enterkeyhint="search" />
+          </div>
+          <div class="field">
+            <label for="checkIn">Check-in</label>
+            <input id="checkIn" name="checkIn" type="date" />
+          </div>
+          <div class="field">
+            <label for="checkOut">Check-out</label>
+            <input id="checkOut" name="checkOut" type="date" />
+          </div>
+          <div class="field narrow">
+            <label for="guests">Guests</label>
+            <input id="guests" name="guests" type="number" min="1" max="50" step="1" inputmode="numeric" />
+          </div>
+          <button class="pill-btn primary search-go" type="submit"><svg aria-hidden="true"><use href="#ic-search"/></svg>Search</button>
+        </div>
+        <details class="search-filters">
+          <summary>Filters<span id="filters-count"></span></summary>
+          <div class="filters-body">
+            <div class="field narrow">
+              <label for="maxPrice">Maximum price per night (€)</label>
+              <input id="maxPrice" name="maxPrice" type="text" inputmode="decimal" autocomplete="off" />
+            </div>
+            <div class="chips-pick">
+              <label class="chip-pick"><input type="checkbox" name="pets" /><span>Pets allowed</span></label>
+              <label class="chip-pick"><input type="checkbox" name="free" /><span>Free hosting only</span></label>
+            </div>
+            <fieldset>
+              <legend>Amenities</legend>
+              <div class="chips-pick">
+              <label class="chip-pick"><input type="checkbox" name="amenities" value="wifi" /><span>Wi-Fi</span></label>
+              <label class="chip-pick"><input type="checkbox" name="amenities" value="kitchen" /><span>Kitchen</span></label>
+              <label class="chip-pick"><input type="checkbox" name="amenities" value="parking" /><span>Parking</span></label>
+              <label class="chip-pick"><input type="checkbox" name="amenities" value="washer" /><span>Washing machine</span></label>
+              <label class="chip-pick"><input type="checkbox" name="amenities" value="air-conditioning" /><span>Air conditioning</span></label>
+              <label class="chip-pick"><input type="checkbox" name="amenities" value="heating" /><span>Heating</span></label>
+              <label class="chip-pick"><input type="checkbox" name="amenities" value="pool" /><span>Pool</span></label>
+              <label class="chip-pick"><input type="checkbox" name="amenities" value="garden" /><span>Garden</span></label>
+              <label class="chip-pick"><input type="checkbox" name="amenities" value="workspace" /><span>Workspace</span></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Setting</legend>
+              <div class="chips-pick">
+              <label class="chip-pick"><input type="checkbox" name="settings" value="seaside" /><span>Seaside</span></label>
+              <label class="chip-pick"><input type="checkbox" name="settings" value="mountains" /><span>Mountains</span></label>
+              <label class="chip-pick"><input type="checkbox" name="settings" value="countryside" /><span>Countryside</span></label>
+              <label class="chip-pick"><input type="checkbox" name="settings" value="city-centre" /><span>City centre</span></label>
+              <label class="chip-pick"><input type="checkbox" name="settings" value="lakeside" /><span>Lakeside</span></label>
+              <label class="chip-pick"><input type="checkbox" name="settings" value="sea-view" /><span>Sea view</span></label>
+              <label class="chip-pick"><input type="checkbox" name="settings" value="ski-slopes-nearby" /><span>Near ski slopes</span></label>
+              <label class="chip-pick"><input type="checkbox" name="settings" value="unusual" /><span>Unusual</span></label>
+              </div>
+            </fieldset>
+            <button class="pill-btn primary" type="submit">Search</button>
+          </div>
+        </details>
+      </form>
+
+      <section class="search-results" aria-labelledby="results-title">
+        <div class="results-head">
+          <h2 id="results-title" aria-live="polite"></h2>
+          <div class="results-tools">
+            <label>Type <select name="kind" form="search-form"><option value="all">Homes and hotels</option><option value="homes">Homes</option><option value="hotels">Hotel rooms</option></select></label>
+            <label>Sort by <select name="sort" form="search-form"><option value="default">Relevance</option><option value="rating">Top rated</option><option value="price">Lowest price</option></select></label>
+          </div>
+        </div>
+        <p class="area-note" id="area-note" hidden>Searching the area of the map. <button class="linkbtn" id="clear-area" type="button">Back to the city</button></p>
+        <p class="search-status" id="search-status" role="status" hidden></p>
+        <div class="results-map" id="results-map" hidden></div>
+        <ul class="cards" id="results" aria-label="Results"></ul>
+      </section>
+    </main>
+    <script>
+      window.OPENSTAY_SEARCH = {"lang": "en", "locale": "en-GB", "start": "Where would you like to go?", "needPlace": "Enter a city to search.", "searching": "Searching…", "prelaunch": "OpenStay is in pre-launch: search opens with the first listings.", "network": "The search could not reach OpenStay. Check your connection and try again.", "failed": "The search was refused: {why}.", "refusedTitle": "Search refused", "noneTitle": "No place free {where}", "noneBody": "Try other dates, fewer filters or a higher price, or move the map.", "found": "{found} {where}", "places": ["{n} result", "{n} results"], "inCity": "in {city}", "inArea": "in this area", "addDates": "Add your dates to see the total price and only what is free.", "aNight": "a night", "aRoom": "a room, a night", "total": "{total} for {nights}, all in", "roomsTotal": "{rooms} · {total} for {nights}", "nights": ["{n} night", "{n} nights"], "rooms": ["{n} room", "{n} rooms"], "guests": ["{n} guest", "{n} guests"], "freeRooms": ["{n} room free", "{n} rooms free"], "freeW": "Free", "exampleW": "Example", "verifiedW": "Verified", "hotelW": "Hotel", "errors": {"DatesNotPaired": "Give both the check-in and the check-out date, or neither.", "NoNight": "The check-out date must be after the check-in date.", "InvalidMaxPrice": "The maximum price is a positive amount.", "InvalidDate": "This date is not valid.", "InvalidGuests": "The number of guests is a whole number, at least 1.", "SearchNeedsCityOrArea": "Enter a city to search."}};
+    </script>
+    <script src="../../examples.js"></script>
+    <script src="../../api.js"></script>
+    <script src="../../map.js"></script>
+    <script src="../../search.js"></script>
+  </body>
+</html>
