@@ -6,6 +6,7 @@ import {
   ProviderCardCheck,
   ProviderPayment,
   ProviderPayout,
+  ProviderPayoutSession,
   ProviderRefund,
   ProviderSubscription,
   ProviderTransaction,
@@ -68,6 +69,29 @@ export class HttpPaymentProvider implements IPaymentProvider {
     } catch (error) {
       return Result.fail(new PaymentProviderUnavailable(error instanceof Error ? error.message : 'no answer'));
     }
+  }
+
+  /** The provider over HTTP answers the account opened under the same key again, with the link to complete it as it stands now. */
+  async onboardingLink({
+    reference,
+    idempotencyKey,
+  }: {
+    account: string;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<string>> {
+    const opened = await this.openAccount({ reference, idempotencyKey });
+    return opened.isFailure() ? Result.fail(opened.error) : Result.ok(opened.data.onboardingUrl);
+  }
+
+  /** The provider over HTTP has no embedded components: the host completes the account at its onboarding link. */
+  async payoutSession(request: {
+    account: string;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<ProviderPayoutSession>> {
+    const link = await this.onboardingLink(request);
+    return link.isFailure() ? Result.fail(link.error) : Result.ok({ kind: 'link', url: link.data });
   }
 
   async createPayment({

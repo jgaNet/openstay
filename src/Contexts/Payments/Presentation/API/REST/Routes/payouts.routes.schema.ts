@@ -23,6 +23,25 @@ export const GetPayoutAccountResSchema = {
 } as const;
 
 /**
+ * The session of the Payouts page (the payouts-page storm): `embedded`, with the publishable key, the single-use client secret, when it
+ * expires and the components it may show; or `link`, the provider's onboarding page.
+ */
+export const GetPayoutSessionResSchema = {
+  200: {
+    type: 'object',
+    required: ['kind'],
+    properties: {
+      kind: { type: 'string', enum: ['embedded', 'link'] },
+      publishableKey: { type: 'string' },
+      clientSecret: { type: 'string' },
+      expiresAt: { type: 'string' },
+      components: { type: 'array', items: { type: 'string' } },
+      url: { type: 'string' },
+    },
+  },
+} as const;
+
+/**
  * A payout as a host lists it: the bookings it pays for, the amount in cents, its status and when the provider accepted it (ADR 37).
  * A payout the provider said failed reads `failed`; the payout that gives way to it is listed beside it (ADR 38).
  */

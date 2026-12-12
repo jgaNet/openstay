@@ -83,7 +83,26 @@ describe("StripeWebhooks, Stripe's events in OpenStay's words", () => {
     const { body, headers } = signed(
       event('checkout.session.async_payment_succeeded', { id: 'cs_1', payment_intent: 'pi_1', amount_total: 1 }),
     );
-    expect((await webhooks.read(body, headers, now)).outcome).toBe('unavailable');
+    expect(await webhooks.read(body, headers, now)).toEqual({
+      outcome: 'unavailable',
+      reason: 'checkout.session.async_payment_succeeded evt_1: the fee of the PaymentIntent pi_1 is not known yet',
+    });
+  });
+
+  it("is unavailable, to be sent again, when Stripe refuses to answer the PaymentIntent, and says Stripe's refusal", async () => {
+    const webhooks = webhooksWith();
+    const { body, headers } = signed(
+      event('checkout.session.completed', {
+        id: 'cs_1',
+        payment_intent: 'pi_9',
+        payment_status: 'paid',
+        amount_total: 1,
+      }),
+    );
+    expect(await webhooks.read(body, headers, now)).toEqual({
+      outcome: 'unavailable',
+      reason: 'checkout.session.completed evt_1: reading the PaymentIntent pi_9: Stripe answered 404: No such object',
+    });
   });
 
   it('reads nothing of a session completed unpaid, and a failed or expired one as the payment failed', async () => {
@@ -180,7 +199,14 @@ describe("StripeWebhooks, Stripe's events in OpenStay's words", () => {
   it("reads a transfer as the host's payout paid, and an account's state as enabled once it can be paid", async () => {
     const webhooks = webhooksWith();
     const transfer = signed(event('transfer.created', { id: 'tr_1', amount: 9000, currency: 'eur' }));
-    const account = signed(event('account.updated', { id: 'acct_1', charges_enabled: true, payouts_enabled: true }));
+    const account = signed(
+      event('account.updated', {
+        id: 'acct_1',
+        charges_enabled: false,
+        payouts_enabled: true,
+        capabilities: { transfers: 'active' },
+      }),
+    );
 
     expect(await webhooks.read(transfer.body, transfer.headers, now)).toMatchObject({
       events: [{ type: 'payout.paid', data: { id: 'tr_1', amount: 9000, currency: 'EUR' } }],

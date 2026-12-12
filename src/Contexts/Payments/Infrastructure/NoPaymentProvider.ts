@@ -6,6 +6,7 @@ import {
   ProviderCardCheck,
   ProviderPayment,
   ProviderPayout,
+  ProviderPayoutSession,
   ProviderRefund,
   ProviderSubscription,
   ProviderTransaction,
@@ -15,6 +16,14 @@ import { PaymentProviderNotConfigured } from '@Contexts/Payments/Application/Pay
 /** The provider when a server has none (`PAYMENT_PROVIDER_URL` unset): whatever needs it is refused, and the server runs on. */
 export class NoPaymentProvider implements IPaymentProvider {
   async openAccount(): Promise<IResult<ProviderAccount>> {
+    return Result.fail(new PaymentProviderNotConfigured());
+  }
+
+  async onboardingLink(): Promise<IResult<string>> {
+    return Result.fail(new PaymentProviderNotConfigured());
+  }
+
+  async payoutSession(): Promise<IResult<ProviderPayoutSession>> {
     return Result.fail(new PaymentProviderNotConfigured());
   }
 

@@ -9,6 +9,11 @@ export interface SentRequest {
   version: string | undefined;
 }
 
+/** An answer the fake gives as Stripe refusing the request: a 400 with Stripe's message. */
+export class StripeRefusal {
+  constructor(readonly message: string) {}
+}
+
 /**
  * A stand-in for Stripe's API in the specs: each answer is given for `METHOD /path`, and every request is kept to be read back.
  * A request nobody prepared an answer for is a 404, as Stripe answers an unknown object.
@@ -36,6 +41,9 @@ export function fakeStripe(answers: Record<string, unknown | ((request: SentRequ
       return new Response(JSON.stringify({ error: { message: 'No such object' } }), { status: 404 });
     }
     const body = typeof answer === 'function' ? (answer as (r: SentRequest) => unknown)(request) : answer;
+    if (body instanceof StripeRefusal) {
+      return new Response(JSON.stringify({ error: { message: body.message } }), { status: 400 });
+    }
     return new Response(JSON.stringify(body), { status: 200 });
   };
   return { fetcher, sent };
