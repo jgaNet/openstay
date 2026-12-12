@@ -110,6 +110,26 @@ const OUTSIDE_CALENDAR_HEALTH_COLUMNS = [
   `ALTER TABLE outside_calendars ADD COLUMN IF NOT EXISTS outage_id TEXT;`,
 ].join('\n');
 
+/**
+ * The nights the channel manager closed, apart from the host's blocks, and the restrictions of each night that restricts a stay came after
+ * (the hotel-distribution storm).
+ */
+const CHANNEL_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS channel_closed_nights (
+    listing_id TEXT NOT NULL,
+    night TEXT NOT NULL,
+    PRIMARY KEY (listing_id, night)
+  );
+  CREATE TABLE IF NOT EXISTS night_restrictions (
+    listing_id TEXT NOT NULL,
+    night TEXT NOT NULL,
+    min_nights_from_arrival INTEGER,
+    closed_to_arrival BOOLEAN NOT NULL,
+    closed_to_departure BOOLEAN NOT NULL,
+    PRIMARY KEY (listing_id, night)
+  );
+`;
+
 type Row = { id: string; listing_id: string; host_id: string; version: number; calendar_link: string | null };
 
 /**
@@ -130,6 +150,7 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         OUTSIDE_CALENDARS_SCHEMA,
         CONFLICTS_SCHEMA,
         OUTSIDE_CALENDAR_HEALTH_COLUMNS,
+        CHANNEL_SCHEMA,
       ].join('\n'),
     );
   }
@@ -186,6 +207,20 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
       'SELECT url, uid, booking_id, id FROM announced_conflicts WHERE listing_id = ?',
       listingId,
     );
+    const channelClosed = await this.database.all<{ night: string }>(
+      'SELECT night FROM channel_closed_nights WHERE listing_id = ? ORDER BY night',
+      listingId,
+    );
+    const restrictions = await this.database.all<{
+      night: string;
+      min_nights_from_arrival: number | null;
+      closed_to_arrival: boolean;
+      closed_to_departure: boolean;
+    }>(
+      `SELECT night, min_nights_from_arrival, closed_to_arrival, closed_to_departure
+       FROM night_restrictions WHERE listing_id = ? ORDER BY night`,
+      listingId,
+    );
     return ListingCalendar.fromSnapshot({
       id: row.id,
       listingId: row.listing_id,
@@ -224,6 +259,13 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         uid: each.uid,
         bookingId: each.booking_id,
         id: each.id,
+      })),
+      channelClosedNights: channelClosed.map(each => each.night),
+      restrictions: restrictions.map(each => ({
+        date: each.night,
+        minNightsFromArrival: each.min_nights_from_arrival === null ? null : Number(each.min_nights_from_arrival),
+        closedToArrival: Boolean(each.closed_to_arrival),
+        closedToDeparture: Boolean(each.closed_to_departure),
       })),
       version: row.version,
     });
@@ -375,6 +417,26 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         each.uid,
         each.bookingId,
         each.id,
+      );
+    }
+    await this.database.run('DELETE FROM channel_closed_nights WHERE listing_id = ?', s.listingId);
+    for (const night of s.channelClosedNights ?? []) {
+      await this.database.run(
+        'INSERT INTO channel_closed_nights (listing_id, night) VALUES (?, ?)',
+        s.listingId,
+        night,
+      );
+    }
+    await this.database.run('DELETE FROM night_restrictions WHERE listing_id = ?', s.listingId);
+    for (const each of s.restrictions ?? []) {
+      await this.database.run(
+        `INSERT INTO night_restrictions (listing_id, night, min_nights_from_arrival, closed_to_arrival, closed_to_departure)
+         VALUES (?, ?, ?, ?, ?)`,
+        s.listingId,
+        each.date,
+        each.minNightsFromArrival,
+        each.closedToArrival,
+        each.closedToDeparture,
       );
     }
     return Result.ok();

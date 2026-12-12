@@ -1,0 +1,16 @@
+operation: ResumeConnection
+context: Distribution
+mcp:
+  name: resume_channel_connection
+  description: >-
+    Resumes a paused connection of an establishment to its channel manager: what it sends next is applied again. Connected
+    already, nothing changes. Refused by name for a disconnected connection (ConnectionDisconnected) or anyone but the owner
+    or a manager (NotAnEstablishmentManager).
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

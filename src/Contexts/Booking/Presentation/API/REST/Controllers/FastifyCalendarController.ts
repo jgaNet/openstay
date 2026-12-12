@@ -3,6 +3,7 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { Module } from '@Architecture/Application';
 
 import { BlockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNights/BlockNightsCommandEvent';
+import { SetNightRestrictionsCommandEvent } from '@Contexts/Booking/Application/Commands/SetNightRestrictions/SetNightRestrictionsCommandEvent';
 import { UnblockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandEvent';
 import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
 import { GetNightsBookedQueryHandler } from '@Contexts/Booking/Application/Queries/GetNightsBooked/GetNightsBookedQueryHandler';
@@ -23,6 +24,21 @@ export class FastifyCalendarController {
 
   async unblock(req: FastifyRequest<{ Params: { id: string }; Body: NightRangeBody }>, reply: FastifyReply) {
     return reply.acceptCommand(UnblockNightsCommandEvent.set({ listingId: req.params.id, ...req.body }));
+  }
+
+  /** Accepted at once: a range or a least number of nights that makes no sense, or a caller who is not the host, is the operation's error. */
+  async restrict(
+    req: FastifyRequest<{
+      Params: { id: string };
+      Body: NightRangeBody & {
+        minNightsFromArrival?: number | null;
+        closedToArrival?: boolean;
+        closedToDeparture?: boolean;
+      };
+    }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(SetNightRestrictionsCommandEvent.set({ listingId: req.params.id, ...req.body }));
   }
 
   /** A listing the caller may not see answers 404, the same as one that is not there. */

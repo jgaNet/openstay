@@ -35,6 +35,8 @@ import { PostgresExchangeRates } from '@Contexts/Pricing/Infrastructure/Postgres
 import { PostgresExchangeRateQueries } from '@Contexts/Pricing/Infrastructure/PostgresExchangeRateQueries';
 import { RoomTypePriceSetIntegrationEventHandler } from '@Contexts/Pricing/Application/Events/RoomTypePriceSetIntegrationEventHandler';
 import { RoomTypePriceSetIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/HotelsIntegrationEvents';
+import { RoomTypeRatesSetIntegrationEventHandler } from '@Contexts/Pricing/Application/Events/RoomTypeRatesSetIntegrationEventHandler';
+import { RoomTypeRatesSetIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/RoomTypeIntegrationEvents';
 
 /**
  * The Pricing context, wired to the database the application keeps its state in (ADR 45). `listings` answers whose listing it is,
@@ -100,6 +102,10 @@ export function pricingWiring(
       {
         event: RoomTypePriceSetIntegrationEvent,
         handlers: [new RoomTypePriceSetIntegrationEventHandler(prices, listings, clock)],
+      },
+      {
+        event: RoomTypeRatesSetIntegrationEvent,
+        handlers: [new RoomTypeRatesSetIntegrationEventHandler(prices, listings, clock)],
       },
     ],
   });

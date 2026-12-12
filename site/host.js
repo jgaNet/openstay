@@ -44,7 +44,7 @@
       const active = l.status === 'published' || l.status === 'archived';
       card.className = 'auth-card listing-card' + (active ? '' : ' inactive');
       card.id = 'l-' + l.id;
-      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span class="summary-pills">${pills(l)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="settings-tool"></div><div class="arrival-tool"></div><div class="free-tool"></div><div class="booking-mode-tool"></div><div class="calendars-tool"></div><div class="visibility-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
+      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span class="summary-pills">${pills(l)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="settings-tool"></div><div class="arrival-tool"></div><div class="free-tool"></div><div class="booking-mode-tool"></div><div class="calendars-tool"></div><div class="restrictions-tool"></div><div class="visibility-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
       unfold(card, !active);
       card.querySelector('.listing-summary').addEventListener('click', () => {
         const open = !card.classList.contains('open');
@@ -68,6 +68,7 @@
       freeHosting(l, card.querySelector('.free-tool'));
       bookingMode(l, card.querySelector('.booking-mode-tool'));
       outsideCalendars(l, card.querySelector('.calendars-tool'));
+      nightRestrictions(l, card.querySelector('.restrictions-tool'));
       visibility(l, card, card.querySelector('.visibility-tool'));
       verification(l, card.querySelector('.verification'));
     }
@@ -437,6 +438,79 @@
     };
     const load = async () => {
       const r = await S.call('/listings/' + encodeURIComponent(l.id) + '/imported-calendars', { auth });
+      if (r.status === 200 && Array.isArray(r.data)) render(r.data);
+    };
+    load().catch(() => {});
+  }
+
+  // ---- the restrictions of the nights (the hotel-distribution storm): the least stay from an arrival night, closed to arrival and
+  // to departure, read on the listing's calendar for the next 60 days (GET /listings/{id}/calendar), with the nights a hotel's channel
+  // manager closed, and set for a range (PUT /listings/{id}/night-restrictions). A stay that does not meet them is refused by the API.
+  function nightRestrictions(l, box) {
+    if (l.status === 'archived') return;
+    const R = T.restrictions;
+    const day = offset => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const label = night =>
+      [
+        night.restrictions && night.restrictions.minNightsFromArrival
+          ? R.min.replace('{n}', night.restrictions.minNightsFromArrival)
+          : '',
+        night.restrictions && night.restrictions.closedToArrival ? R.cta : '',
+        night.restrictions && night.restrictions.closedToDeparture ? R.ctd : '',
+        night.source === 'channel' ? R.channel : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    const render = nights => {
+      const marked = nights.filter(night => night.restrictions || night.source === 'channel');
+      box.innerHTML = `<details><summary>${R.title} <span class="muted small">· ${
+        marked.length ? R.count.replace('{n}', marked.length) : R.none
+      }</span></summary>
+        <p class="muted small">${R.hint}</p>
+        ${
+          marked.length
+            ? `<table class="ledger-table tabular"><tbody>${marked
+                .map(night => `<tr><td>${esc(S.day(night.date, T.locale))}</td><td>${esc(label(night))}</td></tr>`)
+                .join('')}</tbody></table>`
+            : ''
+        }
+        <form class="report-form" novalidate>
+          <div class="two"><div class="field"><label>${R.from}</label><input type="date" name="from" value="${day(0)}" required /></div>
+          <div class="field"><label>${R.to}</label><input type="date" name="to" value="${day(1)}" required /></div></div>
+          <div class="field"><label>${R.minNights}</label><input type="number" name="minNights" min="1" max="365" /></div>
+          <label class="check"><input type="checkbox" name="cta" /> ${R.closedToArrival}</label>
+          <label class="check"><input type="checkbox" name="ctd" /> ${R.closedToDeparture}</label>
+          <button class="pill-btn" type="submit">${R.save}</button></form></details>`;
+      box.querySelector('details').open = box.dataset.open === '1';
+      const form = box.querySelector('form');
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const button = form.querySelector('button');
+        busy(button, async () => {
+          hide();
+          const F = form.elements;
+          const made = await command('/listings/' + encodeURIComponent(l.id) + '/night-restrictions', {
+            method: 'PUT',
+            body: {
+              from: F.from.value,
+              to: F.to.value,
+              minNightsFromArrival: F.minNights.value ? Number(F.minNights.value) : null,
+              closedToArrival: F.cta.checked,
+              closedToDeparture: F.ctd.checked,
+            },
+            auth,
+          });
+          if (!made) return;
+          box.dataset.open = '1';
+          await load();
+          show('ok', R.saved);
+        });
+      });
+    };
+    const load = async () => {
+      const r = await S.call('/listings/' + encodeURIComponent(l.id) + '/calendar?from=' + day(0) + '&to=' + day(60), {
+        auth,
+      });
       if (r.status === 200 && Array.isArray(r.data)) render(r.data);
     };
     load().catch(() => {});

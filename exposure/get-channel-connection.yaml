@@ -1,0 +1,17 @@
+operation: GetChannelConnection
+context: Distribution
+mcp:
+  name: get_channel_connection
+  description: >-
+    An establishment's connection to its channel manager, to a member of its organisation: the channel manager, the
+    property's id there, whether it is connected, paused or disconnected, since when, and the mapping of each room type to
+    the channel manager's room type and rate. Changes nothing. Refused NotFound when the establishment was never connected,
+    NotAllowed to anyone who is not a member.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:read]
+execution:
+  idempotent: true

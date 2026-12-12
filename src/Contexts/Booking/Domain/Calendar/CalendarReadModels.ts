@@ -17,8 +17,17 @@ export interface NightAvailability {
   /** The night, YYYY-MM-DD. */
   date: string;
   available: boolean;
-  /** `import` when an outside calendar's event blocks the night, null otherwise (feature 96). */
-  source: 'import' | null;
+  /**
+   * `import` when an outside calendar's event blocks the night (feature 96), `channel` when the channel manager closed it (the
+   * hotel-distribution storm), null otherwise.
+   */
+  source: 'import' | 'channel' | null;
+  /** The night's restrictions, when it restricts a stay (the hotel-distribution storm); left out otherwise. */
+  restrictions?: {
+    minNightsFromArrival: number | null;
+    closedToArrival: boolean;
+    closedToDeparture: boolean;
+  };
 }
 
 /**

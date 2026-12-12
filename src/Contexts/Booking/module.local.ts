@@ -114,6 +114,16 @@ import { AccountSuspendedIntegrationEventHandler } from '@Contexts/Booking/Appli
 import { AccountReinstatedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountReinstatedIntegrationEventHandler';
 import { UnitsBlockedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/UnitsBlockedIntegrationEventHandler';
 import { UnitsBlockedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/HotelsIntegrationEvents';
+import { SetNightRestrictionsCommandEvent } from '@Contexts/Booking/Application/Commands/SetNightRestrictions/SetNightRestrictionsCommandEvent';
+import { SetNightRestrictionsCommandHandler } from '@Contexts/Booking/Application/Commands/SetNightRestrictions/SetNightRestrictionsCommandHandler';
+import { RoomTypeRestrictionsSetIntegrationEventHandler } from '@Contexts/Booking/Application/Events/RoomTypeRestrictionsSetIntegrationEventHandler';
+import { UnitsClosedByChannelIntegrationEventHandler } from '@Contexts/Booking/Application/Events/UnitsClosedByChannelIntegrationEventHandler';
+import { UnitsOpenedByChannelIntegrationEventHandler } from '@Contexts/Booking/Application/Events/UnitsOpenedByChannelIntegrationEventHandler';
+import {
+  RoomTypeRestrictionsSetIntegrationEvent,
+  UnitsClosedByChannelIntegrationEvent,
+  UnitsOpenedByChannelIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/RoomTypeIntegrationEvents';
 import { ISuspendedHosts } from '@Contexts/Booking/Application/Ports/ISuspendedHosts';
 import { PostgresSuspendedHosts } from '@Contexts/Booking/Infrastructure/PostgresSuspendedHosts';
 import { IDemoHosts } from '@Contexts/Booking/Application/Ports/IDemoHosts';
@@ -257,6 +267,10 @@ export function bookingWiring(
       {
         event: BlockNightsCommandEvent,
         handlers: [new BlockNightsCommandHandler(listingTerms, calendars, collaborators, clock)],
+      },
+      {
+        event: SetNightRestrictionsCommandEvent,
+        handlers: [new SetNightRestrictionsCommandHandler(listingTerms, calendars, collaborators, clock)],
       },
       {
         event: BlockNightsInListingsCommandEvent,
@@ -505,6 +519,18 @@ export function bookingWiring(
       {
         event: UnitsBlockedIntegrationEvent,
         handlers: [new UnitsBlockedIntegrationEventHandler(listingTerms, calendars, clock)],
+      },
+      {
+        event: UnitsClosedByChannelIntegrationEvent,
+        handlers: [new UnitsClosedByChannelIntegrationEventHandler(listingTerms, calendars, clock)],
+      },
+      {
+        event: UnitsOpenedByChannelIntegrationEvent,
+        handlers: [new UnitsOpenedByChannelIntegrationEventHandler(calendars, clock)],
+      },
+      {
+        event: RoomTypeRestrictionsSetIntegrationEvent,
+        handlers: [new RoomTypeRestrictionsSetIntegrationEventHandler(listingTerms, calendars, clock)],
       },
     ],
     queries: [

@@ -104,3 +104,22 @@ export class OutsideCalendarAnsweringAgainEvent extends DomainEvent<{
   reason: OutsideCalendarFailure;
   lastAnsweredAt: string;
 }> {}
+
+/**
+ * The channel manager closed nights of the listing, a unit of a hotel's room type (the hotel-distribution storm): kept apart from the
+ * host's blocks, as imported nights are, and opened by the channel manager only. `nights` are YYYY-MM-DD, in date order: those newly closed.
+ */
+export class NightsClosedByChannelEvent extends DomainEvent<{ listingId: string; nights: string[] }> {}
+
+/** The channel manager opened nights of the listing it had closed (the hotel-distribution storm): YYYY-MM-DD, in date order. */
+export class NightsOpenedByChannelEvent extends DomainEvent<{ listingId: string; nights: string[] }> {}
+
+/**
+ * The restrictions of some nights of the listing were set (the hotel-distribution storm), by its host or by the channel manager: the
+ * nights set, YYYY-MM-DD in date order, each with the least number of nights of a stay arriving that night (null for none), and whether
+ * it is closed to arrival and to departure.
+ */
+export class NightRestrictionsSetEvent extends DomainEvent<{
+  listingId: string;
+  nights: { date: string; minNightsFromArrival: number | null; closedToArrival: boolean; closedToDeparture: boolean }[];
+}> {}

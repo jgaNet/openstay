@@ -251,6 +251,7 @@
     );
     actions.appendChild(describe);
     actions.appendChild(translations(e.language, e.translations || [], ['description'], base, T.translations.saved));
+    actions.appendChild(channelManager(e));
     const types = card.querySelector('.types');
     types.innerHTML = `<h3>${T.types.title}</h3>${e.roomTypes.length ? '' : `<p class="muted small">${T.types.none}</p>`}`;
     for (const t of e.roomTypes) types.appendChild(typeCard(e, t));
@@ -279,6 +280,129 @@
     );
     types.appendChild(add);
     return card;
+  }
+
+  // ---- the channel manager (the hotel-distribution storm, ADR 149): the establishment's connection to its property in the channel
+  // manager (GET and POST /establishments/{id}/channel-connection), the mapping of its room types (PUT /channel-connections/{id}/mapping),
+  // pause, resume and disconnect, and what was received and told (GET /channel-connections/{id}/activity).
+  function channelManager(e) {
+    const C = T.channel;
+    const box = document.createElement('details');
+    const base = '/channel-connections/';
+    const reasonOf = reason => (reason ? C.reasons[reason] || esc(reason) : '');
+    const button = (label, cls, onClick) => {
+      const b = document.createElement('button');
+      b.className = 'pill-btn ' + cls;
+      b.type = 'button';
+      b.textContent = label;
+      b.addEventListener('click', () => busy(b, onClick));
+      return b;
+    };
+    const render = async () => {
+      const r = await S.call('/establishments/' + encodeURIComponent(e.id) + '/channel-connection', { auth });
+      const connection = r.status === 200 ? r.data : null;
+      const state = connection ? C[connection.status] || connection.status : C.none;
+      box.innerHTML = `<summary>${C.title} <span class="muted small">· ${esc(state)}</span></summary><p class="muted small">${C.hint}</p>`;
+      if (!connection || connection.status === 'disconnected') {
+        box.appendChild(
+          form(
+            `${field('propertyId', C.propertyId, `required value="${esc(connection ? connection.propertyId : '')}"`)}<button class="pill-btn primary" type="submit">${C.connect}</button>`,
+            async F => {
+              const made = await command('/establishments/' + encodeURIComponent(e.id) + '/channel-connection', {
+                body: { propertyId: F.propertyId.value.trim() },
+                auth,
+              });
+              if (made) {
+                show('ok', C.connectedDone);
+                await render();
+              }
+            },
+          ),
+        );
+        return;
+      }
+      const id = encodeURIComponent(connection.id);
+      const head = document.createElement('p');
+      head.className = 'muted small';
+      head.textContent = C.property
+        .replace('{id}', connection.propertyId)
+        .replace('{when}', S.when(connection.connectedAt, T.locale));
+      box.appendChild(head);
+
+      const mappingOf = typeId => connection.mappings.find(m => m.roomTypeId === typeId) || {};
+      box.appendChild(
+        form(
+          `<h4>${C.mapping}</h4><p class="muted small">${C.mappingNote}</p>${e.roomTypes
+            .map(
+              (t, i) =>
+                `<div class="two"><div class="field"><label>${esc(t.name)} · ${C.channelRoomType}</label><input type="text" name="room-${i}" value="${esc(mappingOf(t.id).channelRoomTypeId || '')}" /></div><div class="field"><label>${C.channelRate}</label><input type="text" name="rate-${i}" value="${esc(mappingOf(t.id).channelRateId || '')}" /></div></div>`,
+            )
+            .join('')}<button class="pill-btn" type="submit">${C.map}</button>`,
+          async F => {
+            const mappings = e.roomTypes
+              .map((t, i) => ({
+                roomTypeId: t.id,
+                channelRoomTypeId: F['room-' + i].value.trim(),
+                channelRateId: F['rate-' + i].value.trim(),
+              }))
+              .filter(m => m.channelRoomTypeId || m.channelRateId);
+            const made = await command(base + id + '/mapping', { method: 'PUT', body: { mappings }, auth });
+            if (made) {
+              show('ok', C.mapped);
+              await render();
+            }
+          },
+        ),
+      );
+
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      const act = (path, done) => async () => {
+        hide();
+        const made = await command(base + id + path, { body: undefined, auth });
+        if (made) {
+          show('ok', done);
+          await render();
+        }
+      };
+      if (connection.status === 'connected') actions.appendChild(button(C.pause, '', act('/pause', C.paused2)));
+      else actions.appendChild(button(C.resume, '', act('/resume', C.resumed)));
+      const disconnect = act('/disconnect', C.disconnectedDone);
+      actions.appendChild(
+        button(C.disconnect, '', async () => (confirm(C.disconnectConfirm) ? disconnect() : undefined)),
+      );
+      box.appendChild(actions);
+
+      const activity = await S.call(base + id + '/activity', { auth });
+      const section = document.createElement('div');
+      if (activity.status === 200) {
+        const a = activity.data;
+        const line = each =>
+          `<li><span class="muted small">${esc(S.when(each.at, T.locale))}</span> · ${esc(C.kinds[each.kind] || each.kind)} · ${esc(
+            C.subjects[each.subject] || each.subject,
+          )}${each.nights ? ' · ' + C.nights.replace('{n}', each.nights) : ''}${
+            each.bookingId ? ' · ' + C.booking.replace('{id}', esc(each.bookingId.slice(0, 8))) : ''
+          }${each.reason ? ' · ' + reasonOf(each.reason) : ''}</li>`;
+        section.innerHTML = `<h4>${C.activity}</h4>${
+          a.notTold.length
+            ? `<p class="alert notice small">${C.notTold} : ${a.notTold
+                .map(
+                  each =>
+                    `${C.booking.replace('{id}', esc(each.bookingId.slice(0, 8)))} (${esc(C.subjects[each.subject] || each.subject)}, ${reasonOf(each.reason)})`,
+                )
+                .join(', ')}</p>`
+            : ''
+        }${a.entries.length ? `<ul class="small">${a.entries.slice(0, 30).map(line).join('')}</ul>` : `<p class="muted small">${C.noActivity}</p>`}`;
+      }
+      box.appendChild(section);
+    };
+    box.addEventListener('toggle', () => {
+      if (!box.open || box.dataset.ready) return;
+      box.dataset.ready = '1';
+      render().catch(() => show('error', T.network));
+    });
+    box.innerHTML = `<summary>${C.title}</summary>`;
+    return box;
   }
 
   // The languages a room type's text may be written in, each named in itself; the page's own language comes first, chosen.

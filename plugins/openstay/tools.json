@@ -1677,8 +1677,31 @@
                   ],
                   "enum": [
                     "import",
+                    "channel",
                     null
                   ]
+                },
+                "restrictions": {
+                  "type": "object",
+                  "required": [
+                    "minNightsFromArrival",
+                    "closedToArrival",
+                    "closedToDeparture"
+                  ],
+                  "properties": {
+                    "minNightsFromArrival": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "closedToArrival": {
+                      "type": "boolean"
+                    },
+                    "closedToDeparture": {
+                      "type": "boolean"
+                    }
+                  }
                 }
               }
             }
@@ -2865,8 +2888,31 @@
                   ],
                   "enum": [
                     "import",
+                    "channel",
                     null
                   ]
+                },
+                "restrictions": {
+                  "type": "object",
+                  "required": [
+                    "minNightsFromArrival",
+                    "closedToArrival",
+                    "closedToDeparture"
+                  ],
+                  "properties": {
+                    "minNightsFromArrival": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "closedToArrival": {
+                      "type": "boolean"
+                    },
+                    "closedToDeparture": {
+                      "type": "boolean"
+                    }
+                  }
                 }
               }
             }
@@ -4177,6 +4223,59 @@
         "openstay/operation": "ConfirmTransfer",
         "openstay/risk": "L3",
         "openstay/approval": "required"
+      }
+    },
+    {
+      "name": "connect_establishment",
+      "title": "connect establishment",
+      "description": "Connects a hotel or guest house to its property in its channel manager (Channex), by the property's id there (propertyId), so that the rooms free, the rates and the restrictions the channel manager sends close, price and restrict its units, and every booking of a unit is told back to it. An establishment has one connection; a disconnected one is connected again. Refused by name when it is connected already (ConnectionAlreadyThere), when another establishment has the property (PropertyAlreadyConnected), or to anyone but the owner or a manager of its organisation (NotAnEstablishmentManager). Answers the connection's id. Map its room types next, with map_room_types.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "establishmentId",
+          "propertyId"
+        ],
+        "properties": {
+          "establishmentId": {
+            "type": "string"
+          },
+          "propertyId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "accommodation:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Connect establishment…",
+        "openai/toolInvocation/invoked": "Connect establishment: done",
+        "openstay/context": "Distribution",
+        "openstay/operation": "ConnectEstablishment",
+        "openstay/risk": "L2",
+        "openstay/approval": "none"
       }
     },
     {
@@ -8501,6 +8600,55 @@
       }
     },
     {
+      "name": "disconnect_establishment",
+      "title": "disconnect establishment",
+      "description": "Disconnects an establishment from its channel manager: nothing it sends is applied any more, no booking is told to it, and every night it had closed is opened again. The hotel's own blocks stay. Disconnected already, nothing changes. Refused by name to anyone but the owner or a manager of its organisation (NotAnEstablishmentManager).",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "connectionId"
+        ],
+        "properties": {
+          "connectionId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "accommodation:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Disconnect establishment…",
+        "openai/toolInvocation/invoked": "Disconnect establishment: done",
+        "openstay/context": "Distribution",
+        "openstay/operation": "DisconnectEstablishment",
+        "openstay/risk": "L2",
+        "openstay/approval": "none"
+      }
+    },
+    {
       "name": "dismiss_report",
       "title": "dismiss report",
       "description": "For an administrator: Dismisses an open report: nothing is done to what it is about, with a note of 1 to 500 characters saying why, on the administrator's approval. Read the report with get_report, ask the approval with request_approval (operation \"DismissReport\", intentionId the report's id, digest its digest), and call with the approvalId once they granted on OpenStay's page. Answers the report's id and how it is closed. Refused NotAllowed to anyone who is not an administrator, ReportAlreadyClosed for a closed one, ApprovalMismatch when the report changed since.",
@@ -11822,6 +11970,259 @@
         "openai/toolInvocation/invoked": "Get card check: done",
         "openstay/context": "Payments",
         "openstay/operation": "GetCardCheck",
+        "openstay/risk": "L1",
+        "openstay/approval": "none"
+      }
+    },
+    {
+      "name": "get_channel_activity",
+      "title": "get channel activity",
+      "description": "What a connection to a channel manager received and told, the newest first, to a member of the establishment's organisation: each update received (availability, rates, restrictions) with how many nights it spoke of, each one applied to nothing with why (notMapped, otherRate, stale, invalid, paused), each booking told or not told; and, apart, the bookings not told yet, with why (notTold). Changes nothing. Refused NotFound or NotAllowed.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "connectionId"
+        ],
+        "properties": {
+          "connectionId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "connectionId",
+          "establishmentId",
+          "organisationId",
+          "entries",
+          "notTold"
+        ],
+        "properties": {
+          "connectionId": {
+            "type": "string"
+          },
+          "establishmentId": {
+            "type": "string"
+          },
+          "organisationId": {
+            "type": "string"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "at",
+                "kind",
+                "subject",
+                "roomTypeId",
+                "bookingId",
+                "nights",
+                "reason"
+              ],
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "received",
+                    "ignored",
+                    "told",
+                    "notTold"
+                  ]
+                },
+                "subject": {
+                  "type": "string",
+                  "enum": [
+                    "availability",
+                    "rates",
+                    "restrictions",
+                    "update",
+                    "reservation",
+                    "change",
+                    "cancellation"
+                  ]
+                },
+                "roomTypeId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "bookingId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "nights": {
+                  "type": "integer"
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "notTold": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "bookingId",
+                "subject",
+                "reason",
+                "at"
+              ],
+              "properties": {
+                "bookingId": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string",
+                  "enum": [
+                    "reservation",
+                    "change",
+                    "cancellation"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "accommodation:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Get channel activity…",
+        "openai/toolInvocation/invoked": "Get channel activity: done",
+        "openstay/context": "Distribution",
+        "openstay/operation": "GetChannelActivity",
+        "openstay/risk": "L1",
+        "openstay/approval": "none"
+      }
+    },
+    {
+      "name": "get_channel_connection",
+      "title": "get channel connection",
+      "description": "An establishment's connection to its channel manager, to a member of its organisation: the channel manager, the property's id there, whether it is connected, paused or disconnected, since when, and the mapping of each room type to the channel manager's room type and rate. Changes nothing. Refused NotFound when the establishment was never connected, NotAllowed to anyone who is not a member.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "establishmentId"
+        ],
+        "properties": {
+          "establishmentId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "establishmentId",
+          "organisationId",
+          "channel",
+          "propertyId",
+          "status",
+          "connectedAt",
+          "mappings"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "establishmentId": {
+            "type": "string"
+          },
+          "organisationId": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "propertyId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "connected",
+              "paused",
+              "disconnected"
+            ]
+          },
+          "connectedAt": {
+            "type": "string"
+          },
+          "mappings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "roomTypeId",
+                "channelRoomTypeId",
+                "channelRateId"
+              ],
+              "properties": {
+                "roomTypeId": {
+                  "type": "string"
+                },
+                "channelRoomTypeId": {
+                  "type": "string"
+                },
+                "channelRateId": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "accommodation:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Get channel connection…",
+        "openai/toolInvocation/invoked": "Get channel connection: done",
+        "openstay/context": "Distribution",
+        "openstay/operation": "GetChannelConnection",
         "openstay/risk": "L1",
         "openstay/approval": "none"
       }
@@ -18939,6 +19340,78 @@
       }
     },
     {
+      "name": "map_room_types",
+      "title": "map room types",
+      "description": "Maps the room types of a connected establishment to its channel manager: each room type (roomTypeId) to the channel manager's room type (channelRoomTypeId) and to the one rate of it OpenStay follows, the public one (channelRateId). The mapping replaces the one the connection had; a type left out is not followed. Refused by name for a type that is not the establishment's (RoomTypeNotOfEstablishment), a type or a channel manager's type mapped twice (InvalidMapping), a disconnected connection (ConnectionDisconnected), or anyone but the owner or a manager (NotAnEstablishmentManager).",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "connectionId",
+          "mappings"
+        ],
+        "properties": {
+          "connectionId": {
+            "type": "string"
+          },
+          "mappings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "roomTypeId",
+                "channelRoomTypeId",
+                "channelRateId"
+              ],
+              "properties": {
+                "roomTypeId": {
+                  "type": "string"
+                },
+                "channelRoomTypeId": {
+                  "type": "string"
+                },
+                "channelRateId": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "accommodation:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Map room types…",
+        "openai/toolInvocation/invoked": "Map room types: done",
+        "openstay/context": "Distribution",
+        "openstay/operation": "MapRoomTypes",
+        "openstay/risk": "L2",
+        "openstay/approval": "none"
+      }
+    },
+    {
       "name": "mark_conversation_read",
       "title": "mark conversation read",
       "description": "Marks every message of a conversation as read by the caller. Answers the conversation.",
@@ -20169,6 +20642,55 @@
         "openai/toolInvocation/invoked": "Open photo upload link: done",
         "openstay/context": "Listings",
         "openstay/operation": "OpenPhotoUploadLink",
+        "openstay/risk": "L2",
+        "openstay/approval": "none"
+      }
+    },
+    {
+      "name": "pause_channel_connection",
+      "title": "pause channel connection",
+      "description": "Pauses an establishment's connection to its channel manager: what the channel manager sends is recorded on the connection's activity and applied to nothing until it is resumed; bookings are still told. Paused already, nothing changes. Refused by name for a disconnected connection (ConnectionDisconnected) or anyone but the owner or a manager (NotAnEstablishmentManager).",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "connectionId"
+        ],
+        "properties": {
+          "connectionId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "accommodation:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Pause channel connection…",
+        "openai/toolInvocation/invoked": "Pause channel connection: done",
+        "openstay/context": "Distribution",
+        "openstay/operation": "PauseConnection",
         "openstay/risk": "L2",
         "openstay/approval": "none"
       }
@@ -22567,6 +23089,55 @@
         "openai/toolInvocation/invoked": "Request approval: done",
         "openstay/context": "Accounts",
         "openstay/operation": "RequestApproval",
+        "openstay/risk": "L2",
+        "openstay/approval": "none"
+      }
+    },
+    {
+      "name": "resume_channel_connection",
+      "title": "resume channel connection",
+      "description": "Resumes a paused connection of an establishment to its channel manager: what it sends next is applied again. Connected already, nothing changes. Refused by name for a disconnected connection (ConnectionDisconnected) or anyone but the owner or a manager (NotAnEstablishmentManager).",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "connectionId"
+        ],
+        "properties": {
+          "connectionId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "accommodation:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Resume channel connection…",
+        "openai/toolInvocation/invoked": "Resume channel connection: done",
+        "openstay/context": "Distribution",
+        "openstay/operation": "ResumeConnection",
         "openstay/risk": "L2",
         "openstay/approval": "none"
       }
@@ -30858,6 +31429,125 @@
       }
     },
     {
+      "name": "set_night_restrictions",
+      "title": "set night restrictions",
+      "description": "Sets the restrictions of the nights of a range (from included, to excluded, YYYY-MM-DD) at a listing of the host's: the least number of nights of a stay arriving on each (minNightsFromArrival, 1 to 365, null for none), and whether no stay may arrive (closedToArrival) or leave (closedToDeparture) on that day. A restriction left out keeps what each night had. A stay, a hold or a change of dates that does not meet them is refused by name (StayTooShortFromArrival, ClosedToArrival, ClosedToDeparture), beside the listing's own stay limits. Refused InvalidNightRestriction for a least number of nights out of bounds. Answers the calendar of the range, each night with its restrictions.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "listingId",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "listingId": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "minNightsFromArrival": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "closedToArrival": {
+            "type": "boolean"
+          },
+          "closedToDeparture": {
+            "type": "boolean"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "One night per entry, from the first night to the night before the last, in date order",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "available",
+                "source"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "available": {
+                  "type": "boolean"
+                },
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "import",
+                    "channel",
+                    null
+                  ]
+                },
+                "restrictions": {
+                  "type": "object",
+                  "required": [
+                    "minNightsFromArrival",
+                    "closedToArrival",
+                    "closedToDeparture"
+                  ],
+                  "properties": {
+                    "minNightsFromArrival": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "closedToArrival": {
+                      "type": "boolean"
+                    },
+                    "closedToDeparture": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "accommodation:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Set night restrictions…",
+        "openai/toolInvocation/invoked": "Set night restrictions: done",
+        "openstay/context": "Booking",
+        "openstay/operation": "SetNightRestrictions",
+        "openstay/risk": "L2",
+        "openstay/approval": "none"
+      }
+    },
+    {
       "name": "set_nightly_prices",
       "title": "set nightly prices",
       "description": "Sets the price of given nights at a listing of the host's: prices is a list of { date (YYYY-MM-DD), nightlyPrice in cents }. A night with none keeps the listing's price or its season's. Answers the listing; read the nights with get_nightly_prices.",
@@ -33886,8 +34576,31 @@
                   ],
                   "enum": [
                     "import",
+                    "channel",
                     null
                   ]
+                },
+                "restrictions": {
+                  "type": "object",
+                  "required": [
+                    "minNightsFromArrival",
+                    "closedToArrival",
+                    "closedToDeparture"
+                  ],
+                  "properties": {
+                    "minNightsFromArrival": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "closedToArrival": {
+                      "type": "boolean"
+                    },
+                    "closedToDeparture": {
+                      "type": "boolean"
+                    }
+                  }
                 }
               }
             }
@@ -37892,8 +38605,31 @@
                   ],
                   "enum": [
                     "import",
+                    "channel",
                     null
                   ]
+                },
+                "restrictions": {
+                  "type": "object",
+                  "required": [
+                    "minNightsFromArrival",
+                    "closedToArrival",
+                    "closedToDeparture"
+                  ],
+                  "properties": {
+                    "minNightsFromArrival": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "closedToArrival": {
+                      "type": "boolean"
+                    },
+                    "closedToDeparture": {
+                      "type": "boolean"
+                    }
+                  }
                 }
               }
             }

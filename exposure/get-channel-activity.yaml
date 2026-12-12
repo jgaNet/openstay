@@ -1,0 +1,17 @@
+operation: GetChannelActivity
+context: Distribution
+mcp:
+  name: get_channel_activity
+  description: >-
+    What a connection to a channel manager received and told, the newest first, to a member of the establishment's
+    organisation: each update received (availability, rates, restrictions) with how many nights it spoke of, each one applied
+    to nothing with why (notMapped, otherRate, stale, invalid, paused), each booking told or not told; and, apart, the bookings
+    not told yet, with why (notTold). Changes nothing. Refused NotFound or NotAllowed.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:read]
+execution:
+  idempotent: true

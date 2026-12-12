@@ -144,6 +144,16 @@ import { ratesRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes/rate
 import { PricingExchangeRates } from '@Contexts/Booking/Infrastructure/PricingExchangeRates';
 import { messagingWiring } from '@Contexts/Messaging/module.local';
 import { distributionWiring } from '@Contexts/Distribution/module.local';
+import { AccountsEstablishmentActors as DistributionAccountsActors } from '@Contexts/Distribution/Infrastructure/AccountsEstablishmentActors';
+import { ChannexChannelManager } from '@Contexts/Distribution/Infrastructure/ChannexChannelManager';
+import { ChannexChannelUpdates } from '@Contexts/Distribution/Infrastructure/ChannexChannelUpdates';
+import { HotelsRoomTypes } from '@Contexts/Distribution/Infrastructure/HotelsRoomTypes';
+import { NoChannelManager } from '@Contexts/Distribution/Infrastructure/NoChannelManager';
+import {
+  channelWebhookRoutes,
+  distributionRoutes,
+} from '@Contexts/Distribution/Presentation/API/REST/Routes/distribution.routes';
+import { PostgresEstablishmentQueries } from '@Contexts/Hotels/Infrastructure/PostgresEstablishmentQueries';
 import { hotelsWiring } from '@Contexts/Hotels/module.local';
 import { AccountsEstablishmentActors } from '@Contexts/Hotels/Infrastructure/AccountsEstablishmentActors';
 import { ListingsUnitListings } from '@Contexts/Hotels/Infrastructure/ListingsUnitListings';
@@ -322,6 +332,10 @@ export async function createApplication({
   paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
   paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || '',
   paymentWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
+  channexWebhookKey = process.env.CHANNEX_WEBHOOK_KEY || undefined,
+  channexApiKey = process.env.CHANNEX_API_KEY || undefined,
+  channexBaseUrl = process.env.CHANNEX_BASE_URL || undefined,
+  channexProviderCode = process.env.CHANNEX_PROVIDER_CODE || 'OpenChannel',
   stripeSecretKey = process.env.STRIPE_SECRET_KEY || undefined,
   stripeWebhookSecrets = String(process.env.STRIPE_WEBHOOK_SECRET || '')
     .split(',')
@@ -396,6 +410,12 @@ export async function createApplication({
   paymentProviderUrl?: string;
   paymentProviderKey?: string;
   paymentWebhookSecret?: string;
+  /** The key Channex sends its updates with (CHANNEX_WEBHOOK_KEY, ADR 149): without it, no update is believed. */
+  channexWebhookKey?: string;
+  /** OpenStay's access to Channex (CHANNEX_API_KEY, CHANNEX_BASE_URL): without both, no reservation is told, each noted as not told. */
+  channexApiKey?: string;
+  channexBaseUrl?: string;
+  channexProviderCode?: string;
   stripeSecretKey?: string;
   stripeWebhookSecrets?: string[];
   stripeCheckoutReturnUrl?: string;
@@ -650,7 +670,19 @@ export async function createApplication({
     clock,
     new AccountsExampleHosts(accounts.accountQueries),
   );
-  const distribution = distributionWiring();
+  // Distribution (ADR 149) asks Accounts who may connect an establishment and Hotels its room types and the type of a unit, each through
+  // a port it owns over their read models; Channex's updates are held by CHANNEX_WEBHOOK_KEY, and its reservations told with
+  // CHANNEX_API_KEY at CHANNEX_BASE_URL, or noted as not told without them.
+  const distribution = distributionWiring(
+    database,
+    new DistributionAccountsActors(accounts.organisationQueries),
+    new HotelsRoomTypes(new PostgresEstablishmentQueries(database)),
+    new ChannexChannelUpdates(channexWebhookKey),
+    channexApiKey && channexBaseUrl
+      ? new ChannexChannelManager(channexBaseUrl, channexApiKey, channexProviderCode)
+      : new NoChannelManager(),
+    clock,
+  );
   const messaging = messagingWiring(
     database,
     new MessagingListingsHosts(listings.listingQueries, accounts.organisationQueries),
@@ -904,6 +936,8 @@ export async function createApplication({
     .registerRoutes('/', feePassThroughRoutes, { regulationsModule: regulations.module })
     .registerRoutes('/', reviewRoutes, { reviewsModule: reviews })
     .registerRoutes('/', hotelRoutes, { hotelsModule: hotels.module })
+    .registerRoutes('/', distributionRoutes, { distributionModule: distribution.module })
+    .registerRoutes('/', channelWebhookRoutes, { updates: distribution.updates })
     .registerRoutes('/', claimRoutes, { supportModule: support })
     .registerRoutes('/', ticketRoutes, { supportModule: support })
     .registerRoutes('/', donationRoutes, { sustainabilityModule: sustainability })

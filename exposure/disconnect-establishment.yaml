@@ -1,0 +1,16 @@
+operation: DisconnectEstablishment
+context: Distribution
+mcp:
+  name: disconnect_establishment
+  description: >-
+    Disconnects an establishment from its channel manager: nothing it sends is applied any more, no booking is told to it,
+    and every night it had closed is opened again. The hotel's own blocks stay. Disconnected already, nothing changes.
+    Refused by name to anyone but the owner or a manager of its organisation (NotAnEstablishmentManager).
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

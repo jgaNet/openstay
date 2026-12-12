@@ -121,3 +121,54 @@ export class TooManyOutsideCalendars extends Exception {
     });
   }
 }
+
+/**
+ * The stay is shorter than the least number of nights its arrival night asks of a stay arriving then (the hotel-distribution storm): the
+ * stay is refused, beside the listing's own stay limits.
+ */
+export class StayTooShortFromArrival extends Exception {
+  constructor(arrival: string, minNights: number) {
+    super({
+      service: 'Booking',
+      type: 'StayTooShortFromArrival',
+      message: 'A stay arriving that night is at least that many nights',
+      context: { arrival, minNights },
+    });
+  }
+}
+
+/** No stay may arrive on that night (the hotel-distribution storm): the stay is refused. */
+export class ClosedToArrival extends Exception {
+  constructor(arrival: string) {
+    super({
+      service: 'Booking',
+      type: 'ClosedToArrival',
+      message: 'No stay may arrive on that day',
+      context: { arrival },
+    });
+  }
+}
+
+/** No stay may leave on that day (the hotel-distribution storm): the stay is refused. */
+export class ClosedToDeparture extends Exception {
+  constructor(departure: string) {
+    super({
+      service: 'Booking',
+      type: 'ClosedToDeparture',
+      message: 'No stay may leave on that day',
+      context: { departure },
+    });
+  }
+}
+
+/** A stay's least number of nights from an arrival night is a whole number from 1 to 365, or none (the hotel-distribution storm). */
+export class InvalidNightRestriction extends Exception {
+  constructor(minNightsFromArrival: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidNightRestriction',
+      message: "A stay's least number of nights from an arrival night is a whole number from 1 to 365, or none",
+      context: { minNightsFromArrival },
+    });
+  }
+}

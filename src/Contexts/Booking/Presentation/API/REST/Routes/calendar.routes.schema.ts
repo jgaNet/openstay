@@ -13,6 +13,21 @@ export const NightRangeBodySchema = {
   properties: RangeProperties,
 } as const;
 
+/**
+ * The restrictions of the nights of a range (the hotel-distribution storm), by shape only: whether the least number of nights is a whole
+ * number from 1 to 365 is the domain's to refuse, as the operation's error. A restriction left out keeps what each night had.
+ */
+export const NightRestrictionsBodySchema = {
+  type: 'object',
+  required: ['from', 'to'],
+  properties: {
+    ...RangeProperties,
+    minNightsFromArrival: { type: ['number', 'null'] },
+    closedToArrival: { type: 'boolean' },
+    closedToDeparture: { type: 'boolean' },
+  },
+} as const;
+
 export const CalendarQuerySchema = {
   type: 'object',
   required: ['from', 'to'],
@@ -45,8 +60,19 @@ export const GetCalendarResSchema = {
       properties: {
         date: { type: 'string' },
         available: { type: 'boolean' },
-        // `import` when an outside calendar's event blocks the night, null otherwise (feature 96).
-        source: { type: ['string', 'null'], enum: ['import', null] },
+        // `import` when an outside calendar's event blocks the night (feature 96), `channel` when the channel manager closed it (the
+        // hotel-distribution storm), null otherwise.
+        source: { type: ['string', 'null'], enum: ['import', 'channel', null] },
+        // Left out when the night restricts no stay (the hotel-distribution storm).
+        restrictions: {
+          type: 'object',
+          required: ['minNightsFromArrival', 'closedToArrival', 'closedToDeparture'],
+          properties: {
+            minNightsFromArrival: { type: ['integer', 'null'] },
+            closedToArrival: { type: 'boolean' },
+            closedToDeparture: { type: 'boolean' },
+          },
+        },
       },
     },
   },

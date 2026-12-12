@@ -6,6 +6,7 @@ import { DAY_MS, nightOf, parseDay } from '@Contexts/Booking/Domain/Night';
 import { CalendarConflictView, ImportedCalendarView, NightAvailability } from './CalendarReadModels';
 import {
   InvalidCalendarLink,
+  InvalidNightRange,
   NightCapReached,
   NightsAlreadyBooked,
   NightsNotAvailable,
@@ -17,7 +18,10 @@ import {
   CalendarLinkRotatedEvent,
   ImportedNightsBlockedEvent,
   ImportedNightsReleasedEvent,
+  NightRestrictionsSetEvent,
   NightsBlockedEvent,
+  NightsClosedByChannelEvent,
+  NightsOpenedByChannelEvent,
   OutsideCalendarsLinkedEvent,
   NightsReleasedEvent,
   NightsTakenEvent,
@@ -26,6 +30,14 @@ import {
   OutsideCalendarStoppedAnsweringEvent,
 } from './CalendarEvents';
 import { NightRange } from './NightRange';
+import {
+  NightRestriction,
+  NightRestrictionChange,
+  NightRestrictionSnapshot,
+  meetRestrictions,
+  minNightsOf,
+  restrictsNothing,
+} from './NightRestrictions';
 import {
   OutsideCalendarFailure,
   OutsideCalendarUrls,
@@ -62,6 +74,10 @@ export interface ListingCalendarSnapshot {
   conflicts?: CalendarConflictSnapshot[];
   /** The conflicts already announced, each with the identity its notice is kept under, ever (feature 97). */
   announcedConflicts?: AnnouncedConflictSnapshot[];
+  /** The nights the channel manager closed, each YYYY-MM-DD, kept apart from the host's blocks (the hotel-distribution storm). */
+  channelClosedNights?: string[];
+  /** The nights that restrict a stay, each with its restrictions, in date order (the hotel-distribution storm). */
+  restrictions?: NightRestrictionSnapshot[];
   /** As stored: a version is never trusted to be the next one. */
   version: number;
 }
@@ -128,6 +144,15 @@ function failureOf(stored: string | null): OutsideCalendarFailure | null {
   throw new Error(`Corrupted outside calendar reason ${stored}`);
 }
 
+function sameRestriction(a: NightRestriction | undefined, b: NightRestriction): boolean {
+  const had = a ?? { minNightsFromArrival: null, closedToArrival: false, closedToDeparture: false };
+  return (
+    had.minNightsFromArrival === b.minNightsFromArrival &&
+    had.closedToArrival === b.closedToArrival &&
+    had.closedToDeparture === b.closedToDeparture
+  );
+}
+
 function ascending(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
@@ -183,6 +208,8 @@ export class ListingCalendar extends AggregateRoot {
   #outside: OutsideCalendar[];
   #conflicts: CalendarConflictSnapshot[];
   #announced: AnnouncedConflictSnapshot[];
+  readonly #channelClosed: Set<string>;
+  readonly #restrictions: Map<string, NightRestriction>;
 
   private constructor(
     id: Id,
@@ -195,8 +222,12 @@ export class ListingCalendar extends AggregateRoot {
     conflicts: CalendarConflictSnapshot[],
     announced: AnnouncedConflictSnapshot[],
     version: number,
+    channelClosed: Set<string> = new Set(),
+    restrictions: Map<string, NightRestriction> = new Map(),
   ) {
     super(id, version);
+    this.#channelClosed = channelClosed;
+    this.#restrictions = restrictions;
     this.#outside = outside;
     this.#conflicts = conflicts;
     this.#announced = announced;
@@ -244,6 +275,17 @@ export class ListingCalendar extends AggregateRoot {
       (snapshot.conflicts ?? []).map(each => ({ ...each })),
       (snapshot.announcedConflicts ?? []).map(each => ({ ...each })),
       snapshot.version,
+      new Set(snapshot.channelClosedNights ?? []),
+      new Map(
+        (snapshot.restrictions ?? []).map(each => [
+          each.date,
+          {
+            minNightsFromArrival: each.minNightsFromArrival,
+            closedToArrival: each.closedToArrival,
+            closedToDeparture: each.closedToDeparture,
+          },
+        ]),
+      ),
     );
   }
 
@@ -510,6 +552,8 @@ export class ListingCalendar extends AggregateRoot {
     } & Asker,
   ): IResult<undefined> {
     if (!this.givesEveryNight(nights, at, { for: asker })) return Result.fail(new NightsNotAvailable());
+    const restricted = this.meetsRestrictions(nights);
+    if (restricted.isFailure()) return restricted;
     // A confirmed booking's nights count against the city's cap; a request's do not, until it is accepted (feature 93).
     if (heldUntil === null && !uncapped && !this.withinNightCap(nights, nightCap))
       return Result.fail(new NightCapReached());
@@ -543,6 +587,9 @@ export class ListingCalendar extends AggregateRoot {
     const mine = [...this.#booked].filter(([, taken]) => taken.bookingId === bookingId.value);
     const runOut = mine.some(([, taken]) => taken.heldUntil !== null && taken.heldUntil.getTime() <= at.getTime());
     if (mine.length === 0 || runOut) return Result.fail(new NightsNotHeld());
+    // The restrictions are those of the nights when the host accepts: a request that no longer meets them is not kept.
+    const restricted = this.meetsRestrictions(mine.map(([night]) => night).sort(ascending));
+    if (restricted.isFailure()) return restricted;
     // Accepting confirms the nights: they count against the city's cap for their years, as a confirmed booking's do (feature 93).
     // A free stay's nights count towards no cap (the free-hosting storm).
     const uncapped = mine.every(([, taken]) => taken.uncapped);
@@ -591,20 +638,130 @@ export class ListingCalendar extends AggregateRoot {
    */
   givesEveryNight(nights: string[], at: Date, { for: asker = null }: Asker = {}): boolean {
     const imported = this.importedNights();
-    return nights.every(night => !this.#blocked.has(night) && !imported.has(night) && !this.holds(night, at, asker));
+    return nights.every(
+      night =>
+        !this.#blocked.has(night) &&
+        !imported.has(night) &&
+        !this.#channelClosed.has(night) &&
+        !this.holds(night, at, asker),
+    );
   }
 
   /**
    * Each of the given nights, in the order given, with whether it may be booked at `at`, and `import` as its source when an
-   * outside calendar's event blocks it (feature 96).
+   * outside calendar's event blocks it (feature 96), `channel` when the channel manager closed it (the hotel-distribution storm); a night
+   * that restricts a stay carries its restrictions.
    */
   availability(nights: string[], at: Date): NightAvailability[] {
     const imported = this.importedNights();
-    return nights.map(date => ({
-      date,
-      available: !this.#blocked.has(date) && !imported.has(date) && !this.holds(date, at),
-      source: imported.has(date) ? 'import' : null,
-    }));
+    return nights.map(date => {
+      const restriction = this.#restrictions.get(date);
+      return {
+        date,
+        available:
+          !this.#blocked.has(date) && !imported.has(date) && !this.#channelClosed.has(date) && !this.holds(date, at),
+        source: imported.has(date) ? 'import' : this.#channelClosed.has(date) ? 'channel' : null,
+        ...(restriction ? { restrictions: { ...restriction } } : {}),
+      };
+    });
+  }
+
+  /** The nights the channel manager closed, in date order (the hotel-distribution storm). */
+  get channelClosedNights(): string[] {
+    return [...this.#channelClosed].sort(ascending);
+  }
+
+  /** The restrictions of a night, or none (the hotel-distribution storm). */
+  restrictionOf(night: string): NightRestriction | undefined {
+    const restriction = this.#restrictions.get(night);
+    return restriction ? { ...restriction } : undefined;
+  }
+
+  /**
+   * The channel manager closes nights of the listing, a unit of a hotel's room type (the hotel-distribution storm): they are kept apart
+   * from the host's blocks, as imported nights are, and no traveller may book them; only the channel manager opens them. A night a booking
+   * took stays the booking's: the booking stands. Nights before today, and nights it closed already, change nothing. Records
+   * NightsClosedByChannel when any night was newly closed.
+   */
+  closeByChannel(nights: string[], at: Date): void {
+    const today = nightOf(at);
+    const fresh = [...new Set(nights)]
+      .filter(night => night >= today && !this.#channelClosed.has(night))
+      .sort(ascending);
+    this.forgetChannelNightsBefore(today);
+    if (fresh.length === 0) return;
+    fresh.forEach(night => this.#channelClosed.add(night));
+    this.record(NightsClosedByChannelEvent.set({ listingId: this.#listingId, nights: fresh }));
+  }
+
+  /**
+   * The channel manager opens nights it had closed (the hotel-distribution storm); a night it did not close — the host's block, an
+   * imported night — stays as it is. Records NightsOpenedByChannel when any night was opened.
+   */
+  openByChannel(nights: string[], at: Date): void {
+    this.forgetChannelNightsBefore(nightOf(at));
+    const opened = [...new Set(nights)].filter(night => this.#channelClosed.has(night)).sort(ascending);
+    if (opened.length === 0) return;
+    opened.forEach(night => this.#channelClosed.delete(night));
+    this.record(NightsOpenedByChannelEvent.set({ listingId: this.#listingId, nights: opened }));
+  }
+
+  /**
+   * The host, a manager of its organisation, or the channel manager on the host's behalf, sets the restrictions of some nights (the
+   * hotel-distribution storm): what a change gives replaces what the night had, what it leaves out is kept. A least number of nights is
+   * a whole number from 1 to 365, or none; anything else refuses every change. Nights before today change nothing. Records
+   * NightRestrictionsSet with the nights whose restrictions changed, and nothing when none did.
+   */
+  restrict(by: ListingCaller, changes: NightRestrictionChange[], at: Date): IResult<undefined> {
+    if (!this.actsForHost(by)) return Result.fail(new NotTheListingHost());
+    const today = nightOf(at);
+
+    const next = new Map<string, NightRestriction>();
+    for (const change of changes) {
+      if (parseDay(change.date) === null) return Result.fail(new InvalidNightRange(change.date, change.date));
+      const minNights =
+        change.minNightsFromArrival === undefined ? Result.ok(undefined) : minNightsOf(change.minNightsFromArrival);
+      if (minNights.isFailure()) return Result.fail(minNights.error);
+      if (change.date < today) continue;
+
+      const had = next.get(change.date) ??
+        this.#restrictions.get(change.date) ?? {
+          minNightsFromArrival: null,
+          closedToArrival: false,
+          closedToDeparture: false,
+        };
+      next.set(change.date, {
+        minNightsFromArrival: minNights.data === undefined ? had.minNightsFromArrival : minNights.data,
+        closedToArrival: change.closedToArrival ?? had.closedToArrival,
+        closedToDeparture: change.closedToDeparture ?? had.closedToDeparture,
+      });
+    }
+
+    const changed = [...next]
+      .filter(([date, restriction]) => !sameRestriction(this.#restrictions.get(date), restriction))
+      .sort(([a], [b]) => ascending(a, b));
+    [...this.#restrictions.keys()].filter(night => night < today).forEach(night => this.#restrictions.delete(night));
+    if (changed.length === 0) return Result.ok();
+
+    changed.forEach(([date, restriction]) =>
+      restrictsNothing(restriction) ? this.#restrictions.delete(date) : this.#restrictions.set(date, restriction),
+    );
+    this.record(
+      NightRestrictionsSetEvent.set({
+        listingId: this.#listingId,
+        nights: changed.map(([date, restriction]) => ({ date, ...restriction })),
+      }),
+    );
+    return Result.ok();
+  }
+
+  /** Whether a stay of these nights meets the restrictions of its arrival and departure days, refused by the name of the one it breaks. */
+  meetsRestrictions(nights: string[]): IResult<undefined> {
+    return meetRestrictions(nights, night => this.#restrictions.get(night));
+  }
+
+  private forgetChannelNightsBefore(today: string): void {
+    [...this.#channelClosed].filter(night => night < today).forEach(night => this.#channelClosed.delete(night));
   }
 
   /**
@@ -624,7 +781,9 @@ export class ListingCalendar extends AggregateRoot {
    */
   occupancy(nights: string[]): { notBlocked: number; confirmed: number } {
     const imported = this.importedNights();
-    const open = nights.filter(night => !this.#blocked.has(night) && !imported.has(night));
+    const open = nights.filter(
+      night => !this.#blocked.has(night) && !imported.has(night) && !this.#channelClosed.has(night),
+    );
     const confirmed = open.filter(night => this.#booked.get(night)?.heldUntil === null).length;
     return { notBlocked: open.length, confirmed };
   }
@@ -744,6 +903,10 @@ export class ListingCalendar extends AggregateRoot {
       })),
       conflicts: this.#conflicts.map(each => ({ ...each })),
       announcedConflicts: this.#announced.map(each => ({ ...each })),
+      channelClosedNights: this.channelClosedNights,
+      restrictions: [...this.#restrictions]
+        .sort(([a], [b]) => ascending(a, b))
+        .map(([date, restriction]) => ({ date, ...restriction })),
       version: this.version,
     };
   }
