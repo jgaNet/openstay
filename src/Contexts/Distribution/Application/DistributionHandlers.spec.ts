@@ -227,10 +227,13 @@ describe('Telling the channel manager (the hotel-distribution storm)', () => {
     const channelManager = new InMemoryChannelManager();
     const failures = new InMemoryTellingFailures();
     const { context } = contextOf();
-    await new BookingConfirmedIntegrationEventHandler(connections, roomTypes, channelManager, failures, () => NOW).execute(
-      confirmed(),
-      context,
-    );
+    await new BookingConfirmedIntegrationEventHandler(
+      connections,
+      roomTypes,
+      channelManager,
+      failures,
+      () => NOW,
+    ).execute(confirmed(), context);
     const changed = new BookingDatesChangedIntegrationEventHandler(connections, channelManager, failures, () => NOW);
 
     await changed.execute(
