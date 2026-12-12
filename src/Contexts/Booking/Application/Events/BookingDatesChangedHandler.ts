@@ -14,6 +14,7 @@ export class BookingDatesChangedHandler extends EventHandler<BookingDatesChanged
       BookingDatesChangedIntegrationEvent.set({
         bookingId: event.payload.bookingId,
         checkIn: event.payload.checkIn,
+        checkOut: event.payload.checkOut,
         touristTax: event.payload.touristTax,
         cardFee: event.payload.cardFee,
         total: event.payload.total,

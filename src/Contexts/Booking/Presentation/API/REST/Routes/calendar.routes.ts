@@ -8,6 +8,7 @@ import {
   CalendarQuerySchema,
   GetCalendarResSchema,
   NightRangeBodySchema,
+  NightRestrictionsBodySchema,
   NightsBookedQuerySchema,
   GetNightsBookedResSchema,
 } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes.schema';
@@ -30,6 +31,12 @@ export const calendarRoutes = function (
     '/listings/:id/unblock',
     { schema: { tags: ['listings'], body: NightRangeBodySchema, response: ActionResSchema } },
     controller.unblock.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/night-restrictions',
+    { schema: { tags: ['listings'], body: NightRestrictionsBodySchema, response: ActionResSchema } },
+    controller.restrict.bind(controller),
   );
 
   fastify.get(

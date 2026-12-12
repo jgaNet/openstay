@@ -1,0 +1,19 @@
+operation: ConnectEstablishment
+context: Distribution
+mcp:
+  name: connect_establishment
+  description: >-
+    Connects a hotel or guest house to its property in its channel manager (Channex), by the property's id there
+    (propertyId), so that the rooms free, the rates and the restrictions the channel manager sends close, price and restrict
+    its units, and every booking of a unit is told back to it. An establishment has one connection; a disconnected one is
+    connected again. Refused by name when it is connected already (ConnectionAlreadyThere), when another establishment has
+    the property (PropertyAlreadyConnected), or to anyone but the owner or a manager of its organisation
+    (NotAnEstablishmentManager). Answers the connection's id. Map its room types next, with map_room_types.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

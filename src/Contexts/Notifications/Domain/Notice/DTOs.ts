@@ -58,6 +58,23 @@ export interface CalendarConflictNoticeBody {
 }
 
 /**
+ * The health of an outside calendar a listing follows, told to the listing's host (the calendar-sync-health storm): it has gone six hours
+ * without a successful read (`outside-calendar-stopped`), or it was read again after that (`outside-calendar-answering`). `id` is the
+ * fact's, which Booking announced: each owes one notice ever. `url` is the calendar's address, `reason` why its fetches failed
+ * (`unreachable` or `notACalendar`), `lastAnsweredAt` when it last answered, an ISO instant, null when it never did. It cannot be turned off,
+ * like a calendar conflict: a calendar no longer followed lets a night be booked twice.
+ */
+export interface OutsideCalendarNoticeBody {
+  kind: 'outside-calendar-stopped' | 'outside-calendar-answering';
+  hostId: string;
+  listingId: string;
+  url: string;
+  reason: 'unreachable' | 'notACalendar';
+  lastAnsweredAt: string | null;
+  lang: string;
+}
+
+/**
  * A code to verify an account's email, told to that account at its current address. It is a security notice: it is sent
  * whatever the account's preferences say (request 75 does not reach it). Its id is the verification request's id, which
  * Accounts announced (docs/adr/0078-an-email-is-verified-with-a-code-the-account-keeps-and-counts-its-wrong-tries.md).
@@ -252,6 +269,7 @@ export type NoticeBody =
   | MessageNoticeBody
   | EmailVerificationNoticeBody
   | CalendarConflictNoticeBody
+  | OutsideCalendarNoticeBody
   | StayPaidNoticeBody
   | StayPaymentConfirmedNoticeBody
   | ArrivalInstructionsNoticeBody

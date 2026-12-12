@@ -1,0 +1,14 @@
+operation: RecordOutsideStay
+context: Booking
+mcp:
+  name: record_outside_stay
+  description: >-
+    Records by hand a stay the host let elsewhere (by phone, directly, on another site) at a listing of theirs: its nights (from included, to excluded, YYYY-MM-DD) are taken in the listing's calendar, and the host may say its channel (airbnb, bookingCom, vrbo, phone, direct, other), the guest's name, the guests, the amount with its currency, and notes. Refused by name when a night is already taken (NightsNotAvailable), a value is not allowed (InvalidOutsideChannel, InvalidOutsideGuestName, InvalidOutsideGuests, InvalidOutsideAmount, OutsideAmountWithoutCurrency, InvalidCurrency, InvalidOutsideNotes), or the caller is not the listing's host (NotTheStayHost). Answers the listing's stays taken elsewhere.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

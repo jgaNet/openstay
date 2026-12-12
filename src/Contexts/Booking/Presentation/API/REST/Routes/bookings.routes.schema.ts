@@ -20,6 +20,11 @@ export const BookStayBodySchema = {
       type: 'string',
       description: 'At an event venue, the event it is asked for: one it takes, as GET /event-types names them',
     },
+    source: {
+      type: 'string',
+      description:
+        'Where the booking came from, for the host’s figures: hostPage, widget, search or link (none is a link); any other value is the operation’s error UnknownBookingSource. A booking made through an assistant is the assistant’s, whatever this says (the direct-channel storm)',
+    },
   },
 } as const;
 

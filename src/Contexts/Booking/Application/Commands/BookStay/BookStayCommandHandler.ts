@@ -6,6 +6,7 @@ import { Clock } from '@SharedKernel/Application/Clock';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { Booking } from '@Contexts/Booking/Domain/Booking/Booking';
 import { IdempotencyKey } from '@Contexts/Booking/Domain/Booking/IdempotencyKey';
+import { BookingSource } from '@Contexts/Booking/Domain/Booking/BookingSource';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
@@ -42,6 +43,11 @@ import { BookStayCommandEvent } from './BookStayCommandEvent';
  * A booking asked for with an approval (ADR 100) uses it the same way, before its transaction: the approval must be the caller's,
  * granted, still valid, never used, for this operation and for the quote's digest as it is now — a price or a condition that
  * changed since is a mismatch. A booking the command then refuses gives the approval back.
+ *
+ * The booking keeps where it came from (the direct-channel storm), decided here once for every way in: a caller that is a client
+ * acting for the traveller under a delegation (the execution context's `clientId`: the MCP channel, or an approval an assistant asked
+ * for) books as `assistant`, whatever the command says; anyone else as the command says, a link's when it says nothing, and a value
+ * outside the list is refused by name. It changes no price and no rule.
  */
 export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent> {
   constructor(
@@ -198,6 +204,9 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
       }
     }
 
+    const source = context.auth.clientId ? Result.ok(BookingSource.assistant()) : BookingSource.said(payload.source);
+    if (source.isFailure()) return source;
+
     const quote = await this.quotes.findById(payload.quoteId);
     if (!quote) return Result.fail(new NotFoundException('Booking', 'Quote not found'));
 
@@ -221,6 +230,7 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
       paymentTtlSeconds: this.paymentTtlSeconds,
       termsVersion: terms.data,
       introduction: payload.introduction,
+      source: source.data,
       eventType: payload.eventType,
       // Payments is asked only for a free stay whose host asks for a verified card (the free-hosting storm), and for a venue that asks a
       // deposit, which is held on that card (the event-venues storm).

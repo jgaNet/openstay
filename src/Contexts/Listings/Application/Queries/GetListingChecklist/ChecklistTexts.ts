@@ -33,7 +33,13 @@ export interface ChecklistTexts {
   /** Each setting of the list, by name, in the order of the list (ADR 122, ADR 124). */
   settingLabels: Record<string, string>;
   blockers: Record<string, string>;
-  reasons: { policy: string; cityTax: string; visibility: string };
+  reasons: {
+    policy: string;
+    cityTax: string;
+    visibility: string;
+    /** Why a listing that follows outside calendars is advised to take bookings on request (the calendar-sync-health storm). */
+    outsideCalendars: string;
+  };
   /** How each visibility reads, by value (the unlisted-listing storm). */
   visibilities: Record<'listed' | 'unlisted', string>;
   /** The lines of the preview shown to the host before the approval to publish; `{name}` is filled in. */
@@ -68,7 +74,8 @@ export interface PreviewTexts {
 
 const FR: ChecklistTexts = {
   start:
-    'Où se trouve le logement (adresse complète), combien de voyageurs peut-il accueillir, à quel prix par nuit et avec quels frais de ménage ?',
+    'Où se trouve le logement (adresse complète), combien de voyageurs peut-il accueillir, à quel prix par nuit et avec quels frais de ménage ? ' +
+    'S’il est déjà loué ailleurs (Airbnb, Booking.com…), vous pouvez coller sa description ou donner le lien de son annonce : je vous proposerai chaque réponse à confirmer.',
   questions: {
     location: 'Où se trouve le logement ? (adresse complète)',
     layout: 'Combien de voyageurs, de chambres, de lits et de salles de bain ?',
@@ -120,6 +127,8 @@ const FR: ChecklistTexts = {
     policy: 'La plus courante ; elle se change à tout moment avant la publication.',
     cityTax: 'La commune fixe la taxe de séjour ; OpenStay l’applique à chaque nuit.',
     visibility: 'Les voyageurs la trouvent ; elle se change à tout moment, sans approbation.',
+    outsideCalendars:
+      'Ce logement suit des calendriers extérieurs, que les autres sites ne relisent que toutes les quelques heures : une nuit réservée ici peut l’être aussi là-bas entre-temps. Sur demande, vous acceptez chaque séjour après avoir vérifié vos autres calendriers. C’est un conseil : vous pouvez garder la réservation instantanée.',
   },
   visibilities: { listed: 'listée dans la recherche', unlisted: 'non listée : absente de la recherche' },
   preview: {
@@ -155,7 +164,8 @@ const FR: ChecklistTexts = {
 
 const EN: ChecklistTexts = {
   start:
-    'Where is the home (full address), how many guests does it sleep, what is the nightly price and the cleaning fee?',
+    'Where is the home (full address), how many guests does it sleep, what is the nightly price and the cleaning fee? ' +
+    'If it is already let elsewhere (Airbnb, Booking.com…), you may paste its description or give the link to its listing: I will propose each answer for you to confirm.',
   questions: {
     location: 'Where is the home? (full address)',
     layout: 'How many guests, bedrooms, beds and bathrooms?',
@@ -207,6 +217,8 @@ const EN: ChecklistTexts = {
     policy: 'The most common one; it can be changed at any time before publishing.',
     cityTax: 'The town sets the tourist tax; OpenStay applies it to every night.',
     visibility: 'Travellers find it; it can be changed at any time, with no approval.',
+    outsideCalendars:
+      'This place follows outside calendars, which the other sites read again only every few hours: a night booked here may be booked there in between. On request, you accept each stay after checking your other calendars. This is advice: you may keep instant booking.',
   },
   visibilities: { listed: 'listed in search', unlisted: 'unlisted: left out of search' },
   preview: {

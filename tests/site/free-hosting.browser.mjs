@@ -281,7 +281,7 @@ for (const { prefix, lang, free, label } of [
       assert.deepEqual(w.sent.at(-1), {
         method: 'POST',
         path: '/bookings',
-        body: { quoteId: 'q1', introduction: INTRO },
+        body: { quoteId: 'q1', introduction: INTRO, source: 'link' },
       });
       assert.deepEqual(errors, []);
     } finally {

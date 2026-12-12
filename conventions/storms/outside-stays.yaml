@@ -1,0 +1,115 @@
+schemaVersion: 1
+feature: outside-stays
+intent: >-
+  A host who also lets through Airbnb, a hotel's system, the phone or by hand sees every stay in one place: each event an
+  outside calendar holds, and each stay the host records by hand, is a stay taken elsewhere that the host completes with
+  its channel, its guest, its guests' number, its amount and notes; those stays count in the host's dashboard, occupancy
+  and earnings, apart from the money OpenStay moved, in the city's cap on nights, and in the tourist tax the host has to
+  declare when the channel did not collect it.
+done: true
+hotSpots:
+- question: What is a stay taken elsewhere?
+  decision: >-
+    Its own aggregate in Booking, which owns the nights (decided on 12 December 2026). It is born either from an event an
+    outside calendar holds (one stay per event, followed by its UID: moved when the event moves, ended when it leaves the
+    calendar) or from the host, who records one by hand on free nights; a stay recorded by hand takes its nights in the
+    listing's calendar like a host's block, in one transaction, and is cancelled by the host only. Either is completed the
+    same way, and completing it changes no night.
+- question: What does the host complete?
+  decision: >-
+    Its channel, one of a closed list (airbnb, bookingCom, vrbo, phone, direct, other), the guest's name, the number of
+    guests, the amount and its currency, and notes; every field optional, each refused by its rule's name when it is not
+    allowed. An imported stay's channel is guessed from its calendar's address (airbnb, booking.com, vrbo) and stays the
+    host's to change.
+- question: Who sees a stay taken elsewhere?
+  decision: >-
+    The listing's host side only (its host, and the members of its organisation who may read its bookings). A traveller,
+    the search and an administrator's statistics never see it; the guest's name is the host's record, erased with the stay.
+- question: Do the nights booked elsewhere count for the city?
+  decision: >-
+    Yes (decided on 12 December 2026): the city's cap on nights counts them beside OpenStay's own, since it is the same
+    home; a booking here that would pass the cap because of them is refused by the same rule as today.
+- question: And the tourist tax?
+  decision: >-
+    By channel (decided on 12 December 2026). The host says once per channel whether it collects the tourist tax (airbnb
+    yes until the host says otherwise, every other channel no). The nights of the stays whose channel does not collect it are
+    the tax the host has to declare, read per city and month with the amount at the city's rate, apart from the tax OpenStay
+    collected. Booking asks Regulations for the city's rate, through a port it owns, on the relationship that already exists.
+- question: What do the host's figures show?
+  decision: >-
+    The dashboard's bookings and occupancy include the stays taken elsewhere, each marked as such; their amounts are a total
+    earned elsewhere, per month and currency, read in Booking, never added to what OpenStay moved: what was declared and what
+    was moved are two values (the guide's "What is owed and what was moved").
+- question: How long is a guest's name kept?
+  decision: >-
+    Three years after the stay ended (decided on 12 December 2026), the time a host keeps records for tax; it is then
+    erased by the sweep, and the stay and its figures stay (OutsideGuestErased). It is erased at once when the stay is
+    cancelled or ended and the host removes it, or when the host's account closes.
+contexts:
+- id: Booking
+  commands:
+  - name: RecordOutsideStay
+    actor: a signed-in account
+    route: POST /listings/{id}/outside-stays
+    aggregate: OutsideStay
+    events:
+    - OutsideStayRecorded
+  - name: CompleteOutsideStay
+    actor: a signed-in account
+    route: PUT /outside-stays/{id}
+    aggregate: OutsideStay
+    events:
+    - OutsideStayCompleted
+  - name: CancelOutsideStay
+    actor: a signed-in account
+    route: POST /outside-stays/{id}/cancel
+    aggregate: OutsideStay
+    events:
+    - OutsideStayCancelled
+  - name: SetChannelTouristTax
+    actor: a signed-in account
+    route: PUT /hosts/me/channels/{channel}/tourist-tax
+    aggregate: HostChannels
+    events:
+    - ChannelTouristTaxSet
+  queries:
+  - name: GetOutsideStays
+    actor: a signed-in account
+    route: GET /listings/{id}/outside-stays
+  - name: GetOutsideEarnings
+    actor: a signed-in account
+    route: GET /hosts/me/outside-earnings
+  - name: GetTouristTaxToDeclare
+    actor: a signed-in account
+    route: GET /hosts/me/tourist-tax-to-declare
+  events:
+  - OutsideStayRecorded
+  - OutsideStayCompleted
+  - OutsideStayMoved
+  - OutsideStayEnded
+  - OutsideStayCancelled
+  - OutsideGuestErased
+  - ChannelTouristTaxSet
+  policies:
+  - 'on': ImportedNightsBlocked
+    kind: domain-event
+    publishes: []
+    events:
+    - OutsideStayRecorded
+    - OutsideStayMoved
+  - 'on': ImportedNightsReleased
+    kind: domain-event
+    publishes: []
+    events:
+    - OutsideStayEnded
+links:
+- mechanism: owned-port
+  upstream: Accounts
+  downstream: Booking
+  contracts:
+  - Collaborators
+- mechanism: owned-port
+  upstream: Regulations
+  downstream: Booking
+  contracts:
+  - CityTouristTaxes

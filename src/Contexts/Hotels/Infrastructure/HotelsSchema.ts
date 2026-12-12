@@ -54,6 +54,7 @@ export const HOTELS_SCHEMA = `
   );
   ALTER TABLE room_types ADD COLUMN IF NOT EXISTS language TEXT;
   ALTER TABLE room_types ADD COLUMN IF NOT EXISTS translations_json TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE room_types ADD COLUMN IF NOT EXISTS channel_closed_json TEXT NOT NULL DEFAULT '{}';
   CREATE INDEX IF NOT EXISTS room_types_by_establishment ON room_types (establishment_id, seq);
   CREATE TABLE IF NOT EXISTS room_type_units (
     listing_id TEXT PRIMARY KEY,

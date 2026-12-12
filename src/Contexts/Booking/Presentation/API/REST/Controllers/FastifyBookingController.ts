@@ -30,7 +30,7 @@ export class FastifyBookingController {
    */
   async book(
     req: FastifyRequest<{
-      Body: { quoteId: string; approvalId?: string; introduction?: string; eventType?: string };
+      Body: { quoteId: string; approvalId?: string; introduction?: string; source?: string; eventType?: string };
     }>,
     reply: FastifyReply,
   ) {
@@ -41,6 +41,7 @@ export class FastifyBookingController {
         idempotencyKey: Array.isArray(key) ? key.join(',') : key,
         approvalId: req.body.approvalId,
         introduction: req.body.introduction,
+        source: req.body.source,
         eventType: req.body.eventType,
       }),
     );

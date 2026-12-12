@@ -6,6 +6,7 @@ import { IResult } from '@Architecture/Domain';
 import { BlockNightsInListingsCommandEvent } from '@Contexts/Booking/Application/Commands/BlockNightsInListings/BlockNightsInListingsCommandEvent';
 import { GetHostBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostBookings/GetHostBookingsQueryHandler';
 import { GetHostOccupancyQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostOccupancy/GetHostOccupancyQueryHandler';
+import { GetBookingSourcesQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingSources/GetBookingSourcesQueryHandler';
 
 type RangeQuery = { from: string; to: string };
 type BlockBody = { listingIds: string[]; from: string; to: string };
@@ -36,12 +37,22 @@ export class FastifyHostController {
     return this.#answer(result, reply);
   }
 
+  /** Where the host's confirmed stays of a year came from, per month and per source (the direct-channel storm). */
+  async bookingSources(req: FastifyRequest<{ Querystring: { year: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetBookingSourcesQueryHandler)
+      .handle({ year: req.query.year }, req.executionContext);
+    return this.#answer(result, reply);
+  }
+
   /** Accepted at once: every listing named is blocked, or none is; a listing the caller does not host is the operation's error. */
   async blockNights(req: FastifyRequest<{ Body: BlockBody }>, reply: FastifyReply) {
     return reply.acceptCommand(BlockNightsInListingsCommandEvent.set({ ...req.body }));
   }
 
-  /** An account that is not a host is refused with 403; a range that makes no sense is a 400 that names the rule. */
+  /** An account that is not a host is refused with 403; a range or a year that makes no sense is a 400 that names the rule. */
   #answer<T>(result: IResult<T>, reply: FastifyReply) {
     if (result.isFailure()) {
       return reply.code(result.error.type === 'NotAHost' ? 403 : 400).send({ message: result.error.message });

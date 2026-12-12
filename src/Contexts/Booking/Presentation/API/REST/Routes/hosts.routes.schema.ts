@@ -1,4 +1,5 @@
 import { BookingSchema } from '@Contexts/Booking/Presentation/API/REST/Routes/bookings.routes.schema';
+import { OutsideStaySchema } from '@Contexts/Booking/Presentation/API/REST/Routes/outside-stays.routes.schema';
 
 /** A range of nights: from the first night, up to the day after the last (not included). Shape only; the domain refuses a range that makes no sense. */
 export const HostRangeQuerySchema = {
@@ -18,11 +19,40 @@ const RefusedRangeSchema = {
   403: { ...RefusedSchema, description: 'The account is not a host' },
 } as const;
 
+/**
+ * One entry of a host's bookings: a booking made on OpenStay (`elsewhere: false`) or a stay taken elsewhere (`elsewhere: true`, the
+ * outside-stays storm). One object whose properties are both shapes' — a field the two share and shape alike once, one they shape
+ * differently as either — so every reader of the list, a view that leaves a field out included, reads its fields where they are.
+ * What both carry is required; the rest is there for the entries of its kind.
+ */
+type Properties = Record<string, unknown>;
+const mergedProperties = (a: Properties, b: Properties): Properties =>
+  Object.fromEntries(
+    [...new Set([...Object.keys(a), ...Object.keys(b)])].map(key => {
+      if (!(key in a)) return [key, b[key]];
+      if (!(key in b) || JSON.stringify(a[key]) === JSON.stringify(b[key])) return [key, a[key]];
+      return [key, { anyOf: [a[key], b[key]] }];
+    }),
+  );
+
+export const HostBookingEntrySchema = {
+  type: 'object',
+  required: [
+    ...BookingSchema.required.filter(key => (OutsideStaySchema.required as readonly string[]).includes(key)),
+    'elsewhere',
+  ],
+  properties: {
+    ...mergedProperties(BookingSchema.properties, OutsideStaySchema.properties),
+    elsewhere: { type: 'boolean', description: 'false: a booking made on OpenStay; true: a stay taken elsewhere' },
+  },
+} as const;
+
 export const ListHostBookingsResSchema = {
   200: {
     type: 'array',
-    description: 'Requested and confirmed bookings, by check-in date, then listing id, then booking id',
-    items: BookingSchema,
+    description:
+      'Requested and confirmed bookings, and the stays taken elsewhere, each marked by `elsewhere`, by check-in date, then listing id, then id',
+    items: HostBookingEntrySchema,
   },
   ...RefusedRangeSchema,
 } as const;
@@ -33,14 +63,16 @@ export const GetHostOccupancyResSchema = {
     description: 'One listing per entry, in listing id order, whatever its state',
     items: {
       type: 'object',
-      required: ['listingId', 'availableNights', 'bookedNights', 'occupancy'],
+      required: ['listingId', 'availableNights', 'bookedNights', 'elsewhereNights', 'occupancy'],
       properties: {
         listingId: { type: 'string' },
-        availableNights: { type: 'integer' },
-        bookedNights: { type: 'integer' },
+        availableNights: { type: 'integer', description: 'The nights not blocked by the host' },
+        bookedNights: { type: 'integer', description: 'Among them, the nights booked here' },
+        elsewhereNights: { type: 'integer', description: 'Among them, the nights taken elsewhere and not here' },
         occupancy: {
           type: 'integer',
-          description: 'A whole percentage of availableNights, rounded down; 0 when there are none',
+          description:
+            'A whole percentage of availableNights, the nights booked here and elsewhere, rounded down; 0 when there are none',
         },
       },
     },
@@ -57,4 +89,34 @@ export const BlockNightsInListingsBodySchema = {
     from: { type: 'string' },
     to: { type: 'string' },
   },
+} as const;
+
+/** A year, written YYYY. Shape only; the domain refuses a year that is not one, as a 400 that names the rule. */
+export const BookingSourcesQuerySchema = {
+  type: 'object',
+  required: ['year'],
+  properties: {
+    year: { type: 'string', description: 'The year, written YYYY, whose stays are counted by the month they check in' },
+  },
+} as const;
+
+export const GetBookingSourcesResSchema = {
+  200: {
+    type: 'array',
+    description:
+      'One entry per month and source with any confirmed stay checking in, by month, then hostPage, widget, search, link, assistant',
+    items: {
+      type: 'object',
+      required: ['month', 'source', 'bookings', 'nights'],
+      properties: {
+        month: { type: 'string', description: 'YYYY-MM' },
+        source: { type: 'string', enum: ['hostPage', 'widget', 'search', 'link', 'assistant'] },
+        bookings: { type: 'integer' },
+        nights: { type: 'integer' },
+      },
+    },
+  },
+  400: { ...RefusedSchema, description: 'A year that is not one; the message names the rule it broke' },
+  401: RefusedSchema,
+  403: { ...RefusedSchema, description: 'The account is not a host' },
 } as const;

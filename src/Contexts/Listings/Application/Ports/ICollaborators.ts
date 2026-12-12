@@ -11,4 +11,8 @@ export interface ICollaborators {
   permissionIn(accountId: string, organisationId: string): Promise<OrganisationPermission | null>;
   /** The organisations the account is a member of, as a manager or a viewer; its listings are read through them. */
   organisationIdsWhereMember(accountId: string): Promise<string[]>;
+  /** The organisations the account owns or manages, the ones it owns first: the pages it may change are theirs (the direct-channel storm). */
+  organisationIdsManagedBy(accountId: string): Promise<string[]>;
+  /** The organisation's name, which its page shows as its owner's (the direct-channel storm), or null when there is no such organisation. */
+  organisationName(organisationId: string): Promise<string | null>;
 }

@@ -22,4 +22,9 @@ export interface RoomTypeSnapshot {
   /** Its name and description in the languages other than its own, in the order they were first written (ADR 126). */
   translations: { language: string; name: string; description: string }[];
   addedAt: string;
+  /**
+   * The nights the channel manager closed, by unit (ADR 151): each unit's nights, YYYY-MM-DD, in date order; empty for a unit it closed
+   * none of, and absent from a type kept before it.
+   */
+  channelClosed?: Record<string, string[]>;
 }

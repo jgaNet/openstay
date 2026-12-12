@@ -193,3 +193,48 @@ describe('the checklist of a listing (get_listing_checklist)', () => {
     ]);
   });
 });
+
+describe('the checklist of a listing that follows outside calendars (the calendar-sync-health storm)', () => {
+  const rulesOf = (checklist: ReturnType<typeof checklistOf>) => checklist.steps.find(step => step.key === 'rules')!;
+  const following = { ...facts, followsOutsideCalendars: true };
+
+  it('advises bookings on request on the booking-mode step, with its reason, and asks it so', () => {
+    const checklist = checklistOf(draft, following, 'fr', textsFor('fr').texts, SITE, [
+      'location',
+      'layout',
+      'amenities',
+      'settings',
+    ]);
+    expect(rulesOf(checklist).suggested).toEqual({
+      value: { bookingMode: 'request' },
+      reason: textsFor('fr').texts.reasons.outsideCalendars,
+    });
+    expect(checklist.next?.step).toBe('rules');
+    expect(checklist.next?.suggested?.value).toMatchObject({ bookingMode: 'request' });
+    expect(checklist.next?.suggested?.reason).toContain('calendriers extérieurs');
+    expect(textsFor('en').texts.reasons.outsideCalendars).toContain('you may keep instant booking');
+  });
+
+  it('never blocks the publication, and keeps advising once the rules are declared', () => {
+    const declared = checklistOf(
+      { ...draft, houseRulesDeclared: true, status: ListingStatus.PUBLISHED },
+      following,
+      'fr',
+      texts,
+      SITE,
+    );
+    expect(declared.publishBlockers).toEqual([]);
+    expect(stateOf(declared, 'rules')).toBe('done');
+    expect(rulesOf(declared).current.bookingMode).toBe('instant');
+    expect(rulesOf(declared).suggested?.value).toEqual({ bookingMode: 'request' });
+  });
+
+  it('says nothing to a listing on request already, nor to one that follows no outside calendar', () => {
+    expect(rulesOf(checklistOf({ ...draft, bookingMode: 'request' }, following, 'fr', texts, SITE)).suggested).toBe(
+      undefined,
+    );
+    const alone = checklistOf(draft, facts, 'fr', texts, SITE, ['location', 'layout', 'amenities', 'settings']);
+    expect(rulesOf(alone).suggested).toBe(undefined);
+    expect(alone.next?.suggested?.value).toMatchObject({ bookingMode: 'instant' });
+  });
+});

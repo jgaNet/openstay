@@ -14,7 +14,7 @@ export type GetNightsBookedQuery = { listingId: string; year: unknown };
 
 /**
  * The nights a listing's confirmed bookings take in a calendar year, by their dates as they stand, and the cap its city sets
- * on them (feature 93), `null` when there is none. For the listing's host and for the members of its organisation, owners,
+ * on them (feature 93), `null` when there is none, and the nights booked elsewhere the cap counts beside them (the outside-stays storm). For the listing's host and for the members of its organisation, owners,
  * managers and viewers alike (request 24); to anyone else the listing does not exist.
  */
 export class GetNightsBookedQueryHandler extends QueryHandler<
@@ -53,6 +53,7 @@ export class GetNightsBookedQueryHandler extends QueryHandler<
     return Result.ok({
       year: Number(year),
       nights: calendar ? calendar.confirmedNightsIn(year) : 0,
+      elsewhereNights: calendar ? calendar.elsewhereNightsIn(year) : 0,
       cap,
     });
   }

@@ -13,6 +13,10 @@
   const when = iso => S.when(iso, T.locale);
   const esc = S.esc;
   const id = location.hash.replace(/^#/, '');
+  // Where the traveller came from (the direct-channel storm): a host's page, a host's widget or the search, as the link that
+  // brought them says; anything else, or nothing, is a link. It stays in the address through the price, the sign-in and the
+  // card check, and goes with the booking.
+  const source = ['hostPage', 'widget', 'search'].includes(S.params.get('source')) ? S.params.get('source') : 'link';
   const form = document.getElementById('stay');
   const F = form.elements;
   const plural = (n, word) => `${n} ${n > 1 ? word : word.replace(/s$/, '')}`;
@@ -302,7 +306,7 @@
       '',
       '?' +
         new URLSearchParams(
-          [...S.params.entries()].filter(([k]) => k === 'api'),
+          [...S.params.entries()].filter(([k]) => k === 'api' || k === 'source'),
           ...q.entries(),
         ).toString() +
         '#' +
@@ -355,7 +359,7 @@
     document.getElementById('book').addEventListener('click', e =>
       busy(e.currentTarget, async () => {
         hide();
-        const body = { quoteId: quote.id };
+        const body = { quoteId: quote.id, source };
         const intro = document.getElementById('introduction');
         if (intro) body.introduction = intro.value;
         const event = document.getElementById('event-type');

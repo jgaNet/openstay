@@ -1,3 +1,4 @@
+import { BookingSourceName } from './BookingSource';
 import { HouseRules, QuoteLine, QuoteNight } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
 /**
@@ -209,4 +210,15 @@ export interface DateChangePreviewView {
   difference: number;
   /** What binds an approval of this change: a SHA-256 of the booking as it is, the new dates and the new total. */
   digest: string;
+}
+
+/**
+ * Where a host's confirmed stays came from in one month (the direct-channel storm): the month the stays check in, as `YYYY-MM`, the
+ * source they were booked from, how many bookings, and how many nights they hold.
+ */
+export interface MonthlyBookingSource {
+  month: string;
+  source: BookingSourceName;
+  bookings: number;
+  nights: number;
 }

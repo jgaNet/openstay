@@ -2,6 +2,7 @@ import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Dom
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
+import { OutsideCalendarFailure } from '@Contexts/Booking/Domain/Calendar/OutsideCalendar';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
 
 export const CALENDARS_SCHEMA = `
@@ -99,6 +100,49 @@ const CONFLICTS_SCHEMA = `
   );
 `;
 
+/**
+ * The health of each outside calendar came after (the calendar-sync-health storm): when it was linked, why its last fetch failed, and
+ * the outage its host was told of, while it lasts. A row kept from before has none of them, and its link counts from the next sweep.
+ */
+const OUTSIDE_CALENDAR_HEALTH_COLUMNS = [
+  `ALTER TABLE outside_calendars ADD COLUMN IF NOT EXISTS linked_at TEXT;`,
+  `ALTER TABLE outside_calendars ADD COLUMN IF NOT EXISTS failure TEXT;`,
+  `ALTER TABLE outside_calendars ADD COLUMN IF NOT EXISTS outage_id TEXT;`,
+].join('\n');
+
+/**
+ * The nights booked elsewhere came after (the outside-stays storm): a row per night a stay recorded by hand takes, with its stay, and per
+ * past night an outside event held before it left its calendar, with none. Kept apart from the host's blocks and from the bookings'.
+ */
+const ELSEWHERE_NIGHTS_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS elsewhere_nights (
+    listing_id TEXT NOT NULL,
+    night TEXT NOT NULL,
+    stay_id TEXT,
+    PRIMARY KEY (listing_id, night)
+  );
+`;
+
+/**
+ * The nights the channel manager closed, apart from the host's blocks, and the restrictions of each night that restricts a stay came after
+ * (the hotel-distribution storm).
+ */
+const CHANNEL_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS channel_closed_nights (
+    listing_id TEXT NOT NULL,
+    night TEXT NOT NULL,
+    PRIMARY KEY (listing_id, night)
+  );
+  CREATE TABLE IF NOT EXISTS night_restrictions (
+    listing_id TEXT NOT NULL,
+    night TEXT NOT NULL,
+    min_nights_from_arrival INTEGER,
+    closed_to_arrival BOOLEAN NOT NULL,
+    closed_to_departure BOOLEAN NOT NULL,
+    PRIMARY KEY (listing_id, night)
+  );
+`;
+
 type Row = { id: string; listing_id: string; host_id: string; version: number; calendar_link: string | null };
 
 /**
@@ -118,6 +162,9 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         CALENDAR_LINK_COLUMN,
         OUTSIDE_CALENDARS_SCHEMA,
         CONFLICTS_SCHEMA,
+        OUTSIDE_CALENDAR_HEALTH_COLUMNS,
+        ELSEWHERE_NIGHTS_SCHEMA,
+        CHANNEL_SCHEMA,
       ].join('\n'),
     );
   }
@@ -144,8 +191,11 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
       url: string;
       last_attempt_at: string | null;
       last_sync_at: string | null;
+      linked_at: string | null;
+      failure: OutsideCalendarFailure | null;
+      outage_id: string | null;
     }>(
-      'SELECT url, last_attempt_at, last_sync_at FROM outside_calendars WHERE listing_id = ? ORDER BY position',
+      'SELECT url, last_attempt_at, last_sync_at, linked_at, failure, outage_id FROM outside_calendars WHERE listing_id = ? ORDER BY position',
       listingId,
     );
     const imported = await this.database.all<{ url: string; night: string }>(
@@ -171,6 +221,24 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
       'SELECT url, uid, booking_id, id FROM announced_conflicts WHERE listing_id = ?',
       listingId,
     );
+    const elsewhere = await this.database.all<{ night: string; stay_id: string | null }>(
+      'SELECT night, stay_id FROM elsewhere_nights WHERE listing_id = ? ORDER BY night COLLATE "C"',
+      listingId,
+    );
+    const channelClosed = await this.database.all<{ night: string }>(
+      'SELECT night FROM channel_closed_nights WHERE listing_id = ? ORDER BY night',
+      listingId,
+    );
+    const restrictions = await this.database.all<{
+      night: string;
+      min_nights_from_arrival: number | null;
+      closed_to_arrival: boolean;
+      closed_to_departure: boolean;
+    }>(
+      `SELECT night, min_nights_from_arrival, closed_to_arrival, closed_to_departure
+       FROM night_restrictions WHERE listing_id = ? ORDER BY night`,
+      listingId,
+    );
     return ListingCalendar.fromSnapshot({
       id: row.id,
       listingId: row.listing_id,
@@ -188,6 +256,9 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         url: each.url,
         lastAttemptAt: each.last_attempt_at,
         lastSyncAt: each.last_sync_at,
+        linkedAt: each.linked_at,
+        reason: each.failure,
+        outageId: each.outage_id,
         nights: imported.filter(night => night.url === each.url).map(night => night.night),
         events: events
           .filter(event => event.url === each.url)
@@ -206,6 +277,14 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         uid: each.uid,
         bookingId: each.booking_id,
         id: each.id,
+      })),
+      elsewhereNights: elsewhere.map(each => ({ night: each.night, stayId: each.stay_id })),
+      channelClosedNights: channelClosed.map(each => each.night),
+      restrictions: restrictions.map(each => ({
+        date: each.night,
+        minNightsFromArrival: each.min_nights_from_arrival === null ? null : Number(each.min_nights_from_arrival),
+        closedToArrival: Boolean(each.closed_to_arrival),
+        closedToDeparture: Boolean(each.closed_to_departure),
       })),
       version: row.version,
     });
@@ -266,6 +345,16 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
       );
     }
 
+    await this.database.run('DELETE FROM elsewhere_nights WHERE listing_id = ?', s.listingId);
+    for (const each of s.elsewhereNights ?? []) {
+      await this.database.run(
+        'INSERT INTO elsewhere_nights (listing_id, night, stay_id) VALUES (?, ?, ?)',
+        s.listingId,
+        each.night,
+        each.stayId,
+      );
+    }
+
     // The outside calendars are written in place, row by row, and only the imported nights that changed: a sweep saves
     // every calendar it fetched, and a read outside the transaction must never see a list half written (feature 96).
     const outside = s.outsideCalendars ?? [];
@@ -276,14 +365,19 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
     );
     for (const [position, each] of outside.entries()) {
       await this.database.run(
-        `INSERT INTO outside_calendars (listing_id, position, url, last_attempt_at, last_sync_at) VALUES (?, ?, ?, ?, ?)
+        `INSERT INTO outside_calendars (listing_id, position, url, last_attempt_at, last_sync_at, linked_at, failure, outage_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (listing_id, position) DO UPDATE
-         SET url = EXCLUDED.url, last_attempt_at = EXCLUDED.last_attempt_at, last_sync_at = EXCLUDED.last_sync_at`,
+         SET url = EXCLUDED.url, last_attempt_at = EXCLUDED.last_attempt_at, last_sync_at = EXCLUDED.last_sync_at,
+             linked_at = EXCLUDED.linked_at, failure = EXCLUDED.failure, outage_id = EXCLUDED.outage_id`,
         s.listingId,
         position,
         each.url,
         each.lastAttemptAt,
         each.lastSyncAt,
+        each.linkedAt ?? null,
+        each.reason ?? null,
+        each.outageId ?? null,
       );
     }
     const key = (url: string, night: string) => JSON.stringify([url, night]);
@@ -352,6 +446,26 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         each.uid,
         each.bookingId,
         each.id,
+      );
+    }
+    await this.database.run('DELETE FROM channel_closed_nights WHERE listing_id = ?', s.listingId);
+    for (const night of s.channelClosedNights ?? []) {
+      await this.database.run(
+        'INSERT INTO channel_closed_nights (listing_id, night) VALUES (?, ?)',
+        s.listingId,
+        night,
+      );
+    }
+    await this.database.run('DELETE FROM night_restrictions WHERE listing_id = ?', s.listingId);
+    for (const each of s.restrictions ?? []) {
+      await this.database.run(
+        `INSERT INTO night_restrictions (listing_id, night, min_nights_from_arrival, closed_to_arrival, closed_to_departure)
+         VALUES (?, ?, ?, ?, ?)`,
+        s.listingId,
+        each.date,
+        each.minNightsFromArrival,
+        each.closedToArrival,
+        each.closedToDeparture,
       );
     }
     return Result.ok();

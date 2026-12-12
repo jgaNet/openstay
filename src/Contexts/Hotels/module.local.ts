@@ -1,6 +1,12 @@
 import { Module } from '@Architecture/Application';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 import { Clock } from '@SharedKernel/Application/Clock';
+import {
+  ChannelAvailabilityReceivedIntegrationEvent,
+  ChannelRatesReceivedIntegrationEvent,
+  ChannelRestrictionsReceivedIntegrationEvent,
+  EstablishmentDisconnectedIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/ConnectionIntegrationEvents';
 
 import { AddRoomTypeCommandEvent } from '@Contexts/Hotels/Application/Commands/AddRoomType/AddRoomTypeCommandEvent';
 import { AddRoomTypeCommandHandler } from '@Contexts/Hotels/Application/Commands/AddRoomType/AddRoomTypeCommandHandler';
@@ -30,6 +36,14 @@ import { TranslateEstablishmentCommandEvent } from '@Contexts/Hotels/Application
 import { TranslateEstablishmentCommandHandler } from '@Contexts/Hotels/Application/Commands/TranslateEstablishment/TranslateEstablishmentCommandHandler';
 import { TranslateRoomTypeCommandEvent } from '@Contexts/Hotels/Application/Commands/TranslateRoomType/TranslateRoomTypeCommandEvent';
 import { TranslateRoomTypeCommandHandler } from '@Contexts/Hotels/Application/Commands/TranslateRoomType/TranslateRoomTypeCommandHandler';
+import { ChannelAvailabilityReceivedIntegrationEventHandler } from '@Contexts/Hotels/Application/Events/ChannelAvailabilityReceivedIntegrationEventHandler';
+import { ChannelRatesReceivedIntegrationEventHandler } from '@Contexts/Hotels/Application/Events/ChannelRatesReceivedIntegrationEventHandler';
+import { ChannelRestrictionsReceivedIntegrationEventHandler } from '@Contexts/Hotels/Application/Events/ChannelRestrictionsReceivedIntegrationEventHandler';
+import { EstablishmentDisconnectedIntegrationEventHandler } from '@Contexts/Hotels/Application/Events/EstablishmentDisconnectedIntegrationEventHandler';
+import { RoomTypeRatesSetHandler } from '@Contexts/Hotels/Application/Events/RoomTypeRatesSetHandler';
+import { RoomTypeRestrictionsSetHandler } from '@Contexts/Hotels/Application/Events/RoomTypeRestrictionsSetHandler';
+import { UnitsClosedByChannelHandler } from '@Contexts/Hotels/Application/Events/UnitsClosedByChannelHandler';
+import { UnitsOpenedByChannelHandler } from '@Contexts/Hotels/Application/Events/UnitsOpenedByChannelHandler';
 import { EstablishmentLocatedHandler } from '@Contexts/Hotels/Application/Events/EstablishmentLocatedHandler';
 import { RoomTypeDescribedHandler } from '@Contexts/Hotels/Application/Events/RoomTypeDescribedHandler';
 import { RoomTypeTranslatedHandler } from '@Contexts/Hotels/Application/Events/RoomTypeTranslatedHandler';
@@ -54,7 +68,11 @@ import {
   RoomTypeDescribedEvent,
   RoomTypeTranslatedEvent,
   RoomTypePriceSetEvent,
+  RoomTypeRatesSetEvent,
+  RoomTypeRestrictionsSetEvent,
   UnitAttachedEvent,
+  UnitsClosedByChannelEvent,
+  UnitsOpenedByChannelEvent,
   UnitDetachedEvent,
   UnitsAddedEvent,
   UnitsBlockedEvent,
@@ -150,6 +168,29 @@ export function hotelsWiring(
       { event: RoomTypeTranslatedEvent, handlers: [new RoomTypeTranslatedHandler()] },
       { event: RoomTypePriceSetEvent, handlers: [new RoomTypePriceSetHandler()] },
       { event: UnitsBlockedEvent, handlers: [new UnitsBlockedHandler()] },
+      { event: UnitsClosedByChannelEvent, handlers: [new UnitsClosedByChannelHandler()] },
+      { event: UnitsOpenedByChannelEvent, handlers: [new UnitsOpenedByChannelHandler()] },
+      { event: RoomTypeRatesSetEvent, handlers: [new RoomTypeRatesSetHandler()] },
+      { event: RoomTypeRestrictionsSetEvent, handlers: [new RoomTypeRestrictionsSetHandler()] },
+    ],
+    // What a channel manager says of a room type's nights, and a disconnection, as Distribution says them (ADR 151).
+    integrationEvents: [
+      {
+        event: ChannelAvailabilityReceivedIntegrationEvent,
+        handlers: [new ChannelAvailabilityReceivedIntegrationEventHandler(roomTypes, nights, clock)],
+      },
+      {
+        event: ChannelRatesReceivedIntegrationEvent,
+        handlers: [new ChannelRatesReceivedIntegrationEventHandler(roomTypes, clock)],
+      },
+      {
+        event: ChannelRestrictionsReceivedIntegrationEvent,
+        handlers: [new ChannelRestrictionsReceivedIntegrationEventHandler(roomTypes, clock)],
+      },
+      {
+        event: EstablishmentDisconnectedIntegrationEvent,
+        handlers: [new EstablishmentDisconnectedIntegrationEventHandler(roomTypes, clock)],
+      },
     ],
   });
 

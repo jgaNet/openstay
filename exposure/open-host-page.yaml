@@ -1,0 +1,19 @@
+operation: OpenHostPage
+context: Listings
+mcp:
+  name: open_host_page
+  description: >-
+    Opens the host's page on OpenStay, their direct channel beside the other platforms, under a name they choose (name: 3 to 40
+    lower-case letters a to z, digits and hyphens, not starting or ending with a hyphen), read by anyone at /h/{name} on the
+    site. With organisationId, opens the page of an organisation the host owns or manages instead. One page per account and per
+    organisation. Until listings are picked (pick_host_page_listings), the page shows the owner's published, listed listings.
+    Answers the page's id. Refused by name: InvalidHostPageName, HostPageNameTaken, OwnerAlreadyHasHostPage,
+    NotAllowedForOrganisation.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

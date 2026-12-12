@@ -683,6 +683,90 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
               },
             ],
           };
+
+    // An outside calendar that stopped answering, or answers again (the calendar-sync-health storm): what failed, in words the host can
+    // act on, and where its calendars are on the site, with the calendar's address beside it.
+    case 'outside-calendar-stopped': {
+      const since = notice.lastAnsweredAt ? arrivalTime(notice.lastAnsweredAt, 'UTC', lang) : null;
+      const listing = page(`host/#${encodeURIComponent(notice.listingId)}`);
+      return lang === 'fr'
+        ? {
+            subject: 'Un calendrier lié à votre logement ne répond plus',
+            blocks: [
+              paragraph(
+                (since
+                  ? `Un calendrier que suit votre logement ne répond plus depuis le ${since}. `
+                  : `Un calendrier que suit votre logement n'a jamais répondu depuis que vous l'avez lié. `) +
+                  (notice.reason === 'notACalendar'
+                    ? `Son adresse répond, mais pas avec un fichier de calendrier (iCalendar) : elle a peut-être changé. Copiez de nouveau l'adresse d'export du calendrier sur l'autre site, puis remplacez-la sur OpenStay. `
+                    : `Son adresse ne répond pas, ou répond par une erreur : vérifiez sur l'autre site que le calendrier existe encore et que son adresse d'export n'a pas changé. `) +
+                  `Tant qu'il ne répond pas, les nuits réservées sur l'autre site ne sont plus bloquées ici : pensez à passer l'annonce en réservation sur demande.`,
+              ),
+              {
+                kind: 'action',
+                label: 'Voir mes calendriers',
+                url: listing,
+                reference: { label: 'Calendrier en cause', url: notice.url },
+              },
+            ],
+          }
+        : {
+            subject: 'A calendar linked to your place stopped answering',
+            blocks: [
+              paragraph(
+                (since
+                  ? `A calendar your place follows has not answered since ${since}. `
+                  : `A calendar your place follows has never answered since you linked it. `) +
+                  (notice.reason === 'notACalendar'
+                    ? `Its address answers, but not with a calendar file (iCalendar): it may have changed. Copy the calendar's export address again on the other site, then replace it on OpenStay. `
+                    : `Its address does not answer, or answers with an error: check on the other site that the calendar still exists and that its export address has not changed. `) +
+                  `While it does not answer, nights booked on the other site are no longer blocked here: consider taking bookings on request.`,
+              ),
+              {
+                kind: 'action',
+                label: 'See my calendars',
+                url: listing,
+                reference: { label: 'Calendar involved', url: notice.url },
+              },
+            ],
+          };
+    }
+
+    case 'outside-calendar-answering': {
+      const at = notice.lastAnsweredAt ? arrivalTime(notice.lastAnsweredAt, 'UTC', lang) : null;
+      const listing = page(`host/#${encodeURIComponent(notice.listingId)}`);
+      return lang === 'fr'
+        ? {
+            subject: 'Un calendrier lié à votre logement répond de nouveau',
+            blocks: [
+              paragraph(
+                `Le calendrier que suit votre logement répond de nouveau${at ? ` depuis le ${at}` : ''} : ` +
+                  `les nuits réservées sur l'autre site sont de nouveau bloquées ici.`,
+              ),
+              {
+                kind: 'action',
+                label: 'Voir mes calendriers',
+                url: listing,
+                reference: { label: 'Calendrier en cause', url: notice.url },
+              },
+            ],
+          }
+        : {
+            subject: 'A calendar linked to your place answers again',
+            blocks: [
+              paragraph(
+                `The calendar your place follows answers again${at ? ` since ${at}` : ''}: ` +
+                  `nights booked on the other site are blocked here again.`,
+              ),
+              {
+                kind: 'action',
+                label: 'See my calendars',
+                url: listing,
+                reference: { label: 'Calendar involved', url: notice.url },
+              },
+            ],
+          };
+    }
   }
 }
 
@@ -877,6 +961,8 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'booking-confirmed':
     case 'booking-requested':
     case 'calendar-conflict':
+    case 'outside-calendar-stopped':
+    case 'outside-calendar-answering':
     case 'stay-paid':
     case 'setting-proposal-decided':
     case 'invoice-awaiting-host':

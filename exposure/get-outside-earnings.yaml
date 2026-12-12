@@ -1,0 +1,14 @@
+operation: GetOutsideEarnings
+context: Booking
+mcp:
+  name: get_outside_earnings
+  description: >-
+    What the host said their stays taken elsewhere were let for in a year (year, four digits), by arrival month and currency, optionally in one currency (currency, ISO 4217). Never what OpenStay paid out: those are the host's earnings.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:read]
+execution:
+  idempotent: true

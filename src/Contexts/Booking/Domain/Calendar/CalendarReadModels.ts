@@ -1,3 +1,5 @@
+import { OutsideCalendarFailure } from './OutsideCalendar';
+
 /**
  * One listing of a host as the host's occupancy shows it, over a range of nights: how many of them the listing could be
  * booked (not blocked), how many confirmed bookings take, and the occupancy, a whole percentage of the first, rounded
@@ -7,6 +9,8 @@ export interface ListingOccupancy {
   listingId: string;
   availableNights: number;
   bookedNights: number;
+  /** The nights a stay taken elsewhere takes among the available ones, apart from OpenStay's own (the outside-stays storm). */
+  elsewhereNights: number;
   occupancy: number;
 }
 
@@ -15,21 +19,36 @@ export interface NightAvailability {
   /** The night, YYYY-MM-DD. */
   date: string;
   available: boolean;
-  /** `import` when an outside calendar's event blocks the night, null otherwise (feature 96). */
-  source: 'import' | null;
+  /**
+   * `import` when an outside calendar's event blocks the night (feature 96), `channel` when the channel manager closed it (the
+   * hotel-distribution storm), null otherwise.
+   */
+  source: 'import' | 'channel' | null;
+  /** The night's restrictions, when it restricts a stay (the hotel-distribution storm); left out otherwise. */
+  restrictions?: {
+    minNightsFromArrival: number | null;
+    closedToArrival: boolean;
+    closedToDeparture: boolean;
+  };
 }
 
-/** An outside calendar a listing follows, as its host reads it: ISO instants, null until it happens (feature 96). */
+/**
+ * An outside calendar a listing follows, as its host reads it: ISO instants, null until it happens (feature 96), and why its last fetch
+ * failed, null once it is read (the calendar-sync-health storm).
+ */
 export interface ImportedCalendarView {
   url: string;
   lastAttemptAt: string | null;
   lastSyncAt: string | null;
+  reason: OutsideCalendarFailure | null;
 }
 
 /** The nights a listing's confirmed bookings take in a calendar year, and the cap its city sets on them (feature 93); `cap` is `null` when none is set. */
 export interface NightsBookedInYear {
   year: number;
   nights: number;
+  /** The nights booked elsewhere in the year and not here, which the city's cap counts beside OpenStay's own (the outside-stays storm). */
+  elsewhereNights: number;
   cap: number | null;
 }
 

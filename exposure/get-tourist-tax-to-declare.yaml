@@ -1,0 +1,14 @@
+operation: GetTouristTaxToDeclare
+context: Booking
+mcp:
+  name: get_tourist_tax_to_declare
+  description: >-
+    The tourist tax the host has to declare for a year (year, four digits): the nights of their stays taken elsewhere through a channel that does not collect it, by city and month, with the guest-nights and the amount at the city's rate.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:read]
+execution:
+  idempotent: true

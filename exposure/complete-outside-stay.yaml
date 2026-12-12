@@ -1,0 +1,14 @@
+operation: CompleteOutsideStay
+context: Booking
+mcp:
+  name: complete_outside_stay
+  description: >-
+    Completes a stay taken elsewhere (stayId), imported from an outside calendar or recorded by hand: its channel, the guest's name, the guests, the amount with its currency, the notes; a field left out keeps its value, null clears it. Its nights never change here. Refused by name for a value not allowed (InvalidOutsideChannel, InvalidOutsideGuestName, InvalidOutsideGuests, InvalidOutsideAmount, OutsideAmountWithoutCurrency, InvalidCurrency, InvalidOutsideNotes), a cancelled stay (OutsideStayCancelled), or a caller who is not its host (NotTheStayHost).
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

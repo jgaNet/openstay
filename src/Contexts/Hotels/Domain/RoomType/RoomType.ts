@@ -2,7 +2,7 @@ import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 
 import { EstablishmentActor, mayChange } from '@Contexts/Hotels/Domain/Actor';
 import { NotAnEstablishmentManager, NotEnoughFreeUnits } from '@Contexts/Hotels/Domain/HotelsExceptions';
-import { NightState, Nights, freeUnits } from '@Contexts/Hotels/Domain/Nights';
+import { NightState, Nights, dayOf, freeUnits } from '@Contexts/Hotels/Domain/Nights';
 import { RoomTypeTranslation, withTranslation } from '@Contexts/Hotels/Domain/Translations';
 
 import { RoomTypeSnapshot } from './DTOs';
@@ -10,8 +10,12 @@ import {
   RoomTypeAddedEvent,
   RoomTypeDescribedEvent,
   RoomTypePriceSetEvent,
+  RoomTypeRatesSetEvent,
+  RoomTypeRestrictionsSetEvent,
   RoomTypeTranslatedEvent,
   UnitAttachedEvent,
+  UnitsClosedByChannelEvent,
+  UnitsOpenedByChannelEvent,
   UnitDetachedEvent,
   UnitsAddedEvent,
   UnitsBlockedEvent,
@@ -73,6 +77,7 @@ export class RoomType extends AggregateRoot {
   #nightlyPrice: number;
   #unitIds: string[];
   #translations: RoomTypeTranslation[];
+  #channelClosed: Map<string, Set<string>>;
 
   private constructor(id: Id, version: number, s: Omit<RoomTypeSnapshot, 'id' | 'version'>) {
     super(id, version);
@@ -88,6 +93,11 @@ export class RoomType extends AggregateRoot {
     this.#nightlyPrice = s.nightlyPrice;
     this.#unitIds = [...s.unitIds];
     this.#translations = (s.translations ?? []).map(each => ({ ...each }));
+    this.#channelClosed = new Map(
+      Object.entries(s.channelClosed ?? {})
+        .filter(([, nights]) => nights.length > 0)
+        .map(([unitId, nights]) => [unitId, new Set(nights)]),
+    );
   }
 
   /**
@@ -358,6 +368,150 @@ export class RoomType extends AggregateRoot {
     return Result.ok(unitIds);
   }
 
+  /**
+   * The channel manager says how many rooms of the type are free on each night (ADR 151, the hotel-distribution storm). On a night where
+   * it says `rooms` are free and the type has u units, u − rooms units are closed by the channel manager, a unit booked on OpenStay
+   * counting as one closed, and so does a unit the hotel blocked: first those it closed already, then those free, the last units in the
+   * type's order first. A unit it had closed and no longer needs is opened; it never opens a night it did not close, and a unit the
+   * hotel blocked is neither chosen nor opened. Whether a unit is free or booked is what its calendar says now (`states`, by unit, in the order of `nights`). Nights before
+   * today change nothing and are forgotten. Records UnitsClosedByChannel and UnitsOpenedByChannel, each with the units and their nights,
+   * when any changed.
+   */
+  followChannelAvailability(
+    nights: { date: string; rooms: number }[],
+    states: Map<string, NightState[]>,
+    at: Date,
+  ): void {
+    const today = dayOf(at);
+    this.forgetChannelNightsBefore(today);
+    const lastFirst = [...this.#unitIds].reverse();
+    const closes = new Map<string, string[]>();
+    const opens = new Map<string, string[]>();
+
+    nights.forEach(({ date, rooms }, index) => {
+      if (date < today) return;
+      const closedNow = lastFirst.filter(unitId => this.#channelClosed.get(unitId)?.has(date));
+      const stateOf = (unitId: string) => states.get(unitId)?.[index] ?? 'free';
+      const open = lastFirst.filter(unitId => !closedNow.includes(unitId));
+      // A unit booked, or blocked by the hotel or an outside calendar, is already one OpenStay does not sell that night.
+      const unsold = open.filter(unitId => stateOf(unitId) !== 'free').length;
+      const needed = Math.max(0, this.#unitIds.length - Math.max(0, rooms) - unsold);
+      const chosen = [...closedNow, ...open.filter(unitId => stateOf(unitId) === 'free')].slice(0, needed);
+
+      chosen.filter(unitId => !closedNow.includes(unitId)).forEach(unitId => add(closes, unitId, date));
+      closedNow.filter(unitId => !chosen.includes(unitId)).forEach(unitId => add(opens, unitId, date));
+    });
+
+    closes.forEach((list, unitId) => {
+      const kept = this.#channelClosed.get(unitId) ?? new Set<string>();
+      list.forEach(night => kept.add(night));
+      this.#channelClosed.set(unitId, kept);
+    });
+    opens.forEach((list, unitId) => list.forEach(night => this.#channelClosed.get(unitId)?.delete(night)));
+
+    const closed = this.channelUnits(closes);
+    const opened = this.channelUnits(opens);
+    if (closed.length > 0) {
+      this.record(UnitsClosedByChannelEvent.set({ roomTypeId: this._id.value, units: closed, at: at.toISOString() }));
+    }
+    if (opened.length > 0) {
+      this.record(UnitsOpenedByChannelEvent.set({ roomTypeId: this._id.value, units: opened, at: at.toISOString() }));
+    }
+  }
+
+  /**
+   * Every night the channel manager had closed, from today on, is opened: the establishment was disconnected (ADR 151). Records
+   * UnitsOpenedByChannel when any was closed; the nights before today are forgotten.
+   */
+  openChannelNights(at: Date): void {
+    const today = dayOf(at);
+    this.forgetChannelNightsBefore(today);
+    const opens = new Map<string, string[]>();
+    this.#channelClosed.forEach((nights, unitId) => {
+      if (nights.size > 0) opens.set(unitId, [...nights]);
+    });
+    this.#channelClosed = new Map();
+
+    const opened = this.channelUnits(opens);
+    if (opened.length > 0) {
+      this.record(UnitsOpenedByChannelEvent.set({ roomTypeId: this._id.value, units: opened, at: at.toISOString() }));
+    }
+  }
+
+  /** The nights of each unit the channel manager closed, in date order: a copy. */
+  get channelClosed(): Record<string, string[]> {
+    return Object.fromEntries(
+      [...this.#channelClosed]
+        .filter(([, nights]) => nights.size > 0)
+        .map(([unitId, nights]) => [unitId, [...nights].sort()]),
+    );
+  }
+
+  /**
+   * The channel manager priced some nights (ADR 151): each unit is priced so on each night from today, as the hotel would price it, when
+   * the prices are whole amounts above 0 in the establishment's currency; anything else, or a type with no unit, records nothing.
+   * Records RoomTypeRatesSet. Answers whether it was set.
+   */
+  setChannelRates(nights: { date: string; price: number }[], currency: string, at: Date): boolean {
+    const today = dayOf(at);
+    const kept = nights.filter(night => night.date >= today && Number.isInteger(night.price) && night.price > 0);
+    if (currency !== this.#currency || kept.length === 0 || this.#unitIds.length === 0) return false;
+
+    this.record(
+      RoomTypeRatesSetEvent.set({
+        roomTypeId: this._id.value,
+        unitIds: [...this.#unitIds],
+        currency: this.#currency,
+        nights: kept.map(night => ({ ...night })),
+        at: at.toISOString(),
+      }),
+    );
+    return true;
+  }
+
+  /**
+   * The channel manager restricted some nights (ADR 151): each unit takes the restrictions of each night from today, which Booking keeps
+   * in its calendar. A type with no unit records nothing. Records RoomTypeRestrictionsSet. Answers whether they were set.
+   */
+  setChannelRestrictions(
+    nights: {
+      date: string;
+      minNightsFromArrival: number | null;
+      closedToArrival: boolean | null;
+      closedToDeparture: boolean | null;
+    }[],
+    at: Date,
+  ): boolean {
+    const today = dayOf(at);
+    const kept = nights.filter(night => night.date >= today);
+    if (kept.length === 0 || this.#unitIds.length === 0) return false;
+
+    this.record(
+      RoomTypeRestrictionsSetEvent.set({
+        roomTypeId: this._id.value,
+        unitIds: [...this.#unitIds],
+        nights: kept.map(night => ({ ...night })),
+        at: at.toISOString(),
+      }),
+    );
+    return true;
+  }
+
+  private forgetChannelNightsBefore(today: string): void {
+    this.#channelClosed.forEach(nights =>
+      [...nights].filter(night => night < today).forEach(night => nights.delete(night)),
+    );
+  }
+
+  /** The units of the type, in its order, then any detached since, each with its nights in date order: as a fact names them. */
+  private channelUnits(byUnit: Map<string, string[]>): { unitId: string; nights: string[] }[] {
+    // A unit detached since keeps its nights until they are opened.
+    const order = [...this.#unitIds, ...[...byUnit.keys()].filter(unitId => !this.#unitIds.includes(unitId))];
+    return order
+      .filter(unitId => (byUnit.get(unitId) ?? []).length > 0)
+      .map(unitId => ({ unitId, nights: [...(byUnit.get(unitId) as string[])].sort() }));
+  }
+
   toSnapshot(): RoomTypeSnapshot {
     return {
       id: this._id.value,
@@ -374,6 +528,11 @@ export class RoomType extends AggregateRoot {
       unitIds: [...this.#unitIds],
       translations: this.translations,
       addedAt: this.#addedAt,
+      channelClosed: this.channelClosed,
     };
   }
+}
+
+function add(byUnit: Map<string, string[]>, unitId: string, night: string): void {
+  byUnit.set(unitId, [...(byUnit.get(unitId) ?? []), night]);
 }

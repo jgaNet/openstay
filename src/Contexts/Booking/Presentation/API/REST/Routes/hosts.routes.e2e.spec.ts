@@ -80,7 +80,13 @@ const dashboard = async (path: string, token?: string) => {
 };
 
 type Booked = { id: string; listingId: string; checkIn: string; status: string };
-type Occupied = { listingId: string; availableNights: number; bookedNights: number; occupancy: number };
+type Occupied = {
+  listingId: string;
+  availableNights: number;
+  bookedNights: number;
+  elsewhereNights: number;
+  occupancy: number;
+};
 
 describe("A host's dashboard", () => {
   it('lists the requested and confirmed bookings of the host’s listings that share a night with the range, in check-in order', async () => {
@@ -137,11 +143,29 @@ describe("A host's dashboard", () => {
     const of = (id: string) => occupancy.find(each => each.listingId === id);
 
     // 30 nights, 2 blocked: 28 could be booked; the 3 confirmed nights of the stay make 300 / 28, rounded down.
-    expect(of(booked)).toEqual({ listingId: booked, availableNights: 28, bookedNights: 3, occupancy: 10 });
+    expect(of(booked)).toEqual({
+      listingId: booked,
+      availableNights: 28,
+      bookedNights: 3,
+      elsewhereNights: 0,
+      occupancy: 10,
+    });
     // A request still waiting takes nights but is no confirmed booking.
-    expect(of(requested)).toEqual({ listingId: requested, availableNights: 30, bookedNights: 0, occupancy: 0 });
+    expect(of(requested)).toEqual({
+      listingId: requested,
+      availableNights: 30,
+      bookedNights: 0,
+      elsewhereNights: 0,
+      occupancy: 0,
+    });
     // A listing in draft has no night taken, and is listed all the same.
-    expect(of(drafted)).toEqual({ listingId: drafted, availableNights: 30, bookedNights: 0, occupancy: 0 });
+    expect(of(drafted)).toEqual({
+      listingId: drafted,
+      availableNights: 30,
+      bookedNights: 0,
+      elsewhereNights: 0,
+      occupancy: 0,
+    });
 
     // A range of nights all blocked could be booked by none: the occupancy is 0, not a division by zero.
     const blocked = (await dashboard('/hosts/me/occupancy?from=2027-03-20&to=2027-03-22', host)).body as Occupied[];
@@ -149,6 +173,7 @@ describe("A host's dashboard", () => {
       listingId: booked,
       availableNights: 0,
       bookedNights: 0,
+      elsewhereNights: 0,
       occupancy: 0,
     });
   });

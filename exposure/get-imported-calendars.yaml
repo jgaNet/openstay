@@ -3,7 +3,7 @@ context: Booking
 mcp:
   name: get_imported_calendars
   description: >-
-    The outside calendars a listing of the host's follows, in the order given, each with when it was last fetched and last fetched with success.
+    The outside calendars a listing of the host's follows, in the order given, each with when it was last fetched, last fetched with success, and why its last fetch failed (unreachable or notACalendar; null once it is read).
   read_only: true
   risk: L1
   approval: none

@@ -52,6 +52,7 @@ import { PostgresListingQueries } from '@Contexts/Listings/Infrastructure/Postgr
 import { AccountsAdministrators as ListingsAccountsAdministrators } from '@Contexts/Listings/Infrastructure/AccountsAdministrators';
 import { bookingWiring } from '@Contexts/Booking/module.local';
 import { CityNightCapsOfRegulations } from '@Contexts/Booking/Infrastructure/CityNightCapsOfRegulations';
+import { CityTouristTaxesOfRegulations } from '@Contexts/Booking/Infrastructure/CityTouristTaxesOfRegulations';
 import { AccountsAdministrators as ModerationAccountsAdministrators } from '@Contexts/Moderation/Infrastructure/AccountsAdministrators';
 import { ListingsHosts as ModerationListingsHosts } from '@Contexts/Moderation/Infrastructure/ListingsHosts';
 import { moderationWiring } from '@Contexts/Moderation/module.local';
@@ -150,6 +151,17 @@ import { PostgresExchangeRateQueries } from '@Contexts/Pricing/Infrastructure/Po
 import { ratesRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes/rates.routes';
 import { PricingExchangeRates } from '@Contexts/Booking/Infrastructure/PricingExchangeRates';
 import { messagingWiring } from '@Contexts/Messaging/module.local';
+import { distributionWiring } from '@Contexts/Distribution/module.local';
+import { AccountsEstablishmentActors as DistributionAccountsActors } from '@Contexts/Distribution/Infrastructure/AccountsEstablishmentActors';
+import { ChannexChannelManager } from '@Contexts/Distribution/Infrastructure/ChannexChannelManager';
+import { ChannexChannelUpdates } from '@Contexts/Distribution/Infrastructure/ChannexChannelUpdates';
+import { HotelsRoomTypes } from '@Contexts/Distribution/Infrastructure/HotelsRoomTypes';
+import { NoChannelManager } from '@Contexts/Distribution/Infrastructure/NoChannelManager';
+import {
+  channelWebhookRoutes,
+  distributionRoutes,
+} from '@Contexts/Distribution/Presentation/API/REST/Routes/distribution.routes';
+import { PostgresEstablishmentQueries } from '@Contexts/Hotels/Infrastructure/PostgresEstablishmentQueries';
 import { hotelsWiring } from '@Contexts/Hotels/module.local';
 import { AccountsEstablishmentActors } from '@Contexts/Hotels/Infrastructure/AccountsEstablishmentActors';
 import { ListingsUnitListings } from '@Contexts/Hotels/Infrastructure/ListingsUnitListings';
@@ -171,6 +183,8 @@ import { PostgresListingPriceQueries } from '@Contexts/Pricing/Infrastructure/Po
 import { pricingRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes/pricing.routes';
 import { PricingOfListings } from '@Contexts/Listings/Infrastructure/PricingOfListings';
 import { BookingCommitments } from '@Contexts/Listings/Infrastructure/BookingCommitments';
+import { BookingFollowedCalendars } from '@Contexts/Listings/Infrastructure/BookingFollowedCalendars';
+import { PostgresOutsideCalendarQueries } from '@Contexts/Booking/Infrastructure/PostgresOutsideCalendarQueries';
 import { PricingStayPrices } from '@Contexts/Booking/Infrastructure/PricingStayPrices';
 import { PostgresPromotionCodeUses } from '@Contexts/Pricing/Infrastructure/PostgresPromotionCodeUses';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
@@ -200,6 +214,7 @@ import { AccountsHosts } from '@Contexts/Listings/Infrastructure/AccountsHosts';
 import { AccountsCollaborators } from '@Contexts/Listings/Infrastructure/AccountsCollaborators';
 import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes';
 import { favouriteRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes/favourites.routes';
+import { hostPageRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes/host-pages.routes';
 import { ListingsTerms } from '@Contexts/Booking/Infrastructure/ListingsTerms';
 import { searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/search.routes';
 import { bookingRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/bookings.routes';
@@ -207,8 +222,10 @@ import { hostRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/hosts
 import { calendarRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes';
 import { calendarLinkRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar-link.routes';
 import { importedCalendarsRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/imported-calendars.routes';
+import { outsideStaysRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/outside-stays.routes';
 import { calendarConflictsRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar-conflicts.routes';
 import { SyncOutsideCalendarsCommandEvent } from '@Contexts/Booking/Application/Commands/SyncOutsideCalendars/SyncOutsideCalendarsCommandEvent';
+import { EraseOutsideGuestsCommandEvent } from '@Contexts/Booking/Application/Commands/EraseOutsideGuests/EraseOutsideGuestsCommandEvent';
 import { holdRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/holds.routes';
 import { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes';
 import { AccountsHosts as BookingAccountsHosts } from '@Contexts/Booking/Infrastructure/AccountsHosts';
@@ -326,6 +343,10 @@ export async function createApplication({
   paymentProviderUrl = process.env.PAYMENT_PROVIDER_URL || undefined,
   paymentProviderKey = process.env.PAYMENT_PROVIDER_KEY || '',
   paymentWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || undefined,
+  channexWebhookKey = process.env.CHANNEX_WEBHOOK_KEY || undefined,
+  channexApiKey = process.env.CHANNEX_API_KEY || undefined,
+  channexBaseUrl = process.env.CHANNEX_BASE_URL || undefined,
+  channexProviderCode = process.env.CHANNEX_PROVIDER_CODE || 'OpenChannel',
   stripeSecretKey = process.env.STRIPE_SECRET_KEY || undefined,
   stripeWebhookSecrets = String(process.env.STRIPE_WEBHOOK_SECRET || '')
     .split(',')
@@ -400,6 +421,12 @@ export async function createApplication({
   paymentProviderUrl?: string;
   paymentProviderKey?: string;
   paymentWebhookSecret?: string;
+  /** The key Channex sends its updates with (CHANNEX_WEBHOOK_KEY, ADR 151): without it, no update is believed. */
+  channexWebhookKey?: string;
+  /** OpenStay's access to Channex (CHANNEX_API_KEY, CHANNEX_BASE_URL): without both, no reservation is told, each noted as not told. */
+  channexApiKey?: string;
+  channexBaseUrl?: string;
+  channexProviderCode?: string;
   stripeSecretKey?: string;
   stripeWebhookSecrets?: string[];
   stripeCheckoutReturnUrl?: string;
@@ -608,6 +635,8 @@ export async function createApplication({
     geocoder,
     // The checklist of a listing's journey links to the front end's pages.
     webOrigins[0] ?? publicUrl ?? `http://localhost:${port}`,
+    // The checklist advises bookings on request for a listing that follows outside calendars, which Booking answers (calendar-sync-health).
+    new BookingFollowedCalendars(new PostgresOutsideCalendarQueries(database)),
   );
   // Pricing is declared after Listings: its copy of the prices reads the listings' tables (ADR 45). It asks Listings whose listing it
   // is, and Accounts who manages the organisation it is in, over their read models.
@@ -651,6 +680,19 @@ export async function createApplication({
     new BookingUnitNights(new CalendarNightsOfListings(new PostgresListingCalendars(database))),
     clock,
     new AccountsExampleHosts(accounts.accountQueries),
+  );
+  // Distribution (ADR 151) asks Accounts who may connect an establishment and Hotels its room types and the type of a unit, each through
+  // a port it owns over their read models; Channex's updates are held by CHANNEX_WEBHOOK_KEY, and its reservations told with
+  // CHANNEX_API_KEY at CHANNEX_BASE_URL, or noted as not told without them.
+  const distribution = distributionWiring(
+    database,
+    new DistributionAccountsActors(accounts.organisationQueries),
+    new HotelsRoomTypes(new PostgresEstablishmentQueries(database)),
+    new ChannexChannelUpdates(channexWebhookKey),
+    channexApiKey && channexBaseUrl
+      ? new ChannexChannelManager(channexBaseUrl, channexApiKey, channexProviderCode)
+      : new NoChannelManager(),
+    clock,
   );
   const messaging = messagingWiring(
     database,
@@ -708,6 +750,9 @@ export async function createApplication({
     // A free stay is asked for by a traveller whose card Payments verified, never charged; Booking asks from Payments' read model
     // (the free-hosting storm).
     new PaymentsTravellerCards(new PostgresCardCheckQueries(database)),
+    // The tax a host has to declare for the stays taken elsewhere is read at the city's rate, which Booking asks Regulations for, from
+    // Regulations' read model (the outside-stays storm).
+    new CityTouristTaxesOfRegulations(regulations.queries),
   );
   // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
   // it is wired all the same: what needs the provider is refused, and the rest runs as before.
@@ -874,6 +919,7 @@ export async function createApplication({
     .registerModule(pricing)
     .registerModule(messaging)
     .registerModule(hotels.module)
+    .registerModule(distribution.module)
     .registerModule(moderation.module)
     .registerModule(backoffice.module)
     .registerModule(reviews)
@@ -896,6 +942,7 @@ export async function createApplication({
     .registerRoutes('/', passportRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', listingRoutes, { listingsModule: listings.module })
     .registerRoutes('/', favouriteRoutes, { listingsModule: listings.module })
+    .registerRoutes('/', hostPageRoutes, { listingsModule: listings.module })
     .registerRoutes('/', pricingRoutes, { pricingModule: pricing })
     .registerRoutes('/', ratesRoutes, { pricingModule: pricing })
     .registerRoutes('/', conversationRoutes, { messagingModule: messaging })
@@ -908,6 +955,8 @@ export async function createApplication({
     .registerRoutes('/', feePassThroughRoutes, { regulationsModule: regulations.module })
     .registerRoutes('/', reviewRoutes, { reviewsModule: reviews })
     .registerRoutes('/', hotelRoutes, { hotelsModule: hotels.module })
+    .registerRoutes('/', distributionRoutes, { distributionModule: distribution.module })
+    .registerRoutes('/', channelWebhookRoutes, { updates: distribution.updates })
     .registerRoutes('/', claimRoutes, { supportModule: support })
     .registerRoutes('/', ticketRoutes, { supportModule: support })
     .registerRoutes('/', donationRoutes, { sustainabilityModule: sustainability })
@@ -919,6 +968,7 @@ export async function createApplication({
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarLinkRoutes, { bookingModule: booking })
     .registerRoutes('/', importedCalendarsRoutes, { bookingModule: booking })
+    .registerRoutes('/', outsideStaysRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarConflictsRoutes, { bookingModule: booking })
     .registerRoutes('/', quoteRoutes, { bookingModule: booking })
     .registerRoutes('/', holdRoutes, { bookingModule: booking })
@@ -1019,6 +1069,7 @@ export async function createApplication({
       RequestOwedRefundsCommandEvent.set({}),
       RequestOwedPayoutsCommandEvent.set({}),
       SyncOutsideCalendarsCommandEvent.set({}),
+      EraseOutsideGuestsCommandEvent.set({}),
       HoldDepositsCommandEvent.set({}),
       ReleaseDepositsCommandEvent.set({}),
     ]) {

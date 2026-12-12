@@ -17,6 +17,8 @@ export interface IEstablishmentQueries {
   findRoomType(establishmentId: string, roomTypeId: string): Promise<RoomTypeView | null>;
   /** The room type by its own id, with its unit ids; null when there is none. */
   findRoomTypeById(roomTypeId: string): Promise<RoomTypeView | null>;
+  /** The room type the listing is a unit of, with its unit ids; null when it is a unit of none (ADR 151). */
+  findRoomTypeOfUnit(listingId: string): Promise<RoomTypeView | null>;
   /**
    * The room types of the published establishments of the place — of a city (whatever its case), placed in an area (its edges inclusive;
    * an establishment with no place is in none), or both — that take at least `guests` in one unit, in the stated order: by currency, in

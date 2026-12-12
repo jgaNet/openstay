@@ -37,6 +37,15 @@ function isOutsideCalendarUrl(raw: unknown): raw is string {
   }
 }
 
+/**
+ * Why the last fetch of an outside calendar failed, in words the host can act on (the calendar-sync-health storm): `unreachable`, the
+ * address did not answer, or not with a success; `notACalendar`, it answered something that is not an iCalendar file. A read clears it.
+ */
+export type OutsideCalendarFailure = 'unreachable' | 'notACalendar';
+
+/** How long a link may go without a successful read before its host is told it stopped answering: six hours (calendar-sync-health). */
+export const STOPPED_ANSWERING_AFTER_MS = 6 * 60 * 60 * 1000;
+
 /** One event an outside calendar holds, as it was read: its UID, its first night and the day after its last (YYYY-MM-DD). */
 export interface OutsideEvent {
   uid: string;

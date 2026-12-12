@@ -68,12 +68,14 @@ import { listingOperations } from './listingOperations';
 import { hostOperations } from './hostOperations';
 import { moneyOperations } from './moneyOperations';
 import { travellerOperations } from './travellerOperations';
+import { distributionOperations } from './distributionOperations';
 import { hotelOperations } from './hotelOperations';
 import { moderationOperations } from './moderationOperations';
 import { teamOperations } from './teamOperations';
 import { approvalOperations } from './approvalOperations';
 import { actingOperations } from './actingOperations';
 import { passportOperations } from './passportOperations';
+import { directChannelOperations } from './directChannelOperations';
 
 /**
  * The transport's table (ADR 99): the operations an MCP tool may stand for, each with the module that answers it,
@@ -481,9 +483,11 @@ export const operations: Operation[] = [
   ...moneyOperations,
   ...travellerOperations,
   ...hotelOperations,
+  ...distributionOperations,
   ...moderationOperations,
   ...teamOperations,
   ...approvalOperations,
   ...actingOperations,
   ...passportOperations,
+  ...directChannelOperations,
 ];

@@ -40,12 +40,15 @@ describe('the exposure fragments', () => {
       'block_units',
       'calculate_total_price',
       'cancel_booking',
+      'cancel_outside_stay',
       'change_booking_dates',
       'check_availability',
       'clear_seasonal_prices',
+      'complete_outside_stay',
       'confirm_arrival',
       'confirm_booking',
       'confirm_transfer',
+      'connect_establishment',
       'contest_transfer',
       'correct_invoice',
       'count_audience',
@@ -60,6 +63,7 @@ describe('the exposure fragments', () => {
       'decline_booking_request',
       'describe_listing',
       'describe_passport',
+      'disconnect_establishment',
       'dismiss_report',
       'draft_listing',
       'edit_listing',
@@ -78,9 +82,13 @@ describe('the exposure fragments', () => {
       'get_booking_history',
       'get_booking_payment',
       'get_booking_reviews',
+      'get_booking_sources',
       'get_calendar_conflicts',
       'get_calendar_link',
       'get_card_check',
+      'get_channel_activity',
+      'get_channel_connection',
+      'get_channel_tourist_taxes',
       'get_claim',
       'get_conversation',
       'get_deposit',
@@ -90,6 +98,7 @@ describe('the exposure fragments', () => {
       'get_guest_reviews',
       'get_host_bookings',
       'get_host_occupancy',
+      'get_host_page',
       'get_host_rating',
       'get_imported_calendars',
       'get_invoice',
@@ -106,6 +115,7 @@ describe('the exposure fragments', () => {
       'get_my_earnings',
       'get_my_favourites',
       'get_my_holds',
+      'get_my_host_pages',
       'get_my_listings',
       'get_my_organisations',
       'get_my_passport',
@@ -118,6 +128,8 @@ describe('the exposure fragments', () => {
       'get_nights_booked',
       'get_notice_preferences',
       'get_organisation',
+      'get_outside_earnings',
+      'get_outside_stays',
       'get_payment_instructions',
       'get_payout_account',
       'get_payout_schedule',
@@ -129,6 +141,7 @@ describe('the exposure fragments', () => {
       'get_room_type',
       'get_team_conversation',
       'get_tourist_tax_collected',
+      'get_tourist_tax_to_declare',
       'get_trader_information',
       'get_traveller_passport',
       'get_unread_messages',
@@ -141,6 +154,7 @@ describe('the exposure fragments', () => {
       'locate_establishment',
       'locate_listing',
       'manage_listing_photos',
+      'map_room_types',
       'mark_conversation_read',
       'merge_setting_proposal',
       'message_accounts',
@@ -148,20 +162,25 @@ describe('the exposure fragments', () => {
       'open_claim',
       'open_damage_claim',
       'open_establishment',
+      'open_host_page',
       'open_payout_account',
       'open_photo_upload_link',
+      'pause_channel_connection',
       'pay_booking',
+      'pick_host_page_listings',
       'preview_date_change',
       'preview_refund',
       'propose_bank_details',
       'propose_setting',
       'publish_listing',
+      'record_outside_stay',
       'refund_booking',
       'refuse_listing_verification',
       'refuse_setting_proposal',
       'reinstate_listing',
       'release_hold',
       'remove_listing_photo',
+      'rename_host_page',
       'reorder_listing_photos',
       'reply_to_review',
       'report_message',
@@ -169,6 +188,7 @@ describe('the exposure fragments', () => {
       'report_review',
       'request_approval',
       'request_invoice',
+      'resume_channel_connection',
       'retry_deposit_hold',
       'review_guest',
       'review_stay',
@@ -181,6 +201,7 @@ describe('the exposure fragments', () => {
       'set_bank_details',
       'set_booking_mode',
       'set_booking_window',
+      'set_channel_tourist_tax',
       'set_discounts',
       'set_event_venue',
       'set_extra_guest_fee',
@@ -191,6 +212,7 @@ describe('the exposure fragments', () => {
       'set_listing_default_language',
       'set_listing_time_zone',
       'set_listing_visibility',
+      'set_night_restrictions',
       'set_nightly_prices',
       'set_passport_visibility',
       'set_payout_schedule',
@@ -243,6 +265,24 @@ describe('the exposure fragments', () => {
       security: { caller: 'signed-in', scopes: ['accommodation:write'] },
       execution: { idempotent: true },
     });
+    // A host's page, the direct channel (the direct-channel storm): its commands at L2 with no approval, and its read by anyone.
+    for (const name of ['open_host_page', 'rename_host_page', 'pick_host_page_listings']) {
+      expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
+        context: 'Listings',
+        mcp: { read_only: false, risk: 'L2', approval: 'none' },
+        security: { caller: 'signed-in', scopes: ['accommodation:write'] },
+      });
+    }
+    expect(exposures.find(exposure => exposure.mcp.name === 'get_booking_sources')).toMatchObject({
+      context: 'Booking',
+      mcp: { read_only: true, risk: 'L1', approval: 'none' },
+      security: { caller: 'signed-in', scopes: ['booking:read'] },
+    });
+    expect(exposures.find(exposure => exposure.mcp.name === 'get_host_page')).toMatchObject({
+      context: 'Listings',
+      mcp: { read_only: true, risk: 'L0' },
+      security: { caller: 'anyone', scopes: [] },
+    });
     // A hotel's texts in another language (ADR 126): the same text again changes nothing, so the tools are idempotent.
     for (const name of ['translate_establishment', 'translate_room_type']) {
       expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
@@ -270,6 +310,28 @@ describe('the exposure fragments', () => {
     ]) {
       expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
         context: 'Hotels',
+        mcp: { read_only: false, risk: 'L2', approval: 'none' },
+        security: { caller: 'signed-in', scopes: ['accommodation:write'] },
+        execution: { idempotent: false },
+      });
+    }
+    // The channel manager's connection (the hotel-distribution storm): the members' reads, and the owner's and managers' commands at L2.
+    for (const name of ['get_channel_connection', 'get_channel_activity']) {
+      expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
+        context: 'Distribution',
+        mcp: { read_only: true, risk: 'L1' },
+        security: { caller: 'signed-in', scopes: ['accommodation:read'] },
+      });
+    }
+    for (const name of [
+      'connect_establishment',
+      'map_room_types',
+      'pause_channel_connection',
+      'resume_channel_connection',
+      'disconnect_establishment',
+    ]) {
+      expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
+        context: 'Distribution',
         mcp: { read_only: false, risk: 'L2', approval: 'none' },
         security: { caller: 'signed-in', scopes: ['accommodation:write'] },
         execution: { idempotent: false },

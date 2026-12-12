@@ -1,0 +1,14 @@
+operation: SetChannelTouristTax
+context: Booking
+mcp:
+  name: set_channel_tourist_tax
+  description: >-
+    Says whether a channel (airbnb, bookingCom, vrbo, phone, direct, other) collects the tourist tax for the host's stays let through it (collects): the tax of the stays of a channel that does not is the host's to declare. Airbnb collects by default, the others do not. Refused by name for a channel not in the list (InvalidOutsideChannel) and a caller who is not a host (NotAHost). Answers every channel with its setting.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:write]
+execution:
+  idempotent: false

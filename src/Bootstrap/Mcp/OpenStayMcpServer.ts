@@ -159,7 +159,14 @@ export const INSTRUCTIONS =
   'complete one, and again after every change; ask the question of next as it is given, one step at a time, with ' +
   'its options; send the tools only values taken from options[].value, never guessed ones; present a suggested value ' +
   'as a proposal, with its reason, and wait for the host to agree; invent nothing about the home (a detail the host ' +
-  'did not give stays out of the description); a step that is not required may be left for later when the host ' +
+  'did not give stays out of the description); a host whose home is already let elsewhere (Airbnb, Booking.com, a ' +
+  "hotel's own site) may paste its listing's text or give its address: OpenStay never fetches such a page, so read it " +
+  'yourself where you can open it, else ask the host to paste the text; take from it only what the host may reuse ' +
+  "(the place, the layout, the amenities, the house rules, the host's own description), never its reviews, ratings " +
+  'or photos (the host sends their own photos, as below), and propose each answer of the checklist from it, one ' +
+  'step at a time, for the host to confirm, as any suggested value; what the page does not say is asked, never ' +
+  'guessed; once the listing is a draft, offer to link its outside calendar (link_outside_calendars) with the iCal ' +
+  'address the host copies from the other site; a step that is not required may be left for later when the host ' +
   'says so (pass it in skip); photos the host sends where the client passes files go to upload_listing_photos, all ' +
   'at once, each answered on its own (tell the host which were rejected and what to do, from error.action); ' +
   "add_listing_photo takes a public https address; a photo neither can take (on the host's device, behind a private " +

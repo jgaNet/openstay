@@ -26,6 +26,13 @@ import { AccountWelcomedIntegrationEventHandler } from '@Contexts/Notifications/
 import { WelcomeNoticeOwing } from '@Contexts/Notifications/Domain/WelcomeNotice/WelcomeNoticeOwing';
 import { CalendarConflictFoundIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 import {
+  OutsideCalendarAnsweringAgainIntegrationEvent,
+  OutsideCalendarStoppedAnsweringIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/ListingCalendarIntegrationEvents';
+import { OutsideCalendarNoticeOwing } from '@Contexts/Notifications/Domain/OutsideCalendarNotice/OutsideCalendarNoticeOwing';
+import { OutsideCalendarStoppedAnsweringIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/OutsideCalendarStoppedAnsweringIntegrationEventHandler';
+import { OutsideCalendarAnsweringAgainIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/OutsideCalendarAnsweringAgainIntegrationEventHandler';
+import {
   MessageSentIntegrationEvent,
   TeamMessageSentIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/MessagingIntegrationEvents';
@@ -129,6 +136,7 @@ export function notificationsWiring(
   const messageOwing = new MessageNoticeOwing(windows, notices, preferences, languages, messageNoticeWindowSeconds);
   const verificationOwing = new EmailVerificationNoticeOwing(notices, languages);
   const conflictOwing = new CalendarConflictNoticeOwing(notices, languages);
+  const outsideCalendarOwing = new OutsideCalendarNoticeOwing(notices, languages);
   const settingProposalOwing = new SettingProposalNoticeOwing(notices, languages);
   const arrivalOwing = new ArrivalNoticeOwing(notices, languages);
   const actingOwing = new ActingNoticeOwing(notices, languages);
@@ -224,6 +232,15 @@ export function notificationsWiring(
       {
         event: CalendarConflictFoundIntegrationEvent,
         handlers: [new CalendarConflictFoundIntegrationEventHandler(conflictOwing)],
+      },
+      // An outside calendar that stopped answering, and its first read after, owe the host one notice each (calendar-sync-health).
+      {
+        event: OutsideCalendarStoppedAnsweringIntegrationEvent,
+        handlers: [new OutsideCalendarStoppedAnsweringIntegrationEventHandler(outsideCalendarOwing)],
+      },
+      {
+        event: OutsideCalendarAnsweringAgainIntegrationEvent,
+        handlers: [new OutsideCalendarAnsweringAgainIntegrationEventHandler(outsideCalendarOwing)],
       },
       {
         event: AdministratorActingStartedIntegrationEvent,

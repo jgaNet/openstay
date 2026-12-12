@@ -1,0 +1,15 @@
+operation: GetMyHostPages
+context: Listings
+mcp:
+  name: get_my_host_pages
+  description: >-
+    The pages the signed-in host may change: their own, then those of the organisations they own or manage, each with its id,
+    its name, whether listings were picked yet, the listings picked and the ones it shows now.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:read]
+execution:
+  idempotent: true

@@ -5,6 +5,7 @@ import { BookedEvent, Booking, BookingChange, BookingSnapshot } from '@Contexts/
 import { BookingStatus } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
 import { PaidBy } from '@Contexts/Booking/Domain/Booking/BookingEvents';
 import { ConditionsVersionSnapshot } from '@Contexts/Booking/Domain/Booking/ConditionsVersion';
+import { BookingSourceName } from '@Contexts/Booking/Domain/Booking/BookingSource';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
 import { HouseRules, QuoteLine, QuoteNight } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
@@ -106,6 +107,12 @@ const FREE_STAY_COLUMNS = `
   -- The event a venue was asked for (the event-venues storm): its type, the people, the sleepers and the deposit; null at a home.
   ALTER TABLE bookings ADD COLUMN IF NOT EXISTS event_json TEXT;
 `;
+
+/**
+ * Sources came after (the direct-channel storm): where a booking came from, for its host's figures; a booking made before reads as
+ * a link's.
+ */
+const SOURCE_COLUMN = `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'link';`;
 
 /**
  * Every change of a booking's state, with the account that made it (null for nobody) and when, in the order it happened
@@ -266,6 +273,7 @@ export type BookingRow = {
   introduction: string | null;
   event_json: string | null;
   owes_nothing: boolean;
+  source: string;
   version: number;
   seq: number;
 };
@@ -291,6 +299,7 @@ export class PostgresBookings implements IBookingRepository {
         CURRENCY_COLUMN,
         NIGHTLY_PRICES_COLUMN,
         FREE_STAY_COLUMNS,
+        SOURCE_COLUMN,
         WAITING_INDEX,
         DUE_INDEX,
         HOST_INDEX,
@@ -386,7 +395,7 @@ export class PostgresBookings implements IBookingRepository {
     if (booking.version === 0) {
       try {
         await this.database.run(
-          'INSERT INTO bookings (id, listing_id, traveller_id, host_id, city, currency, check_in, check_out, guests, children, cancellation_policy, house_rules_json, lines_json, nightly_prices_json, idempotency_key, made_at, status, expires_at, due_by, terms_version, introduction, owes_nothing, event_json, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+          'INSERT INTO bookings (id, listing_id, traveller_id, host_id, city, currency, check_in, check_out, guests, children, cancellation_policy, house_rules_json, lines_json, nightly_prices_json, idempotency_key, made_at, status, expires_at, due_by, terms_version, introduction, owes_nothing, source, event_json, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
           s.id,
           s.listingId,
           s.travellerId,
@@ -409,6 +418,7 @@ export class PostgresBookings implements IBookingRepository {
           s.termsVersion,
           s.introduction ?? null,
           booking.owesNothing,
+          booking.source,
           s.event ? JSON.stringify(s.event) : null,
         );
       } catch (error) {
@@ -532,6 +542,7 @@ function toSnapshot(row: BookingRow, conditions: ConditionsVersionSnapshot[]): B
         : { by: row.cancelled_by, at: row.cancelled_at, refundable: row.refundable },
     conditions,
     introduction: row.introduction ?? null,
+    source: (row.source ?? 'link') as BookingSourceName,
     event: row.event_json ? (JSON.parse(row.event_json) as BookedEvent) : null,
     version: row.version,
   };

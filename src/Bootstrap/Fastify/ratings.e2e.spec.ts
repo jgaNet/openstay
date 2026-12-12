@@ -309,3 +309,31 @@ describe('Booking → sort by rating', () => {
     expect((await request('GET', '/listings?city=Lisbon&sort=price')).status).toBe(400);
   });
 });
+
+describe('Reviews → Listings', () => {
+  it('shows on a host’s page the rating of the listing a published review is of, found by that listing’s id', async () => {
+    await start(0);
+    const host = await account('ratings-host-page-host-1@example.com', ['host']);
+    const traveller = await account('ratings-host-page-traveller-1@example.com', ['traveller']);
+    const listingId = await listing(host.token);
+    const stay = await book(traveller.token, listingId, day(1), day(3));
+    await app.stop();
+
+    // Both reviews written: the traveller's is published at once, and the host's page shows the listing's rating from Reviews.
+    await start(4);
+    const reviewed = await command(
+      'POST',
+      `/bookings/${stay}/review`,
+      { cleanliness: 5, accuracy: 4, communication: 5, comment: COMMENT },
+      traveller.token,
+    );
+    expect(reviewed.status).toBe('SUCCESS');
+    await command('POST', `/bookings/${stay}/guest-review`, { rating: 3, comment: COMMENT }, host.token);
+    expect((await command('POST', '/host-pages', { name: 'rated-host-page' }, host.token)).status).toBe('SUCCESS');
+
+    const page = (await (await request('GET', '/host-pages/rated-host-page')).json()) as {
+      listings: { id: string; rating: { overall: number; count: number } | null }[];
+    };
+    expect(page.listings.find(each => each.id === listingId)?.rating).toEqual({ overall: 4.7, count: 1 });
+  });
+});

@@ -54,6 +54,14 @@ export class PostgresEstablishmentQueries implements IEstablishmentQueries {
     return view ?? null;
   }
 
+  async findRoomTypeOfUnit(listingId: string): Promise<RoomTypeView | null> {
+    const unit = await this.database.get<{ room_type_id: string }>(
+      'SELECT room_type_id FROM room_type_units WHERE listing_id = ?',
+      listingId,
+    );
+    return unit ? this.findRoomTypeById(unit.room_type_id) : null;
+  }
+
   async findPublishedRoomTypes(place: RoomTypePlace, guests: number): Promise<RoomTypeView[]> {
     // The area is a BETWEEN on the establishment's two columns, inclusive at both edges; an establishment with no place is NULL there
     // and never in an area. The city is matched in JavaScript, so that its case folds the same way beyond ASCII, as the listings' search

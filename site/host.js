@@ -33,9 +33,12 @@
     if (r.status === 403)
       return void (list.innerHTML = `<div class="empty"><p>${T.notAHost}</p><a class="pill-btn primary" href="../signup/?role=host">${T.becomeHost}</a></div>`);
     if (r.status !== 200) return void (list.innerHTML = `<p class="alert error">${T.network}</p>`);
+    const units = await unitsOfMyHotels();
+    hostPages(r.data, units);
+    bookingSources();
     if (!r.data.length) return void (list.innerHTML = `<div class="empty"><p>${T.none}</p></div>`);
     list.innerHTML = '';
-    const units = await unitsOfMyHotels();
+    elsewhereFigures();
     for (const l of r.data) {
       const unit = units.get(l.id);
       const card = document.createElement('section');
@@ -44,7 +47,7 @@
       const active = l.status === 'published' || l.status === 'archived';
       card.className = 'auth-card listing-card' + (active ? '' : ' inactive');
       card.id = 'l-' + l.id;
-      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span class="summary-pills">${pills(l)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="settings-tool"></div><div class="arrival-tool"></div><div class="free-tool"></div><div class="venue-tool"></div><div class="visibility-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
+      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span class="summary-pills">${pills(l)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="settings-tool"></div><div class="arrival-tool"></div><div class="free-tool"></div><div class="venue-tool"></div><div class="booking-mode-tool"></div><div class="calendars-tool"></div><div class="restrictions-tool"></div><div class="elsewhere-tool"></div><div class="visibility-tool"></div><div class="widget-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
       unfold(card, !active);
       card.querySelector('.listing-summary').addEventListener('click', () => {
         const open = !card.classList.contains('open');
@@ -66,8 +69,13 @@
       settings(l, card.querySelector('.settings-tool'));
       arrival(l, card.querySelector('.arrival-tool'));
       freeHosting(l, card.querySelector('.free-tool'));
+      bookingMode(l, card.querySelector('.booking-mode-tool'));
+      outsideCalendars(l, card.querySelector('.calendars-tool'));
+      nightRestrictions(l, card.querySelector('.restrictions-tool'));
+      outsideStays(l, card.querySelector('.elsewhere-tool'));
       eventVenue(l, card.querySelector('.venue-tool'));
       visibility(l, card, card.querySelector('.visibility-tool'));
+      if (!unit) widget(l, card.querySelector('.widget-tool'));
       verification(l, card.querySelector('.verification'));
     }
     toNamedListing();
@@ -334,6 +342,584 @@
       if (paid) paid.addEventListener('click', e => send(e.currentTarget, { free: false }));
     };
     render();
+  }
+
+  // ---- the booking mode (the calendar-sync-health storm): instant or on request; a listing that follows outside calendars is advised,
+  // never made, to take bookings on request. The advice and its reason are the checklist's (GET /listings/{id}/checklist), in the page's
+  // language: the page decides nothing.
+  function bookingMode(l, box) {
+    if (l.status === 'archived' || l.free === true) return;
+    const B = T.bookingMode;
+    const render = advice => {
+      const request = l.bookingMode === 'request';
+      box.innerHTML = `<details><summary>${B.title} <span class="muted small">${request ? B.request : B.instant}</span></summary>
+        <p class="alert notice booking-advice" ${advice ? '' : 'hidden'}><strong>${B.advice}</strong> <span>${esc(advice ? advice.reason : '')}</span></p>
+        <form class="inline">
+          <div class="field"><label><input type="radio" name="mode" value="instant" ${request ? '' : 'checked'} /> ${B.instant}</label><p class="muted small">${B.instantHint}</p></div>
+          <div class="field"><label><input type="radio" name="mode" value="request" ${request ? 'checked' : ''} /> ${B.request}</label><p class="muted small">${B.requestHint}</p></div>
+          <button class="pill-btn" type="submit">${B.save}</button>
+        </form></details>`;
+      box.querySelector('details').open = box.dataset.open === '1' || (Boolean(advice) && box.dataset.open !== '0');
+      box
+        .querySelector('details')
+        .addEventListener('toggle', e => (box.dataset.open = e.currentTarget.open ? '1' : '0'));
+      const form = box.querySelector('form');
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const button = form.querySelector('button');
+        busy(button, async () => {
+          hide();
+          const mode = form.elements.mode.value;
+          const made = await command('/listings/' + encodeURIComponent(l.id) + '/booking-mode', {
+            method: 'PUT',
+            body: { mode },
+            auth,
+          });
+          if (!made) return;
+          l.bookingMode = mode;
+          box.dataset.open = '1';
+          await load();
+          show('ok', B.saved);
+        });
+      });
+    };
+    const load = async () => {
+      const r = await S.call('/listings/' + encodeURIComponent(l.id) + '/checklist', { auth, language: T.locale });
+      const step =
+        r.status === 200 && Array.isArray(r.data.steps) ? r.data.steps.find(each => each.key === 'rules') : null;
+      render(step && step.suggested ? step.suggested : null);
+    };
+    render(null);
+    load().catch(() => {});
+  }
+
+  // ---- the outside calendars the listing follows (feature 96, the calendar-sync-health storm): each address, when it was last read,
+  // and why its last fetch failed, in words the host can act on (GET /listings/{id}/imported-calendars); the list is replaced at once
+  // (PUT /listings/{id}/imported-calendars), one address a line.
+  function outsideCalendars(l, box) {
+    if (l.status === 'archived') return;
+    const C = T.calendars;
+    const render = links => {
+      const failing = links.filter(each => each.reason).length;
+      const summary = !links.length
+        ? C.none
+        : failing
+          ? C.failing.replace('{n}', failing)
+          : C.count.replace('{n}', links.length);
+      box.innerHTML = `<details><summary>${C.title} <span class="muted small">· ${summary}</span></summary>
+        <p class="muted small">${C.hint}</p>
+        <ul class="calendar-links">${links
+          .map(
+            each =>
+              `<li><span class="small calendar-url" title="${esc(each.url)}">${esc(each.url)}</span><br /><span class="muted small">${
+                each.lastSyncAt ? C.readAt.replace('{when}', esc(when(each.lastSyncAt))) : C.neverRead
+              }</span>${each.reason ? `<p class="alert error small">${C.reasons[each.reason] || esc(each.reason)}</p>` : ''}</li>`,
+          )
+          .join('')}</ul>
+        <form class="report-form"><div class="field"><label for="cal-${esc(l.id)}">${C.addresses}</label><textarea id="cal-${esc(l.id)}" name="urls" rows="3">${esc(
+          links.map(each => each.url).join('\n'),
+        )}</textarea></div><button class="pill-btn" type="submit">${C.save}</button></form></details>`;
+      box.querySelector('details').open = box.dataset.open === '1';
+      const form = box.querySelector('form');
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const button = form.querySelector('button');
+        busy(button, async () => {
+          hide();
+          const urls = form.elements.urls.value
+            .split('\n')
+            .map(each => each.trim())
+            .filter(Boolean);
+          const made = await command('/listings/' + encodeURIComponent(l.id) + '/imported-calendars', {
+            method: 'PUT',
+            body: { urls },
+            auth,
+          });
+          if (!made) return;
+          box.dataset.open = '1';
+          await load();
+          show('ok', C.saved);
+        });
+      });
+    };
+    const load = async () => {
+      const r = await S.call('/listings/' + encodeURIComponent(l.id) + '/imported-calendars', { auth });
+      if (r.status === 200 && Array.isArray(r.data)) render(r.data);
+    };
+    load().catch(() => {});
+  }
+
+  // ---- the restrictions of the nights (the hotel-distribution storm): the least stay from an arrival night, closed to arrival and
+  // to departure, read on the listing's calendar for the next 60 days (GET /listings/{id}/calendar), with the nights a hotel's channel
+  // manager closed, and set for a range (PUT /listings/{id}/night-restrictions). A stay that does not meet them is refused by the API.
+  function nightRestrictions(l, box) {
+    if (l.status === 'archived') return;
+    const R = T.restrictions;
+    const day = offset => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const label = night =>
+      [
+        night.restrictions && night.restrictions.minNightsFromArrival
+          ? R.min.replace('{n}', night.restrictions.minNightsFromArrival)
+          : '',
+        night.restrictions && night.restrictions.closedToArrival ? R.cta : '',
+        night.restrictions && night.restrictions.closedToDeparture ? R.ctd : '',
+        night.source === 'channel' ? R.channel : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    const render = nights => {
+      const marked = nights.filter(night => night.restrictions || night.source === 'channel');
+      box.innerHTML = `<details><summary>${R.title} <span class="muted small">· ${
+        marked.length ? R.count.replace('{n}', marked.length) : R.none
+      }</span></summary>
+        <p class="muted small">${R.hint}</p>
+        ${
+          marked.length
+            ? `<table class="ledger-table tabular"><tbody>${marked
+                .map(night => `<tr><td>${esc(S.day(night.date, T.locale))}</td><td>${esc(label(night))}</td></tr>`)
+                .join('')}</tbody></table>`
+            : ''
+        }
+        <form class="report-form" novalidate>
+          <div class="two"><div class="field"><label>${R.from}</label><input type="date" name="from" value="${day(0)}" required /></div>
+          <div class="field"><label>${R.to}</label><input type="date" name="to" value="${day(1)}" required /></div></div>
+          <div class="field"><label>${R.minNights}</label><input type="number" name="minNights" min="1" max="365" /></div>
+          <label class="check"><input type="checkbox" name="cta" /> ${R.closedToArrival}</label>
+          <label class="check"><input type="checkbox" name="ctd" /> ${R.closedToDeparture}</label>
+          <button class="pill-btn" type="submit">${R.save}</button></form></details>`;
+      box.querySelector('details').open = box.dataset.open === '1';
+      const form = box.querySelector('form');
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const button = form.querySelector('button');
+        busy(button, async () => {
+          hide();
+          const F = form.elements;
+          const made = await command('/listings/' + encodeURIComponent(l.id) + '/night-restrictions', {
+            method: 'PUT',
+            body: {
+              from: F.from.value,
+              to: F.to.value,
+              minNightsFromArrival: F.minNights.value ? Number(F.minNights.value) : null,
+              closedToArrival: F.cta.checked,
+              closedToDeparture: F.ctd.checked,
+            },
+            auth,
+          });
+          if (!made) return;
+          box.dataset.open = '1';
+          await load();
+          show('ok', R.saved);
+        });
+      });
+    };
+    const load = async () => {
+      const r = await S.call('/listings/' + encodeURIComponent(l.id) + '/calendar?from=' + day(0) + '&to=' + day(60), {
+        auth,
+      });
+      if (r.status === 200 && Array.isArray(r.data)) render(r.data);
+    };
+    load().catch(() => {});
+  }
+
+  // ---- the stays taken elsewhere (the outside-stays storm): those the outside calendars' events made and those recorded by hand
+  // (GET /listings/{id}/outside-stays), each completed with what the host knows (PUT /outside-stays/{id}), one recorded by hand
+  // cancelled (POST /outside-stays/{id}/cancel), and a new one recorded by hand (POST /listings/{id}/outside-stays). Every refusal is
+  // the API's, by its name.
+  const CHANNELS = ['airbnb', 'bookingCom', 'vrbo', 'phone', 'direct', 'other'];
+  const detailsFields = (E, id, stay) => {
+    const v = name => (stay && stay[name] !== null && stay[name] !== undefined ? esc(String(stay[name])) : '');
+    const amount = stay && stay.amount !== null && stay.amount !== undefined ? String(stay.amount / 100) : '';
+    return `<div class="two"><div class="field"><label for="ch-${id}">${E.channel}</label><select id="ch-${id}" name="channel"><option value="">${E.unknown}</option>${CHANNELS.map(
+      c => `<option value="${c}" ${stay && stay.channel === c ? 'selected' : ''}>${E.channels[c]}</option>`,
+    ).join(
+      '',
+    )}</select></div><div class="field"><label for="gn-${id}">${E.guestName}</label><input id="gn-${id}" name="guestName" value="${v('guestName')}" maxlength="100" /></div></div>
+      <div class="two"><div class="field"><label for="gs-${id}">${E.guests}</label><input id="gs-${id}" name="guests" type="number" min="1" value="${v('guests')}" /></div><div class="field"><label for="am-${id}">${E.amount}</label><input id="am-${id}" name="amount" type="number" min="0" step="0.01" value="${amount}" /></div><div class="field"><label for="cu-${id}">${E.currency}</label><input id="cu-${id}" name="currency" value="${v('currency')}" maxlength="3" placeholder="EUR" /></div></div>
+      <div class="field"><label for="no-${id}">${E.notes}</label><textarea id="no-${id}" name="notes" rows="2">${v('notes')}</textarea></div>`;
+  };
+  // What the form says, each field null when left empty: completing a stay with an empty field clears it.
+  const detailsOf = form => {
+    const text = name => form.elements[name].value.trim() || null;
+    const number = name => (form.elements[name].value === '' ? null : Number(form.elements[name].value));
+    const amount = number('amount');
+    return {
+      channel: text('channel'),
+      guestName: text('guestName'),
+      guests: number('guests'),
+      amount: amount === null ? null : Math.round(amount * 100),
+      currency: text('currency') && text('currency').toUpperCase(),
+      notes: text('notes'),
+    };
+  };
+  function outsideStays(l, box) {
+    if (l.status === 'archived') return;
+    const E = T.elsewhere;
+    const render = stays => {
+      const standing = stays.filter(each => each.status === 'active');
+      box.innerHTML = `<details><summary>${E.title} <span class="muted small">· ${standing.length ? E.count.replace('{n}', standing.length) : E.none}</span></summary>
+        <p class="muted small">${E.hint}</p>
+        <ul class="calendar-links">${stays
+          .map(
+            each => `<li data-stay="${esc(each.id)}"><strong>${esc(each.checkIn)} → ${esc(each.checkOut)}</strong> <span class="badge">${E.mark}${each.channel ? ' · ' + E.channels[each.channel] : ''}</span>
+            <span class="muted small">${E.source[each.source]} · ${E.status[each.status]}${each.guestErased ? ' · ' + E.erased : ''}</span>
+            ${
+              each.status === 'cancelled'
+                ? ''
+                : `<form class="report-form complete">${detailsFields(E, esc(each.id), each)}<button class="pill-btn" type="submit">${E.complete}</button>${
+                    each.source === 'recorded' && each.status === 'active'
+                      ? ` <button class="pill-btn cancel" type="button">${E.cancel}</button>`
+                      : ''
+                  }</form>`
+            }</li>`,
+          )
+          .join('')}</ul>
+        <form class="report-form record"><p><strong>${E.record}</strong></p><div class="two"><div class="field"><label for="from-${esc(l.id)}">${E.from}</label><input id="from-${esc(l.id)}" name="from" type="date" required /></div><div class="field"><label for="to-${esc(l.id)}">${E.to}</label><input id="to-${esc(l.id)}" name="to" type="date" required /></div></div>
+        ${detailsFields(E, 'new-' + esc(l.id), null)}<button class="pill-btn" type="submit">${E.recordIt}</button></form></details>`;
+      box.querySelector('details').open = box.dataset.open === '1';
+      const after = async message => {
+        box.dataset.open = '1';
+        await load();
+        show('ok', message);
+      };
+      box.querySelectorAll('li[data-stay]').forEach(li => {
+        const id = li.dataset.stay;
+        const form = li.querySelector('form.complete');
+        if (!form) return;
+        form.addEventListener('submit', e => {
+          e.preventDefault();
+          busy(form.querySelector('button[type=submit]'), async () => {
+            hide();
+            const made = await command('/outside-stays/' + encodeURIComponent(id), {
+              method: 'PUT',
+              body: detailsOf(form),
+              auth,
+            });
+            if (made) await after(E.completed);
+          });
+        });
+        const cancel = form.querySelector('button.cancel');
+        if (cancel)
+          cancel.addEventListener('click', () =>
+            busy(cancel, async () => {
+              hide();
+              if (!confirm(E.confirmCancel)) return;
+              const made = await command('/outside-stays/' + encodeURIComponent(id) + '/cancel', {
+                method: 'POST',
+                auth,
+              });
+              if (made) await after(E.cancelled);
+            }),
+          );
+      });
+      const record = box.querySelector('form.record');
+      record.addEventListener('submit', e => {
+        e.preventDefault();
+        busy(record.querySelector('button'), async () => {
+          hide();
+          const body = { from: record.elements.from.value, to: record.elements.to.value };
+          for (const [name, value] of Object.entries(detailsOf(record))) if (value !== null) body[name] = value;
+          const made = await command('/listings/' + encodeURIComponent(l.id) + '/outside-stays', {
+            method: 'POST',
+            body,
+            auth,
+          });
+          if (made) await after(E.recorded);
+        });
+      });
+    };
+    const load = async () => {
+      const r = await S.call('/listings/' + encodeURIComponent(l.id) + '/outside-stays', { auth });
+      if (r.status === 200 && Array.isArray(r.data)) render(r.data);
+    };
+    load().catch(() => {});
+  }
+
+  // ---- the host's settings and figures for the stays taken elsewhere (the outside-stays storm): which channel collects the tourist
+  // tax (GET /hosts/me/channels, PUT /hosts/me/channels/{channel}/tourist-tax), what they earned elsewhere in a year
+  // (GET /hosts/me/outside-earnings) and the tourist tax they declare (GET /hosts/me/tourist-tax-to-declare).
+  function elsewhereFigures() {
+    const E = T.elsewhere;
+    const box = document.createElement('section');
+    box.className = 'auth-card elsewhere-figures';
+    list.appendChild(box);
+    const year = String(new Date().getUTCFullYear());
+    const money = (amount, currency) => S.money(amount, currency, T.locale);
+    const render = (channels, earnings, taxes, asked) => {
+      box.innerHTML = `<details><summary>${E.figures}</summary>
+        <form class="inline year"><div class="field"><label for="elsewhere-year">${E.year}</label><input id="elsewhere-year" name="year" value="${esc(asked)}" inputmode="numeric" maxlength="4" /></div><button class="pill-btn" type="submit">${E.read}</button></form>
+        <h3>${E.earnings}</h3>${
+          earnings.length
+            ? `<table class="ledger-table tabular"><thead><tr><th>${E.month}</th><th>${E.stays}</th><th>${E.amount}</th></tr></thead><tbody>${earnings
+                .map(
+                  each =>
+                    `<tr><td>${esc(each.month)}</td><td>${each.stays}</td><td>${esc(money(each.amount, each.currency))}</td></tr>`,
+                )
+                .join('')}</tbody></table><p class="muted small">${E.earningsNote}</p>`
+            : `<p class="muted small">${E.noEarnings}</p>`
+        }
+        <h3>${E.tax}</h3>${
+          taxes.length
+            ? `<table class="ledger-table tabular"><thead><tr><th>${E.city}</th><th>${E.month}</th><th>${E.nights}</th><th>${E.guestNights}</th><th>${E.amount}</th></tr></thead><tbody>${taxes
+                .map(
+                  each =>
+                    `<tr><td>${esc(each.city)}</td><td>${esc(each.month)}</td><td>${each.nights}</td><td>${each.guestNights}</td><td>${esc(money(each.amount, each.currency))}</td></tr>`,
+                )
+                .join('')}</tbody></table>`
+            : `<p class="muted small">${E.noTax}</p>`
+        }
+        <h3>${E.collects}</h3><p class="muted small">${E.collectsHint}</p>
+        <form class="inline channels">${channels
+          .map(
+            each =>
+              `<div class="field"><label><input type="checkbox" name="${esc(each.channel)}" ${each.collects ? 'checked' : ''} /> ${E.channels[each.channel] || esc(each.channel)}</label></div>`,
+          )
+          .join('')}<button class="pill-btn" type="submit">${E.saveChannels}</button></form></details>`;
+      box.querySelector('details').open = box.dataset.open === '1';
+      box.querySelector('form.year').addEventListener('submit', e => {
+        e.preventDefault();
+        box.dataset.open = '1';
+        load(e.currentTarget.elements.year.value.trim()).catch(() => show('error', T.network));
+      });
+      const form = box.querySelector('form.channels');
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        busy(form.querySelector('button'), async () => {
+          hide();
+          for (const each of channels) {
+            const collects = form.elements[each.channel].checked;
+            if (collects === each.collects) continue;
+            const made = await command('/hosts/me/channels/' + encodeURIComponent(each.channel) + '/tourist-tax', {
+              method: 'PUT',
+              body: { collects },
+              auth,
+            });
+            if (!made) return;
+          }
+          box.dataset.open = '1';
+          await load(asked);
+          show('ok', E.channelsSaved);
+        });
+      });
+    };
+    const load = async asked => {
+      const q = '?year=' + encodeURIComponent(asked);
+      const [channels, earnings, taxes] = await Promise.all([
+        S.call('/hosts/me/channels', { auth }),
+        S.call('/hosts/me/outside-earnings' + q, { auth }),
+        S.call('/hosts/me/tourist-tax-to-declare' + q, { auth }),
+      ]);
+      if (channels.status !== 200) return void box.remove();
+      if (earnings.status === 400) show('error', E.badYear);
+      render(
+        channels.data,
+        earnings.status === 200 ? earnings.data : [],
+        taxes.status === 200 ? taxes.data : [],
+        asked,
+      );
+    };
+    load(year).catch(() => {});
+  }
+
+  function visibility(l, card, box) {
+    if (l.status === 'archived') return;
+    const V = T.visibility;
+    const render = () => {
+      const unlisted = l.visibility === 'unlisted';
+      box.innerHTML = `<details><summary>${V.title} <span class="muted small">${esc(unlisted ? T.status.unlisted : V.listedShort)}</span></summary>
+        <p class="muted small">${unlisted ? V.unlisted : V.listed}</p>
+        <button class="pill-btn" type="button">${unlisted ? V.list : V.unlist}</button></details>`;
+      box.querySelector('details').open = box.dataset.open === '1';
+      box.querySelector('button').addEventListener('click', e =>
+        busy(e.currentTarget, async () => {
+          hide();
+          const next = unlisted ? 'listed' : 'unlisted';
+          const made = await command('/listings/' + encodeURIComponent(l.id) + '/visibility', {
+            method: 'PUT',
+            body: { visibility: next },
+            auth,
+          });
+          if (!made) return;
+          l.visibility = next;
+          box.dataset.open = '1';
+          card.querySelector('.summary-pills').innerHTML = pills(l);
+          render();
+          show('ok', next === 'unlisted' ? V.unlistedDone : V.listedDone);
+        }),
+      );
+    };
+    render();
+  }
+
+  // ---- the host's page, the direct channel (the direct-channel storm): one address of their own, /h/<name>, for their homes and
+  // for each organisation they own or manage; opened, renamed, and the listings it shows picked, in order (GET /host-pages/mine,
+  // POST /host-pages, PUT /host-pages/{id}/name, PUT /host-pages/{id}/listings). Homes only: a hotel's rooms are not offered.
+  const hostPageBox = document.getElementById('host-page-tool');
+  const pageLink = name => new URL(T.hostPage.path + encodeURIComponent(name), location.href).href;
+  async function hostPages(listings, units) {
+    if (!hostPageBox) return;
+    const H = T.hostPage;
+    const [p, o] = await Promise.all([S.call('/host-pages/mine', { auth }), S.call('/organisations/mine', { auth })]);
+    if (p.status !== 200) return void (hostPageBox.innerHTML = '');
+    const pages = p.data;
+    const organisations = o.status === 200 && Array.isArray(o.data) ? o.data : [];
+    const homes = listings.filter(l => !units.has(l.id) && l.status !== 'archived');
+    const ownersListings = page =>
+      homes.filter(l => (page.owner.kind === 'organisation' ? l.organisationId === page.owner.id : !l.organisationId));
+    const ownerName = page =>
+      page.owner.kind === 'organisation'
+        ? (organisations.find(x => x.id === page.owner.id) || { name: H.organisation }).name
+        : H.mine;
+    const withoutPage = [
+      ...(pages.some(x => x.owner.kind === 'account') ? [] : [{ value: '', label: H.mine }]),
+      ...organisations
+        .filter(x => !pages.some(page => page.owner.kind === 'organisation' && page.owner.id === x.id))
+        .map(x => ({ value: x.id, label: x.name })),
+    ];
+    hostPageBox.innerHTML = `<section class="auth-card"><h2>${H.title}</h2><p class="muted small">${H.explain}</p><div class="pages"></div><div class="open"></div></section>`;
+    const list = hostPageBox.querySelector('.pages');
+    for (const page of pages) {
+      const box = document.createElement('div');
+      box.className = 'host-page';
+      list.appendChild(box);
+      const render = () => {
+        const shown = new Set(page.picked ? page.listingIds : page.shownListingIds);
+        const order = [
+          ...(page.picked ? page.listingIds : page.shownListingIds),
+          ...ownersListings(page)
+            .map(l => l.id)
+            .filter(id => !shown.has(id)),
+        ];
+        const byId = new Map(ownersListings(page).map(l => [l.id, l]));
+        const rows = order
+          .filter(id => byId.has(id))
+          .map(
+            id =>
+              `<li><label><input type="checkbox" name="pick" value="${esc(id)}" ${shown.has(id) ? 'checked' : ''} /> ${esc(byId.get(id).title)} <span class="muted small">${esc(T.status[byId.get(id).status] || byId.get(id).status)}</span></label></li>`,
+          )
+          .join('');
+        box.innerHTML = `<h3>${esc(ownerName(page))}</h3>
+          <p><a href="${esc(pageLink(page.name))}" target="_blank" rel="noopener" class="page-link">${esc(pageLink(page.name))}</a> <button type="button" class="linkbtn" data-copy>${H.copy}</button></p>
+          <form class="inline rename"><div class="field"><label for="hp-name-${esc(page.id)}">${H.name}</label><input id="hp-name-${esc(page.id)}" name="name" type="text" value="${esc(page.name)}" required /></div><button class="pill-btn" type="submit">${H.rename}</button></form>
+          <form class="pick"><p class="muted small">${page.picked ? H.picked : H.notPicked}</p><ul class="trust-list">${rows || `<li class="muted">${H.noHomes}</li>`}</ul><button class="pill-btn primary" type="submit">${H.pick}</button></form>`;
+        box.querySelector('[data-copy]').addEventListener('click', async e => {
+          try {
+            await navigator.clipboard.writeText(pageLink(page.name));
+            e.currentTarget.textContent = H.copied;
+          } catch {
+            /* the link is shown; it can be copied by hand */
+          }
+        });
+        const rename = box.querySelector('form.rename');
+        rename.addEventListener('submit', e => {
+          e.preventDefault();
+          busy(rename.querySelector('button'), async () => {
+            hide();
+            const name = rename.elements.namedItem('name').value.trim();
+            const made = await command('/host-pages/' + encodeURIComponent(page.id) + '/name', {
+              method: 'PUT',
+              body: { name },
+              auth,
+            });
+            if (!made) return;
+            page.name = name;
+            render();
+            show('ok', H.renamed);
+          });
+        });
+        const pick = box.querySelector('form.pick');
+        pick.addEventListener('submit', e => {
+          e.preventDefault();
+          busy(pick.querySelector('button'), async () => {
+            hide();
+            const listingIds = [...pick.querySelectorAll('input[name=pick]:checked')].map(x => x.value);
+            const made = await command('/host-pages/' + encodeURIComponent(page.id) + '/listings', {
+              method: 'PUT',
+              body: { listingIds },
+              auth,
+            });
+            if (!made) return;
+            page.picked = true;
+            page.listingIds = listingIds;
+            render();
+            show('ok', H.pickedDone);
+          });
+        });
+      };
+      render();
+    }
+    if (!withoutPage.length) return;
+    const open = hostPageBox.querySelector('.open');
+    open.innerHTML = `<form class="inline"><div class="field"><label for="hp-open-name">${H.name}</label><input id="hp-open-name" name="name" type="text" required /></div>
+      ${withoutPage.length > 1 || withoutPage[0].value ? `<div class="field"><label for="hp-open-owner">${H.owner}</label><select id="hp-open-owner" name="owner">${withoutPage.map(x => `<option value="${esc(x.value)}">${esc(x.label)}</option>`).join('')}</select></div>` : ''}
+      <button class="pill-btn primary" type="submit">${H.open}</button></form><p class="muted small">${H.nameRule}</p>`;
+    const form = open.querySelector('form');
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      busy(form.querySelector('button'), async () => {
+        hide();
+        const body = { name: form.elements.namedItem('name').value.trim() };
+        const owner = form.owner ? form.owner.value : withoutPage[0].value;
+        if (owner) body.organisationId = owner;
+        const made = await command('/host-pages', { body, auth });
+        if (!made) return;
+        show('ok', H.opened.replace('{link}', esc(pageLink(body.name))));
+        hostPages(listings, units);
+      });
+    });
+  }
+
+  // ---- where the bookings came from: by month, for each source, the confirmed stays and their nights (the direct-channel storm,
+  // GET /hosts/me/booking-sources); the months by the day the stay begins.
+  const sourcesBox = document.getElementById('sources-tool');
+  async function bookingSources(year = String(new Date().getFullYear())) {
+    if (!sourcesBox) return;
+    const B = T.sources;
+    const r = await S.call('/hosts/me/booking-sources?year=' + encodeURIComponent(year), { auth });
+    if (r.status !== 200) return void (sourcesBox.innerHTML = '');
+    const order = ['hostPage', 'widget', 'search', 'link', 'assistant'];
+    const months = [...new Set(r.data.map(x => x.month))];
+    const cell = (month, source) => {
+      const x = r.data.find(y => y.month === month && y.source === source);
+      return x ? `${x.bookings} <span class="muted small">(${B.nights.replace('{n}', x.nights)})</span>` : '—';
+    };
+    const monthName = month =>
+      new Date(month + '-01T00:00:00').toLocaleDateString(T.locale, { month: 'long', year: 'numeric' });
+    sourcesBox.innerHTML = `<section class="auth-card"><h2>${B.title}</h2><p class="muted small">${B.explain}</p>
+      <form class="inline"><div class="field"><label for="sources-year">${B.year}</label><input id="sources-year" name="year" type="number" min="2000" max="9998" value="${esc(year)}" /></div><button class="pill-btn" type="submit">${B.show}</button></form>
+      ${
+        months.length
+          ? `<table class="ledger-table tabular sources-table"><thead><tr><th>${B.month}</th>${order.map(x => `<th>${B.source[x]}</th>`).join('')}</tr></thead><tbody>${months.map(m => `<tr><td>${esc(monthName(m))}</td>${order.map(x => `<td>${cell(m, x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+          : `<p class="muted">${B.none}</p>`
+      }</section>`;
+    const form = sourcesBox.querySelector('form');
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      bookingSources(form.year.value);
+    });
+  }
+
+  // ---- the widget: a frame the host puts on their own site, showing the nights and the price of a stay, whose button opens the
+  // listing's page on OpenStay in a new tab (the direct-channel storm). Nothing to save: the code is the listing's.
+  function widget(l, box) {
+    if (l.status !== 'published') return;
+    const W = T.widget;
+    const src = new URL(
+      T.widget.path + '?id=' + encodeURIComponent(l.id) + '&lang=' + (T.locale.startsWith('en') ? 'en' : 'fr'),
+      location.href,
+    ).href;
+    const code = `<iframe src="${src}" width="360" height="300" style="border:0" title="OpenStay"></iframe>`;
+    box.innerHTML = `<details><summary>${W.title}</summary><p class="muted small">${W.explain}</p>
+      <div class="field"><label for="widget-${esc(l.id)}">${W.code}</label><textarea id="widget-${esc(l.id)}" rows="3" readonly>${esc(code)}</textarea></div>
+      <button type="button" class="pill-btn">${W.copy}</button> <a href="${esc(src)}" target="_blank" rel="noopener">${W.preview}</a></details>`;
+    box.querySelector('button').addEventListener('click', async e => {
+      try {
+        await navigator.clipboard.writeText(code);
+        e.currentTarget.textContent = W.copied;
+      } catch {
+        box.querySelector('textarea').select();
+      }
+    });
   }
 
   // ---- event venue: a place let by the day, 1 to 3 days, on request, with a deposit held on the renter's card (the event-venues storm) ----
