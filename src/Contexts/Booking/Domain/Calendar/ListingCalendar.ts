@@ -22,9 +22,17 @@ import {
   NightsReleasedEvent,
   NightsTakenEvent,
   NightsUnblockedEvent,
+  OutsideCalendarAnsweringAgainEvent,
+  OutsideCalendarStoppedAnsweringEvent,
 } from './CalendarEvents';
 import { NightRange } from './NightRange';
-import { OutsideCalendarUrls, OutsideEvent, readOutsideCalendar } from './OutsideCalendar';
+import {
+  OutsideCalendarFailure,
+  OutsideCalendarUrls,
+  OutsideEvent,
+  readOutsideCalendar,
+  STOPPED_ANSWERING_AFTER_MS,
+} from './OutsideCalendar';
 
 /** A night a booking took: the booking, and when its hold ends (null once it is confirmed, so it is kept for good). */
 export interface BookedNightSnapshot {
@@ -76,6 +84,15 @@ export interface OutsideCalendarSnapshot {
   nights: string[];
   /** Its events as its last successful fetch read them, in the order of the file (feature 97). */
   events?: { uid: string; start: string; end: string }[];
+  /**
+   * When it was linked, an ISO instant; null for a link kept from before it was told, which counts from the first sweep that sees it
+   * (the calendar-sync-health storm).
+   */
+  linkedAt?: string | null;
+  /** Why its last fetch failed; null once a fetch reads it (the calendar-sync-health storm). */
+  reason?: OutsideCalendarFailure | null;
+  /** The outage its host was told of, while it lasts: the identity StoppedAnswering was recorded with; null when none is told. */
+  outageId?: string | null;
 }
 
 /**
@@ -105,6 +122,12 @@ function sameConflict(a: ConflictKey, b: ConflictKey): boolean {
   return a.url === b.url && a.uid === b.uid && a.bookingId === b.bookingId;
 }
 
+/** A stored reason, which is one of the two or none: anything else is corrupted storage. */
+function failureOf(stored: string | null): OutsideCalendarFailure | null {
+  if (stored === null || stored === 'unreachable' || stored === 'notACalendar') return stored;
+  throw new Error(`Corrupted outside calendar reason ${stored}`);
+}
+
 function ascending(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
@@ -115,6 +138,9 @@ interface OutsideCalendar {
   lastSyncAt: Date | null;
   nights: Set<string>;
   events: OutsideEvent[];
+  linkedAt: Date | null;
+  reason: OutsideCalendarFailure | null;
+  outageId: string | null;
 }
 
 /** How far ahead an outside event blocks nights: an event running further blocks up to this many nights from today. */
@@ -211,6 +237,9 @@ export class ListingCalendar extends AggregateRoot {
         lastSyncAt: each.lastSyncAt ? new Date(each.lastSyncAt) : null,
         nights: new Set(each.nights),
         events: (each.events ?? []).map(event => ({ uid: event.uid, start: event.start, end: event.end })),
+        linkedAt: each.linkedAt ? new Date(each.linkedAt) : null,
+        reason: failureOf(each.reason ?? null),
+        outageId: each.outageId ?? null,
       })),
       (snapshot.conflicts ?? []).map(each => ({ ...each })),
       (snapshot.announcedConflicts ?? []).map(each => ({ ...each })),
@@ -259,12 +288,16 @@ export class ListingCalendar extends AggregateRoot {
     return this.#outside.map(each => each.url);
   }
 
-  /** The outside calendars as a screen reads them: each address with its last fetch and last successful one (feature 96). */
+  /**
+   * The outside calendars as a screen reads them: each address with its last fetch and last successful one (feature 96), and why its
+   * last fetch failed, null once one reads it (the calendar-sync-health storm).
+   */
   importedCalendars(): ImportedCalendarView[] {
     return this.#outside.map(each => ({
       url: each.url,
       lastAttemptAt: each.lastAttemptAt ? each.lastAttemptAt.toISOString() : null,
       lastSyncAt: each.lastSyncAt ? each.lastSyncAt.toISOString() : null,
+      reason: each.reason,
     }));
   }
 
@@ -279,7 +312,17 @@ export class ListingCalendar extends AggregateRoot {
     const before = this.importedNights();
     const kept = new Map(this.#outside.map(each => [each.url, each]));
     this.#outside = urls.value.map(
-      url => kept.get(url) ?? { url, lastAttemptAt: null, lastSyncAt: null, nights: new Set<string>(), events: [] },
+      url =>
+        kept.get(url) ?? {
+          url,
+          lastAttemptAt: null,
+          lastSyncAt: null,
+          nights: new Set<string>(),
+          events: [],
+          linkedAt: at,
+          reason: null,
+          outageId: null,
+        },
     );
     // An address no longer followed ends its conflicts at once; one linked again waits for the next sweep (feature 97).
     this.#conflicts = this.#conflicts.filter(conflict => this.#outside.some(each => each.url === conflict.url));
@@ -290,9 +333,14 @@ export class ListingCalendar extends AggregateRoot {
 
   /**
    * What a fetch of an outside calendar at `at` read: `body` is the answer, or null when it failed. A fetch that failed, or
-   * whose body is not a calendar, changes nothing but the time of the last fetch. A calendar read makes its nights follow its
+   * whose body is not a calendar, changes nothing but the time of the last fetch and the reason it failed: `unreachable` when
+   * there is no body, `notACalendar` when the body is not a calendar. A calendar read makes its nights follow its
    * events as they now are, from today on: a night a booking or a hold has at `at` stays theirs. Records the nights newly
    * blocked and the nights no event blocks any more. An address the listing no longer follows changes nothing (feature 96).
+   *
+   * A link that has gone six hours without a read at `at`, counted from its last read, or from when it was linked when it was never
+   * read, has stopped answering: recorded once for the outage, which the calendar keeps; the first read after it records that it
+   * answers again and ends the outage, and a read clears the reason (the calendar-sync-health storm).
    */
   syncOutsideCalendar(url: string, body: string | null, at: Date): void {
     const calendar = this.#outside.find(each => each.url === url);
@@ -300,7 +348,12 @@ export class ListingCalendar extends AggregateRoot {
 
     calendar.lastAttemptAt = at;
     const events = body === null ? null : readOutsideCalendar(body);
-    if (events === null) return;
+    if (events === null) {
+      calendar.reason = body === null ? 'unreachable' : 'notACalendar';
+      this.recogniseSilence(calendar, at);
+      return;
+    }
+    this.recogniseAnswer(calendar, at);
 
     const today = nightOf(at);
     const horizon = nightOf(new Date((parseDay(today) as Date).getTime() + IMPORT_HORIZON_DAYS * DAY_MS));
@@ -318,6 +371,48 @@ export class ListingCalendar extends AggregateRoot {
     calendar.nights = nights;
     calendar.events = events;
     this.recordImportedChange(before, at);
+  }
+
+  /**
+   * A failed fetch at `at`: the link has stopped answering once six hours have passed since it last answered, or since it was linked
+   * when it never has; told once per outage. A link kept from before its linking was told counts from this sweep.
+   */
+  private recogniseSilence(calendar: OutsideCalendar, at: Date): void {
+    if (calendar.linkedAt === null) calendar.linkedAt = at;
+    if (calendar.outageId !== null) return;
+    const since = calendar.lastSyncAt ?? calendar.linkedAt;
+    if (at.getTime() - since.getTime() < STOPPED_ANSWERING_AFTER_MS) return;
+
+    calendar.outageId = Id.generate().value;
+    this.record(
+      OutsideCalendarStoppedAnsweringEvent.set({
+        id: calendar.outageId,
+        listingId: this.#listingId,
+        hostId: this.#hostId.value,
+        url: calendar.url,
+        reason: calendar.reason ?? 'unreachable',
+        lastAnsweredAt: calendar.lastSyncAt ? calendar.lastSyncAt.toISOString() : null,
+      }),
+    );
+  }
+
+  /** A read at `at`: the reason is cleared, and an outage told ends with the fact that the link answers again. */
+  private recogniseAnswer(calendar: OutsideCalendar, at: Date): void {
+    const reason = calendar.reason ?? 'unreachable';
+    calendar.reason = null;
+    if (calendar.outageId === null) return;
+
+    calendar.outageId = null;
+    this.record(
+      OutsideCalendarAnsweringAgainEvent.set({
+        id: Id.generate().value,
+        listingId: this.#listingId,
+        hostId: this.#hostId.value,
+        url: calendar.url,
+        reason,
+        lastAnsweredAt: at.toISOString(),
+      }),
+    );
   }
 
   /** The nights some outside calendar's event blocks. */
@@ -643,6 +738,9 @@ export class ListingCalendar extends AggregateRoot {
         lastSyncAt: each.lastSyncAt ? each.lastSyncAt.toISOString() : null,
         nights: [...each.nights].sort(),
         events: each.events.map(event => ({ uid: event.uid, start: event.start, end: event.end })),
+        linkedAt: each.linkedAt ? each.linkedAt.toISOString() : null,
+        reason: each.reason,
+        outageId: each.outageId,
       })),
       conflicts: this.#conflicts.map(each => ({ ...each })),
       announcedConflicts: this.#announced.map(each => ({ ...each })),

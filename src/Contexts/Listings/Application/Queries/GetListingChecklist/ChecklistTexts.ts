@@ -33,7 +33,13 @@ export interface ChecklistTexts {
   /** Each setting of the list, by name, in the order of the list (ADR 122, ADR 124). */
   settingLabels: Record<string, string>;
   blockers: Record<string, string>;
-  reasons: { policy: string; cityTax: string; visibility: string };
+  reasons: {
+    policy: string;
+    cityTax: string;
+    visibility: string;
+    /** Why a listing that follows outside calendars is advised to take bookings on request (the calendar-sync-health storm). */
+    outsideCalendars: string;
+  };
   /** How each visibility reads, by value (the unlisted-listing storm). */
   visibilities: Record<'listed' | 'unlisted', string>;
   /** The lines of the preview shown to the host before the approval to publish; `{name}` is filled in. */
@@ -120,6 +126,8 @@ const FR: ChecklistTexts = {
     policy: 'La plus courante ; elle se change à tout moment avant la publication.',
     cityTax: 'La commune fixe la taxe de séjour ; OpenStay l’applique à chaque nuit.',
     visibility: 'Les voyageurs la trouvent ; elle se change à tout moment, sans approbation.',
+    outsideCalendars:
+      'Ce logement suit des calendriers extérieurs, que les autres sites ne relisent que toutes les quelques heures : une nuit réservée ici peut l’être aussi là-bas entre-temps. Sur demande, vous acceptez chaque séjour après avoir vérifié vos autres calendriers. C’est un conseil : vous pouvez garder la réservation instantanée.',
   },
   visibilities: { listed: 'listée dans la recherche', unlisted: 'non listée : absente de la recherche' },
   preview: {
@@ -207,6 +215,8 @@ const EN: ChecklistTexts = {
     policy: 'The most common one; it can be changed at any time before publishing.',
     cityTax: 'The town sets the tourist tax; OpenStay applies it to every night.',
     visibility: 'Travellers find it; it can be changed at any time, with no approval.',
+    outsideCalendars:
+      'This place follows outside calendars, which the other sites read again only every few hours: a night booked here may be booked there in between. On request, you accept each stay after checking your other calendars. This is advice: you may keep instant booking.',
   },
   visibilities: { listed: 'listed in search', unlisted: 'unlisted: left out of search' },
   preview: {

@@ -64,8 +64,8 @@ describe('The sweep that fetches the outside calendars', () => {
     const after = (await calendars.findByListing('listing-1'))!;
     expect(after.givesEveryNight(['2027-03-05'], at)).toBe(false);
     expect(after.importedCalendars()).toEqual([
-      { url: A, lastAttemptAt: at.toISOString(), lastSyncAt: at.toISOString() },
-      { url: B, lastAttemptAt: at.toISOString(), lastSyncAt: null },
+      { url: A, lastAttemptAt: at.toISOString(), lastSyncAt: at.toISOString(), reason: null },
+      { url: B, lastAttemptAt: at.toISOString(), lastSyncAt: null, reason: 'unreachable' },
     ]);
 
     answers[A] = null;
@@ -84,7 +84,53 @@ describe('The sweep that fetches the outside calendars', () => {
       url: A,
       lastAttemptAt: later.toISOString(),
       lastSyncAt: at.toISOString(),
+      reason: 'unreachable',
     });
+  });
+
+  it('keeps why each fetch failed, and tells once, across sweeps, that a link stopped answering and that it answers again', async () => {
+    await following(A);
+    let answer: string | null = null;
+    const outside: IOutsideCalendars = { nightsHeldAt: async () => answer };
+    const facts = async () => (await outbox.pending()).map(entry => entry.event.name);
+    const sweepAt = async (hours: number) => {
+      const when = new Date(at.getTime() + hours * 3_600_000);
+      const run = context();
+      const handler = new SyncOutsideCalendarsCommandHandler(calendars, outside, () => when);
+      expect(
+        (await run.withTransaction(() => handler.execute(SyncOutsideCalendarsCommandEvent.set({}), run))).isSuccess(),
+      ).toBe(true);
+      return (await calendars.findByListing('listing-1'))!.importedCalendars()[0];
+    };
+
+    expect((await sweepAt(5)).reason).toBe('unreachable');
+    expect(await facts()).toEqual([]);
+
+    answer = '<html>moved</html>';
+    expect((await sweepAt(6)).reason).toBe('notACalendar');
+    expect(await facts()).toEqual(['OutsideCalendarStoppedAnsweringEvent']);
+
+    answer = null;
+    await sweepAt(9);
+    expect(await facts()).toEqual(['OutsideCalendarStoppedAnsweringEvent']);
+
+    answer = calendarOf('20270305', '20270307');
+    expect((await sweepAt(10)).reason).toBeNull();
+    expect(await facts()).toEqual([
+      'OutsideCalendarStoppedAnsweringEvent',
+      'OutsideCalendarAnsweringAgainEvent',
+      'ImportedNightsBlockedEvent',
+    ]);
+    const [stopped, again] = (await outbox.pending()).map(entry => entry.event.payload);
+    expect(stopped).toMatchObject({
+      listingId: 'listing-1',
+      hostId: 'host-1',
+      url: A,
+      reason: 'notACalendar',
+      lastAnsweredAt: null,
+    });
+    // The reason it answers again after is the last failure's: the sweep at nine hours had no answer.
+    expect(again).toMatchObject({ url: A, reason: 'unreachable' });
   });
 
   it('fetches nothing when no listing follows an outside calendar', async () => {

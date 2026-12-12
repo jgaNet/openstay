@@ -26,14 +26,21 @@ export const LinkOutsideCalendarsResSchema = {
 export const GetImportedCalendarsResSchema = {
   200: {
     type: 'array',
-    description: 'The outside calendars, in the order given; each time is null until it happens',
+    description:
+      'The outside calendars, in the order given; each time is null until it happens, and the reason its last fetch failed is null once one reads it',
     items: {
       type: 'object',
-      required: ['url', 'lastAttemptAt', 'lastSyncAt'],
+      required: ['url', 'lastAttemptAt', 'lastSyncAt', 'reason'],
       properties: {
         url: { type: 'string' },
         lastAttemptAt: { type: ['string', 'null'] },
         lastSyncAt: { type: ['string', 'null'] },
+        reason: {
+          type: ['string', 'null'],
+          enum: ['unreachable', 'notACalendar', null],
+          description:
+            'Why the last fetch failed: unreachable (no answer, or not a success), notACalendar (an answer that is not an iCalendar file)',
+        },
       },
     },
   },

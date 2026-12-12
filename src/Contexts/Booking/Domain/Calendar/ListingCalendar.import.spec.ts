@@ -49,7 +49,7 @@ describe('A calendar that follows outside calendars', () => {
     const events = calendar.pullDomainEvents();
     expect(events.map(event => event.constructor.name)).toEqual(['ImportedNightsBlockedEvent']);
     expect(calendar.importedCalendars()).toEqual([
-      { url: A, lastAttemptAt: at.toISOString(), lastSyncAt: at.toISOString() },
+      { url: A, lastAttemptAt: at.toISOString(), lastSyncAt: at.toISOString(), reason: null },
     ]);
   });
 
@@ -80,17 +80,18 @@ describe('A calendar that follows outside calendars', () => {
     ]);
   });
 
-  it('changes nothing but the time of the fetch when it failed or read no calendar', () => {
+  it('changes nothing but the time of the fetch and its reason when it failed or read no calendar', () => {
     const calendar = linked(A);
     calendar.syncOutsideCalendar(A, ics(['x', '20270305']), at);
     calendar.pullDomainEvents();
-    const later = new Date('2027-03-02T00:00:00Z');
+    // Within six hours of the last read: the link has not stopped answering yet (the calendar-sync-health storm).
+    const later = new Date('2027-03-01T15:00:00Z');
 
     calendar.syncOutsideCalendar(A, null, later);
     calendar.syncOutsideCalendar(A, 'Not found', later);
     expect(calendar.toSnapshot().outsideCalendars?.[0].nights).toEqual(['2027-03-05']);
     expect(calendar.importedCalendars()).toEqual([
-      { url: A, lastAttemptAt: later.toISOString(), lastSyncAt: at.toISOString() },
+      { url: A, lastAttemptAt: later.toISOString(), lastSyncAt: at.toISOString(), reason: 'notACalendar' },
     ]);
     expect(calendar.pullDomainEvents()).toEqual([]);
   });

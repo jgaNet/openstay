@@ -1026,6 +1026,12 @@ export const GetListingChecklistResSchema = {
             required: { type: 'boolean' },
             current: ChecklistCurrentSchema,
             tool: { type: 'string' },
+            suggested: {
+              type: 'object',
+              description: 'A value OpenStay advises, and why; never a publish blocker',
+              required: ['value', 'reason'],
+              properties: { value: {}, reason: { type: 'string' } },
+            },
           },
         },
       },

@@ -15,7 +15,13 @@ import { SyncOutsideCalendarsCommandHandler } from '@Contexts/Booking/Applicatio
 import { GetImportedCalendarsQueryHandler } from '@Contexts/Booking/Application/Queries/GetImportedCalendars/GetImportedCalendarsQueryHandler';
 import { GetCalendarConflictsQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendarConflicts/GetCalendarConflictsQueryHandler';
 import { CalendarConflictFoundHandler } from '@Contexts/Booking/Application/Events/CalendarConflictFoundHandler';
-import { CalendarConflictFoundEvent } from '@Contexts/Booking/Domain/Calendar/CalendarEvents';
+import {
+  CalendarConflictFoundEvent,
+  OutsideCalendarAnsweringAgainEvent,
+  OutsideCalendarStoppedAnsweringEvent,
+} from '@Contexts/Booking/Domain/Calendar/CalendarEvents';
+import { OutsideCalendarStoppedAnsweringHandler } from '@Contexts/Booking/Application/Events/OutsideCalendarStoppedAnsweringHandler';
+import { OutsideCalendarAnsweringAgainHandler } from '@Contexts/Booking/Application/Events/OutsideCalendarAnsweringAgainHandler';
 import { IOutsideCalendars } from '@Contexts/Booking/Application/Ports/IOutsideCalendars';
 import { HttpOutsideCalendars } from '@Contexts/Booking/Infrastructure/HttpOutsideCalendars';
 
@@ -428,6 +434,15 @@ export function bookingWiring(
       {
         event: CalendarConflictFoundEvent,
         handlers: [new CalendarConflictFoundHandler()],
+      },
+      // A link six hours without a read, and its first read after, are told to the host by Notifications (calendar-sync-health).
+      {
+        event: OutsideCalendarStoppedAnsweringEvent,
+        handlers: [new OutsideCalendarStoppedAnsweringHandler()],
+      },
+      {
+        event: OutsideCalendarAnsweringAgainEvent,
+        handlers: [new OutsideCalendarAnsweringAgainHandler()],
       },
       {
         event: BookingMarkedPaidEvent,

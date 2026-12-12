@@ -1,3 +1,5 @@
+import { OutsideCalendarFailure } from './OutsideCalendar';
+
 /**
  * One listing of a host as the host's occupancy shows it, over a range of nights: how many of them the listing could be
  * booked (not blocked), how many confirmed bookings take, and the occupancy, a whole percentage of the first, rounded
@@ -19,11 +21,15 @@ export interface NightAvailability {
   source: 'import' | null;
 }
 
-/** An outside calendar a listing follows, as its host reads it: ISO instants, null until it happens (feature 96). */
+/**
+ * An outside calendar a listing follows, as its host reads it: ISO instants, null until it happens (feature 96), and why its last fetch
+ * failed, null once it is read (the calendar-sync-health storm).
+ */
 export interface ImportedCalendarView {
   url: string;
   lastAttemptAt: string | null;
   lastSyncAt: string | null;
+  reason: OutsideCalendarFailure | null;
 }
 
 /** The nights a listing's confirmed bookings take in a calendar year, and the cap its city sets on them (feature 93); `cap` is `null` when none is set. */

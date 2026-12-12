@@ -113,7 +113,12 @@ async function nights(id: string, from: number, to: number): Promise<string[]> {
   );
 }
 
-type Imported = { url: string; lastAttemptAt: string | null; lastSyncAt: string | null };
+type Imported = {
+  url: string;
+  lastAttemptAt: string | null;
+  lastSyncAt: string | null;
+  reason: 'unreachable' | 'notACalendar' | null;
+};
 async function imported(id: string, token: string): Promise<Imported[]> {
   const response = await request('GET', `/listings/${id}/imported-calendars`, undefined, token);
   expect(response.status).toBe(200);
@@ -141,6 +146,7 @@ describe('Calendar import', () => {
     expect((await command('PUT', `/listings/${id}/imported-calendars`, { urls }, host)).status).toBe('SUCCESS');
     const list = await imported(id, host);
     expect(list.map(each => each.url)).toEqual(urls);
+    expect(list.map(each => each.reason)).toEqual([null, null]);
 
     const tooMany = Array.from({ length: 11 }, (_, i) => `https://a.invalid/${i}.ics`);
     expect((await command('PUT', `/listings/${id}/imported-calendars`, { urls: tooMany }, host)).error).toBe(
@@ -170,6 +176,7 @@ describe('Calendar import', () => {
     const first = await swept(id, host);
     expect(first).toHaveLength(2);
     expect(first.every(each => each.lastSyncAt !== null)).toBe(true);
+    expect(first.map(each => each.reason)).toEqual([null, null]);
     expect(await nights(id, 9, 14)).toEqual(['0free:null', '+off:import', '+off:import', '+off:import', '+free:null']);
     expect((await nights(id, 20, 21))[0]).toBe('0off:import');
 
@@ -193,6 +200,8 @@ describe('Calendar import', () => {
     expect(second).toHaveLength(2);
     expect(second[0].lastSyncAt).toBe(first[0].lastSyncAt);
     expect(second[1].lastSyncAt).not.toBe(first[1].lastSyncAt);
+    // Why the last fetch failed, beside the times: an error status is a calendar that did not answer (calendar-sync-health).
+    expect(second.map(each => each.reason)).toEqual(['unreachable', null]);
     expect(await nights(id, 10, 16)).toEqual([
       '0off:import',
       '+off:import',
@@ -208,12 +217,45 @@ describe('Calendar import', () => {
     ).toBe('SUCCESS');
     expect(await nights(id, 10, 12)).toEqual(['0free:null', '+free:null']);
     outside.set('/b.ics', { status: 200, body: 'not a calendar' });
-    await swept(id, host);
+    expect((await swept(id, host)).map(each => each.reason)).toEqual(['notACalendar']);
     expect((await nights(id, 15, 16))[0]).toBe('0off:import');
 
-    // The host's own block stays when the event goes.
+    // The host's own block stays when the event goes; a read clears the reason.
     outside.set('/b.ics', { status: 200, body: calendarOf() });
-    await swept(id, host);
+    expect((await swept(id, host)).map(each => each.reason)).toEqual([null]);
     expect(await nights(id, 15, 16)).toEqual(['0off:null']);
+  });
+});
+
+type ChecklistStep = { key: string; current: { bookingMode?: string }; suggested?: { value: unknown; reason: string } };
+async function bookingModeStep(id: string, token: string): Promise<ChecklistStep> {
+  const response = await request('GET', `/listings/${id}/checklist`, undefined, token);
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { steps: ChecklistStep[] }).steps.find(step => step.key === 'rules')!;
+}
+
+describe('Booking → Listings', () => {
+  it('advises bookings on request, never forces them, for the listing whose outside calendars Booking follows', async () => {
+    const host = await account('host-import-advice@example.com', ['host']);
+    const id = await publishedListing(host);
+    expect((await bookingModeStep(id, host)).suggested).toBeUndefined();
+
+    // Booking follows an outside calendar for the listing the listing request answered: Listings advises, by that id.
+    outside.set('/advice.ics', { status: 200, body: calendarOf() });
+    const urls = [`${outsideUrl}/advice.ics`];
+    expect((await command('PUT', `/listings/${id}/imported-calendars`, { urls }, host)).status).toBe('SUCCESS');
+    const advised = await bookingModeStep(id, host);
+    expect(advised.current.bookingMode).toBe('instant');
+    expect(advised.suggested).toEqual({ value: { bookingMode: 'request' }, reason: expect.any(String) });
+
+    // The host keeps instant booking if they choose it: the listing stays published and bookable at once.
+    expect(((await (await request('GET', `/listings/${id}`)).json()) as { status: string }).status).toBe('published');
+
+    // On request, or following no calendar, there is nothing to advise.
+    expect((await command('PUT', `/listings/${id}/booking-mode`, { mode: 'request' }, host)).status).toBe('SUCCESS');
+    expect((await bookingModeStep(id, host)).suggested).toBeUndefined();
+    expect((await command('PUT', `/listings/${id}/booking-mode`, { mode: 'instant' }, host)).status).toBe('SUCCESS');
+    expect((await command('PUT', `/listings/${id}/imported-calendars`, { urls: [] }, host)).status).toBe('SUCCESS');
+    expect((await bookingModeStep(id, host)).suggested).toBeUndefined();
   });
 });
