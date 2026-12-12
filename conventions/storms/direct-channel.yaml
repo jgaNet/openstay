@@ -16,10 +16,12 @@ hotSpots:
     The ones its owner picks among their published listings, listed or not (decided on 12 December 2026); until they pick,
     their listed ones. A listing picked that is later unpublished, suspended or moved to another owner leaves the page by
     itself, at the read, and comes back if it is published again under the same owner.
-- question: >-
-    The page's hotels? Picking an establishment needs Listings to know the establishments of an owner, which it does not
-    today: a port of Listings answered by Hotels (a relationship the map must declare first), or the page links each
-    establishment's own page and Hotels answers which are the owner's. Until decided, the page shows homes only.
+- question: The page's hotels?
+  decision: >-
+    Out of this feature (decided on 12 December 2026, as the code was integrated): the page shows homes only, and an
+    establishment keeps its own page. Showing a hotel on its owner's page needs Listings to know an owner's establishments —
+    a port of Listings answered by Hotels, which the map must declare first, or the page linking each establishment's own page
+    with Hotels answering which are the owner's; that choice is a later storm's.
 - question: Where does a booking's source come from, and what does it change?
   decision: >-
     The site and the widget say it with the booking (hostPage, widget, search, link), and a booking made through an
