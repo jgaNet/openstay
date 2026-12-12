@@ -4,7 +4,7 @@ intent: >-
   OpenStay is a host's direct channel beside Airbnb or a hotel's management system: a host, or an organisation, opens a page
   under a name they choose that shows the listings they pick, puts a widget for one listing on their own site, and sees how
   many of their bookings came from each source.
-done: false
+done: true
 hotSpots:
 - question: Whose page, at which address?
   decision: >-

@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OpenStay</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <!-- The API this widget reads; empty, it says pre-launch and reads nothing. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --ink: #17201f;
+        --muted: #5b6664;
+        --bg: #fff;
+        --line: #d9dedb;
+        --brand: #0f766e;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ink: #e8ece9;
+          --muted: #a3aeab;
+          --bg: #111614;
+          --line: #2c3532;
+          --brand: #5fd0bf;
+        }
+      }
+      body {
+        margin: 0;
+        padding: 12px;
+        font: 14px/1.4 system-ui, sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+      }
+      h1 {
+        font-size: 16px;
+        margin: 0 0 8px;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      label {
+        display: grid;
+        gap: 2px;
+        font-size: 12px;
+        color: var(--muted);
+        flex: 1 1 110px;
+      }
+      input {
+        font: inherit;
+        padding: 6px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .total {
+        font-size: 18px;
+        font-weight: 700;
+        margin: 10px 0 4px;
+      }
+      .taken {
+        color: #b42318;
+      }
+      a.book {
+        display: inline-block;
+        margin-top: 8px;
+        padding: 8px 16px;
+        border-radius: 999px;
+        background: var(--brand);
+        color: #fff;
+        text-decoration: none;
+        font-weight: 600;
+      }
+      a.book[aria-disabled='true'] {
+        opacity: 0.5;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      A host's booking widget (the direct-channel storm), framed in the host's own site:
+      <iframe src="https://openstay.exostic.com/embed/listing.html?id=<listing id>&lang=fr" width="360" height="300"></iframe>
+      It reads the nights of the stay asked for (GET /listings/{id}/calendar) and its price (GET /listings/{id}/price), which anyone
+      may, and decides nothing. "Book" opens the listing's page on OpenStay, in a new tab, with the stay and source=widget: the
+      account, the payment and the booking are made there, never in the frame. The site sends no header that forbids framing it
+      (GitHub Pages sends none, and no page sets one), so this page frames as it is.
+    -->
+    <main>
+    <h1 id="title">OpenStay</h1>
+    <form id="stay" class="row" novalidate>
+      <label><span id="l-checkIn">Arrivée</span><input id="checkIn" type="date" required /></label>
+      <label><span id="l-checkOut">Départ</span><input id="checkOut" type="date" required /></label>
+      <label><span id="l-guests">Voyageurs</span><input id="guests" type="number" min="1" value="2" required /></label>
+    </form>
+    <div id="out" aria-live="polite"></div>
+    <a id="book" class="book" target="_blank" rel="noopener" aria-disabled="true" href="#">Réserver</a>
+    <p class="muted" id="note">Sans commission, sur OpenStay.</p>
+    </main>
+    <script>
+      (() => {
+        const TEXTS = {
+          fr: {
+            locale: 'fr-FR',
+            checkIn: 'Arrivée',
+            checkOut: 'Départ',
+            guests: 'Voyageurs',
+            book: 'Réserver',
+            note: 'Sans commission, sur OpenStay. La réservation se fait sur OpenStay, dans un nouvel onglet.',
+            listingPath: '../listing/',
+            noId: 'Aucun logement n’est désigné.',
+            prelaunch: 'OpenStay est en pré-lancement.',
+            notFound: 'Ce logement ne peut pas être réservé.',
+            network: 'Impossible de joindre OpenStay.',
+            loading: 'Chargement…',
+            needDates: 'Choisissez vos dates.',
+            taken: 'Nuits déjà prises : {dates}.',
+            total: '{total} pour {nights} nuit(s), tout compris',
+            refused: 'Ce séjour n’est pas possible : {name}.',
+          },
+          en: {
+            locale: 'en-GB',
+            checkIn: 'Check-in',
+            checkOut: 'Check-out',
+            guests: 'Guests',
+            book: 'Book',
+            note: 'No commission, on OpenStay. The booking is made on OpenStay, in a new tab.',
+            listingPath: '../en/listing/',
+            noId: 'No home is named.',
+            prelaunch: 'OpenStay is in pre-launch.',
+            notFound: 'This home cannot be booked.',
+            network: 'OpenStay cannot be reached.',
+            loading: 'Loading…',
+            needDates: 'Choose your dates.',
+            taken: 'Nights already taken: {dates}.',
+            total: '{total} for {nights} night(s), all included',
+            refused: 'This stay is not possible: {name}.',
+          },
+        };
+        const params = new URLSearchParams(location.search);
+        const lang = params.get('lang') === 'en' ? 'en' : 'fr';
+        const T = TEXTS[lang];
+        document.documentElement.lang = lang;
+        for (const k of ['checkIn', 'checkOut', 'guests']) document.getElementById('l-' + k).textContent = T[k];
+        const book = document.getElementById('book');
+        book.textContent = T.book;
+        document.getElementById('note').textContent = T.note;
+        const out = document.getElementById('out');
+        const say = (text, cls) => {
+          out.textContent = '';
+          const p = document.createElement('p');
+          if (cls) p.className = cls;
+          p.textContent = text;
+          out.appendChild(p);
+        };
+        const meta = document.querySelector('meta[name="openstay-api"]');
+        const api = (params.get('api') || (meta && meta.content) || '').replace(/\/$/, '');
+        const id = params.get('id') || '';
+        if (!api) return say(T.prelaunch, 'muted');
+        if (!id) return say(T.noId, 'muted');
+        const get = path =>
+          fetch(api + path, { headers: { accept: 'application/json', 'accept-language': lang } }).then(async r => ({
+            status: r.status,
+            data: await r.json().catch(() => null),
+          }));
+        const F = { checkIn: document.getElementById('checkIn'), checkOut: document.getElementById('checkOut'), guests: document.getElementById('guests') };
+        // The page the button opens: the listing's, with the stay and where the traveller came from.
+        const target = () => {
+          const q = new URLSearchParams();
+          if (params.get('api')) q.set('api', params.get('api'));
+          if (F.checkIn.value) q.set('checkIn', F.checkIn.value);
+          if (F.checkOut.value) q.set('checkOut', F.checkOut.value);
+          q.set('guests', F.guests.value || '1');
+          q.set('source', 'widget');
+          return new URL(T.listingPath + '?' + q + '#' + encodeURIComponent(id), location.href).href;
+        };
+        const money = (c, cur) => new Intl.NumberFormat(T.locale, { style: 'currency', currency: cur || 'EUR' }).format((c || 0) / 100);
+        const day = iso => new Date(iso + 'T00:00:00').toLocaleDateString(T.locale, { day: 'numeric', month: 'short' });
+        get('/listings/' + encodeURIComponent(id)).then(r => {
+          if (r.status === 200 && r.data && r.data.title) document.getElementById('title').textContent = r.data.title;
+          else if (r.status === 404) say(T.notFound, 'muted');
+        }, () => say(T.network, 'muted'));
+        book.href = target();
+        book.setAttribute('aria-disabled', 'false');
+        let asked = 0;
+        async function quote() {
+          book.href = target();
+          if (!F.checkIn.value || !F.checkOut.value || F.checkOut.value <= F.checkIn.value) return say(T.needDates, 'muted');
+          const mine = ++asked;
+          say(T.loading, 'muted');
+          try {
+            const stay = `checkIn=${F.checkIn.value}&checkOut=${F.checkOut.value}`;
+            const [nights, price] = await Promise.all([
+              get(`/listings/${encodeURIComponent(id)}/calendar?from=${F.checkIn.value}&to=${F.checkOut.value}`),
+              get(`/listings/${encodeURIComponent(id)}/price?${stay}&guests=${encodeURIComponent(F.guests.value || '1')}`),
+            ]);
+            if (mine !== asked) return;
+            const taken = nights.status === 200 && Array.isArray(nights.data) ? nights.data.filter(n => !n.available).map(n => n.date) : [];
+            if (taken.length) return say(T.taken.replace('{dates}', taken.map(day).join(', ')), 'taken');
+            if (price.status !== 200) return say(price.data && price.data.error ? T.refused.replace('{name}', price.data.error) : T.notFound, 'taken');
+            out.textContent = '';
+            const total = document.createElement('p');
+            total.className = 'total';
+            total.textContent = T.total.replace('{total}', money(price.data.total, price.data.currency)).replace('{nights}', price.data.nights);
+            out.appendChild(total);
+          } catch {
+            if (mine === asked) say(T.network, 'muted');
+          }
+        }
+        for (const input of Object.values(F)) input.addEventListener('change', quote);
+        const today = new Date().toISOString().slice(0, 10);
+        F.checkIn.min = today;
+        F.checkOut.min = today;
+        quote();
+      })();
+    </script>
+  </body>
+</html>

@@ -16,6 +16,11 @@ export const BookStayBodySchema = {
       description:
         'What the traveller writes to introduce themselves to the host: asked for a free stay, at most 2000 characters (the free-hosting storm)',
     },
+    source: {
+      type: 'string',
+      description:
+        'Where the booking came from, for the host’s figures: hostPage, widget, search or link (none is a link); any other value is the operation’s error UnknownBookingSource. A booking made through an assistant is the assistant’s, whatever this says (the direct-channel storm)',
+    },
   },
 } as const;
 

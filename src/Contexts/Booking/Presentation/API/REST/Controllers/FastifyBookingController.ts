@@ -29,7 +29,7 @@ export class FastifyBookingController {
    * the command as it came: whether it is a key is the domain's to say. A caller nobody signed in is a 401.
    */
   async book(
-    req: FastifyRequest<{ Body: { quoteId: string; approvalId?: string; introduction?: string } }>,
+    req: FastifyRequest<{ Body: { quoteId: string; approvalId?: string; introduction?: string; source?: string } }>,
     reply: FastifyReply,
   ) {
     const key = req.headers['idempotency-key'];
@@ -39,6 +39,7 @@ export class FastifyBookingController {
         idempotencyKey: Array.isArray(key) ? key.join(',') : key,
         approvalId: req.body.approvalId,
         introduction: req.body.introduction,
+        source: req.body.source,
       }),
     );
   }

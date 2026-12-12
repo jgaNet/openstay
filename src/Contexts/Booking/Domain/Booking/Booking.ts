@@ -58,6 +58,7 @@ import { BookingHistoryStatus, BookingStatus } from './BookingReadModels';
 import { IdempotencyKey } from './IdempotencyKey';
 import { ConditionsVersion, ConditionsVersionSnapshot } from './ConditionsVersion';
 import { CancelledBy, refundableOf } from './Refund';
+import { BookingSource, BookingSourceName } from './BookingSource';
 
 /** What a booking needs of the listing as it is when it is made: plain values, read through Booking's port. */
 export interface BookedListing {
@@ -169,6 +170,11 @@ export interface BookingSnapshot {
    * null or left out when none was sent (the free-hosting storm).
    */
   introduction?: string | null;
+  /**
+   * Where the booking came from (the direct-channel storm): a statistic for its host, never shown to the traveller, never a price or
+   * a rule; `link` or left out for a booking made before sources were kept.
+   */
+  source?: BookingSourceName;
   version: number;
 }
 
@@ -222,6 +228,7 @@ export class Booking extends AggregateRoot {
     termsVersion = null,
     introduction,
     cardVerified = false,
+    source = BookingSource.link(),
   }: {
     quote: Quote;
     listing: BookedListing;
@@ -235,6 +242,8 @@ export class Booking extends AggregateRoot {
     introduction?: unknown;
     /** Whether the traveller verified a card at the provider, never charged: a free stay whose host asks for one needs it. */
     cardVerified?: boolean;
+    /** Where the booking came from, kept for its host's figures and nothing else; a link's when none is given (the direct-channel storm). */
+    source?: BookingSource;
   }): IResult<Booking> {
     if (!quote.travellerId.equals(traveller)) return Result.fail(new QuoteNotTheTravellers());
     if (quote.validUntil.getTime() <= at.getTime())
@@ -285,6 +294,7 @@ export class Booking extends AggregateRoot {
         dueBy,
         cancellation: null,
         introduction: introduced.data,
+        source: source.value,
       },
       [],
       0,
@@ -326,6 +336,8 @@ export class Booking extends AggregateRoot {
         lines: rest.lines.map(line => ({ ...line })),
         nightlyPrices: rest.nightlyPrices.map(night => ({ ...night })),
         arrival: rest.arrival ? { ...rest.arrival } : null,
+        // A source not one of the list is corrupted storage, which throws (the direct-channel storm).
+        ...(rest.source === undefined ? {} : { source: BookingSource.fromStored(rest.source).value }),
       },
       conditions.map(condition => new ConditionsVersion(condition)),
       version,
@@ -606,6 +618,11 @@ export class Booking extends AggregateRoot {
   /** What the traveller wrote to introduce themselves to the host; null when they sent nothing (the free-hosting storm). */
   get introduction(): string | null {
     return this.#snapshot.introduction ?? null;
+  }
+
+  /** Where the booking came from, for its host's figures; a link's when it was made before sources were kept (the direct-channel storm). */
+  get source(): BookingSourceName {
+    return this.#snapshot.source ?? 'link';
   }
 
   /** The host of the listing declines a request waiting for them: the booking is declined, and its nights are freed. */

@@ -164,6 +164,16 @@ import {
 } from '@SharedKernel/Application/IntegrationEvents/HotelsIntegrationEvents';
 import { ApprovalGrantedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/ApprovalGrantedIntegrationEventHandler';
 import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ApprovalIntegrationEvents';
+import { OpenHostPageCommandEvent } from '@Contexts/Listings/Application/Commands/OpenHostPage/OpenHostPageCommandEvent';
+import { OpenHostPageCommandHandler } from '@Contexts/Listings/Application/Commands/OpenHostPage/OpenHostPageCommandHandler';
+import { RenameHostPageCommandEvent } from '@Contexts/Listings/Application/Commands/RenameHostPage/RenameHostPageCommandEvent';
+import { RenameHostPageCommandHandler } from '@Contexts/Listings/Application/Commands/RenameHostPage/RenameHostPageCommandHandler';
+import { PickHostPageListingsCommandEvent } from '@Contexts/Listings/Application/Commands/PickHostPageListings/PickHostPageListingsCommandEvent';
+import { PickHostPageListingsCommandHandler } from '@Contexts/Listings/Application/Commands/PickHostPageListings/PickHostPageListingsCommandHandler';
+import { GetHostPageQueryHandler } from '@Contexts/Listings/Application/Queries/GetHostPage/GetHostPageQueryHandler';
+import { GetMyHostPagesQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyHostPages/GetMyHostPagesQueryHandler';
+import { PostgresHostPages } from '@Contexts/Listings/Infrastructure/PostgresHostPages';
+import { PostgresHostPageQueries } from '@Contexts/Listings/Infrastructure/PostgresHostPageQueries';
 
 /**
  * The Listings context, wired to the database the application keeps its state in. `hosts` answers whether
@@ -198,6 +208,9 @@ export function listingsWiring(
   const favourites = new PostgresFavourites(database);
   const favouriteQueries = new PostgresFavouriteQueries(database);
   const verificationDocumentFiles = new PostgresVerificationDocumentFiles(database);
+  // A host's page, the direct channel (the direct-channel storm).
+  const hostPages = new PostgresHostPages(database);
+  const hostPageQueries = new PostgresHostPageQueries(database);
 
   const module = new Module({
     name: 'Listings',
@@ -379,6 +392,12 @@ export function listingsWiring(
         event: RemoveListingPhotoCommandEvent,
         handlers: [new RemoveListingPhotoCommandHandler(listings, collaborators)],
       },
+      { event: OpenHostPageCommandEvent, handlers: [new OpenHostPageCommandHandler(hostPages, collaborators)] },
+      { event: RenameHostPageCommandEvent, handlers: [new RenameHostPageCommandHandler(hostPages, collaborators)] },
+      {
+        event: PickHostPageListingsCommandEvent,
+        handlers: [new PickHostPageListingsCommandHandler(hostPages, listings, collaborators)],
+      },
     ],
     queries: [
       new GetListingQueryHandler(listingQueries, collaborators, pricing, ratings, hosts, cityTouristTaxes, clock),
@@ -404,6 +423,8 @@ export function listingsWiring(
         followedCalendars,
       ),
       new ListSettingProposalsQueryHandler(settingProposals, administrators),
+      new GetHostPageQueryHandler(hostPageQueries, collaborators, hosts, ratings, clock),
+      new GetMyHostPagesQueryHandler(hostPageQueries, collaborators),
     ],
     integrationEvents: [
       {

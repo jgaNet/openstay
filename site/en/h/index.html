@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A host’s homes — OpenStay</title>
+    <meta name="description" content="The homes a host shows on their OpenStay page, to book with no commission." />
+    <meta name="robots" content="noindex, follow" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="../../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../../brand/openstay-icon-256.png" />
+    <meta name="apple-mobile-web-app-title" content="OpenStay" />
+    <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../../home.css" />
+    <link rel="stylesheet" href="../../account.css" />
+  </head>
+  <body data-page="host-page">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="../">Home</a>
+          <a href="../bookings/" data-keep>My bookings</a>
+          <a href="../../h/" lang="fr" hreflang="fr" id="other-lang">Français</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <h1 id="title">The host’s homes</h1>
+      <p class="lede">Book straight from this host, on OpenStay: no commission.</p>
+      <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+      <div id="page"></div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale": "en-GB", "listingPath": "../listing/", "prelaunch": "OpenStay is in pre-launch: hosts' pages open with the first listings.", "loading": "Loading…", "working": "One moment…", "network": "OpenStay cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still running; try again in a moment.", "noName": "No page is named.", "notFound": "No host page has this name.", "none": "This host shows no home at the moment.", "documentTitle": "{name} — OpenStay", "free": "Free", "aNight": "a night", "errors": {"unknown": "Refused: {name}."}, "homes": "Their homes"};
+    </script>
+    <script src="../../api.js"></script>
+    <script src="../../host-page.js"></script>
+    <script>
+      // The same page in the other language.
+      document.getElementById('other-lang').href += location.search + location.hash;
+    </script>
+  </body>
+</html>

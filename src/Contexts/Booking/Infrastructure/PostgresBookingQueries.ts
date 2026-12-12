@@ -9,7 +9,10 @@ import {
   BookingHistoryStatus,
   BookingHistoryView,
   BookingView,
+  MonthlyBookingSource,
 } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
+import { BookingSource } from '@Contexts/Booking/Domain/Booking/BookingSource';
+import { BookingSourcesYear } from '@Contexts/Booking/Domain/Booking/BookingSourcesYear';
 import { IBookingQueries, StayNightsView } from '@Contexts/Booking/Domain/Booking/Ports/IBookingQueries';
 import { HouseRules, QuoteLine, QuoteNight, totalOf } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
@@ -82,6 +85,31 @@ export class PostgresBookingQueries implements IBookingQueries {
       checkIn: row.check_in,
       nights: nightsBetween(row.check_in, row.check_out),
     }));
+  }
+
+  async findSourcesByMonth(hostId: string, year: BookingSourcesYear): Promise<MonthlyBookingSource[]> {
+    const rows = await this.database.all<{ check_in: string; check_out: string; source: string }>(
+      `SELECT check_in, check_out, source FROM bookings
+        WHERE host_id = ? AND status = 'confirmed' AND check_in >= ? AND check_in < ?`,
+      hostId,
+      year.firstDay,
+      year.nextYearsFirstDay,
+    );
+    const byMonthAndSource = new Map<string, MonthlyBookingSource>();
+    for (const row of rows) {
+      const month = row.check_in.slice(0, 7);
+      const source = BookingSource.fromStored(row.source).value;
+      const key = `${month} ${source}`;
+      const entry = byMonthAndSource.get(key) ?? { month, source, bookings: 0, nights: 0 };
+      entry.bookings += 1;
+      entry.nights += nightsBetween(row.check_in, row.check_out);
+      byMonthAndSource.set(key, entry);
+    }
+    // By month, then in the order the sources are listed.
+    return [...byMonthAndSource.values()].sort(
+      (a, b) =>
+        a.month.localeCompare(b.month) || BookingSource.ALL.indexOf(a.source) - BookingSource.ALL.indexOf(b.source),
+    );
   }
 
   /**

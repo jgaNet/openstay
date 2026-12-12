@@ -3,7 +3,9 @@ import {
   BookingConditionsView,
   BookingHistoryView,
   BookingView,
+  MonthlyBookingSource,
 } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
+import { BookingSourcesYear } from '@Contexts/Booking/Domain/Booking/BookingSourcesYear';
 
 /** The bookings as read models, for the screens. Never an aggregate. Each list is the most recently made first. */
 export interface IBookingQueries {
@@ -47,6 +49,12 @@ export interface IBookingQueries {
    * (feature 94). Each stay's nights are counted from its current dates, so a moved stay counts its new nights.
    */
   stayNightsCheckingInBetween(from: string, to: string): Promise<StayNightsView[]>;
+  /**
+   * Where the host's confirmed stays that check in in the year came from (the direct-channel storm): one entry per month and source
+   * that has any, by month, then in the order of `BookingSource.ALL`, each with its bookings and the nights they hold, counted from
+   * their current dates. The host's listings are the ones its bookings name it the host of, as `findByHostInRange` reads them.
+   */
+  findSourcesByMonth(hostId: string, year: BookingSourcesYear): Promise<MonthlyBookingSource[]>;
 }
 
 /** A stay as the yearly report on hosts reads it (feature 94, ADR 93): its listing, its host, its currency, its check-in and its nights. */
