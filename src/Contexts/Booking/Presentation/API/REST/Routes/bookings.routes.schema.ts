@@ -14,7 +14,11 @@ export const BookStayBodySchema = {
     introduction: {
       type: 'string',
       description:
-        'What the traveller writes to introduce themselves to the host: asked for a free stay, at most 2000 characters (the free-hosting storm)',
+        'What the traveller writes to introduce themselves to the host: asked for a free stay and for an event venue, at most 2000 characters',
+    },
+    eventType: {
+      type: 'string',
+      description: 'At an event venue, the event it is asked for: one it takes, as GET /event-types names them',
     },
   },
 } as const;
@@ -400,6 +404,18 @@ export const GetBookingResSchema = {
       introduction: {
         type: ['string', 'null'],
         description: 'What the traveller wrote to introduce themselves to the host; null when they sent nothing',
+      },
+      event: {
+        type: ['object', 'null'],
+        description:
+          "At an event venue, the event asked for: its type, the people received, those who sleep, and the deposit held on the traveller's card; null at a home",
+        required: ['type', 'attendees', 'sleepers', 'deposit'],
+        properties: {
+          type: { type: 'string' },
+          attendees: { type: 'integer' },
+          sleepers: { type: 'integer' },
+          deposit: { type: 'integer' },
+        },
       },
       cancellationNow: {
         type: 'object',

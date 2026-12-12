@@ -16,6 +16,8 @@ const EVERY_LISTING: SearchFilters = {
   settings: [],
   pets: false,
   free: false,
+  venues: false,
+  eventType: null,
 };
 
 /** The query takes nothing: the index is the same for everyone. */

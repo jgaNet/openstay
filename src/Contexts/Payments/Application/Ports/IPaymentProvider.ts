@@ -47,6 +47,20 @@ export interface ProviderCardCheck {
   checkUrl: string;
 }
 
+/**
+ * A deposit's hold as the provider answers it, as it is: the deposit aggregate checks it (the event-venues storm). `id` is the hold the
+ * provider made (Stripe's PaymentIntent, captured by hand), `status` `held` when the amount is held on the card, `failed` when the card
+ * refused it, with the provider's `reason`.
+ */
+export interface ProviderDepositHold {
+  id: string;
+  amount: number;
+  currency: string;
+  reference: string;
+  status: string;
+  reason?: string;
+}
+
 /** The refund as the provider answers it, as it is: the payment aggregate checks it, and nothing here decides a rule (ADR 34). */
 export interface ProviderRefund {
   id: string;
@@ -159,6 +173,34 @@ export interface IPaymentProvider {
     idempotencyKey: string;
     returnPath: string;
   }): Promise<IResult<ProviderCardCheck>>;
+
+  /**
+   * Holds `amount` on the card a traveller verified in the card check `cardCheck` (the provider's id of it), under `reference`
+   * (`deposit:<booking id>`), without charging it: what an event venue's deposit is (the event-venues storm). A card that refuses the
+   * hold is an answer, `failed`; a silence or an answer that cannot be read is a failed Result. The same `idempotencyKey` sent again
+   * gives the first hold again, never a second one.
+   */
+  holdDeposit(request: {
+    cardCheck: string;
+    amount: number;
+    currency: string;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<ProviderDepositHold>>;
+
+  /** Lets go of the hold `hold`: nothing is taken from the card. Letting go of one already let go of is no failure. */
+  releaseDeposit(request: { hold: string; idempotencyKey: string }): Promise<IResult<undefined>>;
+
+  /**
+   * Takes `amount` of the hold `hold`, no more than was held, and lets go of the rest (the event-venues storm): what an administrator
+   * decided a damage costs. The same `idempotencyKey` sent again takes nothing more.
+   */
+  captureDeposit(request: {
+    hold: string;
+    amount: number;
+    currency: string;
+    idempotencyKey: string;
+  }): Promise<IResult<undefined>>;
 
   /**
    * Asks for the refund of `amount` (cents) of the provider payment `payment`, under `reference`, which is the booking's id: the whole

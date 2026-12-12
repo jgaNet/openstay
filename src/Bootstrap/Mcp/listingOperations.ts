@@ -18,6 +18,8 @@ import { MoveListingToOrganisationCommandEvent } from '@Contexts/Listings/Applic
 import { SetArrivalDaysCommandEvent } from '@Contexts/Listings/Application/Commands/SetArrivalDays/SetArrivalDaysCommandEvent';
 import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandEvent';
 import { SetFreeHostingCommandEvent } from '@Contexts/Listings/Application/Commands/SetFreeHosting/SetFreeHostingCommandEvent';
+import { SetEventVenueCommandEvent } from '@Contexts/Listings/Application/Commands/SetEventVenue/SetEventVenueCommandEvent';
+import { GetEventTypesQueryHandler } from '@Contexts/Listings/Application/Queries/GetEventTypes/GetEventTypesQueryHandler';
 import { SetListingVisibilityCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingVisibility/SetListingVisibilityCommandEvent';
 import { SetBookingWindowCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandEvent';
 import { SetListingTimeZoneCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingTimeZone/SetListingTimeZoneCommandEvent';
@@ -59,6 +61,8 @@ import {
   SetArrivalDaysBodySchema,
   SetBookingModeBodySchema,
   SetFreeHostingBodySchema,
+  SetEventVenueBodySchema,
+  GetEventTypesResSchema,
   SetListingVisibilityBodySchema,
   SetBookingWindowBodySchema,
   SetListingCountryBodySchema,
@@ -396,6 +400,13 @@ export const listingOperations: Operation[] = [
     SetFreeHostingBodySchema as unknown as JsonSchema,
     bodyWith(SetFreeHostingCommandEvent),
   ),
+  // A listing let as an event venue, by the day, on request, with a deposit (the event-venues storm).
+  onListing(
+    'SetEventVenue',
+    'Listings',
+    SetEventVenueBodySchema as unknown as JsonSchema,
+    bodyWith(SetEventVenueCommandEvent),
+  ),
   onListing(
     'SetListingVisibility',
     'Listings',
@@ -487,6 +498,22 @@ export const listingOperations: Operation[] = [
           },
           context,
         );
+    },
+  },
+  {
+    name: 'GetEventTypes',
+    kind: 'query',
+    context: 'Listings',
+    anonymous: true,
+    idempotent: true,
+    input: withLanguage({ type: 'object', properties: {} }),
+    output: answer(GetEventTypesResSchema as unknown as Answers),
+    async run(input, context, application) {
+      const result = await application
+        .getModule('Listings')
+        .getQuery(GetEventTypesQueryHandler)
+        .handle({ acceptLanguage: str(input.language) ?? null }, context);
+      return result.isFailure() ? result : Result.ok({ items: result.data });
     },
   },
   {

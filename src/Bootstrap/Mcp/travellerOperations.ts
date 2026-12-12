@@ -38,6 +38,7 @@ import { GetBookingReviewsQueryHandler } from '@Contexts/Reviews/Application/Que
 import { GetReviewRulesQueryHandler } from '@Contexts/Reviews/Application/Queries/GetReviewRules/GetReviewRulesQueryHandler';
 import { ReviewBodySchema } from '@Contexts/Reviews/Presentation/API/REST/Routes/reviews.routes';
 import { OpenClaimCommandEvent } from '@Contexts/Support/Application/Commands/OpenClaim/OpenClaimCommandEvent';
+import { OpenDamageClaimCommandEvent } from '@Contexts/Support/Application/Commands/OpenDamageClaim/OpenDamageClaimCommandEvent';
 import { GetClaimQueryHandler } from '@Contexts/Support/Application/Queries/GetClaim/GetClaimQueryHandler';
 import {
   GetClaimResSchema,
@@ -355,6 +356,30 @@ export const travellerOperations: Operation[] = [
     output: answer(GetClaimResSchema as unknown as Answers),
     command: input =>
       OpenClaimCommandEvent.set({
+        bookingId: String(input.bookingId),
+        amount: input.amount as number,
+        description: String(input.description),
+      }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, result =>
+        application
+          .getModule('Support')
+          .getQuery(GetClaimQueryHandler)
+          .handle({ id: (result as { id: string }).id }, context),
+      );
+    },
+  },
+  {
+    // The host side's damage claim against an event venue's deposit (the event-venues storm), answered at once as a claim is.
+    name: 'OpenDamageClaim',
+    kind: 'command',
+    context: 'Support',
+    anonymous: false,
+    idempotent: false,
+    input: withId('bookingId', OpenClaimBodySchema as unknown as JsonSchema),
+    output: answer(GetClaimResSchema as unknown as Answers),
+    command: input =>
+      OpenDamageClaimCommandEvent.set({
         bookingId: String(input.bookingId),
         amount: input.amount as number,
         description: String(input.description),

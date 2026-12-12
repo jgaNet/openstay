@@ -213,6 +213,7 @@ describe('GET /listings', () => {
         'settings',
         'status',
         'title',
+        'venue',
         'verified',
         'verifiedAt',
       ].sort(),

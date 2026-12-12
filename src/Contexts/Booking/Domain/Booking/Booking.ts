@@ -1,7 +1,7 @@
 import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 import { ListingCaller } from '@SharedKernel/Domain';
 
-import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
+import { Quote, VenueTerms } from '@Contexts/Booking/Domain/Quote/Quote';
 import {
   HouseRules,
   QuoteLine,
@@ -42,6 +42,7 @@ import {
   BookingNotRequested,
   BookingPaymentStarted,
   CardNotVerified,
+  EventTypeNotTaken,
   IntroductionMissing,
   IntroductionTooLong,
   ListingNoLongerPublished,
@@ -72,6 +73,23 @@ export interface BookedListing {
   free?: boolean;
   /** Whether the host of a free listing asks the traveller for a card verified at the provider, never charged (the free-hosting storm). */
   freeCardRequired?: boolean;
+  /**
+   * What the listing is as an event venue, when it is one (the event-venues storm): the events it takes and the deposit its host asks,
+   * in the listing's currency's minor unit. Null or left out for a home.
+   */
+  venue?: VenueTerms | null;
+}
+
+/**
+ * The event a venue was asked for (the event-venues storm): its type, the people it receives and those who sleep, as the quote stated
+ * them, and the deposit held on the traveller's card, in the minor unit of the booking's currency (0 for none), as the venue asked it
+ * when the request was made.
+ */
+export interface BookedEvent {
+  type: string;
+  attendees: number;
+  sleepers: number;
+  deposit: number;
 }
 
 /** The longest introduction a traveller sends with a stay, in characters (the free-hosting storm). */
@@ -169,6 +187,8 @@ export interface BookingSnapshot {
    * null or left out when none was sent (the free-hosting storm).
    */
   introduction?: string | null;
+  /** The event a venue was asked for; null or left out for a stay at a home (the event-venues storm). */
+  event?: BookedEvent | null;
   version: number;
 }
 
@@ -222,6 +242,7 @@ export class Booking extends AggregateRoot {
     termsVersion = null,
     introduction,
     cardVerified = false,
+    eventType,
   }: {
     quote: Quote;
     listing: BookedListing;
@@ -235,13 +256,22 @@ export class Booking extends AggregateRoot {
     introduction?: unknown;
     /** Whether the traveller verified a card at the provider, never charged: a free stay whose host asks for one needs it. */
     cardVerified?: boolean;
+    /** The event a venue is asked for: one of those it takes (the event-venues storm); ignored at a home. */
+    eventType?: unknown;
   }): IResult<Booking> {
     if (!quote.travellerId.equals(traveller)) return Result.fail(new QuoteNotTheTravellers());
     if (quote.validUntil.getTime() <= at.getTime())
       return Result.fail(new QuoteExpired(quote.validUntil.toISOString()));
     if (listing.status !== 'published') return Result.fail(new ListingNoLongerPublished(listing.status));
-    const introduced = introductionOf(introduction, listing.free === true);
+    const venue = listing.venue ?? null;
+    // A venue is asked for an event it takes, with a message to its host (the event-venues storm).
+    if (venue && (typeof eventType !== 'string' || !venue.eventTypes.includes(eventType))) {
+      return Result.fail(new EventTypeNotTaken(eventType, venue.eventTypes));
+    }
+    const introduced = introductionOf(introduction, listing.free === true || venue !== null);
     if (introduced.isFailure()) return Result.fail(introduced.error);
+    // A venue that asks a deposit is asked for by a traveller whose card the provider verified: the deposit is held on it.
+    if (venue && venue.deposit > 0 && !cardVerified) return Result.fail(new CardNotVerified());
     // A free stay whose host asks for it is asked for by a traveller whose card the provider verified, never charged: it keeps out
     // the accounts made to waste a host's nights (the free-hosting storm).
     if (listing.free === true && listing.freeCardRequired === true && !cardVerified) {
@@ -285,6 +315,14 @@ export class Booking extends AggregateRoot {
         dueBy,
         cancellation: null,
         introduction: introduced.data,
+        event: venue
+          ? {
+              type: eventType as string,
+              attendees: quote.stay.guests,
+              sleepers: quote.stay.sleepers,
+              deposit: venue.deposit,
+            }
+          : null,
       },
       [],
       0,
@@ -326,6 +364,7 @@ export class Booking extends AggregateRoot {
         lines: rest.lines.map(line => ({ ...line })),
         nightlyPrices: rest.nightlyPrices.map(night => ({ ...night })),
         arrival: rest.arrival ? { ...rest.arrival } : null,
+        event: rest.event ? { ...rest.event } : null,
       },
       conditions.map(condition => new ConditionsVersion(condition)),
       version,
@@ -409,9 +448,20 @@ export class Booking extends AggregateRoot {
         currency: this.#snapshot.currency,
         total: this.total,
         dueBy,
+        ...(this.deposit > 0 && { deposit: this.deposit }),
       }),
     );
     return Result.ok();
+  }
+
+  /** The event a venue was asked for; null for a stay at a home (the event-venues storm). */
+  get event(): BookedEvent | null {
+    return this.#snapshot.event ? { ...this.#snapshot.event } : null;
+  }
+
+  /** The deposit held on the traveller's card for an event, in the booking's currency's minor unit; 0 for none. */
+  get deposit(): number {
+    return this.#snapshot.event?.deposit ?? 0;
   }
 
   /**
@@ -801,6 +851,7 @@ export class Booking extends AggregateRoot {
       nightlyPrices: this.#snapshot.nightlyPrices.map(night => ({ ...night })),
       cancellation: this.#snapshot.cancellation ? { ...this.#snapshot.cancellation } : null,
       arrival: this.#snapshot.arrival ? { ...this.#snapshot.arrival } : null,
+      event: this.#snapshot.event ? { ...this.#snapshot.event } : null,
       conditions: this.#conditions.map(condition => condition.toSnapshot()),
       version: this.version,
     };

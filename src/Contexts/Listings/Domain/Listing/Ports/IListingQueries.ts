@@ -23,6 +23,10 @@ export interface ListingFilters {
   petsAllowed: boolean;
   /** Only the listings offered for nothing (the free-hosting storm); `false` filters nothing. */
   free?: boolean;
+  /** Only the event venues (the event-venues storm); `false` filters nothing. */
+  venues?: boolean;
+  /** Only the venues that take this event type (the event-venues storm); `null` or left out filters nothing. */
+  eventType?: string | null;
 }
 
 /**

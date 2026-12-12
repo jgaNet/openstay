@@ -17,6 +17,8 @@ const NO_FILTERS: SearchFilters = {
   settings: [],
   pets: false,
   free: false,
+  venues: false,
+  eventType: null,
 };
 
 const context = {} as ExecutionContext;
@@ -70,6 +72,7 @@ function listing(id: string, overrides: Partial<ListingTerms> = {}): ListingTerm
     free: false,
     freeMaxNights: null,
     freeCardRequired: false,
+    venue: null,
     currency: 'EUR',
     cleaningFee: 0,
     cancellationPolicy: 'flexible',
@@ -220,7 +223,16 @@ describe('SearchListingsQueryHandler', () => {
       {
         place: { city: 'Lisbon', area: null },
         guests: 1,
-        filters: { currency: null, maxPrice: 12000, amenities: ['pool'], settings: [], pets: true, free: false },
+        filters: {
+          currency: null,
+          maxPrice: 12000,
+          amenities: ['pool'],
+          settings: [],
+          pets: true,
+          free: false,
+          venues: false,
+          eventType: null,
+        },
       },
     ]);
     if (result.isFailure()) throw new Error('expected a result');

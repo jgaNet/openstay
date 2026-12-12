@@ -243,6 +243,17 @@ function columnsOf(body: NoticeBody) {
     const rest = { accountId: body.accountId, bookingId: body.bookingId, number: body.number };
     return { ...none, accountId: body.accountId, bookingId: body.bookingId, bodyJson: JSON.stringify(rest) };
   }
+  if (body.kind === 'deposit-hold-failed') {
+    const rest = {
+      accountId: body.accountId,
+      bookingId: body.bookingId,
+      side: body.side,
+      amount: body.amount,
+      currency: body.currency,
+    };
+    // Its booking stays in the JSON alone: a booking owes one per side and per failed hold, not one per kind.
+    return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
+  }
   if (body.kind === 'welcome') {
     const rest = { accountId: body.accountId, on: body.on };
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
@@ -332,6 +343,7 @@ function toSnapshot(row: NoticeRow): NoticeSnapshot {
     row.kind === 'monthly-donation-interrupted' ||
     row.kind === 'invoice-awaiting-host' ||
     row.kind === 'invoice-issued' ||
+    row.kind === 'deposit-hold-failed' ||
     row.kind === 'welcome'
   ) {
     const fields = JSON.parse(row.body_json!) as Record<string, string | number>;

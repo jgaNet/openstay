@@ -1,6 +1,6 @@
 # 150. A host lets an event venue by the day, on request, with a deposit held on the renter's card
 
-Date: 2026-12-12. **Proposed**, by the maintainer, in the session of the event-venues storm
+Date: 2026-12-12. **Accepted**, by the maintainer, in the session of the event-venues storm
 ([`conventions/storms/event-venues.yaml`](../../conventions/storms/event-venues.yaml)). Builds on ADR 144 (free hosting and
 the card check), ADR 149 (the relationship Payments → Notifications) and the claims of Support.
 

@@ -1,0 +1,14 @@
+operation: SetEventVenue
+context: Listings
+mcp:
+  name: set_event_venue
+  description: >-
+    Makes a listing of the host's an event venue (a village hall, a place for a party, a seminar or a wedding), or a home again with venue false. A venue receives attendees (1 to 10,000), may sleep people (sleeps, 0 to 16), takes the events listed in eventTypes (names from get_event_types, one at least) and may ask a deposit held on the renter's card the day before the event (in the listing's currency's minor unit, 0 to 3,000 of its major unit). It is let by the day, 1 to 3 days, always on request, and never free. A value out of bounds is refused by the rule's name (InvalidAttendees, InvalidSleepers, UnknownEventType, NoEventTypeTaken, InvalidDeposit, VenueIsNotFree). Answers the listing afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

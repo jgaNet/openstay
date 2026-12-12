@@ -64,6 +64,8 @@ export class BookingRequestAcceptedEvent extends DomainEvent<{
   total: number;
   /** When the payment is due by, an ISO instant, from the moment of acceptance (ADR 34). */
   dueBy: string;
+  /** The deposit held on the traveller's card for an event venue, in the booking's currency's minor unit; absent for none. */
+  deposit?: number;
 }> {}
 
 /**

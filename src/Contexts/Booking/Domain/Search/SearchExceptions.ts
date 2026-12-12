@@ -190,3 +190,27 @@ export class UnknownSort extends Exception {
     });
   }
 }
+
+/** The venues filter is `true` or `false`: any other value is refused (the event-venues storm). */
+export class InvalidVenuesFilter extends Exception {
+  constructor(venues: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidVenuesFilter',
+      message: 'The venues filter is true or false',
+      context: { venues },
+    });
+  }
+}
+
+/** The event type filter names one event, in lower case words joined by hyphens (the event-venues storm). */
+export class InvalidEventTypeFilter extends Exception {
+  constructor(eventType: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidEventTypeFilter',
+      message: 'The event type filter names one event, as GET /event-types lists them',
+      context: { eventType },
+    });
+  }
+}

@@ -19,6 +19,8 @@ export type GetStayPriceQuery = {
   checkOut: unknown;
   guests: unknown;
   children?: unknown;
+  /** How many of the people received sleep, at an event venue; 0 when none (the event-venues storm). */
+  sleepers?: unknown;
   code?: unknown;
 };
 
@@ -61,6 +63,7 @@ export class GetStayPriceQueryHandler extends QueryHandler<IListingTerms, GetSta
         checkOut: stay.data.checkOut,
         guests: stay.data.guests,
         children: stay.data.children,
+        sleepers: stay.data.sleepers,
         city: listing.city,
         touristTax: listing.touristTax,
       },

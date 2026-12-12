@@ -1,4 +1,5 @@
 import { HouseRules } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
+import { VenueTerms } from '@Contexts/Booking/Domain/Quote/Quote';
 import { SearchArea, SearchFilters } from '@Contexts/Booking/Domain/Search/Search';
 
 /** Where a search looks: a city (trimmed, whatever its case), an area of the map (its edges inclusive), or both. */
@@ -33,6 +34,8 @@ export interface ListingTerms {
   freeMaxNights: number | null;
   /** Whether the host of a free listing asks the traveller for a card verified at the provider, never charged. */
   freeCardRequired: boolean;
+  /** What the listing is as an event venue: let by the day, on request, its guests the people it receives (the event-venues storm). */
+  venue: VenueTerms | null;
   cleaningFee: number;
   /** The currency every amount of the listing is in, ISO 4217: a quote is in it, and the booking made from it (ADR 86). */
   currency: string;

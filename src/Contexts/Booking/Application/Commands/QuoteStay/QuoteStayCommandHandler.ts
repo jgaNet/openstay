@@ -67,6 +67,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
         checkOut: stay.data.checkOut,
         guests: stay.data.guests,
         children: stay.data.children,
+        sleepers: stay.data.sleepers,
         city: listing.city,
         touristTax: listing.touristTax,
       },

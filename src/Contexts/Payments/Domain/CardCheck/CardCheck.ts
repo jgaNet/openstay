@@ -98,12 +98,13 @@ export class CardCheck extends AggregateRoot {
 
   /**
    * Starts a new attempt, on the page the provider opened for it, once the last one ended. One under way or verified changes
-   * nothing: the traveller is sent to the same page, or needs none.
+   * nothing: the traveller is sent to the same page, or needs none — unless `another`: a verified card the provider could not hold a
+   * deposit on is replaced by another one, on a new attempt (the event-venues storm).
    */
-  restartCheck(provider: { id: string; checkUrl: string }): IResult<undefined> {
+  restartCheck(provider: { id: string; checkUrl: string }, another = false): IResult<undefined> {
     const valid = validProvider(provider);
     if (valid.isFailure()) return valid;
-    if (this.#status !== 'ended') return Result.ok();
+    if (this.#status !== 'ended' && !(another && this.#status === 'verified')) return Result.ok();
     this.#status = 'started';
     this.#attempt += 1;
     this.#providerId = provider.id;

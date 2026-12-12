@@ -331,3 +331,15 @@ export class CardNotVerified extends Exception {
     });
   }
 }
+
+/** A venue is asked for an event it takes (the event-venues storm). */
+export class EventTypeNotTaken extends Exception {
+  constructor(eventType: unknown, taken: string[]) {
+    super({
+      service: 'Booking',
+      type: 'EventTypeNotTaken',
+      message: 'The venue does not take this event',
+      context: { eventType, taken },
+    });
+  }
+}

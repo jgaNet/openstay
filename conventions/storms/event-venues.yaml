@@ -8,7 +8,7 @@ intent: >-
   asks; it may also sleep people. It is let by the day, 1 to 3 days, always on request: the renter names the event, the number of
   people and of those who sleep, with a message. Once accepted, a deposit is held on the renter's card the day before and released
   three days after, unless the host declared damage in time, which an administrator decides.
-done: false
+done: true
 hot_spots:
 - question: Where does an event venue live?
   decision: >-
@@ -68,6 +68,13 @@ hot_spots:
     as a claim is decided. A deposit with a damage claim undecided is not released by the sweep; one still undecided when the hold
     would end is released, as the provider would release it. Payments takes the amount decided and pays it to the host with their
     next payout.
+- question: What does the code bring that the session did not draw?
+  decision: >-
+    The sweeps and the reactions the decisions above imply (found at the end of the work, 12 December 2026): the day-before hold
+    and the release three days after are two sweeps of Payments (HoldDeposits, ReleaseDeposits), which also pays what was taken
+    to the host; an accepted venue asks its deposit (BookingAccepted), a cancelled or lapsed one lets it go (BookingCancelled,
+    BookingLapsed); a damage claim opened marks the deposit claimed so the sweep keeps it (ClaimOpened); a decision of no damage
+    releases it.
 contexts:
 - id: Listings
   commands:
@@ -120,7 +127,28 @@ contexts:
     kind: integration-event
     publishes: []
     events:
+    - DepositReleased
     - DepositCaptured
+  - 'on': BookingAccepted
+    kind: integration-event
+    publishes: []
+    events:
+    - DepositRequested
+  - 'on': BookingCancelled
+    kind: integration-event
+    publishes: []
+    events:
+    - DepositReleased
+  - 'on': BookingLapsed
+    kind: integration-event
+    publishes: []
+    events:
+    - DepositReleased
+  - 'on': ClaimOpened
+    kind: integration-event
+    publishes: []
+    events:
+    - DepositClaimed
 - id: Support
   commands:
   - name: OpenDamageClaim

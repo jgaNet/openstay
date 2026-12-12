@@ -5,6 +5,7 @@ import { Module } from '@Architecture/Application';
 import { AnswerClaimCommandEvent } from '@Contexts/Support/Application/Commands/AnswerClaim/AnswerClaimCommandEvent';
 import { DecideClaimCommandEvent } from '@Contexts/Support/Application/Commands/DecideClaim/DecideClaimCommandEvent';
 import { OpenClaimCommandEvent } from '@Contexts/Support/Application/Commands/OpenClaim/OpenClaimCommandEvent';
+import { OpenDamageClaimCommandEvent } from '@Contexts/Support/Application/Commands/OpenDamageClaim/OpenDamageClaimCommandEvent';
 import { GetBookingClaimsQueryHandler } from '@Contexts/Support/Application/Queries/GetBookingClaims/GetBookingClaimsQueryHandler';
 import { GetClaimQueryHandler } from '@Contexts/Support/Application/Queries/GetClaim/GetClaimQueryHandler';
 import { GetClaimsToDecideQueryHandler } from '@Contexts/Support/Application/Queries/GetClaimsToDecide/GetClaimsToDecideQueryHandler';
@@ -24,6 +25,20 @@ export class FastifyClaimsController {
   ) {
     return reply.awaitCommand(
       OpenClaimCommandEvent.set({
+        bookingId: req.params.id,
+        amount: req.body.amount,
+        description: req.body.description,
+      }),
+    );
+  }
+
+  /** The host side claims a damage against the deposit the booking holds (the event-venues storm), answered as a claim is. */
+  async openDamageClaim(
+    req: FastifyRequest<{ Params: { id: string }; Body: { amount: number; description: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.awaitCommand(
+      OpenDamageClaimCommandEvent.set({
         bookingId: req.params.id,
         amount: req.body.amount,
         description: req.body.description,

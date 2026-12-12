@@ -221,9 +221,12 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
       paymentTtlSeconds: this.paymentTtlSeconds,
       termsVersion: terms.data,
       introduction: payload.introduction,
-      // Payments is asked only for a free stay whose host asks for a verified card (the free-hosting storm).
+      eventType: payload.eventType,
+      // Payments is asked only for a free stay whose host asks for a verified card (the free-hosting storm), and for a venue that asks a
+      // deposit, which is held on that card (the event-venues storm).
       cardVerified:
-        listing.free === true && listing.freeCardRequired && (await this.cards.hasVerifiedCard(by.data.value)),
+        ((listing.free === true && listing.freeCardRequired) || (listing.venue?.deposit ?? 0) > 0) &&
+        (await this.cards.hasVerifiedCard(by.data.value)),
     });
     if (booking.isFailure()) return booking;
 
@@ -243,13 +246,15 @@ export class BookStayCommandHandler extends CommandHandler<BookStayCommandEvent>
     // A request holds its nights until it expires; a confirmed booking takes them for good.
     // A confirmed stay may not pass the city's cap for a year (feature 93); a request is not refused by it.
     // A free stay lets nothing: its nights count towards no city's cap (the free-hosting storm).
-    const nightCap = listing.free ? null : await this.nightCaps.findNightCap(listing.city);
+    // An event that sleeps nobody lets no bed either: its days count towards no cap (the event-venues storm).
+    const uncapped = listing.free || (listing.venue !== null && quote.stay.sleepers === 0);
+    const nightCap = uncapped ? null : await this.nightCaps.findNightCap(listing.city);
     const taken = calendar.take(booking.data._id, quote.stay.nightList, {
       heldUntil: booking.data.expiresAt,
       at,
       for: by.data,
       nightCap,
-      uncapped: listing.free,
+      uncapped,
     });
     if (taken.isFailure()) return taken;
 

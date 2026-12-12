@@ -155,3 +155,39 @@ export class ClaimAlreadyDecided extends Exception {
     });
   }
 }
+
+/** A damage is claimed only against a deposit the provider holds and no other claim took (the event-venues storm). */
+export class NoDepositHeld extends Exception {
+  constructor(bookingId: string) {
+    super({
+      service: 'Support',
+      type: 'NoDepositHeld',
+      message: 'This booking has no deposit held to claim a damage against',
+      context: { bookingId },
+    });
+  }
+}
+
+/** A damage claimed is never more than the deposit held (the event-venues storm). */
+export class DamageAboveDeposit extends Exception {
+  constructor(amount: number, deposit: number) {
+    super({
+      service: 'Support',
+      type: 'DamageAboveDeposit',
+      message: 'A damage claimed is never more than the deposit held',
+      context: { amount, deposit },
+    });
+  }
+}
+
+/** A damage is claimed before the deposit is released, three days after the event (the event-venues storm). */
+export class DamageClaimTooLate extends Exception {
+  constructor(releaseOn: string) {
+    super({
+      service: 'Support',
+      type: 'DamageClaimTooLate',
+      message: 'A damage is claimed before the deposit is released',
+      context: { releaseOn },
+    });
+  }
+}

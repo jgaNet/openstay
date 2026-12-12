@@ -80,6 +80,9 @@ import { InvoiceAwaitingHostIntegrationEventHandler } from '@Contexts/Notificati
 import { InvoiceIssuedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/InvoiceIssuedIntegrationEventHandler';
 import { InvoiceNoticeOwing } from '@Contexts/Notifications/Domain/InvoiceNotice/InvoiceNoticeOwing';
 import { MonthlyDonationNoticeOwing } from '@Contexts/Notifications/Domain/MonthlyDonationNotice/MonthlyDonationNoticeOwing';
+import { DepositNoticeOwing } from '@Contexts/Notifications/Domain/DepositNotice/DepositNoticeOwing';
+import { DepositHoldFailedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/DepositHoldFailedIntegrationEventHandler';
+import { DepositHoldFailedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/DepositIntegrationEvents';
 
 /**
  * The Notifications context, wired to the database. Its notice preferences (request 75) are kept and read whether or not there is a
@@ -132,6 +135,7 @@ export function notificationsWiring(
   const passwordOwing = new PasswordNoticeOwing(notices, languages);
   const welcomeOwing = new WelcomeNoticeOwing(notices, languages);
   const monthlyDonationOwing = new MonthlyDonationNoticeOwing(notices, languages);
+  const depositOwing = new DepositNoticeOwing(notices, languages);
   const invoiceOwing = new InvoiceNoticeOwing(notices, languages);
   const subscriptions = new PostgresPushSubscriptions(database);
 
@@ -232,6 +236,10 @@ export function notificationsWiring(
       {
         event: MonthlyDonationInterruptedIntegrationEvent,
         handlers: [new MonthlyDonationInterruptedIntegrationEventHandler(monthlyDonationOwing)],
+      },
+      {
+        event: DepositHoldFailedIntegrationEvent,
+        handlers: [new DepositHoldFailedIntegrationEventHandler(depositOwing)],
       },
       {
         event: InvoiceAwaitingHostIntegrationEvent,

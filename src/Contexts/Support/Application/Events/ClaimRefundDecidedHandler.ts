@@ -12,7 +12,7 @@ import { ClaimDecidedEvent } from '@Contexts/Support/Domain/Claim/ClaimEvents';
 export class ClaimRefundDecidedHandler extends EventHandler<ClaimDecidedEvent> {
   async execute(event: ClaimDecidedEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const p = event.payload;
-    if (p.outcome !== 'traveller' || p.amount === null) return Result.ok();
+    if (p.kind === 'damage' || p.outcome !== 'traveller' || p.amount === null) return Result.ok();
     publishIntegrationEvent(
       ClaimRefundDecidedIntegrationEvent.set({
         claimId: p.claimId,

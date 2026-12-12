@@ -1,6 +1,12 @@
 /** The side that opened a claim: the traveller, or the host side of the listing. */
 export type OpenedBy = 'traveller' | 'host';
 
+/**
+ * What a claim is about: `stay`, a claim on a stay that took place (request 71), or `damage`, a host's claim against the deposit an event
+ * venue held (the event-venues storm).
+ */
+export type ClaimKind = 'stay' | 'damage';
+
 /** The status of a claim: open until answered, answered until decided, decided once. */
 export type ClaimStatus = 'open' | 'answered' | 'decided';
 
@@ -16,7 +22,8 @@ export interface ClaimAnswer {
 
 /**
  * The administrator's decision, with its note, who took it and when. `amount` is the amount decided, in cents, for a claim the traveller
- * opened and decided for the traveller (request 72), and null for every other decision.
+ * opened and decided for the traveller (request 72), or for a damage claim decided for the host, taken from the deposit (the event-venues
+ * storm), and null for every other decision.
  */
 export interface ClaimDecision {
   outcome: DecisionOutcome;
@@ -31,6 +38,8 @@ export interface ClaimSnapshot {
   id: string;
   version: number;
   bookingId: string;
+  /** Absent in a claim kept before damages were claimed: a claim on a stay. */
+  kind?: ClaimKind;
   openedBy: OpenedBy;
   openedById: string;
   amount: number;
@@ -51,6 +60,28 @@ export interface OpenClaimInput {
   checkOut: string;
   /** Whether the stay has begun: confirmed, checked in, and not unpaid past its deadline. */
   begun: boolean;
+  alreadyUndecided: boolean;
+  today: string;
+  at: Date;
+}
+
+/**
+ * The deposit an event venue holds, as Payments says it to Support: its amount, whether it is held and not yet claimed, and the day it is
+ * released on (the event-venues storm).
+ */
+export interface HeldDeposit {
+  amount: number;
+  held: boolean;
+  releaseOn: string;
+}
+
+/** What is needed for the host side to claim a damage against the deposit of a booking (the event-venues storm). */
+export interface OpenDamageClaimInput {
+  bookingId: string;
+  openedById: string;
+  amount: number;
+  description: string;
+  deposit: HeldDeposit | null;
   alreadyUndecided: boolean;
   today: string;
   at: Date;

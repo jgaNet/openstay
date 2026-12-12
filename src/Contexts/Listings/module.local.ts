@@ -49,6 +49,9 @@ import { SetBookingModeCommandEvent } from '@Contexts/Listings/Application/Comma
 import { SetBookingModeCommandHandler } from '@Contexts/Listings/Application/Commands/SetBookingMode/SetBookingModeCommandHandler';
 import { SetFreeHostingCommandEvent } from '@Contexts/Listings/Application/Commands/SetFreeHosting/SetFreeHostingCommandEvent';
 import { SetFreeHostingCommandHandler } from '@Contexts/Listings/Application/Commands/SetFreeHosting/SetFreeHostingCommandHandler';
+import { SetEventVenueCommandEvent } from '@Contexts/Listings/Application/Commands/SetEventVenue/SetEventVenueCommandEvent';
+import { SetEventVenueCommandHandler } from '@Contexts/Listings/Application/Commands/SetEventVenue/SetEventVenueCommandHandler';
+import { GetEventTypesQueryHandler } from '@Contexts/Listings/Application/Queries/GetEventTypes/GetEventTypesQueryHandler';
 import { SetListingVisibilityCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingVisibility/SetListingVisibilityCommandEvent';
 import { SetListingVisibilityCommandHandler } from '@Contexts/Listings/Application/Commands/SetListingVisibility/SetListingVisibilityCommandHandler';
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
@@ -229,6 +232,7 @@ export function listingsWiring(
       },
       { event: SetBookingModeCommandEvent, handlers: [new SetBookingModeCommandHandler(listings, collaborators)] },
       { event: SetFreeHostingCommandEvent, handlers: [new SetFreeHostingCommandHandler(listings, collaborators)] },
+      { event: SetEventVenueCommandEvent, handlers: [new SetEventVenueCommandHandler(listings, collaborators)] },
       {
         event: SetListingVisibilityCommandEvent,
         handlers: [new SetListingVisibilityCommandHandler(listings, collaborators)],
@@ -383,6 +387,7 @@ export function listingsWiring(
       new GetMyListingsQueryHandler(listingQueries, collaborators, pricing),
       new GetListingTranslationsQueryHandler(listingQueries, collaborators),
       new GetListingSettingsQueryHandler(settingProposals),
+      new GetEventTypesQueryHandler(),
       new GetPhotoUploadLinkQueryHandler(listings, clock),
       new GetMyFavouritesQueryHandler(favouriteQueries),
       new GetListingVerificationQueryHandler(listingQueries, collaborators),
