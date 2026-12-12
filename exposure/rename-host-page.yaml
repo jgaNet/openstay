@@ -1,0 +1,16 @@
+operation: RenameHostPage
+context: Listings
+mcp:
+  name: rename_host_page
+  description: >-
+    Gives the host's page (pageId, from get_my_host_pages) another name. The old name is free at once and nothing redirects
+    from it: links to the old address stop working. Answers the page afterwards. Refused by name: InvalidHostPageName,
+    HostPageNameTaken, NotYourHostPage.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: true

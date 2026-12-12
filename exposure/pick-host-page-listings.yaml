@@ -1,0 +1,17 @@
+operation: PickHostPageListings
+context: Listings
+mcp:
+  name: pick_host_page_listings
+  description: >-
+    Picks the listings the host's page (pageId) shows, in the order given (listingIds), among the owner's own listings: the
+    account's, or the organisation's for an organisation's page. A listing picked that is not published does not show until it
+    is published again; an unlisted one shows. Answers the page afterwards. Refused by name: ListingNotTheOwners,
+    NotYourHostPage.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: true

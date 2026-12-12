@@ -86,6 +86,7 @@ describe('the exposure fragments', () => {
       'get_guest_reviews',
       'get_host_bookings',
       'get_host_occupancy',
+      'get_host_page',
       'get_host_rating',
       'get_imported_calendars',
       'get_listing_bookings',
@@ -99,6 +100,7 @@ describe('the exposure fragments', () => {
       'get_my_earnings',
       'get_my_favourites',
       'get_my_holds',
+      'get_my_host_pages',
       'get_my_listings',
       'get_my_organisations',
       'get_my_passport',
@@ -140,9 +142,11 @@ describe('the exposure fragments', () => {
       'move_listing_to_organisation',
       'open_claim',
       'open_establishment',
+      'open_host_page',
       'open_payout_account',
       'open_photo_upload_link',
       'pay_booking',
+      'pick_host_page_listings',
       'preview_date_change',
       'preview_refund',
       'propose_bank_details',
@@ -154,6 +158,7 @@ describe('the exposure fragments', () => {
       'reinstate_listing',
       'release_hold',
       'remove_listing_photo',
+      'rename_host_page',
       'reorder_listing_photos',
       'reply_to_review',
       'report_message',
@@ -230,6 +235,19 @@ describe('the exposure fragments', () => {
       mcp: { read_only: false, risk: 'L2', approval: 'none', file_params: ['photos'], open_world: true },
       security: { caller: 'signed-in', scopes: ['accommodation:write'] },
       execution: { idempotent: true },
+    });
+    // A host's page, the direct channel (the direct-channel storm): its commands at L2 with no approval, and its read by anyone.
+    for (const name of ['open_host_page', 'rename_host_page', 'pick_host_page_listings']) {
+      expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
+        context: 'Listings',
+        mcp: { read_only: false, risk: 'L2', approval: 'none' },
+        security: { caller: 'signed-in', scopes: ['accommodation:write'] },
+      });
+    }
+    expect(exposures.find(exposure => exposure.mcp.name === 'get_host_page')).toMatchObject({
+      context: 'Listings',
+      mcp: { read_only: true, risk: 'L0' },
+      security: { caller: 'anyone', scopes: [] },
     });
     // A hotel's texts in another language (ADR 126): the same text again changes nothing, so the tools are idempotent.
     for (const name of ['translate_establishment', 'translate_room_type']) {

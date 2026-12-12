@@ -193,6 +193,7 @@ import { AccountsHosts } from '@Contexts/Listings/Infrastructure/AccountsHosts';
 import { AccountsCollaborators } from '@Contexts/Listings/Infrastructure/AccountsCollaborators';
 import { listingRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes/listings.routes';
 import { favouriteRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes/favourites.routes';
+import { hostPageRoutes } from '@Contexts/Listings/Presentation/API/REST/Routes/host-pages.routes';
 import { ListingsTerms } from '@Contexts/Booking/Infrastructure/ListingsTerms';
 import { searchRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/search.routes';
 import { bookingRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/bookings.routes';
@@ -885,6 +886,7 @@ export async function createApplication({
     .registerRoutes('/', passportRoutes, { accountsModule: accounts.module })
     .registerRoutes('/', listingRoutes, { listingsModule: listings.module })
     .registerRoutes('/', favouriteRoutes, { listingsModule: listings.module })
+    .registerRoutes('/', hostPageRoutes, { listingsModule: listings.module })
     .registerRoutes('/', pricingRoutes, { pricingModule: pricing })
     .registerRoutes('/', ratesRoutes, { pricingModule: pricing })
     .registerRoutes('/', conversationRoutes, { messagingModule: messaging })
