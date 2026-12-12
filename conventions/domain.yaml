@@ -137,6 +137,17 @@ subdomains:
     contexts:
       - Hotels
 
+  - id: distribution
+    name: Distribution
+    kind: supporting
+    why: >-
+      Selling an establishment's rooms through the channel manager it already uses beside its property management system: what
+      the hotel's system says it has free, at what price and under which restrictions, read in the channel manager's words and
+      said in OpenStay's, and every booking made here told back. Necessary to reach hotels where they already work, and the
+      same in any marketplace that sells hotel rooms (ADR 149).
+    contexts:
+      - Distribution
+
 contexts:
   - id: Tracker
     purpose: >-
@@ -424,6 +435,37 @@ contexts:
           the unit Hotels names, among a type's units, for a stay's dates: the first unit free on every night, read from the
           units' calendars when the traveller asks; the quote then holds that unit as it holds any listing, and a second
           traveller on the last unit is refused by name.
+
+  - id: Distribution
+    purpose: >-
+      The connection between an establishment and the channel manager it already uses (Channex first): which of its room types
+      and which rate is which in the channel manager's words, what the channel manager says each type has free, costs and
+      allows on each night, said to Hotels in OpenStay's words, and each booking, change of dates and cancellation made on
+      OpenStay told back to the channel manager, which hands it to the hotel's system. Distribution translates and keeps the
+      connection; it decides no night, no price and no booking (ADR 149).
+    language:
+      - term: Connection
+        meaning: >-
+          an establishment linked to its property in a channel manager, by the property's id there; connected, paused or
+          disconnected; one per establishment.
+      - term: Mapping
+        meaning: >-
+          which room type of the establishment is which room type of the channel manager, and which of its rates is followed:
+          one rate per type, the public one.
+      - term: Availability
+        meaning: >-
+          the number of rooms of a type the channel manager says are free on a night; Hotels turns it into units closed or
+          opened, never into a counter (the hotels storm).
+      - term: Rate
+        meaning: the price of a night of a type, in the establishment's currency, as the channel manager sends it.
+      - term: Restriction
+        meaning: >-
+          what the channel manager allows on a night of a type: a stay's least number of nights from that night, closed to
+          arrival, closed to departure.
+      - term: Reservation told
+        meaning: >-
+          a booking of a unit, made on OpenStay and paid there, told to the channel manager as a reservation of its type, prepaid
+          through OpenStay; its changes of dates and its cancellation are told the same way.
 
 relationships:
   - upstream: Booking
@@ -1161,3 +1203,40 @@ relationships:
       An administrator's approval is Accounts' fact, a message to a group of accounts is Messaging's decision: when the
       administrator grants it, Accounts says so (ApprovalGranted), and Messaging sends the message with it, settling the approval
       through the port it owns (ADR 119, ADR 133).
+  - upstream: Distribution
+    downstream: Hotels
+    patterns:
+      - published-language
+      - anti-corruption-layer
+    mechanism: integration-event
+    planned: true
+    why: >-
+      What the channel manager says of a room type's nights (the rooms free, the rate, the restrictions) is said by Distribution in
+      OpenStay's words, by the type's id; Hotels decides which units to close or open, and passes the rate and the restrictions on
+      to its units, as BlockUnits and SetRoomTypePrice do, so that a unit's calendar and price stay the one rule of a night (ADR 149).
+  - upstream: Hotels
+    downstream: Distribution
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      Distribution maps the channel manager's room types to an establishment's, and tells a booking of a unit as a reservation of
+      its type: it asks Hotels, through a port it owns, for an establishment's room types and for the type a unit belongs to (ADR 149).
+  - upstream: Booking
+    downstream: Distribution
+    patterns:
+      - published-language
+      - anti-corruption-layer
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A booking made on OpenStay of a connected establishment's unit, its change of dates and its cancellation are told to the
+      channel manager: Distribution consumes Booking's published facts through anti-corruption handlers (ADR 149).
+  - upstream: Accounts
+    downstream: Distribution
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      Only the owners and managers of an establishment's organisation connect it to a channel manager and map it: Distribution asks
+      Accounts, through a port it owns, what the caller may do in that organisation, as Hotels does (ADR 149).

@@ -143,6 +143,7 @@ import { PostgresExchangeRateQueries } from '@Contexts/Pricing/Infrastructure/Po
 import { ratesRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes/rates.routes';
 import { PricingExchangeRates } from '@Contexts/Booking/Infrastructure/PricingExchangeRates';
 import { messagingWiring } from '@Contexts/Messaging/module.local';
+import { distributionWiring } from '@Contexts/Distribution/module.local';
 import { hotelsWiring } from '@Contexts/Hotels/module.local';
 import { AccountsEstablishmentActors } from '@Contexts/Hotels/Infrastructure/AccountsEstablishmentActors';
 import { ListingsUnitListings } from '@Contexts/Hotels/Infrastructure/ListingsUnitListings';
@@ -645,6 +646,7 @@ export async function createApplication({
     clock,
     new AccountsExampleHosts(accounts.accountQueries),
   );
+  const distribution = distributionWiring();
   const messaging = messagingWiring(
     database,
     new MessagingListingsHosts(listings.listingQueries, accounts.organisationQueries),
@@ -863,6 +865,7 @@ export async function createApplication({
     .registerModule(pricing)
     .registerModule(messaging)
     .registerModule(hotels.module)
+    .registerModule(distribution.module)
     .registerModule(moderation.module)
     .registerModule(backoffice.module)
     .registerModule(reviews)
