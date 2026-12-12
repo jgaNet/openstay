@@ -125,8 +125,8 @@ async function shot(page, name) {
 }
 
 const PAGES = [
-  { path: '/search/', lang: 'fr', h1: 'Rechercher un séjour', found: '3 résultats à Lisbon', total: /270\s€ pour 2 nuits, tout compris/, none: 'Aucun logement libre à Empty', needPlace: 'Indiquez une ville pour lancer la recherche.', notPaired: "Indiquez la date d'arrivée et la date de départ, ou aucune des deux.", refused: /refusée : A search names a city/, submit: 'Rechercher' }, // prettier-ignore
-  { path: '/en/search/', lang: 'en', h1: 'Search for a stay', found: '3 results in Lisbon', total: /€270 for 2 nights, all in/, none: 'No place free in Empty', needPlace: 'Enter a city to search.', notPaired: 'Give both the check-in and the check-out date, or neither.', refused: /refused: A search names a city/, submit: 'Search' }, // prettier-ignore
+  { path: '/search/', lang: 'fr', h1: 'Rechercher un séjour', found: '3 résultats à Lisbonne', city: 'Lisbonne', total: /270\s€ pour 2 nuits, tout compris/, none: 'Aucun logement libre à Empty', needPlace: 'Indiquez une ville pour lancer la recherche.', notPaired: "Indiquez la date d'arrivée et la date de départ, ou aucune des deux.", refused: /refusée : A search names a city/, submit: 'Rechercher' }, // prettier-ignore
+  { path: '/en/search/', lang: 'en', h1: 'Search for a stay', found: '3 results in Lisbon', city: 'Lisbon', total: /€270 for 2 nights, all in/, none: 'No place free in Empty', needPlace: 'Enter a city to search.', notPaired: 'Give both the check-in and the check-out date, or neither.', refused: /refused: A search names a city/, submit: 'Search' }, // prettier-ignore
 ];
 const STAY = 'city=Lisbon&checkIn=2027-03-12&checkOut=2027-03-14&guests=2';
 const cardTitles = page => page.locator('#results h3').allTextContents();
@@ -137,13 +137,15 @@ for (const t of PAGES) {
     ['desktop', DESKTOP],
   ]) {
     for (const colorScheme of ['light', 'dark']) {
-      test(`${t.path} shows the homes and rooms of a stay, with each home's total (${deviceName}, ${colorScheme})`, async () => {
+      test(`${t.path} shows the homes and rooms of a stay, with each home's total and its city in the page's language (${deviceName}, ${colorScheme})`, async () => {
         const { page, context, errors } = await open(`${t.path}?${STAY}`, { device, colorScheme });
         try {
           assert.equal((await page.locator('h1').textContent()).trim(), t.h1);
           await page.waitForFunction(() => document.querySelectorAll('#results li').length === 3);
           assert.equal((await page.locator('#results-title').textContent()).trim(), t.found);
           assert.match(await page.locator('#results li').first().textContent(), t.total);
+          assert.equal((await page.locator('#results .sub').first().textContent()).split(' · ')[0], t.city);
+          assert.equal(await page.locator('.search-filters').evaluate(d => getComputedStyle(d).borderTopStyle), 'none');
           assert.equal(await page.inputValue('#city'), 'Lisbon');
           assert.equal(await page.inputValue('#checkIn'), '2027-03-12');
           await fits(page);

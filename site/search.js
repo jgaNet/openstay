@@ -146,6 +146,9 @@
       .trim();
   const API_CITY = { lisbonne: 'Lisbon', seville: 'Seville', barcelone: 'Barcelona', londres: 'London', bruxelles: 'Brussels', geneve: 'Geneva' }; // prettier-ignore
   const apiCity = city => API_CITY[norm(city)] || city;
+  // And back: a city the API names is shown in the reader's language, on the cards and in the title.
+  const READER_CITY = { fr: { Lisbon: 'Lisbonne', Seville: 'Séville', Barcelona: 'Barcelone', London: 'Londres', Brussels: 'Bruxelles', Geneva: 'Genève' } }; // prettier-ignore
+  const shownCity = city => (READER_CITY[T.lang] && READER_CITY[T.lang][city]) || city;
 
   function place(q) {
     return q.area ? { ...q.area } : { city: apiCity(q.city) };
@@ -234,7 +237,7 @@
           { class: 'card', href },
           el('div', { class: 'cover' }, cover(l.photos && l.photos[0] && l.photos[0].url, scene), ...badges),
           el('div', { class: 'row' }, el('h3', {}, l.title), rating),
-          el('div', { class: 'sub' }, [l.city, plural(l.capacity, T.guests)].filter(Boolean).join(' · ')),
+          el('div', { class: 'sub' }, [shownCity(l.city), plural(l.capacity, T.guests)].filter(Boolean).join(' · ')),
           price,
         ),
       ),
@@ -282,7 +285,7 @@
           { class: 'card room-card', href },
           el('div', { class: 'cover' }, cover(t.coverPhotoUrl, 'city'), el('span', { class: 'badge' }, T.hotelW)),
           el('div', { class: 'row' }, el('h3', {}, t.name)),
-          el('div', { class: 'sub' }, `${t.establishmentName} · ${t.city}`),
+          el('div', { class: 'sub' }, `${t.establishmentName} · ${shownCity(t.city)}`),
           price,
           el('div', { class: 'sub' }, plural(t.freeUnits, T.freeRooms)),
         ),
@@ -347,7 +350,7 @@
         .map((c, i) => ({ c, i }))
         .sort((a, b) => a.c.price - b.c.price || a.i - b.i)
         .map(x => x.c);
-    const where = q.area ? T.inArea : fill(T.inCity, { city: q.city });
+    const where = q.area ? T.inArea : fill(T.inCity, { city: shownCity(q.city) });
     if (!shown.length) {
       title.textContent = fill(T.noneTitle, { where });
       say(T.noneBody, 'info');
