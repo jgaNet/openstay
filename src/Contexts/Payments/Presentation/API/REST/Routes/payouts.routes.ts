@@ -9,6 +9,7 @@ import {
   GetMyPayoutsResSchema,
   GetPayoutAccountResSchema,
   GetPayoutScheduleResSchema,
+  GetPayoutSessionResSchema,
   OpenPayoutAccountResSchema,
   SetPayoutScheduleBodySchema,
   SetPayoutScheduleResSchema,
@@ -37,6 +38,12 @@ export const payoutRoutes = function (
     '/hosts/me/payout-account',
     { schema: { tags: ['payments'], response: GetPayoutAccountResSchema } },
     controller.get.bind(controller),
+  );
+
+  fastify.get(
+    '/hosts/me/payout-account/session',
+    { schema: { tags: ['payments'], response: GetPayoutSessionResSchema } },
+    controller.session.bind(controller),
   );
 
   fastify.get(

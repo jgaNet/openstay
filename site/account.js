@@ -106,10 +106,45 @@
     const role = S.params.get('role');
     if (role) form.querySelectorAll('input[name=roles]').forEach(c => c.value === role && (c.checked = true));
 
-    form.addEventListener('submit', e => {
+    // Signing in takes two steps when the account has two-factor sign-in (request 77): the email and the password, then, on a
+    // screen of its own, the code of the authenticator app (or a recovery code), sent with the email and the password kept from
+    // the first step. Another account goes back to the first step.
+    const codeStep = document.getElementById('twofactor');
+    const credentials = document.getElementById('credentials');
+    const title = document.getElementById('title');
+    const lede = document.getElementById('lede');
+    const backLine = document.getElementById('back-line');
+    const links = [...document.querySelectorAll('.auth-card > .switch')];
+    const first = { title: title.textContent, lede: lede?.textContent, submit: submit.textContent };
+    let step = 'credentials';
+    const showStep = next => {
+      if (!codeStep || !credentials) return;
+      step = next;
+      const code = next === 'code';
+      credentials.hidden = code;
+      codeStep.hidden = !code;
+      backLine.hidden = !code;
+      links.forEach(p => (p.hidden = code));
+      form.elements.code.required = code;
+      title.textContent = code ? T.codeTitle : first.title;
+      if (lede) lede.textContent = code ? T.codeLede.replace('{email}', form.elements.email.value.trim()) : first.lede;
+      submit.textContent = code ? T.verify : first.submit;
+      if (code) form.elements.code.focus();
+      else {
+        form.elements.code.value = '';
+        form.elements.password.focus();
+      }
+    };
+    document.getElementById('back')?.addEventListener('click', () => {
+      hide();
+      showStep('credentials');
+    });
+
+    form.addEventListener('submit', async e => {
       e.preventDefault();
       hide();
-      busy(submit, async () => {
+      let next = step;
+      await busy(submit, async () => {
         const email = form.elements.email.value.trim();
         const password = form.elements.password.value;
         if (kind === 'signup') {
@@ -129,7 +164,11 @@
           return;
         }
         const body = { email, password };
-        const code = form.elements.code && form.elements.code.value.trim();
+        const code = step === 'code' ? form.elements.code.value.trim().replace(/\s+/g, '') : '';
+        if (step === 'code' && !code) {
+          form.elements.code.focus();
+          return show('error', T.needCode);
+        }
         if (code) {
           if (/^[0-9]{6}$/.test(code)) body.code = code;
           else body.recoveryCode = code;
@@ -140,13 +179,21 @@
           show('ok', T.welcome);
           setTimeout(toAccount, 600);
         } else if (login.status === 401 && login.data && login.data.twoFactorRequired) {
-          document.getElementById('twofactor').hidden = false;
-          form.elements.code.focus();
-          show('notice', T.needCode);
-        } else if (login.status === 401) show('error', T.badCredentials);
-        else if (login.status === 400) show('error', T.badShape);
+          // Asked for the code: the second step. Given a code that does not prove the sign-in: the same step, said so.
+          if (step === 'code') {
+            form.elements.code.value = '';
+            show('error', T.wrongCode);
+          }
+          next = 'code';
+        } else if (login.status === 401) {
+          // Too many tries, or the password no longer holds: back to the first step.
+          next = 'credentials';
+          show('error', T.badCredentials);
+        } else if (login.status === 400) show('error', T.badShape);
         else show('error', reason(login.data && login.data.error));
       });
+      // After `busy`, which gives the button back its label: the step decides it.
+      if (next !== step || next === 'code') showStep(next);
     });
   }
 
