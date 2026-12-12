@@ -156,6 +156,7 @@
       <section class="auth-card" id="pay-card"><h3>${T.paymentTitle}</h3>${payBlock}</section>
       <section class="auth-card" id="arrival" hidden></section>
       <section class="auth-card" id="receipts" hidden><h3>${T.receipts}</h3><ul id="receipts-list"></ul></section>
+      <section class="auth-card" id="invoice" hidden></section>
       <section class="auth-card trust" id="trust"></section>`;
     protections(b);
     if (b.status === 'confirmed' && ((p && (p.status === 'paid' || p.status === 'declared')) || b.total === 0))
@@ -177,6 +178,8 @@
     );
     if (p && p.status === 'due' && !p.transfer) transferBlock(id).catch(() => null);
     receipts(id, b.currency).catch(() => null);
+    // A paid stay has an invoice, the host's, asked for here and read on its own printable page (ADR 149); a free one has none.
+    if (p && (p.status === 'paid' || p.status === 'declared') && b.total > 0) invoice(id).catch(() => null);
   }
 
   // ---- the traveller's protections on this booking, and the claim once the stay took place ----------------------
@@ -327,5 +330,77 @@
       )
       .join('');
     document.getElementById('receipts').hidden = false;
+  }
+
+  // ---- the invoice of a paid stay (ADR 149) ---------------------------------------------------------------------
+  // Asked for once, addressed to whom the traveller says; corrected later: in place while it waits for the host, by a credit
+  // note and a new invoice once issued.
+  async function invoice(id) {
+    const box = document.getElementById('invoice');
+    const I = T.invoice;
+    const r = await S.call('/bookings/' + encodeURIComponent(id) + '/invoice', { auth });
+    const page = `../invoice/?booking=${encodeURIComponent(id)}${S.keep ? '&' + S.keep.slice(1) : ''}`;
+    if (r.status === 200 && r.data) {
+      const inv = r.data;
+      // The refunds credited against the invoice that stands, not the notes that cancelled the ones it replaced.
+      const notes = (inv.creditNotes || []).filter(
+        n => n.status === 'issued' && n.creditedNumber === inv.number,
+      ).length;
+      const said =
+        inv.status === 'issued'
+          ? `<p>${esc(I.issued.replace('{number}', inv.number))}${notes ? ' ' + esc(I.notes.replace('{n}', notes)) : ''}</p>
+             <div class="actions"><a class="pill-btn primary" href="${page}">${I.see}</a></div>`
+          : `<p>${I.awaiting}</p>`;
+      box.innerHTML = `<h3>${I.title}</h3>${said}
+        <details class="invoice-correct"><summary>${I.correct}</summary>
+          <p class="muted small">${inv.status === 'issued' ? esc(I.correctIssued.replace('{number}', inv.number)) : I.correctAwaiting}</p>
+          ${addresseeForm('correction', inv.billedTo, I.correctAsk)}
+        </details>`;
+      box.hidden = false;
+      onAddressee(box.querySelector('#correction-form'), '/invoice/correction', made =>
+        made.result && made.result.status === 'issued'
+          ? I.doneCorrected.replace('{number}', made.result.number)
+          : I.doneReaddressed,
+      );
+      return;
+    }
+    if (r.status !== 404) return;
+    box.innerHTML = `<h3>${I.title}</h3><p class="muted">${I.intro}</p>${addresseeForm('invoice', null, I.ask, I.final)}`;
+    box.hidden = false;
+    onAddressee(box.querySelector('#invoice-form'), '/invoice', made =>
+      made.result && made.result.status === 'issued' ? I.doneIssued : I.doneAwaiting,
+    );
+
+    // The form for whom an invoice is addressed to, its fields named by `prefix`, filled with `to` when there is one.
+    function addresseeForm(prefix, to, submit, final) {
+      const company = to && to.kind === 'company';
+      const value = v => (v ? esc(v) : '');
+      return `<form id="${prefix}-form" class="invoice-form">
+        <fieldset class="field"><legend>${I.to}</legend>
+          <label><input type="radio" name="kind" value="person" ${company ? '' : 'checked'} /> ${I.person}</label>
+          <label><input type="radio" name="kind" value="company" ${company ? 'checked' : ''} /> ${I.company}</label>
+        </fieldset>
+        <div class="field"><label for="${prefix}-name">${I.name}</label><input id="${prefix}-name" type="text" name="name" required maxlength="120" autocomplete="name" value="${value(to && to.name)}" /></div>
+        <div class="field"><label for="${prefix}-address">${I.address}</label><textarea id="${prefix}-address" name="address" required maxlength="400" rows="3" autocomplete="street-address">${value(to && to.address)}</textarea></div>
+        <div class="field"><label for="${prefix}-vat">${I.vat}</label><input id="${prefix}-vat" type="text" name="vatNumber" maxlength="40" value="${value(to && to.vatNumber)}" /><span class="hint">${I.vatHint}</span></div>
+        ${final ? `<p class="muted small">${final}</p>` : ''}
+        <button class="pill-btn primary" type="submit">${submit}</button>
+      </form>`;
+    }
+
+    function onAddressee(form, path, done) {
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        busy(form.querySelector('button[type=submit]'), async () => {
+          hide();
+          const billedTo = { kind: form.kind.value, name: form.name.value, address: form.address.value };
+          if (form.vatNumber.value.trim()) billedTo.vatNumber = form.vatNumber.value.trim();
+          const made = await command('/bookings/' + encodeURIComponent(id) + path, { body: { billedTo }, auth });
+          if (!made) return;
+          show('ok', done(made));
+          invoice(id);
+        });
+      });
+    }
   }
 })();

@@ -416,6 +416,55 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
           };
     }
 
+    case 'invoice-awaiting-host': {
+      const details = page('host/#invoicing');
+      return lang === 'fr'
+        ? {
+            subject: 'Un voyageur attend sa facture',
+            blocks: [
+              paragraph(
+                `Un voyageur a demandé la facture de son séjour. Elle est émise à votre nom, et attend vos coordonnées de facturation ` +
+                  `(un nom, une adresse et la mention de TVA) : dès que vous les aurez renseignées, elle sera émise et le voyageur prévenu.`,
+              ),
+              action('Renseigner mes coordonnées de facturation', details),
+            ],
+          }
+        : {
+            subject: 'A traveller is waiting for their invoice',
+            blocks: [
+              paragraph(
+                `A traveller asked for the invoice of their stay. It is issued in your name, and waits for your invoicing details ` +
+                  `(a name, an address and the VAT mention): as soon as you give them, it is issued and the traveller is told.`,
+              ),
+              action('Give my invoicing details', details),
+            ],
+          };
+    }
+
+    case 'invoice-issued': {
+      const invoice = page(`invoice/?booking=${encodeURIComponent(notice.bookingId)}`);
+      return lang === 'fr'
+        ? {
+            subject: `Votre facture ${notice.number} est prête`,
+            blocks: [
+              paragraph(
+                `La facture n° ${notice.number} de votre séjour a été émise par votre hôte. Vous pouvez l'afficher, l'imprimer ` +
+                  `ou l'enregistrer en PDF.`,
+              ),
+              action('Voir ma facture', invoice),
+            ],
+          }
+        : {
+            subject: `Your invoice ${notice.number} is ready`,
+            blocks: [
+              paragraph(
+                `Invoice ${notice.number} for your stay was issued by your host. You can view it, print it or save it as a PDF.`,
+              ),
+              action('See my invoice', invoice),
+            ],
+          };
+    }
+
     case 'password-reset': {
       // The token is in the fragment: it never reaches a server's logs, nor a page's referrer (ADR 128).
       const link = `${page('reset/')}#account=${encodeURIComponent(notice.accountId)}&token=${encodeURIComponent(notice.token)}`;
@@ -773,12 +822,14 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'password-changed':
     case 'monthly-donation-interrupted':
     case 'welcome':
+    case 'invoice-issued':
       return { accountId: notice.accountId };
     case 'booking-confirmed':
     case 'booking-requested':
     case 'calendar-conflict':
     case 'stay-paid':
     case 'setting-proposal-decided':
+    case 'invoice-awaiting-host':
       return { accountId: notice.hostId };
     case 'arrival-instructions':
     case 'administrator-acting':

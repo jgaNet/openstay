@@ -18,6 +18,20 @@ import { ContestTransferCommandEvent } from '@Contexts/Payments/Application/Comm
 import { ApplyBankDetailsProposalCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyBankDetailsProposal/ApplyBankDetailsProposalCommandEvent';
 import { ProposeBankDetailsCommandEvent } from '@Contexts/Payments/Application/Commands/ProposeBankDetails/ProposeBankDetailsCommandEvent';
 import { DeclarePaidDirectlyCommandEvent } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandEvent';
+import { DeclareInvoicingDetailsCommandEvent } from '@Contexts/Payments/Application/Commands/DeclareInvoicingDetails/DeclareInvoicingDetailsCommandEvent';
+import { CorrectInvoiceCommandEvent } from '@Contexts/Payments/Application/Commands/CorrectInvoice/CorrectInvoiceCommandEvent';
+import { RequestInvoiceCommandEvent } from '@Contexts/Payments/Application/Commands/RequestInvoice/RequestInvoiceCommandEvent';
+import { GetInvoiceQueryHandler } from '@Contexts/Payments/Application/Queries/GetInvoice/GetInvoiceQueryHandler';
+import { GetInvoicingDetailsQueryHandler } from '@Contexts/Payments/Application/Queries/GetInvoicingDetails/GetInvoicingDetailsQueryHandler';
+import { GetIssuedInvoicesQueryHandler } from '@Contexts/Payments/Application/Queries/GetIssuedInvoices/GetIssuedInvoicesQueryHandler';
+import {
+  CorrectInvoiceBodySchema,
+  DeclareInvoicingDetailsBodySchema,
+  GetInvoiceResSchema,
+  GetInvoicingDetailsResSchema,
+  GetIssuedInvoicesResSchema,
+  RequestInvoiceBodySchema,
+} from '@Contexts/Payments/Presentation/API/REST/Routes/invoices.routes.schema';
 import { VerifyCardCommandEvent } from '@Contexts/Payments/Application/Commands/VerifyCard/VerifyCardCommandEvent';
 import { GetCardCheckQueryHandler } from '@Contexts/Payments/Application/Queries/GetCardCheck/GetCardCheckQueryHandler';
 import { GetCardCheckResSchema } from '@Contexts/Payments/Presentation/API/REST/Routes/card-check.routes.schema';
@@ -533,4 +547,112 @@ export const moneyOperations: Operation[] = [
     (_input, context, application) =>
       application.getModule('Notifications').getQuery(GetNoticePreferencesQueryHandler).handle({}, context),
   ),
+  // The host's invoice to the traveller, and the details it is issued under (ADR 149).
+  query(
+    'GetInvoice',
+    'Payments',
+    ONE('bookingId'),
+    GetInvoiceResSchema as unknown as Answers,
+    (input, context, application) =>
+      application
+        .getModule('Payments')
+        .getQuery(GetInvoiceQueryHandler)
+        .handle({ bookingId: String(input.bookingId) }, context),
+  ),
+  {
+    name: 'RequestInvoice',
+    kind: 'command',
+    context: 'Payments',
+    anonymous: false,
+    idempotent: false,
+    input: withId('bookingId', RequestInvoiceBodySchema as unknown as JsonSchema),
+    output: answer(GetInvoiceResSchema as unknown as Answers),
+    command: input => {
+      const billedTo = (input.billedTo ?? {}) as Record<string, unknown>;
+      return RequestInvoiceCommandEvent.set({
+        bookingId: String(input.bookingId),
+        billedTo: {
+          kind: String(billedTo.kind),
+          name: String(billedTo.name),
+          address: String(billedTo.address),
+          vatNumber: str(billedTo.vatNumber) ?? null,
+        },
+      });
+    },
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        application
+          .getModule('Payments')
+          .getQuery(GetInvoiceQueryHandler)
+          .handle({ bookingId: String(input.bookingId) }, context),
+      );
+    },
+  },
+  {
+    name: 'CorrectInvoice',
+    kind: 'command',
+    context: 'Payments',
+    anonymous: false,
+    idempotent: false,
+    input: withId('bookingId', CorrectInvoiceBodySchema as unknown as JsonSchema),
+    output: answer(GetInvoiceResSchema as unknown as Answers),
+    command: input => {
+      const billedTo = (input.billedTo ?? {}) as Record<string, unknown>;
+      return CorrectInvoiceCommandEvent.set({
+        bookingId: String(input.bookingId),
+        billedTo: {
+          kind: String(billedTo.kind),
+          name: String(billedTo.name),
+          address: String(billedTo.address),
+          vatNumber: str(billedTo.vatNumber) ?? null,
+        },
+      });
+    },
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        application
+          .getModule('Payments')
+          .getQuery(GetInvoiceQueryHandler)
+          .handle({ bookingId: String(input.bookingId) }, context),
+      );
+    },
+  },
+  query(
+    'GetIssuedInvoices',
+    'Payments',
+    NOTHING,
+    GetIssuedInvoicesResSchema as unknown as Answers,
+    (_input, context, application) =>
+      application.getModule('Payments').getQuery(GetIssuedInvoicesQueryHandler).handle(undefined, context).then(items),
+  ),
+  query(
+    'GetInvoicingDetails',
+    'Payments',
+    NOTHING,
+    GetInvoicingDetailsResSchema as unknown as Answers,
+    (_input, context, application) =>
+      application.getModule('Payments').getQuery(GetInvoicingDetailsQueryHandler).handle(undefined, context),
+  ),
+  {
+    name: 'DeclareInvoicingDetails',
+    kind: 'command',
+    context: 'Payments',
+    anonymous: false,
+    idempotent: false,
+    input: DeclareInvoicingDetailsBodySchema as unknown as JsonSchema,
+    output: answer(GetInvoicingDetailsResSchema as unknown as Answers),
+    command: input =>
+      DeclareInvoicingDetailsCommandEvent.set({
+        name: String(input.name),
+        address: String(input.address),
+        registrationNumber: str(input.registrationNumber) ?? null,
+        vatNumber: str(input.vatNumber) ?? null,
+        vatMention: str(input.vatMention) ?? null,
+      }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        application.getModule('Payments').getQuery(GetInvoicingDetailsQueryHandler).handle(undefined, context),
+      );
+    },
+  },
 ];

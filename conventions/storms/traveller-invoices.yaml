@@ -1,0 +1,121 @@
+# The host's invoice to the traveller, as the session of 11 and 12 December 2026 decided it.
+schemaVersion: 1
+feature: traveller-invoices
+intent: >-
+  A traveller asks for the invoice of a paid stay, addressed to whom they choose; it is issued in the host's name, the seller,
+  numbered in the host's own sequence, and never changes; a refund issues a credit note; a host who has not given their invoicing
+  details is told a traveller waits, and the invoice is issued once they have.
+done: true
+hotSpots:
+- question: Whose invoice is it?
+  decision: The host's, the seller of the stay (OpenStay takes no commission and sells nothing); it is issued to the traveller
+    from the stay's lines as the booking kept them.
+- question: Who is it addressed to?
+  decision: To whom the traveller says when they ask for it — a person or a company, with its address and, if they give one, its
+    VAT number; once issued it never changes, and a mistake is corrected by a credit note and a new invoice. The traveller
+    corrects it — one that still waits for its host has no number and is addressed anew in place; an issued one is cancelled by a
+    credit note for what is left of it and replaced by a new invoice, numbered after it, which says which one it replaces.
+- question: When is it issued?
+  decision: When the traveller asks for it, once the stay is paid (by card or declared paid directly); a free stay sells nothing
+    and has none. One invoice for a stay.
+- question: A host who is not a professional?
+  decision: Every host may declare invoicing details (a name and an address, and the VAT mention); a professional's are its own,
+    apart from the trader information shown on listings. An invoice asked of a host who has none waits for them, the host is
+    told by email, and it is issued, and the traveller told, as soon as the host declares them.
+- question: VAT?
+  decision: The first version issues the amounts as paid, all taxes included, with no VAT breakdown, and the mention the host
+    chose (by default that VAT does not apply); a VAT breakdown for hosts liable to it is a later feature.
+- question: In what form?
+  decision: A printable page of the site, which the browser saves as a PDF; the assistant reads the same invoice.
+- question: A refund after the invoice?
+  decision: Each refund that succeeds on an invoiced stay issues a credit note in the host's name, in the same sequence; the
+    invoice itself never changes. A refund that succeeded before the invoice was asked for is a credit note issued with it,
+    and one on an invoice that waits for its host waits with it and is issued after it.
+- question: How are they numbered?
+  decision: One sequence per host and per year (2026-0001, 2026-0002…), with no gap, invoices and credit notes in it together.
+contexts:
+- id: Payments
+  commands:
+  - name: DeclareInvoicingDetails
+    actor: a signed-in account
+    route: PUT /hosts/me/invoicing-details
+    aggregate: InvoicingDetails
+    events:
+    - InvoicingDetailsDeclared
+  - name: RequestInvoice
+    actor: a signed-in account
+    route: POST /bookings/{param}/invoice
+    aggregate: Invoice
+    events:
+    - InvoiceAwaitingHost
+    - InvoiceIssued
+    - CreditNoteIssued
+  - name: CorrectInvoice
+    actor: a signed-in account
+    route: POST /bookings/{param}/invoice/correction
+    aggregate: Invoice
+    events:
+    - CreditNoteIssued
+    - InvoiceIssued
+  queries:
+  - name: GetInvoice
+    actor: a signed-in account
+    route: GET /bookings/{param}/invoice
+  - name: GetInvoicingDetails
+    actor: a signed-in account
+    route: GET /hosts/me/invoicing-details
+  - name: GetIssuedInvoices
+    actor: a signed-in account
+    route: GET /hosts/me/invoices
+  events:
+  - InvoicingDetailsDeclared
+  - InvoiceAwaitingHost
+  - InvoiceIssued
+  - CreditNoteIssued
+  policies:
+  - 'on': InvoicingDetailsDeclared
+    kind: domain-event
+    publishes: []
+    events:
+    - InvoiceIssued
+    - CreditNoteIssued
+  - 'on': RefundSucceeded
+    kind: domain-event
+    publishes: []
+    events:
+    - CreditNoteIssued
+  - 'on': InvoiceAwaitingHost
+    kind: domain-event
+    publishes:
+    - InvoiceAwaitingHost
+    events: []
+  - 'on': InvoiceIssued
+    kind: domain-event
+    publishes:
+    - InvoiceIssued
+    events: []
+- id: Notifications
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': InvoiceAwaitingHost
+    kind: integration-event
+    publishes: []
+    events: []
+  - 'on': InvoiceIssued
+    kind: integration-event
+    publishes: []
+    events: []
+links:
+- mechanism: integration-event
+  upstream: Payments
+  downstream: Notifications
+  contracts:
+  - InvoiceAwaitingHost
+  - InvoiceIssued
+- mechanism: owned-port
+  upstream: Booking
+  downstream: Payments
+  contracts:
+  - StayInvoiceLines
