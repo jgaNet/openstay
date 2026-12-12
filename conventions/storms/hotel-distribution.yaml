@@ -1,0 +1,294 @@
+schemaVersion: 1
+feature: hotel-distribution
+intent: >-
+  A hotel sells its rooms on OpenStay through the channel manager it already uses beside its property management system
+  (Channex first): its owners connect the establishment and map its room types and rate; what the channel manager sends for
+  each type and night — the rooms free, the rate, the restrictions — closes or opens units, prices them and restricts them;
+  and every booking made on OpenStay, its change of dates and its cancellation are told back, prepaid through OpenStay.
+done: false
+hotSpots:
+- question: Where does the connection live?
+  decision: >-
+    In a new context, Distribution (ADR 149, decided on 12 December 2026), which translates the channel manager's words and keeps
+    the connection, and decides no night, no price and no booking.
+- question: Which channel manager first?
+  decision: >-
+    Channex (decided on 12 December 2026), whose API is open to new channels; the others come later behind the same port.
+- question: Which way does what is received go?
+  decision: >-
+    Through Hotels (decided on 12 December 2026): Distribution says it by room type and night; Hotels closes or opens that many
+    units (as BlockUnits chooses them), sets the units' nightly prices (as SetRoomTypePrice), passes the restrictions on, and
+    says it to Booking and Pricing over the relationships that exist. Never a counter: each unit keeps its calendar.
+- question: Which units are closed, and which opened?
+  decision: >-
+    For a night where the channel manager says n rooms of a type are free and the type has u units, u − n units are closed by the
+    channel manager on that night: first those already closed by it, then those free, the last units in the type's order first;
+    a unit booked on OpenStay counts as closed. Opening frees only nights the channel manager closed.
+- question: The nights the channel manager closes, beside the hotel's own blocks?
+  decision: >-
+    Kept apart (decided on 12 December 2026), as imported nights are (ADR 94): only the channel manager opens what it closed, the
+    hotel's blocks are the hotel's, and a disconnection opens every night the channel manager had closed.
+- question: The rate received?
+  decision: >-
+    It sets the units' nightly price for that night, in the establishment's currency, as the hotel would on OpenStay; one rate per
+    type is followed, the public one (decided on 12 December 2026); another rate the channel manager sends is ignored.
+- question: Where do the restrictions live?
+  decision: >-
+    In the listing's calendar, in Booking, beside the nights (decided on 12 December 2026): a stay's least number of nights from an
+    arrival night, closed to arrival, closed to departure. Any host may set them on the site (SetNightRestrictions); a booking, a
+    hold or a change of dates that does not meet them is refused by their names (StayTooShortFromArrival, ClosedToArrival,
+    ClosedToDeparture), beside the listing's own stay limits, which still hold.
+- question: What is told back, and who pays?
+  decision: >-
+    Each booking of a connected establishment's unit, once confirmed, its change of dates, and its cancellation or lapse, told as a
+    reservation of the unit's type, prepaid through OpenStay (decided on 12 December 2026): the traveller pays on OpenStay and the
+    hotel is paid out as today. Telling is a reaction: a channel manager that does not answer makes it fail and it is tried again
+    from the outbox; what is not told yet shows on the connection's activity.
+- question: Who connects and maps an establishment?
+  decision: >-
+    Its organisation's owners and managers, as for the establishment (decided on 12 December 2026); the hotel gives its property's
+    id in the channel manager and maps each room type to the channel manager's room type and rate, on OpenStay. OpenStay's access
+    to the channel manager is configuration, never stored per hotel (ADR 149).
+- question: How do the channel manager's updates come in?
+  decision: >-
+    On a webhook route anyone may call, held by the channel manager's signature, as the payment provider's (webhooks-as-they-come):
+    late, twice or out of order, an update for a night older than the one already applied changes nothing. An update for an
+    establishment that is not connected, or a type that is not mapped, is recorded on the activity and applied to nothing.
+- question: >-
+    How does a hotel allow OpenStay on Channex's side, and what does a reservation look like there? To be read in Channex's
+    documentation and tried on a test property before the adapter is written; the domain does not depend on it.
+contexts:
+- id: Distribution
+  commands:
+  - name: ConnectEstablishment
+    actor: a signed-in account
+    route: POST /establishments/{id}/channel-connection
+    aggregate: Connection
+    events:
+    - EstablishmentConnected
+  - name: MapRoomTypes
+    actor: a signed-in account
+    route: PUT /channel-connections/{id}/mapping
+    aggregate: Connection
+    events:
+    - RoomTypesMapped
+  - name: PauseConnection
+    actor: a signed-in account
+    route: POST /channel-connections/{id}/pause
+    aggregate: Connection
+    events:
+    - ConnectionPaused
+  - name: ResumeConnection
+    actor: a signed-in account
+    route: POST /channel-connections/{id}/resume
+    aggregate: Connection
+    events:
+    - ConnectionResumed
+  - name: DisconnectEstablishment
+    actor: a signed-in account
+    route: POST /channel-connections/{id}/disconnect
+    aggregate: Connection
+    events:
+    - EstablishmentDisconnected
+  - name: ReceiveChannelUpdate
+    actor: anyone
+    route: POST /channel-manager/webhook
+    aggregate: Connection
+    events:
+    - ChannelAvailabilityReceived
+    - ChannelRatesReceived
+    - ChannelRestrictionsReceived
+  queries:
+  - name: GetChannelConnection
+    actor: a signed-in account
+    route: GET /establishments/{id}/channel-connection
+  - name: GetChannelActivity
+    actor: a signed-in account
+    route: GET /channel-connections/{id}/activity
+  events:
+  - EstablishmentConnected
+  - RoomTypesMapped
+  - ConnectionPaused
+  - ConnectionResumed
+  - EstablishmentDisconnected
+  - ChannelAvailabilityReceived
+  - ChannelRatesReceived
+  - ChannelRestrictionsReceived
+  - ReservationTold
+  - ReservationChangeTold
+  - ReservationCancellationTold
+  policies:
+  - 'on': ChannelAvailabilityReceived
+    kind: domain-event
+    publishes:
+    - ChannelAvailabilityReceived
+    events: []
+  - 'on': ChannelRatesReceived
+    kind: domain-event
+    publishes:
+    - ChannelRatesReceived
+    events: []
+  - 'on': ChannelRestrictionsReceived
+    kind: domain-event
+    publishes:
+    - ChannelRestrictionsReceived
+    events: []
+  - 'on': EstablishmentDisconnected
+    kind: domain-event
+    publishes:
+    - EstablishmentDisconnected
+    events: []
+  - 'on': BookingConfirmed
+    kind: integration-event
+    publishes: []
+    events:
+    - ReservationTold
+  - 'on': BookingAccepted
+    kind: integration-event
+    publishes: []
+    events:
+    - ReservationTold
+  - 'on': BookingDatesChanged
+    kind: integration-event
+    publishes: []
+    events:
+    - ReservationChangeTold
+  - 'on': BookingCancelled
+    kind: integration-event
+    publishes: []
+    events:
+    - ReservationCancellationTold
+  - 'on': BookingLapsed
+    kind: integration-event
+    publishes: []
+    events:
+    - ReservationCancellationTold
+- id: Hotels
+  commands: []
+  queries: []
+  events:
+  - UnitsClosedByChannel
+  - UnitsOpenedByChannel
+  - RoomTypeRatesSet
+  - RoomTypeRestrictionsSet
+  policies:
+  - 'on': ChannelAvailabilityReceived
+    kind: integration-event
+    publishes: []
+    events:
+    - UnitsClosedByChannel
+    - UnitsOpenedByChannel
+  - 'on': ChannelRatesReceived
+    kind: integration-event
+    publishes: []
+    events:
+    - RoomTypeRatesSet
+  - 'on': ChannelRestrictionsReceived
+    kind: integration-event
+    publishes: []
+    events:
+    - RoomTypeRestrictionsSet
+  - 'on': EstablishmentDisconnected
+    kind: integration-event
+    publishes: []
+    events:
+    - UnitsOpenedByChannel
+  - 'on': UnitsClosedByChannel
+    kind: domain-event
+    publishes:
+    - UnitsClosedByChannel
+    events: []
+  - 'on': UnitsOpenedByChannel
+    kind: domain-event
+    publishes:
+    - UnitsOpenedByChannel
+    events: []
+  - 'on': RoomTypeRatesSet
+    kind: domain-event
+    publishes:
+    - RoomTypeRatesSet
+    events: []
+  - 'on': RoomTypeRestrictionsSet
+    kind: domain-event
+    publishes:
+    - RoomTypeRestrictionsSet
+    events: []
+- id: Booking
+  commands:
+  - name: SetNightRestrictions
+    actor: a signed-in account
+    route: PUT /listings/{id}/night-restrictions
+    aggregate: ListingCalendar
+    events:
+    - NightRestrictionsSet
+  queries: []
+  events:
+  - NightRestrictionsSet
+  - NightsClosedByChannel
+  - NightsOpenedByChannel
+  policies:
+  - 'on': UnitsClosedByChannel
+    kind: integration-event
+    publishes: []
+    events:
+    - NightsClosedByChannel
+  - 'on': UnitsOpenedByChannel
+    kind: integration-event
+    publishes: []
+    events:
+    - NightsOpenedByChannel
+  - 'on': RoomTypeRestrictionsSet
+    kind: integration-event
+    publishes: []
+    events:
+    - NightRestrictionsSet
+- id: Pricing
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': RoomTypeRatesSet
+    kind: integration-event
+    publishes: []
+    events:
+    - NightlyPricesSet
+links:
+- mechanism: integration-event
+  upstream: Distribution
+  downstream: Hotels
+  contracts:
+  - ChannelAvailabilityReceived
+  - ChannelRatesReceived
+  - ChannelRestrictionsReceived
+  - EstablishmentDisconnected
+- mechanism: owned-port
+  upstream: Hotels
+  downstream: Distribution
+  contracts:
+  - RoomTypes
+- mechanism: integration-event
+  upstream: Booking
+  downstream: Distribution
+  contracts:
+  - BookingConfirmed
+  - BookingAccepted
+  - BookingDatesChanged
+  - BookingCancelled
+  - BookingLapsed
+- mechanism: owned-port
+  upstream: Accounts
+  downstream: Distribution
+  contracts:
+  - EstablishmentActors
+- mechanism: integration-event
+  upstream: Hotels
+  downstream: Booking
+  contracts:
+  - UnitsClosedByChannel
+  - UnitsOpenedByChannel
+  - RoomTypeRestrictionsSet
+- mechanism: integration-event
+  upstream: Hotels
+  downstream: Pricing
+  contracts:
+  - RoomTypeRatesSet
