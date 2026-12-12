@@ -33,9 +33,11 @@
     if (r.status === 403)
       return void (list.innerHTML = `<div class="empty"><p>${T.notAHost}</p><a class="pill-btn primary" href="../signup/?role=host">${T.becomeHost}</a></div>`);
     if (r.status !== 200) return void (list.innerHTML = `<p class="alert error">${T.network}</p>`);
+    const units = await unitsOfMyHotels();
+    hostPages(r.data, units);
+    bookingSources();
     if (!r.data.length) return void (list.innerHTML = `<div class="empty"><p>${T.none}</p></div>`);
     list.innerHTML = '';
-    const units = await unitsOfMyHotels();
     for (const l of r.data) {
       const unit = units.get(l.id);
       const card = document.createElement('section');
@@ -44,7 +46,7 @@
       const active = l.status === 'published' || l.status === 'archived';
       card.className = 'auth-card listing-card' + (active ? '' : ' inactive');
       card.id = 'l-' + l.id;
-      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span class="summary-pills">${pills(l)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="settings-tool"></div><div class="arrival-tool"></div><div class="free-tool"></div><div class="visibility-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
+      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span class="summary-pills">${pills(l)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="settings-tool"></div><div class="arrival-tool"></div><div class="free-tool"></div><div class="visibility-tool"></div><div class="widget-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
       unfold(card, !active);
       card.querySelector('.listing-summary').addEventListener('click', () => {
         const open = !card.classList.contains('open');
@@ -67,6 +69,7 @@
       arrival(l, card.querySelector('.arrival-tool'));
       freeHosting(l, card.querySelector('.free-tool'));
       visibility(l, card, card.querySelector('.visibility-tool'));
+      if (!unit) widget(l, card.querySelector('.widget-tool'));
       verification(l, card.querySelector('.verification'));
     }
     toNamedListing();
@@ -363,6 +366,177 @@
       );
     };
     render();
+  }
+
+  // ---- the host's page, the direct channel (the direct-channel storm): one address of their own, /h/<name>, for their homes and
+  // for each organisation they own or manage; opened, renamed, and the listings it shows picked, in order (GET /host-pages/mine,
+  // POST /host-pages, PUT /host-pages/{id}/name, PUT /host-pages/{id}/listings). Homes only: a hotel's rooms are not offered.
+  const hostPageBox = document.getElementById('host-page-tool');
+  const pageLink = name => new URL(T.hostPage.path + encodeURIComponent(name), location.href).href;
+  async function hostPages(listings, units) {
+    if (!hostPageBox) return;
+    const H = T.hostPage;
+    const [p, o] = await Promise.all([S.call('/host-pages/mine', { auth }), S.call('/organisations/mine', { auth })]);
+    if (p.status !== 200) return void (hostPageBox.innerHTML = '');
+    const pages = p.data;
+    const organisations = o.status === 200 && Array.isArray(o.data) ? o.data : [];
+    const homes = listings.filter(l => !units.has(l.id) && l.status !== 'archived');
+    const ownersListings = page =>
+      homes.filter(l => (page.owner.kind === 'organisation' ? l.organisationId === page.owner.id : !l.organisationId));
+    const ownerName = page =>
+      page.owner.kind === 'organisation'
+        ? (organisations.find(x => x.id === page.owner.id) || { name: H.organisation }).name
+        : H.mine;
+    const withoutPage = [
+      ...(pages.some(x => x.owner.kind === 'account') ? [] : [{ value: '', label: H.mine }]),
+      ...organisations
+        .filter(x => !pages.some(page => page.owner.kind === 'organisation' && page.owner.id === x.id))
+        .map(x => ({ value: x.id, label: x.name })),
+    ];
+    hostPageBox.innerHTML = `<section class="auth-card"><h2>${H.title}</h2><p class="muted small">${H.explain}</p><div class="pages"></div><div class="open"></div></section>`;
+    const list = hostPageBox.querySelector('.pages');
+    for (const page of pages) {
+      const box = document.createElement('div');
+      box.className = 'host-page';
+      list.appendChild(box);
+      const render = () => {
+        const shown = new Set(page.picked ? page.listingIds : page.shownListingIds);
+        const order = [
+          ...(page.picked ? page.listingIds : page.shownListingIds),
+          ...ownersListings(page)
+            .map(l => l.id)
+            .filter(id => !shown.has(id)),
+        ];
+        const byId = new Map(ownersListings(page).map(l => [l.id, l]));
+        const rows = order
+          .filter(id => byId.has(id))
+          .map(
+            id =>
+              `<li><label><input type="checkbox" name="pick" value="${esc(id)}" ${shown.has(id) ? 'checked' : ''} /> ${esc(byId.get(id).title)} <span class="muted small">${esc(T.status[byId.get(id).status] || byId.get(id).status)}</span></label></li>`,
+          )
+          .join('');
+        box.innerHTML = `<h3>${esc(ownerName(page))}</h3>
+          <p><a href="${esc(pageLink(page.name))}" target="_blank" rel="noopener" class="page-link">${esc(pageLink(page.name))}</a> <button type="button" class="linkbtn" data-copy>${H.copy}</button></p>
+          <form class="inline rename"><div class="field"><label for="hp-name-${esc(page.id)}">${H.name}</label><input id="hp-name-${esc(page.id)}" name="name" type="text" value="${esc(page.name)}" required /></div><button class="pill-btn" type="submit">${H.rename}</button></form>
+          <form class="pick"><p class="muted small">${page.picked ? H.picked : H.notPicked}</p><ul class="trust-list">${rows || `<li class="muted">${H.noHomes}</li>`}</ul><button class="pill-btn primary" type="submit">${H.pick}</button></form>`;
+        box.querySelector('[data-copy]').addEventListener('click', async e => {
+          try {
+            await navigator.clipboard.writeText(pageLink(page.name));
+            e.currentTarget.textContent = H.copied;
+          } catch {
+            /* the link is shown; it can be copied by hand */
+          }
+        });
+        const rename = box.querySelector('form.rename');
+        rename.addEventListener('submit', e => {
+          e.preventDefault();
+          busy(rename.querySelector('button'), async () => {
+            hide();
+            const name = rename.elements.namedItem('name').value.trim();
+            const made = await command('/host-pages/' + encodeURIComponent(page.id) + '/name', {
+              method: 'PUT',
+              body: { name },
+              auth,
+            });
+            if (!made) return;
+            page.name = name;
+            render();
+            show('ok', H.renamed);
+          });
+        });
+        const pick = box.querySelector('form.pick');
+        pick.addEventListener('submit', e => {
+          e.preventDefault();
+          busy(pick.querySelector('button'), async () => {
+            hide();
+            const listingIds = [...pick.querySelectorAll('input[name=pick]:checked')].map(x => x.value);
+            const made = await command('/host-pages/' + encodeURIComponent(page.id) + '/listings', {
+              method: 'PUT',
+              body: { listingIds },
+              auth,
+            });
+            if (!made) return;
+            page.picked = true;
+            page.listingIds = listingIds;
+            render();
+            show('ok', H.pickedDone);
+          });
+        });
+      };
+      render();
+    }
+    if (!withoutPage.length) return;
+    const open = hostPageBox.querySelector('.open');
+    open.innerHTML = `<form class="inline"><div class="field"><label for="hp-open-name">${H.name}</label><input id="hp-open-name" name="name" type="text" required /></div>
+      ${withoutPage.length > 1 || withoutPage[0].value ? `<div class="field"><label for="hp-open-owner">${H.owner}</label><select id="hp-open-owner" name="owner">${withoutPage.map(x => `<option value="${esc(x.value)}">${esc(x.label)}</option>`).join('')}</select></div>` : ''}
+      <button class="pill-btn primary" type="submit">${H.open}</button></form><p class="muted small">${H.nameRule}</p>`;
+    const form = open.querySelector('form');
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      busy(form.querySelector('button'), async () => {
+        hide();
+        const body = { name: form.elements.namedItem('name').value.trim() };
+        const owner = form.owner ? form.owner.value : withoutPage[0].value;
+        if (owner) body.organisationId = owner;
+        const made = await command('/host-pages', { body, auth });
+        if (!made) return;
+        show('ok', H.opened.replace('{link}', esc(pageLink(body.name))));
+        hostPages(listings, units);
+      });
+    });
+  }
+
+  // ---- where the bookings came from: by month, for each source, the confirmed stays and their nights (the direct-channel storm,
+  // GET /hosts/me/booking-sources); the months by the day the stay begins.
+  const sourcesBox = document.getElementById('sources-tool');
+  async function bookingSources(year = String(new Date().getFullYear())) {
+    if (!sourcesBox) return;
+    const B = T.sources;
+    const r = await S.call('/hosts/me/booking-sources?year=' + encodeURIComponent(year), { auth });
+    if (r.status !== 200) return void (sourcesBox.innerHTML = '');
+    const order = ['hostPage', 'widget', 'search', 'link', 'assistant'];
+    const months = [...new Set(r.data.map(x => x.month))];
+    const cell = (month, source) => {
+      const x = r.data.find(y => y.month === month && y.source === source);
+      return x ? `${x.bookings} <span class="muted small">(${B.nights.replace('{n}', x.nights)})</span>` : '—';
+    };
+    const monthName = month =>
+      new Date(month + '-01T00:00:00').toLocaleDateString(T.locale, { month: 'long', year: 'numeric' });
+    sourcesBox.innerHTML = `<section class="auth-card"><h2>${B.title}</h2><p class="muted small">${B.explain}</p>
+      <form class="inline"><div class="field"><label for="sources-year">${B.year}</label><input id="sources-year" name="year" type="number" min="2000" max="9998" value="${esc(year)}" /></div><button class="pill-btn" type="submit">${B.show}</button></form>
+      ${
+        months.length
+          ? `<table class="ledger-table tabular sources-table"><thead><tr><th>${B.month}</th>${order.map(x => `<th>${B.source[x]}</th>`).join('')}</tr></thead><tbody>${months.map(m => `<tr><td>${esc(monthName(m))}</td>${order.map(x => `<td>${cell(m, x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+          : `<p class="muted">${B.none}</p>`
+      }</section>`;
+    const form = sourcesBox.querySelector('form');
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      bookingSources(form.year.value);
+    });
+  }
+
+  // ---- the widget: a frame the host puts on their own site, showing the nights and the price of a stay, whose button opens the
+  // listing's page on OpenStay in a new tab (the direct-channel storm). Nothing to save: the code is the listing's.
+  function widget(l, box) {
+    if (l.status !== 'published') return;
+    const W = T.widget;
+    const src = new URL(
+      T.widget.path + '?id=' + encodeURIComponent(l.id) + '&lang=' + (T.locale.startsWith('en') ? 'en' : 'fr'),
+      location.href,
+    ).href;
+    const code = `<iframe src="${src}" width="360" height="300" style="border:0" title="OpenStay"></iframe>`;
+    box.innerHTML = `<details><summary>${W.title}</summary><p class="muted small">${W.explain}</p>
+      <div class="field"><label for="widget-${esc(l.id)}">${W.code}</label><textarea id="widget-${esc(l.id)}" rows="3" readonly>${esc(code)}</textarea></div>
+      <button type="button" class="pill-btn">${W.copy}</button> <a href="${esc(src)}" target="_blank" rel="noopener">${W.preview}</a></details>`;
+    box.querySelector('button').addEventListener('click', async e => {
+      try {
+        await navigator.clipboard.writeText(code);
+        e.currentTarget.textContent = W.copied;
+      } catch {
+        box.querySelector('textarea').select();
+      }
+    });
   }
 
   // ---- the photos: in order, the first is the cover; added from a file or from an address, moved, removed ---------

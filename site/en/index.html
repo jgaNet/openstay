@@ -675,7 +675,7 @@
     function listingCard(l, total) {
       const a = document.createElement('a');
       a.className = 'card';
-      a.href = `listing/${S.keep ? S.keep + '&' : '?'}checkIn=${checkIn}&checkOut=${checkOut}&guests=${q.guests}#${encodeURIComponent(l.id)}`;
+      a.href = `listing/${S.keep ? S.keep + '&' : '?'}checkIn=${checkIn}&checkOut=${checkOut}&guests=${q.guests}&source=search#${encodeURIComponent(l.id)}`;
       const rating = l.rating && l.rating.count ? `${l.rating.overall.toLocaleString(SEARCH_T.locale, { maximumFractionDigits: 1 })} <span class="muted" style="font-weight:400">(${l.rating.count})</span>` : '';
       const cover = l.photos && l.photos.length ? `<img src="${S.esc(l.photos[0].url)}" alt="" loading="lazy" class="cover-photo" />` : `<svg aria-hidden="true"><use href="#sc-${['sea', 'mount', 'city', 'field'][(l.id.charCodeAt(0) || 0) % 4]}"/></svg>`;
       a.innerHTML = `<div class="cover">${cover}${l.example ? `<span class="badge">${SEARCH_T.exampleW}</span>` : ''}<span class="heart" aria-hidden="true"><svg><use href="#ic-heart"/></svg></span></div>

@@ -24,7 +24,7 @@
     "site:pages": "tsx --tsconfig ./tsconfig.json src/Bootstrap/Site/writeIndexablePages.ts",
     "plugin:views": "tsx --tsconfig ./tsconfig.json src/Bootstrap/Mcp/views.ts",
     "plugin:zip": "cd plugins && rm -f openstay.zip && zip -qr openstay.zip openstay -x '*.DS_Store' && echo plugins/openstay.zip",
-    "test:site": "node --test --test-concurrency=1 tests/site/connect.browser.mjs tests/site/messages.browser.mjs tests/site/team-messages.browser.mjs tests/site/install.browser.mjs tests/site/offline.browser.mjs tests/site/mcp-app.browser.mjs tests/site/donate.browser.mjs tests/site/free-hosting.browser.mjs tests/site/passport.browser.mjs tests/site/payouts.browser.mjs tests/site/login.browser.mjs"
+    "test:site": "node --test --test-concurrency=1 tests/site/connect.browser.mjs tests/site/messages.browser.mjs tests/site/team-messages.browser.mjs tests/site/install.browser.mjs tests/site/offline.browser.mjs tests/site/mcp-app.browser.mjs tests/site/donate.browser.mjs tests/site/free-hosting.browser.mjs tests/site/direct-channel.browser.mjs tests/site/passport.browser.mjs tests/site/payouts.browser.mjs tests/site/login.browser.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^11",

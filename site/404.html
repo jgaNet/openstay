@@ -15,6 +15,13 @@
         var en = m[2] || (/^fr/i.test(navigator.language || '') ? '' : 'en/');
         location.replace(m[1] + en + 'approvals/' + location.search + '#' + m[3]);
       })();
+      // A host's page (/h/<name>, the direct-channel storm) is the host page's page with the name after the hash, in the
+      // language its link says (/en/h/<name>), and in French otherwise, as the listings' pages are.
+      (function () {
+        var m = location.pathname.match(/^(.*?\/)(en\/)?h\/([^\/]+)\/?$/);
+        if (!m) return;
+        location.replace(m[1] + (m[2] || '') + 'h/' + location.search + '#' + m[3]);
+      })();
     </script>
     <style>
       body {
