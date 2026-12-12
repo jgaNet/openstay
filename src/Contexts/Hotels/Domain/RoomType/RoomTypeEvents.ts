@@ -81,6 +81,45 @@ export class UnitsBlockedEvent extends DomainEvent<{
   at: string;
 }> {}
 
+/** The nights of some units the channel manager closed (ADR 149): each unit, by its listing's id, with the nights closed. */
+export class UnitsClosedByChannelEvent extends DomainEvent<{
+  roomTypeId: string;
+  units: { unitId: string; nights: string[] }[];
+  at: string;
+}> {}
+
+/** The nights of some units the channel manager had closed, now open again (ADR 149): each unit with the nights opened. */
+export class UnitsOpenedByChannelEvent extends DomainEvent<{
+  roomTypeId: string;
+  units: { unitId: string; nights: string[] }[];
+  at: string;
+}> {}
+
+/** The channel manager priced some nights of the type: each unit named is priced so on each night, in the minor unit of `currency`. */
+export class RoomTypeRatesSetEvent extends DomainEvent<{
+  roomTypeId: string;
+  unitIds: string[];
+  currency: string;
+  nights: { date: string; price: number }[];
+  at: string;
+}> {}
+
+/**
+ * The channel manager restricted some nights of the type: each unit named takes, on each night, the least number of nights of a stay
+ * arriving then, and whether it is closed to arrival or departure; null keeps what the night had.
+ */
+export class RoomTypeRestrictionsSetEvent extends DomainEvent<{
+  roomTypeId: string;
+  unitIds: string[];
+  nights: {
+    date: string;
+    minNightsFromArrival: number | null;
+    closedToArrival: boolean | null;
+    closedToDeparture: boolean | null;
+  }[];
+  at: string;
+}> {}
+
 /**
  * A room type was written in a language (the hotel-translations storm): its name and description there, and the units it has now, each
  * a listing written the same way. In the type's own language, they are its own text. The same text again records nothing.

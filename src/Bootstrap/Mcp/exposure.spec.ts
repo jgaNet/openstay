@@ -48,6 +48,7 @@ describe('the exposure fragments', () => {
       'confirm_arrival',
       'confirm_booking',
       'confirm_transfer',
+      'connect_establishment',
       'contest_transfer',
       'count_audience',
       'create_booking_quote',
@@ -60,6 +61,7 @@ describe('the exposure fragments', () => {
       'decline_booking_request',
       'describe_listing',
       'describe_passport',
+      'disconnect_establishment',
       'dismiss_report',
       'draft_listing',
       'edit_listing',
@@ -82,6 +84,8 @@ describe('the exposure fragments', () => {
       'get_calendar_conflicts',
       'get_calendar_link',
       'get_card_check',
+      'get_channel_activity',
+      'get_channel_connection',
       'get_channel_tourist_taxes',
       'get_claim',
       'get_conversation',
@@ -143,6 +147,7 @@ describe('the exposure fragments', () => {
       'locate_establishment',
       'locate_listing',
       'manage_listing_photos',
+      'map_room_types',
       'mark_conversation_read',
       'merge_setting_proposal',
       'message_accounts',
@@ -152,6 +157,7 @@ describe('the exposure fragments', () => {
       'open_host_page',
       'open_payout_account',
       'open_photo_upload_link',
+      'pause_channel_connection',
       'pay_booking',
       'pick_host_page_listings',
       'preview_date_change',
@@ -173,6 +179,7 @@ describe('the exposure fragments', () => {
       'report_passport_photo',
       'report_review',
       'request_approval',
+      'resume_channel_connection',
       'review_guest',
       'review_stay',
       'rotate_calendar_link',
@@ -194,6 +201,7 @@ describe('the exposure fragments', () => {
       'set_listing_default_language',
       'set_listing_time_zone',
       'set_listing_visibility',
+      'set_night_restrictions',
       'set_nightly_prices',
       'set_passport_visibility',
       'set_payout_schedule',
@@ -290,6 +298,28 @@ describe('the exposure fragments', () => {
     ]) {
       expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
         context: 'Hotels',
+        mcp: { read_only: false, risk: 'L2', approval: 'none' },
+        security: { caller: 'signed-in', scopes: ['accommodation:write'] },
+        execution: { idempotent: false },
+      });
+    }
+    // The channel manager's connection (the hotel-distribution storm): the members' reads, and the owner's and managers' commands at L2.
+    for (const name of ['get_channel_connection', 'get_channel_activity']) {
+      expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
+        context: 'Distribution',
+        mcp: { read_only: true, risk: 'L1' },
+        security: { caller: 'signed-in', scopes: ['accommodation:read'] },
+      });
+    }
+    for (const name of [
+      'connect_establishment',
+      'map_room_types',
+      'pause_channel_connection',
+      'resume_channel_connection',
+      'disconnect_establishment',
+    ]) {
+      expect(exposures.find(exposure => exposure.mcp.name === name)).toMatchObject({
+        context: 'Distribution',
         mcp: { read_only: false, risk: 'L2', approval: 'none' },
         security: { caller: 'signed-in', scopes: ['accommodation:write'] },
         execution: { idempotent: false },

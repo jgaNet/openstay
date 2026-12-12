@@ -7,6 +7,7 @@ import { BlockNightsInListingsCommandEvent } from '@Contexts/Booking/Application
 import { DeclineBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/DeclineBookingRequest/DeclineBookingRequestCommandEvent';
 import { LinkOutsideCalendarsCommandEvent } from '@Contexts/Booking/Application/Commands/LinkOutsideCalendars/LinkOutsideCalendarsCommandEvent';
 import { RotateCalendarLinkCommandEvent } from '@Contexts/Booking/Application/Commands/RotateCalendarLink/RotateCalendarLinkCommandEvent';
+import { SetNightRestrictionsCommandEvent } from '@Contexts/Booking/Application/Commands/SetNightRestrictions/SetNightRestrictionsCommandEvent';
 import { UnblockNightsCommandEvent } from '@Contexts/Booking/Application/Commands/UnblockNights/UnblockNightsCommandEvent';
 import { GetBookingQueryHandler } from '@Contexts/Booking/Application/Queries/GetBooking/GetBookingQueryHandler';
 import { GetBookingConditionsQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingConditions/GetBookingConditionsQueryHandler';
@@ -29,6 +30,7 @@ import {
   GetCalendarResSchema,
   GetNightsBookedResSchema,
   NightRangeBodySchema,
+  NightRestrictionsBodySchema,
   NightsBookedQuerySchema,
 } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes.schema';
 import {
@@ -173,6 +175,31 @@ export const hostOperations: Operation[] = [
         listingId: String(input.listingId),
         from: String(input.from),
         to: String(input.to),
+      }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        readCalendar(application, context, String(input.listingId), input.from, input.to),
+      );
+    },
+  },
+  {
+    name: 'SetNightRestrictions',
+    kind: 'command',
+    context: 'Booking',
+    anonymous: false,
+    idempotent: false,
+    input: withId('listingId', NightRestrictionsBodySchema as unknown as JsonSchema),
+    output: answer(GetCalendarResSchema as unknown as Answers),
+    command: input =>
+      SetNightRestrictionsCommandEvent.set({
+        listingId: String(input.listingId),
+        from: String(input.from),
+        to: String(input.to),
+        ...(input.minNightsFromArrival !== undefined
+          ? { minNightsFromArrival: input.minNightsFromArrival as number | null }
+          : {}),
+        ...(input.closedToArrival !== undefined ? { closedToArrival: input.closedToArrival as boolean } : {}),
+        ...(input.closedToDeparture !== undefined ? { closedToDeparture: input.closedToDeparture as boolean } : {}),
       }),
     async run(input, context, application) {
       return publishThen(this.command!, input, context, () =>

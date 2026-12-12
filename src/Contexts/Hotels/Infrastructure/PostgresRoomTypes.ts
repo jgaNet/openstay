@@ -18,6 +18,7 @@ export type RoomTypeRow = {
   capacity: number;
   language: string | null;
   translations_json: string | null;
+  channel_closed_json?: string | null;
   nightly_price: number;
   city: string;
   country: string;
@@ -45,6 +46,7 @@ export function roomTypeSnapshotOf(row: RoomTypeRow, unitIds: string[]): RoomTyp
     currency: row.currency,
     unitIds,
     addedAt: row.added_at,
+    channelClosed: JSON.parse(row.channel_closed_json ?? '{}'),
   };
 }
 
@@ -94,14 +96,26 @@ export class PostgresRoomTypes implements IRoomTypeRepository {
     return rows.map(row => row.listing_id);
   }
 
+  async findByEstablishment(establishmentId: string): Promise<RoomType[]> {
+    const rows = await this.database.all<RoomTypeRow>(
+      'SELECT * FROM room_types WHERE establishment_id = ? ORDER BY seq',
+      establishmentId,
+    );
+    const units = await unitsOf(
+      this.database,
+      rows.map(row => row.id),
+    );
+    return rows.map(row => RoomType.fromSnapshot(roomTypeSnapshotOf(row, units.get(row.id) ?? [])));
+  }
+
   async save(roomType: RoomType): Promise<IResult<undefined>> {
     const s = roomType.toSnapshot();
     const changes =
       s.version === 0
         ? await this.database.run(
             `INSERT INTO room_types (id, establishment_id, organisation_id, host_id, name, description, capacity, nightly_price,
-               city, country, currency, added_at, language, translations_json, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+               city, country, currency, added_at, language, translations_json, channel_closed_json, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
             s.id,
             s.establishmentId,
             s.organisationId,
@@ -116,10 +130,11 @@ export class PostgresRoomTypes implements IRoomTypeRepository {
             s.addedAt,
             s.language,
             JSON.stringify(s.translations),
+            JSON.stringify(s.channelClosed ?? {}),
           )
         : await this.database.run(
             `UPDATE room_types SET name = ?, description = ?, capacity = ?, nightly_price = ?, language = ?, translations_json = ?,
-               version = ?
+               channel_closed_json = ?, version = ?
               WHERE id = ? AND version = ?`,
             s.name,
             s.description,
@@ -127,6 +142,7 @@ export class PostgresRoomTypes implements IRoomTypeRepository {
             s.nightlyPrice,
             s.language,
             JSON.stringify(s.translations),
+            JSON.stringify(s.channelClosed ?? {}),
             s.version + 1,
             s.id,
             s.version,

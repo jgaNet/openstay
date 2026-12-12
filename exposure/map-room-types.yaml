@@ -1,0 +1,18 @@
+operation: MapRoomTypes
+context: Distribution
+mcp:
+  name: map_room_types
+  description: >-
+    Maps the room types of a connected establishment to its channel manager: each room type (roomTypeId) to the channel
+    manager's room type (channelRoomTypeId) and to the one rate of it OpenStay follows, the public one (channelRateId). The
+    mapping replaces the one the connection had; a type left out is not followed. Refused by name for a type that is not the
+    establishment's (RoomTypeNotOfEstablishment), a type or a channel manager's type mapped twice (InvalidMapping), a
+    disconnected connection (ConnectionDisconnected), or anyone but the owner or a manager (NotAnEstablishmentManager).
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false
