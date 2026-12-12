@@ -156,6 +156,7 @@
       <section class="auth-card" id="pay-card"><h3>${T.paymentTitle}</h3>${payBlock}</section>
       <section class="auth-card" id="arrival" hidden></section>
       <section class="auth-card" id="receipts" hidden><h3>${T.receipts}</h3><ul id="receipts-list"></ul></section>
+      <section class="auth-card" id="invoice" hidden></section>
       <section class="auth-card trust" id="trust"></section>`;
     protections(b);
     if (b.status === 'confirmed' && ((p && (p.status === 'paid' || p.status === 'declared')) || b.total === 0))
@@ -177,6 +178,8 @@
     );
     if (p && p.status === 'due' && !p.transfer) transferBlock(id).catch(() => null);
     receipts(id, b.currency).catch(() => null);
+    // A paid stay has an invoice, the host's, asked for here and read on its own printable page (ADR 149); a free one has none.
+    if (p && (p.status === 'paid' || p.status === 'declared') && b.total > 0) invoice(id).catch(() => null);
   }
 
   // ---- the traveller's protections on this booking, and the claim once the stay took place ----------------------
@@ -327,5 +330,51 @@
       )
       .join('');
     document.getElementById('receipts').hidden = false;
+  }
+
+  // ---- the invoice of a paid stay (ADR 149) ---------------------------------------------------------------------
+  async function invoice(id) {
+    const box = document.getElementById('invoice');
+    const I = T.invoice;
+    const r = await S.call('/bookings/' + encodeURIComponent(id) + '/invoice', { auth });
+    const page = `../invoice/?booking=${encodeURIComponent(id)}${S.keep ? '&' + S.keep.slice(1) : ''}`;
+    if (r.status === 200 && r.data) {
+      const inv = r.data;
+      const notes = (inv.creditNotes || []).filter(n => n.status === 'issued').length;
+      box.innerHTML =
+        inv.status === 'issued'
+          ? `<h3>${I.title}</h3><p>${esc(I.issued.replace('{number}', inv.number))}${notes ? ' ' + esc(I.notes.replace('{n}', notes)) : ''}</p>
+             <div class="actions"><a class="pill-btn primary" href="${page}">${I.see}</a></div>`
+          : `<h3>${I.title}</h3><p>${I.awaiting}</p>`;
+      box.hidden = false;
+      return;
+    }
+    if (r.status !== 404) return;
+    box.innerHTML = `<h3>${I.title}</h3><p class="muted">${I.intro}</p>
+      <form id="invoice-form" class="invoice-form">
+        <fieldset class="field"><legend>${I.to}</legend>
+          <label><input type="radio" name="kind" value="person" checked /> ${I.person}</label>
+          <label><input type="radio" name="kind" value="company" /> ${I.company}</label>
+        </fieldset>
+        <div class="field"><label for="invoice-name">${I.name}</label><input id="invoice-name" type="text" name="name" required maxlength="120" autocomplete="name" /></div>
+        <div class="field"><label for="invoice-address">${I.address}</label><textarea id="invoice-address" name="address" required maxlength="400" rows="3" autocomplete="street-address"></textarea></div>
+        <div class="field"><label for="invoice-vat">${I.vat}</label><input id="invoice-vat" type="text" name="vatNumber" maxlength="40" /><span class="hint">${I.vatHint}</span></div>
+        <p class="muted small">${I.final}</p>
+        <button class="pill-btn primary" type="submit">${I.ask}</button>
+      </form>`;
+    box.hidden = false;
+    const form = document.getElementById('invoice-form');
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      busy(form.querySelector('button[type=submit]'), async () => {
+        hide();
+        const billedTo = { kind: form.kind.value, name: form.name.value, address: form.address.value };
+        if (form.vatNumber.value.trim()) billedTo.vatNumber = form.vatNumber.value.trim();
+        const made = await command('/bookings/' + encodeURIComponent(id) + '/invoice', { body: { billedTo }, auth });
+        if (!made) return;
+        show('ok', made.result && made.result.status === 'issued' ? I.doneIssued : I.doneAwaiting);
+        invoice(id);
+      });
+    });
   }
 })();

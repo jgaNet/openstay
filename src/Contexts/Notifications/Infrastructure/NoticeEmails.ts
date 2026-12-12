@@ -417,7 +417,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
     }
 
     case 'invoice-awaiting-host': {
-      const details = page('host/payouts/#invoicing');
+      const details = page('host/#invoicing');
       return lang === 'fr'
         ? {
             subject: 'Un voyageur attend sa facture',

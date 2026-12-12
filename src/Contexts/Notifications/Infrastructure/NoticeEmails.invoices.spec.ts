@@ -3,7 +3,7 @@ import { noticeEmail, recipientOf } from './NoticeEmails';
 const site = 'https://openstay.test';
 
 describe('The emails of an invoice (ADR 149)', () => {
-  it('asks the host in French for their invoicing details, on their payouts page', () => {
+  it('asks the host in French for their invoicing details, on their host page', () => {
     const notice = {
       id: 'awaiting-inv-1',
       kind: 'invoice-awaiting-host' as const,
@@ -15,7 +15,7 @@ describe('The emails of an invoice (ADR 149)', () => {
 
     expect(email.subject).toBe('Un voyageur attend sa facture');
     expect(email.text).toContain('attend vos coordonnées de facturation');
-    expect(email.text).toContain('https://openstay.test/host/payouts/#invoicing');
+    expect(email.text).toContain('https://openstay.test/host/#invoicing');
     expect(recipientOf(notice)).toEqual({ accountId: 'host-1' });
   });
 
