@@ -46,6 +46,25 @@ import {
   GetImportedCalendarsResSchema,
   LinkOutsideCalendarsBodySchema,
 } from '@Contexts/Booking/Presentation/API/REST/Routes/imported-calendars.routes.schema';
+import { CancelOutsideStayCommandEvent } from '@Contexts/Booking/Application/Commands/CancelOutsideStay/CancelOutsideStayCommandEvent';
+import { CompleteOutsideStayCommandEvent } from '@Contexts/Booking/Application/Commands/CompleteOutsideStay/CompleteOutsideStayCommandEvent';
+import { RecordOutsideStayCommandEvent } from '@Contexts/Booking/Application/Commands/RecordOutsideStay/RecordOutsideStayCommandEvent';
+import { SetChannelTouristTaxCommandEvent } from '@Contexts/Booking/Application/Commands/SetChannelTouristTax/SetChannelTouristTaxCommandEvent';
+import { GetChannelTouristTaxesQueryHandler } from '@Contexts/Booking/Application/Queries/GetChannelTouristTaxes/GetChannelTouristTaxesQueryHandler';
+import { GetOutsideEarningsQueryHandler } from '@Contexts/Booking/Application/Queries/GetOutsideEarnings/GetOutsideEarningsQueryHandler';
+import { GetOutsideStaysQueryHandler } from '@Contexts/Booking/Application/Queries/GetOutsideStays/GetOutsideStaysQueryHandler';
+import { GetTouristTaxToDeclareQueryHandler } from '@Contexts/Booking/Application/Queries/GetTouristTaxToDeclare/GetTouristTaxToDeclareQueryHandler';
+import {
+  CompleteOutsideStayBodySchema,
+  GetChannelTouristTaxesResSchema,
+  GetOutsideEarningsResSchema,
+  GetOutsideStaysResSchema,
+  GetTouristTaxToDeclareResSchema,
+  OutsideEarningsQuerySchema,
+  RecordOutsideStayBodySchema,
+  SetChannelTouristTaxBodySchema,
+  TouristTaxToDeclareQuerySchema,
+} from '@Contexts/Booking/Presentation/API/REST/Routes/outside-stays.routes.schema';
 import { MarkConversationReadCommandEvent } from '@Contexts/Messaging/Application/Commands/MarkConversationRead/MarkConversationReadCommandEvent';
 import { ReportMessageCommandEvent } from '@Contexts/Messaging/Application/Commands/ReportMessage/ReportMessageCommandEvent';
 import { SendMessageCommandEvent } from '@Contexts/Messaging/Application/Commands/SendMessage/SendMessageCommandEvent';
@@ -115,6 +134,20 @@ const readBooking = (application: Application, context: ExecutionContext, bookin
 
 const readConversation = (application: Application, context: ExecutionContext, id: string) =>
   application.getModule('Messaging').getQuery(GetConversationQueryHandler).handle({ id }, context);
+
+const readOutsideStays = (application: Application, context: ExecutionContext, listingId: string) =>
+  application.getModule('Booking').getQuery(GetOutsideStaysQueryHandler).handle({ listingId }, context).then(items);
+
+/** The fields of a stay taken elsewhere the host gives: only those the call carries, so a field left out keeps its value. */
+const OUTSIDE_FIELDS = ['channel', 'guestName', 'guests', 'amount', 'currency', 'notes'] as const;
+const outsideDetails = (input: Input) =>
+  Object.fromEntries(OUTSIDE_FIELDS.filter(field => field in input).map(field => [field, input[field]]));
+
+const STAY_DONE: JsonSchema = {
+  type: 'object',
+  required: ['done', 'stayId'],
+  properties: { done: { type: 'boolean' }, stayId: { type: 'string' } },
+};
 
 const query = (
   name: string,
@@ -340,6 +373,109 @@ export const hostOperations: Operation[] = [
         .getModule('Booking')
         .getQuery(GetHostOccupancyQueryHandler)
         .handle({ from: String(input.from), to: String(input.to) }, context)
+        .then(items),
+  ),
+  // The stays taken elsewhere (the outside-stays storm): each command answers as the caller reads the thing afterwards.
+  {
+    name: 'RecordOutsideStay',
+    kind: 'command',
+    context: 'Booking',
+    anonymous: false,
+    idempotent: false,
+    input: withId('listingId', RecordOutsideStayBodySchema as unknown as JsonSchema),
+    output: answer(GetOutsideStaysResSchema as unknown as Answers),
+    command: input =>
+      RecordOutsideStayCommandEvent.set({
+        ...outsideDetails(input),
+        listingId: String(input.listingId),
+        from: String(input.from),
+        to: String(input.to),
+      }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        readOutsideStays(application, context, String(input.listingId)),
+      );
+    },
+  },
+  {
+    name: 'CompleteOutsideStay',
+    kind: 'command',
+    context: 'Booking',
+    anonymous: false,
+    idempotent: false,
+    input: withId('stayId', CompleteOutsideStayBodySchema as unknown as JsonSchema),
+    output: STAY_DONE,
+    command: input => CompleteOutsideStayCommandEvent.set({ ...outsideDetails(input), id: String(input.stayId) }),
+    async run(input, context) {
+      return publishThen(this.command!, input, context, async () => Result.ok({ done: true, stayId: input.stayId }));
+    },
+  },
+  {
+    name: 'CancelOutsideStay',
+    kind: 'command',
+    context: 'Booking',
+    anonymous: false,
+    idempotent: false,
+    input: { type: 'object', required: ['stayId'], properties: { stayId: { type: 'string' } } },
+    output: STAY_DONE,
+    command: input => CancelOutsideStayCommandEvent.set({ id: String(input.stayId) }),
+    async run(input, context) {
+      return publishThen(this.command!, input, context, async () => Result.ok({ done: true, stayId: input.stayId }));
+    },
+  },
+  {
+    name: 'SetChannelTouristTax',
+    kind: 'command',
+    context: 'Booking',
+    anonymous: false,
+    idempotent: false,
+    input: withId('channel', SetChannelTouristTaxBodySchema as unknown as JsonSchema),
+    output: answer(GetChannelTouristTaxesResSchema as unknown as Answers),
+    command: input =>
+      SetChannelTouristTaxCommandEvent.set({ channel: String(input.channel), collects: input.collects as boolean }),
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        application.getModule('Booking').getQuery(GetChannelTouristTaxesQueryHandler).handle({}, context).then(items),
+      );
+    },
+  },
+  query(
+    'GetOutsideStays',
+    'Booking',
+    { type: 'object', required: ['listingId'], properties: { listingId: { type: 'string' } } },
+    GetOutsideStaysResSchema as unknown as Answers,
+    (input, context, application) => readOutsideStays(application, context, String(input.listingId)),
+  ),
+  query(
+    'GetChannelTouristTaxes',
+    'Booking',
+    { type: 'object', properties: {} },
+    GetChannelTouristTaxesResSchema as unknown as Answers,
+    (_input, context, application) =>
+      application.getModule('Booking').getQuery(GetChannelTouristTaxesQueryHandler).handle({}, context).then(items),
+  ),
+  query(
+    'GetOutsideEarnings',
+    'Booking',
+    OutsideEarningsQuerySchema as unknown as JsonSchema,
+    GetOutsideEarningsResSchema as unknown as Answers,
+    (input, context, application) =>
+      application
+        .getModule('Booking')
+        .getQuery(GetOutsideEarningsQueryHandler)
+        .handle({ year: String(input.year), currency: str(input.currency) }, context)
+        .then(items),
+  ),
+  query(
+    'GetTouristTaxToDeclare',
+    'Booking',
+    TouristTaxToDeclareQuerySchema as unknown as JsonSchema,
+    GetTouristTaxToDeclareResSchema as unknown as Answers,
+    (input, context, application) =>
+      application
+        .getModule('Booking')
+        .getQuery(GetTouristTaxToDeclareQueryHandler)
+        .handle({ year: String(input.year) }, context)
         .then(items),
   ),
   {

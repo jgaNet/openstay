@@ -1,0 +1,14 @@
+operation: CancelOutsideStay
+context: Booking
+mcp:
+  name: cancel_outside_stay
+  description: >-
+    Cancels a stay the host recorded by hand (stayId), which frees its nights in the listing's calendar. A stay imported from an outside calendar is refused by name (ImportedStayNotCancellable): it ends when its event leaves that calendar. Refused by name too for a caller who is not its host (NotTheStayHost) and a stay already cancelled (OutsideStayCancelled).
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:write]
+execution:
+  idempotent: false

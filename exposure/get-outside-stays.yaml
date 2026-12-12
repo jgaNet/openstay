@@ -1,0 +1,14 @@
+operation: GetOutsideStays
+context: Booking
+mcp:
+  name: get_outside_stays
+  description: >-
+    The stays taken elsewhere at a listing of the host's (listingId), by arrival: those imported from its outside calendars and those recorded by hand, each with its channel, guest's name (erased three years after the stay), guests, amount, currency, notes and status (active, ended when its event left its calendar, cancelled).
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

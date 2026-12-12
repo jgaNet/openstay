@@ -38,6 +38,7 @@
     bookingSources();
     if (!r.data.length) return void (list.innerHTML = `<div class="empty"><p>${T.none}</p></div>`);
     list.innerHTML = '';
+    elsewhereFigures();
     for (const l of r.data) {
       const unit = units.get(l.id);
       const card = document.createElement('section');
@@ -46,7 +47,7 @@
       const active = l.status === 'published' || l.status === 'archived';
       card.className = 'auth-card listing-card' + (active ? '' : ' inactive');
       card.id = 'l-' + l.id;
-      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span class="summary-pills">${pills(l)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="settings-tool"></div><div class="arrival-tool"></div><div class="free-tool"></div><div class="booking-mode-tool"></div><div class="calendars-tool"></div><div class="visibility-tool"></div><div class="widget-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
+      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span class="summary-pills">${pills(l)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="settings-tool"></div><div class="arrival-tool"></div><div class="free-tool"></div><div class="booking-mode-tool"></div><div class="calendars-tool"></div><div class="elsewhere-tool"></div><div class="visibility-tool"></div><div class="widget-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
       unfold(card, !active);
       card.querySelector('.listing-summary').addEventListener('click', () => {
         const open = !card.classList.contains('open');
@@ -70,6 +71,7 @@
       freeHosting(l, card.querySelector('.free-tool'));
       bookingMode(l, card.querySelector('.booking-mode-tool'));
       outsideCalendars(l, card.querySelector('.calendars-tool'));
+      outsideStays(l, card.querySelector('.elsewhere-tool'));
       visibility(l, card, card.querySelector('.visibility-tool'));
       if (!unit) widget(l, card.querySelector('.widget-tool'));
       verification(l, card.querySelector('.verification'));
@@ -443,6 +445,205 @@
       if (r.status === 200 && Array.isArray(r.data)) render(r.data);
     };
     load().catch(() => {});
+  }
+
+  // ---- the stays taken elsewhere (the outside-stays storm): those the outside calendars' events made and those recorded by hand
+  // (GET /listings/{id}/outside-stays), each completed with what the host knows (PUT /outside-stays/{id}), one recorded by hand
+  // cancelled (POST /outside-stays/{id}/cancel), and a new one recorded by hand (POST /listings/{id}/outside-stays). Every refusal is
+  // the API's, by its name.
+  const CHANNELS = ['airbnb', 'bookingCom', 'vrbo', 'phone', 'direct', 'other'];
+  const detailsFields = (E, id, stay) => {
+    const v = name => (stay && stay[name] !== null && stay[name] !== undefined ? esc(String(stay[name])) : '');
+    const amount = stay && stay.amount !== null && stay.amount !== undefined ? String(stay.amount / 100) : '';
+    return `<div class="two"><div class="field"><label for="ch-${id}">${E.channel}</label><select id="ch-${id}" name="channel"><option value="">${E.unknown}</option>${CHANNELS.map(
+      c => `<option value="${c}" ${stay && stay.channel === c ? 'selected' : ''}>${E.channels[c]}</option>`,
+    ).join(
+      '',
+    )}</select></div><div class="field"><label for="gn-${id}">${E.guestName}</label><input id="gn-${id}" name="guestName" value="${v('guestName')}" maxlength="100" /></div></div>
+      <div class="two"><div class="field"><label for="gs-${id}">${E.guests}</label><input id="gs-${id}" name="guests" type="number" min="1" value="${v('guests')}" /></div><div class="field"><label for="am-${id}">${E.amount}</label><input id="am-${id}" name="amount" type="number" min="0" step="0.01" value="${amount}" /></div><div class="field"><label for="cu-${id}">${E.currency}</label><input id="cu-${id}" name="currency" value="${v('currency')}" maxlength="3" placeholder="EUR" /></div></div>
+      <div class="field"><label for="no-${id}">${E.notes}</label><textarea id="no-${id}" name="notes" rows="2">${v('notes')}</textarea></div>`;
+  };
+  // What the form says, each field null when left empty: completing a stay with an empty field clears it.
+  const detailsOf = form => {
+    const text = name => form.elements[name].value.trim() || null;
+    const number = name => (form.elements[name].value === '' ? null : Number(form.elements[name].value));
+    const amount = number('amount');
+    return {
+      channel: text('channel'),
+      guestName: text('guestName'),
+      guests: number('guests'),
+      amount: amount === null ? null : Math.round(amount * 100),
+      currency: text('currency') && text('currency').toUpperCase(),
+      notes: text('notes'),
+    };
+  };
+  function outsideStays(l, box) {
+    if (l.status === 'archived') return;
+    const E = T.elsewhere;
+    const render = stays => {
+      const standing = stays.filter(each => each.status === 'active');
+      box.innerHTML = `<details><summary>${E.title} <span class="muted small">· ${standing.length ? E.count.replace('{n}', standing.length) : E.none}</span></summary>
+        <p class="muted small">${E.hint}</p>
+        <ul class="calendar-links">${stays
+          .map(
+            each => `<li data-stay="${esc(each.id)}"><strong>${esc(each.checkIn)} → ${esc(each.checkOut)}</strong> <span class="badge">${E.mark}${each.channel ? ' · ' + E.channels[each.channel] : ''}</span>
+            <span class="muted small">${E.source[each.source]} · ${E.status[each.status]}${each.guestErased ? ' · ' + E.erased : ''}</span>
+            ${
+              each.status === 'cancelled'
+                ? ''
+                : `<form class="report-form complete">${detailsFields(E, esc(each.id), each)}<button class="pill-btn" type="submit">${E.complete}</button>${
+                    each.source === 'recorded' && each.status === 'active'
+                      ? ` <button class="pill-btn cancel" type="button">${E.cancel}</button>`
+                      : ''
+                  }</form>`
+            }</li>`,
+          )
+          .join('')}</ul>
+        <form class="report-form record"><p><strong>${E.record}</strong></p><div class="two"><div class="field"><label for="from-${esc(l.id)}">${E.from}</label><input id="from-${esc(l.id)}" name="from" type="date" required /></div><div class="field"><label for="to-${esc(l.id)}">${E.to}</label><input id="to-${esc(l.id)}" name="to" type="date" required /></div></div>
+        ${detailsFields(E, 'new-' + esc(l.id), null)}<button class="pill-btn" type="submit">${E.recordIt}</button></form></details>`;
+      box.querySelector('details').open = box.dataset.open === '1';
+      const after = async message => {
+        box.dataset.open = '1';
+        await load();
+        show('ok', message);
+      };
+      box.querySelectorAll('li[data-stay]').forEach(li => {
+        const id = li.dataset.stay;
+        const form = li.querySelector('form.complete');
+        if (!form) return;
+        form.addEventListener('submit', e => {
+          e.preventDefault();
+          busy(form.querySelector('button[type=submit]'), async () => {
+            hide();
+            const made = await command('/outside-stays/' + encodeURIComponent(id), {
+              method: 'PUT',
+              body: detailsOf(form),
+              auth,
+            });
+            if (made) await after(E.completed);
+          });
+        });
+        const cancel = form.querySelector('button.cancel');
+        if (cancel)
+          cancel.addEventListener('click', () =>
+            busy(cancel, async () => {
+              hide();
+              if (!confirm(E.confirmCancel)) return;
+              const made = await command('/outside-stays/' + encodeURIComponent(id) + '/cancel', {
+                method: 'POST',
+                auth,
+              });
+              if (made) await after(E.cancelled);
+            }),
+          );
+      });
+      const record = box.querySelector('form.record');
+      record.addEventListener('submit', e => {
+        e.preventDefault();
+        busy(record.querySelector('button'), async () => {
+          hide();
+          const body = { from: record.elements.from.value, to: record.elements.to.value };
+          for (const [name, value] of Object.entries(detailsOf(record))) if (value !== null) body[name] = value;
+          const made = await command('/listings/' + encodeURIComponent(l.id) + '/outside-stays', {
+            method: 'POST',
+            body,
+            auth,
+          });
+          if (made) await after(E.recorded);
+        });
+      });
+    };
+    const load = async () => {
+      const r = await S.call('/listings/' + encodeURIComponent(l.id) + '/outside-stays', { auth });
+      if (r.status === 200 && Array.isArray(r.data)) render(r.data);
+    };
+    load().catch(() => {});
+  }
+
+  // ---- the host's settings and figures for the stays taken elsewhere (the outside-stays storm): which channel collects the tourist
+  // tax (GET /hosts/me/channels, PUT /hosts/me/channels/{channel}/tourist-tax), what they earned elsewhere in a year
+  // (GET /hosts/me/outside-earnings) and the tourist tax they declare (GET /hosts/me/tourist-tax-to-declare).
+  function elsewhereFigures() {
+    const E = T.elsewhere;
+    const box = document.createElement('section');
+    box.className = 'auth-card elsewhere-figures';
+    list.appendChild(box);
+    const year = String(new Date().getUTCFullYear());
+    const money = (amount, currency) => S.money(amount, currency, T.locale);
+    const render = (channels, earnings, taxes, asked) => {
+      box.innerHTML = `<details><summary>${E.figures}</summary>
+        <form class="inline year"><div class="field"><label for="elsewhere-year">${E.year}</label><input id="elsewhere-year" name="year" value="${esc(asked)}" inputmode="numeric" maxlength="4" /></div><button class="pill-btn" type="submit">${E.read}</button></form>
+        <h3>${E.earnings}</h3>${
+          earnings.length
+            ? `<table class="ledger-table tabular"><thead><tr><th>${E.month}</th><th>${E.stays}</th><th>${E.amount}</th></tr></thead><tbody>${earnings
+                .map(
+                  each =>
+                    `<tr><td>${esc(each.month)}</td><td>${each.stays}</td><td>${esc(money(each.amount, each.currency))}</td></tr>`,
+                )
+                .join('')}</tbody></table><p class="muted small">${E.earningsNote}</p>`
+            : `<p class="muted small">${E.noEarnings}</p>`
+        }
+        <h3>${E.tax}</h3>${
+          taxes.length
+            ? `<table class="ledger-table tabular"><thead><tr><th>${E.city}</th><th>${E.month}</th><th>${E.nights}</th><th>${E.guestNights}</th><th>${E.amount}</th></tr></thead><tbody>${taxes
+                .map(
+                  each =>
+                    `<tr><td>${esc(each.city)}</td><td>${esc(each.month)}</td><td>${each.nights}</td><td>${each.guestNights}</td><td>${esc(money(each.amount, each.currency))}</td></tr>`,
+                )
+                .join('')}</tbody></table>`
+            : `<p class="muted small">${E.noTax}</p>`
+        }
+        <h3>${E.collects}</h3><p class="muted small">${E.collectsHint}</p>
+        <form class="inline channels">${channels
+          .map(
+            each =>
+              `<div class="field"><label><input type="checkbox" name="${esc(each.channel)}" ${each.collects ? 'checked' : ''} /> ${E.channels[each.channel] || esc(each.channel)}</label></div>`,
+          )
+          .join('')}<button class="pill-btn" type="submit">${E.saveChannels}</button></form></details>`;
+      box.querySelector('details').open = box.dataset.open === '1';
+      box.querySelector('form.year').addEventListener('submit', e => {
+        e.preventDefault();
+        box.dataset.open = '1';
+        load(e.currentTarget.elements.year.value.trim()).catch(() => show('error', T.network));
+      });
+      const form = box.querySelector('form.channels');
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        busy(form.querySelector('button'), async () => {
+          hide();
+          for (const each of channels) {
+            const collects = form.elements[each.channel].checked;
+            if (collects === each.collects) continue;
+            const made = await command('/hosts/me/channels/' + encodeURIComponent(each.channel) + '/tourist-tax', {
+              method: 'PUT',
+              body: { collects },
+              auth,
+            });
+            if (!made) return;
+          }
+          box.dataset.open = '1';
+          await load(asked);
+          show('ok', E.channelsSaved);
+        });
+      });
+    };
+    const load = async asked => {
+      const q = '?year=' + encodeURIComponent(asked);
+      const [channels, earnings, taxes] = await Promise.all([
+        S.call('/hosts/me/channels', { auth }),
+        S.call('/hosts/me/outside-earnings' + q, { auth }),
+        S.call('/hosts/me/tourist-tax-to-declare' + q, { auth }),
+      ]);
+      if (channels.status !== 200) return void box.remove();
+      if (earnings.status === 400) show('error', E.badYear);
+      render(
+        channels.data,
+        earnings.status === 200 ? earnings.data : [],
+        taxes.status === 200 ? taxes.data : [],
+        asked,
+      );
+    };
+    load(year).catch(() => {});
   }
 
   function visibility(l, card, box) {

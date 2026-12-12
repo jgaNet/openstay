@@ -6,7 +6,7 @@ intent: >-
   its channel, its guest, its guests' number, its amount and notes; those stays count in the host's dashboard, occupancy
   and earnings, apart from the money OpenStay moved, in the city's cap on nights, and in the tourist tax the host has to
   declare when the channel did not collect it.
-done: false
+done: true
 hotSpots:
 - question: What is a stay taken elsewhere?
   decision: >-
