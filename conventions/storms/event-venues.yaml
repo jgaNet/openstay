@@ -1,0 +1,160 @@
+# Event venues, as the session of 12 December 2026 decided it: a host lets a party hall, a reception room or any place for a
+# gathering, by the day, on request; the renter says what the event is; a deposit its host sets is held on the renter's card the
+# day before and released after, unless a damage its host declared was decided otherwise.
+schemaVersion: 1
+feature: event-venues
+intent: >-
+  A host makes a listing an event venue: how many people it receives, which events it takes from a closed list, the deposit it
+  asks; it may also sleep people. It is let by the day, 1 to 3 days, always on request: the renter names the event, the number of
+  people and of those who sleep, with a message. Once accepted, a deposit is held on the renter's card the day before and released
+  three days after, unless the host declared damage in time, which an administrator decides.
+done: false
+hot_spots:
+- question: Where does an event venue live?
+  decision: >-
+    In a listing its host declares an event venue (the owner, 12 December 2026), as a free listing is declared free: it keeps the
+    calendar, the search, the requests, the payment, the reviews and the conversations of every listing, so no day is ever let
+    twice. Listings decides it (EventVenueSet); Booking reads it with the listing's terms.
+- question: How is a venue let?
+  decision: >-
+    By the day (the owner, 12 December 2026): a day taken is a night of the calendar, priced by the listing's price for a night,
+    read as a price for a day, with its cleaning fee. The hours of access and of the end are the house rules' arrival and departure
+    times. Its extra guest fee stays possible, for the people received beyond a number.
+- question: How long may an event be?
+  decision: >-
+    1 to 3 days (the owner, 12 December 2026), so that a deposit held the day before and released three days after the end fits
+    the seven days a provider holds an amount; a longer one is refused by name (EventTooLong).
+- question: Does anybody sleep at a venue?
+  decision: >-
+    It may (the owner, 12 December 2026). A venue has two capacities: the people it receives (1 to 10,000) and those it sleeps (its
+    capacity, 0 for a venue that sleeps nobody). The sleepers follow the rules of a let: the tourist tax is owed per sleeper and
+    night, the registration number is asked where the city asks one of a let when it sleeps anyone, and its days count towards the
+    city's night cap when anyone sleeps. Sleeping is included in the price of the day.
+- question: How is a venue asked for?
+  decision: >-
+    Always on request (the owner, 12 December 2026): making a listing a venue sets it on request, and an instant mode is refused
+    while it is one (VenueIsOnRequest). The request names the event, one its host takes (EventTypeNotTaken), the number of people
+    (TooManyAttendees past what it receives) and of sleepers (TooManySleepers past what it sleeps), with a message to the host
+    (IntroductionMissing without one).
+- question: Which events?
+  decision: >-
+    A closed list (the owner, 12 December 2026): a wedding, a birthday, a family party, a seminar or a meeting, an association's
+    party, a concert or a show, another event. The host ticks those the venue takes, one at least (UnknownEventType,
+    NoEventTypeTaken); a search may name one.
+- question: Can a venue be free?
+  decision: >-
+    No (the owner, 12 December 2026): making a free listing a venue, or a venue free, is refused by name (VenueIsNotFree).
+- question: How is a venue found?
+  decision: >-
+    With the homes (the owner, 12 December 2026): every search finds venues, said as venues, with the people they receive and those
+    they sleep; the number of guests a search names is compared to the people received. A filter shows the venues only, and one
+    event type may be named.
+- question: What guards the host against damage?
+  decision: >-
+    A deposit its host sets (the owner, 12 December 2026), 0 to 3,000 in the listing's currency, 0 for none (InvalidDeposit). A
+    renter asks for a venue with a deposit once their card is verified at the provider (CardNotVerified), the card the deposit is
+    then held on. Payments holds it the day before the event and releases it three days after its end, each by a sweep of its own;
+    the money stays the renter's until an administrator decides otherwise.
+- question: What if the deposit cannot be held?
+  decision: >-
+    The renter and the host are told (the owner, 12 December 2026; DepositHoldFailed, through Payments' relationship with
+    Notifications, which the traveller-invoices storm declared). The renter may have another card verified and ask for the hold
+    again; the host may cancel the booking, as a host cancels today, or keep the event without a deposit (DepositWaived).
+- question: Who decides the damage?
+  decision: >-
+    The host declares it, OpenStay decides (the owner, 12 December 2026): a damage claim of the host in Support, with an amount no
+    larger than the deposit held (DamageAboveDeposit), a description, before the deposit is released (DamageClaimTooLate, and
+    NoDepositHeld for a booking with none). The renter answers it as a claim is answered; an administrator decides the amount taken,
+    as a claim is decided. A deposit with a damage claim undecided is not released by the sweep; one still undecided when the hold
+    would end is released, as the provider would release it. Payments takes the amount decided and pays it to the host with their
+    next payout.
+contexts:
+- id: Listings
+  commands:
+  - name: SetEventVenue
+    actor: a signed-in account
+    route: PUT /listings/{id}/event-venue
+    aggregate: Listing
+    events:
+    - EventVenueSet
+  queries:
+  - name: GetEventTypes
+    actor: anyone
+    route: GET /event-types
+  events:
+  - EventVenueSet
+- id: Payments
+  commands:
+  - name: RetryDepositHold
+    actor: a signed-in account
+    route: POST /bookings/{id}/deposit/hold
+    aggregate: Deposit
+    events:
+    - DepositHeld
+    - DepositHoldFailed
+  - name: WaiveDeposit
+    actor: a signed-in account
+    route: POST /bookings/{id}/deposit/waive
+    aggregate: Deposit
+    events:
+    - DepositWaived
+  queries:
+  - name: GetDeposit
+    actor: a signed-in account
+    route: GET /bookings/{id}/deposit
+  events:
+  - DepositCaptured
+  - DepositClaimed
+  - DepositHeld
+  - DepositHoldFailed
+  - DepositReleased
+  - DepositRequested
+  - DepositWaived
+  policies:
+  - 'on': DepositHoldFailed
+    kind: domain-event
+    publishes:
+    - DepositHoldFailed
+    events: []
+  - 'on': DepositCaptureDecided
+    kind: integration-event
+    publishes: []
+    events:
+    - DepositCaptured
+- id: Support
+  commands:
+  - name: OpenDamageClaim
+    actor: a signed-in account
+    route: POST /bookings/{id}/damage-claims
+    aggregate: Claim
+    events:
+    - ClaimOpened
+  queries: []
+  events: []
+  policies:
+  - 'on': ClaimDecided
+    kind: domain-event
+    publishes:
+    - DepositCaptureDecided
+    events: []
+- id: Notifications
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': DepositHoldFailed
+    kind: integration-event
+    publishes: []
+    events:
+    - NoticeOwed
+links:
+- mechanism: integration-event
+  upstream: Support
+  downstream: Payments
+  contracts:
+  - DepositCaptureDecided
+- mechanism: integration-event
+  upstream: Payments
+  downstream: Notifications
+  contracts:
+  - DepositHoldFailed
