@@ -12,8 +12,8 @@ import { IConnectionRepository } from '@Contexts/Distribution/Domain/Connection/
 /**
  * The reaction to Booking's word that a confirmed booking moved to other dates (ADR 149): a booking told to a channel manager has its
  * change told, as a modified reservation (ReservationChangeTold), or noted as not told, with why. A booking never told is ignored.
- * Booking's fact names the new first night and the new total, not the new day of departure: the stay told keeps the length it had when
- * it was told (a gap of the published fact, which an added optional `checkOut` would close).
+ * Booking's fact names the new stay's first night, its day of departure and its total; a fact published before the day of departure was
+ * added to it names none, and the stay told then keeps the length it had when it was told.
  */
 export class BookingDatesChangedIntegrationEventHandler extends EventHandler<BookingDatesChangedIntegrationEvent> {
   constructor(
@@ -27,11 +27,12 @@ export class BookingDatesChangedIntegrationEventHandler extends EventHandler<Boo
 
   async execute(event: BookingDatesChangedIntegrationEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const { bookingId, checkIn, total } = event.payload;
+    const told = event.payload.checkOut;
     const connection = await this.connections.findByReservation(bookingId);
     const reservation = connection?.reservationOf(bookingId);
     if (!connection || !reservation || connection.status === 'disconnected') return Result.ok();
 
-    const checkOut = sameLength(reservation.checkIn, reservation.checkOut, checkIn);
+    const checkOut = told ?? sameLength(reservation.checkIn, reservation.checkOut, checkIn);
     const stay = { checkIn, checkOut, total };
     if (!connection.changes(bookingId, stay)) return Result.ok();
 

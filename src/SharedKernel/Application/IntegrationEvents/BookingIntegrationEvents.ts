@@ -43,6 +43,11 @@ export interface BookingDatesChangedPayload {
   bookingId: string;
   /** The new stay's first night, YYYY-MM-DD: a payment still due follows it, as it follows the total (ADR 42). */
   checkIn: string;
+  /**
+   * The new stay's day of departure, YYYY-MM-DD: added as an optional field (the hotel-distribution storm), so that a channel manager is
+   * told the stay as it now is; absent from a fact published before it.
+   */
+  checkOut?: string;
   /** The new stay's tourist tax for the city, in cents (ADR 42). */
   touristTax: number;
   /** The new stay's card fee line, in cents, inside `total`; 0 or absent without one (feature 90). */

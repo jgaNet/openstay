@@ -4,6 +4,7 @@ import { Role } from '@SharedKernel/Domain';
 import {
   BookingCancelledIntegrationEvent,
   BookingConfirmedIntegrationEvent,
+  BookingDatesChangedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 
 import { ConnectEstablishmentCommandEvent } from '@Contexts/Distribution/Application/Commands/ConnectEstablishment/ConnectEstablishmentCommandEvent';
@@ -12,6 +13,7 @@ import { ReceiveChannelUpdateCommandEvent } from '@Contexts/Distribution/Applica
 import { ReceiveChannelUpdateCommandHandler } from '@Contexts/Distribution/Application/Commands/ReceiveChannelUpdate/ReceiveChannelUpdateCommandHandler';
 import { BookingCancelledIntegrationEventHandler } from '@Contexts/Distribution/Application/Events/BookingCancelledIntegrationEventHandler';
 import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Distribution/Application/Events/BookingConfirmedIntegrationEventHandler';
+import { BookingDatesChangedIntegrationEventHandler } from '@Contexts/Distribution/Application/Events/BookingDatesChangedIntegrationEventHandler';
 import { ChannelAvailabilityReceivedHandler } from '@Contexts/Distribution/Application/Events/ChannelAvailabilityReceivedHandler';
 import { InMemoryChannelManager } from '@Contexts/Distribution/Infrastructure/InMemoryChannelManager';
 import { InMemoryTellingFailures } from '@Contexts/Distribution/Infrastructure/InMemoryTellingFailures';
@@ -218,6 +220,39 @@ describe('Telling the channel manager (the hotel-distribution storm)', () => {
     await cancelled.execute(BookingCancelledIntegrationEvent.set({ bookingId: 'b-1' } as never), context);
     expect(channelManager.told.map(each => each.status)).toEqual(['new', 'cancelled']);
     expect((await connections.findById(connection._id.value))?.reservationOf('b-1')?.status).toBe('cancelled');
+  });
+
+  it('tells a change of dates with the new day of departure, and keeps the length told when a fact names none', async () => {
+    const { connections } = await connectedHotel();
+    const channelManager = new InMemoryChannelManager();
+    const failures = new InMemoryTellingFailures();
+    const { context } = contextOf();
+    await new BookingConfirmedIntegrationEventHandler(connections, roomTypes, channelManager, failures, () => NOW).execute(
+      confirmed(),
+      context,
+    );
+    const changed = new BookingDatesChangedIntegrationEventHandler(connections, channelManager, failures, () => NOW);
+
+    await changed.execute(
+      BookingDatesChangedIntegrationEvent.set({
+        bookingId: 'b-1',
+        checkIn: '2027-03-05',
+        checkOut: '2027-03-10',
+        touristTax: 0,
+        total: 45000,
+      }),
+      context,
+    );
+    await changed.execute(
+      BookingDatesChangedIntegrationEvent.set({ bookingId: 'b-1', checkIn: '2027-03-12', touristTax: 0, total: 45000 }),
+      context,
+    );
+
+    expect(channelManager.told.map(each => [each.status, each.checkIn, each.checkOut])).toEqual([
+      ['new', '2027-03-02', '2027-03-04'],
+      ['modified', '2027-03-05', '2027-03-10'],
+      ['modified', '2027-03-12', '2027-03-17'],
+    ]);
   });
 
   it('fails the reaction when the channel manager does not answer, so that the outbox tries it again, and shows it meanwhile', async () => {
