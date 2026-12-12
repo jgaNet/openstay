@@ -112,6 +112,24 @@ import { PostgresPayments } from '@Contexts/Payments/Infrastructure/PostgresPaym
 import { GetMyReceiptsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyReceipts/GetMyReceiptsQueryHandler';
 import { PostgresReceipts } from '@Contexts/Payments/Infrastructure/PostgresReceipts';
 import { PostgresReceiptNumbers } from '@Contexts/Payments/Infrastructure/PostgresReceiptNumbers';
+import { DeclareInvoicingDetailsCommandEvent } from '@Contexts/Payments/Application/Commands/DeclareInvoicingDetails/DeclareInvoicingDetailsCommandEvent';
+import { DeclareInvoicingDetailsCommandHandler } from '@Contexts/Payments/Application/Commands/DeclareInvoicingDetails/DeclareInvoicingDetailsCommandHandler';
+import { RequestInvoiceCommandEvent } from '@Contexts/Payments/Application/Commands/RequestInvoice/RequestInvoiceCommandEvent';
+import { RequestInvoiceCommandHandler } from '@Contexts/Payments/Application/Commands/RequestInvoice/RequestInvoiceCommandHandler';
+import { InvoiceAwaitingHostHandler } from '@Contexts/Payments/Application/Events/InvoiceAwaitingHostHandler';
+import { InvoiceIssuedHandler } from '@Contexts/Payments/Application/Events/InvoiceIssuedHandler';
+import { InvoicingDetailsDeclaredHandler } from '@Contexts/Payments/Application/Events/InvoicingDetailsDeclaredHandler';
+import { RefundSucceededHandler } from '@Contexts/Payments/Application/Events/RefundSucceededHandler';
+import { IStayInvoiceLines } from '@Contexts/Payments/Application/Ports/IStayInvoiceLines';
+import { GetInvoiceQueryHandler } from '@Contexts/Payments/Application/Queries/GetInvoice/GetInvoiceQueryHandler';
+import { GetInvoicingDetailsQueryHandler } from '@Contexts/Payments/Application/Queries/GetInvoicingDetails/GetInvoicingDetailsQueryHandler';
+import { GetIssuedInvoicesQueryHandler } from '@Contexts/Payments/Application/Queries/GetIssuedInvoices/GetIssuedInvoicesQueryHandler';
+import { InvoiceAwaitingHostEvent, InvoiceIssuedEvent } from '@Contexts/Payments/Domain/Invoice/InvoiceEvents';
+import { InvoicingDetailsDeclaredEvent } from '@Contexts/Payments/Domain/InvoicingDetails/InvoicingDetailsEvents';
+import { RefundSucceededEvent } from '@Contexts/Payments/Domain/Payment/PaymentEvents';
+import { PostgresInvoiceNumbers } from '@Contexts/Payments/Infrastructure/PostgresInvoiceNumbers';
+import { PostgresInvoices } from '@Contexts/Payments/Infrastructure/PostgresInvoices';
+import { PostgresInvoicingDetails } from '@Contexts/Payments/Infrastructure/PostgresInvoicingDetails';
 import { ApplyProviderDonationEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationEvent/ApplyProviderDonationEventEventCommandEvent';
 import { ApplyProviderDonationEventEventCommandHandler } from '@Contexts/Payments/Application/Commands/ApplyProviderDonationEvent/ApplyProviderDonationEventEventCommandHandler';
 import { DonationPaymentSucceededHandler } from '@Contexts/Payments/Application/Events/DonationPaymentSucceededHandler';
@@ -193,6 +211,7 @@ export function paymentsWiring(
   hosts: IHosts,
   listingActors: IListingActors,
   stayNights: IStayNights,
+  stayInvoiceLines: IStayInvoiceLines,
   listingCountries: IListingCountries,
   listingVerification: IListingVerification,
   exchangeRates: IExchangeRates,
@@ -232,6 +251,11 @@ export function paymentsWiring(
   const bankDetailsProposals = new PostgresBankDetailsProposals(database);
   const bankDetailsProposalQueries = new PostgresBankDetailsProposalQueries(database);
 
+  // The host's invoices to the traveller, their sequence per host and year, and the details they are issued under (traveller invoices).
+  const invoices = new PostgresInvoices(database);
+  const invoiceNumbers = new PostgresInvoiceNumbers(database);
+  const invoicingDetails = new PostgresInvoicingDetails(database);
+
   const module = new Module({
     name: 'Payments',
     commands: [
@@ -246,6 +270,23 @@ export function paymentsWiring(
       {
         event: OpenPayoutAccountCommandEvent,
         handlers: [new OpenPayoutAccountCommandHandler(accounts, hosts, provider)],
+      },
+      {
+        event: DeclareInvoicingDetailsCommandEvent,
+        handlers: [new DeclareInvoicingDetailsCommandHandler(invoicingDetails, hosts, clock)],
+      },
+      {
+        event: RequestInvoiceCommandEvent,
+        handlers: [
+          new RequestInvoiceCommandHandler(
+            invoices,
+            invoicingDetails,
+            payments,
+            stayInvoiceLines,
+            invoiceNumbers,
+            clock,
+          ),
+        ],
       },
       {
         event: SetPayoutScheduleCommandEvent,
@@ -383,6 +424,22 @@ export function paymentsWiring(
         handlers: [new TransferProofSentHandler()],
       },
       {
+        event: InvoicingDetailsDeclaredEvent,
+        handlers: [new InvoicingDetailsDeclaredHandler(invoices, invoicingDetails, invoiceNumbers, clock)],
+      },
+      {
+        event: RefundSucceededEvent,
+        handlers: [new RefundSucceededHandler(invoices, invoicingDetails, invoiceNumbers, clock)],
+      },
+      {
+        event: InvoiceAwaitingHostEvent,
+        handlers: [new InvoiceAwaitingHostHandler()],
+      },
+      {
+        event: InvoiceIssuedEvent,
+        handlers: [new InvoiceIssuedHandler()],
+      },
+      {
         event: TransferContestedEvent,
         handlers: [new TransferContestedHandler()],
       },
@@ -471,6 +528,9 @@ export function paymentsWiring(
       ),
       new GetPayoutStatusQueryHandler(new PostgresPayoutPauseQueries(database), administrators),
       new GetMyReceiptsQueryHandler(new PostgresReceiptQueries(database)),
+      new GetInvoiceQueryHandler(invoices, paymentQueries, listingActors),
+      new GetInvoicingDetailsQueryHandler(invoicingDetails, hosts),
+      new GetIssuedInvoicesQueryHandler(invoices, hosts),
     ],
   });
 

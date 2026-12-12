@@ -192,6 +192,29 @@ export interface MonthlyDonationInterruptedNoticeBody {
 }
 
 /**
+ * The notice that a traveller asked for the invoice of a stay and it waits for the host's invoicing details (ADR 149): told to the host,
+ * once per invoice. It cannot be turned off: the invoice is owed to the traveller.
+ */
+export interface InvoiceAwaitingHostNoticeBody {
+  kind: 'invoice-awaiting-host';
+  hostId: string;
+  bookingId: string;
+  lang: string;
+}
+
+/**
+ * The notice that the invoice of a stay was issued, under its `number` in the host's sequence (ADR 149): told to the traveller who asked
+ * for it, once per invoice.
+ */
+export interface InvoiceIssuedNoticeBody {
+  kind: 'invoice-issued';
+  accountId: string;
+  bookingId: string;
+  number: string;
+  lang: string;
+}
+
+/**
  * The welcome email (ADR 145), told to an account once its email is first verified and its passport given its welcome stamp, dated
  * `on` (`YYYY-MM-DD`): it says simply how OpenStay works. Its id is the stamping's, which Accounts announced: an account owes one ever.
  * It is not a preference: it comes once, when the account starts.
@@ -222,6 +245,8 @@ export type NoticeBody =
   | PasswordResetNoticeBody
   | PasswordChangedNoticeBody
   | MonthlyDonationInterruptedNoticeBody
+  | InvoiceAwaitingHostNoticeBody
+  | InvoiceIssuedNoticeBody
   | WelcomeNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */

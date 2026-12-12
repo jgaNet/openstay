@@ -5910,6 +5910,103 @@
       }
     },
     {
+      "name": "declare_invoicing_details",
+      "title": "declare invoicing details",
+      "description": "Declares, or changes, the details the signed-in host's invoices are issued under: a name and an address, and optionally a registration number, a VAT number and the VAT mention (by default TVA non applicable). Invoices that waited for them are then issued and their travellers told; an invoice already issued never changes. Answers the details. Refused as InvalidInvoicingDetails for a value that is not valid, NotAHost for an account that is not a host.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "name",
+          "address"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "registrationNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vatNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vatMention": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "declared",
+          "name",
+          "address",
+          "registrationNumber",
+          "vatNumber",
+          "vatMention"
+        ],
+        "properties": {
+          "declared": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "registrationNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vatNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vatMention": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "payment:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Declare invoicing details…",
+        "openai/toolInvocation/invoked": "Declare invoicing details: done",
+        "openstay/context": "Payments",
+        "openstay/operation": "DeclareInvoicingDetails",
+        "openstay/risk": "L2",
+        "openstay/approval": "none"
+      }
+    },
+    {
       "name": "declare_paid_directly",
       "title": "declare paid directly",
       "description": "Declares a booking's payment made outside OpenStay, for the host of its listing or a manager of its organisation, on the person's approval: the payment is declared, never verified, and nothing is paid out of it. Read the payment first (get_booking_payment, its digest binds the approval), ask the person's approval with request_approval (operation \"DeclarePaidDirectly\", intentionId the booking's id, the digest, an expiresAt), and call with the approvalId once they granted on OpenStay's page. Answers the payment, declared. A payment paid or declared already is refused by name.",
@@ -13033,6 +13130,683 @@
         "openai/toolInvocation/invoked": "Get imported calendars: done",
         "openstay/context": "Booking",
         "openstay/operation": "GetImportedCalendars",
+        "openstay/risk": "L1",
+        "openstay/approval": "none"
+      }
+    },
+    {
+      "name": "get_invoice",
+      "title": "get invoice",
+      "description": "The invoice of a stay, issued in the host's name, with its credit notes: its number in the host's sequence, its status (awaiting-host while the host has not given their invoicing details, then issued), the seller, whom it is addressed to, the stay, its lines and total in the minor unit of its currency, all taxes included. Read by the traveller who asked for it and by the host. A stay whose invoice nobody asked for yet is not found.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "bookingId"
+        ],
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "number",
+          "issuedAt",
+          "requestedAt",
+          "bookingId",
+          "creditedNumber",
+          "seller",
+          "billedTo",
+          "stay",
+          "lines",
+          "total",
+          "currency",
+          "creditNotes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "invoice",
+              "credit-note"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "awaiting-host",
+              "issued"
+            ]
+          },
+          "number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issuedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestedAt": {
+            "type": "string"
+          },
+          "bookingId": {
+            "type": "string"
+          },
+          "creditedNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "seller": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "name",
+                  "address",
+                  "registrationNumber",
+                  "vatNumber",
+                  "vatMention"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "registrationNumber": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "vatNumber": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "vatMention": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "billedTo": {
+            "type": "object",
+            "required": [
+              "kind",
+              "name",
+              "address",
+              "vatNumber"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "company"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              },
+              "vatNumber": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "stay": {
+            "type": "object",
+            "required": [
+              "checkIn",
+              "checkOut",
+              "guests"
+            ],
+            "properties": {
+              "checkIn": {
+                "type": "string"
+              },
+              "checkOut": {
+                "type": "string"
+              },
+              "guests": {
+                "type": "number"
+              }
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "amount"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "creditNotes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "kind",
+                "status",
+                "number",
+                "issuedAt",
+                "requestedAt",
+                "bookingId",
+                "creditedNumber",
+                "seller",
+                "billedTo",
+                "stay",
+                "lines",
+                "total",
+                "currency"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "invoice",
+                    "credit-note"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "awaiting-host",
+                    "issued"
+                  ]
+                },
+                "number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "issuedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "requestedAt": {
+                  "type": "string"
+                },
+                "bookingId": {
+                  "type": "string"
+                },
+                "creditedNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "seller": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "registrationNumber",
+                        "vatNumber",
+                        "vatMention"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "registrationNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vatNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vatMention": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "billedTo": {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "name",
+                    "address",
+                    "vatNumber"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "person",
+                        "company"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "vatNumber": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "stay": {
+                  "type": "object",
+                  "required": [
+                    "checkIn",
+                    "checkOut",
+                    "guests"
+                  ],
+                  "properties": {
+                    "checkIn": {
+                      "type": "string"
+                    },
+                    "checkOut": {
+                      "type": "string"
+                    },
+                    "guests": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "label",
+                      "amount"
+                    ],
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                },
+                "total": {
+                  "type": "number"
+                },
+                "currency": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "payment:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Get invoice…",
+        "openai/toolInvocation/invoked": "Get invoice: done",
+        "openstay/context": "Payments",
+        "openstay/operation": "GetInvoice",
+        "openstay/risk": "L1",
+        "openstay/approval": "none"
+      }
+    },
+    {
+      "name": "get_invoicing_details",
+      "title": "get invoicing details",
+      "description": "The details the signed-in host's invoices are issued under: name, address, registration number, VAT number and VAT mention; declared is false while the host has given none, and invoices asked for meanwhile wait. Refused as NotAHost for an account that is not a host.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "declared",
+          "name",
+          "address",
+          "registrationNumber",
+          "vatNumber",
+          "vatMention"
+        ],
+        "properties": {
+          "declared": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "registrationNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vatNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vatMention": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "payment:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Get invoicing details…",
+        "openai/toolInvocation/invoked": "Get invoicing details: done",
+        "openstay/context": "Payments",
+        "openstay/operation": "GetInvoicingDetails",
+        "openstay/risk": "L1",
+        "openstay/approval": "none"
+      }
+    },
+    {
+      "name": "get_issued_invoices",
+      "title": "get issued invoices",
+      "description": "The invoices and credit notes issued in the signed-in host's name, the most recent first, each with its number, the stay, whom it is addressed to and its total. Refused as NotAHost for an account that is not a host.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "kind",
+                "status",
+                "number",
+                "issuedAt",
+                "requestedAt",
+                "bookingId",
+                "creditedNumber",
+                "seller",
+                "billedTo",
+                "stay",
+                "lines",
+                "total",
+                "currency"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "invoice",
+                    "credit-note"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "awaiting-host",
+                    "issued"
+                  ]
+                },
+                "number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "issuedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "requestedAt": {
+                  "type": "string"
+                },
+                "bookingId": {
+                  "type": "string"
+                },
+                "creditedNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "seller": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "registrationNumber",
+                        "vatNumber",
+                        "vatMention"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "registrationNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vatNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vatMention": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "billedTo": {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "name",
+                    "address",
+                    "vatNumber"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "person",
+                        "company"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "vatNumber": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "stay": {
+                  "type": "object",
+                  "required": [
+                    "checkIn",
+                    "checkOut",
+                    "guests"
+                  ],
+                  "properties": {
+                    "checkIn": {
+                      "type": "string"
+                    },
+                    "checkOut": {
+                      "type": "string"
+                    },
+                    "guests": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "label",
+                      "amount"
+                    ],
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                },
+                "total": {
+                  "type": "number"
+                },
+                "currency": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "payment:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Get issued invoices…",
+        "openai/toolInvocation/invoked": "Get issued invoices: done",
+        "openstay/context": "Payments",
+        "openstay/operation": "GetIssuedInvoices",
         "openstay/risk": "L1",
         "openstay/approval": "none"
       }
@@ -22527,6 +23301,424 @@
         "openai/toolInvocation/invoked": "Request approval: done",
         "openstay/context": "Accounts",
         "openstay/operation": "RequestApproval",
+        "openstay/risk": "L2",
+        "openstay/approval": "none"
+      }
+    },
+    {
+      "name": "request_invoice",
+      "title": "request invoice",
+      "description": "Asks for the invoice of the signed-in traveller's paid stay, addressed to whom they say: billedTo with kind person or company, a name, an address and, optionally, a VAT number. Ask the person whom it is addressed to before calling: once issued, an invoice never changes. It is issued at once in the host's name when the host has given their invoicing details, otherwise it waits for them and the host is told. Answers the invoice. Refused as StayNotPaid before the stay is paid, FreeStayNotInvoiced for a free stay, InvoiceAlreadyRequested for a second one, NotTheStayTraveller for anyone but the traveller, InvalidInvoiceAddressee for an addressee that is not valid.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "bookingId",
+          "billedTo"
+        ],
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          },
+          "billedTo": {
+            "type": "object",
+            "required": [
+              "kind",
+              "name",
+              "address"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              },
+              "vatNumber": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "number",
+          "issuedAt",
+          "requestedAt",
+          "bookingId",
+          "creditedNumber",
+          "seller",
+          "billedTo",
+          "stay",
+          "lines",
+          "total",
+          "currency",
+          "creditNotes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "invoice",
+              "credit-note"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "awaiting-host",
+              "issued"
+            ]
+          },
+          "number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issuedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestedAt": {
+            "type": "string"
+          },
+          "bookingId": {
+            "type": "string"
+          },
+          "creditedNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "seller": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "name",
+                  "address",
+                  "registrationNumber",
+                  "vatNumber",
+                  "vatMention"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "registrationNumber": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "vatNumber": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "vatMention": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "billedTo": {
+            "type": "object",
+            "required": [
+              "kind",
+              "name",
+              "address",
+              "vatNumber"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "company"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              },
+              "vatNumber": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "stay": {
+            "type": "object",
+            "required": [
+              "checkIn",
+              "checkOut",
+              "guests"
+            ],
+            "properties": {
+              "checkIn": {
+                "type": "string"
+              },
+              "checkOut": {
+                "type": "string"
+              },
+              "guests": {
+                "type": "number"
+              }
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "amount"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "creditNotes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "kind",
+                "status",
+                "number",
+                "issuedAt",
+                "requestedAt",
+                "bookingId",
+                "creditedNumber",
+                "seller",
+                "billedTo",
+                "stay",
+                "lines",
+                "total",
+                "currency"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "invoice",
+                    "credit-note"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "awaiting-host",
+                    "issued"
+                  ]
+                },
+                "number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "issuedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "requestedAt": {
+                  "type": "string"
+                },
+                "bookingId": {
+                  "type": "string"
+                },
+                "creditedNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "seller": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "registrationNumber",
+                        "vatNumber",
+                        "vatMention"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "registrationNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vatNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vatMention": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "billedTo": {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "name",
+                    "address",
+                    "vatNumber"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "person",
+                        "company"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "vatNumber": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "stay": {
+                  "type": "object",
+                  "required": [
+                    "checkIn",
+                    "checkOut",
+                    "guests"
+                  ],
+                  "properties": {
+                    "checkIn": {
+                      "type": "string"
+                    },
+                    "checkOut": {
+                      "type": "string"
+                    },
+                    "guests": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "label",
+                      "amount"
+                    ],
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                },
+                "total": {
+                  "type": "number"
+                },
+                "currency": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "payment:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Request invoice…",
+        "openai/toolInvocation/invoked": "Request invoice: done",
+        "openstay/context": "Payments",
+        "openstay/operation": "RequestInvoice",
         "openstay/risk": "L2",
         "openstay/approval": "none"
       }

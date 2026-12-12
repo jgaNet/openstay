@@ -1,0 +1,14 @@
+operation: GetInvoice
+context: Payments
+mcp:
+  name: get_invoice
+  description: >-
+    The invoice of a stay, issued in the host's name, with its credit notes: its number in the host's sequence, its status (awaiting-host while the host has not given their invoicing details, then issued), the seller, whom it is addressed to, the stay, its lines and total in the minor unit of its currency, all taxes included. Read by the traveller who asked for it and by the host. A stay whose invoice nobody asked for yet is not found.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:read]
+execution:
+  idempotent: true

@@ -1,0 +1,14 @@
+operation: RequestInvoice
+context: Payments
+mcp:
+  name: request_invoice
+  description: >-
+    Asks for the invoice of the signed-in traveller's paid stay, addressed to whom they say: billedTo with kind person or company, a name, an address and, optionally, a VAT number. Ask the person whom it is addressed to before calling: once issued, an invoice never changes. It is issued at once in the host's name when the host has given their invoicing details, otherwise it waits for them and the host is told. Answers the invoice. Refused as StayNotPaid before the stay is paid, FreeStayNotInvoiced for a free stay, InvoiceAlreadyRequested for a second one, NotTheStayTraveller for anyone but the traveller, InvalidInvoiceAddressee for an addressee that is not valid.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:write]
+execution:
+  idempotent: false
