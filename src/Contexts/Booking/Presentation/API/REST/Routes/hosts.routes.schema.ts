@@ -19,35 +19,40 @@ const RefusedRangeSchema = {
   403: { ...RefusedSchema, description: 'The account is not a host' },
 } as const;
 
+/**
+ * One entry of a host's bookings: a booking made on OpenStay (`elsewhere: false`) or a stay taken elsewhere (`elsewhere: true`, the
+ * outside-stays storm). One object whose properties are both shapes' — a field the two share and shape alike once, one they shape
+ * differently as either — so every reader of the list, a view that leaves a field out included, reads its fields where they are.
+ * What both carry is required; the rest is there for the entries of its kind.
+ */
+type Properties = Record<string, unknown>;
+const mergedProperties = (a: Properties, b: Properties): Properties =>
+  Object.fromEntries(
+    [...new Set([...Object.keys(a), ...Object.keys(b)])].map(key => {
+      if (!(key in a)) return [key, b[key]];
+      if (!(key in b) || JSON.stringify(a[key]) === JSON.stringify(b[key])) return [key, a[key]];
+      return [key, { anyOf: [a[key], b[key]] }];
+    }),
+  );
+
+export const HostBookingEntrySchema = {
+  type: 'object',
+  required: [
+    ...BookingSchema.required.filter(key => (OutsideStaySchema.required as readonly string[]).includes(key)),
+    'elsewhere',
+  ],
+  properties: {
+    ...mergedProperties(BookingSchema.properties, OutsideStaySchema.properties),
+    elsewhere: { type: 'boolean', description: 'false: a booking made on OpenStay; true: a stay taken elsewhere' },
+  },
+} as const;
+
 export const ListHostBookingsResSchema = {
   200: {
     type: 'array',
     description:
       'Requested and confirmed bookings, and the stays taken elsewhere, each marked by `elsewhere`, by check-in date, then listing id, then id',
-    items: {
-      anyOf: [
-        {
-          ...BookingSchema,
-          required: [...BookingSchema.required, 'elsewhere'],
-          properties: {
-            ...BookingSchema.properties,
-            elsewhere: { type: 'boolean', enum: [false], description: 'A booking made on OpenStay' },
-          },
-        },
-        {
-          ...OutsideStaySchema,
-          required: [...OutsideStaySchema.required, 'elsewhere'],
-          properties: {
-            ...OutsideStaySchema.properties,
-            elsewhere: {
-              type: 'boolean',
-              enum: [true],
-              description: 'A stay taken elsewhere (the outside-stays storm)',
-            },
-          },
-        },
-      ],
-    },
+    items: HostBookingEntrySchema,
   },
   ...RefusedRangeSchema,
 } as const;

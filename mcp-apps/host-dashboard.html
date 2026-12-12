@@ -66,6 +66,11 @@
             due: 'Paiements attendus',
             noRequest: 'Aucune demande en attente.',
             noArrival: 'Aucune arrivée sur la période.',
+            elsewhere: 'Séjours pris ailleurs',
+            elsewhereBadge: channel => `Ailleurs${channel ? ` · ${channel}` : ''}`,
+            elsewhereStay: (from, to, guests) => `${from} → ${to}${guests ? ` · ${guests} voyageur${guests > 1 ? 's' : ''}` : ''}`,
+            noElsewhere: 'Aucun séjour pris ailleurs sur la période.',
+            ofElsewhere: n => ` dont ${n} ailleurs`,
             listings: 'Vos annonces',
             listing: 'Annonce',
             status: 'Statut',
@@ -113,6 +118,11 @@
             due: 'Payments due',
             noRequest: 'No request waiting.',
             noArrival: 'No arrival in this period.',
+            elsewhere: 'Stays taken elsewhere',
+            elsewhereBadge: channel => `Elsewhere${channel ? ` · ${channel}` : ''}`,
+            elsewhereStay: (from, to, guests) => `${from} → ${to}${guests ? ` · ${guests} guest${guests > 1 ? 's' : ''}` : ''}`,
+            noElsewhere: 'No stay taken elsewhere in this period.',
+            ofElsewhere: n => `, ${n} elsewhere`,
             listings: 'Your listings',
             listing: 'Listing',
             status: 'Status',
@@ -153,7 +163,10 @@
         function render(answer, kit, { refreshed }) {
           const { el, fill, money, toolbar, status, message, read, call, t } = kit;
           const lang = document.documentElement.lang || 'fr';
-          const bookings = Array.isArray(answer.items) ? answer.items : [];
+          // A stay taken elsewhere comes marked (elsewhere: true): it is shown apart, never counted as a booking here.
+          const all = Array.isArray(answer.items) ? answer.items : [];
+          const bookings = all.filter(booking => !booking.elsewhere);
+          const elsewhere = all.filter(stay => stay.elsewhere);
           const { from, to } = kit.input;
           const key = `${from}/${to}`;
           const day = date =>
@@ -188,6 +201,19 @@
               booking.status === 'requested' && booking.expiresAt ? el('p', { class: 'muted', text: t.answerBy(instant(booking.expiresAt)) }) : null,
               el('div', { class: 'row' }, actions),
             );
+          const away = stay =>
+            el(
+              'li',
+              { class: 'booking', 'data-elsewhere': stay.id },
+              el('h3', { text: titleOf(stay.listingId) }),
+              el('p', { class: 'muted', text: t.elsewhereStay(day(stay.checkIn), day(stay.checkOut), stay.guests) }),
+              el(
+                'div',
+                { class: 'row' },
+                el('span', { class: 'badge', 'data-status': 'draft', text: t.elsewhereBadge(stay.channel) }),
+                stay.amount !== null && stay.currency ? el('strong', { text: money(stay.amount, stay.currency) }) : null,
+              ),
+            );
           const open = booking => el('button', { type: 'button', 'data-action': 'open', onclick: () => ask(t.ask.open(booking.id)), text: t.open });
 
           function table() {
@@ -220,7 +246,7 @@
                           })
                         : null,
                     ),
-                    el('td', { class: 'num', text: entry ? t.ofNights(entry.bookedNights, entry.availableNights) : '—' }),
+                    el('td', { class: 'num', text: entry ? t.ofNights(entry.bookedNights + (entry.elsewhereNights || 0), entry.availableNights) + (entry.elsewhereNights ? t.ofElsewhere(entry.elsewhereNights) : '') : '—' }),
                   el('td', { class: 'num' }, entry
                     ? el('div', { class: 'row', style: 'justify-content: flex-end' },
                         el('div', { class: 'bar', role: 'img', 'aria-label': t.percent(entry.occupancy) }, el('span', { style: `width: ${Math.max(0, Math.min(100, entry.occupancy))}%` })),
@@ -261,6 +287,10 @@
               arrivals.length
                 ? el('ul', { class: 'bookings', 'aria-label': t.arrivals }, arrivals.map(booking => item(booking, [open(booking)])))
                 : el('p', { class: 'muted', text: t.noArrival }),
+              el('h2', { text: t.elsewhere }),
+              elsewhere.length
+                ? el('ul', { class: 'bookings', 'aria-label': t.elsewhere }, elsewhere.map(away))
+                : el('p', { class: 'muted', text: t.noElsewhere }),
               el('h2', { text: t.listings }),
               table(),
               toolbar(),
