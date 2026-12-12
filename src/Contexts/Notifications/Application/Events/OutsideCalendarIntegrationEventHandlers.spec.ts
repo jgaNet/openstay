@@ -9,7 +9,7 @@ import { PostgresUnitOfWork } from '@Architecture/Infrastructure/Postgres/Postgr
 import {
   OutsideCalendarAnsweringAgainIntegrationEvent,
   OutsideCalendarStoppedAnsweringIntegrationEvent,
-} from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+} from '@SharedKernel/Application/IntegrationEvents/ListingCalendarIntegrationEvents';
 
 import { OutsideCalendarAnsweringAgainIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/OutsideCalendarAnsweringAgainIntegrationEventHandler';
 import { OutsideCalendarStoppedAnsweringIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/OutsideCalendarStoppedAnsweringIntegrationEventHandler';

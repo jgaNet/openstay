@@ -1,6 +1,6 @@
 import { EventHandler, ExecutionContext, publishIntegrationEvent } from '@Architecture/Application';
 import { IResult, Result } from '@Architecture/Domain';
-import { OutsideCalendarAnsweringAgainIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+import { OutsideCalendarAnsweringAgainIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ListingCalendarIntegrationEvents';
 
 import { OutsideCalendarAnsweringAgainEvent } from '@Contexts/Booking/Domain/Calendar/CalendarEvents';
 

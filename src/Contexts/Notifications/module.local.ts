@@ -24,11 +24,11 @@ import { PasswordChangedIntegrationEventHandler } from '@Contexts/Notifications/
 import { PasswordNoticeOwing } from '@Contexts/Notifications/Domain/PasswordNotice/PasswordNoticeOwing';
 import { AccountWelcomedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/AccountWelcomedIntegrationEventHandler';
 import { WelcomeNoticeOwing } from '@Contexts/Notifications/Domain/WelcomeNotice/WelcomeNoticeOwing';
+import { CalendarConflictFoundIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
 import {
-  CalendarConflictFoundIntegrationEvent,
   OutsideCalendarAnsweringAgainIntegrationEvent,
   OutsideCalendarStoppedAnsweringIntegrationEvent,
-} from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+} from '@SharedKernel/Application/IntegrationEvents/ListingCalendarIntegrationEvents';
 import { OutsideCalendarNoticeOwing } from '@Contexts/Notifications/Domain/OutsideCalendarNotice/OutsideCalendarNoticeOwing';
 import { OutsideCalendarStoppedAnsweringIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/OutsideCalendarStoppedAnsweringIntegrationEventHandler';
 import { OutsideCalendarAnsweringAgainIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/OutsideCalendarAnsweringAgainIntegrationEventHandler';
