@@ -74,7 +74,8 @@ export interface PreviewTexts {
 
 const FR: ChecklistTexts = {
   start:
-    'Où se trouve le logement (adresse complète), combien de voyageurs peut-il accueillir, à quel prix par nuit et avec quels frais de ménage ?',
+    'Où se trouve le logement (adresse complète), combien de voyageurs peut-il accueillir, à quel prix par nuit et avec quels frais de ménage ? ' +
+    'S’il est déjà loué ailleurs (Airbnb, Booking.com…), vous pouvez coller sa description ou donner le lien de son annonce : je vous proposerai chaque réponse à confirmer.',
   questions: {
     location: 'Où se trouve le logement ? (adresse complète)',
     layout: 'Combien de voyageurs, de chambres, de lits et de salles de bain ?',
@@ -163,7 +164,8 @@ const FR: ChecklistTexts = {
 
 const EN: ChecklistTexts = {
   start:
-    'Where is the home (full address), how many guests does it sleep, what is the nightly price and the cleaning fee?',
+    'Where is the home (full address), how many guests does it sleep, what is the nightly price and the cleaning fee? ' +
+    'If it is already let elsewhere (Airbnb, Booking.com…), you may paste its description or give the link to its listing: I will propose each answer for you to confirm.',
   questions: {
     location: 'Where is the home? (full address)',
     layout: 'How many guests, bedrooms, beds and bathrooms?',
