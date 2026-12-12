@@ -60,7 +60,13 @@ export class StripePaymentProvider implements IPaymentProvider {
   }): Promise<IResult<ProviderAccount>> {
     const account = await this.stripe.post(
       '/v1/accounts',
-      { type: 'express', capabilities: { transfers: { requested: true } }, metadata: { reference } },
+      {
+        type: 'express',
+        // Stripe opens an account with `transfers` alone only for a platform it approved for it: `card_payments` is asked beside it,
+        // though the account never takes a payment itself (ADR 152).
+        capabilities: { transfers: { requested: true }, card_payments: { requested: true } },
+        metadata: { reference },
+      },
       idempotencyKey,
     );
     if (account.isFailure()) return Result.fail(account.error);
@@ -577,8 +583,9 @@ const PAYOUT_COMPONENTS = {
 
 /**
  * A connected account in OpenStay's words: enabled once it may be paid out, disabled when Stripe disabled it, pending otherwise.
- * The account is opened with the `transfers` capability alone (it never takes a payment itself), so `charges_enabled` stays false
- * for good: what says it may be paid out is its `transfers` capability active and its payouts enabled (ADR 147).
+ * The account never takes a payment itself, whatever capabilities it was opened with (`card_payments` is asked beside `transfers`
+ * only because Stripe asks it, ADR 152), so `charges_enabled` says nothing of it: what says it may be paid out is its `transfers`
+ * capability active and its payouts enabled (ADR 147).
  */
 export function accountStatus(account: StripeObject): 'pending' | 'enabled' | 'disabled' {
   if (text(child(account, 'capabilities'), 'transfers') === 'active' && account.payouts_enabled === true)

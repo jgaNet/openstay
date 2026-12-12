@@ -37,7 +37,7 @@ describe('StripePaymentProvider', () => {
     expect(STRIPE_API_VERSION).toBe('2024-06-20');
   });
 
-  it('opens an Express account able to receive transfers, and answers its onboarding link, pending', async () => {
+  it('opens an Express account able to receive transfers, card payments asked beside, and answers its onboarding link, pending', async () => {
     const { provider, sent } = providerWith({
       'POST /v1/accounts': { id: 'acct_1', charges_enabled: false, payouts_enabled: false },
       'POST /v1/account_links': { url: 'https://connect.stripe.com/setup/e/acct_1' },
@@ -53,9 +53,68 @@ describe('StripePaymentProvider', () => {
     });
     expect(sent[0].params.get('type')).toBe('express');
     expect(sent[0].params.get('capabilities[transfers][requested]')).toBe('true');
+    expect(sent[0].params.get('capabilities[card_payments][requested]')).toBe('true');
     expect(sent[0].params.get('metadata[reference]')).toBe('acc_9');
     expect(sent[0].idempotencyKey).toBe('key-1');
     expect(sent[1].params.get('account')).toBe('acct_1');
+  });
+
+  it('opens the account once the platform is verified, though Stripe keeps the refusal it answered before under the key', async () => {
+    let verified = false;
+    const stripe = fakeStripe(
+      {
+        'POST /v1/accounts': () =>
+          verified
+            ? { id: 'acct_1', charges_enabled: false, payouts_enabled: false }
+            : new StripeRefusal('You must verify your identity to use Connect and create live connected accounts.'),
+        'POST /v1/account_links': { url: 'https://connect.stripe.com/setup/e/acct_1' },
+      },
+      { idempotency: true },
+    );
+    const provider = new StripePaymentProvider(new StripeApi('sk_test_unit', stripe.fetcher), options);
+
+    const refused = await provider.openAccount({ reference: 'acc_9', idempotencyKey: 'payout-account:acc_9' });
+    expect(JSON.stringify(refused.error?.context)).toContain('verify your identity');
+
+    verified = true;
+    const opened = await provider.openAccount({ reference: 'acc_9', idempotencyKey: 'payout-account:acc_9' });
+
+    expect(opened.data?.id).toBe('acct_1');
+    expect(
+      stripe.sent.filter(request => request.path === '/v1/accounts').map(request => request.idempotencyKey),
+    ).toEqual(['payout-account:acc_9', 'payout-account:acc_9', 'payout-account:acc_9:2']);
+  });
+
+  it('never opens a second account: a key that succeeded after a refusal is answered again as it succeeded', async () => {
+    let calls = 0;
+    const stripe = fakeStripe(
+      {
+        'POST /v1/accounts': () =>
+          ++calls === 1 ? new StripeRefusal('not yet') : { id: `acct_${calls}`, charges_enabled: false },
+        'POST /v1/account_links': { url: 'https://connect.stripe.com/setup/e/acct' },
+      },
+      { idempotency: true },
+    );
+    const provider = new StripePaymentProvider(new StripeApi('sk_test_unit', stripe.fetcher), options);
+
+    await provider.openAccount({ reference: 'acc_9', idempotencyKey: 'k' });
+    const first = await provider.openAccount({ reference: 'acc_9', idempotencyKey: 'k' });
+    const again = await provider.openAccount({ reference: 'acc_9', idempotencyKey: 'k' });
+
+    expect(first.data?.id).toBe('acct_2');
+    expect(again.data?.id).toBe('acct_2');
+    expect(calls).toBe(2);
+  });
+
+  it('answers a refusal Stripe keeps replaying as a refusal, after a bounded walk of keys', async () => {
+    const stripe = fakeStripe({ 'POST /v1/refunds': new StripeRefusal('no') }, { idempotency: true });
+    const api = new StripeApi('sk_test_unit', stripe.fetcher);
+
+    for (let i = 0; i < 12; i++) await api.post('/v1/refunds', { amount: 1 }, 'k');
+    const last = await api.post('/v1/refunds', { amount: 1 }, 'k');
+
+    expect(last.isFailure()).toBe(true);
+    expect(stripe.sent.at(-1)?.idempotencyKey).toBe('k:10');
   });
 
   it("asks a new onboarding link of the account each time, Stripe's serving once", async () => {
@@ -401,8 +460,16 @@ describe('accountStatus', () => {
     expect(accountStatus({ capabilities: { transfers: 'pending' }, payouts_enabled: true })).toBe('pending');
   });
 
-  it('is enabled for an account that may receive transfers and never charges itself, as OpenStay opens them', () => {
+  it('is enabled for an account that may receive transfers, whether or not it may charge (ADR 152)', () => {
     const onboarded = { charges_enabled: false, payouts_enabled: true, capabilities: { transfers: 'active' } };
     expect(accountStatus(onboarded)).toBe('enabled');
+    const withCards = {
+      charges_enabled: true,
+      payouts_enabled: true,
+      capabilities: { transfers: 'active', card_payments: 'active' },
+    };
+    expect(accountStatus(withCards)).toBe('enabled');
+    const cardsPending = { payouts_enabled: true, capabilities: { transfers: 'active', card_payments: 'pending' } };
+    expect(accountStatus(cardsPending)).toBe('enabled');
   });
 });

@@ -17,6 +17,9 @@ export type StripeObject = Record<string, unknown>;
  */
 export const STRIPE_API_VERSION = '2024-06-20';
 
+/** How many keys a request walks past refusals Stripe replays before it answers the last refusal as it is. */
+const MAX_IDEMPOTENT_ATTEMPTS = 10;
+
 /** The fetch this client sends with: the platform's by default, a fake one in the specs. */
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -40,12 +43,32 @@ export class StripeApi {
     return this.#send('GET', path, params);
   }
 
+  /**
+   * A request with an idempotency key that Stripe refused is a refusal Stripe keeps under that key for a day, and answers again,
+   * replayed, to every retry: a payout account refused before the platform was verified would stay refused after. So a refusal
+   * that comes back replayed is asked again under the key's next attempt (`key:2`, `key:3`…), which Stripe never saw or answers
+   * with what it did under it: the walk never makes a second account, transfer or refund, since an attempt that succeeded is
+   * answered again as it succeeded, and it stops at the first answer that is not a replayed refusal.
+   */
   async #send(
     method: 'GET' | 'POST',
     path: string,
     params: StripeParams,
     idempotencyKey?: string,
   ): Promise<IResult<StripeObject>> {
+    let answer = await this.#attempt(method, path, params, idempotencyKey);
+    for (let attempt = 2; idempotencyKey && answer.replayedRefusal && attempt <= MAX_IDEMPOTENT_ATTEMPTS; attempt++) {
+      answer = await this.#attempt(method, path, params, `${idempotencyKey}:${attempt}`);
+    }
+    return answer.result;
+  }
+
+  async #attempt(
+    method: 'GET' | 'POST',
+    path: string,
+    params: StripeParams,
+    idempotencyKey?: string,
+  ): Promise<{ result: IResult<StripeObject>; replayedRefusal: boolean }> {
     const form = encode(params);
     const url = `${this.baseUrl}${path}${method === 'GET' && form ? `?${form}` : ''}`;
     const headers: Record<string, string> = {
@@ -64,18 +87,27 @@ export class StripeApi {
       const body = (await response.json().catch(() => null)) as unknown;
       if (!response.ok) {
         const error = (body as { error?: { message?: unknown } } | null)?.error?.message;
-        return Result.fail(
-          new PaymentProviderUnavailable(
-            `Stripe answered ${response.status}${typeof error === 'string' ? `: ${error}` : ''}`,
+        return {
+          result: Result.fail(
+            new PaymentProviderUnavailable(
+              `Stripe answered ${response.status}${typeof error === 'string' ? `: ${error}` : ''}`,
+            ),
           ),
-        );
+          replayedRefusal: response.headers.get('idempotent-replayed') === 'true',
+        };
       }
       if (body === null || typeof body !== 'object' || Array.isArray(body)) {
-        return Result.fail(new PaymentProviderUnavailable('Stripe answered something that is not an object'));
+        return {
+          result: Result.fail(new PaymentProviderUnavailable('Stripe answered something that is not an object')),
+          replayedRefusal: false,
+        };
       }
-      return Result.ok(body as StripeObject);
+      return { result: Result.ok(body as StripeObject), replayedRefusal: false };
     } catch (error) {
-      return Result.fail(new PaymentProviderUnavailable(error instanceof Error ? error.message : 'no answer'));
+      return {
+        result: Result.fail(new PaymentProviderUnavailable(error instanceof Error ? error.message : 'no answer')),
+        replayedRefusal: false,
+      };
     }
   }
 }
