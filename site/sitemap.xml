@@ -120,4 +120,40 @@
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
+  <url>
+    <loc>https://openstay.exostic.com/assistant/hosts/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/assistant/hosts/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/assistant/hosts/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/assistant/hosts/" />
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://openstay.exostic.com/en/assistant/hosts/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/assistant/hosts/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/assistant/hosts/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/assistant/hosts/" />
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://openstay.exostic.com/assistant/travellers/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/assistant/travellers/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/assistant/travellers/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/assistant/travellers/" />
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://openstay.exostic.com/en/assistant/travellers/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/assistant/travellers/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/assistant/travellers/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/assistant/travellers/" />
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
 </urlset>
