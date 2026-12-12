@@ -1,5 +1,7 @@
 import { DomainEvent } from '@Architecture/Domain';
 
+import { OutsideCalendarFailure } from './OutsideCalendar';
+
 /**
  * A host blocked a range of nights. Asked for a range in which some nights were already blocked, it records this
  * fact only when at least one night changed: `from` and `to` are the range the host asked for.
@@ -74,4 +76,31 @@ export class CalendarConflictFoundEvent extends DomainEvent<{
   uid: string;
   from: string;
   to: string;
+}> {}
+
+/**
+ * An outside calendar the listing follows has gone six hours without a successful read, counted from its last one, or from when it was
+ * linked when it never answered (the calendar-sync-health storm). Recorded once per outage: `id` is the outage's identity, born here. `url`
+ * is the calendar's address, `reason` why its last fetch failed, `lastAnsweredAt` when it last answered (an ISO instant), null if never.
+ */
+export class OutsideCalendarStoppedAnsweringEvent extends DomainEvent<{
+  id: string;
+  listingId: string;
+  hostId: string;
+  url: string;
+  reason: OutsideCalendarFailure;
+  lastAnsweredAt: string | null;
+}> {}
+
+/**
+ * An outside calendar that had stopped answering was read again: the first success after an outage (the calendar-sync-health storm).
+ * `id` is this fact's own identity, born here; `reason` is why its fetches had failed, and `lastAnsweredAt` when it answered, an ISO instant.
+ */
+export class OutsideCalendarAnsweringAgainEvent extends DomainEvent<{
+  id: string;
+  listingId: string;
+  hostId: string;
+  url: string;
+  reason: OutsideCalendarFailure;
+  lastAnsweredAt: string;
 }> {}

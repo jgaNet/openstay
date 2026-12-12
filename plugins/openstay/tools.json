@@ -12965,7 +12965,7 @@
     {
       "name": "get_imported_calendars",
       "title": "get imported calendars",
-      "description": "The outside calendars a listing of the host's follows, in the order given, each with when it was last fetched and last fetched with success.",
+      "description": "The outside calendars a listing of the host's follows, in the order given, each with when it was last fetched, last fetched with success, and why its last fetch failed (unreachable or notACalendar; null once it is read).",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -12985,13 +12985,14 @@
         "properties": {
           "items": {
             "type": "array",
-            "description": "The outside calendars, in the order given; each time is null until it happens",
+            "description": "The outside calendars, in the order given; each time is null until it happens, and the reason its last fetch failed is null once one reads it",
             "items": {
               "type": "object",
               "required": [
                 "url",
                 "lastAttemptAt",
-                "lastSyncAt"
+                "lastSyncAt",
+                "reason"
               ],
               "properties": {
                 "url": {
@@ -13008,6 +13009,18 @@
                     "string",
                     "null"
                   ]
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "unreachable",
+                    "notACalendar",
+                    null
+                  ],
+                  "description": "Why the last fetch failed: unreachable (no answer, or not a success), notACalendar (an answer that is not an iCalendar file)"
                 }
               }
             }
@@ -13561,6 +13574,20 @@
                 },
                 "tool": {
                   "type": "string"
+                },
+                "suggested": {
+                  "type": "object",
+                  "description": "A value OpenStay advises, and why; never a publish blocker",
+                  "required": [
+                    "value",
+                    "reason"
+                  ],
+                  "properties": {
+                    "value": {},
+                    "reason": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -17720,13 +17747,14 @@
         "properties": {
           "items": {
             "type": "array",
-            "description": "The outside calendars, in the order given; each time is null until it happens",
+            "description": "The outside calendars, in the order given; each time is null until it happens, and the reason its last fetch failed is null once one reads it",
             "items": {
               "type": "object",
               "required": [
                 "url",
                 "lastAttemptAt",
-                "lastSyncAt"
+                "lastSyncAt",
+                "reason"
               ],
               "properties": {
                 "url": {
@@ -17743,6 +17771,18 @@
                     "string",
                     "null"
                   ]
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "unreachable",
+                    "notACalendar",
+                    null
+                  ],
+                  "description": "Why the last fetch failed: unreachable (no answer, or not a success), notACalendar (an answer that is not an iCalendar file)"
                 }
               }
             }

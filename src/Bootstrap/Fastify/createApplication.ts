@@ -164,6 +164,8 @@ import { PostgresListingPriceQueries } from '@Contexts/Pricing/Infrastructure/Po
 import { pricingRoutes } from '@Contexts/Pricing/Presentation/API/REST/Routes/pricing.routes';
 import { PricingOfListings } from '@Contexts/Listings/Infrastructure/PricingOfListings';
 import { BookingCommitments } from '@Contexts/Listings/Infrastructure/BookingCommitments';
+import { BookingFollowedCalendars } from '@Contexts/Listings/Infrastructure/BookingFollowedCalendars';
+import { PostgresOutsideCalendarQueries } from '@Contexts/Booking/Infrastructure/PostgresOutsideCalendarQueries';
 import { PricingStayPrices } from '@Contexts/Booking/Infrastructure/PricingStayPrices';
 import { PostgresPromotionCodeUses } from '@Contexts/Pricing/Infrastructure/PostgresPromotionCodeUses';
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
@@ -601,6 +603,8 @@ export async function createApplication({
     geocoder,
     // The checklist of a listing's journey links to the front end's pages.
     webOrigins[0] ?? publicUrl ?? `http://localhost:${port}`,
+    // The checklist advises bookings on request for a listing that follows outside calendars, which Booking answers (calendar-sync-health).
+    new BookingFollowedCalendars(new PostgresOutsideCalendarQueries(database)),
   );
   // Pricing is declared after Listings: its copy of the prices reads the listings' tables (ADR 45). It asks Listings whose listing it
   // is, and Accounts who manages the organisation it is in, over their read models.

@@ -44,7 +44,7 @@
       const active = l.status === 'published' || l.status === 'archived';
       card.className = 'auth-card listing-card' + (active ? '' : ' inactive');
       card.id = 'l-' + l.id;
-      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span class="summary-pills">${pills(l)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="settings-tool"></div><div class="arrival-tool"></div><div class="free-tool"></div><div class="visibility-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
+      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span class="summary-pills">${pills(l)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="settings-tool"></div><div class="arrival-tool"></div><div class="free-tool"></div><div class="booking-mode-tool"></div><div class="calendars-tool"></div><div class="visibility-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
       unfold(card, !active);
       card.querySelector('.listing-summary').addEventListener('click', () => {
         const open = !card.classList.contains('open');
@@ -66,6 +66,8 @@
       settings(l, card.querySelector('.settings-tool'));
       arrival(l, card.querySelector('.arrival-tool'));
       freeHosting(l, card.querySelector('.free-tool'));
+      bookingMode(l, card.querySelector('.booking-mode-tool'));
+      outsideCalendars(l, card.querySelector('.calendars-tool'));
       visibility(l, card, card.querySelector('.visibility-tool'));
       verification(l, card.querySelector('.verification'));
     }
@@ -333,6 +335,111 @@
       if (paid) paid.addEventListener('click', e => send(e.currentTarget, { free: false }));
     };
     render();
+  }
+
+  // ---- the booking mode (the calendar-sync-health storm): instant or on request; a listing that follows outside calendars is advised,
+  // never made, to take bookings on request. The advice and its reason are the checklist's (GET /listings/{id}/checklist), in the page's
+  // language: the page decides nothing.
+  function bookingMode(l, box) {
+    if (l.status === 'archived' || l.free === true) return;
+    const B = T.bookingMode;
+    const render = advice => {
+      const request = l.bookingMode === 'request';
+      box.innerHTML = `<details><summary>${B.title} <span class="muted small">${request ? B.request : B.instant}</span></summary>
+        <p class="alert notice booking-advice" ${advice ? '' : 'hidden'}><strong>${B.advice}</strong> <span>${esc(advice ? advice.reason : '')}</span></p>
+        <form class="inline">
+          <div class="field"><label><input type="radio" name="mode" value="instant" ${request ? '' : 'checked'} /> ${B.instant}</label><p class="muted small">${B.instantHint}</p></div>
+          <div class="field"><label><input type="radio" name="mode" value="request" ${request ? 'checked' : ''} /> ${B.request}</label><p class="muted small">${B.requestHint}</p></div>
+          <button class="pill-btn" type="submit">${B.save}</button>
+        </form></details>`;
+      box.querySelector('details').open = box.dataset.open === '1' || (Boolean(advice) && box.dataset.open !== '0');
+      box
+        .querySelector('details')
+        .addEventListener('toggle', e => (box.dataset.open = e.currentTarget.open ? '1' : '0'));
+      const form = box.querySelector('form');
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const button = form.querySelector('button');
+        busy(button, async () => {
+          hide();
+          const mode = form.elements.mode.value;
+          const made = await command('/listings/' + encodeURIComponent(l.id) + '/booking-mode', {
+            method: 'PUT',
+            body: { mode },
+            auth,
+          });
+          if (!made) return;
+          l.bookingMode = mode;
+          box.dataset.open = '1';
+          await load();
+          show('ok', B.saved);
+        });
+      });
+    };
+    const load = async () => {
+      const r = await S.call('/listings/' + encodeURIComponent(l.id) + '/checklist', { auth, language: T.locale });
+      const step =
+        r.status === 200 && Array.isArray(r.data.steps) ? r.data.steps.find(each => each.key === 'rules') : null;
+      render(step && step.suggested ? step.suggested : null);
+    };
+    render(null);
+    load().catch(() => {});
+  }
+
+  // ---- the outside calendars the listing follows (feature 96, the calendar-sync-health storm): each address, when it was last read,
+  // and why its last fetch failed, in words the host can act on (GET /listings/{id}/imported-calendars); the list is replaced at once
+  // (PUT /listings/{id}/imported-calendars), one address a line.
+  function outsideCalendars(l, box) {
+    if (l.status === 'archived') return;
+    const C = T.calendars;
+    const render = links => {
+      const failing = links.filter(each => each.reason).length;
+      const summary = !links.length
+        ? C.none
+        : failing
+          ? C.failing.replace('{n}', failing)
+          : C.count.replace('{n}', links.length);
+      box.innerHTML = `<details><summary>${C.title} <span class="muted small">· ${summary}</span></summary>
+        <p class="muted small">${C.hint}</p>
+        <ul class="calendar-links">${links
+          .map(
+            each =>
+              `<li><span class="small calendar-url" title="${esc(each.url)}">${esc(each.url)}</span><br /><span class="muted small">${
+                each.lastSyncAt ? C.readAt.replace('{when}', esc(when(each.lastSyncAt))) : C.neverRead
+              }</span>${each.reason ? `<p class="alert error small">${C.reasons[each.reason] || esc(each.reason)}</p>` : ''}</li>`,
+          )
+          .join('')}</ul>
+        <form class="report-form"><div class="field"><label for="cal-${esc(l.id)}">${C.addresses}</label><textarea id="cal-${esc(l.id)}" name="urls" rows="3">${esc(
+          links.map(each => each.url).join('\n'),
+        )}</textarea></div><button class="pill-btn" type="submit">${C.save}</button></form></details>`;
+      box.querySelector('details').open = box.dataset.open === '1';
+      const form = box.querySelector('form');
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const button = form.querySelector('button');
+        busy(button, async () => {
+          hide();
+          const urls = form.elements.urls.value
+            .split('\n')
+            .map(each => each.trim())
+            .filter(Boolean);
+          const made = await command('/listings/' + encodeURIComponent(l.id) + '/imported-calendars', {
+            method: 'PUT',
+            body: { urls },
+            auth,
+          });
+          if (!made) return;
+          box.dataset.open = '1';
+          await load();
+          show('ok', C.saved);
+        });
+      });
+    };
+    const load = async () => {
+      const r = await S.call('/listings/' + encodeURIComponent(l.id) + '/imported-calendars', { auth });
+      if (r.status === 200 && Array.isArray(r.data)) render(r.data);
+    };
+    load().catch(() => {});
   }
 
   function visibility(l, card, box) {

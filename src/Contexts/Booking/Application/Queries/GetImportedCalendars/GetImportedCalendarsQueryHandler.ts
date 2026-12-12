@@ -12,7 +12,7 @@ export type GetImportedCalendarsQuery = { listingId: string };
 
 /**
  * The outside calendars a listing follows, in the order given, each with when it was last fetched and last fetched
- * successfully (feature 96). Read by its host and by the owners, managers and viewers of its organisation; to anyone else
+ * successfully (feature 96), and why its last fetch failed, null once one reads it (the calendar-sync-health storm). Read by its host and by the owners, managers and viewers of its organisation; to anyone else
  * the listing is not there.
  */
 export class GetImportedCalendarsQueryHandler extends QueryHandler<

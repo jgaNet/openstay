@@ -5,6 +5,7 @@ import {
   NoticeBody,
   NoticeKind,
   NoticeSnapshot,
+  OutsideCalendarNoticeBody,
   SettingProposalNoticeBody,
 } from '@Contexts/Notifications/Domain/Notice/DTOs';
 import { Notice } from '@Contexts/Notifications/Domain/Notice/Notice';
@@ -243,6 +244,17 @@ function columnsOf(body: NoticeBody) {
     const rest = { accountId: body.accountId, at: body.at };
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
   }
+  // An outside calendar's health keeps its fields as JSON, as the newer kinds do (the calendar-sync-health storm).
+  if (isOutsideCalendarNotice(body)) {
+    const rest = {
+      hostId: body.hostId,
+      listingId: body.listingId,
+      url: body.url,
+      reason: body.reason,
+      lastAnsweredAt: body.lastAnsweredAt,
+    };
+    return { ...none, hostId: body.hostId, listingId: body.listingId, bodyJson: JSON.stringify(rest) };
+  }
   if (body.kind === 'setting-proposal-decided') {
     const rest = {
       hostId: body.hostId,
@@ -315,6 +327,11 @@ function columnsOf(body: NoticeBody) {
   return { ...none, hostId: body.hostId, bookingId: body.bookingId };
 }
 
+/** An outside calendar's notice, of either kind: a guard, since a kind of two values does not narrow the body by itself. */
+function isOutsideCalendarNotice(body: NoticeBody): body is OutsideCalendarNoticeBody {
+  return body.kind === 'outside-calendar-stopped' || body.kind === 'outside-calendar-answering';
+}
+
 /** The body is rebuilt in the field order it is sent in, so the service receives the same JSON every time. */
 function toSnapshot(row: NoticeRow): NoticeSnapshot {
   const lang = row.lang;
@@ -322,9 +339,11 @@ function toSnapshot(row: NoticeRow): NoticeSnapshot {
     row.kind === 'password-reset' ||
     row.kind === 'password-changed' ||
     row.kind === 'monthly-donation-interrupted' ||
-    row.kind === 'welcome'
+    row.kind === 'welcome' ||
+    row.kind === 'outside-calendar-stopped' ||
+    row.kind === 'outside-calendar-answering'
   ) {
-    const fields = JSON.parse(row.body_json!) as Record<string, string | number>;
+    const fields = JSON.parse(row.body_json!) as Record<string, string | number | null>;
     return {
       id: row.id,
       kind: row.kind,

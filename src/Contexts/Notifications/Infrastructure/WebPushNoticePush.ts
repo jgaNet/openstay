@@ -30,7 +30,14 @@ export type PushSender = (
 ) => Promise<number>;
 
 /** The kinds pushed: those a person acts on at once. The others stay email only. */
-const PUSHED = new Set(['message', 'booking-requested', 'booking-confirmed', 'booking-cancelled']);
+const PUSHED = new Set([
+  'message',
+  'booking-requested',
+  'booking-confirmed',
+  'booking-cancelled',
+  'outside-calendar-stopped',
+  'outside-calendar-answering',
+]);
 
 /** A day: a push the device has not fetched by then is dropped by the push service; the email still says it. */
 const TTL_SECONDS = 86_400;
@@ -79,6 +86,25 @@ export function pushMessageOf(notice: NoticeToSend, site: string): PushMessage |
           : 'Your stay was cancelled by OpenStay. What you are owed will be refunded.',
         url: page(`bookings/#${encodeURIComponent(notice.bookingId)}`),
         tag,
+      };
+    // An outside calendar's health (the calendar-sync-health storm): nights booked elsewhere are not blocked while it is silent.
+    case 'outside-calendar-stopped':
+      return {
+        title: fr ? 'Calendrier lié injoignable' : 'Linked calendar not answering',
+        body: fr
+          ? 'Un calendrier que suit votre logement ne répond plus : les nuits réservées ailleurs ne sont plus bloquées ici.'
+          : 'A calendar your place follows stopped answering: nights booked elsewhere are no longer blocked here.',
+        url: page(`host/#${encodeURIComponent(notice.listingId)}`),
+        tag: `outside-calendar-${notice.listingId}`,
+      };
+    case 'outside-calendar-answering':
+      return {
+        title: fr ? 'Calendrier lié rétabli' : 'Linked calendar answers again',
+        body: fr
+          ? 'Le calendrier que suit votre logement répond de nouveau.'
+          : 'The calendar your place follows answers again.',
+        url: page(`host/#${encodeURIComponent(notice.listingId)}`),
+        tag: `outside-calendar-${notice.listingId}`,
       };
     default:
       return null;

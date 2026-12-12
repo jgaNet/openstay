@@ -19,6 +19,7 @@ import { Rooms } from '@Contexts/Listings/Domain/Listing/Rooms';
 import { ICityRegistrations } from '@Contexts/Listings/Application/Ports/ICityRegistrations';
 import { CityTouristTaxRead, ICityTouristTaxes } from '@Contexts/Listings/Application/Ports/ICityTouristTaxes';
 import { ICollaborators } from '@Contexts/Listings/Application/Ports/ICollaborators';
+import { IFollowedCalendars } from '@Contexts/Listings/Application/Ports/IFollowedCalendars';
 import { IHosts } from '@Contexts/Listings/Application/Ports/IHosts';
 import { ITermsAcceptances } from '@Contexts/Listings/Application/Ports/ITermsAcceptances';
 import { ListingPages, listingPages } from '@Contexts/Listings/Application/ListingPages';
@@ -58,6 +59,11 @@ export interface ChecklistStepView {
   current: Record<string, unknown>;
   /** The tool that records the answer. */
   tool: string;
+  /**
+   * A value OpenStay advises, and why, never a publish blocker: the booking mode `request` for a listing that follows outside calendars
+   * and takes bookings at once (the calendar-sync-health storm), on the step that holds the booking mode.
+   */
+  suggested?: { value: unknown; reason: string };
 }
 
 export interface ChecklistBlockerView {
@@ -131,6 +137,8 @@ interface Facts {
   registration: CityRegistrationRule;
   termsAccepted: boolean;
   cityTax: CityTouristTaxRead | null;
+  /** Whether the listing follows outside calendars, which Booking answers (the calendar-sync-health storm); none when not told. */
+  followsOutsideCalendars?: boolean;
 }
 
 /**
@@ -157,6 +165,8 @@ export class GetListingChecklistQueryHandler extends QueryHandler<
     /** The front end's address, the pages the links name are under. */
     private readonly site: string,
     private readonly proposals: ISettingProposalRepository,
+    /** Whether a listing follows outside calendars, asked of Booking (the calendar-sync-health storm). */
+    private readonly followedCalendars: IFollowedCalendars,
   ) {
     super(queries);
   }
@@ -197,9 +207,17 @@ export class GetListingChecklistQueryHandler extends QueryHandler<
     if (registration.isFailure()) return registration;
     const termsAccepted = acceptedTerms(await this.termsAcceptances.of(by.data.value)).isSuccess();
     const cityTax = await this.cityTouristTaxes.ruleOn(listing.city, dayOf(this.clock()));
+    const followsOutsideCalendars = await this.followedCalendars.followsOutsideCalendars(listing.id);
 
     return Result.ok(
-      checklistOf(listing, { registration: registration.data, termsAccepted, cityTax }, language, texts, site, skip),
+      checklistOf(
+        listing,
+        { registration: registration.data, termsAccepted, cityTax, followsOutsideCalendars },
+        language,
+        texts,
+        site,
+        skip,
+      ),
     );
   }
 }
@@ -311,6 +329,9 @@ export function checklistOf(
     current: Record<string, unknown>,
     required = false,
   ): ChecklistStepView => ({ key, state, required, current, tool: TOOLS[key] });
+  // A listing that follows outside calendars and takes bookings at once is advised, never made, to take them on request: the other
+  // sites read its calendar only every few hours (the calendar-sync-health storm). The host keeps instant booking if they choose it.
+  const advice = onRequestAdvice(listing, facts, texts);
 
   const steps: ChecklistStepView[] = [
     step('location', listing.location ? 'done' : 'missing', {
@@ -339,13 +360,16 @@ export function checklistOf(
         ? { source: 'city', rule: facts.cityTax }
         : { source: 'host', perGuestPerNight: listing.touristTax },
     }),
-    step('rules', listing.houseRulesDeclared || published ? 'done' : 'defaulted', {
-      cancellationPolicy: listing.cancellationPolicy,
-      bookingMode: listing.bookingMode,
-      minNights: listing.minNights,
-      maxNights: listing.maxNights,
-      ...listing.houseRules,
-    }),
+    {
+      ...step('rules', listing.houseRulesDeclared || published ? 'done' : 'defaulted', {
+        cancellationPolicy: listing.cancellationPolicy,
+        bookingMode: listing.bookingMode,
+        minNights: listing.minNights,
+        maxNights: listing.maxNights,
+        ...listing.houseRules,
+      }),
+      ...(advice ? { suggested: advice } : {}),
+    },
     step('texts', listing.description.trim() ? 'done' : 'missing', {
       title: listing.title,
       description: listing.description,
@@ -394,6 +418,16 @@ export function checklistOf(
     preview: previewOf(listing, facts.cityTax, texts, links.preview),
     links,
   };
+}
+
+/** The advice to take bookings on request, for a listing that follows outside calendars and takes them at once; none otherwise. */
+function onRequestAdvice(
+  listing: ListingView,
+  facts: Facts,
+  texts: ChecklistTexts,
+): { value: { bookingMode: 'request' }; reason: string } | null {
+  if (!facts.followsOutsideCalendars || listing.bookingMode !== 'instant') return null;
+  return { value: { bookingMode: 'request' }, reason: texts.reasons.outsideCalendars };
 }
 
 function blocker(code: string, resolvedBy: ChecklistBlockerView['resolvedBy'], texts: ChecklistTexts) {
@@ -445,7 +479,8 @@ function questionOf(
         fields: PRICE_FIELDS(texts),
         ...(facts.cityTax ? { suggested: { value: facts.cityTax, reason: texts.reasons.cityTax } } : {}),
       };
-    case 'rules':
+    case 'rules': {
+      const advice = onRequestAdvice(listing, facts, texts);
       return {
         step: key,
         question,
@@ -453,14 +488,15 @@ function questionOf(
         suggested: {
           value: {
             cancellationPolicy: listing.cancellationPolicy,
-            bookingMode: listing.bookingMode,
+            bookingMode: advice ? advice.value.bookingMode : listing.bookingMode,
             minNights: listing.minNights,
             maxNights: listing.maxNights,
             ...listing.houseRules,
           },
-          reason: texts.reasons.policy,
+          reason: advice ? `${texts.reasons.policy} ${advice.reason}` : texts.reasons.policy,
         },
       };
+    }
     case 'texts':
       return { step: key, question, kind: 'confirm' };
     case 'photos':

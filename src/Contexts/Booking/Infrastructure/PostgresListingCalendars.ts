@@ -2,6 +2,7 @@ import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Dom
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import { ListingCalendar } from '@Contexts/Booking/Domain/Calendar/ListingCalendar';
+import { OutsideCalendarFailure } from '@Contexts/Booking/Domain/Calendar/OutsideCalendar';
 import { IListingCalendarRepository } from '@Contexts/Booking/Domain/Calendar/Ports/IListingCalendarRepository';
 
 export const CALENDARS_SCHEMA = `
@@ -99,6 +100,16 @@ const CONFLICTS_SCHEMA = `
   );
 `;
 
+/**
+ * The health of each outside calendar came after (the calendar-sync-health storm): when it was linked, why its last fetch failed, and
+ * the outage its host was told of, while it lasts. A row kept from before has none of them, and its link counts from the next sweep.
+ */
+const OUTSIDE_CALENDAR_HEALTH_COLUMNS = [
+  `ALTER TABLE outside_calendars ADD COLUMN IF NOT EXISTS linked_at TEXT;`,
+  `ALTER TABLE outside_calendars ADD COLUMN IF NOT EXISTS failure TEXT;`,
+  `ALTER TABLE outside_calendars ADD COLUMN IF NOT EXISTS outage_id TEXT;`,
+].join('\n');
+
 type Row = { id: string; listing_id: string; host_id: string; version: number; calendar_link: string | null };
 
 /**
@@ -118,6 +129,7 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         CALENDAR_LINK_COLUMN,
         OUTSIDE_CALENDARS_SCHEMA,
         CONFLICTS_SCHEMA,
+        OUTSIDE_CALENDAR_HEALTH_COLUMNS,
       ].join('\n'),
     );
   }
@@ -144,8 +156,11 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
       url: string;
       last_attempt_at: string | null;
       last_sync_at: string | null;
+      linked_at: string | null;
+      failure: OutsideCalendarFailure | null;
+      outage_id: string | null;
     }>(
-      'SELECT url, last_attempt_at, last_sync_at FROM outside_calendars WHERE listing_id = ? ORDER BY position',
+      'SELECT url, last_attempt_at, last_sync_at, linked_at, failure, outage_id FROM outside_calendars WHERE listing_id = ? ORDER BY position',
       listingId,
     );
     const imported = await this.database.all<{ url: string; night: string }>(
@@ -188,6 +203,9 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         url: each.url,
         lastAttemptAt: each.last_attempt_at,
         lastSyncAt: each.last_sync_at,
+        linkedAt: each.linked_at,
+        reason: each.failure,
+        outageId: each.outage_id,
         nights: imported.filter(night => night.url === each.url).map(night => night.night),
         events: events
           .filter(event => event.url === each.url)
@@ -276,14 +294,19 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
     );
     for (const [position, each] of outside.entries()) {
       await this.database.run(
-        `INSERT INTO outside_calendars (listing_id, position, url, last_attempt_at, last_sync_at) VALUES (?, ?, ?, ?, ?)
+        `INSERT INTO outside_calendars (listing_id, position, url, last_attempt_at, last_sync_at, linked_at, failure, outage_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (listing_id, position) DO UPDATE
-         SET url = EXCLUDED.url, last_attempt_at = EXCLUDED.last_attempt_at, last_sync_at = EXCLUDED.last_sync_at`,
+         SET url = EXCLUDED.url, last_attempt_at = EXCLUDED.last_attempt_at, last_sync_at = EXCLUDED.last_sync_at,
+             linked_at = EXCLUDED.linked_at, failure = EXCLUDED.failure, outage_id = EXCLUDED.outage_id`,
         s.listingId,
         position,
         each.url,
         each.lastAttemptAt,
         each.lastSyncAt,
+        each.linkedAt ?? null,
+        each.reason ?? null,
+        each.outageId ?? null,
       );
     }
     const key = (url: string, night: string) => JSON.stringify([url, night]);
