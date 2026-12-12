@@ -26,6 +26,13 @@ export const claimRoutes = function (
     claims.open.bind(claims),
   );
 
+  // The host side claims a damage against the deposit an event venue holds (the event-venues storm).
+  fastify.post(
+    '/bookings/:id/damage-claims',
+    { schema: { tags: ['support'], params: ClaimParamsSchema, body: OpenClaimBodySchema } },
+    claims.openDamageClaim.bind(claims),
+  );
+
   fastify.get(
     '/bookings/:id/claims',
     { schema: { tags: ['support'], params: ClaimParamsSchema, response: ListClaimsResSchema } },

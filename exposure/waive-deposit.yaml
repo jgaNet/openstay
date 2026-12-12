@@ -1,0 +1,14 @@
+operation: WaiveDeposit
+context: Payments
+mcp:
+  name: waive_deposit
+  description: >-
+    Keeps the event without the deposit the provider could not hold, for the host of the venue or a manager of its organisation, by the booking's id. Only after a failed hold (DepositHoldNotFailed). Answers the deposit, waived.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:write]
+execution:
+  idempotent: false

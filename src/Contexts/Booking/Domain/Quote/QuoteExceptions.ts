@@ -187,3 +187,51 @@ export class FreeStayTooLong extends Exception {
     });
   }
 }
+
+/** The sleepers of a stay are a whole number, 0 or more (the event-venues storm). */
+export class InvalidSleepers extends Exception {
+  constructor(sleepers: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidSleepers',
+      message: 'The sleepers are a whole number, 0 or more',
+      context: { sleepers },
+    });
+  }
+}
+
+/** A venue receives at most the people its host said (the event-venues storm). */
+export class TooManyAttendees extends Exception {
+  constructor(attendees: number, receives: number) {
+    super({
+      service: 'Booking',
+      type: 'TooManyAttendees',
+      message: `The venue receives at most ${receives} people`,
+      context: { attendees, receives },
+    });
+  }
+}
+
+/** A venue sleeps at most the people its host said, and none when it sleeps nobody (the event-venues storm). */
+export class TooManySleepers extends Exception {
+  constructor(sleepers: number, sleeps: number) {
+    super({
+      service: 'Booking',
+      type: 'TooManySleepers',
+      message: `The venue sleeps at most ${sleeps} people`,
+      context: { sleepers, sleeps },
+    });
+  }
+}
+
+/** An event at a venue lasts 1 to 3 days (the event-venues storm). */
+export class EventTooLong extends Exception {
+  constructor(days: number, longest: number) {
+    super({
+      service: 'Booking',
+      type: 'EventTooLong',
+      message: `An event lasts at most ${longest} days`,
+      context: { days, longest },
+    });
+  }
+}

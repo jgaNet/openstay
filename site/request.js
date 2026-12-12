@@ -54,12 +54,75 @@
         </dl>
       </section>
       ${b.introduction ? `<section class="auth-card"><h2>${T.introduction}</h2><p>${esc(b.introduction)}</p></section>` : ''}
+      ${
+        b.event
+          ? `<section class="auth-card"><h2>${T.event.title}</h2><p>${esc(
+              T.event.line
+                .replace('{type}', T.event.types[b.event.type] || b.event.type)
+                .replace('{n}', b.event.attendees)
+                .replace('{sleepers}', b.event.sleepers),
+            )}</p></section>`
+          : ''
+      }
+      <section class="auth-card" id="deposit" hidden></section>
       <div id="decision"></div>`;
     // The traveller who asked reads the request here too, and answers nothing: their booking is on their own page.
     if (traveller)
       document.getElementById('decision').innerHTML =
         `<p class="alert notice">${T.yourRequest} <a href="../bookings/${S.keep}#${encodeURIComponent(b.id)}">${T.seeBooking}</a></p>`;
     else decision(b);
+    if (!traveller && b.event && b.event.deposit > 0 && b.status === 'confirmed') deposit(b).catch(() => null);
+  }
+
+  // An event venue's deposit, for its host: kept without it when the card refused it, or a damage claimed against it in time.
+  async function deposit(b) {
+    const box = document.getElementById('deposit');
+    const D = T.deposit;
+    const r = await S.call('/bookings/' + encodeURIComponent(b.id) + '/deposit', { auth });
+    if (r.status !== 200 || !r.data) return;
+    const d = r.data;
+    const said = (D.status[d.status] || d.status)
+      .replace('{amount}', money(d.amount, d.currency))
+      .replace('{holdOn}', day(d.holdOn))
+      .replace('{releaseOn}', day(d.releaseOn))
+      .replace('{captured}', money(d.captured || 0, d.currency));
+    box.hidden = false;
+    box.innerHTML = `<h2>${D.title}</h2><p>${esc(said)}</p>
+      ${d.status === 'hold-failed' ? `<p class="small">${D.waiveNote}</p><div class="actions"><button class="pill-btn" type="button" id="waive">${D.waive}</button></div>` : ''}
+      ${
+        d.status === 'held' && !d.claimed
+          ? `<form id="damage"><h3>${D.damageTitle}</h3><p class="muted small">${esc(D.damageNote.replace('{releaseOn}', day(d.releaseOn)))}</p>
+        <div class="field"><label for="damage-amount">${D.damageAmount}</label><input id="damage-amount" type="number" min="1" max="${d.amount / 100}" step="0.01" required /></div>
+        <div class="field"><label for="damage-description">${D.damageDescription}</label><textarea id="damage-description" maxlength="2000" rows="3" required></textarea></div>
+        <div class="actions"><button class="pill-btn primary" type="submit">${D.damageSend}</button></div></form>`
+          : ''
+      }`;
+    document.getElementById('waive')?.addEventListener('click', e =>
+      busy(e.currentTarget, async () => {
+        hide();
+        const made = await command('/bookings/' + encodeURIComponent(b.id) + '/deposit/waive', { auth });
+        if (!made) return;
+        show('ok', D.waived);
+        deposit(b);
+      }),
+    );
+    const form = document.getElementById('damage');
+    form?.addEventListener('submit', e => {
+      e.preventDefault();
+      busy(form.querySelector('button[type=submit]'), async () => {
+        hide();
+        const made = await command('/bookings/' + encodeURIComponent(b.id) + '/damage-claims', {
+          body: {
+            amount: Math.round(Number(document.getElementById('damage-amount').value) * 100),
+            description: document.getElementById('damage-description').value,
+          },
+          auth,
+        });
+        if (!made) return;
+        show('ok', D.claimed);
+        deposit(b);
+      });
+    });
   }
 
   // A request waiting for its host is answered here; any other state is told as it is.

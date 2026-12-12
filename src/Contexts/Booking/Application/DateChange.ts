@@ -67,7 +67,14 @@ export class DateChange {
     const may = booking.checkChangeBy(by);
     if (may.isFailure()) return Result.fail(may.error);
 
-    const stay = QuoteStay.create({ checkIn, checkOut, guests: booking.guests, children: booking.children });
+    // An event keeps its sleepers when it moves (the event-venues storm).
+    const stay = QuoteStay.create({
+      checkIn,
+      checkOut,
+      guests: booking.guests,
+      children: booking.children,
+      sleepers: booking.event?.sleepers ?? 0,
+    });
     if (stay.isFailure()) return Result.fail(stay.error);
 
     const listing = await this.ports.listings.findById(booking.listingId);
@@ -87,6 +94,7 @@ export class DateChange {
         checkOut: stay.data.checkOut,
         guests: stay.data.guests,
         children: stay.data.children,
+        sleepers: stay.data.sleepers,
         city: listing.city,
         touristTax: listing.touristTax,
       },

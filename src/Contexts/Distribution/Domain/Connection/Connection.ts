@@ -56,7 +56,7 @@ export interface BookingToTell {
 }
 
 /**
- * The connection of an establishment to its property in a channel manager (ADR 149): the property's id there, whether it is connected,
+ * The connection of an establishment to its property in a channel manager (ADR 151): the property's id there, whether it is connected,
  * paused or disconnected, the mapping of each room type to the channel manager's room type and to the one rate followed, what was last
  * applied to each night, the bookings told, and the activity. It translates and keeps; it decides no night, no price and no booking.
  *

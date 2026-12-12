@@ -14,8 +14,13 @@ export class FastifyCardCheckController {
   }
 
   /** Accepted at once; the check's status and the page the card is verified on are the operation's result. */
-  async verifyCard(req: FastifyRequest<{ Body: { returnTo?: string } | undefined }>, reply: FastifyReply) {
-    return reply.acceptCommand(VerifyCardCommandEvent.set({ returnTo: req.body?.returnTo }));
+  async verifyCard(
+    req: FastifyRequest<{ Body: { returnTo?: string; another?: boolean } | undefined }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      VerifyCardCommandEvent.set({ returnTo: req.body?.returnTo, another: req.body?.another === true }),
+    );
   }
 
   /** A caller who is not signed in is 401, and one who never started a check 404. */

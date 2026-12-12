@@ -4,7 +4,7 @@ import { EstablishmentDisconnectedIntegrationEvent } from '@SharedKernel/Applica
 
 import { EstablishmentDisconnectedEvent } from '@Contexts/Distribution/Domain/Connection/ConnectionEvents';
 
-/** The policy on an establishment disconnected (ADR 149): said to Hotels as EstablishmentDisconnected, through the outbox. */
+/** The policy on an establishment disconnected (ADR 151): said to Hotels as EstablishmentDisconnected, through the outbox. */
 export class EstablishmentDisconnectedHandler extends EventHandler<EstablishmentDisconnectedEvent> {
   async execute(event: EstablishmentDisconnectedEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const { connectionId, establishmentId, at } = event.payload;

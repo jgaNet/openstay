@@ -47,7 +47,7 @@
       const active = l.status === 'published' || l.status === 'archived';
       card.className = 'auth-card listing-card' + (active ? '' : ' inactive');
       card.id = 'l-' + l.id;
-      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span class="summary-pills">${pills(l)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="settings-tool"></div><div class="arrival-tool"></div><div class="free-tool"></div><div class="booking-mode-tool"></div><div class="calendars-tool"></div><div class="restrictions-tool"></div><div class="elsewhere-tool"></div><div class="visibility-tool"></div><div class="widget-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
+      card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span class="summary-pills">${pills(l)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="settings-tool"></div><div class="arrival-tool"></div><div class="free-tool"></div><div class="venue-tool"></div><div class="booking-mode-tool"></div><div class="calendars-tool"></div><div class="restrictions-tool"></div><div class="elsewhere-tool"></div><div class="visibility-tool"></div><div class="widget-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
       unfold(card, !active);
       card.querySelector('.listing-summary').addEventListener('click', () => {
         const open = !card.classList.contains('open');
@@ -73,6 +73,7 @@
       outsideCalendars(l, card.querySelector('.calendars-tool'));
       nightRestrictions(l, card.querySelector('.restrictions-tool'));
       outsideStays(l, card.querySelector('.elsewhere-tool'));
+      eventVenue(l, card.querySelector('.venue-tool'));
       visibility(l, card, card.querySelector('.visibility-tool'));
       if (!unit) widget(l, card.querySelector('.widget-tool'));
       verification(l, card.querySelector('.verification'));
@@ -919,6 +920,101 @@
         box.querySelector('textarea').select();
       }
     });
+  }
+
+  // ---- event venue: a place let by the day, 1 to 3 days, on request, with a deposit held on the renter's card (the event-venues storm) ----
+  let eventTypes = null;
+  async function typesOfEvents() {
+    if (!eventTypes) {
+      const r = await S.call('/event-types', { language: T.locale });
+      eventTypes = r.status === 200 && Array.isArray(r.data) ? r.data : [];
+    }
+    return eventTypes;
+  }
+  async function eventVenue(l, box) {
+    if (l.status === 'archived') return;
+    const E = T.eventVenue;
+    const types = await typesOfEvents();
+    const render = () => {
+      const v = l.eventVenue;
+      const taken = v ? v.eventTypes : [];
+      box.innerHTML = `<details><summary>${E.title} <span class="muted small">${v ? E.on : E.off}</span></summary>
+        <p class="muted small">${v ? esc(E.explainOn.replace('{n}', v.attendees)) : E.explainOff}</p>
+        <form class="inline">
+          <div class="field"><label for="attendees-${esc(l.id)}">${E.attendees}</label><input id="attendees-${esc(l.id)}" name="attendees" type="number" min="1" max="10000" step="1" value="${v ? v.attendees : 50}" /></div>
+          <div class="field"><label for="sleeps-${esc(l.id)}">${E.sleeps}</label><input id="sleeps-${esc(l.id)}" name="sleeps" type="number" min="0" max="16" step="1" value="${v ? v.sleeps : 0}" /><p class="muted small">${E.sleepsNote}</p></div>
+          <fieldset class="field"><legend>${E.eventTypes}</legend>${types
+            .map(
+              t =>
+                `<label class="check"><input type="checkbox" name="eventTypes" value="${esc(t.name)}" ${taken.includes(t.name) ? 'checked' : ''} /> ${esc(t.label)}</label>`,
+            )
+            .join(' ')}</fieldset>
+          <div class="field"><label for="deposit-${esc(l.id)}">${E.deposit}</label><input id="deposit-${esc(l.id)}" name="deposit" type="number" min="0" max="3000" step="1" value="${v && v.deposit ? v.deposit / 100 : 0}" /><p class="muted small">${E.depositNote}</p></div>
+          <button class="pill-btn primary" type="submit">${v ? E.save : E.make}</button>${v ? `<button class="pill-btn" type="button" data-home>${E.home}</button>` : ''}
+        </form></details>`;
+      box.querySelector('details').open = box.dataset.open === '1';
+      const send = (button, body) =>
+        busy(button, async () => {
+          hide();
+          const made = await command('/listings/' + encodeURIComponent(l.id) + '/event-venue', {
+            method: 'PUT',
+            body,
+            auth,
+          });
+          if (!made) return;
+          l.eventVenue = body.venue
+            ? { attendees: body.attendees, sleeps: body.sleeps, eventTypes: body.eventTypes, deposit: body.deposit }
+            : null;
+          if (body.venue) l.bookingMode = 'request';
+          box.dataset.open = '1';
+          render();
+          show('ok', body.venue ? E.done : E.homeDone);
+        });
+      const form = box.querySelector('form');
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        send(form.querySelector('button[type=submit]'), {
+          venue: true,
+          attendees: Number(form.attendees.value),
+          sleeps: Number(form.sleeps.value || 0),
+          eventTypes: [...form.querySelectorAll('input[name=eventTypes]:checked')].map(i => i.value),
+          deposit: Math.round(Number(form.deposit.value || 0) * 100),
+        });
+      });
+      const home = box.querySelector('[data-home]');
+      if (home) home.addEventListener('click', e => send(e.currentTarget, { venue: false }));
+    };
+    render();
+  }
+
+  function visibility(l, card, box) {
+    if (l.status === 'archived') return;
+    const V = T.visibility;
+    const render = () => {
+      const unlisted = l.visibility === 'unlisted';
+      box.innerHTML = `<details><summary>${V.title} <span class="muted small">${esc(unlisted ? T.status.unlisted : V.listedShort)}</span></summary>
+        <p class="muted small">${unlisted ? V.unlisted : V.listed}</p>
+        <button class="pill-btn" type="button">${unlisted ? V.list : V.unlist}</button></details>`;
+      box.querySelector('details').open = box.dataset.open === '1';
+      box.querySelector('button').addEventListener('click', e =>
+        busy(e.currentTarget, async () => {
+          hide();
+          const next = unlisted ? 'listed' : 'unlisted';
+          const made = await command('/listings/' + encodeURIComponent(l.id) + '/visibility', {
+            method: 'PUT',
+            body: { visibility: next },
+            auth,
+          });
+          if (!made) return;
+          l.visibility = next;
+          box.dataset.open = '1';
+          card.querySelector('.summary-pills').innerHTML = pills(l);
+          render();
+          show('ok', next === 'unlisted' ? V.unlistedDone : V.listedDone);
+        }),
+      );
+    };
+    render();
   }
 
   // ---- the photos: in order, the first is the cover; added from a file or from an address, moved, removed ---------

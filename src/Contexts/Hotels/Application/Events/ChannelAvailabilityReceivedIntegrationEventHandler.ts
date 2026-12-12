@@ -7,7 +7,7 @@ import { IUnitNights } from '@Contexts/Hotels/Application/Ports/IUnitNights';
 import { IRoomTypeRepository } from '@Contexts/Hotels/Domain/RoomType/Ports/IRoomTypeRepository';
 
 /**
- * The reaction to Distribution's word of the rooms a channel manager says are free (ADR 149): the room type closes or opens that many
+ * The reaction to Distribution's word of the rooms a channel manager says are free (ADR 151): the room type closes or opens that many
  * units on each night, as each unit's calendar says it now (UnitNights), and says it to Booking through its policies. A type that is not
  * the establishment's, or is gone, is left as it is. Delivered twice, the units already closed or opened stay so and nothing is recorded.
  */

@@ -23,6 +23,7 @@ const listing: ListingView = {
   free: false,
   freeMaxNights: null,
   freeCardRequired: false,
+  eventVenue: null,
   cleaningFee: 5000,
   currency: 'EUR',
   cancellationPolicy: CancellationPolicy.MODERATE,

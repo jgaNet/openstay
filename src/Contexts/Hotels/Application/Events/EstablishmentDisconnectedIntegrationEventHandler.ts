@@ -6,7 +6,7 @@ import { EstablishmentDisconnectedIntegrationEvent } from '@SharedKernel/Applica
 import { IRoomTypeRepository } from '@Contexts/Hotels/Domain/RoomType/Ports/IRoomTypeRepository';
 
 /**
- * The reaction to Distribution's word that an establishment was disconnected from its channel manager (ADR 149): every room type of it
+ * The reaction to Distribution's word that an establishment was disconnected from its channel manager (ADR 151): every room type of it
  * opens every night the channel manager had closed, and says it to Booking through its policy. A type with none records nothing.
  */
 export class EstablishmentDisconnectedIntegrationEventHandler extends EventHandler<EstablishmentDisconnectedIntegrationEvent> {

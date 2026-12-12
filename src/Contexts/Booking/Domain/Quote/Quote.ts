@@ -14,6 +14,9 @@ import {
   StayLongerThanListingTakes,
   StayShorterThanListingTakes,
   TooManyGuests,
+  TooManyAttendees,
+  TooManySleepers,
+  EventTooLong,
 } from './QuoteExceptions';
 import { CARD_FEE_LABEL, HouseRules, QuoteLine, QuoteNight, totalOf } from './QuoteReadModels';
 import { QuoteStay } from './QuoteStay';
@@ -47,7 +50,26 @@ export interface QuotedListing {
   free?: boolean;
   /** The longest free stay the host takes, in nights; null or left out while the listing is let for a price. */
   freeMaxNights?: number | null;
+  /**
+   * What the listing is as an event venue (the event-venues storm): the people it receives, those it sleeps. A venue's guests are the
+   * people it receives, not those it sleeps; its tourist tax is owed per sleeper. Null or left out for a home.
+   */
+  venue?: VenueTerms | null;
 }
+
+/**
+ * A listing as an event venue, as Booking reads it (the event-venues storm): the people it receives, those it sleeps, the events it
+ * takes, and the deposit its host asks, in the listing's currency's minor unit (0 for none).
+ */
+export interface VenueTerms {
+  attendees: number;
+  sleeps: number;
+  eventTypes: string[];
+  deposit: number;
+}
+
+/** The longest event a venue is let for, in days (the event-venues storm). */
+export const EVENT_MAX_DAYS = 3;
 
 export interface QuoteSnapshot {
   id: string;
@@ -58,6 +80,8 @@ export interface QuoteSnapshot {
   guests: number;
   /** The children among the guests (feature 91, ADR 90); 0 for a quote given before children were kept. */
   children: number;
+  /** How many of the guests sleep, at an event venue (the event-venues storm); 0 or left out for a quote given before. */
+  sleepers?: number;
   cancellationPolicy: string;
   houseRules: HouseRules;
   lines: QuoteLine[];
@@ -91,7 +115,12 @@ export function stayQuotable({
 }): IResult<undefined> {
   if (listing.status !== 'published') return Result.fail(new ListingNotPublished(listing.status));
   if (traveller && listing.hostId === traveller.value) return Result.fail(new HostCannotQuoteOwnListing());
-  if (stay.guests > listing.capacity) return Result.fail(new TooManyGuests(stay.guests, listing.capacity));
+  if (listing.venue) {
+    if (stay.guests > listing.venue.attendees)
+      return Result.fail(new TooManyAttendees(stay.guests, listing.venue.attendees));
+    if (stay.sleepers > listing.venue.sleeps)
+      return Result.fail(new TooManySleepers(stay.sleepers, listing.venue.sleeps));
+  } else if (stay.guests > listing.capacity) return Result.fail(new TooManyGuests(stay.guests, listing.capacity));
   if (stay.checkIn < nightOf(at)) return Result.fail(new CheckInInThePast(stay.checkIn));
   const inWindow = stayWithinWindow(listing.bookingWindow, stay.checkIn, at);
   if (inWindow.isFailure()) return Result.fail(inWindow.error);
@@ -101,6 +130,7 @@ export function stayQuotable({
   const { nights } = stay;
   if (nights < listing.minNights) return Result.fail(new StayShorterThanListingTakes(nights, listing.minNights));
   if (nights > listing.maxNights) return Result.fail(new StayLongerThanListingTakes(nights, listing.maxNights));
+  if (listing.venue && nights > EVENT_MAX_DAYS) return Result.fail(new EventTooLong(nights, EVENT_MAX_DAYS));
   if (listing.free && listing.freeMaxNights != null && nights > listing.freeMaxNights)
     return Result.fail(new FreeStayTooLong(nights, listing.freeMaxNights));
   if (!nightsFree) return Result.fail(new NightNotBookable());
@@ -119,7 +149,7 @@ export function stayLines({
   prices,
   touristTax,
 }: {
-  listing: Pick<QuotedListing, 'cleaningFee' | 'touristTax' | 'free'>;
+  listing: Pick<QuotedListing, 'cleaningFee' | 'touristTax' | 'free' | 'venue'>;
   stay: QuoteStay;
   prices: QuoteLine[];
   touristTax?: number;
@@ -136,7 +166,12 @@ export function stayLines({
   return [
     ...prices.map(line => ({ ...line })),
     { label: 'Cleaning fee', for: 'host', amount: listing.cleaningFee },
-    { label: 'Tourist tax', for: 'external', amount: touristTax ?? stay.guests * stay.nights * listing.touristTax },
+    // At a venue the tourist tax is owed per sleeper and night, not per person received (the event-venues storm).
+    {
+      label: 'Tourist tax',
+      for: 'external',
+      amount: touristTax ?? (listing.venue ? stay.sleepers : stay.guests) * stay.nights * listing.touristTax,
+    },
     { label: 'Platform share', for: 'platform', amount: 0 },
   ];
 }
@@ -255,6 +290,7 @@ export class Quote extends AggregateRoot {
       checkOut: snapshot.checkOut,
       guests: snapshot.guests,
       children: snapshot.children,
+      sleepers: snapshot.sleepers ?? 0,
     });
     if (stay.isFailure()) throw new Error(`Quote ${snapshot.id} holds an invalid stay`);
     const currency = Currency.create(snapshot.currency);
@@ -346,6 +382,7 @@ export class Quote extends AggregateRoot {
       checkOut: this.#stay.checkOut,
       guests: this.#stay.guests,
       children: this.#stay.children,
+      sleepers: this.#stay.sleepers,
       cancellationPolicy: this.#cancellationPolicy,
       houseRules: this.houseRules,
       lines: this.lines,

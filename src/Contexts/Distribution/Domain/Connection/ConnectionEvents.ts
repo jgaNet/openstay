@@ -1,6 +1,6 @@
 import { DomainEvent } from '@Architecture/Domain';
 
-/** An establishment was connected to its property in the channel manager, by the property's id there (ADR 149). */
+/** An establishment was connected to its property in the channel manager, by the property's id there (ADR 151). */
 export class EstablishmentConnectedEvent extends DomainEvent<{
   connectionId: string;
   establishmentId: string;
@@ -35,7 +35,7 @@ export class ConnectionResumedEvent extends DomainEvent<{
   at: string;
 }> {}
 
-/** The establishment was disconnected from the channel manager: every night it had closed is to be opened (ADR 149). */
+/** The establishment was disconnected from the channel manager: every night it had closed is to be opened (ADR 151). */
 export class EstablishmentDisconnectedEvent extends DomainEvent<{
   connectionId: string;
   establishmentId: string;

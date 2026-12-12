@@ -209,6 +209,44 @@ export interface MonthlyDonationInterruptedNoticeBody {
 }
 
 /**
+ * The notice that a traveller asked for the invoice of a stay and it waits for the host's invoicing details (ADR 149): told to the host,
+ * once per invoice. It cannot be turned off: the invoice is owed to the traveller.
+ */
+export interface InvoiceAwaitingHostNoticeBody {
+  kind: 'invoice-awaiting-host';
+  hostId: string;
+  bookingId: string;
+  lang: string;
+}
+
+/**
+ * The notice that the invoice of a stay was issued, under its `number` in the host's sequence (ADR 149): told to the traveller who asked
+ * for it, once per invoice.
+ */
+export interface InvoiceIssuedNoticeBody {
+  kind: 'invoice-issued';
+  accountId: string;
+  bookingId: string;
+  number: string;
+  lang: string;
+}
+
+/**
+ * The notice that the provider could not hold an event venue's deposit (the event-venues storm): told to the traveller (`side`
+ * `traveller`), who may have another card verified and ask again, and to the host (`host`), who may cancel or keep the event without it;
+ * once each per failed hold. `amount` is in the minor unit of `currency`.
+ */
+export interface DepositHoldFailedNoticeBody {
+  kind: 'deposit-hold-failed';
+  accountId: string;
+  bookingId: string;
+  side: 'traveller' | 'host';
+  amount: number;
+  currency: string;
+  lang: string;
+}
+
+/**
  * The welcome email (ADR 145), told to an account once its email is first verified and its passport given its welcome stamp, dated
  * `on` (`YYYY-MM-DD`): it says simply how OpenStay works. Its id is the stamping's, which Accounts announced: an account owes one ever.
  * It is not a preference: it comes once, when the account starts.
@@ -240,6 +278,9 @@ export type NoticeBody =
   | PasswordResetNoticeBody
   | PasswordChangedNoticeBody
   | MonthlyDonationInterruptedNoticeBody
+  | InvoiceAwaitingHostNoticeBody
+  | InvoiceIssuedNoticeBody
+  | DepositHoldFailedNoticeBody
   | WelcomeNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */

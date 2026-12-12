@@ -12,7 +12,7 @@ export interface IRoomTypeRepository {
    * establishment's place on the map reaches (the establishment-location storm).
    */
   unitIdsOfEstablishment(establishmentId: string): Promise<string[]>;
-  /** The room types of the establishment, in the order they were added (ADR 149). */
+  /** The room types of the establishment, in the order they were added (ADR 151). */
   findByEstablishment(establishmentId: string): Promise<RoomType[]>;
   /** Saves the room type at the version it was read at; one changed since is a ConcurrencyConflict. */
   save(roomType: RoomType): Promise<IResult<undefined>>;

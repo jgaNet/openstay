@@ -5,7 +5,7 @@ before they commit, no night is ever booked twice, and what was accepted is kept
 brief, as its author wrote it, is [`docs/brief.md`](docs/brief.md).
 
 This repository is the product track. Since 28 November 2026 it starts from the tree OpenStay's benchmark took to a
-hundred features (J5b's `clean-3`, kept as the branch `j5b/clean-3`): fourteen contexts then, fifteen since Hotels (ADR 109), sixteen since Distribution (ADR 149), their decisions under
+hundred features (J5b's `clean-3`, kept as the branch `j5b/clean-3`): fourteen contexts then, fifteen since Hotels (ADR 109), sixteen since Distribution (ADR 151), their decisions under
 [`docs/adr`](docs/adr/README.md), their storms under [`conventions/storms`](conventions/storms). The track's first
 step, the strategic session that declared four contexts (ADR 1), is the first decision of that tree too. The
 benchmark itself, with its requests, its hidden tests and its storms, stays in

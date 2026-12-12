@@ -35,8 +35,14 @@ export interface BookingRequestedPayload extends BookedStayPayload {
   expiresAt: string;
 }
 
-/** A request waiting for its host was accepted: the booking is confirmed, and owes its total by `dueBy` (ADR 32, ADR 34). */
-export type BookingAcceptedPayload = BookingConfirmedPayload;
+/**
+ * A request waiting for its host was accepted: the booking is confirmed, and owes its total by `dueBy` (ADR 32, ADR 34). `deposit`, at
+ * an event venue that asks one, is the amount Payments holds on the traveller's card the day before the event and releases after, in
+ * the minor unit of `currency`; absent for none (the event-venues storm).
+ */
+export interface BookingAcceptedPayload extends BookingConfirmedPayload {
+  deposit?: number;
+}
 
 /** A confirmed booking moved to other dates: what it owes is now `total`, the new stay's (ADR 32). */
 export interface BookingDatesChangedPayload {

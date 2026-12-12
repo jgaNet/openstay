@@ -9,7 +9,7 @@ import { tell } from '@Contexts/Distribution/Application/Telling';
 import { IConnectionRepository } from '@Contexts/Distribution/Domain/Connection/Ports/IConnectionRepository';
 
 /**
- * The reaction to Booking's word that a confirmed booking was cancelled (ADR 149): a booking told to a channel manager has its cancellation told, as a cancelled
+ * The reaction to Booking's word that a confirmed booking was cancelled (ADR 151): a booking told to a channel manager has its cancellation told, as a cancelled
  * reservation (ReservationCancellationTold), or noted as not told, with why. A booking never told, or cancelled already, is ignored.
  */
 export class BookingCancelledIntegrationEventHandler extends EventHandler<BookingCancelledIntegrationEvent> {

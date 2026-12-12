@@ -8,8 +8,8 @@ import { IStayPrices, PricedLines, PricedStay } from '@Contexts/Booking/Applicat
  */
 export async function stayPricesOf(
   prices: IStayPrices,
-  listing: { id: string; nightlyPrice: number; free?: boolean },
-  stay: PricedStay & { nights: string[] },
+  listing: { id: string; nightlyPrice: number; free?: boolean; venue?: { attendees: number } | null },
+  stay: PricedStay & { nights: string[]; sleepers?: number },
   at: Date,
   code: string | null,
 ): Promise<IResult<PricedLines>> {
@@ -22,13 +22,28 @@ export async function stayPricesOf(
     });
   }
   const { checkIn, checkOut, guests, children, city, touristTax } = stay;
-  return prices.linesOf(
+  const priced = await prices.linesOf(
     listing.id,
     listing.nightlyPrice,
     { checkIn, checkOut, guests, children, city, touristTax },
     at,
     code,
   );
+  if (!listing.venue || priced.isFailure()) return priced;
+
+  // At a venue the tourist tax is owed per sleeper and night, not per person received: a venue whose event sleeps nobody owes none,
+  // and one that sleeps some owes the city's tax for them, by the city's rules, as a stay of that many guests would (the event-venues storm).
+  const sleepers = stay.sleepers ?? 0;
+  if (sleepers === 0) return Result.ok({ ...priced.data, touristTax: 0 });
+  const slept = await prices.linesOf(
+    listing.id,
+    listing.nightlyPrice,
+    { checkIn, checkOut, guests: sleepers, children: 0, city, touristTax },
+    at,
+    null,
+  );
+  if (slept.isFailure()) return slept;
+  return Result.ok({ ...priced.data, touristTax: slept.data.touristTax });
 }
 
 /** The card fee a stay passes on, or none for a free stay: nothing is paid, so no card is charged (the free-hosting storm). */

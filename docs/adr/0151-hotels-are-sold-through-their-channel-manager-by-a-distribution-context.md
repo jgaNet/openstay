@@ -1,4 +1,4 @@
-# 149. Hotels are sold through the channel manager they already use, by a Distribution context
+# 151. Hotels are sold through the channel manager they already use, by a Distribution context
 
 Date: 2026-12-12. **Accepted**, by the maintainer, in the event-storming session of 12 December 2026. Builds on ADR 109 (a unit is an
 ordinary listing; Hotels builds on the model made for one home) and on the hotels storm (a night of a type is never a counter).

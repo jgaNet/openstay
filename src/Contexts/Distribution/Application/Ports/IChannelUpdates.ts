@@ -1,7 +1,7 @@
 import { ChannelUpdate } from '@Contexts/Distribution/Domain/Connection/ChannelUpdate';
 
 /**
- * What a request to the channel manager's webhook says, once read (ADR 149, webhooks-as-they-come):
+ * What a request to the channel manager's webhook says, once read (ADR 151, webhooks-as-they-come):
  * - `unconfigured`: OpenStay holds no secret for the channel manager, so nothing it sends can be believed; nothing is applied.
  * - `refused`: the channel manager's signature is missing or does not match; nothing is applied.
  * - `unreadable`: signed, but not an update in the channel manager's format.

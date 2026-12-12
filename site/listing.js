@@ -21,6 +21,8 @@
   const F = form.elements;
   const plural = (n, word) => `${n} ${n > 1 ? word : word.replace(/s$/, '')}`;
   let listing = null;
+  /** The events a venue may take, with their labels in the reader's language (the event-venues storm). */
+  let eventLabels = new Map();
   let quote = null;
 
   if (!S.api && !S.demo) return (show('notice', T.prelaunch), (form.hidden = true));
@@ -54,12 +56,28 @@
     listing = r.data;
     const l = listing;
     document.title = `${l.title} — OpenStay`;
+    // An event venue is let by the day for the people it receives, and may sleep some of them (the event-venues storm).
+    const venue = l.eventVenue || null;
+    if (venue) {
+      const types = await S.call('/event-types', { language: T.locale });
+      if (types.status === 200 && Array.isArray(types.data))
+        eventLabels = new Map(types.data.map(t => [t.name, t.label]));
+      F.guests.max = String(venue.attendees);
+      if (venue.sleeps > 0 && !F.sleepers) {
+        const field = document.createElement('div');
+        field.className = 'field';
+        field.innerHTML = `<label for="sleepers">${T.venue.sleepers.replace('{n}', venue.sleeps)}</label><input id="sleepers" name="sleepers" type="number" min="0" max="${venue.sleeps}" value="0" />`;
+        F.code.closest('.field').before(field);
+      }
+    }
     const rating =
       l.rating && l.rating.count
         ? `<span class="rate">★ ${l.rating.overall.toLocaleString(T.locale, { maximumFractionDigits: 1 })} <span class="muted">(${plural(l.rating.count, T.reviews)})</span></span>`
         : `<span class="muted">${T.noReviews}</span>`;
     const facts = [
-      plural(l.capacity, T.guests),
+      venue ? T.venue.attendees.replace('{n}', venue.attendees) : plural(l.capacity, T.guests),
+      venue ? T.venue.events.replace('{list}', venue.eventTypes.map(t => esc(eventLabels.get(t) || t)).join(', ')) : '',
+      venue && venue.deposit ? T.venue.deposit.replace('{amount}', money(venue.deposit, l.currency)) : '',
       // The bedrooms, beds and bathrooms its host counted; none shown while not counted.
       ...['bedrooms', 'beds', 'bathrooms']
         .filter(k => typeof l[k] === 'number')
@@ -243,6 +261,7 @@
       guests: F.guests.value || '1',
     });
     if (F.children.value) q.set('children', F.children.value);
+    if (F.sleepers && F.sleepers.value) q.set('sleepers', F.sleepers.value);
     if (F.code.value.trim()) q.set('code', F.code.value.trim());
     return q;
   };
@@ -313,6 +332,7 @@
       guests: Number(F.guests.value || 1),
     };
     if (F.children.value) body.children = Number(F.children.value);
+    if (F.sleepers && F.sleepers.value) body.sleepers = Number(F.sleepers.value);
     if (F.code.value.trim()) body.code = F.code.value.trim();
     const made = await command('/quotes', { body, auth });
     if (!made) return;
@@ -326,23 +346,41 @@
       <p class="muted small">${T.quoteValid.replace('{when}', when(quote.validUntil))} ${T.policy[quote.cancellationPolicy] || ''}${rules ? ' · ' + T.rules.times.replace('{in}', rules.checkInFrom).replace('{out}', rules.checkOutBefore) : ''}</p>
       <p class="muted small" id="countdown"></p>
       ${listing && listing.free ? `<div class="field"><label for="introduction">${T.introduction}</label><textarea id="introduction" maxlength="2000" rows="4" required></textarea><p class="muted small">${T.introductionNote}</p></div>${listing.freeCardRequired ? '<div class="card-check" id="card-check"></div>' : ''}` : ''}
+      ${venueAsk(listing)}
       <div class="actions"><button class="pill-btn primary" id="book">${listing && listing.bookingMode === 'request' ? T.request : T.book}</button></div>
       <p class="muted small">${listing && listing.free ? T.freeRequestNote : listing && listing.bookingMode === 'request' ? T.requestNote : T.bookNote}</p>`;
     quoteBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
     tick();
-    if (listing && listing.free && listing.freeCardRequired) cardCheck(auth);
+    if (
+      listing &&
+      ((listing.free && listing.freeCardRequired) || (listing.eventVenue && listing.eventVenue.deposit > 0))
+    )
+      cardCheck(auth);
     document.getElementById('book').addEventListener('click', e =>
       busy(e.currentTarget, async () => {
         hide();
         const body = { quoteId: quote.id, source };
         const intro = document.getElementById('introduction');
         if (intro) body.introduction = intro.value;
+        const event = document.getElementById('event-type');
+        if (event) body.eventType = event.value;
         const booked = await command('/bookings', { body, auth });
         if (!booked) return;
         show('ok', T.booked);
         location.href = '../bookings/' + S.keep + '#' + booked.result.id;
       }),
     );
+  }
+  // An event venue is asked for an event it takes, with a message to its host, and a card verified when it asks a deposit.
+  function venueAsk(l) {
+    const v = l && l.eventVenue;
+    if (!v) return '';
+    const options = v.eventTypes
+      .map(t => `<option value="${esc(t)}">${esc(eventLabels.get(t) || t)}</option>`)
+      .join('');
+    return `<div class="field"><label for="event-type">${T.venue.eventType}</label><select id="event-type" required>${options}</select></div>
+      <div class="field"><label for="introduction">${T.venue.message}</label><textarea id="introduction" maxlength="2000" rows="4" required></textarea><p class="muted small">${T.venue.messageNote}</p></div>
+      ${v.deposit > 0 ? `<p class="muted small">${T.venue.depositNote.replace('{amount}', money(v.deposit, l.currency))}</p><div class="card-check" id="card-check"></div>` : ''}`;
   }
   // A free stay is asked for once the traveller's card is verified at the provider, never charged (the free-hosting storm).
   async function cardCheck(auth) {
@@ -353,7 +391,7 @@
       box.innerHTML = `<p class="muted small">${T.card.verified}</p>`;
       return;
     }
-    box.innerHTML = `<p class="small">${T.card.why}</p>
+    box.innerHTML = `<p class="small">${listing && listing.eventVenue ? T.venue.cardWhy : T.card.why}</p>
       <div class="actions"><button type="button" class="pill-btn" id="verify-card">${T.card.verify}</button></div>`;
     document.getElementById('verify-card').addEventListener('click', e =>
       busy(e.currentTarget, async () => {

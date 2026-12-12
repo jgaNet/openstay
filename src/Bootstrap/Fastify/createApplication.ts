@@ -71,6 +71,8 @@ import { PostgresClaimQueries } from '@Contexts/Support/Infrastructure/PostgresC
 import { PostgresTicketQueries } from '@Contexts/Support/Infrastructure/PostgresTicketQueries';
 import { reviewsWiring } from '@Contexts/Reviews/module.local';
 import { PaymentsClaimRefunds } from '@Contexts/Support/Infrastructure/PaymentsClaimRefunds';
+import { PaymentsHeldDeposits } from '@Contexts/Support/Infrastructure/PaymentsHeldDeposits';
+import { PostgresDepositQueries } from '@Contexts/Payments/Infrastructure/PostgresDeposits';
 import { supportWiring } from '@Contexts/Support/module.local';
 import { claimRoutes } from '@Contexts/Support/Presentation/API/REST/Routes/claims.routes';
 import { ticketRoutes } from '@Contexts/Support/Presentation/API/REST/Routes/tickets.routes';
@@ -109,6 +111,7 @@ import { BookingMonthlyBookings } from '@Contexts/Sustainability/Infrastructure/
 import { PaymentsProviderFees } from '@Contexts/Sustainability/Infrastructure/PaymentsProviderFees';
 import { AccountsAdministrators as SustainabilityAccountsAdministrators } from '@Contexts/Sustainability/Infrastructure/AccountsAdministrators';
 import { ListingsActors } from '@Contexts/Payments/Infrastructure/ListingsActors';
+import { BookingStayInvoiceLines } from '@Contexts/Payments/Infrastructure/BookingStayInvoiceLines';
 import { BookingStayNights } from '@Contexts/Payments/Infrastructure/BookingStayNights';
 import { ListingsCountries } from '@Contexts/Payments/Infrastructure/ListingsCountries';
 import { ListingsVerification } from '@Contexts/Payments/Infrastructure/ListingsVerification';
@@ -131,9 +134,13 @@ import { StripeWebhooks } from '@Contexts/Payments/Infrastructure/StripeWebhooks
 import { bankDetailsRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/bank-details.routes';
 import { payoutRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/payouts.routes';
 import { cardCheckRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/card-check.routes';
+import { depositRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/deposits.routes';
+import { HoldDepositsCommandEvent } from '@Contexts/Payments/Application/Commands/HoldDeposits/HoldDepositsCommandEvent';
+import { ReleaseDepositsCommandEvent } from '@Contexts/Payments/Application/Commands/ReleaseDeposits/ReleaseDepositsCommandEvent';
 import { PostgresCardCheckQueries } from '@Contexts/Payments/Infrastructure/PostgresCardChecks';
 import { PaymentsTravellerCards } from '@Contexts/Booking/Infrastructure/PaymentsTravellerCards';
 import { receiptRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/receipts.routes';
+import { invoiceRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/invoices.routes';
 import { statementRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/statement.routes';
 import { earningsRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/earnings.routes';
 import { touristTaxRoutes } from '@Contexts/Payments/Presentation/API/REST/Routes/tourist-tax.routes';
@@ -414,7 +421,7 @@ export async function createApplication({
   paymentProviderUrl?: string;
   paymentProviderKey?: string;
   paymentWebhookSecret?: string;
-  /** The key Channex sends its updates with (CHANNEX_WEBHOOK_KEY, ADR 149): without it, no update is believed. */
+  /** The key Channex sends its updates with (CHANNEX_WEBHOOK_KEY, ADR 151): without it, no update is believed. */
   channexWebhookKey?: string;
   /** OpenStay's access to Channex (CHANNEX_API_KEY, CHANNEX_BASE_URL): without both, no reservation is told, each noted as not told. */
   channexApiKey?: string;
@@ -674,7 +681,7 @@ export async function createApplication({
     clock,
     new AccountsExampleHosts(accounts.accountQueries),
   );
-  // Distribution (ADR 149) asks Accounts who may connect an establishment and Hotels its room types and the type of a unit, each through
+  // Distribution (ADR 151) asks Accounts who may connect an establishment and Hotels its room types and the type of a unit, each through
   // a port it owns over their read models; Channex's updates are held by CHANNEX_WEBHOOK_KEY, and its reservations told with
   // CHANNEX_API_KEY at CHANNEX_BASE_URL, or noted as not told without them.
   const distribution = distributionWiring(
@@ -757,6 +764,8 @@ export async function createApplication({
     // The yearly report on hosts (feature 94, ADR 93) reads the stays of a year from Booking's read model, each listing's country from
     // Listings' and the rates an administrator set from Pricing's, each through a port Payments owns.
     new BookingStayNights(new PostgresBookingQueries(database, clock)),
+    // A stay's invoice is issued from the lines the booking kept, read from Booking's read model through a port Payments owns (ADR 149).
+    new BookingStayInvoiceLines(new PostgresBookingQueries(database, clock)),
     new ListingsCountries(listings.listingQueries),
     // The direct transfer is offered on a verified listing only (ADR 73): Payments asks whether the booking's listing is, and whether a host
     // has one, through a port it owns, answered from Listings' read model (feature trusted-direct-transfer).
@@ -825,6 +834,8 @@ export async function createApplication({
     new SupportAccountsAdministrators(accounts.accountQueries),
     // A claim shows the refund its decision made, as Payments' read model says it (request 72, ADR 75).
     new PaymentsClaimRefunds(new PostgresPaymentQueries(database, clock, transferConfirmDays)),
+    // A host's damage claim is made against the deposit Payments holds, as its read model says it (the event-venues storm).
+    new PaymentsHeldDeposits(new PostgresDepositQueries(database)),
     clock,
   );
   // Backoffice writes down every administrator decision another context announces, and an administrator reads them by subject (ADR 70).
@@ -965,8 +976,10 @@ export async function createApplication({
     .registerRoutes('/', hostRoutes, { bookingModule: booking })
     .registerRoutes('/', payoutRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', cardCheckRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', depositRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', payoutPauseRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', receiptRoutes, { paymentsModule: payments.module })
+    .registerRoutes('/', invoiceRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', statementRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', earningsRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', touristTaxRoutes, { paymentsModule: payments.module })
@@ -1043,7 +1056,8 @@ export async function createApplication({
   // slow machine, found no table yet and aborted that transaction (CI, 28 November).
   // The jobs send their commands on a timer, as nobody, every `jobsIntervalSeconds`: the requests whose time has passed expire, the
   // bookings not paid by their deadline lapse, the refunds owed are asked of the provider again, and the payouts owed to hosts are asked
-  // of the provider (ADR 37), and the outside calendars the listings follow are fetched (feature 96). The Tracker records each run
+  // of the provider (ADR 37), and the outside calendars the listings follow are fetched (feature 96); the event venues' deposits are held the
+  // day before their event and let go of after it (the event-venues storm). The Tracker records each run
   // like any operation. The timer does not keep the process alive, and it is stopped before the file is closed (ADR 34).
   // Each command gets a context of its own: a context runs one transaction at a time, and the commands run concurrently.
   const jobs = setInterval(() => {
@@ -1056,6 +1070,8 @@ export async function createApplication({
       RequestOwedPayoutsCommandEvent.set({}),
       SyncOutsideCalendarsCommandEvent.set({}),
       EraseOutsideGuestsCommandEvent.set({}),
+      HoldDepositsCommandEvent.set({}),
+      ReleaseDepositsCommandEvent.set({}),
     ]) {
       app.getEventBus().publish(command, app.executionContext('jobs'));
     }

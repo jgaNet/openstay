@@ -144,7 +144,7 @@ subdomains:
       Selling an establishment's rooms through the channel manager it already uses beside its property management system: what
       the hotel's system says it has free, at what price and under which restrictions, read in the channel manager's words and
       said in OpenStay's, and every booking made here told back. Necessary to reach hotels where they already work, and the
-      same in any marketplace that sells hotel rooms (ADR 149).
+      same in any marketplace that sells hotel rooms (ADR 151).
     contexts:
       - Distribution
 
@@ -442,7 +442,7 @@ contexts:
       and which rate is which in the channel manager's words, what the channel manager says each type has free, costs and
       allows on each night, said to Hotels in OpenStay's words, and each booking, change of dates and cancellation made on
       OpenStay told back to the channel manager, which hands it to the hotel's system. Distribution translates and keeps the
-      connection; it decides no night, no price and no booking (ADR 149).
+      connection; it decides no night, no price and no booking (ADR 151).
     language:
       - term: Connection
         meaning: >-
@@ -1086,6 +1086,16 @@ relationships:
       for it to end. Sustainability says it once, in its public words, with the monthly donation's id, its donor and its amount;
       Notifications owes the donor one notice under that id, in their language, which cannot be turned off (ADR 139). Carried by the
       integration event MonthlyDonationInterrupted (SharedKernel), read by Notifications through an anti-corruption handler.
+  - upstream: Payments
+    downstream: Notifications
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      A traveller asks for the invoice of a paid stay; it is the host's to issue, as the seller, and a host who has not given their
+      invoicing details must hear that a traveller waits for one, and the traveller that it was issued once it waited. Payments says
+      each once, in its public words, with the invoice's id, the booking, the host and the traveller (InvoiceAwaitingHost,
+      InvoiceIssued); Notifications owes each one notice under that id, in the recipient's language (the traveller-invoices storm,
+      ADR 149). Carried by integration events in the SharedKernel, read by Notifications through anti-corruption handlers.
   - upstream: Pricing
     downstream: Backoffice
     patterns: [published-language, anti-corruption-layer]
@@ -1213,7 +1223,7 @@ relationships:
     why: >-
       What the channel manager says of a room type's nights (the rooms free, the rate, the restrictions) is said by Distribution in
       OpenStay's words, by the type's id; Hotels decides which units to close or open, and passes the rate and the restrictions on
-      to its units, as BlockUnits and SetRoomTypePrice do, so that a unit's calendar and price stay the one rule of a night (ADR 149).
+      to its units, as BlockUnits and SetRoomTypePrice do, so that a unit's calendar and price stay the one rule of a night (ADR 151).
   - upstream: Hotels
     downstream: Distribution
     patterns: [customer-supplier, anti-corruption-layer]
@@ -1221,7 +1231,7 @@ relationships:
     planned: true
     why: >-
       Distribution maps the channel manager's room types to an establishment's, and tells a booking of a unit as a reservation of
-      its type: it asks Hotels, through a port it owns, for an establishment's room types and for the type a unit belongs to (ADR 149).
+      its type: it asks Hotels, through a port it owns, for an establishment's room types and for the type a unit belongs to (ADR 151).
   - upstream: Booking
     downstream: Distribution
     patterns:
@@ -1231,7 +1241,7 @@ relationships:
     planned: true
     why: >-
       A booking made on OpenStay of a connected establishment's unit, its change of dates and its cancellation are told to the
-      channel manager: Distribution consumes Booking's published facts through anti-corruption handlers (ADR 149).
+      channel manager: Distribution consumes Booking's published facts through anti-corruption handlers (ADR 151).
   - upstream: Accounts
     downstream: Distribution
     patterns: [customer-supplier, anti-corruption-layer]
@@ -1239,4 +1249,4 @@ relationships:
     planned: true
     why: >-
       Only the owners and managers of an establishment's organisation connect it to a channel manager and map it: Distribution asks
-      Accounts, through a port it owns, what the caller may do in that organisation, as Hotels does (ADR 149).
+      Accounts, through a port it owns, what the caller may do in that organisation, as Hotels does (ADR 151).

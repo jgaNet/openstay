@@ -81,14 +81,14 @@ export class UnitsBlockedEvent extends DomainEvent<{
   at: string;
 }> {}
 
-/** The nights of some units the channel manager closed (ADR 149): each unit, by its listing's id, with the nights closed. */
+/** The nights of some units the channel manager closed (ADR 151): each unit, by its listing's id, with the nights closed. */
 export class UnitsClosedByChannelEvent extends DomainEvent<{
   roomTypeId: string;
   units: { unitId: string; nights: string[] }[];
   at: string;
 }> {}
 
-/** The nights of some units the channel manager had closed, now open again (ADR 149): each unit with the nights opened. */
+/** The nights of some units the channel manager had closed, now open again (ADR 151): each unit with the nights opened. */
 export class UnitsOpenedByChannelEvent extends DomainEvent<{
   roomTypeId: string;
   units: { unitId: string; nights: string[] }[];

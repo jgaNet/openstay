@@ -5,6 +5,7 @@ import {
   ProviderPayoutSession,
   ProviderAccount,
   ProviderCardCheck,
+  ProviderDepositHold,
   ProviderPayment,
   ProviderPayout,
   ProviderRefund,
@@ -38,7 +39,9 @@ export interface StripePaymentProviderOptions {
  * - a refund is a Refund of the session's PaymentIntent, a payout a Transfer to the host's connected account;
  * - a monthly donation is a Checkout Session in subscription mode, whose Subscription carries the reference (ADR 139);
  * - a card check is a Checkout Session in setup mode: the card is verified, with 3-D Secure where its bank asks, and never charged
- *   (the free-hosting storm).
+ *   (the free-hosting storm);
+ * - a deposit is a PaymentIntent captured by hand, on the card of the traveller's card check, held off session, let go of by its
+ *   cancellation and taken by its capture (the event-venues storm).
  * Every answer is handed on in OpenStay's words for the aggregates to check: a request Stripe accepted is `pending` (a payment
  * `requires_payment`) until a webhook says how it ended, as with every provider.
  */
@@ -231,6 +234,8 @@ export class StripePaymentProvider implements IPaymentProvider {
         mode: 'setup',
         currency: 'eur',
         payment_method_types: ['card'],
+        // The card is kept on a customer of its own, so that an event venue's deposit can be held on it later (the event-venues storm).
+        customer_creation: 'always',
         client_reference_id: reference,
         metadata: { reference },
         setup_intent_data: { metadata: { reference } },
@@ -376,6 +381,94 @@ export class StripePaymentProvider implements IPaymentProvider {
           ? 'pending'
           : (status ?? 'unknown'),
     });
+  }
+
+  async holdDeposit({
+    cardCheck,
+    amount: held,
+    currency,
+    reference,
+    idempotencyKey,
+  }: {
+    cardCheck: string;
+    amount: number;
+    currency: string;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<ProviderDepositHold>> {
+    // The card is the one the setup-mode Checkout Session verified, on the customer it was kept on.
+    const session = await this.stripe.get(`/v1/checkout/sessions/${encodeURIComponent(cardCheck)}`, {
+      expand: ['setup_intent'],
+    });
+    if (session.isFailure()) return Result.fail(session.error);
+    const customer = text(session.data, 'customer');
+    const paymentMethod = text(child(session.data, 'setup_intent'), 'payment_method');
+    if (!customer || !paymentMethod) {
+      return Result.ok({ id: '', amount: held, currency, reference, status: 'failed', reason: 'no card kept' });
+    }
+
+    const intent = await this.stripe.post(
+      '/v1/payment_intents',
+      {
+        amount: held,
+        currency: currency.toLowerCase(),
+        customer,
+        payment_method: paymentMethod,
+        capture_method: 'manual',
+        confirm: true,
+        off_session: true,
+        metadata: { reference },
+      },
+      idempotencyKey,
+    );
+    // A card the bank refuses is an answer, not a silence: Stripe says it with a card error, and no hold is made.
+    if (intent.isFailure()) {
+      const declined = /card|declin|insufficient|authentication/i.test(intent.error.message);
+      if (!declined) return Result.fail(intent.error);
+      return Result.ok({ id: '', amount: held, currency, reference, status: 'failed', reason: intent.error.message });
+    }
+    const status = text(intent.data, 'status');
+    return Result.ok({
+      id: text(intent.data, 'id') as string,
+      amount: amount(intent.data, 'amount') as number,
+      currency: (text(intent.data, 'currency') ?? currency).toUpperCase(),
+      reference: text(child(intent.data, 'metadata'), 'reference') as string,
+      status: status === 'requires_capture' ? 'held' : 'failed',
+      ...(status !== 'requires_capture' && { reason: status ?? 'unknown' }),
+    });
+  }
+
+  async releaseDeposit({
+    hold,
+    idempotencyKey,
+  }: {
+    hold: string;
+    idempotencyKey: string;
+  }): Promise<IResult<undefined>> {
+    const cancelled = await this.stripe.post(
+      `/v1/payment_intents/${encodeURIComponent(hold)}/cancel`,
+      {},
+      idempotencyKey,
+    );
+    return cancelled.isFailure() ? Result.fail(cancelled.error) : Result.ok();
+  }
+
+  async captureDeposit({
+    hold,
+    amount: taken,
+    idempotencyKey,
+  }: {
+    hold: string;
+    amount: number;
+    currency: string;
+    idempotencyKey: string;
+  }): Promise<IResult<undefined>> {
+    const captured = await this.stripe.post(
+      `/v1/payment_intents/${encodeURIComponent(hold)}/capture`,
+      { amount_to_capture: taken },
+      idempotencyKey,
+    );
+    return captured.isFailure() ? Result.fail(captured.error) : Result.ok();
   }
 
   async payout({

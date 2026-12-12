@@ -30,6 +30,14 @@ export const SearchQuerySchema = {
       description:
         'Set to `true` to find only the listings hosted for free: no price, a stay on request, an introduction asked.',
     },
+    venues: {
+      type: 'string',
+      description: 'Set to `true` to find only the event venues: let by the day, 1 to 3 days, on request.',
+    },
+    eventType: {
+      type: 'string',
+      description: 'One event, as GET /event-types lists them: only the venues that take it.',
+    },
     sort: { type: 'string' },
     example: {
       type: 'string',
@@ -60,6 +68,7 @@ const ListingSchema = {
     'free',
     'freeMaxNights',
     'freeCardRequired',
+    'venue',
     'currency',
     'cleaningFee',
     'cancellationPolicy',
@@ -89,6 +98,18 @@ const ListingSchema = {
     freeCardRequired: {
       type: 'boolean',
       description: 'Whether the host asks for a card verified at the provider, never charged, before a free stay',
+    },
+    venue: {
+      type: ['object', 'null'],
+      description:
+        'What the listing is as an event venue: the people it receives, those it sleeps, the events it takes, the deposit held; null for a home',
+      required: ['attendees', 'sleeps', 'eventTypes', 'deposit'],
+      properties: {
+        attendees: { type: 'integer' },
+        sleeps: { type: 'integer' },
+        eventTypes: { type: 'array', items: { type: 'string' } },
+        deposit: { type: 'integer' },
+      },
     },
     currency: { type: 'string' },
     cleaningFee: { type: 'number' },

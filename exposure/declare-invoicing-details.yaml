@@ -1,0 +1,14 @@
+operation: DeclareInvoicingDetails
+context: Payments
+mcp:
+  name: declare_invoicing_details
+  description: >-
+    Declares, or changes, the details the signed-in host's invoices are issued under: a name and an address, and optionally a registration number, a VAT number and the VAT mention (by default TVA non applicable). Invoices that waited for them are then issued and their travellers told; an invoice already issued never changes. Answers the details. Refused as InvalidInvoicingDetails for a value that is not valid, NotAHost for an account that is not a host.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:write]
+execution:
+  idempotent: false

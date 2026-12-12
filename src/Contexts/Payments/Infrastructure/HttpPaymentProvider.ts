@@ -4,6 +4,7 @@ import {
   IPaymentProvider,
   ProviderAccount,
   ProviderCardCheck,
+  ProviderDepositHold,
   ProviderPayment,
   ProviderPayout,
   ProviderPayoutSession,
@@ -177,6 +178,66 @@ export class HttpPaymentProvider implements IPaymentProvider {
     }
     // The check's own rules are the aggregate's: the answer is handed on as the provider gave it (the free-hosting storm).
     return Result.ok({ id: body.id as string, status: body.status as string, checkUrl: body.checkUrl as string });
+  }
+
+  async holdDeposit({
+    cardCheck,
+    amount,
+    currency,
+    reference,
+    idempotencyKey,
+  }: {
+    cardCheck: string;
+    amount: number;
+    currency: string;
+    reference: string;
+    idempotencyKey: string;
+  }): Promise<IResult<ProviderDepositHold>> {
+    const answered = await this.#post('/deposits', { cardCheck, amount, currency, reference }, idempotencyKey);
+    if (answered.isFailure()) return Result.fail(answered.error);
+    const body = answered.data as Partial<ProviderDepositHold> | null;
+    if (body === null || typeof body !== 'object') {
+      return Result.fail(new PaymentProviderUnavailable('the provider answered a hold it did not describe'));
+    }
+    // The hold's own rules are the aggregate's: the answer is handed on as the provider gave it (the event-venues storm).
+    return Result.ok({
+      id: body.id as string,
+      amount: body.amount as number,
+      currency: (body.currency as string | undefined) ?? currency,
+      reference: body.reference as string,
+      status: body.status as string,
+      ...(typeof body.reason === 'string' && { reason: body.reason }),
+    });
+  }
+
+  async releaseDeposit({
+    hold,
+    idempotencyKey,
+  }: {
+    hold: string;
+    idempotencyKey: string;
+  }): Promise<IResult<undefined>> {
+    const answered = await this.#post(`/deposits/${encodeURIComponent(hold)}/release`, {}, idempotencyKey);
+    return answered.isFailure() ? Result.fail(answered.error) : Result.ok();
+  }
+
+  async captureDeposit({
+    hold,
+    amount,
+    currency,
+    idempotencyKey,
+  }: {
+    hold: string;
+    amount: number;
+    currency: string;
+    idempotencyKey: string;
+  }): Promise<IResult<undefined>> {
+    const answered = await this.#post(
+      `/deposits/${encodeURIComponent(hold)}/capture`,
+      { amount, currency },
+      idempotencyKey,
+    );
+    return answered.isFailure() ? Result.fail(answered.error) : Result.ok();
   }
 
   async changeSubscriptionAmount({

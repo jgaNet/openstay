@@ -282,7 +282,7 @@
     return card;
   }
 
-  // ---- the channel manager (the hotel-distribution storm, ADR 149): the establishment's connection to its property in the channel
+  // ---- the channel manager (the hotel-distribution storm, ADR 151): the establishment's connection to its property in the channel
   // manager (GET and POST /establishments/{id}/channel-connection), the mapping of its room types (PUT /channel-connections/{id}/mapping),
   // pause, resume and disconnect, and what was received and told (GET /channel-connections/{id}/activity).
   function channelManager(e) {

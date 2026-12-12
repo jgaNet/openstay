@@ -14,7 +14,7 @@ const TIMEOUT_MS = 10_000;
  * currency, payment_collect, customer, rooms: [{ room_type_code, occupancy, days: [{ date, price, rate_plan_code }] }] } }`. A stay
  * paid on OpenStay is `payment_collect: "ota"`: the hotel collects nothing. Any answer but a 2xx, or none, is a failure.
  *
- * What is not verified against a test property (ADR 149's open hot spot): that a change and a cancellation go to the same address with
+ * What is not verified against a test property (ADR 151's open hot spot): that a change and a cancellation go to the same address with
  * `status: "modified"` and `"cancelled"`; that `room_type_code` and `rate_plan_code` are the codes the hotel mapped; the occupancy, which
  * Booking's facts do not carry (one adult is told); the customer, whom OpenStay does not tell (the booking's reference is the surname);
  * each night's price, the total spread over the nights, the remainder on the first; and the `provider_code` (CHANNEX_PROVIDER_CODE,

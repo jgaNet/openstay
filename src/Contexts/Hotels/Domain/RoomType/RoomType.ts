@@ -369,7 +369,7 @@ export class RoomType extends AggregateRoot {
   }
 
   /**
-   * The channel manager says how many rooms of the type are free on each night (ADR 149, the hotel-distribution storm). On a night where
+   * The channel manager says how many rooms of the type are free on each night (ADR 151, the hotel-distribution storm). On a night where
    * it says `rooms` are free and the type has u units, u − rooms units are closed by the channel manager, a unit booked on OpenStay
    * counting as one closed, and so does a unit the hotel blocked: first those it closed already, then those free, the last units in the
    * type's order first. A unit it had closed and no longer needs is opened; it never opens a night it did not close, and a unit the
@@ -420,7 +420,7 @@ export class RoomType extends AggregateRoot {
   }
 
   /**
-   * Every night the channel manager had closed, from today on, is opened: the establishment was disconnected (ADR 149). Records
+   * Every night the channel manager had closed, from today on, is opened: the establishment was disconnected (ADR 151). Records
    * UnitsOpenedByChannel when any was closed; the nights before today are forgotten.
    */
   openChannelNights(at: Date): void {
@@ -448,7 +448,7 @@ export class RoomType extends AggregateRoot {
   }
 
   /**
-   * The channel manager priced some nights (ADR 149): each unit is priced so on each night from today, as the hotel would price it, when
+   * The channel manager priced some nights (ADR 151): each unit is priced so on each night from today, as the hotel would price it, when
    * the prices are whole amounts above 0 in the establishment's currency; anything else, or a type with no unit, records nothing.
    * Records RoomTypeRatesSet. Answers whether it was set.
    */
@@ -470,7 +470,7 @@ export class RoomType extends AggregateRoot {
   }
 
   /**
-   * The channel manager restricted some nights (ADR 149): each unit takes the restrictions of each night from today, which Booking keeps
+   * The channel manager restricted some nights (ADR 151): each unit takes the restrictions of each night from today, which Booking keeps
    * in its calendar. A type with no unit records nothing. Records RoomTypeRestrictionsSet. Answers whether they were set.
    */
   setChannelRestrictions(

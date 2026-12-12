@@ -1,0 +1,14 @@
+operation: GetInvoicingDetails
+context: Payments
+mcp:
+  name: get_invoicing_details
+  description: >-
+    The details the signed-in host's invoices are issued under: name, address, registration number, VAT number and VAT mention; declared is false while the host has given none, and invoices asked for meanwhile wait. Refused as NotAHost for an account that is not a host.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:read]
+execution:
+  idempotent: true

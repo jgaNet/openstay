@@ -12,7 +12,7 @@ const CardCheckSchema = {
 /** The path on OpenStay's site the provider's page sends the traveller back to; the home page when it is left out or is not one. */
 export const VerifyCardBodySchema = {
   type: ['object', 'null'],
-  properties: { returnTo: { type: 'string' } },
+  properties: { returnTo: { type: 'string' }, another: { type: 'boolean' } },
 } as const;
 
 export const VerifyCardResSchema = {

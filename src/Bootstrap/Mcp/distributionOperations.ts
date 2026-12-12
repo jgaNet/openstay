@@ -34,7 +34,7 @@ const onConnection = (
 });
 
 /**
- * Distribution (the hotel-distribution storm, ADR 149): the owner or a manager of an establishment connects it to its property in the
+ * Distribution (the hotel-distribution storm, ADR 151): the owner or a manager of an establishment connects it to its property in the
  * channel manager, maps its room types, pauses, resumes and disconnects the connection, and reads it and its activity. Each command is
  * published and waited for, and answers the operation's result, which the result schema projects. The channel manager's webhook is not a
  * tool: only the channel manager sends it.

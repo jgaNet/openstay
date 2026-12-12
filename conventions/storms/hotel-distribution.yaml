@@ -9,7 +9,7 @@ done: true
 hotSpots:
 - question: Where does the connection live?
   decision: >-
-    In a new context, Distribution (ADR 149, decided on 12 December 2026), which translates the channel manager's words and keeps
+    In a new context, Distribution (ADR 151, decided on 12 December 2026), which translates the channel manager's words and keeps
     the connection, and decides no night, no price and no booking.
 - question: Which channel manager first?
   decision: >-
@@ -48,7 +48,7 @@ hotSpots:
   decision: >-
     Its organisation's owners and managers, as for the establishment (decided on 12 December 2026); the hotel gives its property's
     id in the channel manager and maps each room type to the channel manager's room type and rate, on OpenStay. OpenStay's access
-    to the channel manager is configuration, never stored per hotel (ADR 149).
+    to the channel manager is configuration, never stored per hotel (ADR 151).
 - question: How do the channel manager's updates come in?
   decision: >-
     On a webhook route anyone may call, held by the channel manager's signature, as the payment provider's (webhooks-as-they-come):

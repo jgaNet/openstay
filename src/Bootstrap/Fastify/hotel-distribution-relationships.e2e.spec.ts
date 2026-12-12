@@ -3,7 +3,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * The relationships the hotel-distribution storm crosses (ADR 149), each through the API alone. A thing is made in the upstream context, and
+ * The relationships the hotel-distribution storm crosses (ADR 151), each through the API alone. A thing is made in the upstream context, and
  * its id is kept from the answer to that very request; the downstream context is then read through the API, and the thing is found
  * there by that same id: an account by the id its sign-up answered, a room type, a unit or a listing by the id its creation answered,
  * and a booking by the id the booking answered.

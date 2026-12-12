@@ -16,6 +16,11 @@ export const QuoteBodySchema = {
       description:
         'How many of the guests are children, younger than the age the city exempts; 0 when none (feature 91)',
     },
+    sleepers: {
+      type: 'number',
+      description:
+        'At an event venue, how many of the people received sleep there; 0 when none. The tourist tax is owed for them',
+    },
     code: {
       type: 'string',
       description: 'A promotion code of the listing; a code it does not have, or with no use left, refuses the quote',
@@ -169,6 +174,10 @@ export const StayPriceQuerySchema = {
     checkOut: { type: 'string' },
     guests: { type: 'string' },
     children: { type: 'string', description: 'How many of the guests are children; 0 when absent' },
+    sleepers: {
+      type: 'string',
+      description: 'At an event venue, how many of the people received sleep; 0 when absent',
+    },
     code: { type: 'string', description: 'A promotion code of the listing' },
   },
 } as const;

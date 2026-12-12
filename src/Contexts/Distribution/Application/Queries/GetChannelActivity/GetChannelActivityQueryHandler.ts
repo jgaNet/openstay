@@ -13,7 +13,7 @@ export type GetChannelActivityQuery = { connectionId: string };
 
 /**
  * What a connection received and told, the newest first, and what is not told yet: the bookings noted as not told, then the tellings that
- * failed and are tried again from the outbox (TellingFailures), the newest first (ADR 149). Read by the members of the establishment's
+ * failed and are tried again from the outbox (TellingFailures), the newest first (ADR 151). Read by the members of the establishment's
  * organisation, as GetChannelConnection is.
  */
 export class GetChannelActivityQueryHandler extends QueryHandler<

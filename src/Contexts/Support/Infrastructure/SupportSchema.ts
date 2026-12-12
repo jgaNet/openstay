@@ -25,6 +25,7 @@ export const SUPPORT_SCHEMA = `
     status TEXT NOT NULL,
     version INTEGER NOT NULL
   );
+  ALTER TABLE claims ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'stay';
   CREATE UNIQUE INDEX IF NOT EXISTS claims_one_undecided ON claims (booking_id) WHERE status <> 'decided';
   CREATE INDEX IF NOT EXISTS claims_by_booking ON claims (booking_id, created_at, seq);
   CREATE INDEX IF NOT EXISTS claims_to_decide ON claims (status, created_at, seq);

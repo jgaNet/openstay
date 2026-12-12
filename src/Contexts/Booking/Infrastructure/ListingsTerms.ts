@@ -33,6 +33,8 @@ export class ListingsTerms implements IListingTerms {
         settings: filters.settings,
         petsAllowed: filters.pets,
         free: filters.free,
+        venues: filters.venues,
+        eventType: filters.eventType,
       },
       acceptLanguage,
     );
@@ -86,6 +88,14 @@ function toTerms(listing: ListingView): ListingTerms {
     free: listing.free,
     freeMaxNights: listing.freeMaxNights,
     freeCardRequired: listing.freeCardRequired,
+    venue: listing.eventVenue
+      ? {
+          attendees: listing.eventVenue.attendees,
+          sleeps: listing.eventVenue.sleeps,
+          eventTypes: [...listing.eventVenue.eventTypes],
+          deposit: listing.eventVenue.deposit,
+        }
+      : null,
     cleaningFee: listing.cleaningFee,
     currency: listing.currency,
     cancellationPolicy: listing.cancellationPolicy,

@@ -17,4 +17,6 @@ export class BookStayCommandEvent extends CommandEvent<{
    * direct-channel storm). A delegated client's booking is the assistant's, whatever this says.
    */
   source?: string;
+  /** At an event venue, the event it is asked for: one it takes (the event-venues storm). */
+  eventType?: string;
 }> {}

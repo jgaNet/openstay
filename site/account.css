@@ -1496,3 +1496,29 @@
 .provider-notices {
   margin-top: 1rem;
 }
+/* The invoice of a stay (ADR 149): whom the traveller addresses it to, and the host's invoicing details. */
+.invoice-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 14px;
+}
+.invoice-form legend {
+  font-weight: 600;
+  font-size: 0.92rem;
+  margin-bottom: 6px;
+}
+.invoice-form fieldset label {
+  font-weight: 500;
+  margin-right: 18px;
+}
+
+.invoice-correct {
+  margin-top: 16px;
+}
+.invoice-correct summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.invoice-correct[open] summary {
+  margin-bottom: 8px;
+}

@@ -13,7 +13,7 @@ export interface UnitType {
 
 /**
  * An establishment's room types, and the type a unit belongs to: Hotels' facts, asked in Distribution's words through this port
- * Distribution owns, answered by an adapter over Hotels' read model (ADR 149). Read when asked, never cached.
+ * Distribution owns, answered by an adapter over Hotels' read model (ADR 151). Read when asked, never cached.
  */
 export interface IRoomTypes {
   /** The establishment with its room types; null when there is none. */

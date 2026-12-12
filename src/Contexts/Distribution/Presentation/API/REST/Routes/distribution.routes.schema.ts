@@ -1,5 +1,5 @@
 /**
- * The Distribution API's schemas (ADR 149). A command's body is checked for its shape only: a field missing or of the wrong type answers
+ * The Distribution API's schemas (ADR 151). A command's body is checked for its shape only: a field missing or of the wrong type answers
  * 400; whether a value is allowed (a property's id, a room type of the establishment, a mapping) is the domain's to refuse, as the
  * operation's ERROR behind the 202, named by the rule (API-BODY-SHAPE).
  */

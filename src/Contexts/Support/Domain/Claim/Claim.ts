@@ -6,7 +6,10 @@ import {
   ClaimAlreadyDecided,
   ClaimAlreadyOpen,
   ClaimWindowClosed,
+  DamageAboveDeposit,
+  DamageClaimTooLate,
   DecidedAmountNotAllowed,
+  NoDepositHeld,
   NotTheOtherSide,
   StayDidNotTakePlace,
 } from './ClaimExceptions';
@@ -23,11 +26,13 @@ import {
   AnswerClaimInput,
   ClaimAnswer,
   ClaimDecision,
+  ClaimKind,
   ClaimSnapshot,
   ClaimStatus,
   DecideClaimInput,
   DecisionOutcome,
   OpenClaimInput,
+  OpenDamageClaimInput,
   OpenedBy,
 } from './DTOs';
 
@@ -38,6 +43,7 @@ import {
  */
 export class Claim extends AggregateRoot {
   readonly #bookingId: string;
+  readonly #kind: ClaimKind;
   readonly #openedBy: OpenedBy;
   readonly #openedById: string;
   readonly #amount: number;
@@ -49,6 +55,7 @@ export class Claim extends AggregateRoot {
   private constructor(id: Id, version: number, s: Omit<ClaimSnapshot, 'id' | 'version'>) {
     super(id, version);
     this.#bookingId = s.bookingId;
+    this.#kind = s.kind ?? 'stay';
     this.#openedBy = s.openedBy;
     this.#openedById = s.openedById;
     this.#amount = s.amount;
@@ -72,6 +79,7 @@ export class Claim extends AggregateRoot {
     const at = input.at.toISOString();
     const claim = new Claim(Id.generate(), 0, {
       bookingId: input.bookingId,
+      kind: 'stay',
       openedBy: input.openedBy,
       openedById: input.openedById,
       amount: amount.data,
@@ -84,7 +92,49 @@ export class Claim extends AggregateRoot {
       ClaimOpenedEvent.set({
         claimId: claim._id.value,
         bookingId: input.bookingId,
+        kind: 'stay',
         openedBy: input.openedBy,
+        amount: amount.data,
+        at,
+      }),
+    );
+    return Result.ok(claim);
+  }
+
+  /**
+   * The host side claims a damage against the deposit an event venue holds (the event-venues storm): only a deposit held and not yet
+   * claimed (NoDepositHeld), before the day it is released on (DamageClaimTooLate), never more than it holds (DamageAboveDeposit), when
+   * the booking has no undecided claim. An administrator decides it as any claim.
+   */
+  static openForDamage(input: OpenDamageClaimInput): IResult<Claim> {
+    const amount = checkAmount(input.amount);
+    if (amount.isFailure()) return Result.fail(amount.error);
+    const description = checkDescription(input.description);
+    if (description.isFailure()) return Result.fail(description.error);
+    if (!input.deposit || !input.deposit.held) return Result.fail(new NoDepositHeld(input.bookingId));
+    if (input.today >= input.deposit.releaseOn) return Result.fail(new DamageClaimTooLate(input.deposit.releaseOn));
+    if (amount.data > input.deposit.amount)
+      return Result.fail(new DamageAboveDeposit(amount.data, input.deposit.amount));
+    if (input.alreadyUndecided) return Result.fail(new ClaimAlreadyOpen(input.bookingId));
+
+    const at = input.at.toISOString();
+    const claim = new Claim(Id.generate(), 0, {
+      bookingId: input.bookingId,
+      kind: 'damage',
+      openedBy: 'host',
+      openedById: input.openedById,
+      amount: amount.data,
+      description: description.data,
+      createdAt: at,
+      answer: null,
+      decision: null,
+    });
+    claim.record(
+      ClaimOpenedEvent.set({
+        claimId: claim._id.value,
+        bookingId: input.bookingId,
+        kind: 'damage',
+        openedBy: 'host',
         amount: amount.data,
         at,
       }),
@@ -131,6 +181,7 @@ export class Claim extends AggregateRoot {
       ClaimDecidedEvent.set({
         claimId,
         bookingId: this.#bookingId,
+        kind: this.#kind,
         outcome: outcome.data,
         note: note.data,
         amount: amount.data,
@@ -142,17 +193,23 @@ export class Claim extends AggregateRoot {
   }
 
   /**
-   * The amount a decision for the traveller moves (request 72): only a claim the traveller opened and decided for the traveller has one,
-   * which is the amount given or else the claim's amount, from 1 cent up to the claim's amount. Every other decision has none.
+   * The amount a decision moves (request 72): a claim the traveller opened and decided for the traveller has one, and so has a damage
+   * claim decided for the host, taken from the deposit (the event-venues storm); it is the amount given or else the claim's amount, from
+   * 1 cent up to the claim's amount. Every other decision has none.
    */
   #decidedAmount(outcome: DecisionOutcome, given: number | null): IResult<number | null> {
-    const eligible = outcome === 'traveller' && this.#openedBy === 'traveller';
+    const eligible =
+      this.#kind === 'damage' ? outcome === 'host' : outcome === 'traveller' && this.#openedBy === 'traveller';
     if (!eligible) {
       return given === null ? Result.ok(null) : Result.fail(new DecidedAmountNotAllowed(this._id.value));
     }
     if (given === null) return Result.ok(this.#amount);
     const checked = checkDecidedAmount(given, this.#amount);
     return checked.isFailure() ? Result.fail(checked.error) : Result.ok(checked.data);
+  }
+
+  get kind(): ClaimKind {
+    return this.#kind;
   }
 
   get status(): ClaimStatus {
@@ -165,6 +222,7 @@ export class Claim extends AggregateRoot {
       id: this._id.value,
       version: this.version,
       bookingId: this.#bookingId,
+      kind: this.#kind,
       openedBy: this.#openedBy,
       openedById: this.#openedById,
       amount: this.#amount,

@@ -416,6 +416,104 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
           };
     }
 
+    case 'deposit-hold-failed': {
+      const amount = money(notice.amount, notice.currency, lang);
+      const booking = page(`bookings/#${encodeURIComponent(notice.bookingId)}`);
+      if (notice.side === 'traveller') {
+        return lang === 'fr'
+          ? {
+              subject: 'La caution de votre événement n’a pas pu être bloquée',
+              blocks: [
+                paragraph(
+                  `Le prestataire de paiement n’a pas pu bloquer la caution de ${amount} sur votre carte, la veille de votre ` +
+                    `événement. Faites vérifier une autre carte, puis redemandez le blocage depuis votre réservation ; l’hôte en est prévenu.`,
+                ),
+                action('Voir ma réservation', booking),
+              ],
+            }
+          : {
+              subject: 'The deposit for your event could not be held',
+              blocks: [
+                paragraph(
+                  `The payment provider could not hold the deposit of ${amount} on your card, the day before your event. Have ` +
+                    `another card verified, then ask for the hold again from your booking; the host has been told.`,
+                ),
+                action('See my booking', booking),
+              ],
+            };
+      }
+      return lang === 'fr'
+        ? {
+            subject: 'La caution d’un événement n’a pas pu être bloquée',
+            blocks: [
+              paragraph(
+                `Le prestataire de paiement n’a pas pu bloquer la caution de ${amount} sur la carte du voyageur, la veille de ` +
+                  `l’événement. Le voyageur peut faire vérifier une autre carte ; vous pouvez aussi annuler, ou garder l’événement sans caution.`,
+              ),
+              action('Voir la réservation', booking),
+            ],
+          }
+        : {
+            subject: 'The deposit for an event could not be held',
+            blocks: [
+              paragraph(
+                `The payment provider could not hold the deposit of ${amount} on the traveller's card, the day before the event. ` +
+                  `The traveller may have another card verified; you may also cancel, or keep the event without a deposit.`,
+              ),
+              action('See the booking', booking),
+            ],
+          };
+    }
+
+    case 'invoice-awaiting-host': {
+      const details = page('host/#invoicing');
+      return lang === 'fr'
+        ? {
+            subject: 'Un voyageur attend sa facture',
+            blocks: [
+              paragraph(
+                `Un voyageur a demandé la facture de son séjour. Elle est émise à votre nom, et attend vos coordonnées de facturation ` +
+                  `(un nom, une adresse et la mention de TVA) : dès que vous les aurez renseignées, elle sera émise et le voyageur prévenu.`,
+              ),
+              action('Renseigner mes coordonnées de facturation', details),
+            ],
+          }
+        : {
+            subject: 'A traveller is waiting for their invoice',
+            blocks: [
+              paragraph(
+                `A traveller asked for the invoice of their stay. It is issued in your name, and waits for your invoicing details ` +
+                  `(a name, an address and the VAT mention): as soon as you give them, it is issued and the traveller is told.`,
+              ),
+              action('Give my invoicing details', details),
+            ],
+          };
+    }
+
+    case 'invoice-issued': {
+      const invoice = page(`invoice/?booking=${encodeURIComponent(notice.bookingId)}`);
+      return lang === 'fr'
+        ? {
+            subject: `Votre facture ${notice.number} est prête`,
+            blocks: [
+              paragraph(
+                `La facture n° ${notice.number} de votre séjour a été émise par votre hôte. Vous pouvez l'afficher, l'imprimer ` +
+                  `ou l'enregistrer en PDF.`,
+              ),
+              action('Voir ma facture', invoice),
+            ],
+          }
+        : {
+            subject: `Your invoice ${notice.number} is ready`,
+            blocks: [
+              paragraph(
+                `Invoice ${notice.number} for your stay was issued by your host. You can view it, print it or save it as a PDF.`,
+              ),
+              action('See my invoice', invoice),
+            ],
+          };
+    }
+
     case 'password-reset': {
       // The token is in the fragment: it never reaches a server's logs, nor a page's referrer (ADR 128).
       const link = `${page('reset/')}#account=${encodeURIComponent(notice.accountId)}&token=${encodeURIComponent(notice.token)}`;
@@ -857,6 +955,8 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'password-changed':
     case 'monthly-donation-interrupted':
     case 'welcome':
+    case 'invoice-issued':
+    case 'deposit-hold-failed':
       return { accountId: notice.accountId };
     case 'booking-confirmed':
     case 'booking-requested':
@@ -865,6 +965,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'outside-calendar-answering':
     case 'stay-paid':
     case 'setting-proposal-decided':
+    case 'invoice-awaiting-host':
       return { accountId: notice.hostId };
     case 'arrival-instructions':
     case 'administrator-acting':

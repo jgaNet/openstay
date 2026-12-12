@@ -1,0 +1,14 @@
+operation: GetIssuedInvoices
+context: Payments
+mcp:
+  name: get_issued_invoices
+  description: >-
+    The invoices and credit notes issued in the signed-in host's name, the most recent first, each with its number, the stay, whom it is addressed to and its total. Refused as NotAHost for an account that is not a host.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:read]
+execution:
+  idempotent: true

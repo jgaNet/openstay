@@ -10,7 +10,7 @@ import { DEFAULT_CURRENCY, tell } from '@Contexts/Distribution/Application/Telli
 import { IConnectionRepository } from '@Contexts/Distribution/Domain/Connection/Ports/IConnectionRepository';
 
 /**
- * The reaction to Booking's word of a stay booked and confirmed at once (ADR 149): when the listing is a unit of a room type (RoomTypes) of an establishment connected
+ * The reaction to Booking's word of a stay booked and confirmed at once (ADR 151): when the listing is a unit of a room type (RoomTypes) of an establishment connected
  * to a channel manager, the booking is told to it as a new reservation of the unit's type, prepaid through OpenStay (ReservationTold),
  * or noted as not told, with why. A booking of a unit of no connected establishment is ignored; one already told is told once.
  */

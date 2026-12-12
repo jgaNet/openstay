@@ -4,6 +4,7 @@ import {
   IPaymentProvider,
   ProviderAccount,
   ProviderCardCheck,
+  ProviderDepositHold,
   ProviderPayment,
   ProviderPayout,
   ProviderPayoutSession,
@@ -44,6 +45,18 @@ export class NoPaymentProvider implements IPaymentProvider {
   }
 
   async createCardCheck(): Promise<IResult<ProviderCardCheck>> {
+    return Result.fail(new PaymentProviderNotConfigured());
+  }
+
+  async holdDeposit(): Promise<IResult<ProviderDepositHold>> {
+    return Result.fail(new PaymentProviderNotConfigured());
+  }
+
+  async releaseDeposit(): Promise<IResult<undefined>> {
+    return Result.fail(new PaymentProviderNotConfigured());
+  }
+
+  async captureDeposit(): Promise<IResult<undefined>> {
     return Result.fail(new PaymentProviderNotConfigured());
   }
 

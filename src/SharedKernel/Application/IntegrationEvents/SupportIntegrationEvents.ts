@@ -28,6 +28,11 @@ export interface ClaimOpenedPayload {
   bookingId: string;
   openedBy: 'traveller' | 'host';
   at: string;
+  /**
+   * `damage` for a host's damage claim against an event venue's deposit, which Payments keeps held until the claim is decided instead of
+   * holding the payout (the event-venues storm); `stay`, or absent, for a claim on a stay.
+   */
+  kind?: 'stay' | 'damage';
 }
 
 /**

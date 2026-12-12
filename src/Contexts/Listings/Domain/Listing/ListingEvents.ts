@@ -194,3 +194,16 @@ export class PhotoUploadLinkOpenedEvent extends DomainEvent<{ listingId: string;
 
 /** The listing's upload link was closed by its host, or replaced by a newer one (ADR 130). */
 export class PhotoUploadLinkClosedEvent extends DomainEvent<{ listingId: string }> {}
+
+/**
+ * A host made a listing an event venue, or a home again (`venue: false`, every other field empty): the people it receives, those it
+ * sleeps, the events it takes and the deposit asked, in the listing's currency's minor unit (the event-venues storm).
+ */
+export class EventVenueSetEvent extends DomainEvent<{
+  listingId: string;
+  venue: boolean;
+  attendees: number | null;
+  sleeps: number | null;
+  eventTypes: string[];
+  deposit: number | null;
+}> {}

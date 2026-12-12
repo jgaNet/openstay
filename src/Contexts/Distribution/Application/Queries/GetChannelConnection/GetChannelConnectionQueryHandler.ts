@@ -11,7 +11,7 @@ import { ConnectionView } from '@Contexts/Distribution/Domain/Connection/ReadMod
 export type GetChannelConnectionQuery = { establishmentId: string };
 
 /**
- * An establishment's connection to its channel manager: its property, its status and its mapping (ADR 149). Read by the owner, the
+ * An establishment's connection to its channel manager: its property, its status and its mapping (ADR 151). Read by the owner, the
  * managers and the viewers of the establishment's organisation, as Accounts says it now; anyone else signed in is refused, and nobody
  * signed in too. An establishment never connected has none.
  */

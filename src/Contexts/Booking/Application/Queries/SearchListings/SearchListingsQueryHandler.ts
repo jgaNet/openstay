@@ -39,6 +39,10 @@ export type SearchListingsQuery = {
   pets?: unknown;
   /** `true` finds only the listings hosted for free (the free-hosting storm). */
   free?: unknown;
+  /** `true` finds only the event venues (the event-venues storm). */
+  venues?: unknown;
+  /** One event, as `GET /event-types` lists them: only the venues that take it (the event-venues storm). */
+  eventType?: unknown;
   sort?: unknown;
   /** `only` finds the example listings (a demo host's) and nothing else; not given, they are left out. */
   example?: unknown;

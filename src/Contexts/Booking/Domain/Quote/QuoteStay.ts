@@ -3,7 +3,7 @@ import { IResult, Result, ValueObject } from '@Architecture/Domain';
 import { DAY_MS, nightsFrom, parseDay } from '@Contexts/Booking/Domain/Night';
 import { InvalidDate, InvalidGuests, NoNight } from '@Contexts/Booking/Domain/Search/SearchExceptions';
 
-import { InvalidChildren, MoreChildrenThanGuests } from './QuoteExceptions';
+import { InvalidChildren, InvalidSleepers, MoreChildrenThanGuests } from './QuoteExceptions';
 
 export interface QuoteStayDetails {
   /** The first night, YYYY-MM-DD. */
@@ -13,6 +13,8 @@ export interface QuoteStayDetails {
   guests: number;
   /** How many of the guests are children: younger than the age the city exempts (feature 91). 0 when none are given. */
   children: number;
+  /** How many of the guests sleep, at an event venue (the event-venues storm): 0 when none are given. A home reads none. */
+  sleepers: number;
 }
 
 /**
@@ -22,7 +24,13 @@ export interface QuoteStayDetails {
  * them against its terms.
  */
 export class QuoteStay extends ValueObject<QuoteStayDetails> {
-  static create(raw: { checkIn: unknown; checkOut: unknown; guests: unknown; children?: unknown }): IResult<QuoteStay> {
+  static create(raw: {
+    checkIn: unknown;
+    checkOut: unknown;
+    guests: unknown;
+    children?: unknown;
+    sleepers?: unknown;
+  }): IResult<QuoteStay> {
     const from = parseDay(raw.checkIn);
     if (!from) return Result.fail(new InvalidDate(raw.checkIn));
     const to = parseDay(raw.checkOut);
@@ -36,6 +44,8 @@ export class QuoteStay extends ValueObject<QuoteStayDetails> {
     if ((children as number) > (raw.guests as number)) {
       return Result.fail(new MoreChildrenThanGuests(children as number, raw.guests as number));
     }
+    const sleepers = raw.sleepers ?? 0;
+    if (!Number.isInteger(sleepers) || (sleepers as number) < 0) return Result.fail(new InvalidSleepers(sleepers));
 
     return Result.ok(
       new QuoteStay({
@@ -43,6 +53,7 @@ export class QuoteStay extends ValueObject<QuoteStayDetails> {
         checkOut: raw.checkOut as string,
         guests: raw.guests as number,
         children: children as number,
+        sleepers: sleepers as number,
       }),
     );
   }
@@ -63,6 +74,11 @@ export class QuoteStay extends ValueObject<QuoteStayDetails> {
     return this.value.children;
   }
 
+  /** How many of the guests sleep, at an event venue (the event-venues storm); 0 when none were given. */
+  get sleepers(): number {
+    return this.value.sleepers;
+  }
+
   /** The number of nights of the stay: from the check-in up to the check-out. */
   get nights(): number {
     const from = parseDay(this.value.checkIn) as Date;
@@ -76,6 +92,12 @@ export class QuoteStay extends ValueObject<QuoteStayDetails> {
   }
 
   protected equalsValue(a: QuoteStayDetails, b: QuoteStayDetails): boolean {
-    return a.checkIn === b.checkIn && a.checkOut === b.checkOut && a.guests === b.guests && a.children === b.children;
+    return (
+      a.checkIn === b.checkIn &&
+      a.checkOut === b.checkOut &&
+      a.guests === b.guests &&
+      a.children === b.children &&
+      a.sleepers === b.sleepers
+    );
   }
 }

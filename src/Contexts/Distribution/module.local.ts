@@ -47,7 +47,7 @@ import { PostgresConnectionQueries } from '@Contexts/Distribution/Infrastructure
 import { PostgresConnections } from '@Contexts/Distribution/Infrastructure/PostgresConnections';
 
 /**
- * Distribution (ADR 149, the hotel-distribution storm): the connection between an establishment and the channel manager it already uses,
+ * Distribution (ADR 151, the hotel-distribution storm): the connection between an establishment and the channel manager it already uses,
  * wired to the database. `actors` answers, from Accounts, who owns, manages or views an organisation (EstablishmentActors); `roomTypes`
  * answers, from Hotels, an establishment's room types and the type of a unit (RoomTypes); `updates` reads the channel manager's webhook
  * (its signature and its format) at the transport, and names the channel a connection is made to; `channelManager` is told each

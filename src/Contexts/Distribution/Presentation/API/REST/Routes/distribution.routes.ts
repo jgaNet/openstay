@@ -64,7 +64,7 @@ export const distributionRoutes = function (
 };
 
 /**
- * The channel manager's webhook, at `POST /channel-manager/webhook` (ADR 149). The channel manager's key is checked over the request as
+ * The channel manager's webhook, at `POST /channel-manager/webhook` (ADR 151). The channel manager's key is checked over the request as
  * it was sent, so this route keeps the JSON body as text and the controller reads it: the parser is scoped to this plugin, and the other
  * routes keep the default one, as the payment provider's webhook does.
  */

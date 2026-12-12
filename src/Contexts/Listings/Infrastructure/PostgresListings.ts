@@ -119,6 +119,11 @@ export const LISTINGS_SCHEMA = `
   ALTER TABLE listings ALTER COLUMN nightly_price DROP NOT NULL;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS free_max_nights INTEGER;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS free_card_required BOOLEAN NOT NULL DEFAULT FALSE;
+  -- An event venue: the people it receives, null for a listing that is not one; those it sleeps, the events it takes, its deposit.
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS venue_attendees INTEGER;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS venue_sleeps INTEGER;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS venue_event_types_json TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS venue_deposit INTEGER;
   UPDATE listings SET house_rules_declared = CASE WHEN status = 'draft' THEN 0 ELSE 1 END WHERE house_rules_declared IS NULL;
   UPDATE listings SET suspended_by = 'host' WHERE status = 'suspended' AND suspended_by IS NULL;
   CREATE INDEX IF NOT EXISTS listings_by_host ON listings (host_id, seq);
@@ -206,6 +211,10 @@ type Row = {
   arrival_instructions: string | null;
   free_max_nights: number | null;
   free_card_required: boolean;
+  venue_attendees: number | null;
+  venue_sleeps: number | null;
+  venue_event_types_json: string | null;
+  venue_deposit: number | null;
   currency: string;
   description: string;
   verification_requested_at: string | null;
@@ -338,7 +347,7 @@ export class PostgresListings implements IListingRepository {
 
     if (listing.version === 0) {
       await this.database.run(
-        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, settings_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, suspended_by, verified_at, registration_number, country, default_language, description, currency, verification_requested_at, verification_refusal_reason, verification_refused_at, unlisted, visibility, bedrooms, beds, bathrooms, house_rules_declared, time_zone, time_zone_by, arrival_instructions, free_max_nights, free_card_required, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO listings (id, host_id, title, city, capacity, nightly_price, cleaning_fee, cancellation_policy, status, first_published_at, min_nights, max_nights, tourist_tax, booking_mode, amenities_json, settings_json, pets, smoking, events, check_in_from, check_out_before, latitude, longitude, min_notice_days, max_advance_days, check_in_days_json, check_out_days_json, organisation_id, suspended_by, verified_at, registration_number, country, default_language, description, currency, verification_requested_at, verification_refusal_reason, verification_refused_at, unlisted, visibility, bedrooms, beds, bathrooms, house_rules_declared, time_zone, time_zone_by, arrival_instructions, free_max_nights, free_card_required, venue_attendees, venue_sleeps, venue_event_types_json, venue_deposit, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         s.id,
         s.hostId,
         s.title,
@@ -383,6 +392,7 @@ export class PostgresListings implements IListingRepository {
         s.arrivalInstructions,
         s.freeMaxNights ?? null,
         s.freeCardRequired ?? false,
+        ...venueColumns(s.eventVenue ?? null),
         1,
       );
       await this.saveProposedSettings(s.id, s.proposedSettings);
@@ -394,7 +404,7 @@ export class PostgresListings implements IListingRepository {
     }
 
     const changes = await this.database.run(
-      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, settings_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, suspended_by = ?, verified_at = ?, registration_number = ?, country = ?, default_language = ?, description = ?, currency = ?, verification_requested_at = ?, verification_refusal_reason = ?, verification_refused_at = ?, unlisted = ?, visibility = ?, bedrooms = ?, beds = ?, bathrooms = ?, house_rules_declared = ?, time_zone = ?, time_zone_by = ?, arrival_instructions = ?, free_max_nights = ?, free_card_required = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE listings SET title = ?, city = ?, capacity = ?, nightly_price = ?, cleaning_fee = ?, cancellation_policy = ?, status = ?, first_published_at = ?, min_nights = ?, max_nights = ?, tourist_tax = ?, booking_mode = ?, amenities_json = ?, settings_json = ?, pets = ?, smoking = ?, events = ?, check_in_from = ?, check_out_before = ?, latitude = ?, longitude = ?, min_notice_days = ?, max_advance_days = ?, check_in_days_json = ?, check_out_days_json = ?, organisation_id = ?, suspended_by = ?, verified_at = ?, registration_number = ?, country = ?, default_language = ?, description = ?, currency = ?, verification_requested_at = ?, verification_refusal_reason = ?, verification_refused_at = ?, unlisted = ?, visibility = ?, bedrooms = ?, beds = ?, bathrooms = ?, house_rules_declared = ?, time_zone = ?, time_zone_by = ?, arrival_instructions = ?, free_max_nights = ?, free_card_required = ?, venue_attendees = ?, venue_sleeps = ?, venue_event_types_json = ?, venue_deposit = ?, version = ? WHERE id = ? AND version = ?',
       s.title,
       s.city,
       s.capacity,
@@ -437,6 +447,7 @@ export class PostgresListings implements IListingRepository {
       s.arrivalInstructions,
       s.freeMaxNights ?? null,
       s.freeCardRequired ?? false,
+      ...venueColumns(s.eventVenue ?? null),
       listing.version + 1,
       s.id,
       listing.version,
@@ -624,6 +635,15 @@ function toSnapshot(
     arrivalInstructions: row.arrival_instructions,
     freeMaxNights: row.free_max_nights,
     freeCardRequired: row.free_card_required === true,
+    eventVenue:
+      row.venue_attendees === null
+        ? null
+        : {
+            attendees: row.venue_attendees,
+            sleeps: row.venue_sleeps ?? 0,
+            eventTypes: JSON.parse(row.venue_event_types_json ?? '[]') as string[],
+            deposit: row.venue_deposit ?? 0,
+          },
     description: row.description,
     translations: translations.map(each => ({
       language: each.language,
@@ -642,4 +662,12 @@ function locationColumns(location: ListingSnapshot['location']): [number | null,
 /** The house rules as the five columns that keep them, flags as 0 or 1. */
 function houseRulesColumns(rules: ListingSnapshot['houseRules']): [number, number, number, string, string] {
   return [rules.pets ? 1 : 0, rules.smoking ? 1 : 0, rules.events ? 1 : 0, rules.checkInFrom, rules.checkOutBefore];
+}
+
+/** The columns of an event venue, in the order the statements name them: all null for a listing that is not one (the event-venues storm). */
+function venueColumns(
+  venue: { attendees: number; sleeps: number; eventTypes: string[]; deposit: number } | null,
+): [number | null, number | null, string | null, number | null] {
+  if (!venue) return [null, null, null, null];
+  return [venue.attendees, venue.sleeps, JSON.stringify(venue.eventTypes), venue.deposit];
 }

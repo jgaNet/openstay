@@ -173,7 +173,7 @@ export function hotelsWiring(
       { event: RoomTypeRatesSetEvent, handlers: [new RoomTypeRatesSetHandler()] },
       { event: RoomTypeRestrictionsSetEvent, handlers: [new RoomTypeRestrictionsSetHandler()] },
     ],
-    // What a channel manager says of a room type's nights, and a disconnection, as Distribution says them (ADR 149).
+    // What a channel manager says of a room type's nights, and a disconnection, as Distribution says them (ADR 151).
     integrationEvents: [
       {
         event: ChannelAvailabilityReceivedIntegrationEvent,

@@ -3,7 +3,7 @@ import { IEstablishmentActors } from '@Contexts/Distribution/Application/Ports/I
 import { Permission } from '@Contexts/Distribution/Domain/Actor';
 
 /**
- * Answers Distribution's EstablishmentActors from Accounts' read model (ADR 149), as Hotels' adapter does: the owner of an organisation
+ * Answers Distribution's EstablishmentActors from Accounts' read model (ADR 151), as Hotels' adapter does: the owner of an organisation
  * has every permission, a member the one it was given. This is the only place Distribution reads Accounts.
  */
 export class AccountsEstablishmentActors implements IEstablishmentActors {

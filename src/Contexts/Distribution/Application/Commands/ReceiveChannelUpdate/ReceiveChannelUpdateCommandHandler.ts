@@ -7,7 +7,7 @@ import { IConnectionRepository } from '@Contexts/Distribution/Domain/Connection/
 import { ReceiveChannelUpdateCommandEvent } from './ReceiveChannelUpdateCommandEvent';
 
 /**
- * Receives what the channel manager sent about a property (ADR 149, webhooks-as-they-come). Anyone may ask for it: the channel manager
+ * Receives what the channel manager sent about a property (ADR 151, webhooks-as-they-come). Anyone may ask for it: the channel manager
  * is nobody signed in, and its signature, checked at the transport, is what holds the request. The connection to the property says it
  * by room type and night, or records it on its activity and applies it to nothing; an update for a property no establishment was ever
  * connected to is applied to nothing, and only logged. Answers `{ nights }`, how many nights were said.

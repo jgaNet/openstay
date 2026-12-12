@@ -6,7 +6,7 @@ import { ChannelRatesReceivedIntegrationEvent } from '@SharedKernel/Application/
 import { IRoomTypeRepository } from '@Contexts/Hotels/Domain/RoomType/Ports/IRoomTypeRepository';
 
 /**
- * The reaction to Distribution's word of the prices a channel manager says (ADR 149): the room type prices its units on those nights, as
+ * The reaction to Distribution's word of the prices a channel manager says (ADR 151): the room type prices its units on those nights, as
  * SetRoomTypePrice prices them, and says it to Pricing through its policy. Prices in another currency than the establishment's are
  * ignored, and so is a type that is not the establishment's.
  */

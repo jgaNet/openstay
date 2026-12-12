@@ -8,6 +8,10 @@ import { DecideClaimCommandEvent } from '@Contexts/Support/Application/Commands/
 import { DecideClaimCommandHandler } from '@Contexts/Support/Application/Commands/DecideClaim/DecideClaimCommandHandler';
 import { OpenClaimCommandEvent } from '@Contexts/Support/Application/Commands/OpenClaim/OpenClaimCommandEvent';
 import { OpenClaimCommandHandler } from '@Contexts/Support/Application/Commands/OpenClaim/OpenClaimCommandHandler';
+import { OpenDamageClaimCommandEvent } from '@Contexts/Support/Application/Commands/OpenDamageClaim/OpenDamageClaimCommandEvent';
+import { OpenDamageClaimCommandHandler } from '@Contexts/Support/Application/Commands/OpenDamageClaim/OpenDamageClaimCommandHandler';
+import { DepositCaptureDecidedHandler } from '@Contexts/Support/Application/Events/DepositCaptureDecidedHandler';
+import { IHeldDeposits } from '@Contexts/Support/Application/Ports/IHeldDeposits';
 import { CloseTicketCommandEvent } from '@Contexts/Support/Application/Commands/CloseTicket/CloseTicketCommandEvent';
 import { CloseTicketCommandHandler } from '@Contexts/Support/Application/Commands/CloseTicket/CloseTicketCommandHandler';
 import { OpenTicketCommandEvent } from '@Contexts/Support/Application/Commands/OpenTicket/OpenTicketCommandEvent';
@@ -38,13 +42,16 @@ import { PostgresTickets } from '@Contexts/Support/Infrastructure/PostgresTicket
  * read its booking and which side the account is on; `administrators` answers, from Accounts, who one is; `refunds` answers, from
  * Payments' read model, the refund a claim's decision made (request 72); `clock` is OpenStay's date.
  * A decided claim is said to the audit log as AdministratorDecided by its policy, and a decision for the traveller with an amount is
- * said to Payments as ClaimRefundDecided by another (ADR 75).
+ * said to Payments as ClaimRefundDecided by another (ADR 75). `deposits` answers, from Payments' read model, the deposit an event venue's
+ * booking holds, which a host's damage claim is made against; its decision is said to Payments as DepositCaptureDecided (the event-venues
+ * storm).
  */
 export function supportWiring(
   database: PostgresDatabase,
   stays: IStays,
   administrators: IAdministrators,
   refunds: IClaimRefunds,
+  deposits: IHeldDeposits,
   clock: Clock,
 ): Module {
   const claims = new PostgresClaims(database);
@@ -57,6 +64,10 @@ export function supportWiring(
     name: 'Support',
     commands: [
       { event: OpenClaimCommandEvent, handlers: [new OpenClaimCommandHandler(claims, stays, clock)] },
+      {
+        event: OpenDamageClaimCommandEvent,
+        handlers: [new OpenDamageClaimCommandHandler(claims, stays, deposits, clock)],
+      },
       { event: AnswerClaimCommandEvent, handlers: [new AnswerClaimCommandHandler(claims, stays, clock)] },
       { event: DecideClaimCommandEvent, handlers: [new DecideClaimCommandHandler(claims, administrators, clock)] },
       { event: OpenTicketCommandEvent, handlers: [new OpenTicketCommandHandler(tickets, clock)] },
@@ -77,7 +88,12 @@ export function supportWiring(
     domainEvents: [
       {
         event: ClaimDecidedEvent,
-        handlers: [new ClaimDecidedHandler(), new ClaimRefundDecidedHandler(), new ClaimSettledHandler()],
+        handlers: [
+          new ClaimDecidedHandler(),
+          new ClaimRefundDecidedHandler(),
+          new ClaimSettledHandler(),
+          new DepositCaptureDecidedHandler(),
+        ],
       },
       { event: ClaimOpenedEvent, handlers: [new ClaimOpenedHandler()] },
     ],

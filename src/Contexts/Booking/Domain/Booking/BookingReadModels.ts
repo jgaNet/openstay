@@ -52,6 +52,11 @@ export interface BookingView {
   termsVersion?: string | null;
   /** What the traveller wrote to introduce themselves to the host, or null when they sent nothing (the free-hosting storm). */
   introduction?: string | null;
+  /**
+   * The event a venue was asked for: its type, the people received, those who sleep, and the deposit held on the traveller's card, in the
+   * minor unit of `currency` (0 for none); null for a stay at a home (the event-venues storm).
+   */
+  event?: { type: string; attendees: number; sleepers: number; deposit: number } | null;
   status: BookingStatus;
   /** Only a request waiting for its host has one: the moment it expires if nobody decides. */
   expiresAt?: string;

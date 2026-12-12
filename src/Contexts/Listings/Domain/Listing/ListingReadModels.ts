@@ -32,6 +32,11 @@ export interface ListingView {
   freeMaxNights: number | null;
   /** Whether the host of a free listing asks the traveller for a card verified at the provider, never charged; false for a paid one. */
   freeCardRequired: boolean;
+  /**
+   * What the listing is as an event venue (the event-venues storm): the people it receives, those it sleeps, the events it takes and the
+   * deposit asked, in the listing's currency's minor unit; `null` for a listing that is not one.
+   */
+  eventVenue: EventVenueView | null;
   cleaningFee: number;
   /** The currency every amount of the listing is in, ISO 4217: `EUR` until its host sets another (ADR 86). */
   currency: string;
@@ -208,4 +213,12 @@ export interface ListingToModerate {
 export interface VerificationDocumentFileView {
   type: string;
   bytes: Uint8Array;
+}
+
+/** A listing as an event venue, as a screen reads it (the event-venues storm). */
+export interface EventVenueView {
+  attendees: number;
+  sleeps: number;
+  eventTypes: string[];
+  deposit: number;
 }

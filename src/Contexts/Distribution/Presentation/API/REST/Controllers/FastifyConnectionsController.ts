@@ -14,7 +14,7 @@ import { GetChannelConnectionQueryHandler } from '@Contexts/Distribution/Applica
 type Params = { Params: { id: string } };
 type MappingBody = { roomTypeId: string; channelRoomTypeId: string; channelRateId: string };
 
-/** An establishment's connection to its channel manager over HTTP (ADR 149): each command answered 202, each query read at once. */
+/** An establishment's connection to its channel manager over HTTP (ADR 151): each command answered 202, each query read at once. */
 export class FastifyConnectionsController {
   #module: Module;
 

@@ -1,0 +1,14 @@
+operation: GetEventTypes
+context: Listings
+mcp:
+  name: get_event_types
+  description: >-
+    The closed list of events an event venue may take (a wedding, a birthday, a family party, a seminar, an association's party, a concert, another event), each with its label in the reader's language: the names set_event_venue takes and search_accommodations' `eventType` filters on.
+  read_only: true
+  risk: L0
+  approval: none
+security:
+  caller: anyone
+  scopes: []
+execution:
+  idempotent: true

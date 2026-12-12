@@ -10,7 +10,7 @@ import { DAY_MS, dayOf, parseDay } from '@Contexts/Distribution/Domain/Night';
 import { IConnectionRepository } from '@Contexts/Distribution/Domain/Connection/Ports/IConnectionRepository';
 
 /**
- * The reaction to Booking's word that a confirmed booking moved to other dates (ADR 149): a booking told to a channel manager has its
+ * The reaction to Booking's word that a confirmed booking moved to other dates (ADR 151): a booking told to a channel manager has its
  * change told, as a modified reservation (ReservationChangeTold), or noted as not told, with why. A booking never told is ignored.
  * Booking's fact names the new stay's first night, its day of departure and its total; a fact published before the day of departure was
  * added to it names none, and the stay told then keeps the length it had when it was told.

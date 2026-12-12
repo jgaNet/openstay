@@ -45,6 +45,7 @@ function view(row: ClaimRow): ClaimView {
   return {
     id: s.id,
     bookingId: s.bookingId,
+    kind: s.kind ?? 'stay',
     openedBy: s.openedBy,
     amount: s.amount,
     description: s.description,

@@ -56,3 +56,17 @@ describe('A card check (the free-hosting storm)', () => {
     expect(() => CardCheck.fromSnapshot({ ...started().toSnapshot(), attempt: 0 })).toThrow();
   });
 });
+
+describe('A verified card check asked for another card (the event-venues storm)', () => {
+  it('starts a new attempt on a new page, and a plain restart of a verified check changes nothing', () => {
+    const check = started();
+    check.confirmVerified(at);
+    check.restartCheck(page(2));
+    expect(check.toView().status).toBe('verified');
+
+    check.pullDomainEvents();
+    check.restartCheck(page(2), true);
+    expect(check.toView()).toEqual({ status: 'started', checkUrl: page(2).checkUrl, verifiedAt: at.toISOString() });
+    expect(check.pullDomainEvents().map(e => e.constructor.name)).toEqual(['CardCheckStartedEvent']);
+  });
+});

@@ -6,7 +6,7 @@ import { ChannelRestrictionsReceivedIntegrationEvent } from '@SharedKernel/Appli
 import { IRoomTypeRepository } from '@Contexts/Hotels/Domain/RoomType/Ports/IRoomTypeRepository';
 
 /**
- * The reaction to Distribution's word of the restrictions a channel manager says (ADR 149): the room type passes them on to its units,
+ * The reaction to Distribution's word of the restrictions a channel manager says (ADR 151): the room type passes them on to its units,
  * and says it to Booking through its policy, which keeps them in each unit's calendar. A type that is not the establishment's is ignored.
  */
 export class ChannelRestrictionsReceivedIntegrationEventHandler extends EventHandler<ChannelRestrictionsReceivedIntegrationEvent> {

@@ -6,7 +6,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * Distribution, Hotels and Booking with Channex (ADR 149, the hotel-distribution storm), against a stand-in for Channex's Open Channel
+ * Distribution, Hotels and Booking with Channex (ADR 151, the hotel-distribution storm), against a stand-in for Channex's Open Channel
  * API: what Channex pushes to the webhook closes a unit, which no traveller may then hold; a booking of the other unit is told to Channex
  * as a reservation, prepaid through OpenStay. A Channex that does not answer makes the telling fail: the connection's activity shows it as
  * not told, and a second server started on the same database relays it again from the outbox, and it is told.

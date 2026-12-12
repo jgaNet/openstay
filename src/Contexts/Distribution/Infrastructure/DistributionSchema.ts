@@ -1,5 +1,5 @@
 /**
- * The Distribution tables (ADR 149), in its own schema. A connection is one row, its mapping, what it applied, the updates it received
+ * The Distribution tables (ADR 151), in its own schema. A connection is one row, its mapping, what it applied, the updates it received
  * and its activity each one JSON array or object kept as text; the bookings it told, or noted as not told, are one row each, so that a
  * booking finds its connection. Each connection row carries the version it was saved at (CONC-OPTIMISTIC).
  */

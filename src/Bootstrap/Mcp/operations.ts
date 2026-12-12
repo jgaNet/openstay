@@ -236,7 +236,7 @@ const coreOperations: Operation[] = [
     output: answer(GetStayPriceResSchema as unknown as Answers),
     // The counts are read as numbers here, as the route's controller reads its query string (ADR 102).
     async run(input, context, application) {
-      const { listingId, checkIn, checkOut, guests, children, code } = input;
+      const { listingId, checkIn, checkOut, guests, children, sleepers, code } = input;
       return application
         .getModule('Booking')
         .getQuery(GetStayPriceQueryHandler)
@@ -247,6 +247,7 @@ const coreOperations: Operation[] = [
             checkOut,
             guests: guests === undefined ? undefined : Number(guests),
             children: children === undefined ? undefined : Number(children),
+            sleepers: sleepers === undefined ? undefined : Number(sleepers),
             code,
           },
           context,
@@ -315,6 +316,8 @@ const coreOperations: Operation[] = [
         quoteId: String(input.quoteId),
         approvalId: str(input.approvalId),
         idempotencyKey: str(input.idempotencyKey),
+        introduction: str(input.introduction),
+        eventType: str(input.eventType),
       }),
     // Published and waited for; the booking is then read as the traveller reads it, so the tool answers the booking itself.
     async run(input, context, application) {

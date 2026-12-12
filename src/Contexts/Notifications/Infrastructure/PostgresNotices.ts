@@ -236,6 +236,25 @@ function columnsOf(body: NoticeBody) {
     const rest = { accountId: body.accountId, amount: body.amount };
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
   }
+  if (body.kind === 'invoice-awaiting-host') {
+    const rest = { hostId: body.hostId, bookingId: body.bookingId };
+    return { ...none, hostId: body.hostId, bookingId: body.bookingId, bodyJson: JSON.stringify(rest) };
+  }
+  if (body.kind === 'invoice-issued') {
+    const rest = { accountId: body.accountId, bookingId: body.bookingId, number: body.number };
+    return { ...none, accountId: body.accountId, bookingId: body.bookingId, bodyJson: JSON.stringify(rest) };
+  }
+  if (body.kind === 'deposit-hold-failed') {
+    const rest = {
+      accountId: body.accountId,
+      bookingId: body.bookingId,
+      side: body.side,
+      amount: body.amount,
+      currency: body.currency,
+    };
+    // Its booking stays in the JSON alone: a booking owes one per side and per failed hold, not one per kind.
+    return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
+  }
   if (body.kind === 'welcome') {
     const rest = { accountId: body.accountId, on: body.on };
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
@@ -339,6 +358,9 @@ function toSnapshot(row: NoticeRow): NoticeSnapshot {
     row.kind === 'password-reset' ||
     row.kind === 'password-changed' ||
     row.kind === 'monthly-donation-interrupted' ||
+    row.kind === 'invoice-awaiting-host' ||
+    row.kind === 'invoice-issued' ||
+    row.kind === 'deposit-hold-failed' ||
     row.kind === 'welcome' ||
     row.kind === 'outside-calendar-stopped' ||
     row.kind === 'outside-calendar-answering'

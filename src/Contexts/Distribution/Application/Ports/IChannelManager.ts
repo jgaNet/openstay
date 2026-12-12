@@ -18,7 +18,7 @@ export interface ReservationMessage {
 }
 
 /**
- * The channel manager, told each reservation OpenStay made (ADR 149). `told` when it took it; `unconfigured` when OpenStay has no access
+ * The channel manager, told each reservation OpenStay made (ADR 151). `told` when it took it; `unconfigured` when OpenStay has no access
  * to a channel manager, so the reservation is noted as not told rather than tried for ever; a failed Result when it did not answer or
  * refused, so the reaction fails and is tried again from the outbox.
  */

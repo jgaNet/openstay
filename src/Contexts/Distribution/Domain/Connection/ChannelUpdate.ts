@@ -1,5 +1,5 @@
 /**
- * What the channel manager sent, once read in Distribution's words (ADR 149): the property it is about, by its id in the channel
+ * What the channel manager sent, once read in Distribution's words (ADR 151): the property it is about, by its id in the channel
  * manager, the request's own id (the same update sent twice has the same), when the channel manager says it sent it (null when its
  * format does not say), and each change it carries. Each change is about the channel manager's room type, by its id there, and, for
  * a rate or a restriction, about one of its rates; its nights run from `from` up to the night before `to` (YYYY-MM-DD).

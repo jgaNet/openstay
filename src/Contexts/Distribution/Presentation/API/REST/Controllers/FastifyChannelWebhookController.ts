@@ -4,7 +4,7 @@ import { ReceiveChannelUpdateCommandEvent } from '@Contexts/Distribution/Applica
 import { IChannelUpdates } from '@Contexts/Distribution/Application/Ports/IChannelUpdates';
 
 /**
- * The channel manager's webhook over HTTP (ADR 149, webhooks-as-they-come). The updates port holds the request by the channel manager's
+ * The channel manager's webhook over HTTP (ADR 151, webhooks-as-they-come). The updates port holds the request by the channel manager's
  * signature and reads its format: with no secret configured, a request that is not signed by it, or a body that is not an update, is
  * refused with 400, by name, and changes nothing — never a 5xx. A signed update is received, through the transport's helper, as anyone
  * may ask for it (ReceiveChannelUpdate is `anonymous`), and answered as the channel manager expects, `{ success, unique_id }`.

@@ -19,7 +19,7 @@ type Json = Record<string, unknown>;
  * Channex holds the request with the key the channel gave it, sent in the `api-key` header: compared here with `secret`, the one OpenStay
  * configured (CHANNEX_WEBHOOK_KEY). Without one nothing can be believed, and nothing is accepted.
  *
- * What is not verified against a test property (ADR 149's open hot spot): whether `date_to` is the last night (read so here) or the day
+ * What is not verified against a test property (ADR 151's open hot spot): whether `date_to` is the last night (read so here) or the day
  * after; whether each change item is the object itself or wraps it under its key (both are read); whether `fraction_size` is the number
  * of decimals of `rate` (read so, 2 when absent); which entry of a per-person rate is the room's price (the one without `occupancy`, else
  * the largest). `stop_sell`, `min_stay_through` and `max_stay` have no word in Distribution and are not read. Channex says no time an
