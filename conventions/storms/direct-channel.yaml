@@ -1,0 +1,88 @@
+schemaVersion: 1
+feature: direct-channel
+intent: >-
+  OpenStay is a host's direct channel beside Airbnb or a hotel's management system: a host, or an organisation, opens a page
+  under a name they choose that shows the listings they pick, puts a widget for one listing on their own site, and sees how
+  many of their bookings came from each source.
+done: false
+hotSpots:
+- question: Whose page, at which address?
+  decision: >-
+    An account's or an organisation's, one each, under a name its owner chooses (decided on 12 December 2026): short,
+    unique over every page, lower-case letters, digits and hyphens. Renaming frees the old name at once and nothing
+    redirects from it. For an organisation, its owners and managers open and change the page, as for its listings.
+- question: Which listings does the page show?
+  decision: >-
+    The ones its owner picks among their published listings, listed or not (decided on 12 December 2026); until they pick,
+    their listed ones. A listing picked that is later unpublished, suspended or moved to another owner leaves the page by
+    itself, at the read, and comes back if it is published again under the same owner.
+- question: >-
+    The page's hotels? Picking an establishment needs Listings to know the establishments of an owner, which it does not
+    today: a port of Listings answered by Hotels (a relationship the map must declare first), or the page links each
+    establishment's own page and Hotels answers which are the owner's. Until decided, the page shows homes only.
+- question: Where does a booking's source come from, and what does it change?
+  decision: >-
+    The site and the widget say it with the booking (hostPage, widget, search, link), and a booking made through an
+    assistant is an assistant's whatever it says (decided on 12 December 2026). It is a statistic for the host: never shown
+    to the traveller, never a price or a rule, and unproven. A booking with no source is a link's.
+- question: What does the widget do?
+  decision: >-
+    For one listing (decided on 12 December 2026): the nights that are free and the price of the stay picked, from the
+    public reads that already answer them, and a button that opens the listing on OpenStay with the dates, in a new tab.
+    No account, no payment and no approval inside the widget; it is served by the site, not by a context.
+- question: What does the host see?
+  decision: >-
+    Per month, the bookings and the nights of their listings by source, confirmed stays only, beside the dashboard they
+    already read.
+contexts:
+- id: Listings
+  commands:
+  - name: OpenHostPage
+    actor: a signed-in account
+    route: POST /host-pages
+    aggregate: HostPage
+    events:
+    - HostPageOpened
+  - name: RenameHostPage
+    actor: a signed-in account
+    route: PUT /host-pages/{id}/name
+    aggregate: HostPage
+    events:
+    - HostPageRenamed
+  - name: PickHostPageListings
+    actor: a signed-in account
+    route: PUT /host-pages/{id}/listings
+    aggregate: HostPage
+    events:
+    - HostPageListingsPicked
+  queries:
+  - name: GetHostPage
+    actor: anyone
+    route: GET /host-pages/{name}
+  - name: GetMyHostPages
+    actor: a signed-in account
+    route: GET /host-pages/mine
+  events:
+  - HostPageOpened
+  - HostPageRenamed
+  - HostPageListingsPicked
+  policies: []
+- id: Booking
+  commands: []
+  queries:
+  - name: GetBookingSources
+    actor: a signed-in account
+    route: GET /hosts/me/booking-sources
+  events: []
+  policies: []
+links:
+- mechanism: owned-port
+  upstream: Accounts
+  downstream: Listings
+  contracts:
+  - Collaborators
+- mechanism: owned-port
+  upstream: Listings
+  downstream: Booking
+  contracts:
+  - ListingTerms

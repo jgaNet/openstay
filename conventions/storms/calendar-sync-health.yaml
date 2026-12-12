@@ -1,0 +1,73 @@
+schemaVersion: 1
+feature: calendar-sync-health
+intent: >-
+  A host who keeps Airbnb, or a hotel's management system, beside OpenStay knows each outside calendar is still followed: each
+  link says why its last fetch failed, the host is told once when a link has not answered for six hours and once when it
+  answers again, and a listing that follows outside calendars is advised to take bookings on request.
+done: false
+hotSpots:
+- question: How long without an answer before the host is told?
+  decision: >-
+    Six hours since the link last answered, or since it was linked when it never has (decided on 12 December 2026): long
+    enough to pass over a short outage of the other site, short enough that few nights are booked twice in between. Once
+    per outage: the host is told again only after the link has answered in between.
+- question: What does the host see of a failure?
+  decision: >-
+    Beside the last attempt and the last success each link already keeps, the reason of the last failure, in two words the
+    host can act on: unreachable (the address did not answer, or not with a success) or notACalendar (it answered something
+    that is not an iCalendar file). A link that answers again clears it.
+- question: Who tells the host?
+  decision: >-
+    Notifications, on Booking's facts, as for a conflict (feature 97): once per outage and once when it ends, in the host's
+    language, by email and push under their preferences.
+- question: The other site reads OpenStay's calendar only every few hours. Is a night booked here then also booked there?
+  decision: >-
+    It can be, and the conflict is found and told as today. A listing that follows an outside calendar is advised, never
+    made, to take bookings on request (decided on 12 December 2026): its checklist and its settings say so, and the host keeps
+    instant booking if they choose it. Listings asks Booking whether a listing follows outside calendars, through a port it
+    owns, on the relationship that already exists.
+contexts:
+- id: Booking
+  commands: []
+  queries: []
+  events:
+  - OutsideCalendarStoppedAnswering
+  - OutsideCalendarAnsweringAgain
+  policies:
+  - 'on': OutsideCalendarStoppedAnswering
+    kind: domain-event
+    publishes:
+    - OutsideCalendarStoppedAnswering
+    events: []
+  - 'on': OutsideCalendarAnsweringAgain
+    kind: domain-event
+    publishes:
+    - OutsideCalendarAnsweringAgain
+    events: []
+- id: Notifications
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': OutsideCalendarStoppedAnswering
+    kind: integration-event
+    publishes: []
+    events:
+    - NoticeOwed
+  - 'on': OutsideCalendarAnsweringAgain
+    kind: integration-event
+    publishes: []
+    events:
+    - NoticeOwed
+links:
+- mechanism: integration-event
+  upstream: Booking
+  downstream: Notifications
+  contracts:
+  - OutsideCalendarStoppedAnswering
+  - OutsideCalendarAnsweringAgain
+- mechanism: owned-port
+  upstream: Booking
+  downstream: Listings
+  contracts:
+  - FollowedCalendars
