@@ -76,6 +76,7 @@ describe('the exposure fragments', () => {
       'get_booking_history',
       'get_booking_payment',
       'get_booking_reviews',
+      'get_booking_sources',
       'get_calendar_conflicts',
       'get_calendar_link',
       'get_card_check',
@@ -244,6 +245,11 @@ describe('the exposure fragments', () => {
         security: { caller: 'signed-in', scopes: ['accommodation:write'] },
       });
     }
+    expect(exposures.find(exposure => exposure.mcp.name === 'get_booking_sources')).toMatchObject({
+      context: 'Booking',
+      mcp: { read_only: true, risk: 'L1', approval: 'none' },
+      security: { caller: 'signed-in', scopes: ['booking:read'] },
+    });
     expect(exposures.find(exposure => exposure.mcp.name === 'get_host_page')).toMatchObject({
       context: 'Listings',
       mcp: { read_only: true, risk: 'L0' },

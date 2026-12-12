@@ -6,6 +6,8 @@ import { FastifyHostController } from '@Contexts/Booking/Presentation/API/REST/C
 import { ActionResSchema } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar.routes.schema';
 import {
   BlockNightsInListingsBodySchema,
+  BookingSourcesQuerySchema,
+  GetBookingSourcesResSchema,
   GetHostOccupancyResSchema,
   HostRangeQuerySchema,
   ListHostBookingsResSchema,
@@ -29,6 +31,12 @@ export const hostRoutes = function (
     '/hosts/me/occupancy',
     { schema: { tags: ['hosts'], querystring: HostRangeQuerySchema, response: GetHostOccupancyResSchema } },
     controller.occupancy.bind(controller),
+  );
+
+  fastify.get(
+    '/hosts/me/booking-sources',
+    { schema: { tags: ['hosts'], querystring: BookingSourcesQuerySchema, response: GetBookingSourcesResSchema } },
+    controller.bookingSources.bind(controller),
   );
 
   fastify.post(

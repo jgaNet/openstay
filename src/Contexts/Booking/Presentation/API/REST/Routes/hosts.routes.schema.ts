@@ -58,3 +58,33 @@ export const BlockNightsInListingsBodySchema = {
     to: { type: 'string' },
   },
 } as const;
+
+/** A year, written YYYY. Shape only; the domain refuses a year that is not one, as a 400 that names the rule. */
+export const BookingSourcesQuerySchema = {
+  type: 'object',
+  required: ['year'],
+  properties: {
+    year: { type: 'string', description: 'The year, written YYYY, whose stays are counted by the month they check in' },
+  },
+} as const;
+
+export const GetBookingSourcesResSchema = {
+  200: {
+    type: 'array',
+    description:
+      'One entry per month and source with any confirmed stay checking in, by month, then hostPage, widget, search, link, assistant',
+    items: {
+      type: 'object',
+      required: ['month', 'source', 'bookings', 'nights'],
+      properties: {
+        month: { type: 'string', description: 'YYYY-MM' },
+        source: { type: 'string', enum: ['hostPage', 'widget', 'search', 'link', 'assistant'] },
+        bookings: { type: 'integer' },
+        nights: { type: 'integer' },
+      },
+    },
+  },
+  400: { ...RefusedSchema, description: 'A year that is not one; the message names the rule it broke' },
+  401: RefusedSchema,
+  403: { ...RefusedSchema, description: 'The account is not a host' },
+} as const;

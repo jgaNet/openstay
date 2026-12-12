@@ -3588,6 +3588,10 @@
             "type": "string",
             "description": "What the traveller writes to introduce themselves to the host: asked for a free stay, at most 2000 characters (the free-hosting storm)"
           },
+          "source": {
+            "type": "string",
+            "description": "Where the booking came from, for the host’s figures: hostPage, widget, search or link (none is a link); any other value is the operation’s error UnknownBookingSource. A booking made through an assistant is the assistant’s, whatever this says (the direct-channel storm)"
+          },
           "idempotencyKey": {
             "type": "string",
             "description": "A key of the client’s own: the same key books once, and answers the same booking again"
@@ -11220,6 +11224,88 @@
         "openai/toolInvocation/invoked": "Get booking reviews: done",
         "openstay/context": "Reviews",
         "openstay/operation": "GetBookingReviews",
+        "openstay/risk": "L1",
+        "openstay/approval": "none"
+      }
+    },
+    {
+      "name": "get_booking_sources",
+      "title": "get booking sources",
+      "description": "Where the host's bookings came from, for a year (YYYY): per month (the month the stay checks in) and per source — hostPage (the host's page on OpenStay), widget (the widget on the host's own site), search (OpenStay's search), link (any other way, or none said) and assistant (booked through an assistant) — the number of bookings and of nights, confirmed stays only. Refused NotAHost for an account that is not a host, InvalidBookingSourcesYear for a year that is not one.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "year"
+        ],
+        "properties": {
+          "year": {
+            "type": "string",
+            "description": "The year, written YYYY, whose stays are counted by the month they check in"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "One entry per month and source with any confirmed stay checking in, by month, then hostPage, widget, search, link, assistant",
+            "items": {
+              "type": "object",
+              "required": [
+                "month",
+                "source",
+                "bookings",
+                "nights"
+              ],
+              "properties": {
+                "month": {
+                  "type": "string",
+                  "description": "YYYY-MM"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "hostPage",
+                    "widget",
+                    "search",
+                    "link",
+                    "assistant"
+                  ]
+                },
+                "bookings": {
+                  "type": "integer"
+                },
+                "nights": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Get booking sources…",
+        "openai/toolInvocation/invoked": "Get booking sources: done",
+        "openstay/context": "Booking",
+        "openstay/operation": "GetBookingSources",
         "openstay/risk": "L1",
         "openstay/approval": "none"
       }

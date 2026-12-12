@@ -6,6 +6,11 @@ import { PickHostPageListingsCommandEvent } from '@Contexts/Listings/Application
 import { RenameHostPageCommandEvent } from '@Contexts/Listings/Application/Commands/RenameHostPage/RenameHostPageCommandEvent';
 import { GetHostPageQueryHandler } from '@Contexts/Listings/Application/Queries/GetHostPage/GetHostPageQueryHandler';
 import { GetMyHostPagesQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyHostPages/GetMyHostPagesQueryHandler';
+import { GetBookingSourcesQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingSources/GetBookingSourcesQueryHandler';
+import {
+  BookingSourcesQuerySchema,
+  GetBookingSourcesResSchema,
+} from '@Contexts/Booking/Presentation/API/REST/Routes/hosts.routes.schema';
 import {
   GetHostPageResSchema,
   GetMyHostPagesResSchema,
@@ -19,9 +24,9 @@ import {
 import { answer, listed, Operation, outcomeOf, underPath, type Answers, type JsonSchema } from './table';
 
 /**
- * A host's page, the direct channel (the direct-channel storm), on the MCP channel: opened, renamed and given its listings by the
- * host, with no approval — none engages money or a booking — and read by anyone by its name. A change answers the page as its
- * owner reads it afterwards.
+ * The direct channel (the direct-channel storm) on the MCP channel: a host's page, opened, renamed and given its listings by the
+ * host, with no approval — none engages money or a booking — and read by anyone by its name, a change answering the page as its
+ * owner reads it afterwards; and where the host's bookings came from, read as the host's bookings are.
  */
 const readMyPage = async (
   pageId: string,
@@ -33,7 +38,7 @@ const readMyPage = async (
   return Result.ok(pages.data.find(page => page.id === pageId) ?? null);
 };
 
-export const hostPageOperations: Operation[] = [
+export const directChannelOperations: Operation[] = [
   {
     name: 'OpenHostPage',
     kind: 'command',
@@ -111,6 +116,22 @@ export const hostPageOperations: Operation[] = [
         .getModule('Listings')
         .getQuery(GetMyHostPagesQueryHandler)
         .handle(undefined, context);
+      return result.isFailure() ? result : Result.ok(listed(result.data));
+    },
+  },
+  {
+    name: 'GetBookingSources',
+    kind: 'query',
+    context: 'Booking',
+    anonymous: false,
+    idempotent: true,
+    input: BookingSourcesQuerySchema as unknown as JsonSchema,
+    output: answer(GetBookingSourcesResSchema as unknown as Answers),
+    async run(input, context, application) {
+      const result = await application
+        .getModule('Booking')
+        .getQuery(GetBookingSourcesQueryHandler)
+        .handle({ year: String(input.year) }, context);
       return result.isFailure() ? result : Result.ok(listed(result.data));
     },
   },

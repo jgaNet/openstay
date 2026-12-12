@@ -134,6 +134,7 @@ import { GetListingBookingsQueryHandler } from '@Contexts/Booking/Application/Qu
 import { GetMyBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetMyBookings/GetMyBookingsQueryHandler';
 import { GetHostBookingsQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostBookings/GetHostBookingsQueryHandler';
 import { GetHostOccupancyQueryHandler } from '@Contexts/Booking/Application/Queries/GetHostOccupancy/GetHostOccupancyQueryHandler';
+import { GetBookingSourcesQueryHandler } from '@Contexts/Booking/Application/Queries/GetBookingSources/GetBookingSourcesQueryHandler';
 import { GetCalendarQueryHandler } from '@Contexts/Booking/Application/Queries/GetCalendar/GetCalendarQueryHandler';
 import { GetNightsBookedQueryHandler } from '@Contexts/Booking/Application/Queries/GetNightsBooked/GetNightsBookedQueryHandler';
 import { GetQuoteQueryHandler } from '@Contexts/Booking/Application/Queries/GetQuote/GetQuoteQueryHandler';
@@ -517,6 +518,7 @@ export function bookingWiring(
       new GetMyHoldsQueryHandler(new PostgresHoldQueries(database), clock),
       new GetHostBookingsQueryHandler(bookingQueries, hosts),
       new GetHostOccupancyQueryHandler(listingTerms, calendars, hosts),
+      new GetBookingSourcesQueryHandler(bookingQueries, hosts),
       new GetNightsBookedQueryHandler(listingTerms, calendars, collaborators, nightCaps),
       new GetCalendarLinkQueryHandler(listingTerms, calendars, collaborators, linkSecrets),
       new ExportCalendarQueryHandler(calendarExports, clock),

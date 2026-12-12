@@ -12,4 +12,9 @@ export class BookStayCommandEvent extends CommandEvent<{
   approvalId?: string;
   /** What the traveller writes to introduce themselves to the host: asked for a free stay (the free-hosting storm). */
   introduction?: string;
+  /**
+   * Where the booking came from, as the site or the widget says it: hostPage, widget, search or link; none is a link's (the
+   * direct-channel storm). A delegated client's booking is the assistant's, whatever this says.
+   */
+  source?: string;
 }> {}

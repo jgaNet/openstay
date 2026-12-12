@@ -7,6 +7,30 @@ export class NotAHost extends Exception {
   }
 }
 
+/** A booking's source is one of hostPage, widget, search or link, or none (the direct-channel storm). */
+export class UnknownBookingSource extends Exception {
+  constructor(source: unknown) {
+    super({
+      service: 'Booking',
+      type: 'UnknownBookingSource',
+      message: 'A booking comes from hostPage, widget, search or link, or says nothing',
+      context: { source: String(source) },
+    });
+  }
+}
+
+/** A year is written YYYY, four digits, from 1000 to 9998 (the direct-channel storm, as the earnings by month read it). */
+export class InvalidBookingSourcesYear extends Exception {
+  constructor(year: unknown) {
+    super({
+      service: 'Booking',
+      type: 'InvalidBookingSourcesYear',
+      message: 'A year is written YYYY, four digits, as in 2026',
+      context: { year: String(year) },
+    });
+  }
+}
+
 /** A traveller books from a quote of their own. */
 export class QuoteNotTheTravellers extends Exception {
   constructor() {
