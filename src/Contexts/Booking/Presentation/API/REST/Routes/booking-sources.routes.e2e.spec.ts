@@ -182,3 +182,22 @@ describe('Listings → Booking', () => {
     expect((await sources(host)).body).toEqual([{ month: '2027-07', source: 'hostPage', bookings: 1, nights: 3 }]);
   });
 });
+
+describe('Accounts → Booking', () => {
+  it('counts the stays of the host Accounts made, under the id Accounts answers for that account', async () => {
+    const host = await account('sources-host-7@example.com', ['host']);
+    const hostId = ((await (await request('GET', '/accounts/me', undefined, host)).json()) as { id: string }).id;
+    const traveller = await account('sources-traveller-7@example.com', ['traveller']);
+    const listingId = await publishedListing(host);
+
+    const bookingId = (await booked(traveller, listingId, '2027-08-02', '2027-08-04', 'widget')).result!.id;
+
+    // Booking asks Accounts whether that id is a host's: the figures answer, and the stay is the host's by that same id.
+    const read = (await (await request('GET', `/bookings/${bookingId}`, undefined, host)).json()) as { hostId: string };
+    expect(read.hostId).toBe(hostId);
+    expect(await sources(host)).toEqual({
+      status: 200,
+      body: [{ month: '2027-08', source: 'widget', bookings: 1, nights: 2 }],
+    });
+  });
+});
