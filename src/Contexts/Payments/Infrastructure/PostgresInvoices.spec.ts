@@ -72,6 +72,13 @@ describe('PostgresInvoices', () => {
     expect((await invoices.save(awaiting[0])).isSuccess()).toBe(true);
     expect((await invoices.save(awaiting[0])).isFailure()).toBe(true);
 
+    const waiting = Invoice.askFor(asked('bk_3')).data as Invoice;
+    await invoices.save(waiting);
+    const readdressed = (await invoices.findInvoiceByBooking('bk_3'))!;
+    readdressed.readdress({ kind: 'company', name: 'Acme', address: '1 avenue X' });
+    expect((await invoices.save(readdressed)).isSuccess()).toBe(true);
+    expect((await invoices.findInvoiceByBooking('bk_3'))!.toSnapshot().billedTo).toMatchObject({ name: 'Acme' });
+
     const issued = (await invoices.findInvoiceByBooking('bk_1'))!;
     const note = issued.creditFor({ refundId: 'rf_1', amount: 500, seller, sequence: { year: 2026, number: 2 }, at });
     expect((await invoices.save(note)).isSuccess()).toBe(true);
@@ -87,6 +94,46 @@ describe('PostgresInvoices', () => {
     });
     expect((await invoices.findIssuedByHost('host_1')).map(each => each.number)).toEqual(['2026-0002', '2026-0001']);
     expect(await invoices.findByBooking('bk_2')).toBeNull();
+  });
+
+  it('keeps a replaced invoice beside the one that replaced it, and reads the stay as it stands', async () => {
+    const invoice = Invoice.askFor({ ...asked('bk_1'), seller, sequence: { year: 2026, number: 1 } }).data as Invoice;
+    await invoices.save(invoice);
+    const refund = invoice.creditFor({
+      refundId: 'rf_1',
+      amount: 5000,
+      seller,
+      sequence: { year: 2026, number: 2 },
+      at,
+    });
+    await invoices.save(refund);
+    expect(await invoices.creditedTotalOf(invoice.id)).toBe(5000);
+
+    const read = (await invoices.findInvoiceByBooking('bk_1'))!;
+    const { note, replacement } = read.correctTo({
+      billedTo: { kind: 'company', name: 'Acme', address: '1 avenue X' },
+      remaining: 15000,
+      seller,
+      noteSequence: { year: 2026, number: 3 },
+      invoiceSequence: { year: 2026, number: 4 },
+      at,
+    }).data!;
+    for (const document of [read, replacement, note]) expect((await invoices.save(document)).isSuccess()).toBe(true);
+
+    expect((await invoices.findInvoiceByBooking('bk_1'))!.id).toBe(replacement.id);
+    expect(await invoices.creditedTotalOf(replacement.id)).toBe(0);
+    expect(await invoices.findByBooking('bk_1')).toMatchObject({
+      number: '2026-0004',
+      replacesNumber: '2026-0001',
+      replacedByNumber: null,
+      billedTo: { kind: 'company', name: 'Acme' },
+      total: 15000,
+      creditNotes: [
+        { number: '2026-0002', creditedNumber: '2026-0001', total: 5000 },
+        { number: '2026-0003', creditedNumber: '2026-0001', total: 15000 },
+      ],
+      replaced: [{ number: '2026-0001', replacedByNumber: '2026-0004', billedTo: { kind: 'person', name: 'Alex' } }],
+    });
   });
 
   it("keeps a host's invoicing details at their version", async () => {

@@ -8,7 +8,8 @@ import { IInvoiceRepository } from '@Contexts/Payments/Domain/Invoice/Ports/IInv
 
 /**
  * The invoices and credit notes (traveller invoices), and the counter their numbers come from: one row per host and year, its last
- * number. A stay has one invoice and a refund one credit note, which the unique indexes hold. The addressee, the seller, the stay and
+ * number. A stay has one invoice standing (the ones a correction replaced stay, marked by the one that replaced them) and a refund one
+ * credit note, which the unique indexes hold. The addressee, the seller, the stay and
  * the lines are kept as JSON, as they were when the document was asked for or issued: they never change after.
  */
 export const INVOICES_SCHEMA = `
@@ -28,6 +29,8 @@ export const INVOICES_SCHEMA = `
     traveller_id TEXT NOT NULL,
     credited_invoice_id TEXT,
     refund_id TEXT,
+    replaces_invoice_id TEXT,
+    replaced_by TEXT,
     number TEXT,
     issued_at TEXT,
     requested_at TEXT NOT NULL,
@@ -39,7 +42,7 @@ export const INVOICES_SCHEMA = `
     currency TEXT NOT NULL,
     version INTEGER NOT NULL
   );
-  CREATE UNIQUE INDEX IF NOT EXISTS invoices_one_per_stay ON invoices (booking_id) WHERE kind = 'invoice';
+  CREATE UNIQUE INDEX IF NOT EXISTS invoices_one_per_stay ON invoices (booking_id) WHERE kind = 'invoice' AND replaced_by IS NULL;
   CREATE UNIQUE INDEX IF NOT EXISTS invoices_one_per_refund ON invoices (refund_id) WHERE refund_id IS NOT NULL;
   CREATE INDEX IF NOT EXISTS invoices_by_host ON invoices (host_id, status);
 `;
@@ -53,6 +56,8 @@ type Row = {
   traveller_id: string;
   credited_invoice_id: string | null;
   refund_id: string | null;
+  replaces_invoice_id: string | null;
+  replaced_by: string | null;
   number: string | null;
   issued_at: string | null;
   requested_at: string;
@@ -77,7 +82,7 @@ export class PostgresInvoices implements IInvoiceRepository, IInvoiceQueries {
 
   async findInvoiceByBooking(bookingId: string): Promise<Invoice | null> {
     const row = await this.database.get<Row>(
-      "SELECT * FROM invoices WHERE booking_id = ? AND kind = 'invoice'",
+      "SELECT * FROM invoices WHERE booking_id = ? AND kind = 'invoice' AND replaced_by IS NULL",
       bookingId,
     );
     return row ? Invoice.fromSnapshot(toSnapshot(row)) : null;
@@ -95,15 +100,23 @@ export class PostgresInvoices implements IInvoiceRepository, IInvoiceQueries {
     return (await this.database.get('SELECT 1 FROM invoices WHERE refund_id = ?', refundId)) !== undefined;
   }
 
+  async creditedTotalOf(invoiceId: string): Promise<number> {
+    const row = await this.database.get<{ total: number | null }>(
+      "SELECT SUM(total) AS total FROM invoices WHERE credited_invoice_id = ? AND status = 'issued'",
+      invoiceId,
+    );
+    return Number(row?.total ?? 0);
+  }
+
   async save(invoice: Invoice): Promise<IResult<undefined>> {
     const s = invoice.toSnapshot();
     try {
       const changes =
         invoice.version === 0
           ? await this.database.run(
-              `INSERT INTO invoices (id, kind, status, booking_id, host_id, traveller_id, credited_invoice_id, refund_id, number,
-                                     issued_at, requested_at, seller, billed_to, stay, lines, total, currency, version)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1) ON CONFLICT DO NOTHING`,
+              `INSERT INTO invoices (id, kind, status, booking_id, host_id, traveller_id, credited_invoice_id, refund_id,
+                                     replaces_invoice_id, replaced_by, number, issued_at, requested_at, seller, billed_to, stay, lines, total, currency, version)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1) ON CONFLICT DO NOTHING`,
               s.id,
               s.kind,
               s.status,
@@ -112,6 +125,8 @@ export class PostgresInvoices implements IInvoiceRepository, IInvoiceQueries {
               s.travellerId,
               s.creditedInvoiceId,
               s.refundId,
+              s.replacesInvoiceId,
+              s.replacedBy,
               s.number,
               s.issuedAt,
               s.requestedAt,
@@ -123,11 +138,14 @@ export class PostgresInvoices implements IInvoiceRepository, IInvoiceQueries {
               s.currency,
             )
           : await this.database.run(
-              'UPDATE invoices SET status = ?, number = ?, issued_at = ?, seller = ?, version = ? WHERE id = ? AND version = ?',
+              `UPDATE invoices SET status = ?, number = ?, issued_at = ?, seller = ?, billed_to = ?, replaced_by = ?, version = ?
+                WHERE id = ? AND version = ?`,
               s.status,
               s.number,
               s.issuedAt,
               s.seller ? JSON.stringify(s.seller) : null,
+              JSON.stringify(s.billedTo),
+              s.replacedBy,
               invoice.version + 1,
               s.id,
               invoice.version,
@@ -145,24 +163,29 @@ export class PostgresInvoices implements IInvoiceRepository, IInvoiceQueries {
 
   async findByBooking(bookingId: string): Promise<(StayInvoiceView & { hostId: string; travellerId: string }) | null> {
     const rows = await this.database.all<Row>('SELECT * FROM invoices WHERE booking_id = ? ORDER BY seq', bookingId);
-    const invoice = rows.find(row => row.kind === 'invoice');
+    const invoice = rows.find(row => row.kind === 'invoice' && row.replaced_by === null);
     if (!invoice) return null;
-    const view = toView(invoice, null);
+    const numbers = new Map(rows.map(row => [row.id, row.number]));
+    const view = (row: Row) => toView(row, numbers);
     return {
-      ...view,
+      ...view(invoice),
       hostId: invoice.host_id,
       travellerId: invoice.traveller_id,
-      creditNotes: rows.filter(row => row.kind === 'credit-note').map(row => toView(row, view.number)),
+      creditNotes: rows.filter(row => row.kind === 'credit-note').map(view),
+      replaced: rows
+        .filter(row => row.kind === 'invoice' && row.replaced_by !== null)
+        .reverse()
+        .map(view),
     };
   }
 
   async findIssuedByHost(hostId: string): Promise<InvoiceDocumentView[]> {
-    const rows = await this.database.all<Row & { credited_number: string | null }>(
-      `SELECT i.*, c.number AS credited_number FROM invoices i LEFT JOIN invoices c ON c.id = i.credited_invoice_id
-        WHERE i.host_id = ? AND i.status = 'issued' ORDER BY i.issued_at DESC, i.number DESC`,
+    const rows = await this.database.all<Row>(
+      "SELECT * FROM invoices WHERE host_id = ? AND status = 'issued' ORDER BY issued_at DESC, number DESC",
       hostId,
     );
-    return rows.map(row => toView(row, row.credited_number));
+    const numbers = new Map(rows.map(row => [row.id, row.number]));
+    return rows.map(row => toView(row, numbers));
   }
 }
 
@@ -176,6 +199,8 @@ function toSnapshot(row: Row): InvoiceSnapshot {
     travellerId: row.traveller_id,
     creditedInvoiceId: row.credited_invoice_id,
     refundId: row.refund_id,
+    replacesInvoiceId: row.replaces_invoice_id,
+    replacedBy: row.replaced_by,
     number: row.number,
     issuedAt: row.issued_at,
     requestedAt: row.requested_at,
@@ -189,8 +214,10 @@ function toSnapshot(row: Row): InvoiceSnapshot {
   };
 }
 
-function toView(row: Row, creditedNumber: string | null): InvoiceDocumentView {
+/** A document as it is read, the numbers of the documents it names taken from `numbers` (every issued one of the host, or of the stay). */
+function toView(row: Row, numbers: Map<string, string | null>): InvoiceDocumentView {
   const s = toSnapshot(row);
+  const numberOf = (id: string | null) => (id === null ? null : (numbers.get(id) ?? null));
   return {
     id: s.id,
     kind: s.kind,
@@ -199,7 +226,9 @@ function toView(row: Row, creditedNumber: string | null): InvoiceDocumentView {
     issuedAt: s.issuedAt,
     requestedAt: s.requestedAt,
     bookingId: s.bookingId,
-    creditedNumber: s.kind === 'credit-note' ? creditedNumber : null,
+    creditedNumber: numberOf(s.creditedInvoiceId),
+    replacesNumber: numberOf(s.replacesInvoiceId),
+    replacedByNumber: numberOf(s.replacedBy),
     seller: s.seller,
     billedTo: s.billedTo,
     stay: s.stay,

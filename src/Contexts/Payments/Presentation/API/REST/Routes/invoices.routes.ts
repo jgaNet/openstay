@@ -4,6 +4,8 @@ import { Module } from '@Architecture/Application';
 
 import { FastifyInvoicesController } from '@Contexts/Payments/Presentation/API/REST/Controllers/FastifyInvoicesController';
 import {
+  CorrectInvoiceBodySchema,
+  CorrectInvoiceResSchema,
   DeclareInvoicingDetailsBodySchema,
   DeclareInvoicingDetailsResSchema,
   GetInvoiceResSchema,
@@ -14,7 +16,7 @@ import {
 } from '@Contexts/Payments/Presentation/API/REST/Routes/invoices.routes.schema';
 
 /**
- * Mounted at the root, with full paths (ADR 16): the traveller asks for and reads the invoice of a paid stay; the host declares the
+ * Mounted at the root, with full paths (ADR 16): the traveller asks for, corrects and reads the invoice of a paid stay; the host declares the
  * details their invoices are issued under and lists the documents issued in their name (traveller invoices, ADR 149).
  */
 export const invoiceRoutes = function (
@@ -28,6 +30,12 @@ export const invoiceRoutes = function (
     '/bookings/:id/invoice',
     { schema: { tags: ['payments'], body: RequestInvoiceBodySchema, response: RequestInvoiceResSchema } },
     invoices.requestInvoice.bind(invoices),
+  );
+
+  fastify.post(
+    '/bookings/:id/invoice/correction',
+    { schema: { tags: ['payments'], body: CorrectInvoiceBodySchema, response: CorrectInvoiceResSchema } },
+    invoices.correctInvoice.bind(invoices),
   );
 
   fastify.get(

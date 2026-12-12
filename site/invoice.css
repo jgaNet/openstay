@@ -79,6 +79,10 @@
 .mention {
   font-style: italic;
 }
+.replaces,
+.replaced {
+  font-weight: 700;
+}
 .sheet-foot {
   margin-top: 24px;
   color: #555;

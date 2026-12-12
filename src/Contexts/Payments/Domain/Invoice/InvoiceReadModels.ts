@@ -41,6 +41,10 @@ export interface InvoiceDocumentView {
   bookingId: string;
   /** The invoice a credit note takes back from, null for an invoice. */
   creditedNumber: string | null;
+  /** The invoice this one cancels and replaces, when it corrects one; null otherwise. */
+  replacesNumber: string | null;
+  /** The invoice that replaced this one once it was corrected; null while it stands. */
+  replacedByNumber: string | null;
   seller: InvoiceSeller | null;
   billedTo: InvoiceAddressee;
   stay: InvoiceStay;
@@ -49,7 +53,11 @@ export interface InvoiceDocumentView {
   currency: string;
 }
 
-/** A stay's invoice, with the credit notes issued against it, oldest first, as the traveller and the host read them. */
+/**
+ * A stay's invoice as it stands, with every credit note of the stay, oldest first, and the invoices it replaced once corrected, the most
+ * recent first, as the traveller and the host read them.
+ */
 export interface StayInvoiceView extends InvoiceDocumentView {
   creditNotes: InvoiceDocumentView[];
+  replaced: InvoiceDocumentView[];
 }

@@ -3,6 +3,7 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { Module } from '@Architecture/Application';
 import { IResult } from '@Architecture/Domain';
 
+import { CorrectInvoiceCommandEvent } from '@Contexts/Payments/Application/Commands/CorrectInvoice/CorrectInvoiceCommandEvent';
 import { DeclareInvoicingDetailsCommandEvent } from '@Contexts/Payments/Application/Commands/DeclareInvoicingDetails/DeclareInvoicingDetailsCommandEvent';
 import { RequestInvoiceCommandEvent } from '@Contexts/Payments/Application/Commands/RequestInvoice/RequestInvoiceCommandEvent';
 import { GetInvoiceQueryHandler } from '@Contexts/Payments/Application/Queries/GetInvoice/GetInvoiceQueryHandler';
@@ -19,7 +20,7 @@ type Seller = {
 };
 
 /**
- * The host's invoices to the traveller over HTTP (traveller invoices): asking for one and declaring the details they are issued under
+ * The host's invoices to the traveller over HTTP (traveller invoices): asking for one, correcting its addressee and declaring the details they are issued under
  * are accepted at once and followed at their operation; the invoice, the host's issued documents and their details are read at once.
  */
 export class FastifyInvoicesController {
@@ -35,6 +36,15 @@ export class FastifyInvoicesController {
   ) {
     return reply.acceptCommand(
       RequestInvoiceCommandEvent.set({ bookingId: req.params.id, billedTo: req.body.billedTo }),
+    );
+  }
+
+  async correctInvoice(
+    req: FastifyRequest<{ Params: { id: string }; Body: { billedTo: Billed } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      CorrectInvoiceCommandEvent.set({ bookingId: req.params.id, billedTo: req.body.billedTo }),
     );
   }
 

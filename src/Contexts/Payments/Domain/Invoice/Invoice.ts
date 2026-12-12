@@ -3,7 +3,7 @@ import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
 import { InvoiceSeller } from '@Contexts/Payments/Domain/InvoicingDetails/InvoicingDetails';
 
 import { CreditNoteIssuedEvent, InvoiceAwaitingHostEvent, InvoiceIssuedEvent } from './InvoiceEvents';
-import { InvalidInvoiceAddressee } from './InvoiceExceptions';
+import { InvalidInvoiceAddressee, InvoiceFullyCredited } from './InvoiceExceptions';
 import { InvoiceAddressee, InvoiceKind, InvoiceLine, InvoiceStatus, InvoiceStay } from './InvoiceReadModels';
 
 export const MAX_ADDRESSEE_NAME = 120;
@@ -12,6 +12,12 @@ export const MAX_ADDRESSEE_VAT = 40;
 
 /** The label of a credit note's line: what it takes back. */
 export const REFUND_LINE = 'Refund';
+
+/** The label of the line of a credit note that cancels an invoice being corrected. */
+export const CANCELLATION_LINE = 'Cancellation';
+
+/** The line an invoice carries when the booking's lines no longer add up to what it is for (a stay moved, or partly credited). */
+export const STAY_LINE = 'Stay';
 
 /** A number of the host's sequence: its year and its rank in it, from 1, with no gap. */
 export interface InvoiceSequence {
@@ -29,8 +35,12 @@ export interface InvoiceSnapshot {
   travellerId: string;
   /** The invoice a credit note takes back from; null for an invoice. */
   creditedInvoiceId: string | null;
-  /** The refund a credit note is for; null for an invoice. One credit note per refund. */
+  /** The refund a credit note is for; null for an invoice, and for the credit note that cancels an invoice being corrected. */
   refundId: string | null;
+  /** The invoice this one cancels and replaces, when it corrects one; null otherwise. */
+  replacesInvoiceId: string | null;
+  /** The invoice that cancelled and replaced this one, once it was corrected; null while it stands. */
+  replacedBy: string | null;
   number: string | null;
   issuedAt: string | null;
   requestedAt: string;
@@ -54,16 +64,23 @@ export const formatInvoiceNumber = ({ year, number }: InvoiceSequence): string =
  * note in the same sequence; the invoice itself is never changed.
  */
 export class Invoice extends AggregateRoot {
-  readonly #fields: Omit<InvoiceSnapshot, 'id' | 'version' | 'status' | 'number' | 'issuedAt' | 'seller'>;
+  readonly #fields: Omit<
+    InvoiceSnapshot,
+    'id' | 'version' | 'status' | 'number' | 'issuedAt' | 'seller' | 'billedTo' | 'replacedBy'
+  >;
   #status: InvoiceStatus;
+  #billedTo: InvoiceAddressee;
+  #replacedBy: string | null;
   #number: string | null;
   #issuedAt: string | null;
   #seller: InvoiceSeller | null;
 
   private constructor(id: Id, snapshot: Omit<InvoiceSnapshot, 'id' | 'version'>, version: number) {
     super(id, version);
-    const { status, number, issuedAt, seller, ...fields } = snapshot;
+    const { status, number, issuedAt, seller, billedTo, replacedBy, ...fields } = snapshot;
     this.#fields = fields;
+    this.#billedTo = billedTo;
+    this.#replacedBy = replacedBy;
     this.#status = status;
     this.#number = number;
     this.#issuedAt = issuedAt;
@@ -101,6 +118,8 @@ export class Invoice extends AggregateRoot {
         travellerId: asked.travellerId,
         creditedInvoiceId: null,
         refundId: null,
+        replacesInvoiceId: null,
+        replacedBy: null,
         number: null,
         issuedAt: null,
         requestedAt: asked.at.toISOString(),
@@ -151,11 +170,13 @@ export class Invoice extends AggregateRoot {
         travellerId: this.#fields.travellerId,
         creditedInvoiceId: this._id.value,
         refundId: refund.refundId,
+        replacesInvoiceId: null,
+        replacedBy: null,
         number: null,
         issuedAt: null,
         requestedAt: refund.at.toISOString(),
         seller: null,
-        billedTo: this.#fields.billedTo,
+        billedTo: this.#billedTo,
         stay: this.#fields.stay,
         lines: [{ label: REFUND_LINE, amount: refund.amount }],
         total: refund.amount,
@@ -168,6 +189,93 @@ export class Invoice extends AggregateRoot {
       note.record(CreditNoteIssuedEvent.set({ ...note.#fact(), creditedInvoiceId: this._id.value }));
     }
     return note;
+  }
+
+  /**
+   * Corrects an issued invoice that still stands, to be addressed to whom the traveller now says (traveller invoices): it never changes,
+   * so a credit note cancels what is left of it (its total less the credit notes already issued against it, `remaining`) and a new
+   * invoice, addressed anew, replaces it for that amount, both in the host's sequence, the note first. Records `CreditNoteIssued` on the
+   * note and `InvoiceIssued` on the new invoice; this one is marked replaced. Nothing is left to correct once it is wholly credited.
+   */
+  correctTo(correction: {
+    billedTo: unknown;
+    remaining: number;
+    seller: InvoiceSeller;
+    noteSequence: InvoiceSequence;
+    invoiceSequence: InvoiceSequence;
+    at: Date;
+  }): IResult<{ note: Invoice; replacement: Invoice }> {
+    if (this.#fields.kind !== 'invoice' || this.#status !== 'issued' || this.#replacedBy !== null) {
+      throw new Error(`Invoice ${this._id.value} is not an issued invoice that stands`);
+    }
+    const billedTo = parseAddressee(correction.billedTo);
+    if (billedTo.isFailure()) return Result.fail(billedTo.error);
+    if (correction.remaining <= 0) return Result.fail(new InvoiceFullyCredited());
+
+    const at = correction.at.toISOString();
+    const common = {
+      status: 'awaiting-host' as const,
+      bookingId: this.#fields.bookingId,
+      hostId: this.#fields.hostId,
+      travellerId: this.#fields.travellerId,
+      refundId: null,
+      replacedBy: null,
+      number: null,
+      issuedAt: null,
+      requestedAt: at,
+      seller: null,
+      stay: this.#fields.stay,
+      total: correction.remaining,
+      currency: this.#fields.currency,
+    };
+    const note = new Invoice(
+      Id.generate(),
+      {
+        ...common,
+        kind: 'credit-note',
+        creditedInvoiceId: this._id.value,
+        replacesInvoiceId: null,
+        billedTo: this.#billedTo,
+        lines: [{ label: CANCELLATION_LINE, amount: correction.remaining }],
+      },
+      0,
+    );
+    note.#stamp(correction.seller, correction.noteSequence, correction.at);
+    note.record(CreditNoteIssuedEvent.set({ ...note.#fact(), creditedInvoiceId: this._id.value }));
+
+    const replacement = new Invoice(
+      Id.generate(),
+      {
+        ...common,
+        kind: 'invoice',
+        creditedInvoiceId: null,
+        replacesInvoiceId: this._id.value,
+        billedTo: billedTo.data,
+        lines:
+          correction.remaining === this.#fields.total
+            ? this.#fields.lines
+            : [{ label: STAY_LINE, amount: correction.remaining }],
+      },
+      0,
+    );
+    replacement.#stamp(correction.seller, correction.invoiceSequence, correction.at);
+    replacement.record(InvoiceIssuedEvent.set(replacement.#fact()));
+
+    this.#replacedBy = replacement._id.value;
+    return Result.ok({ note, replacement });
+  }
+
+  /**
+   * Addresses anew a document that still waits for its host: it carries no number yet, so nothing was issued and nothing is cancelled.
+   * An issued document is never readdressed: it is corrected.
+   */
+  readdress(billedTo: unknown): IResult<undefined> {
+    if (this.#status !== 'awaiting-host')
+      throw new Error(`Invoice ${this._id.value} is issued: it is corrected, never readdressed`);
+    const parsed = parseAddressee(billedTo);
+    if (parsed.isFailure()) return Result.fail(parsed.error);
+    this.#billedTo = parsed.data;
+    return Result.ok();
   }
 
   /** Issues an invoice that waited for its host, under the details they declared and the next number of their sequence. Records `InvoiceIssued`. */
@@ -235,10 +343,21 @@ export class Invoice extends AggregateRoot {
     return this.#fields.bookingId;
   }
 
+  get total(): number {
+    return this.#fields.total;
+  }
+
+  /** The invoice a credit note takes back from; null for an invoice. */
+  get creditedInvoiceId(): string | null {
+    return this.#fields.creditedInvoiceId;
+  }
+
   toSnapshot(): InvoiceSnapshot {
     return {
       id: this._id.value,
       ...this.#fields,
+      billedTo: this.#billedTo,
+      replacedBy: this.#replacedBy,
       status: this.#status,
       number: this.#number,
       issuedAt: this.#issuedAt,

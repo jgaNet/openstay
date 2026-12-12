@@ -1481,3 +1481,14 @@
   font-weight: 500;
   margin-right: 18px;
 }
+
+.invoice-correct {
+  margin-top: 16px;
+}
+.invoice-correct summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.invoice-correct[open] summary {
+  margin-bottom: 8px;
+}

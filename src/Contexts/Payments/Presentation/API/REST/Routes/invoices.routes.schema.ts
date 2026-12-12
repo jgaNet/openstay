@@ -37,6 +37,8 @@ const documentProperties = {
   requestedAt: { type: 'string' },
   bookingId: { type: 'string' },
   creditedNumber: nullableString,
+  replacesNumber: nullableString,
+  replacedByNumber: nullableString,
   seller: { anyOf: [seller, { type: 'null' }] },
   billedTo: {
     type: 'object',
@@ -74,6 +76,8 @@ const documentRequired = [
   'requestedAt',
   'bookingId',
   'creditedNumber',
+  'replacesNumber',
+  'replacedByNumber',
   'seller',
   'billedTo',
   'stay',
@@ -104,12 +108,21 @@ export const RequestInvoiceBodySchema = {
 
 export const RequestInvoiceResSchema = accepted;
 
-/** A stay's invoice with its credit notes, oldest first. */
+/** Whom the traveller now addresses the invoice to; the same shape as when they asked for it. */
+export const CorrectInvoiceBodySchema = RequestInvoiceBodySchema;
+
+export const CorrectInvoiceResSchema = accepted;
+
+/** A stay's invoice as it stands, with its credit notes, oldest first, and the invoices it replaced, the most recent first. */
 export const GetInvoiceResSchema = {
   200: {
     type: 'object',
-    required: [...documentRequired, 'creditNotes'],
-    properties: { ...documentProperties, creditNotes: { type: 'array', items: document } },
+    required: [...documentRequired, 'creditNotes', 'replaced'],
+    properties: {
+      ...documentProperties,
+      creditNotes: { type: 'array', items: document },
+      replaced: { type: 'array', items: document },
+    },
   },
   401: refusal,
   404: refusal,

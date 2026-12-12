@@ -47,3 +47,25 @@ export class NotTheStayTraveller extends Exception {
     });
   }
 }
+
+/** An invoice wholly taken back by its credit notes has nothing left to correct. */
+export class InvoiceFullyCredited extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'InvoiceFullyCredited',
+      message: 'The invoice is wholly credited: nothing is left to correct',
+    });
+  }
+}
+
+/** A stay whose invoice nobody asked for has none to correct: it is asked for. */
+export class NoInvoiceToCorrect extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'NoInvoiceToCorrect',
+      message: 'The invoice of this stay was not asked for yet',
+    });
+  }
+}

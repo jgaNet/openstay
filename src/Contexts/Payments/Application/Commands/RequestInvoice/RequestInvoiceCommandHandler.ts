@@ -6,7 +6,7 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { nextInvoiceSequence } from '@Contexts/Payments/Application/Invoices/InvoiceSequenceOf';
 import { IInvoiceNumbers } from '@Contexts/Payments/Application/Ports/IInvoiceNumbers';
 import { IStayInvoiceLines } from '@Contexts/Payments/Application/Ports/IStayInvoiceLines';
-import { Invoice } from '@Contexts/Payments/Domain/Invoice/Invoice';
+import { Invoice, STAY_LINE } from '@Contexts/Payments/Domain/Invoice/Invoice';
 import {
   FreeStayNotInvoiced,
   InvoiceAlreadyRequested,
@@ -19,9 +19,6 @@ import { IInvoicingDetailsRepository } from '@Contexts/Payments/Domain/Invoicing
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 
 import { RequestInvoiceCommandEvent } from './RequestInvoiceCommandEvent';
-
-/** The line an invoice carries when the booking's lines no longer add up to what was paid (a stay moved to another total). */
-export const STAY_LINE = 'Stay';
 
 /**
  * The traveller of a paid stay asks for its invoice (traveller invoices). The stay is the host's sale: the invoice is issued in the

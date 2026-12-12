@@ -12,7 +12,9 @@ hotSpots:
     from the stay's lines as the booking kept them.
 - question: Who is it addressed to?
   decision: To whom the traveller says when they ask for it — a person or a company, with its address and, if they give one, its
-    VAT number; once issued it never changes, and a mistake is corrected by a credit note and a new invoice.
+    VAT number; once issued it never changes, and a mistake is corrected by a credit note and a new invoice. The traveller
+    corrects it — one that still waits for its host has no number and is addressed anew in place; an issued one is cancelled by a
+    credit note for what is left of it and replaced by a new invoice, numbered after it, which says which one it replaces.
 - question: When is it issued?
   decision: When the traveller asks for it, once the stay is paid (by card or declared paid directly); a free stay sells nothing
     and has none. One invoice for a stay.
@@ -48,6 +50,13 @@ contexts:
     - InvoiceAwaitingHost
     - InvoiceIssued
     - CreditNoteIssued
+  - name: CorrectInvoice
+    actor: a signed-in account
+    route: POST /bookings/{param}/invoice/correction
+    aggregate: Invoice
+    events:
+    - CreditNoteIssued
+    - InvoiceIssued
   queries:
   - name: GetInvoice
     actor: a signed-in account

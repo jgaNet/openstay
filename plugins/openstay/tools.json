@@ -4367,6 +4367,645 @@
       }
     },
     {
+      "name": "correct_invoice",
+      "title": "correct invoice",
+      "description": "Corrects to whom the invoice of the signed-in traveller's stay is addressed: billedTo with kind person or company, a name, an address and, optionally, a VAT number. Ask the person for the corrected addressee and show it to them before calling. An invoice that still waits for its host is addressed anew in place; an issued invoice never changes, so a credit note cancels what is left of it and a new invoice, addressed anew and numbered after it, replaces it. Answers the invoice as it stands, with its credit notes and the invoices it replaced. Refused as NoInvoiceToCorrect before an invoice was asked for, NotTheStayTraveller for anyone but the traveller, InvoiceFullyCredited when refunds took back all of it, InvalidInvoiceAddressee for an addressee that is not valid.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "bookingId",
+          "billedTo"
+        ],
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          },
+          "billedTo": {
+            "type": "object",
+            "required": [
+              "kind",
+              "name",
+              "address"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              },
+              "vatNumber": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "number",
+          "issuedAt",
+          "requestedAt",
+          "bookingId",
+          "creditedNumber",
+          "replacesNumber",
+          "replacedByNumber",
+          "seller",
+          "billedTo",
+          "stay",
+          "lines",
+          "total",
+          "currency",
+          "creditNotes",
+          "replaced"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "invoice",
+              "credit-note"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "awaiting-host",
+              "issued"
+            ]
+          },
+          "number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issuedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestedAt": {
+            "type": "string"
+          },
+          "bookingId": {
+            "type": "string"
+          },
+          "creditedNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replacesNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replacedByNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "seller": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "name",
+                  "address",
+                  "registrationNumber",
+                  "vatNumber",
+                  "vatMention"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "registrationNumber": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "vatNumber": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "vatMention": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "billedTo": {
+            "type": "object",
+            "required": [
+              "kind",
+              "name",
+              "address",
+              "vatNumber"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "company"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              },
+              "vatNumber": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "stay": {
+            "type": "object",
+            "required": [
+              "checkIn",
+              "checkOut",
+              "guests"
+            ],
+            "properties": {
+              "checkIn": {
+                "type": "string"
+              },
+              "checkOut": {
+                "type": "string"
+              },
+              "guests": {
+                "type": "number"
+              }
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "amount"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "creditNotes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "kind",
+                "status",
+                "number",
+                "issuedAt",
+                "requestedAt",
+                "bookingId",
+                "creditedNumber",
+                "replacesNumber",
+                "replacedByNumber",
+                "seller",
+                "billedTo",
+                "stay",
+                "lines",
+                "total",
+                "currency"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "invoice",
+                    "credit-note"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "awaiting-host",
+                    "issued"
+                  ]
+                },
+                "number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "issuedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "requestedAt": {
+                  "type": "string"
+                },
+                "bookingId": {
+                  "type": "string"
+                },
+                "creditedNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "replacesNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "replacedByNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "seller": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "registrationNumber",
+                        "vatNumber",
+                        "vatMention"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "registrationNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vatNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vatMention": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "billedTo": {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "name",
+                    "address",
+                    "vatNumber"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "person",
+                        "company"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "vatNumber": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "stay": {
+                  "type": "object",
+                  "required": [
+                    "checkIn",
+                    "checkOut",
+                    "guests"
+                  ],
+                  "properties": {
+                    "checkIn": {
+                      "type": "string"
+                    },
+                    "checkOut": {
+                      "type": "string"
+                    },
+                    "guests": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "label",
+                      "amount"
+                    ],
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                },
+                "total": {
+                  "type": "number"
+                },
+                "currency": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "replaced": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "kind",
+                "status",
+                "number",
+                "issuedAt",
+                "requestedAt",
+                "bookingId",
+                "creditedNumber",
+                "replacesNumber",
+                "replacedByNumber",
+                "seller",
+                "billedTo",
+                "stay",
+                "lines",
+                "total",
+                "currency"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "invoice",
+                    "credit-note"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "awaiting-host",
+                    "issued"
+                  ]
+                },
+                "number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "issuedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "requestedAt": {
+                  "type": "string"
+                },
+                "bookingId": {
+                  "type": "string"
+                },
+                "creditedNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "replacesNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "replacedByNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "seller": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "registrationNumber",
+                        "vatNumber",
+                        "vatMention"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "registrationNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vatNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vatMention": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "billedTo": {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "name",
+                    "address",
+                    "vatNumber"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "person",
+                        "company"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "vatNumber": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "stay": {
+                  "type": "object",
+                  "required": [
+                    "checkIn",
+                    "checkOut",
+                    "guests"
+                  ],
+                  "properties": {
+                    "checkIn": {
+                      "type": "string"
+                    },
+                    "checkOut": {
+                      "type": "string"
+                    },
+                    "guests": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "label",
+                      "amount"
+                    ],
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                },
+                "total": {
+                  "type": "number"
+                },
+                "currency": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "payment:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Correct invoice…",
+        "openai/toolInvocation/invoked": "Correct invoice: done",
+        "openstay/context": "Payments",
+        "openstay/operation": "CorrectInvoice",
+        "openstay/risk": "L2",
+        "openstay/approval": "none"
+      }
+    },
+    {
       "name": "count_audience",
       "title": "count audience",
       "description": "For an administrator: how many accounts a message to an audience would reach if it were sent now, and the digest an approval of that message binds. kind is accounts (with accountIds, 1 to 500), hosts, travellers or everyone; a group holds open accounts only, never a demonstration account nor the administrator. Pass the text as it will be sent: the digest binds the audience and the text. Answers recipients, the chosen accounts that are not open accounts (unknown) and the digest. Changes nothing. Refused NotAnAdministrator to anyone else.",
@@ -13160,13 +13799,16 @@
           "requestedAt",
           "bookingId",
           "creditedNumber",
+          "replacesNumber",
+          "replacedByNumber",
           "seller",
           "billedTo",
           "stay",
           "lines",
           "total",
           "currency",
-          "creditNotes"
+          "creditNotes",
+          "replaced"
         ],
         "properties": {
           "id": {
@@ -13205,6 +13847,18 @@
             "type": "string"
           },
           "creditedNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replacesNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replacedByNumber": {
             "type": [
               "string",
               "null"
@@ -13336,6 +13990,8 @@
                 "requestedAt",
                 "bookingId",
                 "creditedNumber",
+                "replacesNumber",
+                "replacedByNumber",
                 "seller",
                 "billedTo",
                 "stay",
@@ -13380,6 +14036,210 @@
                   "type": "string"
                 },
                 "creditedNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "replacesNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "replacedByNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "seller": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "registrationNumber",
+                        "vatNumber",
+                        "vatMention"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "registrationNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vatNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vatMention": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "billedTo": {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "name",
+                    "address",
+                    "vatNumber"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "person",
+                        "company"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "vatNumber": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "stay": {
+                  "type": "object",
+                  "required": [
+                    "checkIn",
+                    "checkOut",
+                    "guests"
+                  ],
+                  "properties": {
+                    "checkIn": {
+                      "type": "string"
+                    },
+                    "checkOut": {
+                      "type": "string"
+                    },
+                    "guests": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "label",
+                      "amount"
+                    ],
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                },
+                "total": {
+                  "type": "number"
+                },
+                "currency": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "replaced": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "kind",
+                "status",
+                "number",
+                "issuedAt",
+                "requestedAt",
+                "bookingId",
+                "creditedNumber",
+                "replacesNumber",
+                "replacedByNumber",
+                "seller",
+                "billedTo",
+                "stay",
+                "lines",
+                "total",
+                "currency"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "invoice",
+                    "credit-note"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "awaiting-host",
+                    "issued"
+                  ]
+                },
+                "number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "issuedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "requestedAt": {
+                  "type": "string"
+                },
+                "bookingId": {
+                  "type": "string"
+                },
+                "creditedNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "replacesNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "replacedByNumber": {
                   "type": [
                     "string",
                     "null"
@@ -13621,6 +14481,8 @@
                 "requestedAt",
                 "bookingId",
                 "creditedNumber",
+                "replacesNumber",
+                "replacedByNumber",
                 "seller",
                 "billedTo",
                 "stay",
@@ -13665,6 +14527,18 @@
                   "type": "string"
                 },
                 "creditedNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "replacesNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "replacedByNumber": {
                   "type": [
                     "string",
                     "null"
@@ -23357,13 +24231,16 @@
           "requestedAt",
           "bookingId",
           "creditedNumber",
+          "replacesNumber",
+          "replacedByNumber",
           "seller",
           "billedTo",
           "stay",
           "lines",
           "total",
           "currency",
-          "creditNotes"
+          "creditNotes",
+          "replaced"
         ],
         "properties": {
           "id": {
@@ -23402,6 +24279,18 @@
             "type": "string"
           },
           "creditedNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replacesNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replacedByNumber": {
             "type": [
               "string",
               "null"
@@ -23533,6 +24422,8 @@
                 "requestedAt",
                 "bookingId",
                 "creditedNumber",
+                "replacesNumber",
+                "replacedByNumber",
                 "seller",
                 "billedTo",
                 "stay",
@@ -23577,6 +24468,210 @@
                   "type": "string"
                 },
                 "creditedNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "replacesNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "replacedByNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "seller": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "address",
+                        "registrationNumber",
+                        "vatNumber",
+                        "vatMention"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "registrationNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vatNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vatMention": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "billedTo": {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "name",
+                    "address",
+                    "vatNumber"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "person",
+                        "company"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "vatNumber": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "stay": {
+                  "type": "object",
+                  "required": [
+                    "checkIn",
+                    "checkOut",
+                    "guests"
+                  ],
+                  "properties": {
+                    "checkIn": {
+                      "type": "string"
+                    },
+                    "checkOut": {
+                      "type": "string"
+                    },
+                    "guests": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "label",
+                      "amount"
+                    ],
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                },
+                "total": {
+                  "type": "number"
+                },
+                "currency": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "replaced": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "kind",
+                "status",
+                "number",
+                "issuedAt",
+                "requestedAt",
+                "bookingId",
+                "creditedNumber",
+                "replacesNumber",
+                "replacedByNumber",
+                "seller",
+                "billedTo",
+                "stay",
+                "lines",
+                "total",
+                "currency"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "invoice",
+                    "credit-note"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "awaiting-host",
+                    "issued"
+                  ]
+                },
+                "number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "issuedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "requestedAt": {
+                  "type": "string"
+                },
+                "bookingId": {
+                  "type": "string"
+                },
+                "creditedNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "replacesNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "replacedByNumber": {
                   "type": [
                     "string",
                     "null"

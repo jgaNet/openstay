@@ -1,6 +1,6 @@
 // Traveller invoices (ADR 149), in a real browser (Chromium, through Playwright): a traveller asks for the invoice of a paid stay,
 // addressed to whom they say, and reads it as printable sheets with its credit note; a host gives their invoicing details and reads
-// what was issued in their name — in both languages, with axe's WCAG 2.2 AA rules. The API is a fake answered here: nothing outside is
+// what was issued in their name; the traveller corrects whom it is addressed to and reads the invoice that replaced it — in both languages, with axe's WCAG 2.2 AA rules. The API is a fake answered here: nothing outside is
 // reached. `yarn test:site`; SCREENSHOTS=<dir> also writes a screenshot of each page.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -61,6 +61,8 @@ const DOCUMENT = {
   requestedAt: '2026-12-12T10:00:00.000Z',
   bookingId: 'b1',
   creditedNumber: null,
+  replacesNumber: null,
+  replacedByNumber: null,
   seller: SELLER,
   billedTo: { kind: 'company', name: 'Acme SAS', address: '1 avenue de la Gare, Lyon', vatNumber: 'FR00123' },
   stay: { checkIn: '2027-06-01', checkOut: '2027-06-03', guests: 2 },
@@ -142,6 +144,29 @@ function answer(w, method, url, body) {
     if (no) return no;
     w.invoice = { ...DOCUMENT, billedTo: { vatNumber: null, ...body.billedTo }, creditNotes: [] };
     return json(200, { invoiceId: 'i1', status: 'issued', number: '2026-0001' });
+  }
+  if (method === 'POST' && path === '/bookings/b1/invoice/correction') {
+    const no = command();
+    if (no) return no;
+    const old = w.invoice;
+    const billedTo = { vatNumber: null, ...body.billedTo };
+    if (old.status === 'awaiting-host') {
+      w.invoice = { ...old, billedTo };
+      return json(200, { invoiceId: old.id, status: 'awaiting-host', number: null });
+    }
+    w.invoice = {
+      ...DOCUMENT,
+      id: 'i4',
+      number: '2026-0004',
+      replacesNumber: old.number,
+      billedTo,
+      creditNotes: [
+        ...old.creditNotes,
+        { ...NOTE, id: 'i3', number: '2026-0003', billedTo: old.billedTo, lines: [{ label: 'Cancellation', amount: 23000 }], total: 23000 }, // prettier-ignore
+      ],
+      replaced: [{ ...old, replacedByNumber: '2026-0004', creditNotes: undefined }],
+    };
+    return json(200, { invoiceId: 'i4', status: 'issued', number: '2026-0004' });
   }
   if (method === 'GET' && path === '/listings/mine') return json(200, []);
   if (method === 'GET' && path === '/establishments/mine') return json(200, []);
@@ -289,6 +314,71 @@ for (const { prefix, lang, title, total, note } of [
     }
   });
 }
+
+for (const { prefix, lang, correct, submit, done, replaces, cancels, replacedBy } of [
+  { prefix: '', lang: 'fr', correct: 'Corriger le destinataire', submit: 'Corriger la facture', done: 'La facture n° 2026-0004 remplace la précédente', replaces: 'Annule et remplace la facture n° 2026-0001', cancels: 'Avoir annulant la facture n° 2026-0001', replacedBy: 'annulée et remplacée par la facture n° 2026-0004' }, // prettier-ignore
+  { prefix: '/en', lang: 'en', correct: 'Correct the addressee', submit: 'Correct the invoice', done: 'Invoice 2026-0004 replaces the previous one', replaces: 'Cancels and replaces invoice 2026-0001', cancels: 'Credit note cancelling invoice 2026-0001', replacedBy: 'cancelled and replaced by invoice 2026-0004' }, // prettier-ignore
+]) {
+  test(`${lang}: a traveller corrects an issued invoice, which a credit note cancels and a new one replaces`, async () => {
+    const { page, context, w, errors } = await open(`${prefix}/bookings/#b1`, {
+      w: world({ invoice: { ...DOCUMENT, creditNotes: [], replaced: [] } }),
+      wait: '#invoice details',
+    });
+    try {
+      await page.click(`#invoice summary:has-text("${correct}")`);
+      assert.equal(await page.inputValue('#correction-name'), 'Acme SAS');
+      assert.deepEqual(await axe(page, '#invoice'), []);
+      await page.check('#correction-form input[value=person]');
+      await page.fill('#correction-name', 'Jeanne Dupont');
+      await page.fill('#correction-address', '8 quai Y, Nantes');
+      await page.fill('#correction-vat', '');
+      await page.click(`#correction-form button:has-text("${submit}")`);
+      await page.waitForSelector(`#alert:has-text("${done}")`);
+      assert.deepEqual(w.sent.at(-1), {
+        method: 'POST',
+        path: '/bookings/b1/invoice/correction',
+        body: { billedTo: { kind: 'person', name: 'Jeanne Dupont', address: '8 quai Y, Nantes' } },
+      });
+      await shot(page, `invoice-correct-${lang}`);
+
+      await page.goto(`${origin}${prefix}/invoice/?booking=b1`);
+      await page.waitForSelector('.invoice-sheet');
+      const sheets = await page.locator('.invoice-sheet').allTextContents();
+      assert.equal(sheets.length, 3);
+      assert.match(sheets[0], /Jeanne Dupont/);
+      assert.match(sheets[0], new RegExp(replaces));
+      assert.match(sheets[1], new RegExp(cancels));
+      assert.match(sheets[2], /Acme SAS/);
+      assert.match(sheets[2], new RegExp(replacedBy));
+      assert.deepEqual(await axe(page), []);
+      await shot(page, `invoice-corrected-sheets-${lang}`);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+test('an invoice that waits for its host is readdressed in place', async () => {
+  const { page, context, w, errors } = await open('/bookings/#b1', {
+    w: world({
+      invoice: { ...DOCUMENT, status: 'awaiting-host', number: null, issuedAt: null, seller: null, creditNotes: [], replaced: [] }, // prettier-ignore
+    }),
+    wait: '#invoice details',
+  });
+  try {
+    await page.click('#invoice summary');
+    assert.match(await page.textContent('#invoice details'), /le destinataire est simplement remplacé/);
+    await page.fill('#correction-name', 'Acme Group SAS');
+    await page.click('#correction-form button[type=submit]');
+    await page.waitForSelector('#alert:has-text("Le destinataire de votre facture est corrigé")');
+    assert.equal(w.sent.at(-1).path, '/bookings/b1/invoice/correction');
+    assert.equal(w.invoice.billedTo.name, 'Acme Group SAS');
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
 
 test('an invoice that waits for its host says so, and prints nothing', async () => {
   const { page, context, errors } = await open('/invoice/?booking=b1', {

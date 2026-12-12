@@ -34,6 +34,14 @@ listings is not always what their invoices carry.
 - **An issued invoice never changes.** A refund that succeeds on an invoiced stay is a credit note against it, in the same
   sequence, for the amount refunded (`CreditNoteIssued`): at once when the invoice is issued, waiting with it while it
   waits. A refund that succeeded before the invoice was asked for is credited with it. One credit note per refund.
+- **The traveller corrects to whom it is addressed** (`CorrectInvoice`, `POST /bookings/{param}/invoice/correction`, the
+  same body as asking for it). An invoice that still waits for its host has no number: it is addressed anew in place and
+  nothing is issued. An issued one never changes: a credit note cancels what is left of it (its total less the credit notes
+  already issued against it), and a new invoice, addressed anew, replaces it for that amount (`CreditNoteIssued`, then
+  `InvoiceIssued`, numbered in that order in the host's sequence, under the details the host declares now). The new invoice
+  says which one it replaces, the replaced one stays readable and says which one replaced it, and a later refund is
+  credited against the invoice that stands. A stay whose invoice nobody asked for has none to correct
+  (`NoInvoiceToCorrect`); an invoice wholly credited has nothing left to correct (`InvoiceFullyCredited`).
 - **Payments tells Notifications** in its public words, through two integration events in the shared kernel,
   `InvoiceAwaitingHost` and `InvoiceIssued`, each with the invoice's id: the host is told once that an invoice waits for
   their details, and the traveller once that it was issued. This is **a new relationship, Payments → Notifications**
@@ -42,14 +50,14 @@ listings is not always what their invoices carry.
 - **The form is a printable page of the site** (`/invoice/?booking=…`), which the browser saves as a PDF; the traveller,
   the host and the members of the listing's organisation read it (`GetInvoice`, `GET /bookings/{param}/invoice`); a host
   lists what was issued in their name (`GetIssuedInvoices`, `GET /hosts/me/invoices`). The assistant reads and asks for the
-  same invoice (`get_invoice`, `request_invoice`, `get_issued_invoices`, `get_invoicing_details`,
+  same invoice (`get_invoice`, `request_invoice`, `correct_invoice`, `get_issued_invoices`, `get_invoicing_details`,
   `declare_invoicing_details`).
 
 ## Consequences
 
 - A host liable to VAT has no breakdown of it yet: the mention they choose says how the amounts are taxed. A breakdown is a
   later decision.
-- An issued invoice addressed wrongly is not corrected in this version: the storm decided that a credit note and a new
-  invoice correct it, and the command that does so is still to be written.
+- A stay may carry several invoices over time, one standing and the ones it replaced: the rule « one invoice per stay »
+  is one invoice that stands, which the database holds with a unique index on the stay's invoices not replaced.
 - The receipts of ADR 46 stay as they were, numbered in OpenStay's own sequence: a receipt says money moved, an invoice
   says what was sold and by whom.

@@ -1,6 +1,6 @@
 import { InvoiceSeller } from '@Contexts/Payments/Domain/InvoicingDetails/InvoicingDetails';
 
-import { formatInvoiceNumber, Invoice } from './Invoice';
+import { CANCELLATION_LINE, formatInvoiceNumber, Invoice, STAY_LINE } from './Invoice';
 import { CreditNoteIssuedEvent, InvoiceAwaitingHostEvent, InvoiceIssuedEvent } from './InvoiceEvents';
 
 const at = new Date('2026-12-12T10:00:00.000Z');
@@ -112,6 +112,86 @@ describe('Invoice', () => {
     note.issueNoteWith(seller, { year: 2026, number: 2 }, at);
     expect(note.toSnapshot()).toMatchObject({ status: 'issued', number: '2026-0002' });
     expect(note.pullDomainEvents()[0]).toBeInstanceOf(CreditNoteIssuedEvent);
+  });
+
+  describe('correcting its addressee', () => {
+    const billedTo = { kind: 'person', name: 'Jeanne Dupont', address: '8 quai Y, Nantes' };
+    const issuedInvoice = () => {
+      const invoice = Invoice.askFor({ ...asked, seller, sequence: { year: 2026, number: 3 } }).data as Invoice;
+      invoice.pullDomainEvents();
+      return invoice;
+    };
+    const correction = {
+      billedTo,
+      remaining: 23000,
+      seller,
+      noteSequence: { year: 2026, number: 4 },
+      invoiceSequence: { year: 2026, number: 5 },
+      at,
+    };
+
+    it('cancels an issued invoice with a credit note and replaces it with a new one, addressed anew', () => {
+      const invoice = issuedInvoice();
+      const { note, replacement } = invoice.correctTo(correction).data as { note: Invoice; replacement: Invoice };
+
+      expect(invoice.toSnapshot()).toMatchObject({
+        number: '2026-0003',
+        replacedBy: replacement.id,
+        billedTo: asked.billedTo,
+      });
+      expect(invoice.pullDomainEvents()).toEqual([]);
+      expect(note.toSnapshot()).toMatchObject({
+        kind: 'credit-note',
+        status: 'issued',
+        number: '2026-0004',
+        creditedInvoiceId: invoice.id,
+        refundId: null,
+        billedTo: asked.billedTo,
+        lines: [{ label: CANCELLATION_LINE, amount: 23000 }],
+        total: 23000,
+      });
+      expect(note.pullDomainEvents()[0]).toBeInstanceOf(CreditNoteIssuedEvent);
+      expect(replacement.toSnapshot()).toMatchObject({
+        kind: 'invoice',
+        status: 'issued',
+        number: '2026-0005',
+        replacesInvoiceId: invoice.id,
+        replacedBy: null,
+        billedTo: { ...billedTo, vatNumber: null },
+        lines: asked.lines,
+        total: 23000,
+      });
+      expect(replacement.pullDomainEvents()[0]).toBeInstanceOf(InvoiceIssuedEvent);
+    });
+
+    it('replaces a partly credited invoice for what is left of it, on one line', () => {
+      const { note, replacement } = issuedInvoice().correctTo({ ...correction, remaining: 8000 }).data as {
+        note: Invoice;
+        replacement: Invoice;
+      };
+      expect(note.toSnapshot()).toMatchObject({ total: 8000, lines: [{ label: CANCELLATION_LINE, amount: 8000 }] });
+      expect(replacement.toSnapshot()).toMatchObject({ total: 8000, lines: [{ label: STAY_LINE, amount: 8000 }] });
+    });
+
+    it('refuses an invoice wholly credited, and an invalid addressee, changing nothing', () => {
+      const invoice = issuedInvoice();
+      expect(invoice.correctTo({ ...correction, remaining: 0 }).error?.type).toBe('InvoiceFullyCredited');
+      expect(invoice.correctTo({ ...correction, billedTo: { kind: 'cat' } }).error?.type).toBe(
+        'InvalidInvoiceAddressee',
+      );
+      expect(invoice.toSnapshot().replacedBy).toBeNull();
+    });
+
+    it('addresses anew an invoice that waits for its host, recording nothing, and never an issued one', () => {
+      const waiting = Invoice.askFor(asked).data as Invoice;
+      waiting.pullDomainEvents();
+      expect(waiting.readdress(billedTo).isSuccess()).toBe(true);
+      expect(waiting.toSnapshot()).toMatchObject({ status: 'awaiting-host', number: null, billedTo: { ...billedTo } });
+      expect(waiting.pullDomainEvents()).toEqual([]);
+      expect(waiting.readdress({ kind: 'person' }).error?.type).toBe('InvalidInvoiceAddressee');
+
+      expect(() => issuedInvoice().readdress(billedTo)).toThrow();
+    });
   });
 
   it('is rebuilt from storage without recording anything, and refuses an issued document without a number', () => {

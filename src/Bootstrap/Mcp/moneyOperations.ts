@@ -19,11 +19,13 @@ import { ApplyBankDetailsProposalCommandEvent } from '@Contexts/Payments/Applica
 import { ProposeBankDetailsCommandEvent } from '@Contexts/Payments/Application/Commands/ProposeBankDetails/ProposeBankDetailsCommandEvent';
 import { DeclarePaidDirectlyCommandEvent } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandEvent';
 import { DeclareInvoicingDetailsCommandEvent } from '@Contexts/Payments/Application/Commands/DeclareInvoicingDetails/DeclareInvoicingDetailsCommandEvent';
+import { CorrectInvoiceCommandEvent } from '@Contexts/Payments/Application/Commands/CorrectInvoice/CorrectInvoiceCommandEvent';
 import { RequestInvoiceCommandEvent } from '@Contexts/Payments/Application/Commands/RequestInvoice/RequestInvoiceCommandEvent';
 import { GetInvoiceQueryHandler } from '@Contexts/Payments/Application/Queries/GetInvoice/GetInvoiceQueryHandler';
 import { GetInvoicingDetailsQueryHandler } from '@Contexts/Payments/Application/Queries/GetInvoicingDetails/GetInvoicingDetailsQueryHandler';
 import { GetIssuedInvoicesQueryHandler } from '@Contexts/Payments/Application/Queries/GetIssuedInvoices/GetIssuedInvoicesQueryHandler';
 import {
+  CorrectInvoiceBodySchema,
   DeclareInvoicingDetailsBodySchema,
   GetInvoiceResSchema,
   GetInvoicingDetailsResSchema,
@@ -568,6 +570,35 @@ export const moneyOperations: Operation[] = [
     command: input => {
       const billedTo = (input.billedTo ?? {}) as Record<string, unknown>;
       return RequestInvoiceCommandEvent.set({
+        bookingId: String(input.bookingId),
+        billedTo: {
+          kind: String(billedTo.kind),
+          name: String(billedTo.name),
+          address: String(billedTo.address),
+          vatNumber: str(billedTo.vatNumber) ?? null,
+        },
+      });
+    },
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        application
+          .getModule('Payments')
+          .getQuery(GetInvoiceQueryHandler)
+          .handle({ bookingId: String(input.bookingId) }, context),
+      );
+    },
+  },
+  {
+    name: 'CorrectInvoice',
+    kind: 'command',
+    context: 'Payments',
+    anonymous: false,
+    idempotent: false,
+    input: withId('bookingId', CorrectInvoiceBodySchema as unknown as JsonSchema),
+    output: answer(GetInvoiceResSchema as unknown as Answers),
+    command: input => {
+      const billedTo = (input.billedTo ?? {}) as Record<string, unknown>;
+      return CorrectInvoiceCommandEvent.set({
         bookingId: String(input.bookingId),
         billedTo: {
           kind: String(billedTo.kind),

@@ -38,6 +38,8 @@
 
   function sheet(d) {
     const credit = d.kind === 'credit-note';
+    // The credit note that cancels an invoice being corrected, rather than one for a refund.
+    const cancels = credit && d.lines.length === 1 && d.lines[0].label === 'Cancellation';
     const s = d.seller;
     const sellerExtra =
       (s.registrationNumber ? `<p>${T.registration} ${esc(s.registrationNumber)}</p>` : '') +
@@ -58,7 +60,9 @@
       </header>
       <div class="parties">${party(T.seller, s, sellerExtra)}${party(T.billedTo, d.billedTo, billedExtra)}</div>
       <p class="stay">${esc(stay)}</p>
-      ${credit && d.creditedNumber ? `<p>${esc(T.credits.replace('{number}', d.creditedNumber))}</p>` : ''}
+      ${credit && d.creditedNumber ? `<p>${esc((cancels ? T.cancels : T.credits).replace('{number}', d.creditedNumber))}</p>` : ''}
+      ${d.replacesNumber ? `<p class="replaces">${esc(T.replaces.replace('{number}', d.replacesNumber))}</p>` : ''}
+      ${d.replacedByNumber ? `<p class="replaced">${esc(T.replacedBy.replace('{number}', d.replacedByNumber))}</p>` : ''}
       <table class="invoice-lines">
         <thead><tr><th scope="col">${T.item}</th><th scope="col">${T.amount}</th></tr></thead>
         <tbody>${lines}</tbody>
@@ -88,7 +92,8 @@
       return;
     }
     const notes = (inv.creditNotes || []).filter(n => n.status === 'issued');
-    box.innerHTML = [inv, ...notes].map(sheet).join('');
+    // The invoice as it stands, its credit notes, then the invoices a correction replaced, which stay readable.
+    box.innerHTML = [inv, ...notes, ...(inv.replaced || [])].map(sheet).join('');
     document.getElementById('print').hidden = false;
   }
   load().catch(() => {

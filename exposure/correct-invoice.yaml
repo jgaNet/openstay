@@ -1,0 +1,14 @@
+operation: CorrectInvoice
+context: Payments
+mcp:
+  name: correct_invoice
+  description: >-
+    Corrects to whom the invoice of the signed-in traveller's stay is addressed: billedTo with kind person or company, a name, an address and, optionally, a VAT number. Ask the person for the corrected addressee and show it to them before calling. An invoice that still waits for its host is addressed anew in place; an issued invoice never changes, so a credit note cancels what is left of it and a new invoice, addressed anew and numbered after it, replaces it. Answers the invoice as it stands, with its credit notes and the invoices it replaced. Refused as NoInvoiceToCorrect before an invoice was asked for, NotTheStayTraveller for anyone but the traveller, InvoiceFullyCredited when refunds took back all of it, InvalidInvoiceAddressee for an addressee that is not valid.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [payment:write]
+execution:
+  idempotent: false

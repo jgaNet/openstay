@@ -8,7 +8,8 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 /**
  * The host's invoice to the traveller (traveller invoices, ADR 149): the traveller of a paid stay asks for it, addressed to whom they
  * say; it waits for a host who has not declared their invoicing details, and is issued in the host's sequence once they have, with a
- * credit note for a refund that succeeded. The application runs against a fake of the provider, which takes every payment and refund.
+ * credit note for a refund that succeeded. The traveller corrects to whom it is addressed: in place while it waits, by a credit note and
+ * a new invoice once issued. The application runs against a fake of the provider, which takes every payment and refund.
  */
 const PROVIDER_KEY = 'sk_test_invoices';
 const WEBHOOK_SECRET = 'whsec_test_invoices';
@@ -156,6 +157,7 @@ type Invoice = {
   lines: { label: string; amount: number }[];
   total: number;
   creditNotes: { number: string | null; status: string; total: number; creditedNumber: string | null }[];
+  replaced: { number: string; replacedByNumber: string; billedTo: { name: string } }[];
 };
 const readInvoice = async (bookingId: string, token?: string) =>
   request('GET', `/bookings/${bookingId}/invoice`, undefined, token);
@@ -233,7 +235,17 @@ describe("The host's invoice to the traveller (ADR 149)", () => {
       status: 'ERROR',
       error: 'InvoiceAlreadyRequested',
     });
+
+    // While it waits it has no number: the traveller corrects whom it is addressed to in place.
+    const corrected = { ...billedTo, name: 'Acme Group SAS' };
+    expect(
+      await command('POST', `/bookings/${bookingId}/invoice/correction`, { billedTo: corrected }, stranger),
+    ).toMatchObject({ status: 'ERROR', error: 'NotTheStayTraveller' });
+    expect(
+      await command('POST', `/bookings/${bookingId}/invoice/correction`, { billedTo: corrected }, traveller),
+    ).toMatchObject({ status: 'SUCCESS', result: { status: 'awaiting-host', number: null } });
     const waiting = (await (await readInvoice(bookingId, traveller)).json()) as Invoice;
+    expect(waiting).toMatchObject({ billedTo: { name: 'Acme Group SAS' }, replaced: [] });
     expect(waiting).toMatchObject({ status: 'awaiting-host', number: null, seller: null, total: booked.total });
     expect(waiting.lines.reduce((sum, line) => sum + line.amount, 0)).toBe(booked.total);
 
@@ -281,7 +293,7 @@ describe("The host's invoice to the traveller (ADR 149)", () => {
     expect(issued).toMatchObject({
       number: `${year}-0001`,
       seller: { name: 'Camille Martin', vatMention: 'TVA non applicable' },
-      billedTo: { kind: 'company', name: 'Acme SAS' },
+      billedTo: { kind: 'company', name: 'Acme Group SAS' },
       total: booked.total,
       creditNotes: [{ number: `${year}-0002`, total: 2500, creditedNumber: `${year}-0001` }],
     });
@@ -350,12 +362,11 @@ describe("The host's invoice to the traveller (ADR 149)", () => {
     );
 
     const year = new Date().getUTCFullYear();
-    const asked = await command(
-      'POST',
-      `/bookings/${bookingId}/invoice`,
-      { billedTo: { kind: 'person', name: 'Alex Doe', address: '9 Baker Street, London' } },
-      traveller,
-    );
+    const alex = { kind: 'person', name: 'Alex Doe', address: '9 Baker Street, London' };
+    expect(
+      await command('POST', `/bookings/${bookingId}/invoice/correction`, { billedTo: alex }, traveller),
+    ).toMatchObject({ status: 'ERROR', error: 'NoInvoiceToCorrect' });
+    const asked = await command('POST', `/bookings/${bookingId}/invoice`, { billedTo: alex }, traveller);
     expect(asked).toMatchObject({ status: 'SUCCESS', result: { status: 'issued', number: `${year}-0001` } });
     expect(await (await readInvoice(bookingId, traveller)).json()).toMatchObject({
       seller: { name: 'Gîte du Lac SARL', vatNumber: 'FR99', vatMention: 'TVA incluse' },
@@ -395,5 +406,44 @@ describe("The host's invoice to the traveller (ADR 149)", () => {
       total: 1000,
       creditedNumber: `${year}-0001`,
     });
+
+    // Issued, it never changes: a credit note cancels what is left of it and a new invoice, addressed anew, replaces it.
+    const company = {
+      kind: 'company',
+      name: 'Doe Consulting Ltd',
+      address: '9 Baker Street, London',
+      vatNumber: 'GB1',
+    };
+    const correction = await command(
+      'POST',
+      `/bookings/${bookingId}/invoice/correction`,
+      { billedTo: company },
+      traveller,
+    );
+    expect(correction).toMatchObject({ status: 'SUCCESS', result: { status: 'issued', number: `${year}-0004` } });
+    const replaced = (await (await readInvoice(bookingId, traveller)).json()) as Invoice & { replacesNumber: string };
+    expect(replaced).toMatchObject({
+      number: `${year}-0004`,
+      replacesNumber: `${year}-0001`,
+      billedTo: { kind: 'company', name: 'Doe Consulting Ltd', vatNumber: 'GB1' },
+      total: booked.total - 1000,
+      lines: [{ label: 'Stay', amount: booked.total - 1000 }],
+      creditNotes: [
+        { number: `${year}-0002`, total: 1000, creditedNumber: `${year}-0001` },
+        { number: `${year}-0003`, total: booked.total - 1000, creditedNumber: `${year}-0001` },
+      ],
+      replaced: [{ number: `${year}-0001`, replacedByNumber: `${year}-0004`, billedTo: { name: 'Alex Doe' } }],
+    });
+    expect(
+      await command(
+        'POST',
+        `/bookings/${bookingId}/invoice/correction`,
+        { billedTo: { ...company, kind: 'cat' } },
+        traveller,
+      ),
+    ).toMatchObject({ status: 'ERROR', error: 'InvalidInvoiceAddressee' });
+    expect((await request('POST', `/bookings/${bookingId}/invoice/correction`, { billedTo: company })).status).toBe(
+      401,
+    );
   });
 });

@@ -114,6 +114,8 @@ import { PostgresReceipts } from '@Contexts/Payments/Infrastructure/PostgresRece
 import { PostgresReceiptNumbers } from '@Contexts/Payments/Infrastructure/PostgresReceiptNumbers';
 import { DeclareInvoicingDetailsCommandEvent } from '@Contexts/Payments/Application/Commands/DeclareInvoicingDetails/DeclareInvoicingDetailsCommandEvent';
 import { DeclareInvoicingDetailsCommandHandler } from '@Contexts/Payments/Application/Commands/DeclareInvoicingDetails/DeclareInvoicingDetailsCommandHandler';
+import { CorrectInvoiceCommandEvent } from '@Contexts/Payments/Application/Commands/CorrectInvoice/CorrectInvoiceCommandEvent';
+import { CorrectInvoiceCommandHandler } from '@Contexts/Payments/Application/Commands/CorrectInvoice/CorrectInvoiceCommandHandler';
 import { RequestInvoiceCommandEvent } from '@Contexts/Payments/Application/Commands/RequestInvoice/RequestInvoiceCommandEvent';
 import { RequestInvoiceCommandHandler } from '@Contexts/Payments/Application/Commands/RequestInvoice/RequestInvoiceCommandHandler';
 import { InvoiceAwaitingHostHandler } from '@Contexts/Payments/Application/Events/InvoiceAwaitingHostHandler';
@@ -287,6 +289,10 @@ export function paymentsWiring(
             clock,
           ),
         ],
+      },
+      {
+        event: CorrectInvoiceCommandEvent,
+        handlers: [new CorrectInvoiceCommandHandler(invoices, invoicingDetails, invoiceNumbers, clock)],
       },
       {
         event: SetPayoutScheduleCommandEvent,

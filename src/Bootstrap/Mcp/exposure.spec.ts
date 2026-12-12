@@ -47,6 +47,7 @@ describe('the exposure fragments', () => {
       'confirm_booking',
       'confirm_transfer',
       'contest_transfer',
+      'correct_invoice',
       'count_audience',
       'create_booking_quote',
       'create_promotion_code',
