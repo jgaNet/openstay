@@ -1590,6 +1590,11 @@
 }
 .range-form .field {
   margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.stay-dates {
+  white-space: nowrap;
 }
 .range-form input,
 .range-form select {
@@ -1619,6 +1624,34 @@
 }
 /* On a narrow screen each booking is a card: its fields one under the other, each with its column's name. */
 @media (max-width: 720px) {
+  .range-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 12px;
+  }
+  .range-form .field,
+  .range-form input,
+  .range-form select {
+    width: 100%;
+    min-width: 0;
+  }
+  .range-form input {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .range-form input,
+  .range-form select {
+    min-height: 46px;
+  }
+  .range-form input::-webkit-date-and-time-value {
+    text-align: left;
+  }
+  .range-form button {
+    align-self: end;
+    justify-content: center;
+    text-align: center;
+    min-height: 46px;
+  }
   .host-bookings thead {
     position: absolute;
     width: 1px;
