@@ -9,7 +9,14 @@
   const alertBox = document.getElementById('alert');
   const { show, hide } = S.page({ T, alertBox, loginHref: '../login/' });
   const esc = S.esc;
-  const day = iso => S.day(iso, T.locale);
+  // A stay or a period in few words, as the locale writes a range: « 2–5 mars 2027 », « 28 févr. – 3 mars 2027 ».
+  const asDay = iso => new Date(iso + 'T00:00:00Z');
+  const short = new Intl.DateTimeFormat(T.locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const long = new Intl.DateTimeFormat(T.locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const range = (format, from, to) =>
+    typeof format.formatRange === 'function'
+      ? format.formatRange(asDay(from), asDay(to))
+      : `${format.format(asDay(from))} – ${format.format(asDay(to))}`;
   const money = (cents, currency) => S.money(cents, currency, T.locale);
   const body = document.getElementById('list-body');
   const form = document.getElementById('range');
@@ -98,14 +105,15 @@
     const away = shown.length - here;
     const nights = shown.reduce((sum, e) => sum + nightsOf(e), 0);
     const summary = T.summary.replace('{here}', here).replace('{away}', away).replace('{nights}', nights);
-    body.innerHTML = `<p class="muted" id="summary">${summary}</p>
+    const period = T.period.replace('{range}', esc(range(long, form.elements.from.value, form.elements.to.value)));
+    body.innerHTML = `<p class="muted" id="summary"><strong id="period">${period}</strong><br />${summary}</p>
       <div class="table-scroll"><table class="ledger-table host-bookings">
         <caption class="sr-only">${T.caption}</caption>
         <thead><tr><th scope="col">${T.columns.dates}</th><th scope="col">${T.columns.listing}</th><th scope="col">${T.columns.origin}</th><th scope="col">${T.columns.guest}</th><th scope="col">${T.columns.status}</th><th scope="col">${T.columns.amount}</th><th scope="col"><span class="sr-only">${T.columns.action}</span></th></tr></thead>
         <tbody>${shown
           .map(
             e => `<tr data-id="${esc(e.id)}" class="${e.elsewhere ? 'elsewhere' : 'here'}">
-              <td data-label="${T.columns.dates}">${esc(day(e.checkIn))} → ${esc(day(e.checkOut))}<br /><span class="muted small">${T.nights.replace('{n}', nightsOf(e))}</span></td>
+              <td data-label="${T.columns.dates}"><span class="stay-dates">${esc(range(short, e.checkIn, e.checkOut))}</span><br /><span class="muted small">${T.nights.replace('{n}', nightsOf(e))}</span></td>
               <td data-label="${T.columns.listing}">${esc((titles && titles.get(e.listingId)) || T.aListing)}</td>
               <td data-label="${T.columns.origin}"><span class="origin-badge${e.elsewhere ? ' away' : ''}">${origin(e)}</span></td>
               <td data-label="${T.columns.guest}">${guest(e)}</td>

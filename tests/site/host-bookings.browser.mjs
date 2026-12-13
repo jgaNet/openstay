@@ -122,8 +122,8 @@ function world({ status = 200 } = {}) {
   return { asked, answer };
 }
 
-async function open(path, { w = world(), colorScheme = 'light' } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme });
+async function open(path, { w = world(), colorScheme = 'light', viewport = { width: 1280, height: 900 } } = {}) {
+  const context = await browser.newContext({ viewport, colorScheme });
   await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async route => {
     const request = route.request();
     const url = request.url();
@@ -169,6 +169,8 @@ for (const { prefix, lang, words } of [
     lang: 'fr',
     words: {
       summary: '2 réservation(s) OpenStay, 2 séjour(s) pris ailleurs, 10 nuit(s).',
+      period: 'Période : 1 mars – 1 avril 2027',
+      stay: '4–8 mars 2027',
       airbnb: 'Airbnb',
       waiting: 'Demande en attente',
       elsewhere: 'Ailleurs',
@@ -181,6 +183,8 @@ for (const { prefix, lang, words } of [
     lang: 'en',
     words: {
       summary: '2 OpenStay booking(s), 2 stay(s) taken elsewhere, 10 night(s).',
+      period: 'Period: 1 March – 1 April 2027',
+      stay: '4 – 8 Mar 2027',
       airbnb: 'Airbnb',
       waiting: 'Request waiting',
       elsewhere: 'Elsewhere',
@@ -198,7 +202,10 @@ for (const { prefix, lang, words } of [
         await page.waitForSelector('table.host-bookings');
         assert.deepEqual(w.asked[0], { from: '2027-03-01', to: '2027-04-01' });
         assert.deepEqual(await rows(page), ['b1', 's1', 'b2', 's2']);
-        assert.equal(await page.textContent('#summary'), words.summary);
+        assert.equal(await page.textContent('#period'), words.period);
+        assert.match(await page.textContent('#summary'), new RegExp(words.summary.replace(/[().]/g, '\\$&')));
+        // A stay is written in few words, as the locale writes a range.
+        assert.equal(await page.textContent('tr[data-id="s1"] .stay-dates'), words.stay);
 
         const airbnb = await page.textContent('tr[data-id="s1"]');
         assert.match(airbnb, new RegExp(words.airbnb));
@@ -219,6 +226,27 @@ for (const { prefix, lang, words } of [
       }
     });
   }
+
+  test(`${lang}: on a phone, the two dates sit side by side, nothing overflows, each booking is a card, and the page passes axe`, async () => {
+    const { page, context, errors } = await open(`${prefix}/host-bookings/?from=2027-03-01&to=2027-04-01`, {
+      viewport: { width: 390, height: 844 },
+      colorScheme: 'dark',
+    });
+    try {
+      await page.waitForSelector('table.host-bookings');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+      const [from, to] = await Promise.all(
+        ['#from', '#to'].map(id => page.$eval(id, el => el.getBoundingClientRect())),
+      );
+      assert.equal(Math.round(from.top), Math.round(to.top));
+      assert.ok(to.right <= 390 && from.width > 120);
+      assert.equal(await page.$eval('table.host-bookings tbody tr', tr => getComputedStyle(tr).display), 'block');
+      assert.deepEqual(await axe(page), []);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
 
   test(`${lang}: the origin filter shows the stays taken elsewhere or the OpenStay bookings alone, and a new range asks the API`, async () => {
     const { page, context, errors, w } = await open(`${prefix}/host-bookings/?from=2027-03-01&to=2027-04-01`);
