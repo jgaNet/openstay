@@ -127,6 +127,9 @@ const siteUrl = (site: string | undefined, language: Language, path: string) =>
 function page(language: Language, title: string, body: string, site?: string): string {
   const t = TEXTS[language];
   const home = siteUrl(site, language, '');
+  // The site's own typefaces, as every page of the site has them (site/fonts): no request to another host than the site's. With
+  // no site configured, the page keeps the fallbacks its styles name.
+  const fonts = site ? `${site.replace(/\/$/, '')}/fonts/fonts.css` : undefined;
   const brand = BRAND_MARK;
   return `<!DOCTYPE html>
 <html lang="${language}">
@@ -137,8 +140,7 @@ function page(language: Language, title: string, body: string, site?: string): s
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1b4a61">
 <title>${escape(title)} · Akoste</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&amp;family=Inter:wght@400;500;600&amp;display=swap">
-<style>${STYLES}</style>
+${fonts ? `<link rel="stylesheet" href="${escape(fonts)}">\n` : ''}<style>${STYLES}</style>
 </head>
 <body>
 <header class="bar"><div class="wrap">${home ? `<a class="brand" href="${escape(home)}" aria-label="Akoste">${brand}</a>` : `<span class="brand" role="img" aria-label="Akoste">${brand}</span>`}</div></header>
