@@ -147,6 +147,9 @@
         buttonPrimaryColorBackground: teal,
         buttonPrimaryColorBorder: teal,
         buttonPrimaryColorText: color('--on-teal', '#ffffff'),
+        buttonSecondaryColorBackground: color('--surface', '#ffffff'),
+        buttonSecondaryColorBorder: color('--line', '#e3e7e5'),
+        buttonSecondaryColorText: color('--ink', '#17201f'),
       },
     };
   }

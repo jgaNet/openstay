@@ -1532,6 +1532,20 @@
 .provider-notices {
   margin-top: 1rem;
 }
+/* Stripe's components take the card's width and no more; on a phone the card gives them more of the screen. */
+.provider-part > :not(h2),
+.provider-notices > * {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  .provider-part {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
 /* The invoice of a stay (ADR 149): whom the traveller addresses it to, and the host's invoicing details. */
 .invoice-form fieldset {
   border: 0;
