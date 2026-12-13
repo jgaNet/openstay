@@ -27,7 +27,7 @@ export interface CountryDetails {
 }
 
 /**
- * The country a listing is in: one of the codes Port Ouvert lists, in capitals. Any other code, or one in lower case, is refused.
+ * The country a listing is in: one of the codes Escale lists, in capitals. Any other code, or one in lower case, is refused.
  * A listing made without a country, and every listing made before countries, is in France.
  */
 export class Country extends ValueObject<CountryDetails> {

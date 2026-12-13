@@ -15,7 +15,7 @@ import { AddListingPhotoFromUrlCommandEvent } from './AddListingPhotoFromUrlComm
 
 /**
  * The host, or a manager of its organisation, adds a photo to the listing from an address (feature listing-photos): the assistant's
- * way. Port Ouvert fetches what the address holds through the port named for it, with its guards (https only, a public host, a short
+ * way. Escale fetches what the address holds through the port named for it, with its guards (https only, a public host, a short
  * deadline, 10 MB at most) — an address it may not fetch is `PhotoUrlNotAllowed`, one it cannot reach is `PhotoUnreachable` — and
  * the bytes then take the same way as the bytes the site sends: the listing reads the type from them and decides. An address it may
  * not fetch or cannot reach names the page where the host uploads the photo from their device instead. The answer is the photo as

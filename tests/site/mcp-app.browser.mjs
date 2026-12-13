@@ -104,7 +104,7 @@ function host({
 }) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Host</title>
 <style>body{margin:0}iframe{border:0;width:100%;height:1400px;display:block}</style></head><body>
-<iframe id="view" title="Port Ouvert" src="${viewOrigin}/views/${view}.html" sandbox="allow-scripts"></iframe>
+<iframe id="view" title="Escale" src="${viewOrigin}/views/${view}.html" sandbox="allow-scripts"></iframe>
 <script>
 window.__log = [];
 const frame = document.getElementById('view');
@@ -793,7 +793,7 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-// ---- The booking summary (show_quote, show_booking): what Port Ouvert answered, and requests sent in the conversation. ----
+// ---- The booking summary (show_quote, show_booking): what Escale answered, and requests sent in the conversation. ----
 const STAY = {
   listingId: 'listing-1',
   checkIn: '2027-07-10',
@@ -860,7 +860,7 @@ test('the summary of a quote: the stay, each line in words, the total, until whe
   assert.match(text, /à partir de 16:00/);
   assert.deepEqual(
     (await frame.locator('tbody tr[data-for] td:first-child').allInnerTexts()).map(each => each.replace(/\s+/g, ' ')),
-    ['Nuits', 'Réduction à la semaine', 'Ménage', 'Taxe de séjour pour un tiers', 'Part d’Port Ouvert'],
+    ['Nuits', 'Réduction à la semaine', 'Ménage', 'Taxe de séjour pour un tiers', 'Part d’Escale'],
   );
   assert.equal((await frame.locator('#total').textContent()).replace(/\s/g, ' '), '633,50 €');
   assert.match(text, /environ 590,00 CHF/);
@@ -901,7 +901,7 @@ test('the summary of a booking: its status, its payment, what cancelling now ref
     ['I want to pay the booking booking-1.', 'I want to cancel the booking booking-1.'],
   );
   assert.equal(log.filter(message => message.method === 'tools/call').length, 0);
-  assert.match(await frame.locator('main').textContent(), /always confirmed on Port Ouvert’s approval page/);
+  assert.match(await frame.locator('main').textContent(), /always confirmed on Escale’s approval page/);
   await context.close();
 });
 
@@ -1014,7 +1014,7 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-// ---- The availability calendar (show_availability): the nights as Port Ouvert says, a month read through the host. ----
+// ---- The availability calendar (show_availability): the nights as Escale says, a month read through the host. ----
 const nightsOf = (from, to, { taken = [], imported = [] } = {}) => {
   const items = [];
   for (let time = Date.parse(`${from}T00:00:00Z`); time < Date.parse(`${to}T00:00:00Z`); time += 86_400_000) {
@@ -1692,7 +1692,7 @@ test('the passport: the card as the host sees it, the stamps, the preferences; a
       .last()
       .locator('svg[role=img]')
       .evaluateAll(all => all.map(each => each.getAttribute('aria-label'))),
-    ['Annecy, France, Fun, août 2026', 'Biarritz, France, avr. 2025', 'Bienvenue, Port Ouvert, 14 mars 2025'],
+    ['Annecy, France, Fun, août 2026', 'Biarritz, France, avr. 2025', 'Bienvenue, Escale, 14 mars 2025'],
   );
   assert.match(await frame.locator('ul.stamps').last().locator('.stamp').first().textContent(), /🎉 FUN/);
   // The welcome stamp is on the card a host sees, though the traveller shows no stamp (ADR 145).
@@ -1700,7 +1700,7 @@ test('the passport: the card as the host sees it, the stamps, the preferences; a
     await frame
       .locator('section.pass svg[role=img]')
       .evaluateAll(all => all.map(each => each.getAttribute('aria-label'))),
-    ['Bienvenue, Port Ouvert, 14 mars 2025'],
+    ['Bienvenue, Escale, 14 mars 2025'],
   );
   assert.equal(await frame.locator('section.pass .stamp').getAttribute('data-shape'), 'welcome');
   assert.match(await frame.locator('dl.prefs').textContent(), /2 adultes, 1 enfant/);
@@ -1813,7 +1813,7 @@ test('the passport as the host reads it: the card, the stamps and the reviews by
   assert.match(await frame.locator('ul.reviews').textContent(), /Parfait\./);
   assert.deepEqual(
     await frame.locator('ul.stamps svg[role=img]').evaluateAll(all => all.map(each => each.getAttribute('aria-label'))),
-    ['Annecy, France, Fun, août 2026', 'Bienvenue, Port Ouvert, 14 mars 2025'],
+    ['Annecy, France, Fun, août 2026', 'Bienvenue, Escale, 14 mars 2025'],
   );
   const calls = (await page.evaluate(() => window.__log)).filter(message => message.method === 'tools/call');
   assert.deepEqual(calls.at(-1).params, { name: 'get_guest_reviews', arguments: { travellerId: 'account-1' } });
@@ -1845,7 +1845,7 @@ test('the passport as the host reads it, on a phone, dark, in English: what the 
   assert.match(await frame.locator('main').textContent(), /No stay stamp shown/);
   assert.deepEqual(
     await frame.locator('ul.stamps svg[role=img]').evaluateAll(all => all.map(each => each.getAttribute('aria-label'))),
-    ['Welcome, Port Ouvert, Dec 11, 2026'],
+    ['Welcome, Escale, Dec 11, 2026'],
   );
   await frame.locator('main', { hasText: 'No review by a host yet' }).waitFor();
   const overflow = await view.evaluate(
@@ -1868,7 +1868,7 @@ test('the passport on a phone, dark, in English: fits the width, says what is mi
     { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true }, colorScheme: 'dark' },
   );
   await frame.locator('h1', { hasText: 'My passport' }).waitFor();
-  assert.match(await frame.locator('section.pass').textContent(), /Port Ouvert traveller/);
+  assert.match(await frame.locator('section.pass').textContent(), /Escale traveller/);
   assert.match(await frame.locator('main').textContent(), /No stay stamp yet/);
   assert.match(await frame.locator('main').textContent(), /No preference saved/);
   const overflow = await view.evaluate(

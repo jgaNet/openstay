@@ -1,6 +1,6 @@
 import { Exception } from '@Architecture/Domain';
 
-/** Only an administrator reconciles the provider's transactions with Port Ouvert's ledger (ADR 41). */
+/** Only an administrator reconciles the provider's transactions with Escale's ledger (ADR 41). */
 export class NotAnAdministrator extends Exception {
   constructor() {
     super({

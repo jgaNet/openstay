@@ -218,10 +218,7 @@ for (const { path, lang, h1, since, month } of [
               .evaluateAll(all => all.map(each => each.getAttribute('aria-label')));
           const [porto, lisbon, welcome] = await labels('#carnet');
           // The welcome stamp, the oldest, last: dated the day it was stamped, in a shape and an ink of its own (ADR 145).
-          assert.equal(
-            welcome,
-            lang === 'fr' ? 'Bienvenue, Port Ouvert, 14 mars 2026' : 'Welcome, Port Ouvert, 14 Mar 2026',
-          );
+          assert.equal(welcome, lang === 'fr' ? 'Bienvenue, Escale, 14 mars 2026' : 'Welcome, Escale, 14 Mar 2026');
           assert.equal(await page.locator('#carnet .stamp').last().getAttribute('data-shape'), 'welcome');
           assert.match(await page.locator('#carnet .stamp').last().getAttribute('class'), /ink-welcome/);
           assert.match(
@@ -233,8 +230,8 @@ for (const { path, lang, h1, since, month } of [
           assert.deepEqual(
             await labels('#card-body'),
             lang === 'fr'
-              ? ['Porto, Bon vivant, nov. 2026', 'Lisbonne, avr. 2026', 'Bienvenue, Port Ouvert, 14 mars 2026']
-              : ['Porto, Bon vivant, Nov 2026', 'Lisbonne, Apr 2026', 'Welcome, Port Ouvert, 14 Mar 2026'],
+              ? ['Porto, Bon vivant, nov. 2026', 'Lisbonne, avr. 2026', 'Bienvenue, Escale, 14 mars 2026']
+              : ['Porto, Bon vivant, Nov 2026', 'Lisbonne, Apr 2026', 'Welcome, Escale, 14 Mar 2026'],
           );
           assert.equal(await page.locator('.switch[aria-pressed=true]').count(), 3);
           assert.match(lisbon, month);
@@ -262,7 +259,7 @@ test('the welcome stamp is on the card whatever the traveller hides, and the onl
       await page
         .locator('#card-body .stamp svg[role=img]')
         .evaluateAll(all => all.map(each => each.getAttribute('aria-label'))),
-      ['Bienvenue, Port Ouvert, 14 mars 2026'],
+      ['Bienvenue, Escale, 14 mars 2026'],
     );
     assert.equal(await page.locator('#carnet .stamp').count(), 1);
     assert.match(await page.textContent('#carnet'), /Pas encore de tampon de séjour/);

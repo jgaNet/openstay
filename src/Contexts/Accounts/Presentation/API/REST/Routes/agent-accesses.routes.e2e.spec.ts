@@ -85,7 +85,7 @@ async function command(method: string, path: string, body: unknown, token: strin
   return settled(((await accepted.json()) as { operationId: string }).operationId, token);
 }
 
-/** An account signed up, signed in and verified: what a person did on Port Ouvert before an assistant calls. */
+/** An account signed up, signed in and verified: what a person did on Escale before an assistant calls. */
 async function account(email: string): Promise<{ token: string; id: string }> {
   const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles: ['traveller'] });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
@@ -163,7 +163,7 @@ describe('Accounts and the agents that act for them: POST /v1/accounts/me/agents
     expect(forgotten).toEqual([{ issuer: ISSUER, subject: 'auth0|bob', clientId: 'assistant-2' }]);
   });
 
-  it('a provider that fails changes nothing: the revocation stands, and Port Ouvert refuses the client all the same', async () => {
+  it('a provider that fails changes nothing: the revocation stands, and Escale refuses the client all the same', async () => {
     const dan = await account('agents-dan@example.com');
     const call = { clientId: 'assistant-3', scopes: ['booking:read'] };
     const { id } = (await command('POST', '/accounts/me/agents', call, dan.token)).result as { id: string };

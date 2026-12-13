@@ -47,7 +47,7 @@ export const UnsubscribeFromPushResSchema = {
   },
 } as const;
 
-/** The key a browser subscribes with, null when Port Ouvert pushes nothing. */
+/** The key a browser subscribes with, null when Escale pushes nothing. */
 export const GetPushKeyResSchema = {
   200: {
     type: 'object',

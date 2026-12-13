@@ -1,6 +1,6 @@
 ---
 name: host-bookings
-description: Run a host's bookings on Port Ouvert — read the requests waiting for an answer, accept one on the host's approval or decline it, read the calendar and block nights, message a traveller, review a guest. Use when a host asks about their bookings, requests, calendar or conversations.
+description: Run a host's bookings on Escale — read the requests waiting for an answer, accept one on the host's approval or decline it, read the calendar and block nights, message a traveller, review a guest. Use when a host asks about their bookings, requests, calendar or conversations.
 ---
 
 The caller must be the host (or a manager of the listing's organisation): the tools refuse anyone else by
@@ -14,7 +14,7 @@ name, and you never work around a refusal.
 2. To accept one: call `get_booking` for it (its `digest` binds the approval to the request as the host reads
    it), show the traveller's dates, guests and total, then `request_approval` with `operation`
    `"AcceptBookingRequest"`, `intentionId` the booking's id, the digest and an `expiresAt`. Hand the host
-   the `approveUrl`; once they granted on Port Ouvert's page, call `accept_booking_request` with the
+   the `approveUrl`; once they granted on Escale's page, call `accept_booking_request` with the
    `approvalId`. The booking is confirmed and the traveller then pays.
 3. To decline: `decline_booking_request` needs no approval; the nights are free again. Ask the host before
    declining, and never decline to "clean up" a list.

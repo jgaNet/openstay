@@ -30,7 +30,7 @@ function nightsOf(checkIn: string, checkOut: string): string[] {
  * The tourist tax a host has to declare in a year, per city and month (the outside-stays storm): the nights of the stays taken elsewhere
  * whose channel does not collect it, as the host said per channel (airbnb does until they say otherwise, no other channel does), counted
  * when the stay was stayed or stands, with the amount at the city's rate on each night, which Booking asks Regulations for. Apart from the
- * tax Port Ouvert collected, which Payments answers. A year as the host's earnings are asked (YYYY). Only a host reads it.
+ * tax Escale collected, which Payments answers. A year as the host's earnings are asked (YYYY). Only a host reads it.
  */
 export class GetTouristTaxToDeclareQueryHandler extends QueryHandler<
   IOutsideStayQueries,

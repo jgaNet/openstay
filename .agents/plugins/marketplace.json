@@ -1,6 +1,6 @@
 {
   "name": "openstay-local",
-  "interface": { "displayName": "Port Ouvert (local)" },
+  "interface": { "displayName": "Escale (local)" },
   "plugins": [
     {
       "name": "openstay",

@@ -137,7 +137,7 @@ describe('a listing created through an assistant (get_listing_checklist)', () =>
     });
     // A home already let elsewhere starts from its listing there: the host pastes it or gives its link, which the assistant reads.
     expect(before.next!.question).toContain('coller sa description ou donner le lien de son annonce');
-    expect(client.getInstructions()).toContain('Port Ouvert never fetches such a page');
+    expect(client.getInstructions()).toContain('Escale never fetches such a page');
     expect(before.next!.fields!.map(field => field.name)).toEqual([
       'address',
       'capacity',

@@ -3,34 +3,34 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Terms of service — Port Ouvert</title>
-    <meta name="description" content="Port Ouvert’s terms of service in force, as Port Ouvert publishes them and every account accepts before booking or publishing." />
-    <link rel="canonical" href="https://portouvert.exostic.com/en/terms/" />
-    <link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/terms/" />
-    <link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/terms/" />
-    <link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/terms/" />
+    <title>Terms of service — Escale</title>
+    <meta name="description" content="Escale’s terms of service in force, as Escale publishes them and every account accepts before booking or publishing." />
+    <link rel="canonical" href="https://escale.exostic.com/en/terms/" />
+    <link rel="alternate" hreflang="fr" href="https://escale.exostic.com/terms/" />
+    <link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/terms/" />
+    <link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/terms/" />
     <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#0f766e" />
-    <meta property="og:site_name" content="Port Ouvert" />
+    <meta property="og:site_name" content="Escale" />
     <meta property="og:locale" content="en_GB" />
-    <meta property="og:title" content="Terms of service — Port Ouvert" />
-    <meta property="og:url" content="https://portouvert.exostic.com/en/terms/" />
+    <meta property="og:title" content="Terms of service — Escale" />
+    <meta property="og:url" content="https://escale.exostic.com/en/terms/" />
     <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="../../manifest.webmanifest" />
     <link rel="apple-touch-icon" href="../../brand/openstay-icon-256.png" />
-    <meta name="apple-mobile-web-app-title" content="Port Ouvert" />
+    <meta name="apple-mobile-web-app-title" content="Escale" />
     <link rel="stylesheet" href="../../styles.css" />
   </head>
   <body>
     <div class="wrap">
       <header class="top">
-        <a class="brand" href="../../en/" aria-label="Port Ouvert">
+        <a class="brand" href="../../en/" aria-label="Escale">
           <svg viewBox="0 0 32 32" aria-hidden="true">
             <path d="M4 16 16 5l12 11" fill="none" stroke="#0f766e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
             <path d="M8 14v12h16V14" fill="none" stroke="#0f766e" stroke-width="3" stroke-linejoin="round" />
             <circle cx="16" cy="19" r="3" fill="#0f766e" />
           </svg>
-          Port Ouvert
+          Escale
         </a>
         <nav class="menu" aria-label="Pages">
           <a href="../../en/">Home</a>
@@ -45,7 +45,7 @@
         <div class="hero" style="grid-template-columns: 1fr; padding-bottom: 8px">
           <div>
             <h1>Terms of service</h1>
-            <p class="lede" style="max-width: 70ch">Port Ouvert’s terms of service in force, as Port Ouvert publishes them and every account accepts before booking or publishing.</p>
+            <p class="lede" style="max-width: 70ch">Escale’s terms of service in force, as Escale publishes them and every account accepts before booking or publishing.</p>
           </div>
         </div>
 
@@ -59,7 +59,7 @@
         <section id="acceptance">
           <h2>Acceptance</h2>
           <p class="sub" style="max-width: 75ch">Each version is dated and numbered. A traveller accepts it before booking, a host before publishing, from their account page; a booking keeps the version it was made under.</p>
-          <p class="sub" style="max-width: 75ch">Port Ouvert takes no commission: a stay’s price is the host’s. The cancellation and refund rules are the listing’s, shown before booking.</p>
+          <p class="sub" style="max-width: 75ch">Escale takes no commission: a stay’s price is the host’s. The cancellation and refund rules are the listing’s, shown before booking.</p>
 
         </section>
 
@@ -81,7 +81,7 @@
 
     <footer>
       <div class="wrap">
-        <span>Port Ouvert. Open source, no commission.</span>
+        <span>Escale. Open source, no commission.</span>
         <span>
           <a href="../../en/">Home</a> ·
           <a href="../../en/privacy/">Privacy</a> ·
@@ -92,13 +92,13 @@
       </div>
     </footer>
     <script>
-      // The terms in force, as Port Ouvert publishes them (GET /terms): the one text every account accepts, never a copy here.
+      // The terms in force, as Escale publishes them (GET /terms): the one text every account accepts, never a copy here.
       (async () => {
         const meta = document.getElementById('terms-meta');
         const text = document.getElementById('terms-text');
         try {
           const r = await fetch('https://api.openstay.exostic.com/v1/terms', { headers: { accept: 'application/json' } });
-          if (r.status === 404) return void (meta.textContent = 'No version is published yet. Port Ouvert is in pre-launch; the first version will show here as soon as it is published.');
+          if (r.status === 404) return void (meta.textContent = 'No version is published yet. Escale is in pre-launch; the first version will show here as soon as it is published.');
           if (!r.ok) return void (meta.textContent = 'The terms could not be loaded. Try again in a moment.');
           const current = await r.json();
           const date = new Date(current.publishedAt).toLocaleDateString('en-GB', { dateStyle: 'long' });

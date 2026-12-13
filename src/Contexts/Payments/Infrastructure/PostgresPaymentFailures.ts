@@ -2,7 +2,7 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 
 import { IPaymentFailures } from '@Contexts/Payments/Application/Ports/IPaymentFailures';
 
-/** The payments at the provider that failed, one line each, with the moment Port Ouvert learned of it (feature 99). */
+/** The payments at the provider that failed, one line each, with the moment Escale learned of it (feature 99). */
 export const PAYMENT_FAILURES_SCHEMA = `
   CREATE TABLE IF NOT EXISTS payment_failures (
     fact TEXT PRIMARY KEY,

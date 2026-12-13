@@ -27,7 +27,7 @@ try {
     exposures: loadExposures(process.cwd()),
     operations,
     logger,
-    info: { name: 'openstay', title: 'Port Ouvert', version: process.env.npm_package_version ?? '0.1.0' },
+    info: { name: 'openstay', title: 'Escale', version: process.env.npm_package_version ?? '0.1.0' },
     // The photos as the application stores them: the bucket's address, or the stand-in's at the public address (ADR 135).
     apps: {
       photoOrigins: () =>

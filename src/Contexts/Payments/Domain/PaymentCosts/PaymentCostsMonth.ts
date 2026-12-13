@@ -4,7 +4,7 @@ import { InvalidPaymentCostsMonth } from '@Contexts/Payments/Domain/PaymentCosts
 
 /**
  * A calendar month of the payment costs, written YYYY-MM (feature 83). It runs from its first day in UTC, inclusive, up to the first day
- * of the next month, which is not part of it. `from` and `to` are written as Port Ouvert keeps its times, so a time is in the month when
+ * of the next month, which is not part of it. `from` and `to` are written as Escale keeps its times, so a time is in the month when
  * `from <= at < to` as text.
  */
 export class PaymentCostsMonth {

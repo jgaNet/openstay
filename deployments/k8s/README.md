@@ -19,7 +19,7 @@ with that tag. What runs:
    `162.19.108.123`; ClusterIssuer `letsencrypt-production`, which the ingress uses). Point your DNS `A` record at
    `162.19.108.123`.
 
-3. **Your host.** The API is served at `api.openstay.exostic.com` and the front end is assumed at `https://portouvert.exostic.com`: change them in [`production/ingress.yaml`](production/ingress.yaml)
+3. **Your host.** The API is served at `api.openstay.exostic.com` and the front end is assumed at `https://escale.exostic.com`: change them in [`production/ingress.yaml`](production/ingress.yaml)
    and [`production/config.env`](production/config.env).
 4. **The secrets**, never committed:
 
@@ -49,10 +49,10 @@ Then push to `main`, or run the `deploy` workflow by hand.
 
 ## Payments with Stripe Connect
 
-Set `STRIPE_SECRET_KEY` in `openstay-secrets` and Port Ouvert pays through Stripe Connect instead of `PAYMENT_PROVIDER_URL`
+Set `STRIPE_SECRET_KEY` in `openstay-secrets` and Escale pays through Stripe Connect instead of `PAYMENT_PROVIDER_URL`
 (`src/Contexts/Payments/Infrastructure/StripePaymentProvider.ts`). In the Stripe dashboard (test mode first):
 
-1. **Connect** → enable it, Express accounts: a host's payout account is one, onboarded in Port Ouvert's Payouts page with Connect's
+1. **Connect** → enable it, Express accounts: a host's payout account is one, onboarded in Escale's Payouts page with Connect's
    embedded components (ADR 148), or on Stripe's pages from the assistant's link.
 2. **Developers → Webhooks**: two endpoints, both at `https://api.openstay.exostic.com/v1/payments/webhook` (every route is under `API_PREFIX`):
    - *Your account*: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
@@ -61,7 +61,7 @@ Set `STRIPE_SECRET_KEY` in `openstay-secrets` and Port Ouvert pays through Strip
      (ADR 139) `invoice.paid` and `customer.subscription.deleted`;
    - *Connected accounts*: `account.updated`.
 
-   Create both at API version **`2024-06-20`**, the version Port Ouvert pins on every request (`STRIPE_API_VERSION`): an
+   Create both at API version **`2024-06-20`**, the version Escale pins on every request (`STRIPE_API_VERSION`): an
    endpoint's version is fixed when it is made, and an account opened years ago defaults to an old one whose events have
    other shapes.
 3. A **restricted key** (`rk_live_…`) is enough, with: Checkout Sessions, Refunds, Transfers, Connect → Accounts, Account
@@ -72,8 +72,8 @@ Set `STRIPE_SECRET_KEY` in `openstay-secrets` and Port Ouvert pays through Strip
    STRIPE_SECRET_KEY=sk_test_...
    STRIPE_WEBHOOK_SECRET=whsec_platform...,whsec_connect...
    # optional
-   STRIPE_CHECKOUT_RETURN_URL=https://portouvert.exostic.com/bookings/{reference}
-   STRIPE_ONBOARDING_RETURN_URL=https://portouvert.exostic.com/host/payouts/
+   STRIPE_CHECKOUT_RETURN_URL=https://escale.exostic.com/bookings/{reference}
+   STRIPE_ONBOARDING_RETURN_URL=https://escale.exostic.com/host/payouts/
    # the platform's publishable key: the Payouts page loads Stripe's embedded components with it, and gives the link without it
    STRIPE_PUBLISHABLE_KEY=pk_test_...
    STRIPE_FEE_PERCENT=1.5
@@ -91,7 +91,7 @@ SMTP_HOST=ssl0.ovh.net
 SMTP_PORT=465
 SMTP_USER=openstay@exostic.com
 SMTP_PASSWORD=...
-MAIL_FROM=Port Ouvert <openstay@exostic.com>
+MAIL_FROM=Escale <openstay@exostic.com>
 ```
 
 For mail to reach the inbox, `exostic.com` needs DKIM on (OVH manager → Emails → DKIM) beside its SPF
@@ -115,7 +115,7 @@ VAPID_SUBJECT=mailto:openstay@exostic.com
 
 ## Demo account
 
-`DEMO_EMAILS`, in `config.env` beside `ADMIN_EMAILS`, names the demo accounts (comma-separated emails). At each start Port Ouvert
+`DEMO_EMAILS`, in `config.env` beside `ADMIN_EMAILS`, names the demo accounts (comma-separated emails). At each start Escale
 marks each one that is a host and not a demo account yet: every listing of the host is an example, found only by a search that
 asks `example=only`, and never quoted, held or booked. An account that signs up afterwards is marked at the next start (restart
 the deployment). Removing an email does not unmark its account: an administrator does, at
@@ -136,9 +136,9 @@ kubectl -n openstay exec -it postgres-0 -- psql -U openstay openstay
 
 Postgres runs in the cluster with no backup: schedule `pg_dump` (a CronJob to OVH Object Storage) before real data lives there.
 
-## Port Ouvert's own authorization server
+## Escale's own authorization server
 
-Port Ouvert signs a person in for an assistant itself, with the account's password and second factor, and issues the tokens of
+Escale signs a person in for an assistant itself, with the account's password and second factor, and issues the tokens of
 its MCP resource (ADR 137, `src/Bootstrap/OAuth`). `OAUTH_ISSUER` (the API's origin) is in [`production/config.env`](production/config.env);
 the server starts once `OAUTH_SIGNING_KEYS` is in `openstay-secrets` too: a JSON Web Key Set of EC P-256 private keys, each with
 its `kid`, the first one signing. Make one, on any machine, from the repository (it prints the line to paste):
@@ -153,8 +153,8 @@ console.log('OAUTH_SIGNING_KEYS=' + JSON.stringify({ keys: [{ ...(await exportJW
 The key is a secret: never commit it. To rotate it, put the new key first and keep the old one after it for an hour (the
 life of an access token), then remove the old one.
 
-`MCP_AUTHORIZATION_SERVER=openstay` in `production/config.env` makes the protected resource metadata name Port Ouvert's issuer
-(ADR 137, step 2): an assistant that connects from then on signs in on Port Ouvert, and one connected through the Auth0 tenant
+`MCP_AUTHORIZATION_SERVER=openstay` in `production/config.env` makes the protected resource metadata name Escale's issuer
+(ADR 137, step 2): an assistant that connects from then on signs in on Escale, and one connected through the Auth0 tenant
 (`AUTH0_DOMAIN`) keeps working until its tokens lapse, since the tokens of both are accepted. Without `OAUTH_SIGNING_KEYS`
 the server does not start and the metadata keeps naming the tenant, so the switch never names an issuer that does not
 answer. Once deployed, check it from anywhere:

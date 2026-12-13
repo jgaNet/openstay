@@ -7,13 +7,13 @@ export class ApprovalNotFound extends Exception {
   }
 }
 
-/** The person has not approved yet: the operation waits for them, on Port Ouvert's page. */
+/** The person has not approved yet: the operation waits for them, on Escale's page. */
 export class ApprovalNotGranted extends Exception {
   constructor() {
     super({
       service: 'Payments',
       type: 'ApprovalNotGranted',
-      message: 'The person has not approved this yet; they approve on Port Ouvert’s page',
+      message: 'The person has not approved this yet; they approve on Escale’s page',
     });
   }
 }

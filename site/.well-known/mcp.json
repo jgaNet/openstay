@@ -1,8 +1,8 @@
 {
-  "$comment": "Port Ouvert's MCP server card (ADR 136): where the server is, how it is reached, what it needs. The tools are listed by the server itself (tools/list).",
+  "$comment": "Escale's MCP server card (ADR 136): where the server is, how it is reached, what it needs. The tools are listed by the server itself (tools/list).",
   "serverInfo": {
     "name": "openstay",
-    "title": "Port Ouvert",
+    "title": "Escale",
     "description": "Commission-free home and hotel rentals: search, quote, book and host, under the same rules as the website."
   },
   "transport": {
@@ -16,7 +16,7 @@
     "note": "Searching, reading and pricing need no account; booking, hosting and messaging ask the person to sign in."
   },
   "capabilities": { "tools": {}, "resources": {}, "prompts": {} },
-  "documentation": "https://portouvert.exostic.com/llms.txt",
-  "websiteUrl": "https://portouvert.exostic.com/",
+  "documentation": "https://escale.exostic.com/llms.txt",
+  "websiteUrl": "https://escale.exostic.com/",
   "repository": "https://github.com/jgaNet/openstay"
 }

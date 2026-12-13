@@ -3,7 +3,7 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { JwksDelegatedTokens } from './JwksDelegatedTokens';
 
 /**
- * The adapter accepts a token the issuer signed for Port Ouvert's resource and nothing else (ADR 103): another key, another issuer,
+ * The adapter accepts a token the issuer signed for Escale's resource and nothing else (ADR 103): another key, another issuer,
  * another audience or a past expiry answer null; the claims are read as Auth0 writes them (ADR 103's addendum).
  */
 const ISSUER = 'https://tenant.example.auth0.com/';

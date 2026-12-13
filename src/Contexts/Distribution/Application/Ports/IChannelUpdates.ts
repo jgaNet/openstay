@@ -2,7 +2,7 @@ import { ChannelUpdate } from '@Contexts/Distribution/Domain/Connection/ChannelU
 
 /**
  * What a request to the channel manager's webhook says, once read (ADR 151, webhooks-as-they-come):
- * - `unconfigured`: Port Ouvert holds no secret for the channel manager, so nothing it sends can be believed; nothing is applied.
+ * - `unconfigured`: Escale holds no secret for the channel manager, so nothing it sends can be believed; nothing is applied.
  * - `refused`: the channel manager's signature is missing or does not match; nothing is applied.
  * - `unreadable`: signed, but not an update in the channel manager's format.
  * - `updates`: what it says, in Distribution's words: one update per property it speaks of, in the order sent.

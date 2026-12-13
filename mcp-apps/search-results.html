@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  Port Ouvert's search results, an MCP Apps view (ADR 135): the published accommodations show_search_results finds, as cards
+  Escale's search results, an MCP Apps view (ADR 135): the published accommodations show_search_results finds, as cards
   (ListingCard), in the order the search states, with what was searched for. Presentation only: the search is the one every channel
   runs; the view shows what it answered, runs it again only through the host (tools/call), and asks for a listing's preview by
   sending the person's request in the conversation (ui/message), so that the model calls the tool, as for anything else. It never
@@ -11,7 +11,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>Port Ouvert</title>
+    <title>Escale</title>
     <style data-include="shared/view.css"></style>
     <style>
       .criteria { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -36,7 +36,7 @@
             refreshed: 'Résultats actualisés.',
             fullscreen: 'Plein écran',
             exitFullscreen: 'Quitter le plein écran',
-            refused: 'Port Ouvert a refusé cette recherche',
+            refused: 'Escale a refusé cette recherche',
             failed: 'La recherche n’a pas abouti.',
             cancelled: 'La recherche a été annulée.',
             colon: ' : ',
@@ -77,7 +77,7 @@
             refreshed: 'Results refreshed.',
             fullscreen: 'Full screen',
             exitFullscreen: 'Exit full screen',
-            refused: 'Port Ouvert refused this search',
+            refused: 'Escale refused this search',
             failed: 'The search did not complete.',
             cancelled: 'The search was cancelled.',
             colon: ': ',

@@ -31,7 +31,7 @@ export function readApproval(
 
 /**
  * Reads the approval again until `settled` says it is, or `seconds` passed: the last read, or the refusal that read answered. The
- * time waited is counted in reads, not read from a clock: it is the call's, not Port Ouvert's now.
+ * time waited is counted in reads, not read from a clock: it is the call's, not Escale's now.
  */
 export async function approvalOnceSettled(
   application: Application,

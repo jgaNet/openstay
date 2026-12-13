@@ -91,7 +91,7 @@ describe('Accounts → Listings: a host with a stay to come cannot close, so its
   });
   afterAll(() => behind.stop());
 
-  it("a stay to come on Port Ouvert's now refuses the host's closing, and the listing answered by id is still found", async () => {
+  it("a stay to come on Escale's now refuses the host's closing, and the listing answered by id is still found", async () => {
     const hostSignedUp = async (email: string, roles: string[]) => {
       const accepted = await fetch(`${behindApi}/accounts`, {
         method: 'POST',

@@ -12,7 +12,7 @@ import {
 import { IProviderWebhooks } from '@Contexts/Payments/Application/Ports/IProviderWebhooks';
 
 /**
- * The provider's webhooks over HTTP (docs/adr/0031). The webhooks port reads the body into Port Ouvert's events, whatever the
+ * The provider's webhooks over HTTP (docs/adr/0031). The webhooks port reads the body into Escale's events, whatever the
  * provider (docs/brief.md §4.7, ADR 31). A body whose signature does not match is refused with 400 and changes nothing; the events of a valid one
  * are applied in order, and answered 200 once they are applied or ignored. A failure to read or apply one is a 500, so the
  * provider sends it again.
@@ -28,7 +28,7 @@ export class FastifyWebhookController {
 
   async receive(req: FastifyRequest<{ Body: string }>, reply: FastifyReply) {
     const rawBody = typeof req.body === 'string' ? req.body : '';
-    // The signature's age is held to the machine's own time, as the provider stamps it: not Port Ouvert's clock, which an offset moves.
+    // The signature's age is held to the machine's own time, as the provider stamps it: not Escale's clock, which an offset moves.
     const reading = await this.#webhooks.read(rawBody, req.headers, this.#clock());
     if (reading.outcome === 'refused') {
       return reply.code(400).send({ message: 'The signature does not match, is missing or is too old' });

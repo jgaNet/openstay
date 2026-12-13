@@ -5,7 +5,7 @@ mcp:
   description: >-
     Adds a photo to one of the signed-in host's accommodations, from the public https address of an image (url) or, in a
     client that passes files (ChatGPT), from a photo the host sent in the conversation (file) — a JPEG, a PNG or a WebP of
-    10 MB at most, read from its bytes, never from its name. Port Ouvert fetches it itself, from a public host only, and
+    10 MB at most, read from its bytes, never from its name. Escale fetches it itself, from a public host only, and
     refuses by name an address it may not fetch (PhotoUrlNotAllowed), one it cannot reach (PhotoUnreachable), a file that
     is not a photo (UnsupportedPhotoType), one too large (InvalidPhotoSize) and the twenty-first photo (TooManyPhotos). The
     photo goes last; it answers the photo as it is kept, with its public address. The host, or a manager of its

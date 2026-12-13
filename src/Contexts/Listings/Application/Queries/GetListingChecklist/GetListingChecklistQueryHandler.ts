@@ -60,7 +60,7 @@ export interface ChecklistStepView {
   /** The tool that records the answer. */
   tool: string;
   /**
-   * A value Port Ouvert advises, and why, never a publish blocker: the booking mode `request` for a listing that follows outside calendars
+   * A value Escale advises, and why, never a publish blocker: the booking mode `request` for a listing that follows outside calendars
    * and takes bookings at once (the calendar-sync-health storm), on the step that holds the booking mode.
    */
   suggested?: { value: unknown; reason: string };
@@ -70,7 +70,7 @@ export interface ChecklistBlockerView {
   /** The name of the rule publishing would refuse with. */
   code: string;
   message: string;
-  /** Who lifts it: the host (outside the conversation), the assistant (with a tool), or the site (a page of Port Ouvert's). */
+  /** Who lifts it: the host (outside the conversation), the assistant (with a tool), or the site (a page of Escale's). */
   resolvedBy: 'host' | 'assistant' | 'site';
 }
 
@@ -90,7 +90,7 @@ export interface ChecklistQuestionView {
   options?: { value: string; label: string }[];
   /** For a question that asks several values at once: each field the tool takes. */
   fields?: ChecklistFieldView[];
-  /** A value Port Ouvert proposes, and why: the host confirms it before it is recorded. */
+  /** A value Escale proposes, and why: the host confirms it before it is recorded. */
   suggested?: { value: unknown; reason: string };
   /** The page the answer is given on, for a step the assistant cannot record (the photos). */
   url?: string;

@@ -8,7 +8,7 @@ import { PostgresProviderFees } from './PostgresProviderFees';
 const FROM = '2026-10-01T00:00:00.000Z';
 const TO = '2026-11-01T00:00:00.000Z';
 
-describe('The payment costs of a month, read from the ledgers at Port Ouvert’s clock (feature 83, ADR 84)', () => {
+describe('The payment costs of a month, read from the ledgers at Escale’s clock (feature 83, ADR 84)', () => {
   let database: PostgresDatabase;
   let fees: PostgresProviderFees;
   let direct: PostgresDirectPayments;

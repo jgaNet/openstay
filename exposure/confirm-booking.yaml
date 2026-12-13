@@ -4,7 +4,7 @@ mcp:
   name: confirm_booking
   description: >-
     Books the stay a quote describes, for the signed-in traveller, on the person's approval: quoteId from
-    create_booking_quote, approvalId from request_approval once the person granted it on Port Ouvert's page. At a listing that
+    create_booking_quote, approvalId from request_approval once the person granted it on Escale's page. At a listing that
     takes instant bookings the stay is confirmed at once; at one in request mode it is a request the host decides on. Answers
     the booking as the traveller reads it. Refused by name when the approval is not granted yet (ApprovalNotGranted), spent,
     expired, or for another quote (ApprovalMismatch: the price or the conditions changed, so quote and ask again), and when

@@ -14,8 +14,8 @@ import { NotAnAdministrator } from '@Contexts/Backoffice/Domain/AuditEntry/Audit
 const DAY_MS = 86_400_000;
 
 /**
- * What waits for Port Ouvert's people, each counted as it is at the moment it is read (feature 99). Only an administrator reads it, and
- * reading it changes nothing. "Today" is the day of Port Ouvert's clock, in UTC: from its first instant to the next day's.
+ * What waits for Escale's people, each counted as it is at the moment it is read (feature 99). Only an administrator reads it, and
+ * reading it changes nothing. "Today" is the day of Escale's clock, in UTC: from its first instant to the next day's.
  */
 export class GetDashboardQueryHandler extends QueryHandler<IBookingCounts, void, IResult<DashboardReadModel>> {
   constructor(

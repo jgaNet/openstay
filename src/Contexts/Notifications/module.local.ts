@@ -107,7 +107,7 @@ import { DepositHoldFailedIntegrationEvent } from '@SharedKernel/Application/Int
  * A calendar event that shares nights with a confirmed booking owes the listing's host one notice, under the conflict's id, from the
  * fact Booking publishes: once per conflict, and never switched off (feature 97). Without the service nothing is owed.
  *
- * An administrator of Port Ouvert acting on an account owes the account one notice per start, under the session's id, whatever its
+ * An administrator of Escale acting on an account owes the account one notice per start, under the session's id, whatever its
  * preferences say: with the audit log, it is the account's protection (ADR 125). Without the service nothing is owed.
  *
  * A monthly donation that lapsed owes its donor one notice, under the monthly donation's id, from the fact Sustainability publishes,

@@ -20,7 +20,7 @@ type OutgoingEmail = { from: string; to: string; subject: string; text: string; 
 const ADMIN = 'acting-admin@example.com';
 const OTHER_ADMIN = 'acting-other-admin@example.com';
 const HOST = 'acting-host@example.com';
-const FROM = 'Port Ouvert <openstay@exostic.test>';
+const FROM = 'Escale <openstay@exostic.test>';
 const REASON = 'The owner asked us to add the settings to the example listings';
 const sent: OutgoingEmail[] = [];
 
@@ -336,8 +336,8 @@ describe('Accounts → Notifications', () => {
     const emails = await emailsOf(session.id);
     expect(emails).toHaveLength(1);
     expect(emails[0].to).toBe('acting-told@example.com');
-    expect(emails[0].subject).toBe('Un administrateur d’Port Ouvert agit sur votre compte');
-    expect(emails[0].text).toContain('Un administrateur d’Port Ouvert agit sur votre compte du ');
+    expect(emails[0].subject).toBe('Un administrateur d’Escale agit sur votre compte');
+    expect(emails[0].text).toContain('Un administrateur d’Escale agit sur votre compte du ');
     expect(emails[0].text).toContain(REASON);
     expect(emails[0].text).not.toContain(ADMIN);
 

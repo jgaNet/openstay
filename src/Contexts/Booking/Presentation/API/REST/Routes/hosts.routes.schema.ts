@@ -20,7 +20,7 @@ const RefusedRangeSchema = {
 } as const;
 
 /**
- * One entry of a host's bookings: a booking made on Port Ouvert (`elsewhere: false`) or a stay taken elsewhere (`elsewhere: true`, the
+ * One entry of a host's bookings: a booking made on Escale (`elsewhere: false`) or a stay taken elsewhere (`elsewhere: true`, the
  * outside-stays storm). One object whose properties are both shapes' — a field the two share and shape alike once, one they shape
  * differently as either — so every reader of the list, a view that leaves a field out included, reads its fields where they are.
  * What both carry is required; the rest is there for the entries of its kind.
@@ -43,7 +43,7 @@ export const HostBookingEntrySchema = {
   ],
   properties: {
     ...mergedProperties(BookingSchema.properties, OutsideStaySchema.properties),
-    elsewhere: { type: 'boolean', description: 'false: a booking made on Port Ouvert; true: a stay taken elsewhere' },
+    elsewhere: { type: 'boolean', description: 'false: a booking made on Escale; true: a stay taken elsewhere' },
   },
 } as const;
 

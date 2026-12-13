@@ -21,7 +21,7 @@ import {
 
 /**
  * Mounted at the root, with full paths (ADR 16): the traveller of a booking pays it, at the provider (ADR 32); a host declares it paid
- * directly, outside Port Ouvert (ADR 40); the traveller sends a proof of a direct transfer, which the host side confirms or contests
+ * directly, outside Escale (ADR 40); the traveller sends a proof of a direct transfer, which the host side confirms or contests
  * (feature 73); a host refunds part of it and every party that reads it reads its refunds (ADR 36).
  */
 export const paymentRoutes = function (

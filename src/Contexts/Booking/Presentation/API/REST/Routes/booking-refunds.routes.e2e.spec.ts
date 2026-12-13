@@ -4,7 +4,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 /**
  * Booking → Payments, over HTTP: Booking's cancellation of a booking reaches Payments, which finds the booking's payment by the id
  * Booking answered. A declared payment is never sent to the provider, so a cancellation of it owes nothing through the provider and
- * leaves the payment declared, not verified, and unrefunded. The booking is cancelled at Port Ouvert's time, CLOCK_OFFSET_DAYS ahead of
+ * leaves the payment declared, not verified, and unrefunded. The booking is cancelled at Escale's time, CLOCK_OFFSET_DAYS ahead of
  * the machine's (request 57), and that is the time the cancellation carries.
  */
 const OFFSET_DAYS = 2;

@@ -50,7 +50,7 @@ type Client = { id: string; name: string | null };
 
 /**
  * The person's consent to one engaging operation on one intention (ADR 100, ADR 119): asked by whoever prepares the intention (an
- * agent, through the transport), with the operation's arguments; granted, or refused for good, by the person alone, on Port Ouvert's
+ * agent, through the transport), with the operation's arguments; granted, or refused for good, by the person alone, on Escale's
  * page; used once by the operation's handler, which asks for the operation and the intention's digest as they are now; and settled
  * by the operation's outcome — executed with its result, or failed with the rule that refused it and given back, to be tried again
  * while the digest stands and it has not expired. Accounts knows nothing of the intention beyond its id, the digest and the
@@ -228,7 +228,7 @@ export class Approval extends AggregateRoot {
   }
 
   /**
-   * The person says no, on Port Ouvert's page (ADR 119), for good: refused to anyone else (NotYourApproval), twice (ApprovalRefused),
+   * The person says no, on Escale's page (ADR 119), for good: refused to anyone else (NotYourApproval), twice (ApprovalRefused),
    * once granted (ApprovalAlreadyGranted; ApprovalAlreadyUsed once its operation ran), and after the expiry (ApprovalExpired).
    * Records `ApprovalRefused`.
    */

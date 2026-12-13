@@ -17,7 +17,7 @@ export interface DelegatedClaims {
   /** The token's own id, null when it carries none. */
   tokenId: string | null;
   /**
-   * When Port Ouvert itself issued the token (ADR 137): the subject is the account's id, and this is the account's session epoch
+   * When Escale itself issued the token (ADR 137): the subject is the account's id, and this is the account's session epoch
    * when the person signed in, which must still be the account's for the token to stand. Absent for another issuer's token,
    * whose subject is that issuer's and is linked to an account (ADR 103).
    */
@@ -25,8 +25,8 @@ export interface DelegatedClaims {
 }
 
 /**
- * The tokens an authorization server issues for Port Ouvert's resource: one Port Ouvert does not write (ADR 103), or Port Ouvert's own
- * (ADR 137), each verified against its issuer's keys, for Port Ouvert's audience and no other. A token that proves nothing answers null, whatever the
+ * The tokens an authorization server issues for Escale's resource: one Escale does not write (ADR 103), or Escale's own
+ * (ADR 137), each verified against its issuer's keys, for Escale's audience and no other. A token that proves nothing answers null, whatever the
  * reason; the transport then leaves the caller anonymous.
  */
 export interface IDelegatedTokens {

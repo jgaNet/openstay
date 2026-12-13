@@ -17,7 +17,7 @@ import { CancelBookingCommandEvent } from './CancelBookingCommandEvent';
 /**
  * Cancels a confirmed booking for the traveller who made it, or for the host of its listing or a manager of the organisation
  * it is in. The booking decides what is refundable; its nights are freed in the same transaction, and only when a night was taken.
- * It is cancelled at Port Ouvert's time, `clock` (request 57).
+ * It is cancelled at Escale's time, `clock` (request 57).
  *
  * A cancellation asked for with an approval (ADR 100) uses it before its transaction, as a booking does: the approval must be the
  * caller's, granted, still valid, never used, for this operation and for the booking's digest as it is now — the booking, its

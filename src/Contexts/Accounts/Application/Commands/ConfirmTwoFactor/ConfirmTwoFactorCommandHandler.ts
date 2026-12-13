@@ -13,7 +13,7 @@ import { ConfirmTwoFactorCommandEvent } from './ConfirmTwoFactorCommandEvent';
 /**
  * The signed-in account confirms its pending secret (request 77): a code of the current step, or of one around it, turns two-factor
  * sign-in on and is spent, and the account is answered its ten recovery codes, `{ recoveryCodes }`. The codes follow the machine's
- * clock (`machineClock`); what is recorded is on Port Ouvert's (`clock`). A wrong code is refused and the secret stays pending.
+ * clock (`machineClock`); what is recorded is on Escale's (`clock`). A wrong code is refused and the secret stays pending.
  */
 export class ConfirmTwoFactorCommandHandler extends CommandHandler<ConfirmTwoFactorCommandEvent> {
   constructor(

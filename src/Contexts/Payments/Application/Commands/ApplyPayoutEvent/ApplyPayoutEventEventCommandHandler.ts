@@ -15,7 +15,7 @@ const PAYOUT_EVENTS = ['payout.paid', 'payout.failed'];
 /**
  * Applies a payout webhook, once (ADR 37, ADR 38). `payout.paid` makes the pending payout paid: the host has the money. `payout.failed`
  * makes it failed, which is final; the next run opens a new payout for the booking, under its next key, and asks the provider for it.
- * A payout Port Ouvert does not know is nothing to move. A payout the provider says paid is taken down in the host's ledger at the
+ * A payout Escale does not know is nothing to move. A payout the provider says paid is taken down in the host's ledger at the
  * moment the provider gave (ADR 39).
  * The event is recorded in the transaction that applies it, as every webhook is (ADR 29), so that the provider's sending it again
  * changes nothing.

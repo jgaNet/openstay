@@ -7,7 +7,7 @@ export class BankDetailsSetEvent extends DomainEvent<{
   ibanChanged: boolean;
 }> {}
 
-/** A host proposed bank details, to be set once the person approves them on Port Ouvert's page (ADR 100). */
+/** A host proposed bank details, to be set once the person approves them on Escale's page (ADR 100). */
 export class BankDetailsProposedEvent extends DomainEvent<{ proposalId: string; hostId: string }> {}
 
 /** A proposal was applied: the host's bank details are now the ones it carried (ADR 100). */
