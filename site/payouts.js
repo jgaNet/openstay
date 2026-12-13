@@ -138,21 +138,21 @@
   function appearance() {
     const css = getComputedStyle(document.documentElement);
     const color = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
-    const teal = color('--teal', '#0f766e');
+    const teal = color('--teal', '#1b4a61');
     return {
       variables: {
         fontFamily: 'Inter, system-ui, sans-serif',
         colorPrimary: teal,
         colorBackground: color('--surface', '#ffffff'),
-        colorText: color('--ink', '#17201f'),
-        colorSecondaryText: color('--muted', '#5e6a68'),
-        colorBorder: color('--line', '#e3e7e5'),
+        colorText: color('--ink', '#0b2433'),
+        colorSecondaryText: color('--muted', '#3d5562'),
+        colorBorder: color('--line', '#e2dccf'),
         buttonPrimaryColorBackground: teal,
         buttonPrimaryColorBorder: teal,
         buttonPrimaryColorText: color('--on-teal', '#ffffff'),
         buttonSecondaryColorBackground: color('--surface', '#ffffff'),
-        buttonSecondaryColorBorder: color('--line', '#e3e7e5'),
-        buttonSecondaryColorText: color('--ink', '#17201f'),
+        buttonSecondaryColorBorder: color('--line', '#e2dccf'),
+        buttonSecondaryColorText: color('--ink', '#0b2433'),
         // On a phone, the same components a size smaller and closer together, so that each block and its button fit the card.
         ...(window.matchMedia?.(PHONE).matches ? COMPACT : {}),
       },

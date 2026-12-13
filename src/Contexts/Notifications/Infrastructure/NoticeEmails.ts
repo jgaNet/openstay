@@ -808,18 +808,18 @@ const escape = (text: string): string =>
 
 /** The site's colours and type (`site/home.css`), written inline: an email client keeps no stylesheet of its own. */
 const COLOURS = {
-  background: '#f6f7f6',
+  background: '#f3efe6',
   surface: '#ffffff',
-  ink: '#17201f',
-  muted: '#5e6a68',
-  line: '#e3e7e5',
-  teal: '#0f766e',
-  tealInk: '#0a4f4a',
-  tealSoft: '#dcf1ed',
+  ink: '#0b2433',
+  muted: '#3d5562',
+  line: '#e2dccf',
+  teal: '#1b4a61',
+  tealInk: '#0b2433',
+  tealSoft: '#ddebec',
   stampInk: '#0b6b5f',
 } as const;
 const BODY_FONT = "Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-const DISPLAY_FONT = "'Plus Jakarta Sans', Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const DISPLAY_FONT = "'Fraunces', Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
 /**
  * The HTML: one card on the site's background, the logo and the name above it, the subject as its title, the blocks, and the
@@ -870,7 +870,7 @@ function htmlOf(
             `<tr><td role="img" aria-label="${said}" align="center" ` +
             `style="width:150px;height:150px;border:4px double ${ink};border-radius:50%;text-align:center;vertical-align:middle;">` +
             line(15, 3, 800, up(block.words)) +
-            line(18, 0, 700, '⌂', 'margin:2px 0;') +
+            line(18, 0, 700, '∩', 'margin:2px 0;') +
             `<div style="display:inline-block;margin:2px 0 6px;padding:3px 8px;background:${ink};border-radius:2px;` +
             `font-family:${DISPLAY_FONT};font-size:11px;line-height:1.3;font-weight:800;letter-spacing:1px;color:#ffffff;">` +
             `${up(block.day)}</div>` +

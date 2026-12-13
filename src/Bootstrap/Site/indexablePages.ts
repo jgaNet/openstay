@@ -219,7 +219,7 @@ function page({ language, path, alternate, title, description, body, data, image
     <meta property="og:description" content="${escape(description)}" />
     <meta property="og:url" content="${SITE}${path}" />
     <meta property="og:image" content="${escape(image ?? `${SITE}/og.png`)}" />
-    <meta name="theme-color" content="#0f766e" />
+    <meta name="theme-color" content="#1b4a61" />
     <link rel="icon" href="${root}favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="${root}manifest.webmanifest" />
     <link rel="apple-touch-icon" href="${root}brand/openstay-icon-256.png" />

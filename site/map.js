@@ -68,8 +68,8 @@ window.OpenStayMap = (() => {
         const map = base(L, el, [latitude, longitude], 16);
         L.circle([latitude, longitude], {
           radius: withinMetres,
-          color: '#0f766e',
-          fillColor: '#0f766e',
+          color: '#1b4a61',
+          fillColor: '#1b4a61',
           fillOpacity: 0.15,
           weight: 1,
         }).addTo(map);

@@ -2,74 +2,74 @@
    chosen for WCAG 2.2 AA in both schemes. The pairs are listed in connect.spec.ts, which computes their ratios: text
    4.5:1 at least, borders, focus rings and status outlines 3:1 at least. Change a colour here and the test tells. */
 :root {
-  --bg: #f6f7f6;
+  --bg: #f3efe6;
   --surface: #ffffff;
-  --ink: #17201f;
-  --ink-2: #3d4a47;
-  --line: #7d8c88;
-  --line-soft: #d5dcd9;
-  --teal: #0f766e;
-  --teal-strong: #0a4f4a;
+  --ink: #0b2433;
+  --ink-2: #2c4656;
+  --line: #7a8d97;
+  --line-soft: #d9d2c3;
+  --teal: #1b4a61;
+  --teal-strong: #0b2433;
   --on-teal: #ffffff;
-  --focus: #0f766e;
-  --ok-bg: #dcf1ed;
-  --ok-ink: #0a4f4a;
-  --manual-bg: #fff1d6;
+  --focus: #1b4a61;
+  --ok-bg: #ddebec;
+  --ok-ink: #0b2433;
+  --manual-bg: #fbefc7;
   --manual-ink: #6b4300;
-  --soon-bg: #dce3df;
-  --soon-ink: #394a42;
+  --soon-bg: #e7e1d4;
+  --soon-ink: #3d5562;
   --err-bg: #fde8e8;
   --err-ink: #8a1c1c;
-  --code-bg: #eef2f0;
-  --display: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --code-bg: #f3efe6;
+  --display: 'Fraunces', 'Inter', ui-sans-serif, system-ui, sans-serif;
   --body: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --r: 18px;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1513;
-    --surface: #161d1b;
-    --ink: #eef2f0;
-    --ink-2: #c3ccc9;
-    --line: #6f7f7a;
-    --line-soft: #2c3633;
-    --teal: #5eead4;
-    --teal-strong: #2dd4bf;
-    --on-teal: #0f1513;
-    --focus: #5eead4;
-    --ok-bg: #11332f;
-    --ok-ink: #a7efe3;
-    --manual-bg: #3a2c10;
+    --bg: #0b2433;
+    --surface: #123447;
+    --ink: #f3efe6;
+    --ink-2: #c9d6da;
+    --line: #6f8f9c;
+    --line-soft: #1f4256;
+    --teal: #b5d6db;
+    --teal-strong: #9cc5cc;
+    --on-teal: #0b2433;
+    --focus: #b5d6db;
+    --ok-bg: #173f52;
+    --ok-ink: #cfe3e8;
+    --manual-bg: #3a2f0a;
     --manual-ink: #fcd88a;
-    --soon-bg: #26302d;
-    --soon-ink: #d3dbd8;
+    --soon-bg: #24495d;
+    --soon-ink: #c9d6da;
     --err-bg: #3b1616;
     --err-ink: #fecaca;
-    --code-bg: #0f1513;
+    --code-bg: #0b2433;
     color-scheme: dark;
   }
 }
 :root[data-theme='dark'] {
-  --bg: #0f1513;
-  --surface: #161d1b;
-  --ink: #eef2f0;
-  --ink-2: #c3ccc9;
-  --line: #6f7f7a;
-  --line-soft: #2c3633;
-  --teal: #5eead4;
-  --teal-strong: #2dd4bf;
-  --on-teal: #0f1513;
-  --focus: #5eead4;
-  --ok-bg: #11332f;
-  --ok-ink: #a7efe3;
-  --manual-bg: #3a2c10;
+  --bg: #0b2433;
+  --surface: #123447;
+  --ink: #f3efe6;
+  --ink-2: #c9d6da;
+  --line: #6f8f9c;
+  --line-soft: #1f4256;
+  --teal: #b5d6db;
+  --teal-strong: #9cc5cc;
+  --on-teal: #0b2433;
+  --focus: #b5d6db;
+  --ok-bg: #173f52;
+  --ok-ink: #cfe3e8;
+  --manual-bg: #3a2f0a;
   --manual-ink: #fcd88a;
-  --soon-bg: #26302d;
-  --soon-ink: #d3dbd8;
+  --soon-bg: #24495d;
+  --soon-ink: #c9d6da;
   --err-bg: #3b1616;
   --err-ink: #fecaca;
-  --code-bg: #0f1513;
+  --code-bg: #0b2433;
   color-scheme: dark;
 }
 
@@ -90,6 +90,7 @@ h1,
 h2,
 h3 {
   font-family: var(--display);
+  font-weight: 500;
   letter-spacing: -0.02em;
   text-wrap: balance;
   margin: 0;
@@ -162,7 +163,7 @@ section[id] {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font: 700 1.15rem var(--display);
+  font: 500 1.15rem var(--display);
   text-decoration: none;
   color: var(--ink);
 }
@@ -329,7 +330,7 @@ section {
   border-radius: 12px;
   display: inline-grid;
   place-items: center;
-  font: 800 1.1rem var(--display);
+  font: 600 1.1rem var(--display);
   background: var(--ok-bg);
   color: var(--ok-ink);
   border: 1px solid var(--line);
@@ -637,4 +638,14 @@ footer a {
 }
 details.manual[open] {
   flex: 1 1 100%;
+}
+/* The mark in a header is the arch alone, in the text's colour; its tile is for icons (the brand's charter). */
+.brand {
+  white-space: nowrap;
+}
+.brand svg > rect {
+  fill: none;
+}
+.brand svg g path[stroke] {
+  stroke: currentColor;
 }

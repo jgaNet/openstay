@@ -1,17 +1,17 @@
 /* The assistant's pages, for hosts and for travellers, in French and in English (site/assistant/, site/en/assistant/). */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#ffffff, #0d1514);
-  --alt: light-dark(#f2f7f6, #121d1c);
-  --ink: light-dark(#17201f, #e8efed);
-  --muted: light-dark(#55625f, #9fb0ac);
-  --teal: #0f766e;
-  --deep: light-dark(#0a4f4a, #08332f);
-  --soft: light-dark(#dcf1ed, #163633);
-  --line: light-dark(#dfe7e4, #25332f);
-  --card: light-dark(#ffffff, #16211f);
-  --sun: #f59e0b;
-  --tealink: light-dark(#0a4f4a, #5eead4);
+  --bg: light-dark(#ffffff, #0b2433);
+  --alt: light-dark(#f7f4ed, #0f2d3f);
+  --ink: light-dark(#0b2433, #f3efe6);
+  --muted: light-dark(#3d5562, #a9bfc6);
+  --teal: #1b4a61;
+  --deep: light-dark(#0b2433, #071a26);
+  --soft: light-dark(#ddebec, #173f52);
+  --line: light-dark(#e2dccf, #24495d);
+  --card: light-dark(#ffffff, #123447);
+  --sun: #f5b800;
+  --tealink: light-dark(#0b2433, #b5d6db);
 }
 :root[data-theme='light'] {
   color-scheme: light;
@@ -42,7 +42,7 @@ body {
 h1,
 h2,
 h3 {
-  font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
+  font-family: 'Fraunces', Inter, system-ui, sans-serif;
   line-height: 1.08;
   margin: 0;
 }
@@ -97,7 +97,7 @@ a {
   align-items: center;
   gap: 10px;
   font:
-    800 20px 'Plus Jakarta Sans',
+    500 20px 'Fraunces',
     Inter,
     sans-serif;
   margin-bottom: clamp(24px, 4vw, 48px);
@@ -107,7 +107,7 @@ a {
   max-width: 14ch;
 }
 .hero .lead {
-  color: #cfe7e2;
+  color: #cfe3e8;
 }
 .facts {
   display: flex;
@@ -131,9 +131,9 @@ a {
   padding: 0 24px;
   border-radius: 999px;
   background: #fff;
-  color: #0a4f4a;
+  color: #0b2433;
   font:
-    700 16px 'Plus Jakarta Sans',
+    700 16px 'Fraunces',
     Inter,
     sans-serif;
   text-decoration: none;
@@ -364,7 +364,7 @@ button:focus-visible {
   background: var(--teal);
   color: #fff;
   font:
-    800 18px 'Plus Jakarta Sans',
+    800 18px 'Fraunces',
     Inter,
     sans-serif;
 }
@@ -436,7 +436,7 @@ button:focus-visible {
   color: #fff;
 }
 .connect .lead {
-  color: #cfe7e2;
+  color: #cfe3e8;
 }
 .flow {
   display: grid;
@@ -465,13 +465,13 @@ button:focus-visible {
 .flow b {
   display: block;
   font:
-    700 17px 'Plus Jakarta Sans',
+    700 17px 'Fraunces',
     Inter,
     sans-serif;
   margin-bottom: 4px;
 }
 .flow span {
-  color: #cfe7e2;
+  color: #cfe3e8;
   font-size: 15px;
 }
 .mcp {
@@ -495,7 +495,7 @@ button:focus-visible {
   border: 0;
   padding: 0 18px;
   background: #fff;
-  color: #0a4f4a;
+  color: #0b2433;
   font:
     700 15px Inter,
     sans-serif;
@@ -544,7 +544,7 @@ footer {
   gap: 6px;
   font-size: 15px;
   margin: -28px 0 22px;
-  color: #cfe7e2;
+  color: #cfe3e8;
 }
 .crumbs {
   align-items: center;
@@ -570,4 +570,14 @@ footer {
 }
 footer p + p {
   margin-top: 8px;
+}
+/* The mark in a header is the arch alone, in the text's colour; its tile is for icons (the brand's charter). */
+.brand {
+  white-space: nowrap;
+}
+.brand svg > rect {
+  fill: none;
+}
+.brand svg g path[stroke] {
+  stroke: currentColor;
 }

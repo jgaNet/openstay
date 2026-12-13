@@ -8,26 +8,26 @@
 /** The site's tokens, light and dark, as `site/home.css` declares them in `:root`. */
 export const TOKENS = {
   light: {
-    '--bg': '#f6f7f6',
+    '--bg': '#f3efe6',
     '--surface': '#ffffff',
-    '--ink': '#17201f',
-    '--muted': '#5e6a68',
-    '--line': '#e3e7e5',
-    '--teal': '#0f766e',
-    '--teal-ink': '#0a4f4a',
-    '--teal-soft': '#dcf1ed',
+    '--ink': '#0b2433',
+    '--muted': '#3d5562',
+    '--line': '#e2dccf',
+    '--teal': '#1b4a61',
+    '--teal-ink': '#0b2433',
+    '--teal-soft': '#ddebec',
     '--on-teal': '#ffffff',
   },
   dark: {
-    '--bg': '#0f1513',
-    '--surface': '#161d1b',
-    '--ink': '#eef2f0',
-    '--muted': '#9eaba7',
-    '--line': '#26302d',
-    '--teal': '#2dd4bf',
-    '--teal-ink': '#a7efe3',
-    '--teal-soft': '#11332f',
-    '--on-teal': '#0f1513',
+    '--bg': '#0b2433',
+    '--surface': '#123447',
+    '--ink': '#f3efe6',
+    '--muted': '#a9bfc6',
+    '--line': '#24495d',
+    '--teal': '#9cc5cc',
+    '--teal-ink': '#cfe3e8',
+    '--teal-soft': '#173f52',
+    '--on-teal': '#0b2433',
   },
 } as const;
 
@@ -38,7 +38,7 @@ const declarations = (tokens: Record<string, string>) =>
 
 export const STYLES = `
 :root { ${declarations(TOKENS.light)} --shadow: 0 10px 30px rgba(23, 32, 31, 0.08);
-  --display: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --display: 'Fraunces', 'Inter', ui-sans-serif, system-ui, sans-serif;
   --body: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
 @media (prefers-color-scheme: dark) {
   :root { ${declarations(TOKENS.dark)} --shadow: 0 10px 30px rgba(0, 0, 0, 0.35); color-scheme: dark; }
@@ -52,8 +52,11 @@ button { font: inherit; }
 .wrap { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 .bar { background: var(--surface); border-bottom: 1px solid var(--line); }
 .bar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; }
-.brand { display: inline-flex; align-items: center; gap: 10px; font: 700 1.15rem var(--display); text-decoration: none; color: inherit; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font: 500 1.15rem var(--display); text-decoration: none; color: inherit; }
 .brand svg { width: 30px; height: 30px; }
+.brand { white-space: nowrap; }
+.brand svg > rect { fill: none; }
+.brand svg g path[stroke] { stroke: currentColor; }
 .auth { min-height: calc(100vh - 64px); display: grid; place-items: start center; padding-block: 40px 60px; }
 .auth-card { width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 28px 28px 24px; box-shadow: var(--shadow); }
 .auth-card h1 { font-size: 1.6rem; margin-bottom: 6px; }
@@ -85,4 +88,4 @@ button { font: inherit; }
 
 /** The site's mark, as its bar draws it. */
 export const BRAND_MARK =
-  '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>';
+  '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0b2433"/><g transform="translate(6.65 5) scale(.55)"><path d="M3 38V17a14 14 0 0 1 28 0v21" fill="none" stroke="#f3efe6" stroke-width="4.4"/><path d="M10 31a7 7 0 0 1 14 0z" fill="#f5b800"/><path d="M0 31h7M27 31h7M7 35.5h20" stroke="#f3efe6" stroke-width="3.2"/></g></svg>';
