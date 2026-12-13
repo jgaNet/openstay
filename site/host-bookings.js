@@ -107,6 +107,7 @@
     const summary = T.summary.replace('{here}', here).replace('{away}', away).replace('{nights}', nights);
     const period = T.period.replace('{range}', esc(range(long, form.elements.from.value, form.elements.to.value)));
     body.innerHTML = `<p class="muted" id="summary"><strong id="period">${period}</strong><br />${summary}</p>
+      <p class="origin-legend"><span><span class="origin-badge">${T.openstay}</span> ${T.legend.here}</span><span><span class="origin-badge away">${T.elsewhere}</span> ${T.legend.away}</span></p>
       <div class="table-scroll"><table class="ledger-table host-bookings">
         <caption class="sr-only">${T.caption}</caption>
         <thead><tr><th scope="col">${T.columns.dates}</th><th scope="col">${T.columns.listing}</th><th scope="col">${T.columns.origin}</th><th scope="col">${T.columns.guest}</th><th scope="col">${T.columns.status}</th><th scope="col">${T.columns.amount}</th><th scope="col"><span class="sr-only">${T.columns.action}</span></th></tr></thead>
@@ -115,7 +116,7 @@
             e => `<tr data-id="${esc(e.id)}" class="${e.elsewhere ? 'elsewhere' : 'here'}">
               <td data-label="${T.columns.dates}"><span class="stay-dates">${esc(range(short, e.checkIn, e.checkOut))}</span><br /><span class="muted small">${T.nights.replace('{n}', nightsOf(e))}</span></td>
               <td data-label="${T.columns.listing}">${esc((titles && titles.get(e.listingId)) || T.aListing)}</td>
-              <td data-label="${T.columns.origin}"><span class="origin-badge${e.elsewhere ? ' away' : ''}">${origin(e)}</span></td>
+              <td class="origin"><span class="origin-badge${e.elsewhere ? ' away' : ''}">${origin(e)}</span></td>
               <td data-label="${T.columns.guest}">${guest(e)}</td>
               <td data-label="${T.columns.status}">${status(e)}</td>
               <td data-label="${T.columns.amount}">${amount(e)}</td>
