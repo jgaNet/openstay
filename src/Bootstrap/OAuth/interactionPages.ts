@@ -127,7 +127,7 @@ const siteUrl = (site: string | undefined, language: Language, path: string) =>
 function page(language: Language, title: string, body: string, site?: string): string {
   const t = TEXTS[language];
   const home = siteUrl(site, language, '');
-  const brand = `${BRAND_MARK}\nAkoste`;
+  const brand = BRAND_MARK;
   return `<!DOCTYPE html>
 <html lang="${language}">
 <head>
@@ -141,7 +141,7 @@ function page(language: Language, title: string, body: string, site?: string): s
 <style>${STYLES}</style>
 </head>
 <body>
-<header class="bar"><div class="wrap">${home ? `<a class="brand" href="${escape(home)}" aria-label="Akoste">${brand}</a>` : `<span class="brand">${brand}</span>`}</div></header>
+<header class="bar"><div class="wrap">${home ? `<a class="brand" href="${escape(home)}" aria-label="Akoste">${brand}</a>` : `<span class="brand" role="img" aria-label="Akoste">${brand}</span>`}</div></header>
 <main class="wrap auth">
 <section class="auth-card" aria-labelledby="title">
 <h1 id="title">${escape(title)}</h1>

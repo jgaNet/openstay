@@ -639,13 +639,11 @@ footer a {
 details.manual[open] {
   flex: 1 1 100%;
 }
-/* The mark in a header is the arch alone, in the text's colour; its tile is for icons (the brand's charter). */
+/* The header carries the lockup: the arch, the name outlined and the quay, in the text's colour (the brand's charter). */
 .brand {
   white-space: nowrap;
 }
-.brand svg > rect {
-  fill: none;
-}
-.brand svg g path[stroke] {
-  stroke: currentColor;
+.brand svg {
+  width: auto;
+  height: 30px;
 }

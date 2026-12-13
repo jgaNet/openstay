@@ -1,3 +1,5 @@
+import { BRAND_MARK } from '@Bootstrap/OAuth/interactionStyles';
+
 /**
  * The pages search engines and assistants read (ADR 136, the indexable-pages storm): one per listing the search shows, one per
  * establishment the search of room types can show, one per city that has either, and an index of the cities; each in French and in
@@ -230,7 +232,7 @@ function page({ language, path, alternate, title, description, body, data, image
   <body data-page="indexable">
     <header class="bar">
       <div class="wrap">
-        <a class="brand" href="${root}${language === 'fr' ? '' : 'en/'}">Akoste</a>
+        <a class="brand" href="${root}${language === 'fr' ? '' : 'en/'}" aria-label="Akoste">${BRAND_MARK}</a>
         <a class="small" href="${root}${alternate.replace(/^\//, '')}" hreflang="${other(language)}">${t.other}</a>
       </div>
     </header>
