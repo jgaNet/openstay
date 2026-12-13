@@ -56,7 +56,7 @@
     const first = units.length ? await S.call('/listings/' + encodeURIComponent(units[0])) : null;
     const unit = first && first.status === 200 ? first.data : null;
     const photos = (unit && unit.photos) || [];
-    document.title = `${type.name} — ${establishment.name} — Port Ouvert`;
+    document.title = `${type.name} — ${establishment.name} — Escale`;
     // A hotel's address is public: its exact point, the establishment's, or its first room's when the API has only that.
     const place = type.location || establishment.location || (unit && unit.location) || null;
     const others = (establishment.roomTypes || []).filter(x => x.id !== type.id);

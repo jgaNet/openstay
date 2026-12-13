@@ -5,7 +5,7 @@ import {
 } from '@Contexts/Payments/Domain/PaymentCosts/PaymentCostsReadModels';
 
 /**
- * A month's payment costs from what the ledgers say for it (feature 83). A booking's fee is borne by its host, or by its traveller when the booking carries a card fee line (feature 90), a donation's by Port Ouvert,
+ * A month's payment costs from what the ledgers say for it (feature 83). A booking's fee is borne by its host, or by its traveller when the booking carries a card fee line (feature 90), a donation's by Escale,
  * and `fees` is the two together. A kind with no payment in the month is absent from `lines` and counts zero.
  */
 export function paymentCostsOf(

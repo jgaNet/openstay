@@ -87,7 +87,7 @@ import { PostgresRoomTypes } from '@Contexts/Hotels/Infrastructure/PostgresRoomT
  * The Hotels context (ADR 109, the hotels storm), wired to the database. `actors` answers, from Accounts, who owns, manages or views an
  * organisation and whether its owner declared its trader information (EstablishmentActors); `listings` answers, from Listings, a unit's
  * listing and the countries a listing may be in (UnitListings); `nights` answers, from Booking's calendars, what each night of a unit
- * is (UnitNights); `clock` is Port Ouvert's one now; `examples` answers, from Accounts, which hosts are examples (ExampleHosts). The policies say the units added, attached and detached, a type described and an
+ * is (UnitNights); `clock` is Escale's one now; `examples` answers, from Accounts, which hosts are examples (ExampleHosts). The policies say the units added, attached and detached, a type described and an
  * establishment placed on the map to Listings, a type's price to Pricing and the units blocked to Booking, each as an integration event
  * published through the outbox.
  */

@@ -1,9 +1,9 @@
 <!doctype html>
 <!--
-  Port Ouvert's traveller passport, an MCP Apps view (ADR 145, ADR 135): the passport show_my_passport answers, as the card a host the
+  Escale's traveller passport, an MCP Apps view (ADR 145, ADR 135): the passport show_my_passport answers, as the card a host the
   traveller asks sees — the name and the initial, the visas, and each element the traveller shows — beside the switches that show
   or hide each element (set_passport_visibility, through the host, on the person's gesture), the stamps of the completed stays and
-  the travel preferences, which are never shown. Presentation only: every value is the one Port Ouvert answered, the photo inline as
+  the travel preferences, which are never shown. Presentation only: every value is the one Escale answered, the photo inline as
   the tool answered it, and a refusal is named by its rule. What every view shares is inlined.
 -->
 <html lang="fr">
@@ -11,7 +11,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>Port Ouvert</title>
+    <title>Escale</title>
     <style data-include="shared/view.css"></style>
     <style>
       main { max-width: 760px; }
@@ -82,19 +82,19 @@
             refreshed: 'Passeport actualisé.',
             fullscreen: 'Plein écran',
             exitFullscreen: 'Quitter le plein écran',
-            refused: 'Port Ouvert a refusé',
+            refused: 'Escale a refusé',
             failed: 'L’opération n’a pas abouti.',
             cancelled: 'La lecture a été annulée.',
             colon: ' : ',
             title: 'Mon passeport',
-            kicker: 'PASSEPORT PORT OUVERT',
-            noName: 'Voyageur Port Ouvert',
+            kicker: 'PASSEPORT ESCALE',
+            noName: 'Voyageur Escale',
             photoAlt: 'Photo du voyageur',
             visaEmail: 'E-mail vérifié',
             visaTwoFactor: 'Double authentification',
             toObtain: 'à obtenir',
             speaks: 'Parle',
-            since: month => `Voyage avec Port Ouvert depuis ${month}`,
+            since: month => `Voyage avec Escale depuis ${month}`,
             hostSees: 'Ce que l’hôte voit',
             hostSeesNote: 'Seulement l’hôte d’une de vos demandes ou réservations. Le prénom, les visas, le tampon de bienvenue et les avis des hôtes sont toujours montrés.',
             elements: { photo: 'Photo', presentation: 'Présentation', languages: 'Langues', city: 'Ville', since: 'Voyageur depuis', stamps: 'Tampons' },
@@ -121,7 +121,7 @@
             currency: 'Devise',
             eachOwn: 'Celle de chaque logement',
             edit: 'Modifier ma présentation',
-            ask: { edit: 'Je voudrais modifier la présentation de mon passeport Port Ouvert.' },
+            ask: { edit: 'Je voudrais modifier la présentation de mon passeport Escale.' },
           },
           en: {
             loading: 'Loading the passport…',
@@ -130,19 +130,19 @@
             refreshed: 'Passport refreshed.',
             fullscreen: 'Full screen',
             exitFullscreen: 'Exit full screen',
-            refused: 'Port Ouvert refused',
+            refused: 'Escale refused',
             failed: 'The operation did not complete.',
             cancelled: 'The read was cancelled.',
             colon: ': ',
             title: 'My passport',
-            kicker: 'PORT OUVERT PASSPORT',
-            noName: 'Port Ouvert traveller',
+            kicker: 'ESCALE PASSPORT',
+            noName: 'Escale traveller',
             photoAlt: 'The traveller’s photo',
             visaEmail: 'Email verified',
             visaTwoFactor: 'Two-factor authentication',
             toObtain: 'to obtain',
             speaks: 'Speaks',
-            since: month => `Travelling with Port Ouvert since ${month}`,
+            since: month => `Travelling with Escale since ${month}`,
             hostSees: 'What the host sees',
             hostSeesNote: 'Only the host of one of your requests or bookings. The first name, the visas, the welcome stamp and the reviews by hosts are always shown.',
             elements: { photo: 'Photo', presentation: 'About', languages: 'Languages', city: 'City', since: 'Travelling since', stamps: 'Stamps' },
@@ -169,7 +169,7 @@
             currency: 'Currency',
             eachOwn: 'Each place’s own',
             edit: 'Edit my presentation',
-            ask: { edit: 'I would like to change the presentation of my Port Ouvert passport.' },
+            ask: { edit: 'I would like to change the presentation of my Escale passport.' },
           },
         };
 

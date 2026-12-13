@@ -1,6 +1,6 @@
 ---
 name: book-a-stay
-description: Book a stay on Port Ouvert for the signed-in traveller, pay for it, hold nights while they decide, move its dates or cancel it — each on the person's approval granted on Port Ouvert's page. Use when a traveller wants to book, pay, change or cancel a stay, or asks about their quotes, holds and bookings.
+description: Book a stay on Escale for the signed-in traveller, pay for it, hold nights while they decide, move its dates or cancel it — each on the person's approval granted on Escale's page. Use when a traveller wants to book, pay, change or cancel a stay, or asks about their quotes, holds and bookings.
 ---
 
 The traveller decides and grants; you prepare and hand them the link. Never book, pay, move or cancel on

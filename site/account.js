@@ -341,10 +341,10 @@
           const secret = started.result.secret;
           const uri =
             'otpauth://totp/' +
-            encodeURIComponent('Port Ouvert:' + me.email) +
+            encodeURIComponent('Escale:' + me.email) +
             '?secret=' +
             secret +
-            '&issuer=Port%20Ouvert&algorithm=SHA1&digits=6&period=30';
+            '&issuer=Escale&algorithm=SHA1&digits=6&period=30';
           box.innerHTML = `<ol class="tfa-steps">
               <li>${F.step1}<div class="tfa-qr" id="tfa-qr" aria-label="${F.qr}"></div><p class="muted small">${F.manual} <code class="tfa-secret">${S.esc(secret.replace(/(.{4})/g, '$1 ').trim())}</code></p></li>
               <li>${F.step2}<form id="tfa-confirm" class="inline" novalidate><div class="field"><label for="tfa-code">${F.code}</label><input id="tfa-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required /></div><button class="pill-btn primary" type="submit">${F.confirm}</button></form></li>

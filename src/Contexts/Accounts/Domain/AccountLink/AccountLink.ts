@@ -27,14 +27,14 @@ export interface SubjectClaims {
 /** What the link needs to know of the account the email names, read by the handler and handed over as plain values. */
 export interface LinkableAccount {
   id: Id;
-  /** Whether the account verified that email on Port Ouvert (request 76). */
+  /** Whether the account verified that email on Escale (request 76). */
   emailVerified: boolean;
 }
 
 /**
- * A link between a subject the authorization server knows and a Port Ouvert account (ADR 103): made once, the first time a
+ * A link between a subject the authorization server knows and an Escale account (ADR 103): made once, the first time a
  * token with that subject is seen, and from then on what says who is calling. It is made on an email both sides have
- * verified: the issuer vouching for it proves the person owns it, Port Ouvert's own verification proves the account with that
+ * verified: the issuer vouching for it proves the person owns it, Escale's own verification proves the account with that
  * email is theirs too, so a sign-up with someone else's email, never verified, is never taken by the email's owner, and the
  * owner's token never lands on a stranger's account. The account reads its links and removes one; a removed link stays, with
  * the time it was removed, and a token with that subject proves nothing until the subject is linked again.
@@ -66,7 +66,7 @@ export class AccountLink extends AggregateRoot {
   /**
    * Links the subject the claims name to the account its email names. Refused when the issuer carries no email or does not
    * vouch for it, or when no account carries it (UnknownSubject: the person signs up first), and when the account has not
-   * verified that email on Port Ouvert (AccountEmailNotVerified). Records `SubjectLinked`.
+   * verified that email on Escale (AccountEmailNotVerified). Records `SubjectLinked`.
    */
   static link({
     claims,

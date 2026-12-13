@@ -22,7 +22,7 @@ let api: string;
 
 beforeAll(async () => {
   app = await createApplication({
-    mailFrom: 'Port Ouvert <openstay@exostic.test>',
+    mailFrom: 'Escale <openstay@exostic.test>',
     mailer: async email => {
       sent.push(email);
     },
@@ -167,7 +167,7 @@ describe('the push channel', () => {
     expect(sent.some(email => email.to === 'push-host@example.com')).toBe(true);
     expect(push.payload).toEqual({
       title: 'New message',
-      body: 'You have a new message on Port Ouvert.',
+      body: 'You have a new message on Escale.',
       url: `https://openstay.example.test/en/messages/#${conversation}`,
       tag: `conversation-${conversation}`,
     });

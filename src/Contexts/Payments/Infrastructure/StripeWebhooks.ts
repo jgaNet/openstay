@@ -7,11 +7,11 @@ import { amount, child, StripeApi, StripeObject, text } from '@Contexts/Payments
 import { accountStatus } from '@Contexts/Payments/Infrastructure/StripePaymentProvider';
 
 /**
- * Stripe's webhooks, read into Port Ouvert's events (docs/brief.md §4.7, ADR 31). A body is Stripe's when `Stripe-Signature` holds a `v1` that is the
+ * Stripe's webhooks, read into Escale's events (docs/brief.md §4.7, ADR 31). A body is Stripe's when `Stripe-Signature` holds a `v1` that is the
  * HMAC-SHA256 of `<t>.<body>` under one of the endpoints' secrets (the platform's and the Connect one's), stamped less than five
- * minutes ago. What it says is worded as Port Ouvert's commands take it:
+ * minutes ago. What it says is worded as Escale's commands take it:
  *
- * | Stripe                                                        | Port Ouvert            |
+ * | Stripe                                                        | Escale            |
  * | ------------------------------------------------------------- | ------------------- |
  * | `checkout.session.completed` (paid), `…async_payment_succeeded` | `payment.succeeded` |
  * | `checkout.session.async_payment_failed`, `…expired`           | `payment.failed`    |
@@ -220,7 +220,7 @@ export class StripeWebhooks implements IProviderWebhooks {
     }
   }
 
-  /** A paid session as Port Ouvert's `payment.succeeded`: its amount, and Stripe's fee, read from the charge's balance transaction. */
+  /** A paid session as Escale's `payment.succeeded`: its amount, and Stripe's fee, read from the charge's balance transaction. */
   async #succeeded(session: StripeObject): Promise<{ type: string; data: Record<string, unknown> } | Unavailable> {
     const paymentIntent = text(session, 'payment_intent');
     if (!paymentIntent) return new Unavailable(`the session ${text(session, 'id')} has no PaymentIntent`);
@@ -239,7 +239,7 @@ export class StripeWebhooks implements IProviderWebhooks {
   }
 
   /**
-   * An invoice of a subscription paid, as Port Ouvert's `subscription.charged` (ADR 139): the invoice is the month's charge, its reference is
+   * An invoice of a subscription paid, as Escale's `subscription.charged` (ADR 139): the invoice is the month's charge, its reference is
    * the Subscription's, and Stripe's fee is read from its charge's balance transaction. An invoice of nothing, or of no subscription, is
    * nothing to apply.
    */
@@ -270,7 +270,7 @@ export class StripeWebhooks implements IProviderWebhooks {
     };
   }
 
-  /** The Checkout Session a PaymentIntent was paid in: the provider's payment as Port Ouvert knows it. */
+  /** The Checkout Session a PaymentIntent was paid in: the provider's payment as Escale knows it. */
   async #sessionOf(paymentIntent: string | undefined): Promise<string | undefined | Unavailable> {
     if (!paymentIntent) return undefined;
     const sessions = await this.stripe.get('/v1/checkout/sessions', { payment_intent: paymentIntent, limit: 1 });

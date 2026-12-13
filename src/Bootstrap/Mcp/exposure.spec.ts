@@ -417,7 +417,7 @@ describe('the exposure fragments', () => {
     });
     expect(validateExposures([approved], operations)).toEqual([expect.stringMatching(/takes no approval/)]);
     expect(validateExposures([quote('L2', ['everything'])], operations)).toEqual([
-      expect.stringMatching(/not a scope Port Ouvert publishes/),
+      expect.stringMatching(/not a scope Escale publishes/),
       expect.stringMatching(/needs a :write scope/),
     ]);
     const read = parsed({
@@ -507,7 +507,7 @@ describe('the exposure fragments', () => {
     );
     expect(validateExposures([parsed({ security: { caller: 'anyone', scopes: ['x'] } })], operations)).toEqual([
       expect.stringMatching(/requires no scope/),
-      expect.stringMatching(/not a scope Port Ouvert publishes/),
+      expect.stringMatching(/not a scope Escale publishes/),
     ]);
     expect(
       validateExposures([parsed({}), parsed({ operation: 'GetListing', context: 'Listings' })], operations),

@@ -1,175 +1,175 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
-    <loc>https://portouvert.exostic.com/</loc>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/" />
+    <loc>https://escale.exostic.com/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://escale.exostic.com/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/" />
     <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://portouvert.exostic.com/en/</loc>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/" />
+    <loc>https://escale.exostic.com/en/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://escale.exostic.com/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/" />
     <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://portouvert.exostic.com/connect/</loc>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/connect/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/connect/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/connect/" />
+    <loc>https://escale.exostic.com/connect/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://escale.exostic.com/connect/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/connect/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/connect/" />
     <lastmod>2026-12-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://portouvert.exostic.com/en/connect/</loc>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/connect/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/connect/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/connect/" />
+    <loc>https://escale.exostic.com/en/connect/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://escale.exostic.com/connect/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/connect/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/connect/" />
     <lastmod>2026-12-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://portouvert.exostic.com/developers/</loc>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/developers/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/developers/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/developers/" />
+    <loc>https://escale.exostic.com/developers/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://escale.exostic.com/developers/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/developers/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/developers/" />
     <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://portouvert.exostic.com/en/developers/</loc>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/developers/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/developers/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/developers/" />
+    <loc>https://escale.exostic.com/en/developers/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://escale.exostic.com/developers/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/developers/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/developers/" />
     <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://portouvert.exostic.com/llms.txt</loc>
+    <loc>https://escale.exostic.com/llms.txt</loc>
     <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://portouvert.exostic.com/llms-fr.txt</loc>
+    <loc>https://escale.exostic.com/llms-fr.txt</loc>
     <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://portouvert.exostic.com/privacy/</loc>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/privacy/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/privacy/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/privacy/" />
+    <loc>https://escale.exostic.com/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://escale.exostic.com/privacy/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/privacy/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/privacy/" />
     <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://portouvert.exostic.com/en/privacy/</loc>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/privacy/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/privacy/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/privacy/" />
+    <loc>https://escale.exostic.com/en/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://escale.exostic.com/privacy/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/privacy/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/privacy/" />
     <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://portouvert.exostic.com/terms/</loc>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/terms/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/terms/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/terms/" />
+    <loc>https://escale.exostic.com/terms/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://escale.exostic.com/terms/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/terms/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/terms/" />
     <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://portouvert.exostic.com/en/terms/</loc>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/terms/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/terms/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/terms/" />
+    <loc>https://escale.exostic.com/en/terms/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://escale.exostic.com/terms/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/terms/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/terms/" />
     <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://portouvert.exostic.com/support/</loc>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/support/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/support/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/support/" />
+    <loc>https://escale.exostic.com/support/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://escale.exostic.com/support/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/support/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/support/" />
     <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://portouvert.exostic.com/en/support/</loc>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/support/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/support/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/support/" />
+    <loc>https://escale.exostic.com/en/support/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://escale.exostic.com/support/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/support/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/support/" />
     <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://portouvert.exostic.com/assistant/hosts/</loc>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/assistant/hosts/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/assistant/hosts/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/assistant/hosts/" />
+    <loc>https://escale.exostic.com/assistant/hosts/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://escale.exostic.com/assistant/hosts/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/assistant/hosts/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/assistant/hosts/" />
     <lastmod>2026-12-12</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://portouvert.exostic.com/en/assistant/hosts/</loc>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/assistant/hosts/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/assistant/hosts/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/assistant/hosts/" />
+    <loc>https://escale.exostic.com/en/assistant/hosts/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://escale.exostic.com/assistant/hosts/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/assistant/hosts/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/assistant/hosts/" />
     <lastmod>2026-12-12</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://portouvert.exostic.com/assistant/travellers/</loc>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/assistant/travellers/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/assistant/travellers/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/assistant/travellers/" />
+    <loc>https://escale.exostic.com/assistant/travellers/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://escale.exostic.com/assistant/travellers/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/assistant/travellers/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/assistant/travellers/" />
     <lastmod>2026-12-12</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://portouvert.exostic.com/en/assistant/travellers/</loc>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/assistant/travellers/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/assistant/travellers/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/assistant/travellers/" />
+    <loc>https://escale.exostic.com/en/assistant/travellers/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://escale.exostic.com/assistant/travellers/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/assistant/travellers/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/assistant/travellers/" />
     <lastmod>2026-12-12</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://portouvert.exostic.com/search/</loc>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/search/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/search/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/search/" />
+    <loc>https://escale.exostic.com/search/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://escale.exostic.com/search/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/search/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/search/" />
     <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://portouvert.exostic.com/en/search/</loc>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/search/" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/search/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/search/" />
+    <loc>https://escale.exostic.com/en/search/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://escale.exostic.com/search/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/search/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/search/" />
     <lastmod>2026-12-12</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>

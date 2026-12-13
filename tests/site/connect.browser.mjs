@@ -17,7 +17,7 @@ const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
 const SHOTS = process.env.SCREENSHOTS || '';
 const MCP = 'https://api.openstay.exostic.com/mcp';
 const CLAUDE_LINK =
-  'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Port%20Ouvert&connectorUrl=' +
+  'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Escale&connectorUrl=' +
   encodeURIComponent(MCP);
 
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.xml': 'application/xml', '.txt': 'text/plain' }; // prettier-ignore

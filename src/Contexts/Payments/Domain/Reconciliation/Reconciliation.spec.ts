@@ -3,7 +3,7 @@ import { reconcile } from '@Contexts/Payments/Domain/Reconciliation/Reconciliati
 const DAY = '2026-03-02';
 
 describe('reconcile', () => {
-  it('matches a movement the provider and Port Ouvert both have, by its type and booking, with the same amount', () => {
+  it('matches a movement the provider and Escale both have, by its type and booking, with the same amount', () => {
     const result = reconcile(
       DAY,
       [{ type: 'charge', reference: 'bk_1', currency: 'EUR', amount: 12000 }],
@@ -26,7 +26,7 @@ describe('reconcile', () => {
     expect(result).toEqual({ date: DAY, matched: 1, mismatches: [] });
   });
 
-  it('names a movement the provider has and Port Ouvert does not, with null where Port Ouvert has none', () => {
+  it('names a movement the provider has and Escale does not, with null where Escale has none', () => {
     const result = reconcile(DAY, [{ type: 'payout', reference: 'bk_2', currency: 'EUR', amount: -9000 }], []);
 
     expect(result).toEqual({
@@ -36,7 +36,7 @@ describe('reconcile', () => {
     });
   });
 
-  it('names a movement Port Ouvert has and the provider does not, with null where the provider has none', () => {
+  it('names a movement Escale has and the provider does not, with null where the provider has none', () => {
     const result = reconcile(DAY, [], [{ type: 'refund', reference: 'bk_3', currency: 'EUR', amount: -4000 }]);
 
     expect(result).toEqual({

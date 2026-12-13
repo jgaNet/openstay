@@ -1,7 +1,7 @@
 // A booking request, for its host: the page a request's email links to (`request/#<booking id>`). It reads the booking
 // (GET /bookings/{id}, which its host may read) and its listing (GET /listings/{id}), shows the stay, the price and when the
 // request expires, and lets the host accept it (POST /bookings/{id}/accept) or decline it (POST /bookings/{id}/decline),
-// signed in on Port Ouvert's own page. The page decides nothing: who may answer, and until when, is the API's to refuse.
+// signed in on Escale's own page. The page decides nothing: who may answer, and until when, is the API's to refuse.
 (() => {
   const T = window.OPENSTAY_UI;
   const S = window.OpenStay;

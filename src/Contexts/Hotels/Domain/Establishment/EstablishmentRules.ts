@@ -51,7 +51,7 @@ export function checkDetails(raw: {
   return Result.ok({ name, description: description.data, address, receptionHours: hours.data });
 }
 
-/** The city (trimmed), the country (two capitals) and the currency (one Port Ouvert prices in). */
+/** The city (trimmed), the country (two capitals) and the currency (one Escale prices in). */
 export function checkPlace(raw: { city: unknown; country: unknown; currency: unknown }): IResult<EstablishmentPlace> {
   const city = trimmedWithin(raw.city, 100);
   if (city === null) return Result.fail(new InvalidEstablishmentCity(raw.city));

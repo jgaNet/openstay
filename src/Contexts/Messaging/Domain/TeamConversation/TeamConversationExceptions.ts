@@ -6,7 +6,7 @@ export class NotAnAdministrator extends Exception {
     super({
       service: 'Messaging',
       type: 'NotAnAdministrator',
-      message: 'Only an administrator writes as the Port Ouvert team and reads its conversations',
+      message: 'Only an administrator writes as the Escale team and reads its conversations',
     });
   }
 }

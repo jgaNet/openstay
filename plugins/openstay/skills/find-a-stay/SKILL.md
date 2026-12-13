@@ -1,6 +1,6 @@
 ---
 name: find-a-stay
-description: Find and compare accommodations on Port Ouvert for a city or an area, dates and guests, on their full price rather than the nightly one. Use when someone looks for a place to stay, asks what a stay would cost, or wants to compare candidates; no account is needed.
+description: Find and compare accommodations on Escale for a city or an area, dates and guests, on their full price rather than the nightly one. Use when someone looks for a place to stay, asks what a stay would cost, or wants to compare candidates; no account is needed.
 ---
 
 Use the public tools: none of this needs the person to sign in.

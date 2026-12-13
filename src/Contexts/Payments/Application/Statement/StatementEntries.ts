@@ -4,7 +4,7 @@ import { Payout } from '@Contexts/Payments/Domain/Payout/Payout';
 
 /**
  * The moment a webhook says something happened: the provider's `created`, in seconds, as an instant. A webhook without a usable time
- * is taken as applied now, the one moment Port Ouvert knows (ADR 39).
+ * is taken as applied now, the one moment Escale knows (ADR 39).
  */
 export function providerMoment(created: unknown, now: Date): Date {
   const moment = typeof created === 'number' ? new Date(created * 1000) : new Date(NaN);

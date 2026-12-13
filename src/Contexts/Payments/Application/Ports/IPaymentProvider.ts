@@ -8,7 +8,7 @@ export interface ProviderAccount {
 }
 
 /**
- * How a host completes and manages their account in Port Ouvert's own page: a short-lived session of the provider's embedded
+ * How a host completes and manages their account in Escale's own page: a short-lived session of the provider's embedded
  * components (Stripe Connect's Account Session, its client secret single-use and soon expired), or, from a provider that has none,
  * the link to its onboarding page (the payouts-page storm).
  */
@@ -113,7 +113,7 @@ export interface IPaymentProvider {
   onboardingLink(request: { account: string; reference: string; idempotencyKey: string }): Promise<IResult<string>>;
 
   /**
-   * A session in which the host completes and manages the account `account` in Port Ouvert's page, asked each time the page is
+   * A session in which the host completes and manages the account `account` in Escale's page, asked each time the page is
    * opened and kept nowhere: the provider's embedded components where it has them, its onboarding link otherwise.
    */
   payoutSession(request: {
@@ -128,7 +128,7 @@ export interface IPaymentProvider {
    */
   createPayment(request: {
     amount: number;
-    /** The currency of the amount, ISO 4217: Port Ouvert always sends it (ADR 86). */
+    /** The currency of the amount, ISO 4217: Escale always sends it (ADR 86). */
     currency: string;
     reference: string;
     idempotencyKey: string;
@@ -165,7 +165,7 @@ export interface IPaymentProvider {
 
   /**
    * Opens a page where a traveller's card is verified, never charged, under `reference` (`card-check:<account>`): what a free stay needs
-   * (the free-hosting storm). The page sends the traveller back to `returnPath`, a path on Port Ouvert's site. The same `idempotencyKey`
+   * (the free-hosting storm). The page sends the traveller back to `returnPath`, a path on Escale's site. The same `idempotencyKey`
    * sent again gives the first page again, never a second one.
    */
   createCardCheck(request: {
@@ -209,7 +209,7 @@ export interface IPaymentProvider {
   refund(request: {
     payment: string;
     amount: number;
-    /** The currency of the amount, ISO 4217: Port Ouvert always sends it (ADR 86). */
+    /** The currency of the amount, ISO 4217: Escale always sends it (ADR 86). */
     currency: string;
     reference: string;
     idempotencyKey: string;
@@ -222,7 +222,7 @@ export interface IPaymentProvider {
   payout(request: {
     account: string;
     amount: number;
-    /** The currency of the amount, ISO 4217: Port Ouvert always sends it (ADR 86). */
+    /** The currency of the amount, ISO 4217: Escale always sends it (ADR 86). */
     currency: string;
     reference: string;
     idempotencyKey: string;

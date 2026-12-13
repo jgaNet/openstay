@@ -3,7 +3,7 @@
 // a message (POST /conversations/{id}/messages) with the files uploaded first (POST /conversations/{id}/attachments); a first
 // message about a listing, from its page or a booking, comes as ?listing=<id>[&booking=<id>] and starts the conversation
 // (POST /conversations), or adds to the one that exists. A message of the other side can be reported (POST
-// /messages/{id}/report). The conversation with the Port Ouvert team (ADR 133) is one of them (GET /team-conversation), answered
+// /messages/{id}/report). The conversation with the Escale team (ADR 133) is one of them (GET /team-conversation), answered
 // there (POST /team-conversation/messages) and marked read (POST /team-conversations/{id}/read); #team writes to it first.
 // The page decides nothing: what is masked, refused or unread is the API's, shown in the page's words.
 (() => {
@@ -164,7 +164,7 @@
     startPolling();
   }
 
-  // ---- the conversation with the Port Ouvert team -------------------------------------------------------------------------
+  // ---- the conversation with the Escale team -------------------------------------------------------------------------
   async function openTeam() {
     openId = 'team';
     shownCount = 0;

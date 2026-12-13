@@ -64,7 +64,7 @@ describe('GetHostPageQueryHandler (the direct-channel storm)', () => {
     });
   });
 
-  it('names the owner by what Port Ouvert already shows of it: an organisation’s name, a professional host’s legal name', async () => {
+  it('names the owner by what Escale already shows of it: an organisation’s name, a professional host’s legal name', async () => {
     const organisation = await handler({
       id: 'page-1',
       name: 'agence',

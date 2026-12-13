@@ -3,9 +3,9 @@ context: Listings
 mcp:
   name: upload_listing_photos
   description: >-
-    Adds photos the host sent or chose in ChatGPT to one of their Port Ouvert listings, up to twenty at once, in the order given; the
+    Adds photos the host sent or chose in ChatGPT to one of their Escale listings, up to twenty at once, in the order given; the
     first photo of a listing is its cover. Pass each file as ChatGPT gives it (file_id and download_url; mime_type and file_name
-    are optional and never trusted). Port Ouvert reads each file itself, from its bytes: a JPEG, a PNG or a WebP of 10 MB at most,
+    are optional and never trusted). Escale reads each file itself, from its bytes: a JPEG, a PNG or a WebP of 10 MB at most,
     12,000 pixels a side at most, that decodes as an image; it turns it upright and removes its metadata (GPS included). Each file
     is answered on its own, in results: uploaded, alreadyImported (the same file or the same image is already on the listing:
     calling again after a timeout adds nothing) or rejected with the rule's name in error.code and what the host can do in

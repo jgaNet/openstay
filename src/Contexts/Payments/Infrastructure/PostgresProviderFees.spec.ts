@@ -3,7 +3,7 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 
 import { PostgresProviderFees } from './PostgresProviderFees';
 
-describe('The provider fees kept at Port Ouvert’s clock (feature 82, ADR 83)', () => {
+describe('The provider fees kept at Escale’s clock (feature 82, ADR 83)', () => {
   let database: PostgresDatabase;
   let fees: PostgresProviderFees;
 

@@ -142,7 +142,7 @@ export const GetOutsideEarningsResSchema = {
   200: {
     type: 'array',
     description:
-      'What the host said the stays taken elsewhere were let for, by arrival month and currency; never what Port Ouvert moved',
+      'What the host said the stays taken elsewhere were let for, by arrival month and currency; never what Escale moved',
     items: {
       type: 'object',
       required: ['month', 'currency', 'amount', 'stays'],

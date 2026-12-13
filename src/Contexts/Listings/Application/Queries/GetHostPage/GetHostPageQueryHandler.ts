@@ -12,7 +12,7 @@ import { IListingRatings } from '@Contexts/Listings/Application/Ports/IListingRa
 /**
  * A page as anyone reads it, signed in or not, at /h/{name} (the direct-channel storm): its name, its owner's public name, and the
  * listings it shows, decided at the read (`listingsShownOn`), each as a card like the search's — with its rating as of the clock's
- * day, from Reviews (ADR 61). The owner's public name is what Port Ouvert already shows of it to anyone: an organisation's name, and
+ * day, from Reviews (ADR 61). The owner's public name is what Escale already shows of it to anyone: an organisation's name, and
  * for an account the legal name it declared as a trader, `null` while it is private (request 78). Nothing else of the owner is
  * read. A name no page has is not found, as any other read.
  */

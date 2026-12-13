@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  Port Ouvert's listing gallery, an MCP Apps view (ADR 135): the photos show_listing_photos answers, in the listing's order, the first
+  Escale's listing gallery, an MCP Apps view (ADR 135): the photos show_listing_photos answers, in the listing's order, the first
   the cover, each opened in the gallery, its format and size beside it. Presentation only: it shows what the tool answered and asks
   for it again only through the host (tools/call), after a photo was added, removed or reordered, and then says what changed. It
   never sees a token, fetches nothing itself, loads images only from the photos' origins, and puts no image in place of one that
@@ -11,7 +11,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>Port Ouvert</title>
+    <title>Escale</title>
     <style data-include="shared/view.css"></style>
     <style>
       .grid { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
@@ -42,7 +42,7 @@
             refresh: 'Actualiser',
             fullscreen: 'Plein écran',
             exitFullscreen: 'Quitter le plein écran',
-            refused: 'Port Ouvert a refusé de montrer ces photos',
+            refused: 'Escale a refusé de montrer ces photos',
             failed: 'Les photos n’ont pas pu être chargées.',
             cancelled: 'L’affichage a été annulé.',
             colon: ' : ',
@@ -75,7 +75,7 @@
             refresh: 'Refresh',
             fullscreen: 'Full screen',
             exitFullscreen: 'Exit full screen',
-            refused: 'Port Ouvert refused to show these photos',
+            refused: 'Escale refused to show these photos',
             failed: 'The photos could not be loaded.',
             cancelled: 'The display was cancelled.',
             colon: ': ',

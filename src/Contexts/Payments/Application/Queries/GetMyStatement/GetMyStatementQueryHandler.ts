@@ -13,7 +13,7 @@ export type GetMyStatementQuery = { from: unknown; to: unknown; currency?: unkno
 
 /**
  * A host reads their statement over a range of days, in one currency: every movement of money of their bookings in it, the oldest
- * first, and what Port Ouvert holds for the host in it up to the range's end (ADR 39, ADR 88). The euro when no currency is asked; a
+ * first, and what Escale holds for the host in it up to the range's end (ADR 39, ADR 88). The euro when no currency is asked; a
  * currency that is not one of the four is refused. Only a host has one, so any other caller is refused as a non-host is for payouts
  * (ADR 37).
  */

@@ -11,7 +11,7 @@ export class ApprovalRequestedEvent extends DomainEvent<{
 }> {}
 
 /**
- * The person granted the approval, on Port Ouvert's page, under their own session. It carries what the operation runs with (ADR 119):
+ * The person granted the approval, on Escale's page, under their own session. It carries what the operation runs with (ADR 119):
  * the client that asked, or null, and the arguments the approval holds, as they were when it was granted.
  */
 export class ApprovalGrantedEvent extends DomainEvent<{
@@ -33,7 +33,7 @@ export class ApprovalUsedEvent extends DomainEvent<{
   at: string;
 }> {}
 
-/** The person said no, on Port Ouvert's page (ADR 119): the approval is refused for good, and nothing runs on it. */
+/** The person said no, on Escale's page (ADR 119): the approval is refused for good, and nothing runs on it. */
 export class ApprovalRefusedEvent extends DomainEvent<{
   approvalId: string;
   accountId: string;

@@ -8,7 +8,7 @@ export interface DonationLedgerEntry {
   amount: number;
 }
 
-/** Port Ouvert's donations' ledger: the lines a donation's confirmed money makes, written in the transaction that confirmed it (feature 80). */
+/** Escale's donations' ledger: the lines a donation's confirmed money makes, written in the transaction that confirmed it (feature 80). */
 export interface IDonationLedger {
   record(entries: DonationLedgerEntry[]): Promise<void>;
 }

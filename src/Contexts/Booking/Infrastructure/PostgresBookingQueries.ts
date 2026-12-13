@@ -25,7 +25,7 @@ function nightsBetween(checkIn: string, checkOut: string): number {
 
 /** The bookings' read models, read from the table the bookings are written to. Created by PostgresBookings. */
 export class PostgresBookingQueries implements IBookingQueries {
-  /** `clock` is Port Ouvert's now, which says whether a request is past its time (ADR 59). */
+  /** `clock` is Escale's now, which says whether a request is past its time (ADR 59). */
   constructor(
     private readonly database: PostgresDatabase,
     private readonly clock: Clock,

@@ -6,7 +6,7 @@ import { UnknownBookingSource } from './BookingExceptions';
 export type BookingSourceName = 'hostPage' | 'widget' | 'search' | 'link' | 'assistant';
 
 /**
- * Where a booking came from (the direct-channel storm): the host's page, the widget on the host's own site, Port Ouvert's search, or
+ * Where a booking came from (the direct-channel storm): the host's page, the widget on the host's own site, Escale's search, or
  * a link — any other way in, and a booking that says nothing. A booking made through an assistant is the assistant's, whatever it
  * says. It is a statistic for the host and nothing else: never shown to the traveller, never a price or a rule, and unproven, as
  * the client says it.

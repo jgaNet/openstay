@@ -220,7 +220,7 @@ async function paidStay(label: string, enableAtProvider: boolean) {
     }),
   ).toBe(200);
   await confirmArrival(bookingId, traveller);
-  // The account is enabled in Port Ouvert, so the sweep opens the payout; the provider decides whether it is made.
+  // The account is enabled in Escale, so the sweep opens the payout; the provider decides whether it is made.
   expect(
     await webhook({
       id: `evt_dispute_account_${label}`,

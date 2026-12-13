@@ -1,8 +1,8 @@
 import { DomainEvent } from '@Architecture/Domain';
 
 /**
- * A message was written in an account's conversation with the Port Ouvert team (ADR 133): by the account, or by an administrator as the
- * team (`fromTeam`). `senderId` is who wrote it; `sentAt` when, as an ISO 8601 instant of Port Ouvert's clock.
+ * A message was written in an account's conversation with the Escale team (ADR 133): by the account, or by an administrator as the
+ * team (`fromTeam`). `senderId` is who wrote it; `sentAt` when, as an ISO 8601 instant of Escale's clock.
  */
 export class TeamMessageSentEvent extends DomainEvent<{
   conversationId: string;

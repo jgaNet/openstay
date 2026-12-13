@@ -86,7 +86,7 @@ async function signedUp(email: string, roles: string[]): Promise<Person> {
   return { token, id: me.id };
 }
 
-/** The Port Ouvert day `days` after the machine's today (UTC). */
+/** The Escale day `days` after the machine's today (UTC). */
 const dayAhead = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
 async function publishedListing(host: Person, title = 'A place'): Promise<string> {
@@ -591,7 +591,7 @@ describe('Moderation → Reviews', () => {
   afterEach(() => app.stop());
   afterAll(() => dropDatabase(databaseName));
 
-  /** The Port Ouvert day `days` after the machine's today, as the server reads days (UTC). */
+  /** The Escale day `days` after the machine's today, as the server reads days (UTC). */
   function day(days: number): string {
     return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
   }

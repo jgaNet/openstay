@@ -181,7 +181,7 @@ export class BookingDatesChangedEvent extends DomainEvent<{
 
 /**
  * A confirmed booking was cancelled, by the traveller who made it or the host of its listing. `refundable` is what the
- * cancellation owes back, in cents: owed, not refunded, as nothing has been paid through Port Ouvert yet.
+ * cancellation owes back, in cents: owed, not refunded, as nothing has been paid through Escale yet.
  */
 export class BookingCancelledEvent extends DomainEvent<{
   bookingId: string;

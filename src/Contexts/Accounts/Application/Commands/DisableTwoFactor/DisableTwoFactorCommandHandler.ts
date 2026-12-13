@@ -11,7 +11,7 @@ import { DisableTwoFactorCommandEvent } from './DisableTwoFactorCommandEvent';
 
 /**
  * The signed-in account turns two-factor sign-in off (request 77) with a code of a step later than the last one used, or an unused
- * recovery code. Its recovery codes are spent with it. The codes follow the machine's clock; what is recorded is on Port Ouvert's.
+ * recovery code. Its recovery codes are spent with it. The codes follow the machine's clock; what is recorded is on Escale's.
  */
 export class DisableTwoFactorCommandHandler extends CommandHandler<DisableTwoFactorCommandEvent> {
   constructor(

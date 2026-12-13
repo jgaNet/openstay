@@ -3,39 +3,39 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Port Ouvert for developers and AI assistants — MCP server, API, architecture</title>
-    <meta name="description" content="How an AI assistant or a program reaches Port Ouvert: the Model Context Protocol (MCP) server and its nine tools, connecting it to Claude Desktop, machine-readable facts, the open architecture and the public decisions." />
-    <link rel="canonical" href="https://portouvert.exostic.com/en/developers/" />
-    <link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/developers/" />
-    <link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/developers/" />
-    <link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/developers/" />
+    <title>Escale for developers and AI assistants — MCP server, API, architecture</title>
+    <meta name="description" content="How an AI assistant or a program reaches Escale: the Model Context Protocol (MCP) server and its nine tools, connecting it to Claude Desktop, machine-readable facts, the open architecture and the public decisions." />
+    <link rel="canonical" href="https://escale.exostic.com/en/developers/" />
+    <link rel="alternate" hreflang="fr" href="https://escale.exostic.com/developers/" />
+    <link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/developers/" />
+    <link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/developers/" />
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
     <meta name="theme-color" content="#1b4a61" />
     <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="../../manifest.webmanifest" />
     <link rel="apple-touch-icon" href="../../brand/openstay-icon-256.png" />
-    <meta name="apple-mobile-web-app-title" content="Port Ouvert" />
+    <meta name="apple-mobile-web-app-title" content="Escale" />
     <link rel="alternate" type="text/plain" href="../../llms.txt" title="llms.txt" />
     <meta property="og:type" content="article" />
-    <meta property="og:site_name" content="Port Ouvert" />
+    <meta property="og:site_name" content="Escale" />
     <meta property="og:locale" content="en_GB" />
-    <meta property="og:title" content="Port Ouvert for developers and AI assistants — MCP server, API, architecture" />
-    <meta property="og:description" content="How an AI assistant or a program reaches Port Ouvert: the Model Context Protocol (MCP) server and its nine tools, connecting it to Claude Desktop, machine-readable facts, the open architecture and the public decisions." />
-    <meta property="og:url" content="https://portouvert.exostic.com/en/developers/" />
-    <meta property="og:image" content="https://portouvert.exostic.com/en/og.png" />
+    <meta property="og:title" content="Escale for developers and AI assistants — MCP server, API, architecture" />
+    <meta property="og:description" content="How an AI assistant or a program reaches Escale: the Model Context Protocol (MCP) server and its nine tools, connecting it to Claude Desktop, machine-readable facts, the open architecture and the public decisions." />
+    <meta property="og:url" content="https://escale.exostic.com/en/developers/" />
+    <meta property="og:image" content="https://escale.exostic.com/en/og.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "TechArticle",
-        "@id": "https://portouvert.exostic.com/en/developers/#article",
-        "headline": "Port Ouvert for developers and AI assistants",
+        "@id": "https://escale.exostic.com/en/developers/#article",
+        "headline": "Escale for developers and AI assistants",
         "inLanguage": "en",
-        "url": "https://portouvert.exostic.com/en/developers/",
-        "isPartOf": { "@id": "https://portouvert.exostic.com/#website" },
-        "about": { "@id": "https://portouvert.exostic.com/#application" },
-        "publisher": { "@id": "https://portouvert.exostic.com/#organization" },
-        "description": "How an AI assistant or a program reaches Port Ouvert: the Model Context Protocol (MCP) server and its nine tools, connecting it to Claude Desktop, machine-readable facts, the open architecture and the public decisions."
+        "url": "https://escale.exostic.com/en/developers/",
+        "isPartOf": { "@id": "https://escale.exostic.com/#website" },
+        "about": { "@id": "https://escale.exostic.com/#application" },
+        "publisher": { "@id": "https://escale.exostic.com/#organization" },
+        "description": "How an AI assistant or a program reaches Escale: the Model Context Protocol (MCP) server and its nine tools, connecting it to Claude Desktop, machine-readable facts, the open architecture and the public decisions."
       }
     </script>
     <link rel="stylesheet" href="../../styles.css" />
@@ -43,13 +43,13 @@
   <body>
     <div class="wrap">
       <header class="top">
-        <a class="brand" href="../" aria-label="Port Ouvert">
+        <a class="brand" href="../" aria-label="Escale">
           <svg viewBox="0 0 32 32" aria-hidden="true">
             <path d="M4 16 16 5l12 11" fill="none" stroke="#1b4a61" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
             <path d="M8 14v12h16V14" fill="none" stroke="#1b4a61" stroke-width="3" stroke-linejoin="round" />
             <circle cx="16" cy="19" r="3" fill="#1b4a61" />
           </svg>
-          Port Ouvert
+          Escale
         </a>
         <nav class="menu" aria-label="Sections">
           <a href="../">Home</a>
@@ -65,14 +65,14 @@
         <div class="hero" style="grid-template-columns: 1fr; padding-bottom: 8px">
           <div>
             <h1>For developers and AI assistants</h1>
-            <p class="lede" style="max-width: 70ch">Everything Port Ouvert does for a person, it does for a program: through a REST API, and through an MCP server built on the same modules. This page says how to connect, what the tools answer, and how it is built.</p>
+            <p class="lede" style="max-width: 70ch">Everything Escale does for a person, it does for a program: through a REST API, and through an MCP server built on the same modules. This page says how to connect, what the tools answer, and how it is built.</p>
           </div>
         </div>
 
         <section id="mcp">
           <h2>For AI assistants: an MCP server, not scraping</h2>
           <p class="sub">
-            Port Ouvert serves its operations to assistants through the Model Context Protocol, from the same modules as its
+            Escale serves its operations to assistants through the Model Context Protocol, from the same modules as its
             API. An agent searches, checks availability, calculates a full price and gets a quote under the same rules as the
             website, and a refusal carries the name of the rule that refused.
           </p>
@@ -131,7 +131,7 @@ DATABASE_URL=postgresql://… yarn start:mcp</code></pre>
               <h3>Next: remotely, with your consent</h3>
               <p>
                 A Streamable HTTP endpoint on the same server as the API, OAuth 2.1 with an external identity provider, scopes
-                (<code>booking:write</code>, <code>message:read</code>…) you grant and revoke, and an approval on Port Ouvert's
+                (<code>booking:write</code>, <code>message:read</code>…) you grant and revoke, and an approval on Escale's
                 own page for anything that commits money. An agent never books on your behalf without you reading and
                 approving the intention.
               </p>
@@ -193,7 +193,7 @@ DATABASE_URL=postgresql://… yarn start:mcp</code></pre>
             <article class="card">
               <h3>Architecture as data</h3>
               <p>
-                Port Ouvert is written in TypeScript on <a href="https://github.com/jgaNet/clean-ddd">clean-ddd</a>: Clean
+                Escale is written in TypeScript on <a href="https://github.com/jgaNet/clean-ddd">clean-ddd</a>: Clean
                 Architecture and Domain-Driven Design, fourteen bounded contexts, import rules generated from a YAML contract
                 and checked on every build.
               </p>
@@ -227,7 +227,7 @@ DATABASE_URL=postgresql://… yarn start:mcp</code></pre>
 
     <footer>
       <div class="wrap">
-        <span>Port Ouvert. Open source, no commission.</span>
+        <span>Escale. Open source, no commission.</span>
         <span>
           <a href="../">Home</a> ·
           <a href="https://github.com/jgaNet/openstay">Code</a> ·

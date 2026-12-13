@@ -59,7 +59,7 @@ describe('Payment: declared paid directly by its host (ADR 40)', () => {
     expect(payment.status).toBe('pending');
   });
 
-  it('refuses a payment already paid through Port Ouvert', () => {
+  it('refuses a payment already paid through Escale', () => {
     const payment = pending();
     payment.receiveSucceeded({ amount: payment.amount, fee: 0 }, new Date());
 

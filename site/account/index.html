@@ -3,18 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Mon compte Port Ouvert</title>
-    <meta name="description" content="Votre compte Port Ouvert : e-mail, rôles, langue, vérification de l'e-mail, conditions." />
+    <title>Mon compte Escale</title>
+    <meta name="description" content="Votre compte Escale : e-mail, rôles, langue, vérification de l'e-mail, conditions." />
     <meta name="robots" content="noindex, follow" />
-    <link rel="canonical" href="https://portouvert.exostic.com/account/" />
-    <link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/account/" />
-    <link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/account/" />
-    <link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/account/" />
+    <link rel="canonical" href="https://escale.exostic.com/account/" />
+    <link rel="alternate" hreflang="fr" href="https://escale.exostic.com/account/" />
+    <link rel="alternate" hreflang="en" href="https://escale.exostic.com/en/account/" />
+    <link rel="alternate" hreflang="x-default" href="https://escale.exostic.com/en/account/" />
     <meta name="theme-color" content="#1b4a61" />
     <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="../manifest.webmanifest" />
     <link rel="apple-touch-icon" href="../brand/openstay-icon-256.png" />
-    <meta name="apple-mobile-web-app-title" content="Port Ouvert" />
+    <meta name="apple-mobile-web-app-title" content="Escale" />
     <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
     <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Inter:wght@400;500;600&display=swap" />
@@ -24,9 +24,9 @@
   <body data-page="account">
     <header class="bar">
       <div class="wrap">
-        <a class="brand" href="../" aria-label="Port Ouvert">
+        <a class="brand" href="../" aria-label="Escale">
           <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0b2433"/><g transform="translate(6.65 5) scale(.55)"><path d="M3 38V17a14 14 0 0 1 28 0v21" fill="none" stroke="#f3efe6" stroke-width="4.4"/><path d="M10 31a7 7 0 0 1 14 0z" fill="#f5b800"/><path d="M0 31h7M27 31h7M7 35.5h20" stroke="#f3efe6" stroke-width="3.2"/></g></svg>
-          Port Ouvert
+          Escale
         </a>
         <nav class="nav" aria-label="Principal">
           <a href="../">Accueil</a>
@@ -39,7 +39,7 @@
     <main class="wrap auth account">
       <div class="account-col">
         <h1>Mon compte</h1>
-        <p class="lede">Votre identité sur Port Ouvert, et ce qu'il reste à faire.</p>
+        <p class="lede">Votre identité sur Escale, et ce qu'il reste à faire.</p>
         <div class="actions" style="margin:-4px 0 6px"><a class="pill-btn primary" href="../bookings/" data-keep>Mes réservations</a><a class="pill-btn" href="../passport/" data-keep>Mon passeport</a><a class="pill-btn" href="../host/" data-keep id="my-listings" hidden>Mes annonces</a><a class="pill-btn" href="../hotels/" data-keep id="my-hotels" hidden>Mes établissements</a><a class="pill-btn" href="../donate/" data-keep>Mes dons</a></div>
         <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
 
@@ -84,7 +84,7 @@
         </section>
 
         <section class="auth-card" aria-labelledby="terms-title">
-          <h2 id="terms-title">Conditions de Port Ouvert <span class="tag" id="terms-tag" hidden></span></h2>
+          <h2 id="terms-title">Conditions d'Escale <span class="tag" id="terms-tag" hidden></span></h2>
           <p class="lede">Vous lisez la version en vigueur et vous l'acceptez une fois ; une nouvelle version vous sera proposée quand elle sera publiée.</p>
           <p class="muted" id="terms-meta"></p>
           <pre class="terms-text" id="terms-text" hidden></pre>
@@ -98,20 +98,20 @@
 
         <section class="auth-card" aria-labelledby="agents-title">
           <h2 id="agents-title">Assistants connectés</h2>
-          <p class="lede">Les assistants IA (ChatGPT, Claude…) qui agissent pour votre compte, et ce que vous leur avez permis. Rien qui vous engage ne se fait sans votre accord sur Port Ouvert.</p>
+          <p class="lede">Les assistants IA (ChatGPT, Claude…) qui agissent pour votre compte, et ce que vous leur avez permis. Rien qui vous engage ne se fait sans votre accord sur Escale.</p>
           <div id="agents"></div>
         </section>
 
         <section class="auth-card" aria-labelledby="notices-title">
           <h2 id="notices-title">Notifications</h2>
-          <p class="lede">Ce que Port Ouvert vous envoie par e-mail, et en notification sur les appareils où vous l'activez. Les mêmes réglages valent pour les deux.</p>
+          <p class="lede">Ce qu'Escale vous envoie par e-mail, et en notification sur les appareils où vous l'activez. Les mêmes réglages valent pour les deux.</p>
           <div id="notices-alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
           <div id="notices"></div>
         </section>
 
         <section class="auth-card" aria-labelledby="data-title">
           <h2 id="data-title">Vos données</h2>
-          <p class="lede">Tout ce que Port Ouvert garde sur vous, dans un fichier JSON : compte, réservations, paiements, messages, avis. Voir la <a href="../privacy/">politique de confidentialité</a>.</p>
+          <p class="lede">Tout ce qu'Escale garde sur vous, dans un fichier JSON : compte, réservations, paiements, messages, avis. Voir la <a href="../privacy/">politique de confidentialité</a>.</p>
           <button class="pill-btn" id="export" type="button">Télécharger mes données</button>
         </section>
 
@@ -125,13 +125,13 @@
       </div>
     </main>
     <script>
-      window.OPENSTAY_UI = {"prelaunch": "Port Ouvert est en pré-lancement : les comptes ouvriront avec les premières annonces.", "working": "Un instant…", "show": "Afficher", "hide": "Masquer", "badShape": "La demande est mal formée.", "network": "Impossible de joindre Port Ouvert. Vérifiez votre connexion et réessayez.", "stillPending": "Toujours en cours ; rechargez la page dans un instant.", "saved": "Enregistré.", "codeSent": "Code envoyé. Regardez votre boîte de réception.", "verified": "E-mail vérifié.", "termsAccepted": "Conditions acceptées.", "errors": {"EmailAlreadyVerified": "Cet e-mail est déjà vérifié.", "MalformedEmailCode": "Le code a six chiffres.", "WrongEmailCode": "Ce code n'est pas le bon.", "EmailCodeExpired": "Ce code a expiré ; demandez-en un nouveau.", "NoValidEmailCode": "Aucun code en cours ; demandez-en un nouveau.", "NotTheCurrentTerms": "Cette version n'est plus en vigueur ; rechargez la page.", "MalformedTermsVersion": "Version mal formée.", "MalformedLanguage": "Une langue est un code comme fr, en ou en-GB.", "AccountIsSuspended": "Ce compte est suspendu.", "AccountIsClosed": "Ce compte est fermé.", "unknown": "Refusé : {name}.", "StayToCome": "Un séjour est à venir sur ce compte, comme voyageur ou comme hôte : le compte se ferme une fois le séjour passé ou annulé.", "WrongTwoFactorCode": "Ce code n'est pas le bon. Vérifiez l'heure de votre téléphone, et saisissez le code affiché maintenant.", "TwoFactorAlreadyOn": "La double authentification est déjà activée.", "TwoFactorNotOn": "La double authentification n'est pas activée.", "TwoFactorNotStarted": "Recommencez l'activation."}, "roleNames": {"traveller": "voyageur", "host": "hôte"}, "locale": "fr-FR", "tfa": {"on": "La double authentification est activée : à chaque connexion, Port Ouvert vous demande le code de votre application d'authentification.", "off": "Protégez votre compte : à chaque connexion, Port Ouvert vous demandera aussi un code à 6 chiffres donné par une application d'authentification (Google Authenticator, 1Password, Authy…). Elle est obligatoire pour qu'un administrateur agisse en tant qu'un compte.", "turnOn": "Activer la double authentification", "step1": "Scannez ce QR code avec votre application d'authentification.", "qr": "QR code du secret", "manual": "Ou saisissez ce secret :", "step2": "Saisissez le code à 6 chiffres qu'elle affiche.", "code": "Code", "confirm": "Confirmer", "turnedOn": "La double authentification est activée.", "recovery": "Vos codes de secours : gardez-les en lieu sûr. Chacun sert une fois, si vous perdez votre téléphone.", "copy": "Copier les codes", "copied": "Codes copiés.", "copyByHand": "Copiez-les à la main : le navigateur ne permet pas de les copier.", "kept": "Je les ai gardés", "codeOrRecovery": "Code de l'application, ou code de secours", "turnOff": "Désactiver", "turnedOff": "La double authentification est désactivée."}};
+      window.OPENSTAY_UI = {"prelaunch": "Escale est en pré-lancement : les comptes ouvriront avec les premières annonces.", "working": "Un instant…", "show": "Afficher", "hide": "Masquer", "badShape": "La demande est mal formée.", "network": "Impossible de joindre Escale. Vérifiez votre connexion et réessayez.", "stillPending": "Toujours en cours ; rechargez la page dans un instant.", "saved": "Enregistré.", "codeSent": "Code envoyé. Regardez votre boîte de réception.", "verified": "E-mail vérifié.", "termsAccepted": "Conditions acceptées.", "errors": {"EmailAlreadyVerified": "Cet e-mail est déjà vérifié.", "MalformedEmailCode": "Le code a six chiffres.", "WrongEmailCode": "Ce code n'est pas le bon.", "EmailCodeExpired": "Ce code a expiré ; demandez-en un nouveau.", "NoValidEmailCode": "Aucun code en cours ; demandez-en un nouveau.", "NotTheCurrentTerms": "Cette version n'est plus en vigueur ; rechargez la page.", "MalformedTermsVersion": "Version mal formée.", "MalformedLanguage": "Une langue est un code comme fr, en ou en-GB.", "AccountIsSuspended": "Ce compte est suspendu.", "AccountIsClosed": "Ce compte est fermé.", "unknown": "Refusé : {name}.", "StayToCome": "Un séjour est à venir sur ce compte, comme voyageur ou comme hôte : le compte se ferme une fois le séjour passé ou annulé.", "WrongTwoFactorCode": "Ce code n'est pas le bon. Vérifiez l'heure de votre téléphone, et saisissez le code affiché maintenant.", "TwoFactorAlreadyOn": "La double authentification est déjà activée.", "TwoFactorNotOn": "La double authentification n'est pas activée.", "TwoFactorNotStarted": "Recommencez l'activation."}, "roleNames": {"traveller": "voyageur", "host": "hôte"}, "locale": "fr-FR", "tfa": {"on": "La double authentification est activée : à chaque connexion, Escale vous demande le code de votre application d'authentification.", "off": "Protégez votre compte : à chaque connexion, Escale vous demandera aussi un code à 6 chiffres donné par une application d'authentification (Google Authenticator, 1Password, Authy…). Elle est obligatoire pour qu'un administrateur agisse en tant qu'un compte.", "turnOn": "Activer la double authentification", "step1": "Scannez ce QR code avec votre application d'authentification.", "qr": "QR code du secret", "manual": "Ou saisissez ce secret :", "step2": "Saisissez le code à 6 chiffres qu'elle affiche.", "code": "Code", "confirm": "Confirmer", "turnedOn": "La double authentification est activée.", "recovery": "Vos codes de secours : gardez-les en lieu sûr. Chacun sert une fois, si vous perdez votre téléphone.", "copy": "Copier les codes", "copied": "Codes copiés.", "copyByHand": "Copiez-les à la main : le navigateur ne permet pas de les copier.", "kept": "Je les ai gardés", "codeOrRecovery": "Code de l'application, ou code de secours", "turnOff": "Désactiver", "turnedOff": "La double authentification est désactivée."}};
       window.OPENSTAY_UI.labels = {"termsAccept": "J'accepte la version {version}", "termsDone": "Version {version} acceptée", "termsNone": "Aucune version des conditions n'est encore publiée.", "termsPub": "Publiée le {date}", "agentsNone": "Aucun assistant n'est connecté à votre compte.", "agentGranted": "Accordé le {granted} · dernière utilisation le {used}", "agentRevoked": "Accès retiré", "revoke": "Retirer l'accès", "revoked": "Accès retiré.", "scopeNames": {"accommodation:read": "lire les logements", "accommodation:write": "gérer vos annonces", "booking:read": "lire vos réservations", "booking:write": "réserver et annuler", "payment:read": "lire vos paiements", "payment:write": "payer", "message:read": "lire vos messages", "message:write": "écrire des messages", "profile:read": "lire votre profil", "profile:write": "modifier votre profil", "moderation:read": "lire la modération", "moderation:write": "décider en modération"}, "exportName": "openstay-mes-donnees.json", "closeConfirm": "Fermer votre compte ? Vous ne pourrez plus vous connecter, et cela ne s'annule pas.", "closed": "Votre compte est fermé."};
     </script>
     <script src="../api.js"></script>
     <script src="../account.js"></script>
     <script>
-      window.OPENSTAY_NOTICES_UI = {"working": "Un instant…", "network": "Impossible de joindre Port Ouvert. Vérifiez votre connexion et réessayez.", "badShape": "La demande est mal formée.", "stillPending": "Toujours en cours ; rechargez la page dans un instant.", "legend": "Les avis que vous recevez", "kinds": {"message": "Un nouveau message", "booking-requested": "Une demande de réservation sur votre logement", "booking-confirmed": "Une réservation confirmée sur votre logement", "booking-cancelled": "Un séjour annulé par Port Ouvert", "email-verification": "Les codes de vérification de votre e-mail"}, "alwaysOn": ["booking-cancelled", "email-verification"], "always": "(toujours envoyé)", "save": "Enregistrer", "saved": "Vos réglages sont enregistrés.", "deviceTitle": "Sur cet appareil", "checking": "Vérification…", "on": "Les notifications sont activées sur cet appareil : un nouveau message, une demande, une réservation confirmée ou annulée s'y affichent, en plus de l'e-mail.", "off": "Recevez aussi sur cet appareil, en notification, un nouveau message, une demande, une réservation confirmée ou annulée, selon les réglages ci-dessus.", "turnOn": "Activer les notifications", "turnOff": "Désactiver sur cet appareil", "turnedOn": "Notifications activées sur cet appareil.", "turnedOff": "Notifications désactivées sur cet appareil.", "denied": "Les notifications de Port Ouvert sont bloquées dans ce navigateur : autorisez-les dans les réglages du site, puis rechargez la page.", "unsupported": "Ce navigateur ne reçoit pas les notifications : les avis vous arrivent par e-mail.", "notOffered": "Les notifications sur appareil ne sont pas encore ouvertes : les avis vous arrivent par e-mail.", "iosHomeScreen": "Sur iPhone et iPad, ajoutez d'abord Port Ouvert à l'écran d'accueil (bouton Partager, puis « Sur l'écran d'accueil »), ouvrez-le depuis là, puis revenez ici pour activer les notifications (iOS 16.4 ou plus récent).", "iosNote": "Sur iPhone et iPad, cela fonctionne depuis Port Ouvert ajouté à l'écran d'accueil.", "errors": {"InvalidPushSubscription": "Le navigateur n'a pas donné d'abonnement valide ; réessayez.", "NotYourPushSubscription": "Cet appareil a été activé par un autre compte.", "UnknownNoticeKind": "Type d'avis inconnu.", "NoticeKindAlwaysOn": "Cet avis est toujours envoyé.", "unknown": "Refusé : {name}."}};
+      window.OPENSTAY_NOTICES_UI = {"working": "Un instant…", "network": "Impossible de joindre Escale. Vérifiez votre connexion et réessayez.", "badShape": "La demande est mal formée.", "stillPending": "Toujours en cours ; rechargez la page dans un instant.", "legend": "Les avis que vous recevez", "kinds": {"message": "Un nouveau message", "booking-requested": "Une demande de réservation sur votre logement", "booking-confirmed": "Une réservation confirmée sur votre logement", "booking-cancelled": "Un séjour annulé par Escale", "email-verification": "Les codes de vérification de votre e-mail"}, "alwaysOn": ["booking-cancelled", "email-verification"], "always": "(toujours envoyé)", "save": "Enregistrer", "saved": "Vos réglages sont enregistrés.", "deviceTitle": "Sur cet appareil", "checking": "Vérification…", "on": "Les notifications sont activées sur cet appareil : un nouveau message, une demande, une réservation confirmée ou annulée s'y affichent, en plus de l'e-mail.", "off": "Recevez aussi sur cet appareil, en notification, un nouveau message, une demande, une réservation confirmée ou annulée, selon les réglages ci-dessus.", "turnOn": "Activer les notifications", "turnOff": "Désactiver sur cet appareil", "turnedOn": "Notifications activées sur cet appareil.", "turnedOff": "Notifications désactivées sur cet appareil.", "denied": "Les notifications d'Escale sont bloquées dans ce navigateur : autorisez-les dans les réglages du site, puis rechargez la page.", "unsupported": "Ce navigateur ne reçoit pas les notifications : les avis vous arrivent par e-mail.", "notOffered": "Les notifications sur appareil ne sont pas encore ouvertes : les avis vous arrivent par e-mail.", "iosHomeScreen": "Sur iPhone et iPad, ajoutez d'abord Escale à l'écran d'accueil (bouton Partager, puis « Sur l'écran d'accueil »), ouvrez-le depuis là, puis revenez ici pour activer les notifications (iOS 16.4 ou plus récent).", "iosNote": "Sur iPhone et iPad, cela fonctionne depuis Escale ajouté à l'écran d'accueil.", "errors": {"InvalidPushSubscription": "Le navigateur n'a pas donné d'abonnement valide ; réessayez.", "NotYourPushSubscription": "Cet appareil a été activé par un autre compte.", "UnknownNoticeKind": "Type d'avis inconnu.", "NoticeKindAlwaysOn": "Cet avis est toujours envoyé.", "unknown": "Refusé : {name}."}};
     </script>
     <script src="../notices.js"></script>
   </body>

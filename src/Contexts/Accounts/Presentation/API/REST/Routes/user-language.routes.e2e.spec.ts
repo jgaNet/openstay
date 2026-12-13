@@ -7,7 +7,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
  * The user's language (feature 86). An account has a language, `en` until set; it is given at sign-up or changed by the account,
- * and only the account reads it (GET /accounts/me). Every notice Port Ouvert sends carries it as `lang`, the language of the account the
+ * and only the account reads it (GET /accounts/me). Every notice Escale sends carries it as `lang`, the language of the account the
  * notice is for, as it was when the notice arose: a notice not accepted yet is sent again in the language it was owed in.
  */
 

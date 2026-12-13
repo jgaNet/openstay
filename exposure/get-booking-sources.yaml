@@ -4,7 +4,7 @@ mcp:
   name: get_booking_sources
   description: >-
     Where the host's bookings came from, for a year (YYYY): per month (the month the stay checks in) and per source — hostPage
-    (the host's page on Port Ouvert), widget (the widget on the host's own site), search (Port Ouvert's search), link (any other way,
+    (the host's page on Escale), widget (the widget on the host's own site), search (Escale's search), link (any other way,
     or none said) and assistant (booked through an assistant) — the number of bookings and of nights, confirmed stays only.
     Refused NotAHost for an account that is not a host, InvalidBookingSourcesYear for a year that is not one.
   read_only: true
