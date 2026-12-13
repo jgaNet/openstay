@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bookings received · OpenStay</title>
+    <meta name="description" content="Every booking your listings received, on OpenStay and elsewhere." />
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href="https://openstay.exostic.com/en/host-bookings/" />
+    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/host-bookings/" />
+    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/host-bookings/" />
+    <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/host-bookings/" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="../../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../../brand/openstay-icon-256.png" />
+    <meta name="apple-mobile-web-app-title" content="OpenStay" />
+    <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
+    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="../../home.css" />
+    <link rel="stylesheet" href="../../account.css" />
+  </head>
+  <body data-page="host-bookings">
+    <header class="bar">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OpenStay">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
+          OpenStay
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="../">Home</a>
+          <a href="../messages/" data-keep data-unread>Messages</a>
+          <a href="../host/" data-keep>My listings</a>
+          <a href="../account/" data-keep>My account</a>
+          <a href="../../host-bookings/" lang="fr" hreflang="fr">Français</a>
+        </nav>
+        <button class="linkbtn" id="signout" type="button">Sign out</button>
+      </div>
+    </header>
+    <main class="wrap auth account">
+      <div class="account-col wide">
+        <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <section id="list">
+          <h1>Bookings received</h1>
+          <p class="lede">Every booking of your listings in a period: those made on OpenStay and the stays taken elsewhere (Airbnb, Booking.com, by hand).</p>
+          <form id="range" class="range-form" novalidate>
+            <div class="field"><label for="from">From</label><input id="from" name="from" type="date" required /></div>
+            <div class="field"><label for="to">To</label><input id="to" name="to" type="date" required /></div>
+            <div class="field"><label for="origin">Origin</label><select id="origin" name="origin"><option value="all">All</option><option value="openstay">OpenStay</option><option value="elsewhere">Elsewhere</option></select></div>
+            <button class="pill-btn primary" type="submit">Show</button>
+          </form>
+          <div id="list-body"></div>
+        </section>
+      </div>
+    </main>
+    <script>
+      window.OPENSTAY_UI = {"locale":"en-GB","prelaunch":"OpenStay is in pre-launch: bookings will open with the first listings.","working":"One moment…","loading":"Loading…","network":"OpenStay cannot be reached. Check your connection and try again.","badShape":"The request is malformed.","stillPending":"Still in progress; refresh in a moment.","errors":{"unknown":"Refused: {name}."},"notAHost":"Your account has no host role.","becomeHost":"Become a host","badRange":"This period is not accepted: the end comes after the start, 365 nights at most.","none":"No bookings in this period.","summary":"{here} OpenStay booking(s), {away} stay(s) taken elsewhere, {nights} night(s).","caption":"The bookings received in the period","columns":{"dates":"Stay","listing":"Home","origin":"Origin","guest":"Guests","status":"Status","amount":"Amount","action":"Action"},"nights":"{n} night(s)","guests":"{n} guest(s)","aListing":"A listing","erased":"Name erased","answer":"Answer","openstay":"OpenStay","elsewhere":"Elsewhere","channels":{"airbnb":"Airbnb","bookingCom":"Booking.com","vrbo":"Vrbo","phone":"Phone","direct":"Direct","other":"Other"},"status":{"requested":"Request waiting","confirmed":"Confirmed","declined":"Declined","expired":"Expired","cancelled":"Cancelled","lapsed":"Not paid in time"},"elsewhereStatus":{"active":"Planned","ended":"Removed from its calendar","cancelled":"Cancelled"}};
+    </script>
+    <script src="../../api.js"></script>
+    <script src="../../host-bookings.js"></script>
+  </body>
+</html>
