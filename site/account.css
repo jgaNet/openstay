@@ -35,6 +35,7 @@
 .field input[type='email'],
 .field input[type='password'],
 .field input[type='text'],
+.field input[type='number'],
 .field textarea {
   width: 100%;
   border: 1px solid var(--line);
@@ -373,6 +374,41 @@
 .ledger-table tr.zero td:last-child {
   color: var(--teal);
   font-weight: 800;
+}
+.table-scroll {
+  overflow-x: auto;
+  margin-bottom: 10px;
+}
+/* Where the bookings came from: a month a row, a source a column; on a phone the table scrolls within its card, the months kept in
+   view, and each cell keeps its count above its nights. */
+.sources-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.sources-table th,
+.sources-table td {
+  padding: 8px 10px;
+  border-bottom: 1px dashed var(--line);
+  text-align: right;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.sources-table thead th {
+  font-weight: 700;
+}
+.sources-table th:first-child {
+  position: sticky;
+  left: 0;
+  padding-left: 0;
+  text-align: left;
+  font-weight: 600;
+  background: var(--surface);
+}
+.sources-table thead th:first-child {
+  font-weight: 700;
+}
+.sources-table .nights {
+  display: block;
 }
 .ledger-table tr.total td {
   border: 0;
@@ -1495,6 +1531,20 @@
 .provider-part,
 .provider-notices {
   margin-top: 1rem;
+}
+/* Stripe's components take the card's width and no more; on a phone the card gives them more of the screen. */
+.provider-part > :not(h2),
+.provider-notices > * {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  .provider-part {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
 }
 /* The invoice of a stay (ADR 149): whom the traveller addresses it to, and the host's invoicing details. */
 .invoice-form fieldset {

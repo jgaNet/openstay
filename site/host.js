@@ -881,7 +881,7 @@
     const months = [...new Set(r.data.map(x => x.month))];
     const cell = (month, source) => {
       const x = r.data.find(y => y.month === month && y.source === source);
-      return x ? `${x.bookings} <span class="muted small">(${B.nights.replace('{n}', x.nights)})</span>` : '—';
+      return x ? `${x.bookings}<span class="muted small nights">${B.nights.replace('{n}', x.nights)}</span>` : '—';
     };
     const monthName = month =>
       new Date(month + '-01T00:00:00').toLocaleDateString(T.locale, { month: 'long', year: 'numeric' });
@@ -889,7 +889,7 @@
       <form class="inline"><div class="field"><label for="sources-year">${B.year}</label><input id="sources-year" name="year" type="number" min="2000" max="9998" value="${esc(year)}" /></div><button class="pill-btn" type="submit">${B.show}</button></form>
       ${
         months.length
-          ? `<table class="ledger-table tabular sources-table"><thead><tr><th>${B.month}</th>${order.map(x => `<th>${B.source[x]}</th>`).join('')}</tr></thead><tbody>${months.map(m => `<tr><td>${esc(monthName(m))}</td>${order.map(x => `<td>${cell(m, x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+          ? `<div class="table-scroll" tabindex="0" role="region" aria-label="${B.title}"><table class="tabular sources-table"><thead><tr><th scope="col">${B.month}</th>${order.map(x => `<th scope="col">${B.source[x]}</th>`).join('')}</tr></thead><tbody>${months.map(m => `<tr><th scope="row">${esc(monthName(m))}</th>${order.map(x => `<td>${cell(m, x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
           : `<p class="muted">${B.none}</p>`
       }</section>`;
     const form = sourcesBox.querySelector('form');

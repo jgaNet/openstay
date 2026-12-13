@@ -107,9 +107,12 @@
           appearance: appearance(),
         });
         // The page follows the device's scheme, and so do Stripe's components, should it change while the page is open.
-        window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
-          if (connect.update) connect.update({ appearance: appearance() });
-        });
+        // The page follows the device's scheme and width, and so do Stripe's components, should either change while it is open.
+        for (const query of ['(prefers-color-scheme: dark)', PHONE]) {
+          window.matchMedia?.(query).addEventListener?.('change', () => {
+            if (connect.update) connect.update({ appearance: appearance() });
+          });
+        }
         provider.innerHTML = '';
         const wanted =
           view.status === 'pending' ? ['account_onboarding'] : ['notification_banner', 'account_management', 'payouts'];
@@ -147,9 +150,26 @@
         buttonPrimaryColorBackground: teal,
         buttonPrimaryColorBorder: teal,
         buttonPrimaryColorText: color('--on-teal', '#ffffff'),
+        buttonSecondaryColorBackground: color('--surface', '#ffffff'),
+        buttonSecondaryColorBorder: color('--line', '#e3e7e5'),
+        buttonSecondaryColorText: color('--ink', '#17201f'),
+        // On a phone, the same components a size smaller and closer together, so that each block and its button fit the card.
+        ...(window.matchMedia?.(PHONE).matches ? COMPACT : {}),
       },
     };
   }
+
+  // A phone, as account.css draws it with less padding in the card; the compact sizes are Stripe's own appearance variables.
+  const PHONE = '(max-width: 480px)';
+  const COMPACT = {
+    fontSizeBase: '14px',
+    buttonLabelFontSize: '13px',
+    buttonPaddingX: '10px',
+    buttonPaddingY: '6px',
+    spacingUnit: '6px',
+    inputFieldPaddingX: '10px',
+    inputFieldPaddingY: '8px',
+  };
 
   // Stripe's Connect.js, from Stripe, once: it lends the page `window.StripeConnect`.
   let connectJsLoading = null;

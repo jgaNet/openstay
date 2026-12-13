@@ -163,8 +163,8 @@ function answer(w, method, url, body) {
 }
 
 /** A page of a new context, signed in or not, with every outside request answered by the fake API or mocked. */
-async function open(path, { w = world(), wait, signedIn = true } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+async function open(path, { w = world(), wait, signedIn = true, viewport = { width: 1280, height: 900 } } = {}) {
+  const context = await browser.newContext({ viewport });
   await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async route => {
     const request = route.request();
     const url = request.url();
@@ -328,6 +328,40 @@ for (const { lang, listing, total } of [
     }
   });
 }
+
+test('on a phone, where the bookings came from scrolls within its card, the page does not, and every source can be read', async () => {
+  const w = world();
+  w.sources.push({ month: '2027-07', source: 'assistant', bookings: 1, nights: 2 });
+  const { page, context, errors } = await open('/host/', {
+    w,
+    wait: '.sources-table',
+    viewport: { width: 360, height: 800 },
+  });
+  try {
+    const widths = await page.evaluate(() => {
+      const scroller = document.querySelector('#sources-tool .table-scroll');
+      return {
+        page: document.documentElement.scrollWidth,
+        view: window.innerWidth,
+        inner: scroller.scrollWidth,
+        box: scroller.clientWidth,
+      };
+    });
+    assert.ok(widths.page <= widths.view, `the page is ${widths.page}px wide on a ${widths.view}px screen`);
+    assert.ok(widths.inner > widths.box, 'the table scrolls within its card');
+    await page.locator('.sources-table thead th').last().scrollIntoViewIfNeeded();
+    assert.ok(await page.locator('.sources-table thead th', { hasText: 'Assistant' }).isVisible());
+    // Each cell keeps its count above its nights, never split across the columns.
+    const cell = await page.$eval('.sources-table tbody tr:last-child td:last-child', td => td.innerText);
+    assert.match(cell, /^1\n2 nuits$/);
+    assert.equal(await page.$eval('#sources-year', el => getComputedStyle(el).borderRadius), '12px');
+    assert.deepEqual(await axe(page, '#sources-tool'), []);
+    await shot(page, 'host-sources-phone');
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
 
 test('the widget says which nights are taken', async () => {
   const { page, context, errors } = await open('/embed/listing.html?id=l1&lang=en', {
