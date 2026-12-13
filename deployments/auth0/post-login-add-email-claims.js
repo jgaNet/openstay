@@ -1,11 +1,11 @@
 /**
- * OpenStay's post-login Action (ADR 103, addendum): Auth0 does not put the email in an access token, and OpenStay
- * links a subject to an account once, on an email the provider marks verified. So, for a token minted for OpenStay's
+ * Port Ouvert's post-login Action (ADR 103, addendum): Auth0 does not put the email in an access token, and Port Ouvert
+ * links a subject to an account once, on an email the provider marks verified. So, for a token minted for Port Ouvert's
  * MCP resource and no other, the email and its verification are added as namespaced claims, which the adapter behind
  * `IDelegatedTokens` maps to the port's `email` and `emailVerified`.
  *
  * Deployed by `configure-tenant.mjs`, which passes the two values below as the Action's secrets:
- *   MCP_RESOURCE       the identifier of the API that is OpenStay's MCP resource
+ *   MCP_RESOURCE       the identifier of the API that is Port Ouvert's MCP resource
  *   CLAIMS_NAMESPACE   the prefix of the claims, `https://openstay.app/` unless configured otherwise
  */
 

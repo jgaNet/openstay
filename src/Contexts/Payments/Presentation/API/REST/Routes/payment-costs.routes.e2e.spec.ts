@@ -7,8 +7,8 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
  * An administrator reads a month's payment costs (feature 83, ADR 84): what the provider took on the payments that succeeded in the month
- * and the fees it gave, borne by the host for a booking and by OpenStay for a donation, and the bookings declared paid directly. The month
- * is the current one, by OpenStay's clock, so the payments of this suite fall in it. The provider is a fake that takes every payment.
+ * and the fees it gave, borne by the host for a booking and by Port Ouvert for a donation, and the bookings declared paid directly. The month
+ * is the current one, by Port Ouvert's clock, so the payments of this suite fall in it. The provider is a fake that takes every payment.
  */
 const PROVIDER_KEY = 'sk_test_payment_costs';
 const WEBHOOK_SECRET = 'whsec_payment_costs_test';
@@ -243,7 +243,7 @@ describe('An administrator reads a month’s payment costs (feature 83)', () => 
       (await webhook('payment.failed', { id: failedAt.id, reference: failedAt.reference, reason: 'declined' })).status,
     ).toBe(200);
 
-    // A donation paid through the provider, with a fee of 90 that OpenStay bears.
+    // A donation paid through the provider, with a fee of 90 that Port Ouvert bears.
     const given = await request('POST', '/donations', { amount: 2500, public: false, name: null }, traveller);
     const { id: donationId } = (await given.json()) as { id: string };
     const donated = await providerPaymentFor(donationId);

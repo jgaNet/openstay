@@ -2,7 +2,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * Booking runs on OpenStay's now (request 57): the machine's time plus `CLOCK_OFFSET_DAYS` days. A booking is made, owes its payment
+ * Booking runs on Port Ouvert's now (request 57): the machine's time plus `CLOCK_OFFSET_DAYS` days. A booking is made, owes its payment
  * and holds its nights on that clock, and a traveller's closed account (Accounts' word) releases their holds at that same now. The
  * application runs thirty days ahead of the machine.
  */
@@ -79,14 +79,14 @@ async function instantListing(token: string): Promise<string> {
   return id;
 }
 
-/** An instant on OpenStay's clock is at least this: the machine's time, moved by the offset, a day of slack aside. */
+/** An instant on Port Ouvert's clock is at least this: the machine's time, moved by the offset, a day of slack aside. */
 const onOpenStaysClock = (iso: string, since: number) =>
   expect(new Date(iso).getTime()).toBeGreaterThanOrEqual(since + (OFFSET_DAYS - 1) * DAY_MS);
 
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 describe('Accounts → Booking', () => {
-  it("makes the traveller's booking on OpenStay's now, found by the id Accounts answered", async () => {
+  it("makes the traveller's booking on Port Ouvert's now, found by the id Accounts answered", async () => {
     const since = Date.now();
     const host = await account('host-clock-1@example.com', ['host']);
     const traveller = await account('traveller-clock-1@example.com', ['traveller']);
@@ -120,7 +120,7 @@ describe('Accounts → Booking', () => {
     onOpenStaysClock(history[0].at, since);
   }, 30000);
 
-  it("holds nights on OpenStay's now, and releases them at that now once the traveller closes their account", async () => {
+  it("holds nights on Port Ouvert's now, and releases them at that now once the traveller closes their account", async () => {
     const since = Date.now();
     const host = await account('host-clock-2@example.com', ['host']);
     const closing = await account('traveller-clock-2@example.com', ['traveller']);

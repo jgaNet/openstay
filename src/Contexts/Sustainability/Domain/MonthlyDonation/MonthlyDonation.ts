@@ -17,7 +17,7 @@ import {
 import { MonthlyDonationEnded, MonthlyDonationNotActive, MonthlyDonationNotYours } from './MonthlyDonationExceptions';
 
 /**
- * A monthly donation (ADR 139): an account's pledge to give OpenStay an amount every month through the provider. It is never a booking's
+ * A monthly donation (ADR 139): an account's pledge to give Port Ouvert an amount every month through the provider. It is never a booking's
  * money and never a commission. Its id is born here, when it is pledged; it is `pending` until the provider takes a first month, then
  * `active`. Its donor stops it, or changes its amount from the next month on; the provider may give up a month it cannot take, and it
  * lapses, or, if it never ran, is abandoned. `stopped`, `lapsed` and `abandoned` are ended, and final. Each month the provider takes is a donation of its own, which the pledge counts

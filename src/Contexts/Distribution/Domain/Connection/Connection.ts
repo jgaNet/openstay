@@ -45,7 +45,7 @@ function channelId(raw: unknown): string | null {
 /** What the channel manager says of a booking: told as a reservation, or not told, with why (no channel manager, a type not mapped). */
 export type TellingOutcome = { told: true } | { told: false; reason: string };
 
-/** A booking to tell, in Distribution's words: the unit's type, the stay, and what it costs, prepaid through OpenStay. */
+/** A booking to tell, in Distribution's words: the unit's type, the stay, and what it costs, prepaid through Port Ouvert. */
 export interface BookingToTell {
   bookingId: string;
   roomTypeId: string;

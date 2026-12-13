@@ -2,7 +2,7 @@ import { ValueObject } from '@Architecture/Domain/ValueObject';
 import { IResult, Result } from '@Architecture/Domain/Result';
 import { Exception } from '@Architecture/Domain/Exception';
 
-/** The currencies OpenStay prices in, by their ISO 4217 code, in alphabetical order. */
+/** The currencies Port Ouvert prices in, by their ISO 4217 code, in alphabetical order. */
 export const CURRENCY_CODES = ['CHF', 'EUR', 'GBP', 'JPY'] as const;
 
 export type CurrencyCode = (typeof CURRENCY_CODES)[number];
@@ -11,7 +11,7 @@ export type CurrencyCode = (typeof CURRENCY_CODES)[number];
 export const DEFAULT_CURRENCY: CurrencyCode = 'EUR';
 
 /**
- * A currency OpenStay prices in: one of `CHF`, `EUR`, `GBP`, `JPY`, in capitals; any other is refused. Every amount is an
+ * A currency Port Ouvert prices in: one of `CHF`, `EUR`, `GBP`, `JPY`, in capitals; any other is refused. Every amount is an
  * integer in the currency's minor unit — cents, pence, centimes, and yen for `JPY`, which has none smaller (ADR 86).
  */
 export class Currency extends ValueObject<{ code: CurrencyCode }> {

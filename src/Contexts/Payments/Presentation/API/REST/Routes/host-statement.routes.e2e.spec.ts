@@ -310,7 +310,7 @@ describe('A host reads the statement of the money of their bookings (ADR 39)', (
       s => s.status === 200 && (s.body as Statement).lines.length === 4,
     );
 
-    // The provider says the payout was paid, at its moment: the payout is a line too, and the balance is what OpenStay holds.
+    // The provider says the payout was paid, at its moment: the payout is a line too, and the balance is what Port Ouvert holds.
     expect(
       await webhook({
         id: 'evt_statement_payout_a',

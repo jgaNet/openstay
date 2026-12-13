@@ -6,7 +6,7 @@ import { PushKeyView } from '@Contexts/Notifications/Domain/PushSubscription/Rea
 
 /**
  * The key a browser subscribes a device with (ADR 129). Anyone may ask for it: it is public, and a page asks before it knows who is
- * signed in. `publicKey` is null when OpenStay pushes nothing: the page then offers no push.
+ * signed in. `publicKey` is null when Port Ouvert pushes nothing: the page then offers no push.
  */
 export class GetPushKeyQueryHandler extends QueryHandler<IPushKeyQueries, void, IResult<PushKeyView>> {
   async execute(_: void, __: ExecutionContext): Promise<IResult<PushKeyView>> {

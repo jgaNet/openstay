@@ -387,7 +387,7 @@ window.OPENSTAY_EXAMPLES = (() => {
         for: 'external',
         amount: Math.round(n * (guests - children) * x.tax * 100),
       },
-      { label: fr ? 'Frais de service OpenStay' : 'OpenStay service fee', for: 'platform', amount: 0 },
+      { label: fr ? 'Frais de service Port Ouvert' : 'Port Ouvert service fee', for: 'platform', amount: 0 },
     ];
     return {
       status: 200,

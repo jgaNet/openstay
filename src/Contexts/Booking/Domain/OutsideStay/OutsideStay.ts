@@ -57,7 +57,7 @@ function yearsAfter(day: string, years: number): string {
 }
 
 /**
- * A stay taken elsewhere (the outside-stays storm): a stay at one of the host's listings that OpenStay did not take, born either from an
+ * A stay taken elsewhere (the outside-stays storm): a stay at one of the host's listings that Port Ouvert did not take, born either from an
  * event an outside calendar holds, one stay per event followed by its UID, or from the host, who records one by hand on free nights, which
  * the listing's calendar takes in the same transaction. Its host completes it with its channel, its guest, its guests' number, its amount
  * and its notes; completing it changes no night. An imported stay moves when its event moves and ends when its event leaves the calendar;

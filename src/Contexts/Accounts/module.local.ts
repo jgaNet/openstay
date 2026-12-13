@@ -194,10 +194,10 @@ import { PostgresActingSessionQueries } from '@Contexts/Accounts/Infrastructure/
  * `clock` is what time it is, and `emailCodeTtlSeconds` how long a code to verify an email stays valid (EMAIL_CODE_TTL_SECONDS, 900 when not
  * set): a code is kept until then, and is refused after it (request 76). `emailCodes` proposes the codes, six digits from the randomness
  * the composition root gives; a test gives one that proposes a known code.
- * `machineClock` is the machine's own time, which the two-factor codes follow and OpenStay's clock does not (request 77, ADR 79).
+ * `machineClock` is the machine's own time, which the two-factor codes follow and Port Ouvert's clock does not (request 77, ADR 79).
  * `twoFactorSecrets` proposes the secrets and recovery codes, and `twoFactorCodes` the codes of a step; both are the real ones unless
  * a test gives its own (ADR 79).
- * `delegatedTokens` verifies the tokens the authorization server issues for OpenStay's resource (ADR 103): the composition root
+ * `delegatedTokens` verifies the tokens the authorization server issues for Port Ouvert's resource (ADR 103): the composition root
  * gives the adapter over the provider's keys when AUTH0_DOMAIN and MCP_RESOURCE are set, and none otherwise, so that no such token
  * proves anything and linking refuses every subject; a test gives one that knows its tokens.
  * `providerGrants` asks the authorization server to forget a person's grant to a client they revoked (ADR 104, best effort): the

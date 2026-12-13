@@ -93,8 +93,8 @@ async function axe(page, selectors = ['header.bar', '#app', 'footer']) {
 }
 
 const PAGES = [
-  { path: '/', lang: 'fr', title: "Installer l'app OpenStay", button: "Installer l'app" },
-  { path: '/en/', lang: 'en', title: 'Install the OpenStay app', button: 'Install the app' },
+  { path: '/', lang: 'fr', title: "Installer l'app Port Ouvert", button: "Installer l'app" },
+  { path: '/en/', lang: 'en', title: 'Install the Port Ouvert app', button: 'Install the app' },
 ];
 
 for (const { path, lang, title, button } of PAGES) {
@@ -193,10 +193,10 @@ test('once the site runs as the app, the install controls are hidden', async () 
   }
 });
 
-test('the bar keeps to one line, and the menu groups why OpenStay under one button', async () => {
+test('the bar keeps to one line, and the menu groups why Port Ouvert under one button', async () => {
   for (const { path, more, first } of [
-    { path: '/', more: 'Pourquoi OpenStay', first: '#prix' },
-    { path: '/en/', more: 'Why OpenStay', first: '#price' },
+    { path: '/', more: 'Pourquoi Port Ouvert', first: '#prix' },
+    { path: '/en/', more: 'Why Port Ouvert', first: '#price' },
   ]) {
     for (const width of [1440, 1280, 1100, 1000, 901]) {
       const { page, context } = await open(path, { device: { viewport: { width, height: 800 } } });

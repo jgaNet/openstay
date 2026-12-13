@@ -1,4 +1,4 @@
-// The front end's client of the OpenStay API, shared by the account and booking pages: on another origin, with a
+// The front end's client of the Port Ouvert API, shared by the account and booking pages: on another origin, with a
 // bearer token, never a cookie (FastifyApplication.ts, CORS for WEB_ORIGINS). The API's address comes from
 // <meta name="openstay-api">, or from ?api= for a local try; with neither the pages say pre-launch and send nothing.
 // A command is accepted at once (202) and followed at /operations/{id} by the account that made it; a refusal is

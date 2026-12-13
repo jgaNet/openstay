@@ -13,7 +13,7 @@ import { SendTransferProofCommandEvent } from './SendTransferProofCommandEvent';
 /**
  * The booking's traveller sends a proof of a direct transfer while its payment is due (feature 73). The payment checks who sends it,
  * that it is the first, the name and the bytes, and reads the type from them; the bytes go to the file store and the proof to the
- * payment, in one transaction, at OpenStay's time. The reaction to `TransferProofSent` tells Booking, which holds the lapse. The answer
+ * payment, in one transaction, at Port Ouvert's time. The reaction to `TransferProofSent` tells Booking, which holds the lapse. The answer
  * is the proof's id, type and size. A proof is offered on a listing an administrator verified (ADR 73) and on no other: once the payment
  * took the proof, and before anything is kept, the booking's listing is asked of Listings through `IListingVerification`, and a listing
  * not verified is refused `DirectTransferNotOffered`, the same refusal as the instructions' (feature trusted-direct-transfer).

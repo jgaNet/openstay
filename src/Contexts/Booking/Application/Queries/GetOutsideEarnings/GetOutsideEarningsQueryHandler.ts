@@ -16,7 +16,7 @@ const ascending = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /**
  * What a host earned elsewhere in a year, per month and currency (the outside-stays storm): the amounts the host said each stay taken
  * elsewhere was let for, in the month it arrives, counted when it was stayed or stands; a stay with no amount said adds nothing. Never added
- * to what OpenStay moved, which Payments answers apart. Asked as the host's earnings are: a year (YYYY) and, optionally, one currency of the
+ * to what Port Ouvert moved, which Payments answers apart. Asked as the host's earnings are: a year (YYYY) and, optionally, one currency of the
  * four. Only a host reads it: any other account is refused.
  */
 export class GetOutsideEarningsQueryHandler extends QueryHandler<

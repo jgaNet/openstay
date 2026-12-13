@@ -138,7 +138,7 @@ describe('TravellerPassport', () => {
     expect(removal.payload).toEqual({ accountId: 'traveller-1', photoId: 'photo-1', by: 'moderation' });
   });
 
-  it('keeps preferences whose settings are in the list and whose currency OpenStay prices in', () => {
+  it('keeps preferences whose settings are in the list and whose currency Port Ouvert prices in', () => {
     const passport = TravellerPassport.openFor(account);
     const known = ['wifi', 'kitchen'];
 

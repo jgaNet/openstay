@@ -1,4 +1,4 @@
-/* The /connect page: OpenStay's identity (the home's teal, its two typefaces, its header), with every pair of colours
+/* The /connect page: Port Ouvert's identity (the home's teal, its two typefaces, its header), with every pair of colours
    chosen for WCAG 2.2 AA in both schemes. The pairs are listed in connect.spec.ts, which computes their ratios: text
    4.5:1 at least, borders, focus rings and status outlines 3:1 at least. Change a colour here and the test tells. */
 :root {

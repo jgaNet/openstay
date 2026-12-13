@@ -26,7 +26,7 @@ export type BankDetailsProposalStatus = 'proposed' | 'applied' | 'expired';
 
 /**
  * The stored intention of setting a host's bank details (ADR 100): the IBAN and the holder as the details would keep them, kept
- * from the moment an agent proposes them until the person has read them in clear on OpenStay's page and approved, and the handler
+ * from the moment an agent proposes them until the person has read them in clear on Port Ouvert's page and approved, and the handler
  * applies them. A proposal carries what the details would refuse nothing of: it is refused at once otherwise. It is applied once,
  * within its time, and the details are set from it and not from what is sent with the approval.
  */

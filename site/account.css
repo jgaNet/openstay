@@ -1459,7 +1459,7 @@
   display: none;
 }
 
-/* The OpenStay team's messages (ADR 133): the administrators' composer, and the link to write to the team. */
+/* The Port Ouvert team's messages (ADR 133): the administrators' composer, and the link to write to the team. */
 .team-compose {
   max-width: none;
   margin-bottom: 28px;
@@ -1485,7 +1485,7 @@
   margin: 12px 4px 0;
 }
 
-/* Supporting OpenStay (ADR 139): one monthly donation, its state and what its donor may do. */
+/* Supporting Port Ouvert (ADR 139): one monthly donation, its state and what its donor may do. */
 .monthly {
   border-top: 1px solid var(--line);
   padding: 14px 0 4px;

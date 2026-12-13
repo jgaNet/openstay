@@ -175,7 +175,7 @@ export const BookingSchema = {
           type: 'string',
           enum: ['due', 'pending', 'requires_action', 'paid', 'declared'],
           description:
-            'Due until paid; pending while a payment is under way; requires_action while the traveller must act at the bank; declared when the host says it was paid directly, outside OpenStay',
+            'Due until paid; pending while a payment is under way; requires_action while the traveller must act at the bank; declared when the host says it was paid directly, outside Port Ouvert',
         },
         verified: {
           type: 'boolean',
@@ -266,7 +266,7 @@ export const BookingSchema = {
           type: 'string',
           enum: ['owed', 'pending', 'refunded'],
           description:
-            'Owed until OpenStay asks the provider for it; pending while the provider refunds it; refunded once the provider says so',
+            'Owed until Port Ouvert asks the provider for it; pending while the provider refunds it; refunded once the provider says so',
         },
       },
       description: 'Only a cancelled booking has one',

@@ -20,7 +20,7 @@ export class PaymentsOfBookings implements IPaymentStatus {
       refunded: payment.refunded,
       verified: payment.verified,
       disputed: payment.disputed,
-      // The proof of transfer and its status as Payments derives it on OpenStay's clock (feature 73).
+      // The proof of transfer and its status as Payments derives it on Port Ouvert's clock (feature 73).
       transfer: payment.transfer,
     };
     const withDispute = payment.dispute === undefined ? view : { ...view, dispute: payment.dispute };

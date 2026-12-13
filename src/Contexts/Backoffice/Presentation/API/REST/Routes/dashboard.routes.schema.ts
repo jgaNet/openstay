@@ -1,4 +1,4 @@
-/** The counts of what waits for OpenStay's people, each a number. */
+/** The counts of what waits for Port Ouvert's people, each a number. */
 export const GetDashboardResSchema = {
   200: {
     type: 'object',

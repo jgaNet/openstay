@@ -1,4 +1,4 @@
-/* The assistants OpenStay can be connected to, as data: the /connect page renders whatever this file lists, so a new
+/* The assistants Port Ouvert can be connected to, as data: the /connect page renders whatever this file lists, so a new
    assistant is an entry here and a few strings in connect-i18n.js, never a change to the page. Everything that is
    decided outside the page's code lives here too: the MCP endpoint, the ChatGPT app's address once it is published,
    the documentation each assistant publishes, what the server asks of a client (transport, sign-in), and which tools
@@ -13,16 +13,16 @@
 (function (root) {
   'use strict';
 
-  /** What the page knows of OpenStay's MCP server. Nothing here is a secret: it is what any client is told. */
+  /** What the page knows of Port Ouvert's MCP server. Nothing here is a secret: it is what any client is told. */
   const CONFIG = {
     // The production endpoint (deployments/k8s/production/config.env, MCP_RESOURCE; plugins/openstay/mcp.json).
     mcpUrl: 'https://api.openstay.exostic.com/mcp',
-    // OpenStay's page in ChatGPT's app directory; empty until the app is reviewed and published (plugins/openstay).
+    // Port Ouvert's page in ChatGPT's app directory; empty until the app is reviewed and published (plugins/openstay).
     chatgptAppUrl: '',
-    connectorName: 'OpenStay',
+    connectorName: 'Port Ouvert',
     // Streamable HTTP, stateless, POST only (ADR 105).
     transport: 'streamable-http',
-    // OAuth 2.1, OpenStay as its own authorization server (ADR 137); public reads answer anonymously (mixed access).
+    // OAuth 2.1, Port Ouvert as its own authorization server (ADR 137); public reads answer anonymously (mixed access).
     auth: 'oauth-optional',
     protectedResourcePath: '/.well-known/oauth-protected-resource',
     // A feature flag per assistant whose integration is not built: true would mean someone built and verified it.
@@ -60,7 +60,7 @@
     return (
       'https://claude.ai/customize/connectors?modal=add-custom-connector' +
       '&connectorName=' +
-      encodeURIComponent(name || 'OpenStay') +
+      encodeURIComponent(name || 'Port Ouvert') +
       '&connectorUrl=' +
       encodeURIComponent(mcpUrl)
     );

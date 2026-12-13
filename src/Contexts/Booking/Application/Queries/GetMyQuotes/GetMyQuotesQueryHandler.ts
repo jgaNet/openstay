@@ -6,7 +6,7 @@ import { Clock } from '@SharedKernel/Application/Clock';
 import { IQuoteQueries } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteQueries';
 import { isValidAt, MyQuoteView } from '@Contexts/Booking/Domain/Quote/QuoteReadModels';
 
-/** `at` is the moment validity is read at; it defaults to OpenStay's now, so a caller may read the list at another time. */
+/** `at` is the moment validity is read at; it defaults to Port Ouvert's now, so a caller may read the list at another time. */
 export type GetMyQuotesQuery = { at?: Date };
 
 /**

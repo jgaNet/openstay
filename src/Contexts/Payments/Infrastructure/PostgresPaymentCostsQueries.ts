@@ -16,7 +16,7 @@ type ProviderRow = {
 };
 
 /**
- * A month's payment costs, read from the two ledgers of OpenStay's moments: the payments through the provider that succeeded, by kind
+ * A month's payment costs, read from the two ledgers of Port Ouvert's moments: the payments through the provider that succeeded, by kind
  * (features 82 and 83), and the bookings declared paid directly (feature 83). Lines written before feature 83 have no kind and are left out.
  */
 export class PostgresPaymentCostsQueries implements IPaymentCostsQueries {

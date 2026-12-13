@@ -11,7 +11,7 @@ import { RequestListingVerificationCommandEvent } from './RequestListingVerifica
 
 /**
  * Asks for the verification of a listing when its host, or a manager of its organisation, does (feature 106): the listing refuses a
- * kind of document missing, a request pending, a listing verified or archived; the request is made at OpenStay's time.
+ * kind of document missing, a request pending, a listing verified or archived; the request is made at Port Ouvert's time.
  */
 export class RequestListingVerificationCommandHandler extends CommandHandler<RequestListingVerificationCommandEvent> {
   constructor(

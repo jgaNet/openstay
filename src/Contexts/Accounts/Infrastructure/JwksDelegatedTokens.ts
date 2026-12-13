@@ -2,7 +2,7 @@ import { createRemoteJWKSet, jwtVerify, JWTVerifyGetKey } from 'jose';
 
 import { DelegatedClaims, IDelegatedTokens } from '@Contexts/Accounts/Application/Ports/IDelegatedTokens';
 
-/** The claims namespace OpenStay's post-login Action writes the email under (deployments/auth0, ADR 103's addendum). */
+/** The claims namespace Port Ouvert's post-login Action writes the email under (deployments/auth0, ADR 103's addendum). */
 export const DEFAULT_CLAIMS_NAMESPACE = 'https://openstay.app/';
 
 /**

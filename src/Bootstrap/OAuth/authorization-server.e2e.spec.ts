@@ -13,9 +13,9 @@ import { Rfc6238TwoFactorCodes } from '@Contexts/Accounts/Infrastructure/Rfc6238
 import { stepAt } from '@Contexts/Accounts/Domain/Account/TwoFactor';
 
 /**
- * OpenStay's own authorization server (ADR 137), driven as an MCP client drives it: discovery from the resource's metadata,
+ * Port Ouvert's own authorization server (ADR 137), driven as an MCP client drives it: discovery from the resource's metadata,
  * a client registered by its metadata document or by DCR, the authorization code with PKCE, the sign-in with the account's
- * password and second factor on OpenStay's page, the consent made the delegation, the token for the MCP resource, a call to a
+ * password and second factor on Port Ouvert's page, the consent made the delegation, the token for the MCP resource, a call to a
  * tool with it, the refresh and its rotation, the revocation from the account, and a token the account has moved on from.
  */
 const RESOURCE = 'https://api.openstay.example/mcp';
@@ -239,7 +239,7 @@ async function startAuthorization(
   return { browser, verifier, state, page, html: await page.text() };
 }
 
-/** Follows the redirects after an interaction until the next page of OpenStay's, or the client's redirect. */
+/** Follows the redirects after an interaction until the next page of Port Ouvert's, or the client's redirect. */
 async function follow(
   browser: Browser,
   response: Response,
@@ -380,8 +380,8 @@ const mcpStatus = async (accessToken: string) =>
     })
   ).status;
 
-describe('OpenStay as its own authorization server (ADR 137)', () => {
-  it('is found from the resource: its metadata names OpenStay, with PKCE, iss, registration and metadata documents', async () => {
+describe('Port Ouvert as its own authorization server (ADR 137)', () => {
+  it('is found from the resource: its metadata names Port Ouvert, with PKCE, iss, registration and metadata documents', async () => {
     const resource = (await (await fetch(`${origin}/.well-known/oauth-protected-resource/mcp`)).json()) as {
       authorization_servers: string[];
     };
@@ -434,7 +434,7 @@ describe('OpenStay as its own authorization server (ADR 137)', () => {
     expect(metadata.token_endpoint_auth_methods_supported).toEqual(['none', 'private_key_jwt']);
   });
 
-  it('signs the person in on OpenStay, makes the consent the delegation, and issues a token the MCP server takes', async () => {
+  it('signs the person in on Port Ouvert, makes the consent the delegation, and issues a token the MCP server takes', async () => {
     const ana = await account('oauth-ana@example.com');
     const clientId = await publicClient('Assistant Ana');
     const flow = (await startAuthorization(clientId)) as Flow;
@@ -447,7 +447,7 @@ describe('OpenStay as its own authorization server (ADR 137)', () => {
     expect(html).toContain('lire vos réservations et vos devis');
     // A client registered on its own chose its name: the page says where it sends the person back, and that it is unverified.
     expect(html).toContain('<strong>assistant.example</strong>');
-    expect(html).toContain('OpenStay n’a pas vérifié cet assistant');
+    expect(html).toContain('Port Ouvert n’a pas vérifié cet assistant');
 
     const redirect = await consent(flow.browser, html!);
     expect(redirect.searchParams.get('state')).toBe(flow.state);
@@ -713,7 +713,7 @@ describe('OpenStay as its own authorization server (ADR 137)', () => {
     expect((await refresh(clientId, renewed.body.refresh_token)).status).toBe(200);
   });
 
-  it('stops a client the person revokes on OpenStay: its token and its refresh token alike', async () => {
+  it('stops a client the person revokes on Port Ouvert: its token and its refresh token alike', async () => {
     const fay = await account('oauth-fay@example.com');
     const clientId = await publicClient('Assistant Fay');
     const { body } = await connectAssistant(clientId, 'oauth-fay@example.com');

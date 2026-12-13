@@ -17,7 +17,7 @@ export interface GoogleCloudStorageOptions {
   publicBaseUrl?: string;
   /** The HTTP client, `fetch` when not given: the tests give a fake, and never the network. */
   fetch?: typeof fetch;
-  /** The machine's time, for the token's lifetime: the token is the provider's clock's business, not OpenStay's. */
+  /** The machine's time, for the token's lifetime: the token is the provider's clock's business, not Port Ouvert's. */
   now?: () => Date;
   timeoutMs?: number;
 }
@@ -46,7 +46,7 @@ export class GoogleCloudStoragePhotoFiles implements IListingPhotoFiles {
       serviceAccountKey: options.serviceAccountKey.replace(/\\n/g, '\n'),
       publicBaseUrl: (options.publicBaseUrl ?? `${STORAGE}/${encodeURIComponent(options.bucket)}`).replace(/\/+$/, ''),
       fetch: options.fetch ?? fetch,
-      // Signed addresses expire on the storage's time, the machine's, never OpenStay's offset one.
+      // Signed addresses expire on the storage's time, the machine's, never Port Ouvert's offset one.
       now: options.now ?? systemClock,
       timeoutMs: options.timeoutMs ?? 15000,
     };

@@ -79,24 +79,24 @@ const TEXT = {
     noCleaning: 'Pas de frais de ménage',
     rated: (overall: number, count: number) => `Noté ${overall} sur 5 (${count} avis)`,
     unrated: 'Pas encore d’avis',
-    verified: 'Logement vérifié par OpenStay',
+    verified: 'Logement vérifié par Port Ouvert',
     amenities: 'Équipements',
     settings: 'Cadre',
     priceNote:
-      'Le prix de la nuit peut varier selon les dates ; le prix complet du séjour (nuits, ménage, taxe de séjour) est donné par un devis. OpenStay ne prend aucune commission.',
+      'Le prix de la nuit peut varier selon les dates ; le prix complet du séjour (nuits, ménage, taxe de séjour) est donné par un devis. Port Ouvert ne prend aucune commission.',
     book: 'Voir les disponibilités et réserver',
-    cityTitle: (city: string) => `Locations à ${city} sans commission — OpenStay`,
+    cityTitle: (city: string) => `Locations à ${city} sans commission — Port Ouvert`,
     cityHeading: (city: string) => `Logements à ${city}`,
     cityIntro: (city: string, n: number) =>
-      `${n} logement${n > 1 ? 's' : ''} à louer à ${city} sur OpenStay, sans commission ni pour le voyageur ni pour l’hôte. Le prix affiché est celui de l’hôte.`,
+      `${n} logement${n > 1 ? 's' : ''} à louer à ${city} sur Port Ouvert, sans commission ni pour le voyageur ni pour l’hôte. Le prix affiché est celui de l’hôte.`,
     hotels: 'Hôtels',
     rooms: 'Chambres',
     roomOf: (capacity: number) => `jusqu’à ${capacity} voyageur${capacity > 1 ? 's' : ''}`,
-    citiesTitle: 'Toutes les villes — OpenStay',
-    citiesHeading: 'Les villes où louer sur OpenStay',
+    citiesTitle: 'Toutes les villes — Port Ouvert',
+    citiesHeading: 'Les villes où louer sur Port Ouvert',
     other: 'English',
-    listingTitle: (title: string, city: string) => `${title} à ${city} — OpenStay`,
-    establishmentTitle: (name: string, city: string) => `${name}, hôtel à ${city} — OpenStay`,
+    listingTitle: (title: string, city: string) => `${title} à ${city} — Port Ouvert`,
+    establishmentTitle: (name: string, city: string) => `${name}, hôtel à ${city} — Port Ouvert`,
   },
   en: {
     locale: 'en-GB',
@@ -109,24 +109,24 @@ const TEXT = {
     noCleaning: 'No cleaning fee',
     rated: (overall: number, count: number) => `Rated ${overall} out of 5 (${count} reviews)`,
     unrated: 'No reviews yet',
-    verified: 'Home verified by OpenStay',
+    verified: 'Home verified by Port Ouvert',
     amenities: 'Amenities',
     settings: 'Setting',
     priceNote:
-      'The nightly price may vary with the dates; the full price of a stay (nights, cleaning, tourist tax) is given by a quote. OpenStay takes no commission.',
+      'The nightly price may vary with the dates; the full price of a stay (nights, cleaning, tourist tax) is given by a quote. Port Ouvert takes no commission.',
     book: 'See availability and book',
-    cityTitle: (city: string) => `Commission-free rentals in ${city} — OpenStay`,
+    cityTitle: (city: string) => `Commission-free rentals in ${city} — Port Ouvert`,
     cityHeading: (city: string) => `Homes in ${city}`,
     cityIntro: (city: string, n: number) =>
-      `${n} home${n > 1 ? 's' : ''} to rent in ${city} on OpenStay, with no commission for the traveller nor the host. The price shown is the host's.`,
+      `${n} home${n > 1 ? 's' : ''} to rent in ${city} on Port Ouvert, with no commission for the traveller nor the host. The price shown is the host's.`,
     hotels: 'Hotels',
     rooms: 'Rooms',
     roomOf: (capacity: number) => `up to ${capacity} guest${capacity > 1 ? 's' : ''}`,
-    citiesTitle: 'Every city — OpenStay',
-    citiesHeading: 'The cities to rent in on OpenStay',
+    citiesTitle: 'Every city — Port Ouvert',
+    citiesHeading: 'The cities to rent in on Port Ouvert',
     other: 'Français',
-    listingTitle: (title: string, city: string) => `${title} in ${city} — OpenStay`,
-    establishmentTitle: (name: string, city: string) => `${name}, hotel in ${city} — OpenStay`,
+    listingTitle: (title: string, city: string) => `${title} in ${city} — Port Ouvert`,
+    establishmentTitle: (name: string, city: string) => `${name}, hotel in ${city} — Port Ouvert`,
   },
 } as const;
 
@@ -230,7 +230,7 @@ function page({ language, path, alternate, title, description, body, data, image
   <body data-page="indexable">
     <header class="bar">
       <div class="wrap">
-        <a class="brand" href="${root}${language === 'fr' ? '' : 'en/'}">OpenStay</a>
+        <a class="brand" href="${root}${language === 'fr' ? '' : 'en/'}">Port Ouvert</a>
         <a class="small" href="${root}${alternate.replace(/^\//, '')}" hreflang="${other(language)}">${t.other}</a>
       </div>
     </header>

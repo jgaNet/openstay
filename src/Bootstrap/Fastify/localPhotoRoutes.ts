@@ -5,7 +5,7 @@ import { PostgresListingPhotoFiles } from '@Contexts/Listings/Infrastructure/Pos
 /**
  * The bytes of the photos when the local stand-in for the bucket is wired (`PHOTOS_LOCAL=true`, feature listing-photos, ADR 108): the
  * objects the stand-in keeps in the database, served by this server at `GET /photos/{key}`, the address its `put` answers. It is the
- * composition root's, not Listings': with the bucket, nothing of OpenStay serves a photo, and no route exists.
+ * composition root's, not Listings': with the bucket, nothing of Port Ouvert serves a photo, and no route exists.
  */
 export const localPhotoRoutes = function (
   fastify: FastifyInstance,

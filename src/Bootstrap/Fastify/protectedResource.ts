@@ -2,11 +2,11 @@ import { FastifyInstance } from 'fastify';
 
 import { DELEGATION_SCOPES } from '@Contexts/Accounts/Domain/AgentAccess/Scopes';
 
-/** What OpenStay says of itself as a resource server (ADR 103): which resource it is, and who issues its tokens. */
+/** What Port Ouvert says of itself as a resource server (ADR 103): which resource it is, and who issues its tokens. */
 export interface ProtectedResource {
   /** The resource's identifier, the audience its tokens carry: `https://api.openstay.example/mcp`. */
   resource: string;
-  /** The authorization servers' issuers: the tenant's, `https://<tenant>/` (ADR 103), or OpenStay's own (ADR 137). */
+  /** The authorization servers' issuers: the tenant's, `https://<tenant>/` (ADR 103), or Port Ouvert's own (ADR 137). */
   authorizationServers: string[];
 }
 
@@ -22,7 +22,7 @@ export function protectedResourcePaths(resource: string): string[] {
 }
 
 /**
- * The document's URL, as a 401 names it: from the resource OpenStay is configured as, never from the request, whose
+ * The document's URL, as a 401 names it: from the resource Port Ouvert is configured as, never from the request, whose
  * scheme behind the ingress is the proxy's `http` (RFC 9728, section 3.1: the well-known path before the resource's own).
  */
 export function protectedResourceMetadataUrl(resource: string): string {
@@ -48,7 +48,7 @@ export function wwwAuthenticate(metadataUrl: string): string {
 
 /** Serves the document at its well-known paths, outside the API's prefix: it is the server's own, not a context's. */
 export function serveProtectedResource(fastify: FastifyInstance, protectedResource: ProtectedResource): void {
-  // Made at each request: OpenStay's own issuer may be known only once the server listens (ADR 137).
+  // Made at each request: Port Ouvert's own issuer may be known only once the server listens (ADR 137).
   for (const path of protectedResourcePaths(protectedResource.resource)) {
     fastify.get(path, async () => protectedResourceMetadata(protectedResource));
   }

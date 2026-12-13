@@ -68,7 +68,7 @@ export function calendarFileOf(source: CalendarSource, at: Date): CalendarFile {
 export function renderCalendarFile(file: CalendarFile): string {
   const stamp = `${file.stamp.replace(/[-:]/g, '').slice(0, 15)}Z`;
   const date = (night: string) => night.replace(/-/g, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//OpenStay//Calendar//EN'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Port Ouvert//Calendar//EN'];
   for (const event of file.events) {
     lines.push(
       'BEGIN:VEVENT',

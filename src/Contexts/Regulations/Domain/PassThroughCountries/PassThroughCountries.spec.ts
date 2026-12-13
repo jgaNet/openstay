@@ -17,7 +17,7 @@ describe('PassThroughCountries', () => {
     expect(events[0].payload).toEqual({ countries: ['AT', 'DE', 'FR'], adminId: 'admin-1', at: decision.at });
   });
 
-  it('is refused a country OpenStay does not list, or one in lower case', () => {
+  it('is refused a country Port Ouvert does not list, or one in lower case', () => {
     for (const countries of [['XX'], ['fr'], ['FR', 'ZZ'], [1], 'FR']) {
       const set = PassThroughCountries.establish({ countries, ...decision });
       expect(set.isFailure()).toBe(true);

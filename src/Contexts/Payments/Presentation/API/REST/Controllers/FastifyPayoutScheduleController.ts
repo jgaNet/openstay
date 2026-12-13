@@ -14,7 +14,7 @@ export class FastifyPayoutScheduleController {
     this.#module = module;
   }
 
-  /** Accepted at once; whether the schedule is one OpenStay pays by, and whether a weekly one names a weekday, is the operation's to say. */
+  /** Accepted at once; whether the schedule is one Port Ouvert pays by, and whether a weekly one names a weekday, is the operation's to say. */
   async setSchedule(req: FastifyRequest<{ Body: { schedule: string; weekday?: string | null } }>, reply: FastifyReply) {
     return reply.acceptCommand(
       SetPayoutScheduleCommandEvent.set({ schedule: req.body.schedule, weekday: req.body.weekday ?? null }),

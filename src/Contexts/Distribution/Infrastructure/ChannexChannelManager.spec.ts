@@ -15,7 +15,7 @@ const reservation: ReservationMessage = {
 };
 
 describe('ChannexChannelManager (the hotel-distribution storm)', () => {
-  it('tells a booking as a reservation prepaid through OpenStay, its total spread over its nights', () => {
+  it('tells a booking as a reservation prepaid through Port Ouvert, its total spread over its nights', () => {
     const booking = bookingOf(reservation, 'OpenChannel');
     expect(booking).toMatchObject({
       status: 'new',

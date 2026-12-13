@@ -3,7 +3,7 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { DonationLedgerEntry, IDonationLedger } from '@Contexts/Payments/Application/Ports/IDonationLedger';
 
 /**
- * The donations' movements OpenStay saw the provider confirm: one line per charge and per fee, under the donation's reference. These
+ * The donations' movements Port Ouvert saw the provider confirm: one line per charge and per fee, under the donation's reference. These
  * are not the host's ledger (`statement_lines`): a donation is on no host's statement, only on the day's reconciliation (feature 80).
  */
 export const DONATION_LINES_SCHEMA = `

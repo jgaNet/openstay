@@ -1,11 +1,11 @@
 <!doctype html>
 <!--
-  OpenStay's booking summary, an MCP Apps view (ADR 135): a quote (show_quote) or a booking (show_booking) as its reader may read
+  Port Ouvert's booking summary, an MCP Apps view (ADR 135): a quote (show_quote) or a booking (show_booking) as its reader may read
   it — the stay, each night's price, the lines and the total in the listing's currency, the cancellation policy and the house rules;
   for a quote, until when it holds; for a booking, its status, its payment and what cancelling it now would refund the reader.
-  Presentation only: every figure is the one OpenStay answered, the view computes no price, judges no deadline and decides no rule.
+  Presentation only: every figure is the one Port Ouvert answered, the view computes no price, judges no deadline and decides no rule.
   It reads again only through the host (tools/call), and it books, pays and cancels nothing: the person's request is sent in the
-  conversation (ui/message), and the model asks for their approval on OpenStay's page (ADR 100), as for any other channel. The
+  conversation (ui/message), and the model asks for their approval on Port Ouvert's page (ADR 100), as for any other channel. The
   approval's digest and the other party's contact are not in the answer the view is given. What every view shares is inlined.
 -->
 <html lang="fr">
@@ -13,7 +13,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>OpenStay</title>
+    <title>Port Ouvert</title>
     <style data-include="shared/view.css"></style>
     <style>
       main { max-width: 720px; }
@@ -55,7 +55,7 @@
             refreshed: 'Récapitulatif actualisé.',
             fullscreen: 'Plein écran',
             exitFullscreen: 'Quitter le plein écran',
-            refused: 'OpenStay a refusé cette lecture',
+            refused: 'Port Ouvert a refusé cette lecture',
             failed: 'La lecture n’a pas abouti.',
             cancelled: 'La lecture a été annulée.',
             colon: ' : ',
@@ -81,7 +81,7 @@
               'Promotion code': 'Code promotionnel',
               'Cleaning fee': 'Ménage',
               'Tourist tax': 'Taxe de séjour',
-              'Platform share': 'Part d’OpenStay',
+              'Platform share': 'Part d’Port Ouvert',
               cardFee: 'Frais de carte',
             },
             forExternal: 'pour un tiers',
@@ -122,7 +122,7 @@
             cancellation: 'Annulation',
             policy: { flexible: 'Flexible', moderate: 'Modérée', strict: 'Stricte' },
             policyLabel: 'Conditions',
-            cancelledBy: { traveller: 'par le voyageur', host: 'par l’hôte', platform: 'par OpenStay' },
+            cancelledBy: { traveller: 'par le voyageur', host: 'par l’hôte', platform: 'par Port Ouvert' },
             cancelledOn: (by, when) => `Annulée ${by} le ${when}`,
             refundable: amount => `Remboursable : ${amount}`,
             refundNow: (amount, by) =>
@@ -133,7 +133,7 @@
             pets: allowed => (allowed ? 'Animaux acceptés' : 'Animaux non acceptés'),
             smoking: allowed => (allowed ? 'Fumeurs acceptés' : 'Non fumeur'),
             events: allowed => (allowed ? 'Fêtes autorisées' : 'Pas de fêtes'),
-            approval: 'Réserver, payer ou annuler se confirme toujours sur la page d’approbation d’OpenStay.',
+            approval: 'Réserver, payer ou annuler se confirme toujours sur la page d’approbation d’Port Ouvert.',
             book: 'Réserver ce séjour',
             pay: 'Payer la réservation',
             cancel: 'Annuler la réservation',
@@ -154,7 +154,7 @@
             refreshed: 'Summary refreshed.',
             fullscreen: 'Full screen',
             exitFullscreen: 'Exit full screen',
-            refused: 'OpenStay refused this read',
+            refused: 'Port Ouvert refused this read',
             failed: 'The read did not complete.',
             cancelled: 'The read was cancelled.',
             colon: ': ',
@@ -180,7 +180,7 @@
               'Promotion code': 'Promotion code',
               'Cleaning fee': 'Cleaning fee',
               'Tourist tax': 'Tourist tax',
-              'Platform share': 'OpenStay’s share',
+              'Platform share': 'Port Ouvert’s share',
               cardFee: 'Card fee',
             },
             forExternal: 'for a third party',
@@ -221,7 +221,7 @@
             cancellation: 'Cancellation',
             policy: { flexible: 'Flexible', moderate: 'Moderate', strict: 'Strict' },
             policyLabel: 'Terms',
-            cancelledBy: { traveller: 'by the traveller', host: 'by the host', platform: 'by OpenStay' },
+            cancelledBy: { traveller: 'by the traveller', host: 'by the host', platform: 'by Port Ouvert' },
             cancelledOn: (by, when) => `Cancelled ${by} on ${when}`,
             refundable: amount => `Refundable: ${amount}`,
             refundNow: (amount, by) =>
@@ -232,7 +232,7 @@
             pets: allowed => (allowed ? 'Pets allowed' : 'No pets'),
             smoking: allowed => (allowed ? 'Smoking allowed' : 'No smoking'),
             events: allowed => (allowed ? 'Events allowed' : 'No events'),
-            approval: 'Booking, paying or cancelling is always confirmed on OpenStay’s approval page.',
+            approval: 'Booking, paying or cancelling is always confirmed on Port Ouvert’s approval page.',
             book: 'Book this stay',
             pay: 'Pay the booking',
             cancel: 'Cancel the booking',

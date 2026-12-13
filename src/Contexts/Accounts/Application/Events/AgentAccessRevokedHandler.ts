@@ -7,8 +7,8 @@ import { IProviderGrants } from '@Contexts/Accounts/Application/Ports/IProviderG
 
 /**
  * The person revoked a client's access: the authorization server is asked to forget the grant the person gave that client, for
- * each identity the account is linked to there (ADR 104, best effort), and OpenStay's own authorization server, where the account
- * is known by its id, to drop the grant and the refresh tokens it holds (ADR 137). OpenStay's own fact already refuses the client on every
+ * each identity the account is linked to there (ADR 104, best effort), and Port Ouvert's own authorization server, where the account
+ * is known by its id, to drop the grant and the refresh tokens it holds (ADR 137). Port Ouvert's own fact already refuses the client on every
  * call; a provider that fails changes nothing of it, so a failure is logged and the reaction succeeds all the same.
  */
 export class AgentAccessRevokedHandler extends EventHandler<AgentAccessRevokedEvent> {
@@ -25,7 +25,7 @@ export class AgentAccessRevokedHandler extends EventHandler<AgentAccessRevokedEv
       try {
         await work();
       } catch (error) {
-        context.logger?.warn('The provider did not forget the grant; OpenStay refuses the client all the same', {
+        context.logger?.warn('The provider did not forget the grant; Port Ouvert refuses the client all the same', {
           traceId: context.traceId,
           issuer,
           clientId,
@@ -36,7 +36,7 @@ export class AgentAccessRevokedHandler extends EventHandler<AgentAccessRevokedEv
     for (const link of await this.links.findViewsOf(accountId)) {
       await forget(link.issuer, () => this.grants.revoke(link.issuer, link.subject, clientId));
     }
-    // OpenStay's own authorization server knows the account by its id, with no link (ADR 137).
+    // Port Ouvert's own authorization server knows the account by its id, with no link (ADR 137).
     if (this.grants.forgetAccount) {
       await forget('openstay', () => this.grants.forgetAccount!(accountId, clientId));
     }

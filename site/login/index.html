@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Se connecter à OpenStay</title>
-    <meta name="description" content="Connectez-vous à votre compte OpenStay." />
+    <title>Se connecter à Port Ouvert</title>
+    <meta name="description" content="Connectez-vous à votre compte Port Ouvert." />
     <meta name="robots" content="noindex, follow" />
     <link rel="canonical" href="https://openstay.exostic.com/login/" />
     <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/login/" />
@@ -14,7 +14,7 @@
     <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="../manifest.webmanifest" />
     <link rel="apple-touch-icon" href="../brand/openstay-icon-256.png" />
-    <meta name="apple-mobile-web-app-title" content="OpenStay" />
+    <meta name="apple-mobile-web-app-title" content="Port Ouvert" />
     <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
     <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
@@ -24,9 +24,9 @@
   <body data-page="login">
     <header class="bar">
       <div class="wrap">
-        <a class="brand" href="../" aria-label="OpenStay">
+        <a class="brand" href="../" aria-label="Port Ouvert">
           <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
-          OpenStay
+          Port Ouvert
         </a>
         <nav class="nav" aria-label="Principal">
           <a href="../">Accueil</a>
@@ -69,7 +69,7 @@
       </section>
     </main>
     <script>
-      window.OPENSTAY_UI = {"prelaunch": "OpenStay est en pré-lancement : l'inscription et la connexion ouvriront avec les premières annonces. Le code de cette page est prêt ; il lui manque l'adresse de l'API.", "working": "Un instant…", "show": "Afficher", "hide": "Masquer", "mismatch": "Les deux mots de passe ne sont pas identiques.", "badShape": "Le formulaire est incomplet ou mal formé.", "stillPending": "Votre inscription est en cours de traitement ; réessayez de vous connecter dans un instant.", "created": "Compte créé. Vous êtes connecté.", "createdSignIn": "Compte créé. Connectez-vous avec votre e-mail et votre mot de passe.", "welcome": "Bienvenue.", "needCode": "Entrez le code de votre application d'authentification, ou un code de récupération.", "codeTitle": "Vérification en deux étapes", "codeLede": "Votre compte est protégé par la double authentification. Entrez le code de votre application pour {email}.", "verify": "Vérifier", "back": "Utiliser un autre compte", "wrongCode": "Ce code n'est pas le bon. Entrez celui que votre application affiche maintenant, ou un code de récupération.", "badCredentials": "E-mail ou mot de passe incorrect.", "network": "Impossible de joindre OpenStay. Vérifiez votre connexion et réessayez.", "errors": {"EmailAlreadyUsed": "Un compte utilise déjà cet e-mail. <a href=\"../login/\">Se connecter ?</a>", "PasswordTooShort": "Le mot de passe a au moins 8 caractères.", "InvalidRoles": "Choisissez au moins un rôle : voyageur, hôte, ou les deux.", "InvalidEmailFormat": "Cet e-mail n'a pas une forme valide.", "unknown": "Refusé : {name}."}, "rolesLine": roles => roles.length ? 'Rôles : ' + roles.map(r => ({ traveller: 'voyageur', host: 'hôte' })[r] || r).join(', ') : ''};
+      window.OPENSTAY_UI = {"prelaunch": "Port Ouvert est en pré-lancement : l'inscription et la connexion ouvriront avec les premières annonces. Le code de cette page est prêt ; il lui manque l'adresse de l'API.", "working": "Un instant…", "show": "Afficher", "hide": "Masquer", "mismatch": "Les deux mots de passe ne sont pas identiques.", "badShape": "Le formulaire est incomplet ou mal formé.", "stillPending": "Votre inscription est en cours de traitement ; réessayez de vous connecter dans un instant.", "created": "Compte créé. Vous êtes connecté.", "createdSignIn": "Compte créé. Connectez-vous avec votre e-mail et votre mot de passe.", "welcome": "Bienvenue.", "needCode": "Entrez le code de votre application d'authentification, ou un code de récupération.", "codeTitle": "Vérification en deux étapes", "codeLede": "Votre compte est protégé par la double authentification. Entrez le code de votre application pour {email}.", "verify": "Vérifier", "back": "Utiliser un autre compte", "wrongCode": "Ce code n'est pas le bon. Entrez celui que votre application affiche maintenant, ou un code de récupération.", "badCredentials": "E-mail ou mot de passe incorrect.", "network": "Impossible de joindre Port Ouvert. Vérifiez votre connexion et réessayez.", "errors": {"EmailAlreadyUsed": "Un compte utilise déjà cet e-mail. <a href=\"../login/\">Se connecter ?</a>", "PasswordTooShort": "Le mot de passe a au moins 8 caractères.", "InvalidRoles": "Choisissez au moins un rôle : voyageur, hôte, ou les deux.", "InvalidEmailFormat": "Cet e-mail n'a pas une forme valide.", "unknown": "Refusé : {name}."}, "rolesLine": roles => roles.length ? 'Rôles : ' + roles.map(r => ({ traveller: 'voyageur', host: 'hôte' })[r] || r).join(', ') : ''};
     </script>
     <script src="../api.js"></script>
     <script src="../account.js"></script>

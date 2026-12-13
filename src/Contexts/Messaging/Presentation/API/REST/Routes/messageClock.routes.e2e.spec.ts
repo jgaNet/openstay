@@ -5,7 +5,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * A message is written at OpenStay's time, the machine's time plus CLOCK_OFFSET_DAYS days (request 57), whether it starts a
+ * A message is written at Port Ouvert's time, the machine's time plus CLOCK_OFFSET_DAYS days (request 57), whether it starts a
  * conversation or is written in one, and the other side is told of it as before (ADR 57); the instant a conversation is started at
  * is the one Messaging announces to the contexts that count first messages (feature 68).
  */
@@ -113,7 +113,7 @@ const atOpenStayTime = (instant: string) =>
   Math.abs(new Date(instant).getTime() - (Date.now() + OFFSET_DAYS * DAY_MS)) < 60_000;
 
 describe('Messaging → Notifications', () => {
-  it('writes the first message and a reply at OpenStay time, and tells the host by the conversation Messaging answered', async () => {
+  it('writes the first message and a reply at Port Ouvert time, and tells the host by the conversation Messaging answered', async () => {
     const host = await account('host-message-clock-1@example.com', ['host']);
     const traveller = await account('traveller-message-clock-1@example.com', ['traveller']);
     const id = await listing(host.token);

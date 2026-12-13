@@ -14,7 +14,7 @@ export interface PayoutPauseSnapshot {
 }
 
 /**
- * Whether OpenStay's payouts are paused (feature 100): one fact for every server, kept in Payments' store. An administrator pauses
+ * Whether Port Ouvert's payouts are paused (feature 100): one fact for every server, kept in Payments' store. An administrator pauses
  * them with a reason of 1 to 500 characters, and resumes them later; pausing while paused and resuming while not paused are refused as
  * failed Results. The sweep reads it in its own transaction and sends nothing to the provider while it holds.
  */

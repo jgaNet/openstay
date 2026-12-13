@@ -1,4 +1,4 @@
-// Supporting OpenStay (ADR 139): a donation once (POST /donations) or every month (POST /monthly-donations), paid on the
+// Supporting Port Ouvert (ADR 139): a donation once (POST /donations) or every month (POST /monthly-donations), paid on the
 // provider's page the API answers (payUrl, read once the payment is opened); then the account's monthly donations
 // (GET /monthly-donations/mine), each stopped (POST …/stop) or given a new amount from the next month (POST …/change-amount).
 // The page decides nothing: every status and refusal is the API's, shown in the page's words.

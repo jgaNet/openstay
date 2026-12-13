@@ -141,8 +141,8 @@ describe('the integration registry', () => {
 
 describe("Claude's install link", () => {
   it('is the documented custom connector link, with the endpoint percent-encoded', () => {
-    expect(registry().claudeInstallUrl(PROD_MCP, 'OpenStay')).toBe(
-      'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=OpenStay' +
+    expect(registry().claudeInstallUrl(PROD_MCP, 'Port Ouvert')).toBe(
+      'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Port%20Ouvert' +
         '&connectorUrl=https%3A%2F%2Fapi.openstay.exostic.com%2Fmcp',
     );
   });
@@ -160,8 +160,8 @@ describe("Claude's install link", () => {
 
   it('is not built from an endpoint Claude cannot reach', () => {
     const r = registry();
-    expect(r.claudeInstallUrl('', 'OpenStay')).toBeNull();
-    expect(r.claudeInstallUrl('https://api.example.com:8443/mcp', 'OpenStay')).toBeNull();
+    expect(r.claudeInstallUrl('', 'Port Ouvert')).toBeNull();
+    expect(r.claudeInstallUrl('https://api.example.com:8443/mcp', 'Port Ouvert')).toBeNull();
   });
 
   it('the OAuth discovery document is the resource path the API serves', () => {
@@ -178,7 +178,7 @@ describe('the status of each integration', () => {
     const r = registry();
     const all = byId(r.resolveAll(r.CONFIG));
     expect(all.claude.status).toBe('available');
-    expect(all.claude.installUrl).toBe(r.claudeInstallUrl(PROD_MCP, 'OpenStay'));
+    expect(all.claude.installUrl).toBe(r.claudeInstallUrl(PROD_MCP, 'Port Ouvert'));
     expect(all.chatgpt.status).toBe('manual_setup');
     expect(all.chatgpt.installUrl).toBeUndefined();
     expect(all.gemini.status).toBe('coming_soon');
@@ -309,7 +309,7 @@ describe('the pages', () => {
   it.each(pages)('$file says what it is to people and to crawlers', ({ file, lang, url }) => {
     const html = read(file);
     expect(html).toContain(`<html lang="${lang}">`);
-    expect(html).toMatch(/<title>OpenStay Connect — .+<\/title>/);
+    expect(html).toMatch(/<title>Port Ouvert Connect — .+<\/title>/);
     expect(html).toMatch(/<meta name="description" content=".{50,}" \/>/);
     expect(html).toContain(`<link rel="canonical" href="${url}" />`);
     for (const hreflang of ['fr', 'en', 'x-default']) expect(html).toContain(`hreflang="${hreflang}"`);

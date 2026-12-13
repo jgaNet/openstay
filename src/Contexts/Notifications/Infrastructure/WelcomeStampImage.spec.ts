@@ -9,10 +9,10 @@ describe('The welcome stamp of the welcome email (ADR 145)', () => {
     const svg = welcomeStampSvg(stamp);
 
     expect(svg).toMatch(/^<svg width="160" height="160" color="#0b6b5f" xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
-    expect(svg).toContain('aria-label="Bienvenue, OpenStay, 11 déc. 2026"');
+    expect(svg).toContain('aria-label="Bienvenue, Port Ouvert, 11 déc. 2026"');
     expect(svg).toContain('<polygon');
     expect(svg).toContain('startOffset="50%">BIENVENUE</textPath>');
-    expect(svg).toContain('✦ OPENSTAY ✦</textPath>');
+    expect(svg).toContain('✦ PORT OUVERT ✦</textPath>');
     expect(svg).toContain('class="on-ink"');
     expect(svg).toContain('>11 DÉC. 2026</text>');
     expect(svg).toMatch(/<g transform="rotate\(-?\d+ 80 80\)">/);

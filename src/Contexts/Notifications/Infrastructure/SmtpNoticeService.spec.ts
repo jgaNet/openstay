@@ -5,7 +5,7 @@ import { OutgoingEmail, SmtpNoticeService } from './SmtpNoticeService';
 import { StampImage } from './WelcomeStampImage';
 
 const SITE = 'https://openstay.test/';
-const FROM = 'OpenStay <openstay@exostic.test>';
+const FROM = 'Port Ouvert <openstay@exostic.test>';
 
 function serviceWith(addresses: Record<string, string>, fails = false, stampImage?: StampImage) {
   const sent: OutgoingEmail[] = [];
@@ -41,7 +41,7 @@ describe('SmtpNoticeService', () => {
     expect(sent[0]).toMatchObject({
       from: FROM,
       to: 'new@example.com',
-      subject: 'Votre code OpenStay : 424242',
+      subject: 'Votre code Port Ouvert : 424242',
       messageId: '<req-1@exostic.test>',
     });
     expect(sent[0].text).toContain('    424242');
@@ -85,7 +85,7 @@ describe('SmtpNoticeService', () => {
     });
     expect(image.content.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
     expect(email.html).toContain('<img src="cid:welcome-stamp.w-1@exostic.test" width="180" height="180"');
-    expect(email.html).toContain('alt="Bienvenue, OpenStay, 11 décembre 2026"');
+    expect(email.html).toContain('alt="Bienvenue, Port Ouvert, 11 décembre 2026"');
     expect(email.html).not.toContain('role="img"');
   });
 
@@ -96,7 +96,7 @@ describe('SmtpNoticeService', () => {
 
     expect(sent[0].attachments).toBeUndefined();
     expect(sent[0].html).not.toContain('cid:');
-    expect(sent[0].html).toContain('role="img" aria-label="Welcome, OpenStay, 11 December 2026"');
+    expect(sent[0].html).toContain('role="img" aria-label="Welcome, Port Ouvert, 11 December 2026"');
   });
 
   it('attaches nothing to any other notice', async () => {
@@ -171,7 +171,7 @@ describe('noticeEmail', () => {
       for (const lang of ['fr', 'en']) {
         const email = noticeEmail({ ...notice, lang }, SITE);
         expect(email.subject.length).toBeGreaterThan(5);
-        expect(email.text).toContain('OpenStay');
+        expect(email.text).toContain('Port Ouvert');
       }
     }
   });
@@ -229,7 +229,7 @@ describe('noticeEmail', () => {
       );
       expect(email.html).toContain('href="https://openstay.test/request/#bk%201"');
       expect(email.html).toContain('>Accepter ou refuser</a>');
-      expect(email.html).toContain('Cet e-mail vous est envoyé par OpenStay');
+      expect(email.html).toContain('Cet e-mail vous est envoyé par Port Ouvert');
     });
 
     it('never reads what a person wrote as markup: a host’s instructions and an administrator’s reason are text', () => {

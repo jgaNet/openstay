@@ -14,7 +14,7 @@ export type GetBankDetailsProposalQuery = { proposalId: string };
 
 /**
  * A proposal of bank details as the host who made it, or the approval page under their session, reads it (ADR 100): the IBAN and
- * the holder in clear, the details the host has now beside them, where it stands at OpenStay's time, and the digest an approval
+ * the holder in clear, the details the host has now beside them, where it stands at Port Ouvert's time, and the digest an approval
  * binds to. Another host's proposal, or one that is not there, is not found.
  */
 export class GetBankDetailsProposalQueryHandler extends QueryHandler<

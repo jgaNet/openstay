@@ -1,5 +1,5 @@
 /**
- * A language tag, as a text written on OpenStay is labelled with it (a listing's, a room type's, an establishment's): a language of two
+ * A language tag, as a text written on Port Ouvert is labelled with it (a listing's, a room type's, an establishment's): a language of two
  * or three letters, optionally a dash and a two-letter region (`fr`, `en-GB`), and the rule that chooses, among the languages a text is
  * written in, the one a reader is given (request 85). Every context that keeps texts in several languages chooses with it (ADR 126).
  */

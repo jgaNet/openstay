@@ -1,4 +1,4 @@
-# OpenStay welcomes search engines and AI crawlers alike: the page states facts an assistant can use.
+# Port Ouvert welcomes search engines and AI crawlers alike: the page states facts an assistant can use.
 User-agent: *
 Allow: /
 

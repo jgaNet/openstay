@@ -1,6 +1,6 @@
 // My payouts (the payouts-page storm, ADR 148), in a real browser (Chromium, through Playwright): the page in both languages, on a
 // phone and on a desktop, in the light and the dark scheme — a host with no account opens it on the button, and Stripe's onboarding
-// is shown in the page; an enabled account shows Stripe's management components, the schedule saved, and OpenStay's payouts; a
+// is shown in the page; an enabled account shows Stripe's management components, the schedule saved, and Port Ouvert's payouts; a
 // provider with no components gives its onboarding link; a refusal in the page's words; an account that is not a host told so — with
 // axe's WCAG 2.2 AA rules. The API and Stripe's Connect.js are fakes answered here: nothing outside is reached.
 // `yarn test:site`; SCREENSHOTS=<dir> also writes a screenshot of each page and scheme.

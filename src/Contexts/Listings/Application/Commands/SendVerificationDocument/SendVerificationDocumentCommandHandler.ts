@@ -14,7 +14,7 @@ import { SendVerificationDocumentCommandEvent } from './SendVerificationDocument
 /**
  * The host, or a manager of its organisation, sends a document for the listing's verification (feature 106). The listing checks who
  * sends it, the kind, the name and the bytes, and reads the type from them; the bytes go to the file store under the document's id and
- * the document to the listing, in one transaction, at OpenStay's time; the bytes of a document it replaces are deleted with it. The
+ * the document to the listing, in one transaction, at Port Ouvert's time; the bytes of a document it replaces are deleted with it. The
  * answer is the document as it is kept.
  */
 export class SendVerificationDocumentCommandHandler extends CommandHandler<SendVerificationDocumentCommandEvent> {

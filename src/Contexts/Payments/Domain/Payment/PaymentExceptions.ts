@@ -37,13 +37,13 @@ export class PaymentAlreadyPaid extends Exception {
   }
 }
 
-/** The host declared the booking paid directly: the provider is not asked for a payment of it, and it is not paid through OpenStay (ADR 40). */
+/** The host declared the booking paid directly: the provider is not asked for a payment of it, and it is not paid through Port Ouvert (ADR 40). */
 export class PaymentDeclaredDirectly extends Exception {
   constructor() {
     super({
       service: 'Payments',
       type: 'PaymentDeclaredDirectly',
-      message: 'The host declared this booking paid directly, so it is not paid through OpenStay',
+      message: 'The host declared this booking paid directly, so it is not paid through Port Ouvert',
     });
   }
 }

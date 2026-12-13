@@ -4,11 +4,11 @@ import { IProviderFeeLedger, ProviderSuccess } from '@Contexts/Payments/Applicat
 import { IProviderFeeQueries } from '@Contexts/Payments/Domain/ProviderFee/Ports/IProviderFeeQueries';
 
 /**
- * The payments through the provider that succeeded, one line each, with the moment OpenStay learned of it (features 82 and 83, ADR 83 and
+ * The payments through the provider that succeeded, one line each, with the moment Port Ouvert learned of it (features 82 and 83, ADR 83 and
  * ADR 84). `amount` is the provider's fee (feature 82's name for it); `took` is what the provider took, and `kind` says whether it was a
  * booking's or a donation's. The columns after the first three are added with IF NOT EXISTS: a line written before feature 83 has no kind
  * or took, counts in the fee total of feature 82 and in no month of the payment costs. It is kept apart from the statement, which keeps
- * the provider's own times (ADR 39): a month counts a payment when OpenStay heard of it.
+ * the provider's own times (ADR 39): a month counts a payment when Port Ouvert heard of it.
  */
 export const PROVIDER_FEES_SCHEMA = `
   CREATE TABLE IF NOT EXISTS provider_fees (

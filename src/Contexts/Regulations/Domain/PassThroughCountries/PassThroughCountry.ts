@@ -2,7 +2,7 @@ import { IResult, Result, ValueObject } from '@Architecture/Domain';
 
 import { InvalidPassThroughCountry } from './PassThroughCountriesExceptions';
 
-/** The countries OpenStay lists, by their ISO 3166-1 alpha-2 code in capitals: the countries a listing may be in (request 84). */
+/** The countries Port Ouvert lists, by their ISO 3166-1 alpha-2 code in capitals: the countries a listing may be in (request 84). */
 export const PASS_THROUGH_COUNTRY_CODES = [
   'AT',
   'BE',

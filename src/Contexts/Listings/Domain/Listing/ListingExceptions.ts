@@ -21,7 +21,7 @@ export class InvalidCity extends Exception {
   }
 }
 
-/** A country is one of the codes OpenStay lists, in capitals: any other code, or one in lower case, is refused. */
+/** A country is one of the codes Port Ouvert lists, in capitals: any other code, or one in lower case, is refused. */
 export class InvalidCountry extends Exception {
   constructor(country: unknown) {
     super({
@@ -861,7 +861,7 @@ export class UnknownEventType extends Exception {
     super({
       service: 'Listings',
       type: 'UnknownEventType',
-      message: 'An event type is one of the list OpenStay gives',
+      message: 'An event type is one of the list Port Ouvert gives',
       context: { eventType },
     });
   }

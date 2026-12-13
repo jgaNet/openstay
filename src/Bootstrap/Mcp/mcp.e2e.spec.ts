@@ -520,7 +520,7 @@ describe('the MCP channel', () => {
     await close();
   });
 
-  it('books on the person’s approval alone (ADR 100): required of the tool, asked through request_approval, granted on OpenStay’s page', async () => {
+  it('books on the person’s approval alone (ADR 100): required of the tool, asked through request_approval, granted on Port Ouvert’s page', async () => {
     const traveller = await account(`mcp-approval-${Date.now()}@example.com`, ['traveller']);
     const { client, close } = await mcp({
       auth: { subjectId: traveller.id, role: 'USER' },
@@ -546,7 +546,7 @@ describe('the MCP channel', () => {
     const approval = structured(requested) as { id: string; approveUrl: string; expiresAt: string };
     expect(approval.approveUrl).toContain(`/approvals/${approval.id}`);
 
-    // Not granted yet: the booking waits for the person, who grants on OpenStay's page, under their own session.
+    // Not granted yet: the booking waits for the person, who grants on Port Ouvert's page, under their own session.
     const waiting = await client.callTool({
       name: 'confirm_booking',
       arguments: { quoteId: quote.id, approvalId: approval.id },

@@ -12,7 +12,7 @@ import { ILedgerMovements } from '@Contexts/Payments/Domain/Reconciliation/Ports
 export type ReconcileQuery = { date: unknown };
 
 /**
- * An administrator compares the provider's transactions of a day with OpenStay's ledger of the same day, matched by type and
+ * An administrator compares the provider's transactions of a day with Port Ouvert's ledger of the same day, matched by type and
  * booking, and reads every pair that does not agree (ADR 41). Only an administrator reconciles. The provider's answer is read as it
  * is: a day the provider cannot answer for is its refusal, not a difference between the two sides.
  */

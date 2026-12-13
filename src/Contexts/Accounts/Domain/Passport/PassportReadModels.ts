@@ -18,7 +18,7 @@ export interface StampView {
 /**
  * The welcome stamp (ADR 145): the first stamp of every passport, dated the day it was stamped — the day the account signed up, or for
  * an account made before the stamp, the day it was given — `YYYY-MM-DD`. It is no stay: it says how long the account has been with
- * OpenStay at most, and a host always sees it, like the visas. Null for the moment an account made before it is not stamped yet.
+ * Port Ouvert at most, and a host always sees it, like the visas. Null for the moment an account made before it is not stamped yet.
  */
 export type WelcomeView = { on: string } | null;
 

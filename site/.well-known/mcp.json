@@ -1,8 +1,8 @@
 {
-  "$comment": "OpenStay's MCP server card (ADR 136): where the server is, how it is reached, what it needs. The tools are listed by the server itself (tools/list).",
+  "$comment": "Port Ouvert's MCP server card (ADR 136): where the server is, how it is reached, what it needs. The tools are listed by the server itself (tools/list).",
   "serverInfo": {
     "name": "openstay",
-    "title": "OpenStay",
+    "title": "Port Ouvert",
     "description": "Commission-free home and hotel rentals: search, quote, book and host, under the same rules as the website."
   },
   "transport": {

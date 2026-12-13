@@ -45,7 +45,7 @@ import { RoomTypeRatesSetIntegrationEvent } from '@SharedKernel/Application/Inte
  * A host's promotion codes are kept here too (ADR 47); a booking takes their uses through `PostgresPromotionCodeUses`, wired by the
  * composition root for Booking. The exchange rates (feature 88, ADR 87) are set by an administrator, whom `administrators` answers from
  * Accounts, and `clock` says when they are set; setting them records RatesSet, and its policy says the decision to the audit log. A room type's price set in Hotels prices each of its units here,
- * through an anti-corruption handler, as a host would (the hotels storm), on OpenStay's day `clock` gives.
+ * through an anti-corruption handler, as a host would (the hotels storm), on Port Ouvert's day `clock` gives.
  */
 export function pricingWiring(
   database: PostgresDatabase,

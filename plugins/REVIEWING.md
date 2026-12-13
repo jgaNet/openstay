@@ -1,4 +1,4 @@
-# Submitting OpenStay to the ChatGPT plugin directory
+# Submitting Port Ouvert to the ChatGPT plugin directory
 
 What the reviewers need, and what only the publisher can do. This file is outside the package on purpose: reviewer
 credentials and instructions go in the portal's **Review details** form, never in the ZIP, which refuses them.
@@ -21,10 +21,10 @@ is the most common rejection, so this data is created once and kept:
 
 ## 2. Reviewer details (to paste in the portal)
 
-> Sign in with the OpenStay test account below when ChatGPT asks to connect (OpenStay's sign-in page, email and password,
+> Sign in with the Port Ouvert test account below when ChatGPT asks to connect (Port Ouvert's sign-in page, email and password,
 > no second factor). The account is a traveller and the host of one test listing in La Rochelle; another test listing in La
 > Rochelle can be booked. Booking, paying, cancelling and publishing run on the person's approval: ChatGPT hands a link to
-> OpenStay's page, where you grant the operation; nothing is booked or paid in the conversation, and no payment is needed
+> Port Ouvert's page, where you grant the operation; nothing is booked or paid in the conversation, and no payment is needed
 > to complete the cases.
 >
 > Email: `<R's email>` — Password: `<R's password>`

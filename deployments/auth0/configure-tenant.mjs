@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Configures an Auth0 tenant as the authorization server of OpenStay's MCP resource (ADR 103, addendum of
+ * Configures an Auth0 tenant as the authorization server of Port Ouvert's MCP resource (ADR 103, addendum of
  * 28 November 2026; the scopes of ADR 104). Idempotent: run it again after a change and it brings the tenant to
  * what is written here; nothing is deleted.
  *
@@ -17,8 +17,8 @@
  *   3. the default grant that lets a third-party client (CIMD or DCR) ask the person for those scopes;
  *   4. the post-login Action that adds the email claims, deployed and bound to the trigger;
  *   5. with --promote-connections: the named connections made domain-level, as third-party clients need;
- *   6. with --grants-app: the machine-to-machine application OpenStay uses to delete a person's grant (ADR 104).
- * It ends by printing the protected resource metadata OpenStay will publish, and the environment it needs.
+ *   6. with --grants-app: the machine-to-machine application Port Ouvert uses to delete a person's grant (ADR 104).
+ * It ends by printing the protected resource metadata Port Ouvert will publish, and the environment it needs.
  *
  * Credentials: a machine-to-machine application authorized on the Auth0 Management API with the scopes listed in
  * MANAGEMENT_SCOPES (made once in the Dashboard), or a token in AUTH0_MGMT_TOKEN. Nothing is stored; nothing is logged
@@ -56,13 +56,13 @@ export const SCOPES = [
   ['message:read', 'Read your conversations'],
   ['message:write', 'Send messages for you'],
   ['profile:read', 'Read your profile'],
-  ['profile:write', 'Ask you to approve an operation on OpenStay'],
+  ['profile:write', 'Ask you to approve an operation on Port Ouvert'],
   ['moderation:read', 'Read the verification requests and the reports, if you are an administrator'],
   ['moderation:write', 'Verify listings and close reports on your approval, if you are an administrator'],
 ];
 
 const ACTION_NAME = 'openstay-mcp-email-claims';
-const GRANTS_APP_NAME = 'OpenStay grant revocation';
+const GRANTS_APP_NAME = 'Port Ouvert grant revocation';
 
 function env(name, fallback) {
   const value = process.env[name];
@@ -91,7 +91,7 @@ const issuer = `https://${domain}/`;
 const managementAudience = `${issuer}api/v2/`;
 const resource = env('MCP_RESOURCE');
 const claimsNamespace = env('OPENSTAY_CLAIMS_NAMESPACE', 'https://openstay.app/');
-const apiName = env('MCP_API_NAME', 'OpenStay MCP');
+const apiName = env('MCP_API_NAME', 'Port Ouvert MCP');
 
 async function managementToken() {
   if (process.env.AUTH0_MGMT_TOKEN) return process.env.AUTH0_MGMT_TOKEN;
@@ -316,7 +316,7 @@ if (flags.has('promote-connections')) {
   }
 }
 
-// 6. The application OpenStay deletes a person's grant with (ADR 104, the best-effort call).
+// 6. The application Port Ouvert deletes a person's grant with (ADR 104, the best-effort call).
 if (flags.has('grants-app')) {
   say('6. the machine-to-machine application for grant revocation');
   const clients = must(await call('GET', '/clients?app_type=non_interactive&fields=client_id,name'), 'listing clients');
@@ -328,7 +328,7 @@ if (flags.has('grants-app')) {
         app_type: 'non_interactive',
         grant_types: ['client_credentials'],
         is_first_party: true,
-        description: 'OpenStay deletes a person’s grant to an agent here when they revoke it (ADR 104).',
+        description: 'Port Ouvert deletes a person’s grant to an agent here when they revoke it (ADR 104).',
       }),
       'creating the application',
     );
@@ -354,7 +354,7 @@ if (flags.has('grants-app')) {
   } else say('  already authorized on the Management API');
 }
 
-say('\nThe protected resource metadata OpenStay publishes (RFC 9728):');
+say('\nThe protected resource metadata Port Ouvert publishes (RFC 9728):');
 say(
   JSON.stringify(
     {
@@ -372,7 +372,7 @@ say(`  OpenID discovery ${issuer}.well-known/openid-configuration (S256, the iss
 say(`  user info ${issuer}userinfo: email and email_verified, for a token asked with openid and email`);
 say('  the client’s metadata document https://chatgpt.com/oauth/client.json, fetched by the tenant (CIMD);');
 say('  while the tenant is not entitled to dynamic CIMD registration, register that URL by hand (README)');
-say('\nOpenStay’s environment:');
+say('\nPort Ouvert’s environment:');
 say(`  AUTH0_DOMAIN=${domain}`);
 say(`  MCP_RESOURCE=${resource}`);
 say(`  OPENSTAY_CLAIMS_NAMESPACE=${claimsNamespace}`);

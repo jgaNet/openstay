@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  OpenStay's listing preview, an MCP Apps view (ADR 135): the answer of show_listing_preview as travellers will see it, its photos in
+  Port Ouvert's listing preview, an MCP Apps view (ADR 135): the answer of show_listing_preview as travellers will see it, its photos in
   a gallery. Presentation only: it shows what the tool answered, and asks for more only through the host, by the standard bridge
   (JSON-RPC 2.0 over postMessage, ui/initialize then tools/call). It never sees a token, fetches nothing itself (the frame's policy
   allows no connection) and loads images only from the photos' origins. Text written by the host is put in the page as text, never
@@ -12,7 +12,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>OpenStay</title>
+    <title>Port Ouvert</title>
     <style data-include="shared/view.css"></style>
     <style>
       .price { font-size: 1.1rem; font-weight: 700; }
@@ -41,7 +41,7 @@
             refreshed: 'Annonce actualisée.',
             fullscreen: 'Plein écran',
             exitFullscreen: 'Quitter le plein écran',
-            refused: 'OpenStay a refusé de montrer cette annonce',
+            refused: 'Port Ouvert a refusé de montrer cette annonce',
             failed: 'L’annonce n’a pas pu être chargée.',
             cancelled: 'L’affichage a été annulé.',
             noPhotos: 'Aucune photo pour l’instant : l’annonce n’en montre aucune, et aucune image n’est mise à leur place.',
@@ -92,7 +92,7 @@
             refreshed: 'Listing refreshed.',
             fullscreen: 'Full screen',
             exitFullscreen: 'Exit full screen',
-            refused: 'OpenStay refused to show this listing',
+            refused: 'Port Ouvert refused to show this listing',
             failed: 'The listing could not be loaded.',
             cancelled: 'The display was cancelled.',
             noPhotos: 'No photos yet: the listing shows none, and no image is put in their place.',

@@ -84,7 +84,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             blocks: [
               paragraph(
                 `Le voyageur a payé par carte son séjour du ${notice.checkIn} au ${notice.checkOut}. ` +
-                  `Le paiement est reçu par OpenStay ; il vous sera versé une fois l'arrivée confirmée par le voyageur, ` +
+                  `Le paiement est reçu par Port Ouvert ; il vous sera versé une fois l'arrivée confirmée par le voyageur, ` +
                   `ou 24 heures après l'heure d'arrivée s'il ne signale rien. ` +
                   (releasedBy
                     ? `Sans signalement, le versement est libéré au plus tard le ${releasedBy}, puis viré selon votre rythme de versement. `
@@ -99,7 +99,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             blocks: [
               paragraph(
                 `The traveller paid by card for their stay from ${notice.checkIn} to ${notice.checkOut}. ` +
-                  `OpenStay has received the payment; it will be paid out to you once the traveller confirms their arrival, ` +
+                  `Port Ouvert has received the payment; it will be paid out to you once the traveller confirms their arrival, ` +
                   `or 24 hours after the arrival time if they report nothing. ` +
                   (releasedBy
                     ? `If nothing is reported, the payout is released by ${releasedBy} at the latest, then transferred on your payout schedule. `
@@ -184,27 +184,27 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
       const reason: Block = { kind: 'quote', text: notice.reason, indented: true };
       return lang === 'fr'
         ? {
-            subject: 'Un administrateur d’OpenStay agit sur votre compte',
+            subject: 'Un administrateur d’Port Ouvert agit sur votre compte',
             blocks: [
               paragraph(
-                `Un administrateur d’OpenStay agit sur votre compte du ${from} jusqu’au ${until}, pour cette raison :`,
+                `Un administrateur d’Port Ouvert agit sur votre compte du ${from} jusqu’au ${until}, pour cette raison :`,
               ),
               reason,
               action(
                 'Écrire au support',
                 page('support/'),
-                `Si vous ne vous y attendiez pas, écrivez au support d’OpenStay`,
+                `Si vous ne vous y attendiez pas, écrivez au support d’Port Ouvert`,
               ),
             ],
           }
         : {
-            subject: 'An administrator of OpenStay is acting on your account',
+            subject: 'An administrator of Port Ouvert is acting on your account',
             blocks: [
               paragraph(
-                `An administrator of OpenStay is acting on your account from ${from} until ${until}, for this reason:`,
+                `An administrator of Port Ouvert is acting on your account from ${from} until ${until}, for this reason:`,
               ),
               reason,
-              action('Write to support', page('support/'), `If you did not expect it, write to OpenStay's support`),
+              action('Write to support', page('support/'), `If you did not expect it, write to Port Ouvert's support`),
             ],
           };
     }
@@ -212,9 +212,9 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
     case 'email-verification':
       return lang === 'fr'
         ? {
-            subject: `Votre code OpenStay : ${notice.code}`,
+            subject: `Votre code Port Ouvert : ${notice.code}`,
             blocks: [
-              paragraph(`Voici le code pour confirmer votre adresse e-mail sur OpenStay :`),
+              paragraph(`Voici le code pour confirmer votre adresse e-mail sur Port Ouvert :`),
               { kind: 'code', code: notice.code },
               paragraph(
                 `Il est valable quelques minutes. Si vous n'avez rien demandé, ignorez cet e-mail : votre compte reste inchangé.`,
@@ -222,9 +222,9 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             ],
           }
         : {
-            subject: `Your OpenStay code: ${notice.code}`,
+            subject: `Your Port Ouvert code: ${notice.code}`,
             blocks: [
-              paragraph(`Here is the code to confirm your email address on OpenStay:`),
+              paragraph(`Here is the code to confirm your email address on Port Ouvert:`),
               { kind: 'code', code: notice.code },
               paragraph(
                 `It is valid for a few minutes. If you did not ask for it, ignore this email: your account is unchanged.`,
@@ -329,14 +329,14 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
         ? {
             subject: 'Votre séjour a été annulé',
             blocks: [
-              paragraph(`Votre séjour a été annulé par OpenStay. Ce qui vous est dû vous sera remboursé.`),
+              paragraph(`Votre séjour a été annulé par Port Ouvert. Ce qui vous est dû vous sera remboursé.`),
               action('Voir vos réservations', page('bookings/')),
             ],
           }
         : {
             subject: 'Your stay was cancelled',
             blocks: [
-              paragraph(`Your stay was cancelled by OpenStay. What you are owed will be refunded.`),
+              paragraph(`Your stay was cancelled by Port Ouvert. What you are owed will be refunded.`),
               action('See your bookings', page('bookings/')),
             ],
           };
@@ -345,11 +345,11 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
       const conversation = page(`messages/#${encodeURIComponent(notice.conversationId)}`);
       return lang === 'fr'
         ? {
-            subject: 'Nouveau message sur OpenStay',
+            subject: 'Nouveau message sur Port Ouvert',
             blocks: [paragraph(`Vous avez reçu un nouveau message.`), action('Le lire', conversation)],
           }
         : {
-            subject: 'New message on OpenStay',
+            subject: 'New message on Port Ouvert',
             blocks: [paragraph(`You have a new message.`), action('Read it', conversation)],
           };
     }
@@ -395,7 +395,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             blocks: [
               paragraph(
                 `Le prestataire de paiement n'a pas pu prélever votre don mensuel de ${amount} et a cessé de réessayer : ` +
-                  `il ne sera plus prélevé. Les mois déjà donnés restent acquis à OpenStay. Merci pour votre soutien.`,
+                  `il ne sera plus prélevé. Les mois déjà donnés restent acquis à Port Ouvert. Merci pour votre soutien.`,
               ),
               action(
                 'Reprendre un don mensuel',
@@ -409,7 +409,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             blocks: [
               paragraph(
                 `The payment provider could not take your monthly donation of ${amount} and stopped trying: ` +
-                  `it will no longer be taken. The months you already gave stay with OpenStay. Thank you for your support.`,
+                  `it will no longer be taken. The months you already gave stay with Port Ouvert. Thank you for your support.`,
               ),
               action('Start a monthly donation again', page('donate/'), 'If you wish, you can start a new one:'),
             ],
@@ -521,7 +521,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
         ? {
             subject: 'Choisir un nouveau mot de passe',
             blocks: [
-              paragraph(`Un nouveau mot de passe a été demandé pour votre compte OpenStay.`),
+              paragraph(`Un nouveau mot de passe a été demandé pour votre compte Port Ouvert.`),
               action('Choisir un nouveau mot de passe', link),
               paragraph(
                 `Ce lien est valable une demi-heure et ne sert qu'une fois. Si vous n'avez rien demandé, ignorez cet e-mail : ` +
@@ -532,7 +532,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
         : {
             subject: 'Choose a new password',
             blocks: [
-              paragraph(`A new password was asked for your OpenStay account.`),
+              paragraph(`A new password was asked for your Port Ouvert account.`),
               action('Choose a new password', link),
               paragraph(
                 `This link works for half an hour, and once. If you did not ask for it, ignore this email: ` +
@@ -543,7 +543,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
     }
 
     case 'welcome': {
-      // Simply how OpenStay works (ADR 145): what the home page says, in a few lines, then the passport and the search.
+      // Simply how Port Ouvert works (ADR 145): what the home page says, in a few lines, then the passport and the search.
       const [y, m, d] = notice.on.split('-').map(Number);
       const on = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', {
         day: 'numeric',
@@ -553,15 +553,15 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
       });
       return lang === 'fr'
         ? {
-            subject: 'Bienvenue sur OpenStay',
+            subject: 'Bienvenue sur Port Ouvert',
             blocks: [
               paragraph(
-                `Votre adresse e-mail est vérifiée : votre passeport OpenStay a reçu son tampon de bienvenue, daté du ${on}. ` +
+                `Votre adresse e-mail est vérifiée : votre passeport Port Ouvert a reçu son tampon de bienvenue, daté du ${on}. ` +
                   `Les hôtes à qui vous demanderez un séjour le verront.`,
               ),
               stamp('Bienvenue', on),
               paragraph(
-                'OpenStay, ce sont des séjours chez l’habitant sans commission : ni pour vous, ni pour l’hôte. ' +
+                'Port Ouvert, ce sont des séjours chez l’habitant sans commission : ni pour vous, ni pour l’hôte. ' +
                   'Le prix affiché est le prix payé, et la part de la plateforme est écrite. Elle vaut zéro.',
               ),
               paragraph('Pour voyager :'),
@@ -589,15 +589,15 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             ],
           }
         : {
-            subject: 'Welcome to OpenStay',
+            subject: 'Welcome to Port Ouvert',
             blocks: [
               paragraph(
-                `Your email address is verified: your OpenStay passport has its welcome stamp, dated ${on}. ` +
+                `Your email address is verified: your Port Ouvert passport has its welcome stamp, dated ${on}. ` +
                   `The hosts you ask to stay with will see it.`,
               ),
               stamp('Welcome', on),
               paragraph(
-                'OpenStay is stays in people’s homes with no commission, neither for you nor for the host. ' +
+                'Port Ouvert is stays in people’s homes with no commission, neither for you nor for the host. ' +
                   'The price you see is the price you pay, and the platform’s share is written down. It is zero.',
               ),
               paragraph('To travel:'),
@@ -625,13 +625,13 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             subject: 'Votre mot de passe a été changé',
             blocks: [
               paragraph(
-                `Le mot de passe de votre compte OpenStay a été changé le ${at}. ` +
+                `Le mot de passe de votre compte Port Ouvert a été changé le ${at}. ` +
                   `Toutes les sessions ouvertes avant ont été déconnectées.`,
               ),
               action(
                 'Écrire au support',
                 page('support/'),
-                `Si ce n'est pas vous, demandez tout de suite un nouveau mot de passe, puis écrivez au support d’OpenStay`,
+                `Si ce n'est pas vous, demandez tout de suite un nouveau mot de passe, puis écrivez au support d’Port Ouvert`,
               ),
             ],
           }
@@ -639,13 +639,13 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             subject: 'Your password was changed',
             blocks: [
               paragraph(
-                `The password of your OpenStay account was changed on ${at}. ` +
+                `The password of your Port Ouvert account was changed on ${at}. ` +
                   `Every session opened before was signed out.`,
               ),
               action(
                 'Write to support',
                 page('support/'),
-                `If it was not you, ask for a new password at once, then write to OpenStay's support`,
+                `If it was not you, ask for a new password at once, then write to Port Ouvert's support`,
               ),
             ],
           };
@@ -657,7 +657,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             subject: 'Conflit de calendrier sur une réservation',
             blocks: [
               paragraph(
-                `Un calendrier lié à votre logement bloque des nuits déjà réservées sur OpenStay, ` +
+                `Un calendrier lié à votre logement bloque des nuits déjà réservées sur Port Ouvert, ` +
                   `du ${notice.from} au ${notice.to}. Vérifiez votre calendrier pour éviter une double réservation.`,
               ),
               {
@@ -672,7 +672,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             subject: 'Calendar conflict with a booking',
             blocks: [
               paragraph(
-                `A calendar linked to your place blocks nights already booked on OpenStay, ` +
+                `A calendar linked to your place blocks nights already booked on Port Ouvert, ` +
                   `from ${notice.from} to ${notice.to}. Check your calendar to avoid a double booking.`,
               ),
               {
@@ -698,7 +698,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                   ? `Un calendrier que suit votre logement ne répond plus depuis le ${since}. `
                   : `Un calendrier que suit votre logement n'a jamais répondu depuis que vous l'avez lié. `) +
                   (notice.reason === 'notACalendar'
-                    ? `Son adresse répond, mais pas avec un fichier de calendrier (iCalendar) : elle a peut-être changé. Copiez de nouveau l'adresse d'export du calendrier sur l'autre site, puis remplacez-la sur OpenStay. `
+                    ? `Son adresse répond, mais pas avec un fichier de calendrier (iCalendar) : elle a peut-être changé. Copiez de nouveau l'adresse d'export du calendrier sur l'autre site, puis remplacez-la sur Port Ouvert. `
                     : `Son adresse ne répond pas, ou répond par une erreur : vérifiez sur l'autre site que le calendrier existe encore et que son adresse d'export n'a pas changé. `) +
                   `Tant qu'il ne répond pas, les nuits réservées sur l'autre site ne sont plus bloquées ici : pensez à passer l'annonce en réservation sur demande.`,
               ),
@@ -718,7 +718,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                   ? `A calendar your place follows has not answered since ${since}. `
                   : `A calendar your place follows has never answered since you linked it. `) +
                   (notice.reason === 'notACalendar'
-                    ? `Its address answers, but not with a calendar file (iCalendar): it may have changed. Copy the calendar's export address again on the other site, then replace it on OpenStay. `
+                    ? `Its address answers, but not with a calendar file (iCalendar): it may have changed. Copy the calendar's export address again on the other site, then replace it on Port Ouvert. `
                     : `Its address does not answer, or answers with an error: check on the other site that the calendar still exists and that its export address has not changed. `) +
                   `While it does not answer, nights booked on the other site are no longer blocked here: consider taking bookings on request.`,
               ),
@@ -782,7 +782,7 @@ function textOf({ blocks }: NoticeContent, lang: Lang): string {
       case 'quote':
         return block.indented ? `    ${block.text}` : block.text;
       case 'stamp':
-        return `    ✦ ${[block.words, 'OpenStay', block.day].map(part => part.toLocaleUpperCase(lang)).join(' · ')} ✦`;
+        return `    ✦ ${[block.words, 'Port Ouvert', block.day].map(part => part.toLocaleUpperCase(lang)).join(' · ')} ✦`;
       case 'action':
         return (
           (block.reference ? `${block.reference.label}${colon}${block.reference.url}\n` : '') +
@@ -792,8 +792,8 @@ function textOf({ blocks }: NoticeContent, lang: Lang): string {
   });
   const signature =
     lang === 'fr'
-      ? '\n\n—\nOpenStay\nCet e-mail vous est envoyé par OpenStay.'
-      : '\n\n—\nOpenStay\nThis email was sent by OpenStay.';
+      ? '\n\n—\nPort Ouvert\nCet e-mail vous est envoyé par Port Ouvert.'
+      : '\n\n—\nPort Ouvert\nThis email was sent by Port Ouvert.';
   return `${lang === 'fr' ? 'Bonjour,' : 'Hello,'}\n\n${said.join('\n\n')}${signature}`;
 }
 
@@ -853,7 +853,7 @@ function htmlOf(
             `white-space:pre-wrap;">${escape(block.text)}</p>`
           );
         case 'stamp': {
-          const said = escape([block.words, 'OpenStay', block.day].join(', '));
+          const said = escape([block.words, 'Port Ouvert', block.day].join(', '));
           if (stampImage)
             return (
               `<p style="margin:4px 0 20px;text-align:center;">` +
@@ -874,7 +874,7 @@ function htmlOf(
             `<div style="display:inline-block;margin:2px 0 6px;padding:3px 8px;background:${ink};border-radius:2px;` +
             `font-family:${DISPLAY_FONT};font-size:11px;line-height:1.3;font-weight:800;letter-spacing:1px;color:#ffffff;">` +
             `${up(block.day)}</div>` +
-            line(9, 3, 700, '✦ OPENSTAY ✦') +
+            line(9, 3, 700, '✦ PORT OUVERT ✦') +
             `</td></tr></table>`
           );
         }
@@ -898,8 +898,8 @@ function htmlOf(
   const greeting = lang === 'fr' ? 'Bonjour,' : 'Hello,';
   const footer =
     lang === 'fr'
-      ? 'Cet e-mail vous est envoyé par OpenStay, la plateforme de location sans commission.'
-      : 'This email was sent by OpenStay, the rental platform that takes no commission.';
+      ? 'Cet e-mail vous est envoyé par Port Ouvert, la plateforme de location sans commission.'
+      : 'This email was sent by Port Ouvert, the rental platform that takes no commission.';
   return (
     `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">` +
@@ -912,7 +912,7 @@ function htmlOf(
     `<tr><td style="padding:0 4px 20px;">` +
     `<a href="${escape(home)}" style="text-decoration:none;">` +
     `<img src="${escape(root)}/brand/openstay-icon-150.png" width="32" height="32" alt="" style="vertical-align:middle;border:0;border-radius:7px;">` +
-    `<span style="vertical-align:middle;padding-left:10px;font-family:${DISPLAY_FONT};font-size:20px;font-weight:800;color:${c.ink};">OpenStay</span>` +
+    `<span style="vertical-align:middle;padding-left:10px;font-family:${DISPLAY_FONT};font-size:20px;font-weight:800;color:${c.ink};">Port Ouvert</span>` +
     `</a></td></tr>` +
     `<tr><td style="background:${c.surface};border:1px solid ${c.line};border-radius:18px;padding:32px 28px 16px;">` +
     `<h1 style="margin:0 0 20px;font-family:${DISPLAY_FONT};font-size:22px;line-height:1.3;font-weight:800;color:${c.ink};">${escape(subject)}</h1>` +

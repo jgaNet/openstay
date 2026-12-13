@@ -87,7 +87,7 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
     if (payment.status === 'paid') return Result.fail(new PaymentAlreadyPaid());
     // A booking cancelled before it was paid owes nothing (ADR 35): the provider is not asked for it.
     if (payment.cancelled && payment.status === 'due') return Result.fail(new PaymentNotDue());
-    // A booking the host declared paid directly is not paid through OpenStay: the provider is not asked for it (ADR 40).
+    // A booking the host declared paid directly is not paid through Port Ouvert: the provider is not asked for it (ADR 40).
     if (payment.status === 'declared') return Result.fail(new PaymentDeclaredDirectly());
     if (payment.status === 'pending' || payment.status === 'requires_action') return Result.ok(offerOf(payment));
     // While the host side checks a proof of transfer, the provider is not asked for the booking (feature 73).

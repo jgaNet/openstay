@@ -71,7 +71,7 @@ async function eventually<T>(read: () => Promise<T>, done: (value: T) => boolean
 }
 
 const DESCRIPTION = {
-  title: 'A place that shows OpenStay',
+  title: 'A place that shows Port Ouvert',
   capacity: 2,
   nightlyPrice: 10000,
   cleaningFee: 0,

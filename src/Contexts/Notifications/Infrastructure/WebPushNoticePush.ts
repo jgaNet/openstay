@@ -58,7 +58,7 @@ export function pushMessageOf(notice: NoticeToSend, site: string): PushMessage |
     case 'message':
       return {
         title: fr ? 'Nouveau message' : 'New message',
-        body: fr ? 'Vous avez reçu un nouveau message sur OpenStay.' : 'You have a new message on OpenStay.',
+        body: fr ? 'Vous avez reçu un nouveau message sur Port Ouvert.' : 'You have a new message on Port Ouvert.',
         url: page(`messages/#${encodeURIComponent(notice.conversationId)}`),
         tag: `conversation-${notice.conversationId}`,
       };
@@ -82,8 +82,8 @@ export function pushMessageOf(notice: NoticeToSend, site: string): PushMessage |
       return {
         title: fr ? 'Réservation annulée' : 'Booking cancelled',
         body: fr
-          ? 'Votre séjour a été annulé par OpenStay. Ce qui vous est dû vous sera remboursé.'
-          : 'Your stay was cancelled by OpenStay. What you are owed will be refunded.',
+          ? 'Votre séjour a été annulé par Port Ouvert. Ce qui vous est dû vous sera remboursé.'
+          : 'Your stay was cancelled by Port Ouvert. What you are owed will be refunded.',
         url: page(`bookings/#${encodeURIComponent(notice.bookingId)}`),
         tag,
       };
@@ -170,7 +170,7 @@ export class WebPushNoticePush implements INoticePush, IPushKeyQueries {
   }
 }
 
-/** Without VAPID keys OpenStay pushes nothing, and says so to the page that asks for the key. */
+/** Without VAPID keys Port Ouvert pushes nothing, and says so to the page that asks for the key. */
 export class NoPushKey implements IPushKeyQueries {
   async pushKey(): Promise<PushKeyView> {
     return { publicKey: null };

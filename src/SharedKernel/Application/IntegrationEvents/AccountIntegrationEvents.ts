@@ -57,7 +57,7 @@ export class PasswordChangedIntegrationEvent extends IntegrationEvent<{ id: stri
 
 /**
  * An account's passport was given its welcome stamp, when its email was first verified (ADR 145): Notifications sends it the welcome
- * email, which says simply how OpenStay works. `id` is the stamping's own id, made by the Account aggregate, which the email is built
+ * email, which says simply how Port Ouvert works. `id` is the stamping's own id, made by the Account aggregate, which the email is built
  * on, so a redelivered event sends no second one; `accountId` is the account, `on` the day the stamp is dated, `YYYY-MM-DD`.
  */
 export class AccountWelcomedIntegrationEvent extends IntegrationEvent<{ id: string; accountId: string; on: string }> {}

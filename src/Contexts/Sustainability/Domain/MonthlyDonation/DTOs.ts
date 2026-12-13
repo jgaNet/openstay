@@ -26,6 +26,6 @@ export interface MonthlyDonationSnapshot {
   /** The provider's charges already received as donations: a charge counts once. */
   charges: string[];
   createdAt: string;
-  /** When it ended, stopped or lapsed, by OpenStay's clock; null while it runs. */
+  /** When it ended, stopped or lapsed, by Port Ouvert's clock; null while it runs. */
   endedAt: string | null;
 }

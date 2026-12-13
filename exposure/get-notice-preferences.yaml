@@ -3,7 +3,7 @@ context: Notifications
 mcp:
   name: get_notice_preferences
   description: >-
-    Which notices the signed-in account receives, by kind. Changing them stays on OpenStay's web.
+    Which notices the signed-in account receives, by kind. Changing them stays on Port Ouvert's web.
   read_only: true
   risk: L1
   approval: none

@@ -295,17 +295,17 @@ const NOTICE_DELIVERY_MS = 1_000;
  * address when not set), for a developer and the suites; with neither, adding a photo is refused by name, `PhotosNotConfigured`. A photo
  * added from an address is fetched with the guards of ADR 108 (https, a public host, 5 seconds, 10 MB). A listing placed from its address
  * is placed by the Base Adresse Nationale (`geocoder`, France only; a test gives a fake).
- * OpenStay is an OAuth 2.1 resource server when `AUTH0_DOMAIN` (the tenant's domain) and `MCP_RESOURCE` (the resource's URI,
+ * Port Ouvert is an OAuth 2.1 resource server when `AUTH0_DOMAIN` (the tenant's domain) and `MCP_RESOURCE` (the resource's URI,
  * the audience its tokens carry) are set (ADR 103): the tokens the tenant signs for that resource are verified by its keys,
  * the email they carry is read under `OPENSTAY_CLAIMS_NAMESPACE` (`https://openstay.app/` when not set), and the protected
  * resource metadata is served at its well-known paths. Without them, no such token proves anything, and nothing is published.
- * OpenStay is also its own authorization server when `OAUTH_ISSUER` (the API's origin, no trailing slash), `MCP_RESOURCE` and
+ * Port Ouvert is also its own authorization server when `OAUTH_ISSUER` (the API's origin, no trailing slash), `MCP_RESOURCE` and
  * `OAUTH_SIGNING_KEYS` (a JSON Web Key Set of EC P-256 private keys, the first one signing) are set (ADR 137): the person
  * signs in there with the account's password and second factor and consents to an assistant, and its tokens are accepted
- * beside the tenant's. The protected resource metadata names the tenant while there is one, and OpenStay's issuer once
+ * beside the tenant's. The protected resource metadata names the tenant while there is one, and Port Ouvert's issuer once
  * `MCP_AUTHORIZATION_SERVER=openstay`, or when no tenant is configured.
  * When a person revokes an agent, the tenant is asked to forget the grant too, through the Management API application
- * `AUTH0_MGMT_CLIENT_ID` / `AUTH0_MGMT_CLIENT_SECRET` name (ADR 104, best effort); without them, OpenStay's own fact alone refuses it.
+ * `AUTH0_MGMT_CLIENT_ID` / `AUTH0_MGMT_CLIENT_SECRET` name (ADR 104, best effort); without them, Port Ouvert's own fact alone refuses it.
  * The MCP server is served over Streamable HTTP at `/mcp`, stateless, beside the API, from the fragments under `exposure/`
  * (ADR 105); the STDIO entry builds the same server over the same application.
  * An engaging operation an agent asks for runs on an approval the person grants on the front end's page (ADR 100): its address is
@@ -423,7 +423,7 @@ export async function createApplication({
   paymentWebhookSecret?: string;
   /** The key Channex sends its updates with (CHANNEX_WEBHOOK_KEY, ADR 151): without it, no update is believed. */
   channexWebhookKey?: string;
-  /** OpenStay's access to Channex (CHANNEX_API_KEY, CHANNEX_BASE_URL): without both, no reservation is told, each noted as not told. */
+  /** Port Ouvert's access to Channex (CHANNEX_API_KEY, CHANNEX_BASE_URL): without both, no reservation is told, each noted as not told. */
   channexApiKey?: string;
   channexBaseUrl?: string;
   channexProviderCode?: string;
@@ -472,9 +472,9 @@ export async function createApplication({
   providerGrants?: IProviderGrants;
   /** Where the person grants an approval (ADR 100): the front end's page, `{id}` standing for the approval's id. */
   approvalPageUrl?: string;
-  /** OpenStay's own issuer (ADR 137), the API's origin; a function when a suite knows it only once the server listens. */
+  /** Port Ouvert's own issuer (ADR 137), the API's origin; a function when a suite knows it only once the server listens. */
   oauthIssuer?: string | (() => string);
-  /** The JSON Web Key Set of the private keys OpenStay's tokens are signed with (ADR 137). */
+  /** The JSON Web Key Set of the private keys Port Ouvert's tokens are signed with (ADR 137). */
   oauthSigningKeys?: string;
   /** Which authorization server the protected resource metadata names: `openstay`, or the tenant's while there is one. */
   mcpAuthorizationServer?: string;
@@ -486,7 +486,7 @@ export async function createApplication({
   // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
   const database = await PostgresDatabase.open(databaseUrl ?? (await createEphemeralUrl()));
-  // OpenStay's date is the machine's time plus CLOCK_OFFSET_DAYS days, a whole number, 0 when not set (ADR 59).
+  // Port Ouvert's date is the machine's time plus CLOCK_OFFSET_DAYS days, a whole number, 0 when not set (ADR 59).
   if (!Number.isInteger(clockOffsetDays)) throw new Error('CLOCK_OFFSET_DAYS is a whole number of days');
   const clock = openStayClock(clockOffsetDays, systemClock);
   const tracker = trackerWiring(database, clock);
@@ -498,11 +498,11 @@ export async function createApplication({
   if (!Number.isInteger(emailCodeTtlSeconds) || emailCodeTtlSeconds < 1) {
     throw new Error('EMAIL_CODE_TTL_SECONDS is a whole number of seconds, 1 or more');
   }
-  // The authorization server's tokens are verified by the keys it publishes, for OpenStay's resource and no other (ADR 103).
+  // The authorization server's tokens are verified by the keys it publishes, for Port Ouvert's resource and no other (ADR 103).
   const issuer = authorizationServerDomain
     ? `https://${authorizationServerDomain.replace(/^https?:\/\//, '').replace(/\/$/, '')}/`
     : undefined;
-  // OpenStay's own authorization server, beside the tenant while it is retired (ADR 137).
+  // Port Ouvert's own authorization server, beside the tenant while it is retired (ADR 137).
   const ownSigningKeys = oauthSigningKeys ? signingKeysOf(oauthSigningKeys) : undefined;
   const ownIssuer = oauthIssuer && mcpResource && ownSigningKeys ? oauthIssuer : undefined;
   const ownIssuerNow = () => (typeof ownIssuer === 'function' ? ownIssuer() : ownIssuer!).replace(/\/$/, '');
@@ -650,7 +650,7 @@ export async function createApplication({
   // The provider Payments pays through: one instance, shared with Sustainability's question whether a provider is configured (feature 80)
   // and with the quotes' card fee, which Pricing asks of the provider's fee schedule (feature 90, ADR 89).
   // Stripe Connect when STRIPE_SECRET_KEY is set (docs/brief.md §4.7, ADR 31), the provider at PAYMENT_PROVIDER_URL otherwise, none without either.
-  // Each reads its own webhooks into OpenStay's events; the signature's age is held to the machine's time, as the provider stamps it.
+  // Each reads its own webhooks into Port Ouvert's events; the signature's age is held to the machine's time, as the provider stamps it.
   const frontEnd = webOrigins[0] ?? publicUrl ?? `http://localhost:${port}`;
   const stripe = stripeSecretKey ? new StripeApi(stripeSecretKey) : undefined;
   const paymentProvider = stripe
@@ -998,7 +998,7 @@ export async function createApplication({
     exposures: loadExposures(process.cwd()),
     operations: mcpOperations,
     logger,
-    info: { name: 'openstay', title: 'OpenStay', version: process.env.npm_package_version ?? '0.1.0' },
+    info: { name: 'openstay', title: 'Port Ouvert', version: process.env.npm_package_version ?? '0.1.0' },
     webOrigins,
     protectedResource,
     // The views' frames load the photos from where they are stored and from nowhere else (ADR 135): the bucket, or this server.
@@ -1018,7 +1018,7 @@ export async function createApplication({
   });
   serveOpenAiAppsChallenge(app.fastify, openaiAppsChallenge);
 
-  // OpenStay's own authorization server, under /oauth and at the discovery paths (ADR 137).
+  // Port Ouvert's own authorization server, under /oauth and at the discovery paths (ADR 137).
   if (ownIssuer && oauthStore && ownSigningKeys && mcpResource) {
     serveAuthorizationServer(app, {
       issuer: ownIssuerNow,

@@ -1,9 +1,9 @@
 # The Auth0 tenant, as code
 
-OpenStay is an OAuth 2.1 resource server and Auth0 is its authorization server ([ADR 103](../../docs/adr/0103-openstay-is-an-oauth-resource-server-and-the-authorization-server-is-external.md), addendum of 28 November 2026). This directory holds what the tenant must be, so that a test tenant and the production tenant are the same thing, made by one script and re-made by running it again.
+Port Ouvert is an OAuth 2.1 resource server and Auth0 is its authorization server ([ADR 103](../../docs/adr/0103-openstay-is-an-oauth-resource-server-and-the-authorization-server-is-external.md), addendum of 28 November 2026). This directory holds what the tenant must be, so that a test tenant and the production tenant are the same thing, made by one script and re-made by running it again.
 
 - `configure-tenant.mjs` brings a tenant to the configuration the addendum describes; idempotent, deletes nothing.
-- `post-login-add-email-claims.js` is the Action it deploys: the email and its verification, as namespaced claims, in a token minted for OpenStay's MCP resource and no other.
+- `post-login-add-email-claims.js` is the Action it deploys: the email and its verification, as namespaced claims, in a token minted for Port Ouvert's MCP resource and no other.
 
 ## Once, in the Dashboard
 
@@ -23,7 +23,7 @@ Without `--dry-run` the calls are made. `AUTH0_MGMT_TOKEN` can stand in for the 
 Options:
 
 - `--promote-connections=Username-Password-Authentication,google-oauth2`: makes the named connections domain-level, which a third-party client (every CIMD or DCR client) needs to sign a person in.
-- `--grants-app`: makes the machine-to-machine application OpenStay deletes a person's grant with ([ADR 104](../../docs/adr/0104-an-agent-acts-under-a-delegation-the-person-grants-reads-and-revokes.md), the best-effort call), authorized for `read:grants` and `delete:grants` and nothing else; its secret is read once in the Dashboard and given to OpenStay's composition root as `AUTH0_MGMT_CLIENT_ID` / `AUTH0_MGMT_CLIENT_SECRET` (the same names the script reads; the server wants the grants application's credentials there, not the configuring application's).
+- `--grants-app`: makes the machine-to-machine application Port Ouvert deletes a person's grant with ([ADR 104](../../docs/adr/0104-an-agent-acts-under-a-delegation-the-person-grants-reads-and-revokes.md), the best-effort call), authorized for `read:grants` and `delete:grants` and nothing else; its secret is read once in the Dashboard and given to Port Ouvert's composition root as `AUTH0_MGMT_CLIENT_ID` / `AUTH0_MGMT_CLIENT_SECRET` (the same names the script reads; the server wants the grants application's credentials there, not the configuring application's).
 
 ## What it sets, and why
 
@@ -41,9 +41,9 @@ The scopes are those of ADR 104 and ADR 110, in `SCOPES`; the exposure fragments
 
 ## What the script does not do
 
-- It does not create OpenStay's web application in Auth0: the web keeps its own tokens (ADR 2, ADR 79).
+- It does not create Port Ouvert's web application in Auth0: the web keeps its own tokens (ADR 2, ADR 79).
 - It does not register agents: they register themselves. To register one by hand while the tenant is not entitled to dynamic CIMD registration: Applications → Create Application → Native, then paste the client's metadata document URL as its Client ID Metadata Document.
-- It does not publish the resource metadata: that is OpenStay's route ([ADR 105](../../docs/adr/0105-the-mcp-server-is-also-served-over-streamable-http-stateless-beside-the-api.md)); the script prints the document to compare with.
+- It does not publish the resource metadata: that is Port Ouvert's route ([ADR 105](../../docs/adr/0105-the-mcp-server-is-also-served-over-streamable-http-stateless-beside-the-api.md)); the script prints the document to compare with.
 
 ## Auth0's MCP server, for the Dashboard's part
 
@@ -60,12 +60,12 @@ It does not replace the script. Its tools cover no tenant setting (the resource 
 A plugin directory's client (ADR 113, ADR 114) reads the tenant as any MCP client does, and wants three things more,
 read from its documentation on 30 November 2026:
 
-- **OpenID with the resource.** It asks for `openid` and `email` beside OpenStay's scopes when the tenant advertises
+- **OpenID with the resource.** It asks for `openid` and `email` beside Port Ouvert's scopes when the tenant advertises
   them (`scopes_supported` of `/.well-known/openid-configuration`; Auth0 does), and reads the person's `email` and
   `email_verified` at the tenant's `/userinfo` with the access token, to hold a corporate identity to its workspace.
   Auth0 answers `/userinfo` for a token that carries its audience, which it adds when `openid` is asked for; whether it
   still does when the audience comes from the `resource` parameter is the first thing to check below. If it does not,
-  OpenStay serves the same shape itself from the claims the Action puts in the token, and `mcp.json` names it as
+  Port Ouvert serves the same shape itself from the claims the Action puts in the token, and `mcp.json` names it as
   `oidcUserinfoEndpoint`: that is a slice of its own, decided once the check says so.
 - **The client's identity.** It identifies itself by its metadata document, `https://chatgpt.com/oauth/client.json`
   (CIMD): the tenant fetches it, reads the redirect URI and the token endpoint methods the client can use (`none`, or
@@ -78,7 +78,7 @@ read from its documentation on 30 November 2026:
 The scopes the link asks for are the package's (`defaultScopes` in `plugins/openstay/mcp.json`: the five `:read`, ADR 116);
 a `:write` is asked when a tool first refuses for want of it, by re-authorizing with the scope added,
 and the tenant's consent lists only the new one when it honours the `id_token_hint` the client sends (Auth0 does).
-Each `:write` the person grants joins the delegation OpenStay keeps (ADR 104).
+Each `:write` the person grants joins the delegation Port Ouvert keeps (ADR 104).
 
 ## What to check on a test tenant, once
 
@@ -87,9 +87,9 @@ The addendum lists what Auth0's documentation does not state: the exact `aud` of
 For a directory's client, with ChatGPT itself (**Plugins → Add custom MCP server**, OAuth, then the plugin's review cases):
 
 - a token asked with `resource` and `openid email`: does `aud` carry the tenant's `/userinfo` beside the resource, and
-  does `/userinfo` answer `email` and `email_verified: true`? If not, OpenStay's own user-info route is the next slice;
+  does `/userinfo` answer `email` and `email_verified: true`? If not, Port Ouvert's own user-info route is the next slice;
 - the consent screen at the link: the five scopes of `defaultScopes`, in the words `SCOPES` gives them;
 - the step-up: a tool refused `InsufficientScope` for `booking:write` opens a re-authorization that asks for that scope
-  alone, and the delegation OpenStay shows (`GET /v1/accounts/me/agents`) then lists it;
+  alone, and the delegation Port Ouvert shows (`GET /v1/accounts/me/agents`) then lists it;
 - which token endpoint method the tenant accepted from the client's document (`private_key_jwt` or `none`), to record
   here.

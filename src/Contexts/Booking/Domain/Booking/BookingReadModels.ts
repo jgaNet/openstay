@@ -16,7 +16,7 @@ export type BookingStatus = 'requested' | 'confirmed' | 'declined' | 'expired' |
 export type BookingHistoryStatus = BookingStatus | 'changed';
 
 /**
- * What a cancellation owes back: `owed` until OpenStay asks the provider for it, `pending` while the provider refunds it, `refunded`
+ * What a cancellation owes back: `owed` until Port Ouvert asks the provider for it, `pending` while the provider refunds it, `refunded`
  * once the provider says so (ADR 35). Never `refunded` before the provider says so.
  */
 export type RefundStatus = 'owed' | 'pending' | 'refunded';
