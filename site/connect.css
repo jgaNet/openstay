@@ -638,3 +638,7 @@ footer a {
 details.manual[open] {
   flex: 1 1 100%;
 }
+/* The name is one line, beside its mark. */
+.brand {
+  white-space: nowrap;
+}

@@ -1254,3 +1254,7 @@ footer a {
     display: none;
   }
 }
+/* The name is one line, beside its mark. */
+.brand {
+  white-space: nowrap;
+}
