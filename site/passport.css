@@ -146,7 +146,9 @@
   gap: 8px 6px;
 }
 .stamp {
-  --stamp-ink: light-dark(#0a5c55, #b5d6db);
+  /* The inks are the charter's: the sea (0), the night (1), the amber of dusk (2), the horizon (3) and the slate (4), each
+     darkened on paper and lightened on the dark surface so the city reads at AA. */
+  --stamp-ink: light-dark(#1b4a61, #9cc5cc);
   --stamp-paper: var(--surface);
   justify-self: center;
   width: 100%;
@@ -168,20 +170,21 @@
   fill: var(--stamp-paper);
 }
 .stamp.ink-1 {
-  --stamp-ink: light-dark(#a3341f, #fca5a5);
+  --stamp-ink: light-dark(#0b2433, #f3efe6);
 }
 .stamp.ink-2 {
-  --stamp-ink: light-dark(#3730a3, #a5b4fc);
+  --stamp-ink: light-dark(#8a4b00, #e9a75a);
 }
 .stamp.ink-3 {
-  --stamp-ink: light-dark(#86198f, #f0abfc);
+  --stamp-ink: light-dark(#2e6278, #c9d6da);
 }
 .stamp.ink-4 {
-  --stamp-ink: light-dark(#8a4b00, #fcd34d);
+  --stamp-ink: light-dark(#3d5562, #a9bfc6);
 }
-/* The welcome stamp (ADR 145): an ink of its own, so it is never taken for a stay's. */
+/* The welcome stamp (ADR 145): an ink of its own, so it is never taken for a stay's: the sun's, the first light of the
+   passport, as the sun rises over its cover. */
 .stamp.ink-welcome {
-  --stamp-ink: light-dark(#0b6b5f, #b5d6db);
+  --stamp-ink: light-dark(#7a5600, #f5b800);
 }
 .stamps.small .stamp {
   max-width: 96px;
