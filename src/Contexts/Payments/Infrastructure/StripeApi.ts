@@ -49,6 +49,8 @@ export class StripeApi {
    * that comes back replayed is asked again under the key's next attempt (`key:2`, `key:3`…), which Stripe never saw or answers
    * with what it did under it: the walk never makes a second account, transfer or refund, since an attempt that succeeded is
    * answered again as it succeeded, and it stops at the first answer that is not a replayed refusal.
+   * A key Stripe already holds for other parameters (an `idempotency_error`: the account was first asked with other capabilities,
+   * ADR 152) is spent the same way, and walked past alike: what Stripe did under it was another request, never this one.
    */
   async #send(
     method: 'GET' | 'POST',
@@ -86,14 +88,16 @@ export class StripeApi {
       });
       const body = (await response.json().catch(() => null)) as unknown;
       if (!response.ok) {
-        const error = (body as { error?: { message?: unknown } } | null)?.error?.message;
+        const error = (body as { error?: { message?: unknown; type?: unknown } } | null)?.error;
+        const message = error?.message;
         return {
           result: Result.fail(
             new PaymentProviderUnavailable(
-              `Stripe answered ${response.status}${typeof error === 'string' ? `: ${error}` : ''}`,
+              `Stripe answered ${response.status}${typeof message === 'string' ? `: ${message}` : ''}`,
             ),
           ),
-          replayedRefusal: response.headers.get('idempotent-replayed') === 'true',
+          replayedRefusal:
+            response.headers.get('idempotent-replayed') === 'true' || error?.type === 'idempotency_error',
         };
       }
       if (body === null || typeof body !== 'object' || Array.isArray(body)) {

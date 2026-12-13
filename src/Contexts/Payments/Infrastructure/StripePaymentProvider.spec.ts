@@ -85,6 +85,37 @@ describe('StripePaymentProvider', () => {
     ).toEqual(['payout-account:acc_9', 'payout-account:acc_9', 'payout-account:acc_9:2']);
   });
 
+  it('opens the account under the next key when Stripe holds the key for the account asked before with transfers alone', async () => {
+    const stripe = fakeStripe(
+      {
+        'POST /v1/accounts': (request: SentRequest) =>
+          request.params.has('capabilities[card_payments][requested]')
+            ? { id: 'acct_1', charges_enabled: false, payouts_enabled: false }
+            : new StripeRefusal(
+                'Your platform needs approval for accounts to have requested the `transfers` capability…',
+              ),
+        'POST /v1/account_links': { url: 'https://connect.stripe.com/setup/e/acct_1' },
+      },
+      { idempotency: true },
+    );
+    const api = new StripeApi('sk_test_unit', stripe.fetcher);
+    await api.post(
+      '/v1/accounts',
+      { type: 'express', capabilities: { transfers: { requested: true } }, metadata: { reference: 'acc_9' } },
+      'payout-account:acc_9',
+    );
+
+    const opened = await new StripePaymentProvider(api, options).openAccount({
+      reference: 'acc_9',
+      idempotencyKey: 'payout-account:acc_9',
+    });
+
+    expect(opened.data?.id).toBe('acct_1');
+    expect(
+      stripe.sent.filter(request => request.path === '/v1/accounts').map(request => request.idempotencyKey),
+    ).toEqual(['payout-account:acc_9', 'payout-account:acc_9', 'payout-account:acc_9:2']);
+  });
+
   it('never opens a second account: a key that succeeded after a refusal is answered again as it succeeded', async () => {
     let calls = 0;
     const stripe = fakeStripe(
