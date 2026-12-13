@@ -30,13 +30,18 @@
   overflow: hidden;
   box-shadow: var(--shadow);
 }
+/* The cover is the home page's horizon at sunrise: the night lifting to amber over the hills of the host band, the
+   sun to the right of the photo, which sits on the hills. The same in light and dark: it is a sky, not a theme. */
 .passport-card .pp-cover {
-  background: var(--band);
+  position: relative;
+  background:
+    url('brand/horizon-range.svg') center bottom / 100% 76px no-repeat,
+    linear-gradient(180deg, #0b2433 0%, #123f57 45%, #2e6278 75%, #c98a52 92%, #e9a75a 100%);
   color: #fff;
-  padding: 18px 22px 54px;
+  padding: 18px 22px 96px;
 }
 .passport-card .pp-cover .kicker {
-  color: #fff;
+  color: #f5b800;
   font: 700 0.72rem var(--body);
   letter-spacing: 0.16em;
 }
