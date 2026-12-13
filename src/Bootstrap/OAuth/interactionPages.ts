@@ -117,7 +117,7 @@ const SCOPES: Record<Language, Record<string, string>> = {
 
 /** Where the site is: its mark links home, and a forgotten password is reset there. */
 export interface Site {
-  /** The site's origin, `https://openstay.exostic.com`; none, the mark links nowhere and no reset is offered. */
+  /** The site's origin, `https://portouvert.exostic.com`; none, the mark links nowhere and no reset is offered. */
   site?: string;
 }
 

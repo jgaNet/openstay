@@ -5,16 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Conditions d&#x27;utilisation — Port Ouvert</title>
     <meta name="description" content="Les conditions d&#x27;utilisation d&#x27;Port Ouvert en vigueur, telles qu&#x27;Port Ouvert les publie et que chaque compte accepte avant de réserver ou de publier." />
-    <link rel="canonical" href="https://openstay.exostic.com/terms/" />
-    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/terms/" />
-    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/terms/" />
-    <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/terms/" />
+    <link rel="canonical" href="https://portouvert.exostic.com/terms/" />
+    <link rel="alternate" hreflang="fr" href="https://portouvert.exostic.com/terms/" />
+    <link rel="alternate" hreflang="en" href="https://portouvert.exostic.com/en/terms/" />
+    <link rel="alternate" hreflang="x-default" href="https://portouvert.exostic.com/en/terms/" />
     <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#0f766e" />
     <meta property="og:site_name" content="Port Ouvert" />
     <meta property="og:locale" content="fr_FR" />
     <meta property="og:title" content="Conditions d&#x27;utilisation — Port Ouvert" />
-    <meta property="og:url" content="https://openstay.exostic.com/terms/" />
+    <meta property="og:url" content="https://portouvert.exostic.com/terms/" />
     <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="../manifest.webmanifest" />
     <link rel="apple-touch-icon" href="../brand/openstay-icon-256.png" />
@@ -97,7 +97,7 @@
         const meta = document.getElementById('terms-meta');
         const text = document.getElementById('terms-text');
         try {
-          const r = await fetch('https://api.openstay.exostic.com/v1/terms', { headers: { accept: 'application/json' } });
+          const r = await fetch('https://api.portouvert.exostic.com/v1/terms', { headers: { accept: 'application/json' } });
           if (r.status === 404) return void (meta.textContent = "Aucune version n'est encore publiée. Port Ouvert est en pré-lancement ; la première version s'affichera ici dès sa publication.");
           if (!r.ok) return void (meta.textContent = "Les conditions n'ont pas pu être chargées. Réessayez dans un instant.");
           const current = await r.json();

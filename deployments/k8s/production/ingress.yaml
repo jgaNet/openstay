@@ -1,5 +1,7 @@
 # The API and /mcp under one host, through ingress-nginx, with a certificate cert-manager asks Let's Encrypt for.
 # Both are installed on the cluster already (ClusterIssuer letsencrypt-production). Replace the host with yours (and in config.env).
+# api.openstay.exostic.com, the address before the product was named Port Ouvert, is still served while the assistants
+# connected to it move to the new one: remove it from tls and from rules once they have.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -11,9 +13,20 @@ spec:
   ingressClassName: nginx
   tls:
     - hosts:
+        - api.portouvert.exostic.com
         - api.openstay.exostic.com
       secretName: openstay-api-tls
   rules:
+    - host: api.portouvert.exostic.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: openstay-api
+                port:
+                  name: http
     - host: api.openstay.exostic.com
       http:
         paths:

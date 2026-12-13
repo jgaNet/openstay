@@ -80,7 +80,7 @@ ChatGPT keeps its own copy of the tools: a tool the server adds or changes is no
 1. Check what the server publishes, as ChatGPT reads it:
 
    ```bash
-   yarn plugin:discover https://api.openstay.exostic.com/mcp
+   yarn plugin:discover https://api.portouvert.exostic.com/mcp
    ```
 
    It must end with `the server publishes this contract`. Otherwise it names the tool missing, in another form, or with a
@@ -102,7 +102,7 @@ extension) as a card with the listing's photos in a gallery; a host that renders
 is the resource `ui://openstay/listing-preview-v4.html` (`text/html;profile=mcp-app`), one HTML file in `mcp-apps/`, whose
 frame may load images from the photos' origin only and connect nowhere.
 
-1. With the MCP Inspector (`npx @modelcontextprotocol/inspector`), connected to `https://api.openstay.exostic.com/mcp`:
+1. With the MCP Inspector (`npx @modelcontextprotocol/inspector`), connected to `https://api.portouvert.exostic.com/mcp`:
    **Resources** lists the view, **Read** answers its HTML with `_meta.ui.csp.resourceDomains` naming the bucket's origin;
    **Tools** shows `show_listing_preview` and `show_listing_photos` with `_meta.ui.resourceUri`; calling it for a published listing answers it without
    `arrivalInstructions`. The Inspector's **Apps** tab, where the installed version has one, renders the view.

@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);
 const SITE = join(process.cwd(), 'site');
 const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
 const SHOTS = process.env.SCREENSHOTS || '';
-const MCP = 'https://api.openstay.exostic.com/mcp';
+const MCP = 'https://api.portouvert.exostic.com/mcp';
 
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.xml': 'application/xml', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json' }; // prettier-ignore
 

@@ -6,7 +6,7 @@
     <title>Port Ouvert</title>
     <meta name="robots" content="noindex, nofollow" />
     <!-- The API this widget reads; empty, it says pre-launch and reads nothing. -->
-    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <meta name="openstay-api" content="https://api.portouvert.exostic.com/v1" />
     <style>
       :root {
         color-scheme: light dark;
@@ -87,7 +87,7 @@
   <body>
     <!--
       A host's booking widget (the direct-channel storm), framed in the host's own site:
-      <iframe src="https://openstay.exostic.com/embed/listing.html?id=<listing id>&lang=fr" width="360" height="300"></iframe>
+      <iframe src="https://portouvert.exostic.com/embed/listing.html?id=<listing id>&lang=fr" width="360" height="300"></iframe>
       It reads the nights of the stay asked for (GET /listings/{id}/calendar) and its price (GET /listings/{id}/price), which anyone
       may, and decides nothing. "Book" opens the listing's page on Port Ouvert, in a new tab, with the stay and source=widget: the
       account, the payment and the booking are made there, never in the frame. The site sends no header that forbids framing it

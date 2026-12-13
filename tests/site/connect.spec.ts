@@ -85,7 +85,7 @@ function contrast(a: string, b: string): number {
   return (x + 0.05) / (y + 0.05);
 }
 
-const PROD_MCP = 'https://api.openstay.exostic.com/mcp';
+const PROD_MCP = 'https://api.portouvert.exostic.com/mcp';
 
 describe('the integration registry', () => {
   it('is sound as shipped', () => {
@@ -143,7 +143,7 @@ describe("Claude's install link", () => {
   it('is the documented custom connector link, with the endpoint percent-encoded', () => {
     expect(registry().claudeInstallUrl(PROD_MCP, 'Port Ouvert')).toBe(
       'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Port%20Ouvert' +
-        '&connectorUrl=https%3A%2F%2Fapi.openstay.exostic.com%2Fmcp',
+        '&connectorUrl=https%3A%2F%2Fapi.portouvert.exostic.com%2Fmcp',
     );
   });
 
@@ -166,7 +166,7 @@ describe("Claude's install link", () => {
 
   it('the OAuth discovery document is the resource path the API serves', () => {
     expect(registry().protectedResourceUrl(PROD_MCP)).toBe(
-      'https://api.openstay.exostic.com/.well-known/oauth-protected-resource/mcp',
+      'https://api.portouvert.exostic.com/.well-known/oauth-protected-resource/mcp',
     );
   });
 });
@@ -302,8 +302,8 @@ describe('the translations', () => {
 
 describe('the pages', () => {
   const pages = [
-    { file: 'site/connect/index.html', lang: 'fr', url: 'https://openstay.exostic.com/connect/' },
-    { file: 'site/en/connect/index.html', lang: 'en', url: 'https://openstay.exostic.com/en/connect/' },
+    { file: 'site/connect/index.html', lang: 'fr', url: 'https://portouvert.exostic.com/connect/' },
+    { file: 'site/en/connect/index.html', lang: 'en', url: 'https://portouvert.exostic.com/en/connect/' },
   ];
 
   it.each(pages)('$file says what it is to people and to crawlers', ({ file, lang, url }) => {

@@ -8,7 +8,7 @@
  * point is the one anyone reads (to within 100 metres). A price is a starting price: a stay is priced by a quote, on the site.
  */
 
-export const SITE = 'https://openstay.exostic.com';
+export const SITE = 'https://portouvert.exostic.com';
 
 export type Language = 'fr' | 'en';
 export const LANGUAGES: Language[] = ['fr', 'en'];

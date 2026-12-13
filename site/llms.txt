@@ -2,7 +2,7 @@
 
 > Port Ouvert is an open source home rental platform where private and professional hosts let rooms and homes to travellers, and the platform takes no commission. Every euro is named before the booking, no night is ever booked twice, and what was accepted is kept as it was accepted. AI assistants reach it through a Model Context Protocol (MCP) server built on the same rules as the website.
 
-Status (December 2026): open source, in active development; the MCP server is live at `https://api.openstay.exostic.com/mcp` (Streamable HTTP, OAuth 2.1, ADR 103 to 105) and can also be run locally (STDIO). A French version of this file: [llms-fr.txt](https://openstay.exostic.com/llms-fr.txt).
+Status (December 2026): open source, in active development; the MCP server is live at `https://api.portouvert.exostic.com/mcp` (Streamable HTTP, OAuth 2.1, ADR 103 to 105) and can also be run locally (STDIO). A French version of this file: [llms-fr.txt](https://portouvert.exostic.com/llms-fr.txt).
 
 ## Facts
 
@@ -42,7 +42,7 @@ Prompt: `find_best_value_accommodation` (city, dates, guests, budget) sequences 
 
 ## Connecting to the MCP server
 
-- Remote (recommended): `https://api.openstay.exostic.com/mcp`, Streamable HTTP. Reading and searching need no account; a booking, a listing or a message asks the person to sign in with OAuth 2.1 (the protected resource's metadata: `https://api.openstay.exostic.com/.well-known/oauth-protected-resource`; the server card: `https://openstay.exostic.com/.well-known/mcp.json`). Claude and ChatGPT add it as a custom connector; the steps are on the [connect page](https://openstay.exostic.com/en/connect/).
+- Remote (recommended): `https://api.portouvert.exostic.com/mcp`, Streamable HTTP. Reading and searching need no account; a booking, a listing or a message asks the person to sign in with OAuth 2.1 (the protected resource's metadata: `https://api.portouvert.exostic.com/.well-known/oauth-protected-resource`; the server card: `https://portouvert.exostic.com/.well-known/mcp.json`). Claude and ChatGPT add it as a custom connector; the steps are on the [connect page](https://portouvert.exostic.com/en/connect/).
 - Local (STDIO), for development:
 
 ```
@@ -53,12 +53,12 @@ DATABASE_URL=postgresql://… yarn start:mcp
 
 ## Listings on the web
 
-Every listing a traveller can book has a page of its own, in French and in English, with its facts as schema.org data (`VacationRental`, `Hotel`): [every city](https://openstay.exostic.com/en/cities/) ([en français](https://openstay.exostic.com/villes/)), listed in [sitemap-pages.xml](https://openstay.exostic.com/sitemap-pages.xml) and written again every hour. A page gives a starting price; the full price of a stay comes from a quote (the `calculate_total_price` tool, or the site).
+Every listing a traveller can book has a page of its own, in French and in English, with its facts as schema.org data (`VacationRental`, `Hotel`): [every city](https://portouvert.exostic.com/en/cities/) ([en français](https://portouvert.exostic.com/villes/)), listed in [sitemap-pages.xml](https://portouvert.exostic.com/sitemap-pages.xml) and written again every hour. A page gives a starting price; the full price of a stay comes from a quote (the `calculate_total_price` tool, or the site).
 
 ## Links
 
-- [Website, English](https://openstay.exostic.com/en/) and [French](https://openstay.exostic.com/): the product.
-- [Developers and AI assistants, English](https://openstay.exostic.com/en/developers/) and [French](https://openstay.exostic.com/developers/): the MCP server, Claude Desktop, the architecture.
+- [Website, English](https://portouvert.exostic.com/en/) and [French](https://portouvert.exostic.com/): the product.
+- [Developers and AI assistants, English](https://portouvert.exostic.com/en/developers/) and [French](https://portouvert.exostic.com/developers/): the MCP server, Claude Desktop, the architecture.
 - [Source code](https://github.com/jgaNet/openstay): TypeScript, on the clean-ddd architecture.
 - [The MCP transport](https://github.com/jgaNet/openstay/tree/main/src/Bootstrap/Mcp): how a call becomes an operation.
 - [The exposure fragments](https://github.com/jgaNet/openstay/tree/main/exposure): one file per tool.

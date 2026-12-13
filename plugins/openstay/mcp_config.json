@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "openstay": {
-      "serverUrl": "https://api.openstay.exostic.com/mcp"
+      "serverUrl": "https://api.portouvert.exostic.com/mcp"
     }
   }
 }
