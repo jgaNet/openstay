@@ -3,6 +3,21 @@
   "signature": "BY EXOSTIC",
   "site": "akoste.exostic.com",
   "api": "api.openstay.exostic.com",
+  "lockup": {
+    "nameAt": 38.1,
+    "baseline": 28.2,
+    "signatureAt": 38,
+    "quay": {
+      "from": 27,
+      "y": 31,
+      "width": 2.4
+    }
+  },
+  "icon": {
+    "background": "#0b2433",
+    "ink": "#f3efe6",
+    "radius": 7
+  },
   "tagline": {
     "fr": {
       "headline": "La porte est ouverte.",

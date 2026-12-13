@@ -1,18 +1,22 @@
 /**
- * The product's brand, from one file: `brand/brand.json` says the name, the signature under the logo, the site's and the
- * API's domains, and the taglines of the pictures shared with a link. Two commands keep the tree in step with it:
+ * The product's brand, from a few files: `brand/brand.json` says the name, the signature under the logo, the site's and
+ * the API's domains, where the name stands beside the logo, the app icon's colours and the taglines of the pictures shared
+ * with a link; `brand/mark.svg` draws the logo, and `brand/mark-small.svg` its bolder cut for icons and stamps. Two
+ * commands keep the tree in step with them:
  *
- *   yarn brand:apply   carries what changed in brand.json into every file: the name (and its capitals, and the French
- *                      and English articles that go with its first letter), the domains, the lockup drawn in every header,
- *                      and the shared pictures (og.png). It records what it applied in brand/applied.json.
- *   yarn brand:check   refuses a brand.json not yet applied, a lockup that is not the one brand.json draws, and a former
- *                      name still written somewhere.
+ *   yarn brand:apply   carries what changed into every file: the name (and its capitals, and the French and English
+ *                      articles that go with its first letter), the domains, the lockup drawn in every header, the icons
+ *                      (favicon, app icon in SVG and PNG, the plugin's), the logo in the passport's stamps, and the shared
+ *                      pictures (og.png). It records what it applied in brand/applied.json.
+ *   yarn brand:check   refuses a brand not yet applied, a lockup, an icon or a stamp that is not the one the brand draws,
+ *                      and a former name still written somewhere.
  *
  * The name is replaced where it stands as a word, never inside an identifier (`window.OpenStay`, `OPENSTAY_TOKEN`,
  * `openstay-icon-256.png` stay as they are), and never in the decisions, the conventions or the guides (docs/,
  * conventions/, CLAUDE.md): those record what was true when they were written. See brand/README.md.
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,10 +49,45 @@ function files() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The lockup: the arch, the name in Barlow Condensed 700 outlined, the quay under it, the signature under the quay's end.
+// The logo. A mark is an SVG of flat shapes (path, circle, ellipse, rect, line, polyline, polygon; no group, no text),
+// drawn in `currentColor` for the ink, which takes the text's colour, and in any colour of its own for an accent.
+
+/** A mark file: its box and its shapes, each shape one self-closing element on its own. */
+function readMark(path) {
+  const text = read(path).replace(/<!--[\s\S]*?-->/g, '');
+  const box = /<svg\b[^>]*\bviewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(text);
+  if (!box) throw new Error(`${path}: the mark needs a viewBox that starts at 0 0.`);
+  const body = text.slice(text.indexOf('>', box.index) + 1, text.lastIndexOf('</svg>'));
+  const shapes = [...body.matchAll(/<(path|circle|ellipse|rect|line|polyline|polygon)\b([^>]*?)\/>/g)].map(
+    ([, tag, attributes]) => ({
+      tag,
+      attributes: [...attributes.matchAll(/([\w:-]+)="([^"]*)"/g)].map(([, name, value]) => [name, value]),
+    }),
+  );
+  if (body.replace(/<(path|circle|ellipse|rect|line|polyline|polygon)\b[^>]*?\/>/g, '').trim())
+    throw new Error(
+      `${path}: a mark is made of flat shapes only (path, circle, ellipse, rect, line, polyline, polygon).`,
+    );
+  return { width: +box[1], height: +box[2], shapes };
+}
+const MARK = readMark('brand/mark.svg');
+const SMALL = readMark('brand/mark-small.svg');
+const drawShapes = (mark, colour = value => value) =>
+  mark.shapes
+    .map(
+      ({ tag, attributes }) =>
+        `<${tag} ${attributes.map(([name, value]) => `${name}="${/^(fill|stroke)$/.test(name) && value !== 'none' ? colour(value) : value}"`).join(' ')}/>`,
+    )
+    .join('');
+const fingerprint = () =>
+  createHash('sha256').update(read('brand/mark.svg')).update(read('brand/mark-small.svg')).digest('hex').slice(0, 16);
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The lockup: the mark, the name in Barlow Condensed 700 outlined, the quay under it, the signature under the quay's end.
 // Decided with the owner: capitals 15 units high (the arch is 34 × 38), tracking 0.10 em with the font's own spacing,
-// 5.5 units of air after the arch, 1.6 between the baseline and the quay; the signature in Barlow Condensed 600,
-// capitals 4.4 units high, tracking 0.22 em, right-aligned under the quay's end.
+// the name's ink from 38.1 (5.5 units of air after the arch), its baseline at 28.2 (1.6 units above the quay); the
+// signature in Barlow Condensed 600, capitals 4.4 units high, tracking 0.22 em, right-aligned under the quay's end.
+// Where the name stands beside the mark, and the quay it extends, are brand.json's `lockup`.
 
 const FONTS = {
   600: opentype.loadSync(join(ROOT, 'brand/fonts/BarlowCondensed-SemiBold.ttf')),
@@ -75,31 +114,78 @@ function setText(text, weight, cap, tracking) {
   return { inkLeft, inkRight, path, size };
 }
 
-/** The lockup as every header draws it, in the text's colour (`currentColor`), with the lantern in its yellow. */
-export function lockup({ name, signature }) {
-  const baseline = 31 - 1.2 - 1.6;
+/** The lockup as every header draws it, in the text's colour (`currentColor`), with the mark's accent in its colour. */
+export function lockup({ name, signature, lockup: place }) {
   const word = setText(name.toUpperCase(), 700, 15, 0.1);
-  const x0 = 32.6 + 5.5 - word.inkLeft;
+  const x0 = place.nameAt - word.inkLeft;
   const end = x0 + word.inkRight;
-  let height = 40;
+  let height = MARK.height;
   let byline = '';
   if (signature) {
     const sign = setText(signature, 600, 4.4, 0.22);
-    byline = `<path d="${sign.path(end - sign.inkRight, 38)}" fill="currentColor"/>`;
-    height = Math.max(height, Math.ceil(38 + 0.25 * sign.size));
+    byline = `<path d="${sign.path(end - sign.inkRight, place.signatureAt)}" fill="currentColor"/>`;
+    height = Math.max(height, Math.ceil(place.signatureAt + 0.25 * sign.size));
   }
+  const quay = place.quay
+    ? `<path d="M${place.quay.from} ${place.quay.y}H${round(end)}" stroke="currentColor" stroke-width="${place.quay.width}"/>`
+    : '';
   return (
-    `<svg viewBox="0 0 ${round(end + 0.6)} ${height}" aria-hidden="true">` +
-    '<path d="M3 38V17a14 14 0 0 1 28 0v21" fill="none" stroke="currentColor" stroke-width="3.2"/>' +
-    '<path d="M10 31a7 7 0 0 1 14 0z" fill="#f5b800"/>' +
-    `<path d="M0 31h7M7 35.5h20M27 31H${round(end)}" stroke="currentColor" stroke-width="2.4"/>` +
-    `<path d="${word.path(x0, baseline)}" fill="currentColor"/>${byline}</svg>`
+    `<svg data-brand="lockup" viewBox="0 0 ${round(end + 0.6)} ${height}" aria-hidden="true">` +
+    `${drawShapes(MARK)}${quay}<path d="${word.path(x0, place.baseline)}" fill="currentColor"/>${byline}</svg>`
   );
 }
 
-/** Every lockup written in a file: the drawing that starts with the arch in the text's colour. */
-const LOCKUP =
-  /<svg viewBox="0 0 [\d.]+ \d+" aria-hidden="true"><path d="M3 38V17a14 14 0 0 1 28 0v21" fill="none" stroke="currentColor" stroke-width="3\.2"\/>[\s\S]*?<\/svg>/g;
+/** Every lockup written in a file. */
+const LOCKUP = /<svg data-brand="lockup"[^>]*>[\s\S]*?<\/svg>/g;
+
+/** The app icon: the small cut of the mark on its tile, in the icon's colours, fitted in the middle 22 of 32 units. */
+function tile({ icon }) {
+  const scale = Math.min(22 / SMALL.width, 22 / SMALL.height);
+  const short = n => String(round(n)).replace(/^0\./, '.');
+  const at = `translate(${short((32 - SMALL.width * scale) / 2)} ${short((32 - SMALL.height * scale) / 2)}) scale(${short(scale)})`;
+  const ink = value => (value === 'currentColor' ? icon.ink : value);
+  return `<rect width="32" height="32" rx="${icon.radius}" fill="${icon.background}"/><g transform="${at}">${drawShapes(SMALL, ink)}</g>`;
+}
+/** The files that are the app icon, whole: the tile in an SVG whose opening tag and spacing each file keeps. */
+const ICONS = [
+  'site/favicon.svg',
+  'site/brand/openstay-icon.svg',
+  'plugins/openstay/assets/icon.svg',
+  'plugins/openstay/assets/logo.svg',
+];
+function iconFile(text, brand) {
+  return text.replace(
+    /^(\s*<svg\b[^>]*>)(\s*)[\s\S]*?(\s*)<\/svg>(\s*)$/,
+    (_, open, before, after, end) => `${open}${before}${tile(brand)}${after}</svg>${end}`,
+  );
+}
+
+/**
+ * The logo in the passport's stamps (site/ink-stamp.js), inked as the rest: every colour becomes the ink, placed where
+ * the stamp's centre holds it (the 22-unit box at 64, 50.5). It is the code between the two `brand:mark` comments.
+ */
+function stampCode() {
+  const scale = Math.min(22 / SMALL.width, 22 / SMALL.height);
+  const at = `translate(${round(64 + (32 - SMALL.width * scale) / 2)} ${round(50.5 + (32 - SMALL.height * scale) / 2)}) scale(${round(scale)})`;
+  const key = name => (/^[a-z]+$/.test(name) ? name : `'${name}'`);
+  const value = (name, text) =>
+    /^(fill|stroke)$/.test(name)
+      ? text === 'none'
+        ? "'none'"
+        : "'currentColor'"
+      : /^-?[\d.]+$/.test(text)
+        ? text
+        : `'${text}'`;
+  const shapes = SMALL.shapes.map(({ tag, attributes }) => {
+    const all = new Map(attributes);
+    if (!all.has('fill')) all.set('fill', 'currentColor');
+    return `svg('${tag}', { ${[...all].map(([name, text]) => `${key(name)}: ${value(name, text)}`).join(', ')} })`;
+  });
+  return `svg('g', { transform: '${at}' }, [${shapes.join(', ')}]),`;
+}
+const STAMP = /(\/\/ brand:mark — [^\n]*\n)([\s\S]*?)(\n[ \t]*\/\/ brand:mark end)/;
+/** Code compared as code: spacing, line breaks and trailing commas are the formatter's. */
+const code = text => text.replace(/\s+/g, '').replace(/,([}\])])/g, '$1');
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The name as a word.
@@ -139,7 +225,7 @@ export function rename(text, from, to) {
 // ---------------------------------------------------------------------------------------------------------------------
 // The pictures shared with a link, drawn in the charter: the lockup, the tagline, the open arch with its 0 %.
 
-async function drawPictures(brand) {
+async function drawPictures(brand, { icons }) {
   const { chromium } = await import('playwright');
   const mark = lockup(brand).replace('<svg ', '<svg style="color:#F3EFE6;height:64px;width:auto;display:block" ');
   const page = t => `<!doctype html><html><head>
@@ -161,6 +247,15 @@ async function drawPictures(brand) {
     await tab.evaluate(() => document.fonts.ready);
     await tab.screenshot({ path: join(ROOT, file) });
   }
+  if (icons)
+    for (const size of [150, 256, 512]) {
+      const square = await browser.newPage({ viewport: { width: size, height: size } });
+      await square.setContent(
+        `<body style="margin:0;background:transparent"><svg width="${size}" height="${size}" viewBox="0 0 32 32">${tile(brand)}</svg></body>`,
+      );
+      await square.screenshot({ path: join(ROOT, `site/brand/openstay-icon-${size}.png`), omitBackground: true });
+      await square.close();
+    }
   await browser.close();
 }
 
@@ -168,12 +263,14 @@ async function drawPictures(brand) {
 
 const brand = JSON.parse(read('brand/brand.json'));
 const applied = JSON.parse(read('brand/applied.json'));
-const { former = [], ...appliedBrand } = applied;
+const { former = [], mark: appliedMark, ...appliedBrand } = applied;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 async function apply({ pictures }) {
   const mark = lockup(brand);
   const renamed = brand.name !== appliedBrand.name;
+  const redrawn = fingerprint() !== appliedMark;
+  const iconChanged = redrawn || !same(brand.icon, appliedBrand.icon);
   const changed = [];
   for (const path of files()) {
     const before = read(path);
@@ -182,6 +279,10 @@ async function apply({ pictures }) {
     if (brand.site !== appliedBrand.site) text = text.split(appliedBrand.site).join(brand.site);
     if (brand.api !== appliedBrand.api) text = text.split(appliedBrand.api).join(brand.api);
     text = text.replace(LOCKUP, mark);
+    if (ICONS.includes(path)) text = iconFile(text, brand);
+    text = text.replace(STAMP, (all, open, body, close) =>
+      code(body) === code(stampCode()) ? all : `${open}${body.match(/^[ \t]*/)[0]}${stampCode()}${close}`,
+    );
     if (text !== before) {
       write(path, text);
       changed.push(path);
@@ -196,15 +297,24 @@ async function apply({ pictures }) {
   const redraw =
     pictures ||
     renamed ||
+    iconChanged ||
+    !same(brand.lockup, appliedBrand.lockup) ||
     brand.signature !== appliedBrand.signature ||
     brand.site !== appliedBrand.site ||
     !same(brand.tagline, appliedBrand.tagline);
-  if (redraw) await drawPictures(brand);
+  if (redraw) await drawPictures(brand, { icons: pictures || iconChanged });
   const formerNames = renamed
     ? [...new Set([...former, appliedBrand.name])].filter(name => name !== brand.name)
     : former;
-  write('brand/applied.json', `${JSON.stringify({ ...brand, former: formerNames }, null, 2)}\n`);
-  say(`brand: ${changed.length} file(s) changed${redraw ? ', og.png redrawn' : ''}.`);
+  write('brand/applied.json', `${JSON.stringify({ ...brand, mark: fingerprint(), former: formerNames }, null, 2)}\n`);
+  say(
+    `brand: ${changed.length} file(s) changed${redraw ? ', og.png redrawn' : ''}${pictures || iconChanged ? ', icons redrawn' : ''}.`,
+  );
+  if (redrawn)
+    say(
+      'The logo changed. Still by hand: the illustrations drawn around it (the right half of og.png, the home page), the ' +
+        '"∩" that stands for it in plain-text emails (NoticeEmails.ts), and the charter in the design canvas.',
+    );
   if (renamed || brand.site !== appliedBrand.site)
     say(
       'Still by hand: the DNS and the certificate of a new domain, the charter in the design canvas, and the legal ' +
@@ -216,7 +326,10 @@ function check() {
   const errors = [];
   if (!same(brand, appliedBrand))
     errors.push('brand/brand.json differs from what the tree carries: run `yarn brand:apply`.');
+  if (fingerprint() !== appliedMark)
+    errors.push('brand/mark.svg or brand/mark-small.svg changed since the tree was drawn: run `yarn brand:apply`.');
   const mark = lockup(appliedBrand);
+  let stamps = 0;
   const formers = former.flatMap(name => [name, name.toUpperCase()]).map(name => [name, word(name)]);
   let lockups = 0;
   for (const path of files()) {
@@ -226,16 +339,27 @@ function check() {
       if (found !== mark)
         errors.push(`${path}: a lockup that is not the one brand.json draws: run \`yarn brand:apply\`.`);
     }
+    if (ICONS.includes(path) && text !== iconFile(text, appliedBrand))
+      errors.push(`${path}: an icon that is not the one the brand draws: run \`yarn brand:apply\`.`);
+    const stamp = STAMP.exec(text);
+    if (stamp) {
+      stamps += 1;
+      if (code(stamp[2]) !== code(stampCode()))
+        errors.push(`${path}: a stamp's logo that is not the one the brand draws: run \`yarn brand:apply\`.`);
+    }
     for (const [name, pattern] of formers)
       for (const match of text.matchAll(pattern))
         errors.push(`${path}:${text.slice(0, match.index).split('\n').length}: the former name "${name}".`);
   }
   if (lockups === 0) errors.push('No lockup found: the headers should draw the one brand.json describes.');
+  if (stamps === 0) errors.push('No `brand:mark` block found in the stamps (site/ink-stamp.js).');
   if (errors.length) {
     complain(errors.slice(0, 50).join('\n') + (errors.length > 50 ? `\n… and ${errors.length - 50} more` : ''));
     process.exit(1);
   }
-  say(`✓ brand: ${appliedBrand.name} applied, ${lockups} lockup(s) drawn as brand.json says, no former name left.`);
+  say(
+    `✓ brand: ${appliedBrand.name} applied, ${lockups} lockup(s), ${ICONS.length} icon(s) and the stamps drawn as the brand says, no former name left.`,
+  );
 }
 
 const [command, ...flags] = process.argv.slice(2);
