@@ -1561,3 +1561,111 @@
 .invoice-correct[open] summary {
   margin-bottom: 8px;
 }
+
+/* The bookings a host received (host-bookings/): one table, scrolled sideways on a narrow screen. */
+.table-scroll {
+  overflow-x: auto;
+}
+.host-bookings th {
+  text-align: left;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 6px 10px 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.host-bookings td {
+  padding: 10px 10px 10px 0;
+  vertical-align: top;
+}
+.host-bookings tr.elsewhere td:first-child {
+  border-left: 3px solid var(--line);
+  padding-left: 8px;
+}
+.range-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin-bottom: 16px;
+}
+.range-form .field {
+  margin: 0;
+}
+.range-form input,
+.range-form select {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 500 1rem var(--body);
+  padding: 10px 12px;
+}
+.origin-badge {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.origin-badge.away {
+  background: transparent;
+  border: 1px solid var(--line);
+}
+.host-bookings td.action {
+  text-align: right;
+}
+/* On a narrow screen each booking is a card: its fields one under the other, each with its column's name. */
+@media (max-width: 720px) {
+  .host-bookings thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .host-bookings,
+  .host-bookings tbody,
+  .host-bookings tr,
+  .host-bookings td {
+    display: block;
+    width: 100%;
+  }
+  .host-bookings tr {
+    border-bottom: 1px dashed var(--line);
+    padding: 10px 0;
+  }
+  .host-bookings td {
+    border: 0;
+    padding: 3px 0;
+    text-align: left;
+  }
+  .host-bookings td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .host-bookings td:empty,
+  .host-bookings td.action:empty {
+    display: none;
+  }
+  .host-bookings td.action {
+    text-align: left;
+    padding-top: 8px;
+  }
+  .host-bookings tr.elsewhere td:first-child {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .host-bookings tr.elsewhere {
+    border-left: 3px solid var(--line);
+    padding-left: 10px;
+  }
+}
+.account-col.wide {
+  max-width: 1100px;
+}
