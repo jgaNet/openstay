@@ -104,7 +104,11 @@
           publishableKey: first.publishableKey,
           fetchClientSecret,
           locale: T.stripeLocale,
-          appearance: { variables: { colorPrimary: '#0f766e', fontFamily: 'Inter, system-ui, sans-serif' } },
+          appearance: appearance(),
+        });
+        // The page follows the device's scheme, and so do Stripe's components, should it change while the page is open.
+        window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+          if (connect.update) connect.update({ appearance: appearance() });
         });
         provider.innerHTML = '';
         const wanted =
@@ -124,6 +128,27 @@
         }
       })
       .catch(() => (provider.innerHTML = `<p class="alert error">${T.providerUnreachable}</p>`));
+  }
+
+  // Stripe's components draw in the page's own colours (home.css), read in the scheme the page is shown in: their default text is
+  // dark, and on the dark scheme's card it could hardly be read. The fallbacks are the light scheme's.
+  function appearance() {
+    const css = getComputedStyle(document.documentElement);
+    const color = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+    const teal = color('--teal', '#0f766e');
+    return {
+      variables: {
+        fontFamily: 'Inter, system-ui, sans-serif',
+        colorPrimary: teal,
+        colorBackground: color('--surface', '#ffffff'),
+        colorText: color('--ink', '#17201f'),
+        colorSecondaryText: color('--muted', '#5e6a68'),
+        colorBorder: color('--line', '#e3e7e5'),
+        buttonPrimaryColorBackground: teal,
+        buttonPrimaryColorBorder: teal,
+        buttonPrimaryColorText: color('--on-teal', '#ffffff'),
+      },
+    };
   }
 
   // Stripe's Connect.js, from Stripe, once: it lends the page `window.StripeConnect`.
