@@ -56,6 +56,6 @@ export interface IAccountQueries {
   findOpenAmong(ids: string[]): Promise<string[]>;
   /** The email of each open account among the ids given, by id (ADR 133). */
   findEmails(ids: string[]): Promise<Map<string, string>>;
-  /** Whether the account is one of Escale's administrators: Accounts decides it, from ADMIN_EMAILS (ADR 41). */
+  /** Whether the account is one of Akoste's administrators: Accounts decides it, from ADMIN_EMAILS (ADR 41). */
   isAdministrator(id: string): Promise<boolean>;
 }

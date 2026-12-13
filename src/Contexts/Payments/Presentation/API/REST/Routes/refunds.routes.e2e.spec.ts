@@ -7,7 +7,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
  * A booking that lapses before its payment is made, and whose payment then succeeds at the provider, is refunded in full (ADR 34):
- * Escale asks the provider for the refund with the booking as the reference, asks again while the provider refuses, and the
+ * Akoste asks the provider for the refund with the booking as the reference, asks again while the provider refuses, and the
  * provider's refund webhooks settle it. The booking stays lapsed. The application runs with a payment time of two seconds and a
  * sweep every second, against a fake of the provider.
  */

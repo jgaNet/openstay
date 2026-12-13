@@ -40,7 +40,7 @@ import { PostgresTickets } from '@Contexts/Support/Infrastructure/PostgresTicket
 /**
  * The Support context, wired to the database (ADR 74). `stays` answers, from Booking's read model, whether a stay took place, who may
  * read its booking and which side the account is on; `administrators` answers, from Accounts, who one is; `refunds` answers, from
- * Payments' read model, the refund a claim's decision made (request 72); `clock` is Escale's date.
+ * Payments' read model, the refund a claim's decision made (request 72); `clock` is Akoste's date.
  * A decided claim is said to the audit log as AdministratorDecided by its policy, and a decision for the traveller with an amount is
  * said to Payments as ClaimRefundDecided by another (ADR 75). `deposits` answers, from Payments' read model, the deposit an event venue's
  * booking holds, which a host's damage claim is made against; its decision is said to Payments as DepositCaptureDecided (the event-venues
@@ -56,7 +56,7 @@ export function supportWiring(
 ): Module {
   const claims = new PostgresClaims(database);
   const queries = new PostgresClaimQueries(database);
-  // Tickets (request 74, ADR 77): an account's conversation with Escale, read by its account and the administrators.
+  // Tickets (request 74, ADR 77): an account's conversation with Akoste, read by its account and the administrators.
   const tickets = new PostgresTickets(database);
   const ticketQueries = new PostgresTicketQueries(database);
 

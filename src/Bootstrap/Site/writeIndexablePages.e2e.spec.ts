@@ -105,7 +105,7 @@ describe('the indexable pages (ADR 136)', () => {
     expect(fr).toContain('A cabin by the lagoon');
     expect(fr).toContain('Jardin');
     expect(en).toContain('Garden');
-    expect(fr).toContain(`hreflang="en" href="https://escale.exostic.com/en/homes/${shown}/"`);
+    expect(fr).toContain(`hreflang="en" href="https://akoste.exostic.com/en/homes/${shown}/"`);
     expect(fr).not.toContain('4321');
     expect(fr).toContain(`../../listing/#${shown}`);
 
@@ -134,8 +134,8 @@ describe('the indexable pages (ADR 136)', () => {
     expect(await page('villes')).toContain('villes/saint-etienne/');
 
     const map = await readFile(join(site, 'sitemap-pages.xml'), 'utf8');
-    expect(map).toContain(`<loc>https://escale.exostic.com/logements/${shown}/</loc>`);
-    expect(map).toContain(`<loc>https://escale.exostic.com/en/cities/saint-etienne/</loc>`);
+    expect(map).toContain(`<loc>https://akoste.exostic.com/logements/${shown}/</loc>`);
+    expect(map).toContain(`<loc>https://akoste.exostic.com/en/cities/saint-etienne/</loc>`);
     expect(map).not.toContain(unlisted);
   });
 

@@ -93,8 +93,8 @@ async function axe(page, selectors = ['header.bar', '#app', 'footer']) {
 }
 
 const PAGES = [
-  { path: '/', lang: 'fr', title: "Installer l'app Escale", button: "Installer l'app" },
-  { path: '/en/', lang: 'en', title: 'Install the Escale app', button: 'Install the app' },
+  { path: '/', lang: 'fr', title: "Installer l'app Akoste", button: "Installer l'app" },
+  { path: '/en/', lang: 'en', title: 'Install the Akoste app', button: 'Install the app' },
 ];
 
 for (const { path, lang, title, button } of PAGES) {
@@ -193,10 +193,10 @@ test('once the site runs as the app, the install controls are hidden', async () 
   }
 });
 
-test('the bar keeps to one line, and the menu groups why Escale under one button', async () => {
+test('the bar keeps to one line, and the menu groups why Akoste under one button', async () => {
   for (const { path, more, first } of [
-    { path: '/', more: 'Pourquoi Escale', first: '#prix' },
-    { path: '/en/', more: 'Why Escale', first: '#price' },
+    { path: '/', more: 'Pourquoi Akoste', first: '#prix' },
+    { path: '/en/', more: 'Why Akoste', first: '#price' },
   ]) {
     for (const width of [1440, 1280, 1100, 1000, 901]) {
       const { page, context } = await open(path, { device: { viewport: { width, height: 800 } } });

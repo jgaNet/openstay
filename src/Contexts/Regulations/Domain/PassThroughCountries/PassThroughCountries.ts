@@ -19,7 +19,7 @@ export interface PassThroughCountriesSnapshot {
 
 /**
  * The countries where the law lets a merchant pass the provider's card fee on to the traveller (feature 90, ADR 89), as an administrator
- * says it. There is one list, empty until it is set; setting it replaces it. Every country is one of the codes Escale lists, and
+ * says it. There is one list, empty until it is set; setting it replaces it. Every country is one of the codes Akoste lists, and
  * anything else is refused as a failed Result; a country named twice is one. The list is kept in alphabetical order. Setting it
  * records PassThroughCountriesSet.
  */

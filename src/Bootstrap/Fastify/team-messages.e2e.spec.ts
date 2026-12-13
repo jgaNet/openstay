@@ -6,7 +6,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * An administrator writes as the Escale team (ADR 133), over HTTP: to one account, which reads it in its conversation with the team,
+ * An administrator writes as the Akoste team (ADR 133), over HTTP: to one account, which reads it in its conversation with the team,
  * is told of it as of any new message, and answers; to every host, every traveller or everyone, counted before it is sent and written
  * in the conversation of each account it reaches; refused to anyone who is not an administrator, and for a chosen account that is not
  * open. The administrators read every conversation with the team, with what the accounts wrote that none of them read; the audit log
@@ -131,7 +131,7 @@ async function auditEntries(subjectId: string, token: string): Promise<{ action:
   return [];
 }
 
-describe('The Escale team writes to accounts (ADR 133)', () => {
+describe('The Akoste team writes to accounts (ADR 133)', () => {
   let admin: { token: string; id: string };
   let traveller: { token: string; id: string };
   let host: { token: string; id: string };
@@ -150,7 +150,7 @@ describe('The Escale team writes to accounts (ADR 133)', () => {
     const sent = await command(
       'POST',
       '/team-messages',
-      { audience: { kind: 'accounts', accountIds: [traveller.id] }, text: 'Welcome to Escale' },
+      { audience: { kind: 'accounts', accountIds: [traveller.id] }, text: 'Welcome to Akoste' },
       admin.token,
     );
     expect(sent.status).toBe('SUCCESS');
@@ -160,7 +160,7 @@ describe('The Escale team writes to accounts (ADR 133)', () => {
     const mine = await get<MyConversation>('/team-conversation', traveller.token);
     expect(mine.body).toEqual({
       id: conversationId,
-      messages: [expect.objectContaining({ fromTeam: true, text: 'Welcome to Escale' })],
+      messages: [expect.objectContaining({ fromTeam: true, text: 'Welcome to Akoste' })],
       unread: 1,
     });
     expect(mine.body.messages[0].senderId).toBeUndefined();

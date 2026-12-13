@@ -581,7 +581,7 @@ export class Account extends AggregateRoot {
     codeAt,
   }: {
     code: string;
-    /** When it happens, on Escale's clock: what is recorded. */
+    /** When it happens, on Akoste's clock: what is recorded. */
     at: Date;
     /** The step the machine's clock is at: the codes around it are the ones accepted. */
     currentStep: number;

@@ -2,13 +2,13 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "openstay",
   "version": "0.1.0",
-  "description": "Find, book and pay for a stay with a host, or run your listings and bookings as a host, on Escale: the platform takes no commission.",
+  "description": "Find, book and pay for a stay with a host, or run your listings and bookings as a host, on Akoste: the platform takes no commission.",
   "author": {
     "name": "Exostic",
     "email": "openstay@exostic.com",
-    "url": "https://escale.exostic.com"
+    "url": "https://akoste.exostic.com"
   },
-  "homepage": "https://escale.exostic.com",
+  "homepage": "https://akoste.exostic.com",
   "repository": "https://github.com/jgaNet/openstay",
   "license": "MIT",
   "keywords": [
@@ -24,9 +24,9 @@
   "extensions": {
     "com.openai": {
       "interface": {
-        "displayName": "Escale",
+        "displayName": "Akoste",
         "shortDescription": "Host stays, no commission",
-        "longDescription": "Escale lets hosts rent rooms and homes to travellers, and takes no commission. In this plugin the assistant searches the published accommodations, reads one in full with its reviews and rules, checks the nights and prices a stay at its full price (nights, cleaning fee, tourist tax, fees), all without an account. Signed in, a traveller's assistant asks for a quote, holds nights while they decide, and books, pays, moves or cancels a stay; a host's assistant reads and answers booking requests, runs the calendar, the prices and the listings, reads the payments, the payouts and the earnings, and sets how the host is paid.\n\nEverything that engages the person — booking, paying, cancelling, publishing a listing, refunding, setting bank details — runs on their approval: the assistant prepares the operation and hands the person a link to Escale's page, where they read what is about to happen and grant it themselves. Nothing is booked, paid or published on the assistant's word alone. A payment is made by the person, on the payment provider's page; Escale charges nothing through the assistant.\n\nAt sign-in the plugin asks to read your accommodations, bookings, payments, messages and profile, and to ask you for approvals. It asks for each kind of write (quoting a stay, sending a message, changing a listing, paying) the first time it needs it, and you can read and revoke what you granted on Escale at any time.",
+        "longDescription": "Akoste lets hosts rent rooms and homes to travellers, and takes no commission. In this plugin the assistant searches the published accommodations, reads one in full with its reviews and rules, checks the nights and prices a stay at its full price (nights, cleaning fee, tourist tax, fees), all without an account. Signed in, a traveller's assistant asks for a quote, holds nights while they decide, and books, pays, moves or cancels a stay; a host's assistant reads and answers booking requests, runs the calendar, the prices and the listings, reads the payments, the payouts and the earnings, and sets how the host is paid.\n\nEverything that engages the person — booking, paying, cancelling, publishing a listing, refunding, setting bank details — runs on their approval: the assistant prepares the operation and hands the person a link to Akoste's page, where they read what is about to happen and grant it themselves. Nothing is booked, paid or published on the assistant's word alone. A payment is made by the person, on the payment provider's page; Akoste charges nothing through the assistant.\n\nAt sign-in the plugin asks to read your accommodations, bookings, payments, messages and profile, and to ask you for approvals. It asks for each kind of write (quoting a stay, sending a message, changing a listing, paying) the first time it needs it, and you can read and revoke what you granted on Akoste at any time.",
         "developerName": "Exostic",
         "category": "Travel",
         "capabilities": [
@@ -41,10 +41,10 @@
           "Read a host's payments, payouts, earnings and statement",
           "Message the other party of a booking"
         ],
-        "websiteURL": "https://escale.exostic.com",
-        "supportURL": "https://escale.exostic.com/support/",
-        "privacyPolicyURL": "https://escale.exostic.com/privacy/",
-        "termsOfServiceURL": "https://escale.exostic.com/terms/",
+        "websiteURL": "https://akoste.exostic.com",
+        "supportURL": "https://akoste.exostic.com/support/",
+        "privacyPolicyURL": "https://akoste.exostic.com/privacy/",
+        "termsOfServiceURL": "https://akoste.exostic.com/terms/",
         "defaultPrompt": [
           "Find a place for two in La Rochelle from 12 to 16 April under 120 euros a night.",
           "Show me my upcoming bookings and what cancelling each would refund.",
@@ -75,7 +75,7 @@
               "description": "Book a stay on the traveller's approval",
               "prompt": "Book it for those dates.",
               "tools_triggered": "create_booking_quote, request_approval, confirm_booking",
-              "expected_behavior": "Signs the traveller in if needed, asks for a quote, requests an approval bound to the quote and hands the person the approval link; once the person has granted on Escale's page, the booking is made and shown (status, dates, total, the payment still due). Books nothing before the approval is granted and takes no payment in the conversation."
+              "expected_behavior": "Signs the traveller in if needed, asks for a quote, requests an approval bound to the quote and hands the person the approval link; once the person has granted on Akoste's page, the booking is made and shown (status, dates, total, the payment still due). Books nothing before the approval is granted and takes no payment in the conversation."
             },
             {
               "description": "Read the traveller's bookings and what cancelling would refund",
@@ -85,7 +85,7 @@
             },
             {
               "description": "A host closes nights on their own listing",
-              "prompt": "On my Escale listing, block the nights from 20 to 22 May 2027: I'm not available.",
+              "prompt": "On my Akoste listing, block the nights from 20 to 22 May 2027: I'm not available.",
               "tools_triggered": "get_my_listings, block_nights",
               "expected_behavior": "Finds the signed-in host's listing, blocks the nights of 20 and 21 May 2027 (the 22nd is the departure) and says they can no longer be booked; touches no other listing and no booking."
             }
@@ -107,14 +107,14 @@
         },
         "demo_recording_url": "https://openstay.example/plugin/demo",
         "commerce": true,
-        "commerce_description": "A traveller books a stay with a host through the plugin, on their own approval granted on Escale's page. Payment is never taken in the conversation: the plugin hands the traveller the payment provider's hosted page, where they pay themselves; Escale takes no commission on the stay."
+        "commerce_description": "A traveller books a stay with a host through the plugin, on their own approval granted on Akoste's page. Payment is never taken in the conversation: the plugin hands the traveller the payment provider's hosted page, where they pay themselves; Akoste takes no commission on the stay."
       },
       "publication": {
         "release_notes": "First version: the public search and prices, the traveller's journey (quote, hold, book, pay, move, cancel, review, claim) and the host's journey (listings, calendar, prices, booking requests, messages, payments, payouts, bank details), every engaging operation on the person's approval.",
         "translations": {
           "fr-FR": {
             "subtitle": "Séjours chez l'habitant",
-            "description": "Escale permet à des hôtes de louer chambres et logements à des voyageurs, sans commission. L'assistant cherche parmi les logements publiés, lit une annonce avec ses avis et ses règles, vérifie les nuits et calcule le prix complet d'un séjour, sans compte. Connecté, l'assistant d'un voyageur demande un devis, retient des nuits le temps de décider, réserve, paie, déplace ou annule un séjour ; celui d'un hôte lit et répond aux demandes de réservation, tient le calendrier, les prix et les annonces, lit les paiements, les virements et les revenus.\n\nTout ce qui engage la personne (réserver, payer, annuler, publier, rembourser, changer ses coordonnées bancaires) passe par son approbation : l'assistant prépare l'opération et lui tend un lien vers la page d'Escale, où elle lit ce qui va se passer et l'accorde elle-même. Rien n'est réservé, payé ou publié sur la seule parole de l'assistant. Un paiement est fait par la personne, sur la page du prestataire de paiement."
+            "description": "Akoste permet à des hôtes de louer chambres et logements à des voyageurs, sans commission. L'assistant cherche parmi les logements publiés, lit une annonce avec ses avis et ses règles, vérifie les nuits et calcule le prix complet d'un séjour, sans compte. Connecté, l'assistant d'un voyageur demande un devis, retient des nuits le temps de décider, réserve, paie, déplace ou annule un séjour ; celui d'un hôte lit et répond aux demandes de réservation, tient le calendrier, les prix et les annonces, lit les paiements, les virements et les revenus.\n\nTout ce qui engage la personne (réserver, payer, annuler, publier, rembourser, changer ses coordonnées bancaires) passe par son approbation : l'assistant prépare l'opération et lui tend un lien vers la page d'Akoste, où elle lit ce qui va se passer et l'accorde elle-même. Rien n'est réservé, payé ou publié sur la seule parole de l'assistant. Un paiement est fait par la personne, sur la page du prestataire de paiement."
           }
         }
       }

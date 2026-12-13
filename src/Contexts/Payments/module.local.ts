@@ -211,15 +211,15 @@ import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/Integ
 
 /**
  * The Payments context, wired to the database and to the payment provider (docs/adr/0031). `hosts` answers whether an account
- * is a host: the composition root gives the adapter over Accounts' read model. `provider` is the one provider Escale works
- * with, or a refusal when the server has none. `webhooks` reads that provider's webhooks into Escale's events (docs/brief.md §4.7, ADR 31); one
+ * is a host: the composition root gives the adapter over Accounts' read model. `provider` is the one provider Akoste works
+ * with, or a refusal when the server has none. `webhooks` reads that provider's webhooks into Akoste's events (docs/brief.md §4.7, ADR 31); one
  * whose signature does not hold is never accepted. A booking's payment is due from the moment it is confirmed or its request accepted, follows the booking's
  * total while it is due, and is paid when the provider says so (ADR 32). A booking that lapses is marked, and a payment that then
  * succeeds for it is refunded in full: a sweep asks the provider for each owed refund until it accepts (ADR 34). A host is paid per booking,
  * or weekly on a weekday (ADR 49): the schedule is kept on the payout account, and the sweep pays by it. `administrators` answers
  * whether the caller is an administrator, who alone reconciles the provider's transactions with the ledger (ADR 41). It returns the module,
  * and the webhooks the routes of the webhook read. A host sets the bank details they are paid on directly, and the traveller of a booking
- * whose payment is due reads them with the booking's reference; `clock` is Escale's time, which says whether the IBAN changed recently (ADR 72).
+ * whose payment is due reads them with the booking's reference; `clock` is Akoste's time, which says whether the IBAN changed recently (ADR 72).
  * The traveller of a due booking sends a proof of a direct transfer, which the host side confirms (the payment is then declared) or
  * contests; `transferConfirmDays` (`TRANSFER_CONFIRM_DAYS`) is how long, on `clock`, before an unanswered proof reads unconfirmed (feature 73).
  * The instructions and the proof are offered on a listing an administrator verified and on no other: `listingVerification` answers whether
@@ -261,9 +261,9 @@ export function paymentsWiring(
   const cardChecks = new PostgresCardChecks(database);
   // The event venues' deposits, held on the traveller's verified card around the event (the event-venues storm).
   const deposits = new PostgresDeposits(database);
-  // The provider's fees, kept at Escale's clock for the transparency figures (feature 82, ADR 83).
+  // The provider's fees, kept at Akoste's clock for the transparency figures (feature 82, ADR 83).
   const providerFees = new PostgresProviderFees(database);
-  // The bookings declared paid directly, kept at Escale's clock for the payment costs (feature 83, ADR 84).
+  // The bookings declared paid directly, kept at Akoste's clock for the payment costs (feature 83, ADR 84).
   const directPayments = new PostgresDirectPayments(database);
 
   const proofFiles = new PostgresTransferProofFiles(database);

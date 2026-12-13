@@ -12,7 +12,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 /** An email as the stand-in mailer is given it. */
 type OutgoingEmail = { from: string; to: string; subject: string; text: string; messageId: string };
 
-const FROM = 'Escale <openstay@exostic.test>';
+const FROM = 'Akoste <openstay@exostic.test>';
 const sent: OutgoingEmail[] = [];
 let refusedOnce = false;
 let app: FastifyApplication;
@@ -96,7 +96,7 @@ describe('Accounts → Notifications', () => {
     expect(email).toMatchObject({
       from: FROM,
       to: 'verify-by-email@example.com',
-      subject: expect.stringMatching(/^Your Escale code: \d{6}$/),
+      subject: expect.stringMatching(/^Your Akoste code: \d{6}$/),
     });
     const code = email.subject.slice(-6);
     expect(email.text).toContain(`    ${code}`);
@@ -132,7 +132,7 @@ describe('Accounts → Notifications', () => {
     expect(written.status).toBe('SUCCESS');
 
     const email = await untilSent(email => email.to === 'host-by-email@example.com');
-    expect(email.subject).toBe('New message on Escale');
+    expect(email.subject).toBe('New message on Akoste');
     expect(sent.some(each => each.to === 'traveller-by-email@example.com')).toBe(false);
   });
 });

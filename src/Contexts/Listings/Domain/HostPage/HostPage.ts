@@ -83,7 +83,7 @@ export interface HostPageCollection {
 }
 
 /**
- * A host's page on Escale, the direct channel beside the other platforms (the direct-channel storm): an account's or an
+ * A host's page on Akoste, the direct channel beside the other platforms (the direct-channel storm): an account's or an
  * organisation's, one each, under a name unique over every page, showing the listings its owner picks. Who may change it is
  * decided here: the account it is, or the owner and the managers of its organisation, as for its listings (ADR 26, ADR 27).
  * Whether a name is taken, and whether an owner already has a page, are facts of the collection the handler asks of the

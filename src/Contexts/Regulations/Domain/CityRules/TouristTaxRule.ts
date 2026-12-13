@@ -17,7 +17,7 @@ export interface TouristTaxInput {
   childrenUnder?: unknown;
 }
 
-/** A day as Escale writes it, `YYYY-MM-DD`, that is a real calendar day (feature 92, ADR 91). */
+/** A day as Akoste writes it, `YYYY-MM-DD`, that is a real calendar day (feature 92, ADR 91). */
 export function isDay(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const at = Date.parse(`${value}T00:00:00Z`);

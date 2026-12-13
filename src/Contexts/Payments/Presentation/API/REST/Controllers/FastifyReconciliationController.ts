@@ -7,7 +7,7 @@ import { ReconcileQueryHandler } from '@Contexts/Payments/Application/Queries/Re
 
 type ReconcileRequest = { date: string };
 
-/** The administrator's reconciliation of a day over HTTP: the provider's transactions against Escale's ledger, read at once (ADR 41). */
+/** The administrator's reconciliation of a day over HTTP: the provider's transactions against Akoste's ledger, read at once (ADR 41). */
 export class FastifyReconciliationController {
   #module: Module;
 

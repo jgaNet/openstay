@@ -18,7 +18,7 @@ export interface RunningCostsSnapshot {
 }
 
 /**
- * What running Escale cost in one month, everything but the provider's fees (feature 82, ADR 83). There is one per month; entering it
+ * What running Akoste cost in one month, everything but the provider's fees (feature 82, ADR 83). There is one per month; entering it
  * again replaces it, and a month with none reads 0. An amount is a whole number of cents, 0 or more, and anything else is refused as a
  * failed Result. Entering it records RunningCostsSet.
  */

@@ -78,7 +78,7 @@ export class HostSuspended extends Exception {
 }
 
 /**
- * A listing an administrator marked as an example shows Escale and is booked by nobody: it is not quoted, held or booked. It is
+ * A listing an administrator marked as an example shows Akoste and is booked by nobody: it is not quoted, held or booked. It is
  * still found in search, and the price of a stay at it is still read.
  */
 export class ExampleListing extends Exception {

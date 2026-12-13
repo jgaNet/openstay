@@ -4,7 +4,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 /**
  * Suspicious accounts (feature 68, ADR 71): a traveller cancelling more than 3 bookings in 24 hours, or sending the same first message
  * to more than 5 hosts in an hour, is flagged for the administrators named in ADMIN_EMAILS, at most once of a kind a day, and nothing
- * else changes for it. Two servers on one database raise one flag too: `src/Bootstrap/Fastify/suspicious-accounts.e2e.spec.ts`. The clock runs CLOCK_OFFSET_DAYS ahead, so a flag's `at` is Escale's time, not the machine's.
+ * else changes for it. Two servers on one database raise one flag too: `src/Bootstrap/Fastify/suspicious-accounts.e2e.spec.ts`. The clock runs CLOCK_OFFSET_DAYS ahead, so a flag's `at` is Akoste's time, not the machine's.
  */
 const ADMIN = 'flags-admin@example.com';
 const OFFSET_DAYS = 3;
@@ -75,7 +75,7 @@ async function listing(token: string): Promise<string> {
   return id;
 }
 
-/** The Escale day `days` after Escale's today (UTC). */
+/** The Akoste day `days` after Akoste's today (UTC). */
 const day = (days: number) => new Date(Date.now() + (OFFSET_DAYS + days) * DAY_MS).toISOString().slice(0, 10);
 
 async function book(token: string, listingId: string, n: number): Promise<string> {
@@ -103,7 +103,7 @@ async function flagsOf(admin: Person, accountId: string, count: number): Promise
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 500));
 
-/** Whether `at` is an instant of Escale's clock, CLOCK_OFFSET_DAYS ahead of the machine's, between two machine instants. */
+/** Whether `at` is an instant of Akoste's clock, CLOCK_OFFSET_DAYS ahead of the machine's, between two machine instants. */
 const isOpenStayTime = (at: string, before: number, after: number) =>
   Date.parse(at) >= before + OFFSET_DAYS * DAY_MS && Date.parse(at) <= after + OFFSET_DAYS * DAY_MS;
 

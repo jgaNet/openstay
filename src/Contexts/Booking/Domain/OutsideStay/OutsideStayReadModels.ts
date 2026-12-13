@@ -31,7 +31,7 @@ export interface OutsideEarningsMonth {
   /** YYYY-MM. */
   month: string;
   currency: CurrencyCode;
-  /** In the currency's minor unit: what the host said each stay was let for, never what Escale moved. */
+  /** In the currency's minor unit: what the host said each stay was let for, never what Akoste moved. */
   amount: number;
   stays: number;
 }

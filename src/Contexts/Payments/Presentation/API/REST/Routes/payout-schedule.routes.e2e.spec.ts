@@ -339,7 +339,7 @@ describe('A host chooses how they are paid (ADR 49)', () => {
     ]);
     expect(listed[0]?.bookingIds).toHaveLength(2);
 
-    // One request to the provider, for the sum, under an id of Escale's own that is no booking's.
+    // One request to the provider, for the sum, under an id of Akoste's own that is no booking's.
     const weeklyCalls = payoutCalls.filter(call => call.account === weekly.providerAccount);
     expect(weeklyCalls).toHaveLength(1);
     expect(weeklyCalls[0]).toMatchObject({ amount: first.net + second.net });

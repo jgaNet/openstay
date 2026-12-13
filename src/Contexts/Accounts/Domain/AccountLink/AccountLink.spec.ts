@@ -46,7 +46,7 @@ describe('AccountLink', () => {
     expect(noAccount.isFailure() && noAccount.error.type).toBe('UnknownSubject');
   });
 
-  it('refuses, by name, an account that has not verified the email on Escale', () => {
+  it('refuses, by name, an account that has not verified the email on Akoste', () => {
     const refused = AccountLink.link({ claims, account: { id: Id.generate(), emailVerified: false }, at });
     expect(refused.isFailure() && refused.error.type).toBe('AccountEmailNotVerified');
   });

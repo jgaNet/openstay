@@ -17,7 +17,7 @@ import { DeclarePaidDirectlyCommandEvent } from './DeclarePaidDirectlyCommandEve
  * Declares the booking's payment paid directly, for the host of its listing or a manager of the listing's organisation (ADR 40). Who
  * may is asked of Listings through IListingActors when the command runs, as a host's refund is (ADR 36). The payment is declared, not
  * verified: the provider is never asked for it, and nothing is paid out of it. The reaction to `PaymentDeclared` tells Booking, which
- * stops the lapse. The declaration is kept in the direct ledger at Escale's clock, in the same transaction (feature 83, ADR 84).
+ * stops the lapse. The declaration is kept in the direct ledger at Akoste's clock, in the same transaction (feature 83, ADR 84).
  */
 export class DeclarePaidDirectlyCommandHandler extends CommandHandler<DeclarePaidDirectlyCommandEvent> {
   constructor(

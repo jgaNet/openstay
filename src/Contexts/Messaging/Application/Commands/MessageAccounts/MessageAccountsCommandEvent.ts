@@ -1,6 +1,6 @@
 import { CommandEvent } from '@Architecture/Domain';
 
-/** Asks to write `text`, as the Escale team, to an audience: chosen accounts, every host, every traveller or everyone (ADR 133). */
+/** Asks to write `text`, as the Akoste team, to an audience: chosen accounts, every host, every traveller or everyone (ADR 133). */
 export class MessageAccountsCommandEvent extends CommandEvent<{
   audience: { kind: string; accountIds?: string[] };
   text: string;

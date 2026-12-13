@@ -91,7 +91,7 @@ ChatGPT keeps its own copy of the tools: a tool the server adds or changes is no
    plugin: the directory reviews a changed or added tool on its own (continuous review); until it passes, users keep the
    version reviewed last.
 3. Prove it in a real conversation, as a host with a draft listing: attach two or three photos (JPEG, PNG or WebP) and ask
-   « Ajoute ces photos à mon annonce Escale ». ChatGPT must call `upload_listing_photos` with the files and answer the
+   « Ajoute ces photos à mon annonce Akoste ». ChatGPT must call `upload_listing_photos` with the files and answer the
    photos kept, without a link to another page; the listing's page then shows them. Attach a GIF and a file past 10 MB in
    another message: each must be answered by its rule (`UnsupportedPhotoType`, `InvalidPhotoSize`), the others added.
 

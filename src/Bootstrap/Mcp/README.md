@@ -60,7 +60,7 @@ the same at every start.
   holds it to a command that takes one (`approvable` in the table); a call without `approvalId` is refused by name
   (`ApprovalRequired`, 403) before anything is published. The agent asks for the approval with `request_approval` (Accounts'
   `RequestApproval`, under the scope of the operation it names, ADR 116; the quote's `digest` and `validUntil` copied from `create_booking_quote`), hands the person the
-  `approveUrl` it is answered, and calls `confirm_booking` once they granted on Escale's page; the handler decides the rest
+  `approveUrl` it is answered, and calls `confirm_booking` once they granted on Akoste's page; the handler decides the rest
   (`ApprovalNotGranted`, `ApprovalExpired`, `ApprovalAlreadyUsed`, `ApprovalMismatch`), and the tool answers the booking.
   `cancel_booking` and `publish_listing` run the same way, each bound to the thing as it is (the booking and what cancelling
   it now refunds, the listing's terms), which `get_accommodation_details` and the booking's read answer as `digest`;
@@ -93,6 +93,6 @@ the same at every start.
 
 Specification and SDK: `@modelcontextprotocol/sdk` 1.32.2, whose latest protocol version is `2025-11-25`; the
 2026-07-28 revision is not in the SDK yet (checked on 27 November 2026). Tests: [`exposure.spec.ts`](exposure.spec.ts)
-holds the fragments to the table, the scopes to the levels and to the list Escale publishes; [`mcp.e2e.spec.ts`](mcp.e2e.spec.ts)
+holds the fragments to the table, the scopes to the levels and to the list Akoste publishes; [`mcp.e2e.spec.ts`](mcp.e2e.spec.ts)
 holds each tool to its REST answer (parity), its schema, the contract's refusals and the delegation, through the SDK's client
 over an in-memory transport.

@@ -66,7 +66,7 @@ describe('The calendar file of a listing', () => {
       [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
-        'PRODID:-//Escale//Calendar//EN',
+        'PRODID:-//Akoste//Calendar//EN',
         'BEGIN:VEVENT',
         'UID:booking-booking-1@openstay',
         'DTSTAMP:20270310T093045Z',
@@ -82,7 +82,7 @@ describe('The calendar file of a listing', () => {
 
   it('has no event for a free calendar', () => {
     expect(renderCalendarFile(calendarFileOf(source(), at))).toBe(
-      'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Escale//Calendar//EN\r\nEND:VCALENDAR\r\n',
+      'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Akoste//Calendar//EN\r\nEND:VCALENDAR\r\n',
     );
   });
 });

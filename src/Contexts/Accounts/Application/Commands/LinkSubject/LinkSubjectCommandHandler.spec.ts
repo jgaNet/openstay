@@ -148,7 +148,7 @@ describe('LinkSubjectCommandHandler', () => {
     expect(refused.isFailure() && refused.error.type).toBe('UnknownSubject');
   });
 
-  it('refuses, by name, an account that has not verified its email on Escale', async () => {
+  it('refuses, by name, an account that has not verified its email on Akoste', async () => {
     const handler = new LinkSubjectCommandHandler(
       tokens,
       linksInMemory(),

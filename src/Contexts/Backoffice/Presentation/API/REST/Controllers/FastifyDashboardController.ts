@@ -12,7 +12,7 @@ export class FastifyDashboardController {
     this.#module = module;
   }
 
-  /** The counts of what waits for Escale's people; anyone who is not an administrator is refused with 403. */
+  /** The counts of what waits for Akoste's people; anyone who is not an administrator is refused with 403. */
   async read(req: FastifyRequest, reply: FastifyReply) {
     if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
 

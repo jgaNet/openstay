@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
-  Escale's availability calendar, an MCP Apps view (ADR 135): the nights show_availability answers for a listing, month by month,
-  each free, taken, or blocked by an outside calendar, as Escale says. Presentation only: the view decides no availability and
+  Akoste's availability calendar, an MCP Apps view (ADR 135): the nights show_availability answers for a listing, month by month,
+  each free, taken, or blocked by an outside calendar, as Akoste says. Presentation only: the view decides no availability and
   holds nothing; another month is read through the host (tools/call, the same tool with another range), and dates the person picks
   are sent as their request in the conversation (ui/message), so that the model asks for a quote, which decides whether the stay
   can be had. It never sees a token and fetches nothing itself. What every view shares is inlined when served.
@@ -11,7 +11,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>Escale</title>
+    <title>Akoste</title>
     <style data-include="shared/view.css"></style>
     <style>
       main { max-width: 760px; }
@@ -54,7 +54,7 @@
             refreshed: 'Calendrier actualisé.',
             fullscreen: 'Plein écran',
             exitFullscreen: 'Quitter le plein écran',
-            refused: 'Escale a refusé cette lecture',
+            refused: 'Akoste a refusé cette lecture',
             failed: 'La lecture n’a pas abouti.',
             cancelled: 'La lecture a été annulée.',
             colon: ' : ',
@@ -89,7 +89,7 @@
             refreshed: 'Calendar refreshed.',
             fullscreen: 'Full screen',
             exitFullscreen: 'Exit full screen',
-            refused: 'Escale refused this read',
+            refused: 'Akoste refused this read',
             failed: 'The read did not complete.',
             cancelled: 'The read was cancelled.',
             colon: ': ',
