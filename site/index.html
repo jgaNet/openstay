@@ -243,6 +243,31 @@
         <button class="cat" aria-pressed="false" data-cat="hotel">Hôtels</button>
       </div>
     </div>
+    <svg class="horizon-scene" viewBox="0 0 1440 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="hz-haze" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f6dca6" stop-opacity="0"/>
+          <stop offset=".8" stop-color="#f6dca6" stop-opacity=".55"/>
+        </linearGradient>
+        <radialGradient id="hz-glow" cx="1030" cy="250" r="520" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1 0 0 .5 0 125)">
+          <stop offset="0" stop-color="#f08a3c" stop-opacity=".7"/>
+          <stop offset=".4" stop-color="#e9a75a" stop-opacity=".3"/>
+          <stop offset="1" stop-color="#e9a75a" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <rect class="hz-haze" width="1440" height="300" fill="url(#hz-haze)"/>
+      <rect class="hz-glow" width="1440" height="300" fill="url(#hz-glow)"/>
+      <circle class="hz-sun" cx="1030" cy="215" r="74"/>
+      <path d="M0 215 140 140l90 45 130-90 110 75 90-40 140 85 120-95 110 75 110-45 140 75 120-85 140 55v165H0Z" fill="#3a6f84"/>
+      <path d="M0 262 120 205l130 45 130-72 140 84 120-47 140 53 120-43 110 37 140-57 140 57 150-37v135H0Z" fill="#1b4a61"/>
+      <path d="M0 288h1440v72H0Z" fill="#123447"/>
+      <path d="M0 288h1440" stroke="#f3efe6" stroke-width="2" opacity=".45"/>
+      <g class="hz-glint" stroke="#f5b800" stroke-linecap="round">
+        <path d="M950 294h160" stroke-width="3"/>
+        <path d="M985 301h90" stroke-width="2.5"/>
+        <path d="M1010 307h40" stroke-width="2"/>
+      </g>
+    </svg>
     <div class="horizon-shore" aria-hidden="true"></div>
   </section>
 
