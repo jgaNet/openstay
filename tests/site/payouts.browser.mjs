@@ -230,6 +230,11 @@ for (const { path, lang, h1, paid } of PAGES) {
           const lightness = hex =>
             parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16);
           assert.equal(lightness(variables.colorText) > lightness(variables.colorBackground), colorScheme === 'dark');
+          // On a phone, Stripe's components a size smaller; on a desktop, Stripe's own sizes.
+          assert.deepEqual(
+            [variables.fontSizeBase, variables.buttonLabelFontSize, variables.spacingUnit],
+            deviceName === 'phone' ? ['14px', '13px', '6px'] : [undefined, undefined, undefined],
+          );
           assert.match(await page.locator('#payouts tbody').textContent(), paid);
           await fits(page);
           assert.deepEqual(await axe(page), []);
