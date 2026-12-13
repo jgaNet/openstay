@@ -1577,9 +1577,29 @@
   padding: 10px 10px 10px 0;
   vertical-align: top;
 }
+.host-bookings tbody td:first-child {
+  border-left: 4px solid var(--teal);
+  padding-left: 10px;
+}
+.host-bookings tr.elsewhere td {
+  background: color-mix(in srgb, var(--sun-soft) 60%, transparent);
+}
 .host-bookings tr.elsewhere td:first-child {
-  border-left: 3px solid var(--line);
-  padding-left: 8px;
+  border-left-color: var(--sun);
+}
+.origin-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: center;
+  font-size: 0.88rem;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+.origin-legend span:not(.origin-badge) {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
 }
 .range-form {
   display: flex;
@@ -1609,15 +1629,17 @@
   display: inline-block;
   font-size: 0.78rem;
   font-weight: 700;
-  padding: 3px 9px;
+  padding: 3px 10px;
   border-radius: 999px;
+  border: 1px solid var(--teal);
   background: var(--teal-soft);
-  color: var(--ink);
+  color: var(--teal-ink);
   white-space: nowrap;
 }
 .origin-badge.away {
-  background: transparent;
-  border: 1px solid var(--line);
+  border-color: var(--sun);
+  background: var(--sun-soft);
+  color: var(--ink);
 }
 .host-bookings td.action {
   text-align: right;
@@ -1666,14 +1688,35 @@
     display: block;
     width: 100%;
   }
-  .host-bookings tr {
-    border-bottom: 1px dashed var(--line);
-    padding: 10px 0;
+  .host-bookings tbody {
+    display: grid;
+    gap: 12px;
   }
-  .host-bookings td {
+  .host-bookings tr {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left: 5px solid var(--teal);
+    border-radius: 14px;
+    padding: 12px 14px;
+  }
+  .host-bookings tr.elsewhere {
+    border-left-color: var(--sun);
+    background: color-mix(in srgb, var(--sun-soft) 60%, var(--surface));
+  }
+  .host-bookings td,
+  .host-bookings tr.elsewhere td,
+  .host-bookings tbody td:first-child {
     border: 0;
     padding: 3px 0;
     text-align: left;
+    background: none;
+  }
+  /* The card opens on where the booking came from. */
+  .host-bookings td.origin {
+    order: -1;
+    padding-bottom: 6px;
   }
   .host-bookings td[data-label]::before {
     content: attr(data-label);
@@ -1689,14 +1732,6 @@
   .host-bookings td.action {
     text-align: left;
     padding-top: 8px;
-  }
-  .host-bookings tr.elsewhere td:first-child {
-    border-left: 0;
-    padding-left: 0;
-  }
-  .host-bookings tr.elsewhere {
-    border-left: 3px solid var(--line);
-    padding-left: 10px;
   }
 }
 .account-col.wide {

@@ -203,6 +203,11 @@ for (const { prefix, lang, words } of [
         assert.deepEqual(w.asked[0], { from: '2027-03-01', to: '2027-04-01' });
         assert.deepEqual(await rows(page), ['b1', 's1', 'b2', 's2']);
         assert.equal(await page.textContent('#period'), words.period);
+        // A legend says what each origin's colour means.
+        assert.deepEqual(await page.$$eval('.origin-legend .origin-badge', bs => bs.map(b => b.className)), [
+          'origin-badge',
+          'origin-badge away',
+        ]);
         assert.match(await page.textContent('#summary'), new RegExp(words.summary.replace(/[().]/g, '\\$&')));
         // A stay is written in few words, as the locale writes a range.
         assert.equal(await page.textContent('tr[data-id="s1"] .stay-dates'), words.stay);
@@ -240,7 +245,16 @@ for (const { prefix, lang, words } of [
       );
       assert.equal(Math.round(from.top), Math.round(to.top));
       assert.ok(to.right <= 390 && from.width > 120);
-      assert.equal(await page.$eval('table.host-bookings tbody tr', tr => getComputedStyle(tr).display), 'block');
+      // Each booking is a card that opens on where it came from, its colour telling OpenStay from elsewhere.
+      assert.equal(await page.$eval('table.host-bookings tbody tr', tr => getComputedStyle(tr).display), 'flex');
+      const tops = await page.$eval('tr[data-id="s1"]', tr =>
+        ['td.origin', 'td[data-label]'].map(q => tr.querySelector(q).getBoundingClientRect().top),
+      );
+      assert.ok(tops[0] < tops[1]);
+      const edges = await page.$$eval('tr[data-id="b1"], tr[data-id="s1"]', trs =>
+        trs.map(tr => getComputedStyle(tr).borderLeftColor),
+      );
+      assert.notEqual(edges[0], edges[1]);
       assert.deepEqual(await axe(page), []);
       assert.deepEqual(errors, []);
     } finally {
