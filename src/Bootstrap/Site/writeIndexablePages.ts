@@ -6,7 +6,7 @@
  *
  * A read that fails stops the run with a failure: the site published before stays as it was, rather than one with pages missing.
  *
- *   OPENSTAY_API=https://api.portouvert.exostic.com/v1 yarn site:pages [site directory]
+ *   OPENSTAY_API=https://api.openstay.exostic.com/v1 yarn site:pages [site directory]
  */
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -161,7 +161,7 @@ export async function writeIndexablePages(api: string, site: string): Promise<{ 
 }
 
 if (process.argv[1] && /writeIndexablePages\.ts$/.test(process.argv[1])) {
-  const api = (process.env.OPENSTAY_API ?? 'https://api.portouvert.exostic.com/v1').replace(/\/$/, '');
+  const api = (process.env.OPENSTAY_API ?? 'https://api.openstay.exostic.com/v1').replace(/\/$/, '');
   const site = process.argv[2] ?? 'site';
   writeIndexablePages(api, site).then(
     ({ pages }) => process.stdout.write(`${pages} indexable pages written to ${site}\n`),

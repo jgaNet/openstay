@@ -16,7 +16,7 @@
   /** What the page knows of Port Ouvert's MCP server. Nothing here is a secret: it is what any client is told. */
   const CONFIG = {
     // The production endpoint (deployments/k8s/production/config.env, MCP_RESOURCE; plugins/openstay/mcp.json).
-    mcpUrl: 'https://api.portouvert.exostic.com/mcp',
+    mcpUrl: 'https://api.openstay.exostic.com/mcp',
     // Port Ouvert's page in ChatGPT's app directory; empty until the app is reviewed and published (plugins/openstay).
     chatgptAppUrl: '',
     connectorName: 'Port Ouvert',

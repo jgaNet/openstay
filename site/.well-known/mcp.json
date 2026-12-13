@@ -7,12 +7,12 @@
   },
   "transport": {
     "type": "streamable-http",
-    "endpoint": "https://api.portouvert.exostic.com/mcp"
+    "endpoint": "https://api.openstay.exostic.com/mcp"
   },
   "authentication": {
     "required": false,
     "schemes": ["oauth2"],
-    "protectedResourceMetadata": "https://api.portouvert.exostic.com/.well-known/oauth-protected-resource",
+    "protectedResourceMetadata": "https://api.openstay.exostic.com/.well-known/oauth-protected-resource",
     "note": "Searching, reading and pricing need no account; booking, hosting and messaging ask the person to sign in."
   },
   "capabilities": { "tools": {}, "resources": {}, "prompts": {} },

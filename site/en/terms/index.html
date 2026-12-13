@@ -97,7 +97,7 @@
         const meta = document.getElementById('terms-meta');
         const text = document.getElementById('terms-text');
         try {
-          const r = await fetch('https://api.portouvert.exostic.com/v1/terms', { headers: { accept: 'application/json' } });
+          const r = await fetch('https://api.openstay.exostic.com/v1/terms', { headers: { accept: 'application/json' } });
           if (r.status === 404) return void (meta.textContent = 'No version is published yet. Port Ouvert is in pre-launch; the first version will show here as soon as it is published.');
           if (!r.ok) return void (meta.textContent = 'The terms could not be loaded. Try again in a moment.');
           const current = await r.json();

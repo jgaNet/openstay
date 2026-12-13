@@ -13,7 +13,7 @@ import { CATALOGUE_PATH, fileParamProblems, type PublishedContract } from './cat
  * a tool the server lacks or has more of, a tool whose definition differs, and a file OpenAI's scan would refuse. It proves what the
  * server says, after a deployment; what ChatGPT shows depends on its own copy, refreshed from ChatGPT (README of the package).
  *
- * `yarn plugin:discover https://api.portouvert.exostic.com/mcp` — exit 0 when the server publishes this contract, 1 otherwise.
+ * `yarn plugin:discover https://api.openstay.exostic.com/mcp` — exit 0 when the server publishes this contract, 1 otherwise.
  */
 async function rpc(url: string, method: string, params: unknown, id: number): Promise<Record<string, unknown>> {
   const response = await fetch(url, {

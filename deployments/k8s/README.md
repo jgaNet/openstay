@@ -19,7 +19,7 @@ with that tag. What runs:
    `162.19.108.123`; ClusterIssuer `letsencrypt-production`, which the ingress uses). Point your DNS `A` record at
    `162.19.108.123`.
 
-3. **Your host.** The API is served at `api.portouvert.exostic.com` and the front end is assumed at `https://portouvert.exostic.com`: change them in [`production/ingress.yaml`](production/ingress.yaml)
+3. **Your host.** The API is served at `api.openstay.exostic.com` and the front end is assumed at `https://portouvert.exostic.com`: change them in [`production/ingress.yaml`](production/ingress.yaml)
    and [`production/config.env`](production/config.env).
 4. **The secrets**, never committed:
 
@@ -54,7 +54,7 @@ Set `STRIPE_SECRET_KEY` in `openstay-secrets` and Port Ouvert pays through Strip
 
 1. **Connect** → enable it, Express accounts: a host's payout account is one, onboarded in Port Ouvert's Payouts page with Connect's
    embedded components (ADR 148), or on Stripe's pages from the assistant's link.
-2. **Developers → Webhooks**: two endpoints, both at `https://api.portouvert.exostic.com/v1/payments/webhook` (every route is under `API_PREFIX`):
+2. **Developers → Webhooks**: two endpoints, both at `https://api.openstay.exostic.com/v1/payments/webhook` (every route is under `API_PREFIX`):
    - *Your account*: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
      `checkout.session.async_payment_failed`, `checkout.session.expired`, `refund.created`, `refund.updated`,
      `refund.failed`, `charge.dispute.created`, `charge.dispute.closed`, `transfer.created`, and for the monthly donations
@@ -160,8 +160,8 @@ the server does not start and the metadata keeps naming the tenant, so the switc
 answer. Once deployed, check it from anywhere:
 
 ```bash
-curl -s https://api.portouvert.exostic.com/.well-known/oauth-protected-resource/mcp   # authorization_servers: the API's origin
-curl -s https://api.portouvert.exostic.com/.well-known/oauth-authorization-server     # the issuer's metadata
+curl -s https://api.openstay.exostic.com/.well-known/oauth-protected-resource/mcp   # authorization_servers: the API's origin
+curl -s https://api.openstay.exostic.com/.well-known/oauth-authorization-server     # the issuer's metadata
 ```
 
 Then validate it in each assistant (ChatGPT, Claude, Codex): connect, sign in with the password and the second factor,

@@ -48,7 +48,7 @@ jobs:
       - run: yarn install --frozen-lockfile
       - run: yarn site:pages site
         env:
-          OPENSTAY_API: https://api.portouvert.exostic.com/v1
+          OPENSTAY_API: https://api.openstay.exostic.com/v1
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

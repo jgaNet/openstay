@@ -8,13 +8,13 @@
  *   node deployments/demo/seed.mjs              everything, idempotent: what already exists is kept
  *   node deployments/demo/seed.mjs --request    only a new pending request (one waits BOOKING_REQUEST_TTL_SECONDS, 24 h)
  *
- * Environment: OPENSTAY_API (https://api.portouvert.exostic.com/v1), DEMO_MAILBOX (openstay@exostic.com),
+ * Environment: OPENSTAY_API (https://api.openstay.exostic.com/v1), DEMO_MAILBOX (openstay@exostic.com),
  * DEMO_HOST_PASSWORD and DEMO_TRAVELLER_PASSWORD (generated and printed when not given; give them on a second run).
  */
 import { randomBytes } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 
-const API = (process.env.OPENSTAY_API ?? 'https://api.portouvert.exostic.com/v1').replace(/\/$/, '');
+const API = (process.env.OPENSTAY_API ?? 'https://api.openstay.exostic.com/v1').replace(/\/$/, '');
 const [user, domain] = (process.env.DEMO_MAILBOX ?? 'openstay@exostic.com').split('@');
 const alias = tag => `${user}+${tag}@${domain}`;
 
