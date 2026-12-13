@@ -13,9 +13,9 @@ import { Rfc6238TwoFactorCodes } from '@Contexts/Accounts/Infrastructure/Rfc6238
 import { stepAt } from '@Contexts/Accounts/Domain/Account/TwoFactor';
 
 /**
- * Escale's own authorization server (ADR 137), driven as an MCP client drives it: discovery from the resource's metadata,
+ * Akoste's own authorization server (ADR 137), driven as an MCP client drives it: discovery from the resource's metadata,
  * a client registered by its metadata document or by DCR, the authorization code with PKCE, the sign-in with the account's
- * password and second factor on Escale's page, the consent made the delegation, the token for the MCP resource, a call to a
+ * password and second factor on Akoste's page, the consent made the delegation, the token for the MCP resource, a call to a
  * tool with it, the refresh and its rotation, the revocation from the account, and a token the account has moved on from.
  */
 const RESOURCE = 'https://api.openstay.example/mcp';
@@ -239,7 +239,7 @@ async function startAuthorization(
   return { browser, verifier, state, page, html: await page.text() };
 }
 
-/** Follows the redirects after an interaction until the next page of Escale's, or the client's redirect. */
+/** Follows the redirects after an interaction until the next page of Akoste's, or the client's redirect. */
 async function follow(
   browser: Browser,
   response: Response,
@@ -380,8 +380,8 @@ const mcpStatus = async (accessToken: string) =>
     })
   ).status;
 
-describe('Escale as its own authorization server (ADR 137)', () => {
-  it('is found from the resource: its metadata names Escale, with PKCE, iss, registration and metadata documents', async () => {
+describe('Akoste as its own authorization server (ADR 137)', () => {
+  it('is found from the resource: its metadata names Akoste, with PKCE, iss, registration and metadata documents', async () => {
     const resource = (await (await fetch(`${origin}/.well-known/oauth-protected-resource/mcp`)).json()) as {
       authorization_servers: string[];
     };
@@ -434,7 +434,7 @@ describe('Escale as its own authorization server (ADR 137)', () => {
     expect(metadata.token_endpoint_auth_methods_supported).toEqual(['none', 'private_key_jwt']);
   });
 
-  it('signs the person in on Escale, makes the consent the delegation, and issues a token the MCP server takes', async () => {
+  it('signs the person in on Akoste, makes the consent the delegation, and issues a token the MCP server takes', async () => {
     const ana = await account('oauth-ana@example.com');
     const clientId = await publicClient('Assistant Ana');
     const flow = (await startAuthorization(clientId)) as Flow;
@@ -447,7 +447,7 @@ describe('Escale as its own authorization server (ADR 137)', () => {
     expect(html).toContain('lire vos réservations et vos devis');
     // A client registered on its own chose its name: the page says where it sends the person back, and that it is unverified.
     expect(html).toContain('<strong>assistant.example</strong>');
-    expect(html).toContain('Escale n’a pas vérifié cet assistant');
+    expect(html).toContain('Akoste n’a pas vérifié cet assistant');
 
     const redirect = await consent(flow.browser, html!);
     expect(redirect.searchParams.get('state')).toBe(flow.state);
@@ -713,7 +713,7 @@ describe('Escale as its own authorization server (ADR 137)', () => {
     expect((await refresh(clientId, renewed.body.refresh_token)).status).toBe(200);
   });
 
-  it('stops a client the person revokes on Escale: its token and its refresh token alike', async () => {
+  it('stops a client the person revokes on Akoste: its token and its refresh token alike', async () => {
     const fay = await account('oauth-fay@example.com');
     const clientId = await publicClient('Assistant Fay');
     const { body } = await connectAssistant(clientId, 'oauth-fay@example.com');

@@ -2,7 +2,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * The switch of ADR 137's second step, held to the keys: `MCP_AUTHORIZATION_SERVER=openstay` names Escale's issuer
+ * The switch of ADR 137's second step, held to the keys: `MCP_AUTHORIZATION_SERVER=openstay` names Akoste's issuer
  * only when its server runs. Without `OAUTH_SIGNING_KEYS` it does not start, and the protected resource metadata keeps
  * naming the tenant, so an assistant is never sent to an issuer that does not answer.
  */
@@ -22,7 +22,7 @@ beforeAll(async () => {
 });
 afterAll(() => app.stop());
 
-describe('the switch to Escale as the authorization server, without its keys (ADR 137)', () => {
+describe('the switch to Akoste as the authorization server, without its keys (ADR 137)', () => {
   it('keeps naming the tenant, and serves no authorization server', async () => {
     const resource = (await (await fetch(`${app.address}/.well-known/oauth-protected-resource/mcp`)).json()) as {
       authorization_servers: string[];

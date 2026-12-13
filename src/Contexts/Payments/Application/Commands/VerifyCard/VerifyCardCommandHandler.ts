@@ -57,7 +57,7 @@ export class VerifyCardCommandHandler extends CommandHandler<VerifyCardCommandEv
   }
 }
 
-/** A path on Escale's own site, never another site's address: anything else sends the traveller home. */
+/** A path on Akoste's own site, never another site's address: anything else sends the traveller home. */
 function returnPathOf(raw: unknown): string {
   return typeof raw === 'string' && /^\/(?![/\\])[^\s]*$/.test(raw) ? raw : '/';
 }

@@ -9,8 +9,8 @@ export interface BookingPaidPayload {
 export class BookingPaidIntegrationEvent extends IntegrationEvent<BookingPaidPayload> {}
 
 /**
- * A host declared the booking paid directly, outside Escale: Booking keeps "paid" as a fact of its own, so that the lapse stops, as
- * for BookingPaid. The payment is never verified by Escale, and the booking's status does not change (ADR 40).
+ * A host declared the booking paid directly, outside Akoste: Booking keeps "paid" as a fact of its own, so that the lapse stops, as
+ * for BookingPaid. The payment is never verified by Akoste, and the booking's status does not change (ADR 40).
  */
 export class BookingDeclaredPaidIntegrationEvent extends IntegrationEvent<BookingPaidPayload> {}
 
@@ -22,7 +22,7 @@ export interface TransferProofSentPayload {
   /** The proof's own id, born in Payments: the thing this event announces. */
   proofId: string;
   bookingId: string;
-  /** When the proof was sent, ISO 8601, on Escale's clock. */
+  /** When the proof was sent, ISO 8601, on Akoste's clock. */
   sentAt: string;
 }
 
@@ -39,7 +39,7 @@ export interface TransferContestedPayload {
   bookingId: string;
   /** The host side's reason, 1 to 500 characters. */
   reason: string;
-  /** When it was contested, ISO 8601, on Escale's clock. */
+  /** When it was contested, ISO 8601, on Akoste's clock. */
   contestedAt: string;
 }
 
@@ -87,7 +87,7 @@ export interface MonthlyDonationChargedPayload {
 export class MonthlyDonationChargedIntegrationEvent extends IntegrationEvent<MonthlyDonationChargedPayload> {}
 
 /**
- * The provider gave up a monthly donation it could not take a month of (ADR 139): no month is taken any more. A subscription Escale
+ * The provider gave up a monthly donation it could not take a month of (ADR 139): no month is taken any more. A subscription Akoste
  * ended at its donor's word does not lapse.
  */
 export interface MonthlyDonationLapsedPayload {

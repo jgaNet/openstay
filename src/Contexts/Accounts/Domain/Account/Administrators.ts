@@ -1,5 +1,5 @@
 /**
- * The administrators of Escale: the accounts whose email is in `ADMIN_EMAILS`, a comma-separated list (ADR 41). Accounts decides
+ * The administrators of Akoste: the accounts whose email is in `ADMIN_EMAILS`, a comma-separated list (ADR 41). Accounts decides
  * who they are; a context that needs to know asks Accounts' read model, never this list.
  */
 export class Administrators {

@@ -9,7 +9,7 @@ export interface ListingOccupancy {
   listingId: string;
   availableNights: number;
   bookedNights: number;
-  /** The nights a stay taken elsewhere takes among the available ones, apart from Escale's own (the outside-stays storm). */
+  /** The nights a stay taken elsewhere takes among the available ones, apart from Akoste's own (the outside-stays storm). */
   elsewhereNights: number;
   occupancy: number;
 }
@@ -47,7 +47,7 @@ export interface ImportedCalendarView {
 export interface NightsBookedInYear {
   year: number;
   nights: number;
-  /** The nights booked elsewhere in the year and not here, which the city's cap counts beside Escale's own (the outside-stays storm). */
+  /** The nights booked elsewhere in the year and not here, which the city's cap counts beside Akoste's own (the outside-stays storm). */
   elsewhereNights: number;
   cap: number | null;
 }

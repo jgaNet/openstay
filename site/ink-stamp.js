@@ -158,7 +158,7 @@
       case 'octagon':
         return {
           edge: [polygon(poly(8, 76, Math.PI / 8), 4), polygon(poly(8, 67, Math.PI / 8), 1.5)],
-          inside: [...header(50, 8, `✦ ${small || 'ESCALE'} ✦`), ...straight([72, 122, 104], [84])],
+          inside: [...header(50, 8, `✦ ${small || 'AKOSTE'} ✦`), ...straight([72, 122, 104], [84])],
         };
       case 'frame':
         return {
@@ -168,7 +168,7 @@
             svg('line', { x1: 13, y1: 56, x2: 147, y2: 56, 'stroke-width': 1.5 }),
           ],
           inside: [
-            ...header(51, 9, small ? `ESCALE · ${small}` : 'ESCALE'),
+            ...header(51, 9, small ? `AKOSTE · ${small}` : 'AKOSTE'),
             ...straight([80, 118, 124, 17], [88, 100, 20]),
           ],
         };
@@ -265,7 +265,7 @@
     const h = hash(`welcome:${key}`);
     const up = value => String(value).toLocaleUpperCase(locale);
     const id = `ink-stamp-${++next}`;
-    const label = [words, 'Escale', day].join(', ');
+    const label = [words, 'Akoste', day].join(', ');
     const rough = `url(#${id}-rough)`;
     const date = up(day);
     const element = svg('svg', { viewBox: '0 0 160 160', role: 'img', 'aria-label': label }, [
@@ -288,9 +288,9 @@
           svg('textPath', { href: `#${id}t`, startOffset: '50%' }, up(words)),
         ]),
         svg('text', { 'font-size': 9, 'letter-spacing': 3, 'font-weight': 700, dy: 8 }, [
-          svg('textPath', { href: `#${id}b`, startOffset: '50%' }, '✦ ESCALE ✦'),
+          svg('textPath', { href: `#${id}b`, startOffset: '50%' }, '✦ AKOSTE ✦'),
         ]),
-        // The arch of Escale's logo (site/brand/openstay-icon.svg): its open door, its sun on the sill and its quay, inked as the rest.
+        // The arch of Akoste's logo (site/brand/openstay-icon.svg): its open door, its sun on the sill and its quay, inked as the rest.
         svg('g', { transform: 'translate(70.65 55.5) scale(0.55)', fill: 'none', stroke: 'currentColor' }, [
           svg('path', { d: 'M3 38V17a14 14 0 0 1 28 0v21', 'stroke-width': 4.4 }),
           svg('path', { d: 'M10 31a7 7 0 0 1 14 0z', fill: 'currentColor', stroke: 'none' }),

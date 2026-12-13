@@ -1,7 +1,7 @@
 import { BRAND_MARK, STYLES } from '@Bootstrap/OAuth/interactionStyles';
 
 /**
- * The pages of Escale's authorization server (ADR 137), in the site's look (`interactionStyles`): signing in with the
+ * The pages of Akoste's authorization server (ADR 137), in the site's look (`interactionStyles`): signing in with the
  * account's email and password, then, when the account has it on, its second factor alone, on a page of its own; then
  * consenting to what an assistant asks. Served by the API, on the issuer's origin, as plain HTML forms that work without
  * JavaScript; each form carries the interaction's CSRF token. In French or in English, as the browser asks.
@@ -19,7 +19,7 @@ const TEXTS = {
   fr: {
     signInTitle: 'Se connecter',
     signInLead: (client: string) =>
-      `<strong>${client}</strong> demande à agir pour votre compte Escale. Connectez-vous avec l'e-mail et le mot de passe de votre compte.`,
+      `<strong>${client}</strong> demande à agir pour votre compte Akoste. Connectez-vous avec l'e-mail et le mot de passe de votre compte.`,
     email: 'E-mail',
     password: 'Mot de passe',
     code: 'Code de vérification',
@@ -41,9 +41,9 @@ const TEXTS = {
     consentLead: (client: string) => `<strong>${client}</strong> pourra, pour votre compte :`,
     consentOrigin: (host: string) => `Il renverra vers <strong>${host}</strong>.`,
     consentUnverified:
-      'Escale n’a pas vérifié cet assistant : son nom est celui qu’il se donne. Ne l’autorisez que si vous reconnaissez cette adresse.',
+      'Akoste n’a pas vérifié cet assistant : son nom est celui qu’il se donne. Ne l’autorisez que si vous reconnaissez cette adresse.',
     consentNote:
-      'Les opérations qui vous engagent (réserver, payer, publier, annuler) vous demandent toujours votre accord sur Escale. Vous pouvez retirer cet accès à tout moment depuis votre compte.',
+      'Les opérations qui vous engagent (réserver, payer, publier, annuler) vous demandent toujours votre accord sur Akoste. Vous pouvez retirer cet accès à tout moment depuis votre compte.',
     allow: 'Autoriser',
     deny: 'Refuser',
     revoked: 'Vous avez retiré cet accès à cet assistant : il ne peut plus agir pour votre compte.',
@@ -52,7 +52,7 @@ const TEXTS = {
   en: {
     signInTitle: 'Sign in',
     signInLead: (client: string) =>
-      `<strong>${client}</strong> asks to act for your Escale account. Sign in with the email and password of your account.`,
+      `<strong>${client}</strong> asks to act for your Akoste account. Sign in with the email and password of your account.`,
     email: 'Email',
     password: 'Password',
     code: 'Verification code',
@@ -73,9 +73,9 @@ const TEXTS = {
     consentLead: (client: string) => `<strong>${client}</strong> will be able, for your account, to:`,
     consentOrigin: (host: string) => `It will send you back to <strong>${host}</strong>.`,
     consentUnverified:
-      'Escale has not verified this assistant: its name is the one it gives itself. Only allow it if you recognise this address.',
+      'Akoste has not verified this assistant: its name is the one it gives itself. Only allow it if you recognise this address.',
     consentNote:
-      'Operations that commit you (booking, paying, publishing, cancelling) still ask for your approval on Escale. You can remove this access at any time from your account.',
+      'Operations that commit you (booking, paying, publishing, cancelling) still ask for your approval on Akoste. You can remove this access at any time from your account.',
     allow: 'Allow',
     deny: 'Deny',
     revoked: 'You removed this assistant’s access: it can no longer act for your account.',
@@ -95,7 +95,7 @@ const SCOPES: Record<Language, Record<string, string>> = {
     'message:read': 'lire vos messages',
     'message:write': 'écrire des messages',
     'profile:read': 'lire votre profil',
-    'profile:write': 'vous demander votre accord sur Escale',
+    'profile:write': 'vous demander votre accord sur Akoste',
     'moderation:read': 'lire ce qui attend une modération',
     'moderation:write': 'préparer des décisions de modération',
   },
@@ -109,7 +109,7 @@ const SCOPES: Record<Language, Record<string, string>> = {
     'message:read': 'read your messages',
     'message:write': 'write messages',
     'profile:read': 'read your profile',
-    'profile:write': 'ask for your approval on Escale',
+    'profile:write': 'ask for your approval on Akoste',
     'moderation:read': 'read what waits for moderation',
     'moderation:write': 'prepare moderation decisions',
   },
@@ -117,7 +117,7 @@ const SCOPES: Record<Language, Record<string, string>> = {
 
 /** Where the site is: its mark links home, and a forgotten password is reset there. */
 export interface Site {
-  /** The site's origin, `https://escale.exostic.com`; none, the mark links nowhere and no reset is offered. */
+  /** The site's origin, `https://akoste.exostic.com`; none, the mark links nowhere and no reset is offered. */
   site?: string;
 }
 
@@ -127,7 +127,7 @@ const siteUrl = (site: string | undefined, language: Language, path: string) =>
 function page(language: Language, title: string, body: string, site?: string): string {
   const t = TEXTS[language];
   const home = siteUrl(site, language, '');
-  const brand = `${BRAND_MARK}\nEscale`;
+  const brand = `${BRAND_MARK}\nAkoste`;
   return `<!DOCTYPE html>
 <html lang="${language}">
 <head>
@@ -136,12 +136,12 @@ function page(language: Language, title: string, body: string, site?: string): s
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1b4a61">
-<title>${escape(title)} · Escale</title>
+<title>${escape(title)} · Akoste</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&amp;family=Inter:wght@400;500;600&amp;display=swap">
 <style>${STYLES}</style>
 </head>
 <body>
-<header class="bar"><div class="wrap">${home ? `<a class="brand" href="${escape(home)}" aria-label="Escale">${brand}</a>` : `<span class="brand">${brand}</span>`}</div></header>
+<header class="bar"><div class="wrap">${home ? `<a class="brand" href="${escape(home)}" aria-label="Akoste">${brand}</a>` : `<span class="brand">${brand}</span>`}</div></header>
 <main class="wrap auth">
 <section class="auth-card" aria-labelledby="title">
 <h1 id="title">${escape(title)}</h1>

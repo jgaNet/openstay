@@ -4,7 +4,7 @@ import { ExchangeRateTable, rateInMillionths } from '@SharedKernel/Domain/Exchan
 import { RatesSetEvent } from './ExchangeRatesEvents';
 import { InvalidRate, RateForAnotherCurrency, RatesBaseNotEuro } from './ExchangeRatesExceptions';
 
-/** The currencies whose rate an administrator sets: every currency Escale prices in but the euro, which is the base. */
+/** The currencies whose rate an administrator sets: every currency Akoste prices in but the euro, which is the base. */
 const RATED_CURRENCIES = ['CHF', 'GBP', 'JPY'] as const;
 
 /** What an administrator decides about the exchange rates: the base, which is the euro, and the rates given. */
@@ -22,7 +22,7 @@ export interface ExchangeRatesSnapshot {
 }
 
 /**
- * The exchange rates Escale shows indicative prices with (feature 88, ADR 87): how much of GBP, CHF and JPY one euro buys. There is one
+ * The exchange rates Akoste shows indicative prices with (feature 88, ADR 87): how much of GBP, CHF and JPY one euro buys. There is one
  * set, none until an administrator sets it; setting it replaces every rate, and a currency left out has no rate. The base is always the
  * euro, a rate is a number above 0 with at most six decimals, and anything else is refused as a failed Result. Setting them records
  * RatesSet.

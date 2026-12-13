@@ -10,7 +10,7 @@ import {
 import { InvalidDonationAmount, InvalidDonationName } from './DonationExceptions';
 
 /**
- * A donation (request 80): what an account gives to Escale through the provider, alone or beside one of its own bookings. It is never a
+ * A donation (request 80): what an account gives to Akoste through the provider, alone or beside one of its own bookings. It is never a
  * booking's money: it changes no total, payment, refund or statement of any booking. Its id is born here, when it is pledged; it stays
  * `pending` until the provider says it is paid or failed, and `paid` is final.
  */

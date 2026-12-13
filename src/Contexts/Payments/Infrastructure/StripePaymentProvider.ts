@@ -33,7 +33,7 @@ export interface StripePaymentProviderOptions {
 }
 
 /**
- * Stripe Connect as Escale's payment provider (docs/brief.md §4.7, ADR 31). Stripe holds the money, Escale never does (brief §4.7):
+ * Stripe Connect as Akoste's payment provider (docs/brief.md §4.7, ADR 31). Stripe holds the money, Akoste never does (brief §4.7):
  * - a host's payout account is an Express connected account, onboarded on Stripe's own pages;
  * - a payment is a Checkout Session, whose id is the provider's payment id and whose page is the one to pay on;
  * - a refund is a Refund of the session's PaymentIntent, a payout a Transfer to the host's connected account;
@@ -42,7 +42,7 @@ export interface StripePaymentProviderOptions {
  *   (the free-hosting storm);
  * - a deposit is a PaymentIntent captured by hand, on the card of the traveller's card check, held off session, let go of by its
  *   cancellation and taken by its capture (the event-venues storm).
- * Every answer is handed on in Escale's words for the aggregates to check: a request Stripe accepted is `pending` (a payment
+ * Every answer is handed on in Akoste's words for the aggregates to check: a request Stripe accepted is `pending` (a payment
  * `requires_payment`) until a webhook says how it ended, as with every provider.
  */
 export class StripePaymentProvider implements IPaymentProvider {
@@ -153,7 +153,7 @@ export class StripePaymentProvider implements IPaymentProvider {
             price_data: {
               currency: currency.toLowerCase(),
               unit_amount: owed,
-              product_data: { name: `Escale ${reference}` },
+              product_data: { name: `Akoste ${reference}` },
             },
           },
         ],
@@ -203,7 +203,7 @@ export class StripePaymentProvider implements IPaymentProvider {
               currency: currency.toLowerCase(),
               unit_amount: monthly,
               recurring: { interval: 'month' },
-              product_data: { name: 'Escale monthly donation' },
+              product_data: { name: 'Akoste monthly donation' },
             },
           },
         ],
@@ -582,7 +582,7 @@ const PAYOUT_COMPONENTS = {
 };
 
 /**
- * A connected account in Escale's words: enabled once it may be paid out, disabled when Stripe disabled it, pending otherwise.
+ * A connected account in Akoste's words: enabled once it may be paid out, disabled when Stripe disabled it, pending otherwise.
  * The account never takes a payment itself, whatever capabilities it was opened with (`card_payments` is asked beside `transfers`
  * only because Stripe asks it, ADR 152), so `charges_enabled` says nothing of it: what says it may be paid out is its `transfers`
  * capability active and its payouts enabled (ADR 147).

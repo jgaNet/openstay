@@ -125,7 +125,7 @@ async function grantOf(token: string, approvalId: string): Promise<void> {
   );
 }
 
-describe('the conversations with the Escale team over MCP (ADR 133)', () => {
+describe('the conversations with the Akoste team over MCP (ADR 133)', () => {
   it('counts the audience, sends on the approval, and reads the answer', async () => {
     const admin = await account(ADMIN, ['traveller']);
     const host = await account(`mcp-team-host-${Date.now()}@example.com`, ['host']);

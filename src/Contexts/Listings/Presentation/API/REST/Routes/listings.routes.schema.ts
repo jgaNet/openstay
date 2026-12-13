@@ -540,7 +540,7 @@ export const GetPhotoUploadLinkResSchema = {
   404: NamedRefusalSchema,
 } as const;
 
-/** The shape only: the address is text. Whether Escale may fetch it, and what it holds, are the fetcher's and the listing's to refuse. */
+/** The shape only: the address is text. Whether Akoste may fetch it, and what it holds, are the fetcher's and the listing's to refuse. */
 export const AddListingPhotoFromUrlBodySchema = {
   type: 'object',
   required: ['url'],
@@ -1076,7 +1076,7 @@ export const GetListingChecklistResSchema = {
             tool: { type: 'string' },
             suggested: {
               type: 'object',
-              description: 'A value Escale advises, and why; never a publish blocker',
+              description: 'A value Akoste advises, and why; never a publish blocker',
               required: ['value', 'reason'],
               properties: { value: {}, reason: { type: 'string' } },
             },

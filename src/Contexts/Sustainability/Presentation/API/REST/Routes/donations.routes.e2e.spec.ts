@@ -368,7 +368,7 @@ describe('Booking → Sustainability', () => {
 });
 
 describe('Donors (request 81)', () => {
-  /** The month the clock is in now, in UTC, as Escale reads it (no offset in this test). */
+  /** The month the clock is in now, in UTC, as Akoste reads it (no offset in this test). */
   const thisMonth = new Date().toISOString().slice(0, 7);
 
   /** Gives a donation, and has the provider say it is paid, so the donation is paid at the clock's moment. */

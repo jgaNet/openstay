@@ -16,7 +16,7 @@ export interface DonationSnapshot {
   status: DonationStatus;
   fee: number;
   createdAt: string;
-  /** When the provider said the donation was paid, by Escale's clock; null until then (request 81). */
+  /** When the provider said the donation was paid, by Akoste's clock; null until then (request 81). */
   paidAt: string | null;
   /** The monthly donation this donation is one month of, or null for a donation given once (ADR 139). */
   monthlyDonationId: string | null;

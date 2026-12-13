@@ -1,4 +1,4 @@
-/** How a payment through the provider was paid for: a booking's (its host bears the fee) or a donation's (Escale bears it). */
+/** How a payment through the provider was paid for: a booking's (its host bears the fee) or a donation's (Akoste bears it). */
 export type ProviderKind = 'booking' | 'donation';
 
 /** What the provider took in a month for one kind of payment that succeeded in it. Amounts are in cents. */
@@ -22,7 +22,7 @@ export type ProviderCosts = {
   boreByTraveller: number;
 };
 
-/** The bookings their host declared paid directly in a month: Escale sees no fee for money it never handled. */
+/** The bookings their host declared paid directly in a month: Akoste sees no fee for money it never handled. */
 export type DirectCosts = { payments: number; amount: number; fees: 0 };
 
 /** A month's payment costs, as an administrator reads them (feature 83). */

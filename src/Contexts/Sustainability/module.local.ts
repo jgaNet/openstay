@@ -57,7 +57,7 @@ import { PostgresMonthlyDonationQueries } from '@Contexts/Sustainability/Infrast
 /**
  * The Sustainability context, wired to the database (feature 80, feature 82). `bookings` answers, from Booking, whether a booking named with a
  * donation is the donor's; `payments` answers, from Payments, whether a provider is configured and the provider's page of a donation; `clock`
- * is Escale's date. A pledged donation is said to Payments as DonationPledged by its policy; Payments' DonationPaid and DonationFailed come
+ * is Akoste's date. A pledged donation is said to Payments as DonationPledged by its policy; Payments' DonationPaid and DonationFailed come
  * back as integration events and make the donation paid or failed. For the transparency figures (feature 82), `monthlyBookings` answers from
  * Booking how many bookings were confirmed in a window, `providerFees` from Payments what the provider's fees were, and `administrators` from
  * Accounts who may enter a month's running costs, which the policy says to the audit log.

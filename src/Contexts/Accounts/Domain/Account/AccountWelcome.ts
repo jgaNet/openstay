@@ -19,7 +19,7 @@ export class EmailNotVerifiedYet extends Exception {
   }
 }
 
-/** A day as Escale writes one: `YYYY-MM-DD`, a real date. */
+/** A day as Akoste writes one: `YYYY-MM-DD`, a real date. */
 export function isDay(value: unknown): value is string {
   return (
     typeof value === 'string' &&

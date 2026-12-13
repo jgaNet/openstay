@@ -2,7 +2,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * Escale as a resource server, over HTTP (ADR 103): a token the authorization server issued names the account its subject
+ * Akoste as a resource server, over HTTP (ADR 103): a token the authorization server issued names the account its subject
  * is linked to, linked the first time it is seen on an email both sides verified (the API itself declines to serve an agent's
  * token, by name, until phase 5: ADR 104, ADR 105; the MCP channel is where it acts); a subject nobody answers to stays anonymous
  * and learns why when it asks for the link itself; the account reads its links and removes one, after which the token proves
@@ -74,7 +74,7 @@ async function command(method: string, path: string, body: unknown, token: strin
   return settled(((await accepted.json()) as { operationId: string }).operationId, token);
 }
 
-/** An account signed up and signed in, its email verified when asked: what a person did on Escale before an assistant calls. */
+/** An account signed up and signed in, its email verified when asked: what a person did on Akoste before an assistant calls. */
 async function account(email: string, { verified = true } = {}): Promise<{ token: string; id: string }> {
   const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles: ['traveller'] });
   await settled(((await accepted.json()) as { operationId: string }).operationId);

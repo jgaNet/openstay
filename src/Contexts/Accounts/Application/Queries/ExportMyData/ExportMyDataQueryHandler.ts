@@ -15,7 +15,7 @@ import { ExportedReceipt, ITravellerReceipts } from '@Contexts/Accounts/Applicat
 import { IPassportQueries } from '@Contexts/Accounts/Domain/Passport/Ports/IPassportQueries';
 import { PassportRecordView } from '@Contexts/Accounts/Domain/Passport/PassportReadModels';
 
-/** Everything Escale holds about a traveller (ADR 51). The account has no password: its read model never has one. */
+/** Everything Akoste holds about a traveller (ADR 51). The account has no password: its read model never has one. */
 export interface TravellerExport {
   account: AccountView;
   bookings: ExportedBooking[];

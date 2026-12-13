@@ -1,4 +1,4 @@
-// Supporting Escale (ADR 139), in a real browser (Chromium, through Playwright): the donation page in both languages, on a
+// Supporting Akoste (ADR 139), in a real browser (Chromium, through Playwright): the donation page in both languages, on a
 // phone and on a desktop, in the light and the dark scheme — giving every month or once, then going to the provider's page the
 // API answers; the account's monthly donations, each stopped or given a new amount; a refusal in the page's words; a visitor
 // who is not signed in sent to sign in and back; a donor the provider sends back to their bookings sent here, thanked — with
@@ -214,8 +214,8 @@ async function shot(page, name) {
 }
 
 for (const { path, lang, h1, perMonth } of [
-  { path: '/donate/', lang: 'fr', h1: 'Soutenir Escale', perMonth: /10,00\s€ par mois/ },
-  { path: '/en/donate/', lang: 'en', h1: 'Support Escale', perMonth: /€10\.00 a month/ },
+  { path: '/donate/', lang: 'fr', h1: 'Soutenir Akoste', perMonth: /10,00\s€ par mois/ },
+  { path: '/en/donate/', lang: 'en', h1: 'Support Akoste', perMonth: /€10\.00 a month/ },
 ]) {
   for (const [deviceName, device] of [
     ['phone', PHONE],

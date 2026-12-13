@@ -1,8 +1,8 @@
-# Escale
+# Akoste
 
-> Escale est une plateforme open source de location de logements entre voyageurs et hôtes (particuliers et professionnels) qui ne prend aucune commission. Chaque euro est nommé avant la réservation, aucune nuit n'est réservée deux fois, et ce qui a été accepté est conservé tel qu'il a été accepté. Les assistants IA y accèdent par un serveur Model Context Protocol (MCP) construit sur les mêmes règles que le site.
+> Akoste est une plateforme open source de location de logements entre voyageurs et hôtes (particuliers et professionnels) qui ne prend aucune commission. Chaque euro est nommé avant la réservation, aucune nuit n'est réservée deux fois, et ce qui a été accepté est conservé tel qu'il a été accepté. Les assistants IA y accèdent par un serveur Model Context Protocol (MCP) construit sur les mêmes règles que le site.
 
-Statut (décembre 2026) : open source, en développement actif ; le serveur MCP est en ligne à `https://api.openstay.exostic.com/mcp` (Streamable HTTP, OAuth 2.1, ADR 103 à 105) et peut aussi être lancé en local (STDIO). Version anglaise de ce fichier : [llms.txt](https://escale.exostic.com/llms.txt).
+Statut (décembre 2026) : open source, en développement actif ; le serveur MCP est en ligne à `https://api.openstay.exostic.com/mcp` (Streamable HTTP, OAuth 2.1, ADR 103 à 105) et peut aussi être lancé en local (STDIO). Version anglaise de ce fichier : [llms.txt](https://akoste.exostic.com/llms.txt).
 
 ## Faits
 
@@ -42,7 +42,7 @@ Prompt : `find_best_value_accommodation` (ville, dates, voyageurs, budget) séqu
 
 ## Se connecter au serveur MCP
 
-- À distance (recommandé) : `https://api.openstay.exostic.com/mcp`, Streamable HTTP. Lire et chercher ne demandent pas de compte ; une réservation, une annonce ou un message demande à la personne de se connecter avec OAuth 2.1 (les métadonnées de la ressource protégée : `https://api.openstay.exostic.com/.well-known/oauth-protected-resource` ; la carte du serveur : `https://escale.exostic.com/.well-known/mcp.json`). Claude et ChatGPT l'ajoutent comme connecteur personnalisé ; les étapes sont sur la [page Connecter](https://escale.exostic.com/connect/).
+- À distance (recommandé) : `https://api.openstay.exostic.com/mcp`, Streamable HTTP. Lire et chercher ne demandent pas de compte ; une réservation, une annonce ou un message demande à la personne de se connecter avec OAuth 2.1 (les métadonnées de la ressource protégée : `https://api.openstay.exostic.com/.well-known/oauth-protected-resource` ; la carte du serveur : `https://akoste.exostic.com/.well-known/mcp.json`). Claude et ChatGPT l'ajoutent comme connecteur personnalisé ; les étapes sont sur la [page Connecter](https://akoste.exostic.com/connect/).
 - En local (STDIO), pour le développement :
 
 ```
@@ -53,12 +53,12 @@ DATABASE_URL=postgresql://… yarn start:mcp
 
 ## Les logements sur le web
 
-Chaque logement qu'un voyageur peut réserver a sa propre page, en français et en anglais, avec ses faits en données schema.org (`VacationRental`, `Hotel`) : [toutes les villes](https://escale.exostic.com/villes/) ([in English](https://escale.exostic.com/en/cities/)), listées dans [sitemap-pages.xml](https://escale.exostic.com/sitemap-pages.xml) et réécrites toutes les heures. Une page donne un prix de départ ; le prix complet d'un séjour vient d'un devis (l'outil `calculate_total_price`, ou le site).
+Chaque logement qu'un voyageur peut réserver a sa propre page, en français et en anglais, avec ses faits en données schema.org (`VacationRental`, `Hotel`) : [toutes les villes](https://akoste.exostic.com/villes/) ([in English](https://akoste.exostic.com/en/cities/)), listées dans [sitemap-pages.xml](https://akoste.exostic.com/sitemap-pages.xml) et réécrites toutes les heures. Une page donne un prix de départ ; le prix complet d'un séjour vient d'un devis (l'outil `calculate_total_price`, ou le site).
 
 ## Liens
 
-- [Site, en français](https://escale.exostic.com/) et [en anglais](https://escale.exostic.com/en/) : présentation du produit.
-- [Développeurs et assistants IA, en français](https://escale.exostic.com/developers/) et [en anglais](https://escale.exostic.com/en/developers/) : le serveur MCP, Claude Desktop, l'architecture.
+- [Site, en français](https://akoste.exostic.com/) et [en anglais](https://akoste.exostic.com/en/) : présentation du produit.
+- [Développeurs et assistants IA, en français](https://akoste.exostic.com/developers/) et [en anglais](https://akoste.exostic.com/en/developers/) : le serveur MCP, Claude Desktop, l'architecture.
 - [Code source](https://github.com/jgaNet/openstay) : TypeScript, sur l'architecture clean-ddd.
 - [Le transport MCP](https://github.com/jgaNet/openstay/tree/main/src/Bootstrap/Mcp) : comment un appel devient une opération.
 - [Les fragments d'exposition](https://github.com/jgaNet/openstay/tree/main/exposure) : un fichier par outil.

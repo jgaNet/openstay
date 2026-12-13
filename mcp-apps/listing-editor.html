@@ -1,11 +1,11 @@
 <!doctype html>
 <!--
-  Escale's listing editor, an MCP Apps view (ADR 135) that acts: what edit_listing answers of a listing of the host's, in four
+  Akoste's listing editor, an MCP Apps view (ADR 135) that acts: what edit_listing answers of a listing of the host's, in four
   forms — its description and price, the length of a stay, the house rules, the amenities — each saved by its own tool through the
   host on the host's gesture (describe_listing, set_stay_limits, declare_house_rules, declare_amenities): the same caller, scopes and
   rules as the model's call, none that runs on an approval. The form checks a value's shape only (a field required, a number); which
   values are allowed is the listing's to refuse, by name, and the view shows the refusal beside the form. Publishing is never done
-  here: it is the person's request in the conversation, approved on Escale's page (ADR 100). The arrival instructions are not shown.
+  here: it is the person's request in the conversation, approved on Akoste's page (ADR 100). The arrival instructions are not shown.
   It never sees a token and fetches nothing itself. What every view shares is inlined when served.
 -->
 <html lang="fr">
@@ -13,7 +13,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>Escale</title>
+    <title>Akoste</title>
     <style data-include="shared/view.css"></style>
     <style>
       main { max-width: 760px; }
@@ -45,7 +45,7 @@
     <script>
       (() => {
         'use strict';
-        // The amenities of Escale's fixed list, in its order; apps.spec holds it equal to the shared kernel's.
+        // The amenities of Akoste's fixed list, in its order; apps.spec holds it equal to the shared kernel's.
         const AMENITIES = ['wifi', 'kitchen', 'parking', 'washer', 'air-conditioning', 'heating', 'pool', 'garden', 'workspace'];
         const POLICIES = ['flexible', 'moderate', 'strict'];
         const TEXTS = {
@@ -56,7 +56,7 @@
             refreshed: 'Annonce actualisée.',
             fullscreen: 'Plein écran',
             exitFullscreen: 'Quitter le plein écran',
-            refused: 'Escale a refusé',
+            refused: 'Akoste a refusé',
             failed: 'L’opération n’a pas abouti.',
             cancelled: 'La lecture a été annulée.',
             colon: ' : ',
@@ -103,7 +103,7 @@
             otherLanguage: lang => `La description est montrée en ${lang}, une traduction : elle se modifie dans la langue de l’annonce.`,
             readDefault: 'Lire dans la langue de l’annonce',
             publish: 'Demander la publication',
-            publishNote: 'Publier se confirme sur la page d’approbation d’Escale, après l’aperçu.',
+            publishNote: 'Publier se confirme sur la page d’approbation d’Akoste, après l’aperçu.',
             ask: (title, id) => `Je veux publier mon annonce « ${title} » (${id}).`,
             asked: 'Demande envoyée dans la conversation.',
             notAsked: 'L’hôte de la conversation n’a pas transmis la demande.',
@@ -115,7 +115,7 @@
             refreshed: 'Listing refreshed.',
             fullscreen: 'Full screen',
             exitFullscreen: 'Exit full screen',
-            refused: 'Escale refused',
+            refused: 'Akoste refused',
             failed: 'The operation did not complete.',
             cancelled: 'The read was cancelled.',
             colon: ': ',
@@ -162,7 +162,7 @@
             otherLanguage: lang => `The description is shown in ${lang}, a translation: it is edited in the listing’s language.`,
             readDefault: 'Read it in the listing’s language',
             publish: 'Ask to publish',
-            publishNote: 'Publishing is confirmed on Escale’s approval page, after the preview.',
+            publishNote: 'Publishing is confirmed on Akoste’s approval page, after the preview.',
             ask: (title, id) => `I want to publish my listing “${title}” (${id}).`,
             asked: 'Request sent in the conversation.',
             notAsked: 'The conversation’s host did not pass the request on.',

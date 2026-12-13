@@ -5,7 +5,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 /**
  * Suspicious accounts on two servers sharing one database (feature 68, ADR 71): a traveller cancelling more than 3 bookings in 24 hours, or sending the same first message
  * to more than 5 hosts in an hour, is flagged for the administrators named in ADMIN_EMAILS, at most once of a kind a day, and nothing
- * else changes for it. The clock runs CLOCK_OFFSET_DAYS ahead, so a flag's `at` is Escale's time, not the machine's.
+ * else changes for it. The clock runs CLOCK_OFFSET_DAYS ahead, so a flag's `at` is Akoste's time, not the machine's.
  */
 const ADMIN = 'flags-admin@example.com';
 const OFFSET_DAYS = 3;
@@ -87,7 +87,7 @@ async function listing(token: string): Promise<string> {
   return id;
 }
 
-/** The Escale day `days` after Escale's today (UTC). */
+/** The Akoste day `days` after Akoste's today (UTC). */
 const day = (days: number) => new Date(Date.now() + (OFFSET_DAYS + days) * DAY_MS).toISOString().slice(0, 10);
 
 async function book(token: string, listingId: string, n: number): Promise<string> {

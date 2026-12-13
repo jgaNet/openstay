@@ -3,7 +3,7 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { IDirectPaymentLedger } from '@Contexts/Payments/Application/Ports/IDirectPaymentLedger';
 
 /**
- * The bookings the host declared paid directly, one line per booking, with the amount and the moment of the declaration at Escale's
+ * The bookings the host declared paid directly, one line per booking, with the amount and the moment of the declaration at Akoste's
  * clock (feature 83, ADR 84). A booking is written once: a second declaration keeps the first moment.
  */
 export const DIRECT_PAYMENTS_SCHEMA = `

@@ -31,7 +31,7 @@ script at another server (`http://localhost:8080/v1`), `DEMO_MAILBOX` at another
 
 ## Then, for the assistant
 
-The assistant signs in through Auth0, not with the Escale password: sign in once with each alias on the connector's
+The assistant signs in through Auth0, not with the Akoste password: sign in once with each alias on the connector's
 sign-in page, and open the verification link Auth0 sends. The two accounts are linked when both emails are verified.
 
 The request at the flat waits 24 hours for its host: run `--request` shortly before submitting, so the reviewer finds

@@ -54,7 +54,7 @@ type RefundViewRow = {
 
 /**
  * The payments as read models, straight from the tables the payments and their refunds are kept in (ADR 32, ADR 36). `clock` is
- * Escale's time and `confirmDays` is `TRANSFER_CONFIRM_DAYS`: a proof still waiting for the host side that many days after it was
+ * Akoste's time and `confirmDays` is `TRANSFER_CONFIRM_DAYS`: a proof still waiting for the host side that many days after it was
  * sent reads `unconfirmed`, with nobody acting (feature 73).
  */
 export class PostgresPaymentQueries implements IPaymentQueries {

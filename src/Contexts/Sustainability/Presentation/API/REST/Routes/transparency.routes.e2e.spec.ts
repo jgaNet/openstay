@@ -144,7 +144,7 @@ async function auditOf(month: string, token: string): Promise<Array<Record<strin
   return entries;
 }
 
-/** The month the clock is in now, in UTC, as Escale reads it (no offset in this test). */
+/** The month the clock is in now, in UTC, as Akoste reads it (no offset in this test). */
 const thisMonth = new Date().toISOString().slice(0, 7);
 
 type Figures = {

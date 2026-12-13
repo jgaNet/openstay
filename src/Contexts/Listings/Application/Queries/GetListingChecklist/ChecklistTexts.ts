@@ -118,14 +118,14 @@ const FR: ChecklistTexts = {
   },
   settingLabels: SETTING_LABELS.fr.settings,
   blockers: {
-    TermsNotAccepted: "Les conditions d'Escale en vigueur ne sont pas acceptées : à faire dans votre compte.",
+    TermsNotAccepted: "Les conditions d'Akoste en vigueur ne sont pas acceptées : à faire dans votre compte.",
     RegistrationNumberRequired: "La commune exige un numéro d'enregistrement.",
     RegistrationNumberDoesNotMatch: "Le numéro d'enregistrement n'a pas le format de la commune.",
     ListingIsSuspendedByModeration: "L'annonce est suspendue par la modération.",
   },
   reasons: {
     policy: 'La plus courante ; elle se change à tout moment avant la publication.',
-    cityTax: 'La commune fixe la taxe de séjour ; Escale l’applique à chaque nuit.',
+    cityTax: 'La commune fixe la taxe de séjour ; Akoste l’applique à chaque nuit.',
     visibility: 'Les voyageurs la trouvent ; elle se change à tout moment, sans approbation.',
     outsideCalendars:
       'Ce logement suit des calendriers extérieurs, que les autres sites ne relisent que toutes les quelques heures : une nuit réservée ici peut l’être aussi là-bas entre-temps. Sur demande, vous acceptez chaque séjour après avoir vérifié vos autres calendriers. C’est un conseil : vous pouvez garder la réservation instantanée.',
@@ -208,14 +208,14 @@ const EN: ChecklistTexts = {
   },
   settingLabels: SETTING_LABELS.en.settings,
   blockers: {
-    TermsNotAccepted: "Escale's terms in force are not accepted: accept them in your account.",
+    TermsNotAccepted: "Akoste's terms in force are not accepted: accept them in your account.",
     RegistrationNumberRequired: 'The town requires a registration number.',
     RegistrationNumberDoesNotMatch: "The registration number does not have the town's format.",
     ListingIsSuspendedByModeration: 'The listing is suspended by moderation.',
   },
   reasons: {
     policy: 'The most common one; it can be changed at any time before publishing.',
-    cityTax: 'The town sets the tourist tax; Escale applies it to every night.',
+    cityTax: 'The town sets the tourist tax; Akoste applies it to every night.',
     visibility: 'Travellers find it; it can be changed at any time, with no approval.',
     outsideCalendars:
       'This place follows outside calendars, which the other sites read again only every few hours: a night booked here may be booked there in between. On request, you accept each stay after checking your other calendars. This is advice: you may keep instant booking.',

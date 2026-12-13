@@ -58,7 +58,7 @@ export function pushMessageOf(notice: NoticeToSend, site: string): PushMessage |
     case 'message':
       return {
         title: fr ? 'Nouveau message' : 'New message',
-        body: fr ? 'Vous avez reçu un nouveau message sur Escale.' : 'You have a new message on Escale.',
+        body: fr ? 'Vous avez reçu un nouveau message sur Akoste.' : 'You have a new message on Akoste.',
         url: page(`messages/#${encodeURIComponent(notice.conversationId)}`),
         tag: `conversation-${notice.conversationId}`,
       };
@@ -82,8 +82,8 @@ export function pushMessageOf(notice: NoticeToSend, site: string): PushMessage |
       return {
         title: fr ? 'Réservation annulée' : 'Booking cancelled',
         body: fr
-          ? 'Votre séjour a été annulé par Escale. Ce qui vous est dû vous sera remboursé.'
-          : 'Your stay was cancelled by Escale. What you are owed will be refunded.',
+          ? 'Votre séjour a été annulé par Akoste. Ce qui vous est dû vous sera remboursé.'
+          : 'Your stay was cancelled by Akoste. What you are owed will be refunded.',
         url: page(`bookings/#${encodeURIComponent(notice.bookingId)}`),
         tag,
       };
@@ -170,7 +170,7 @@ export class WebPushNoticePush implements INoticePush, IPushKeyQueries {
   }
 }
 
-/** Without VAPID keys Escale pushes nothing, and says so to the page that asks for the key. */
+/** Without VAPID keys Akoste pushes nothing, and says so to the page that asks for the key. */
 export class NoPushKey implements IPushKeyQueries {
   async pushKey(): Promise<PushKeyView> {
     return { publicKey: null };

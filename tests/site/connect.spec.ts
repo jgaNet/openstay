@@ -141,8 +141,8 @@ describe('the integration registry', () => {
 
 describe("Claude's install link", () => {
   it('is the documented custom connector link, with the endpoint percent-encoded', () => {
-    expect(registry().claudeInstallUrl(PROD_MCP, 'Escale')).toBe(
-      'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Escale' +
+    expect(registry().claudeInstallUrl(PROD_MCP, 'Akoste')).toBe(
+      'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Akoste' +
         '&connectorUrl=https%3A%2F%2Fapi.openstay.exostic.com%2Fmcp',
     );
   });
@@ -160,8 +160,8 @@ describe("Claude's install link", () => {
 
   it('is not built from an endpoint Claude cannot reach', () => {
     const r = registry();
-    expect(r.claudeInstallUrl('', 'Escale')).toBeNull();
-    expect(r.claudeInstallUrl('https://api.example.com:8443/mcp', 'Escale')).toBeNull();
+    expect(r.claudeInstallUrl('', 'Akoste')).toBeNull();
+    expect(r.claudeInstallUrl('https://api.example.com:8443/mcp', 'Akoste')).toBeNull();
   });
 
   it('the OAuth discovery document is the resource path the API serves', () => {
@@ -178,7 +178,7 @@ describe('the status of each integration', () => {
     const r = registry();
     const all = byId(r.resolveAll(r.CONFIG));
     expect(all.claude.status).toBe('available');
-    expect(all.claude.installUrl).toBe(r.claudeInstallUrl(PROD_MCP, 'Escale'));
+    expect(all.claude.installUrl).toBe(r.claudeInstallUrl(PROD_MCP, 'Akoste'));
     expect(all.chatgpt.status).toBe('manual_setup');
     expect(all.chatgpt.installUrl).toBeUndefined();
     expect(all.gemini.status).toBe('coming_soon');
@@ -302,14 +302,14 @@ describe('the translations', () => {
 
 describe('the pages', () => {
   const pages = [
-    { file: 'site/connect/index.html', lang: 'fr', url: 'https://escale.exostic.com/connect/' },
-    { file: 'site/en/connect/index.html', lang: 'en', url: 'https://escale.exostic.com/en/connect/' },
+    { file: 'site/connect/index.html', lang: 'fr', url: 'https://akoste.exostic.com/connect/' },
+    { file: 'site/en/connect/index.html', lang: 'en', url: 'https://akoste.exostic.com/en/connect/' },
   ];
 
   it.each(pages)('$file says what it is to people and to crawlers', ({ file, lang, url }) => {
     const html = read(file);
     expect(html).toContain(`<html lang="${lang}">`);
-    expect(html).toMatch(/<title>Escale Connect — .+<\/title>/);
+    expect(html).toMatch(/<title>Akoste Connect — .+<\/title>/);
     expect(html).toMatch(/<meta name="description" content=".{50,}" \/>/);
     expect(html).toContain(`<link rel="canonical" href="${url}" />`);
     for (const hreflang of ['fr', 'en', 'x-default']) expect(html).toContain(`hreflang="${hreflang}"`);

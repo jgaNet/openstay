@@ -5,7 +5,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * An administrator reconciles a day: the provider's transactions of that day against Escale's ledger (ADR 41). The application runs
+ * An administrator reconciles a day: the provider's transactions of that day against Akoste's ledger (ADR 41). The application runs
  * against a fake of the provider, which lists the transactions of one day; the ledger of this suite holds no movement, so every movement
  * the provider lists is a mismatch, and the answer names each one. Only an administrator, named by ADMIN_EMAILS, is answered.
  */

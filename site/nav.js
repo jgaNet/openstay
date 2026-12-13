@@ -1,4 +1,4 @@
-// The home page's menu: the links that say why Escale (the price, transparency, questions) are grouped under one button, so
+// The home page's menu: the links that say why Akoste (the price, transparency, questions) are grouped under one button, so
 // that the bar keeps to one line. The button opens and closes them (aria-expanded); Escape, a click elsewhere or a link
 // followed closes them, and Escape gives the focus back to the button.
 (() => {

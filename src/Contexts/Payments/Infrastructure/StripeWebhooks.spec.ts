@@ -58,7 +58,7 @@ describe('StripeWebhooks, the signature', () => {
   });
 });
 
-describe("StripeWebhooks, Stripe's events in Escale's words", () => {
+describe("StripeWebhooks, Stripe's events in Akoste's words", () => {
   it("reads a paid session as the payment succeeded, with the fee of the charge's balance transaction", async () => {
     const webhooks = webhooksWith({
       'GET /v1/payment_intents/pi_1': { id: 'pi_1', latest_charge: { balance_transaction: { fee: 205 } } },
@@ -216,7 +216,7 @@ describe("StripeWebhooks, Stripe's events in Escale's words", () => {
     });
   });
 
-  it("reads Stripe's own payout to a bank, and any event Escale does not follow, as nothing to apply", async () => {
+  it("reads Stripe's own payout to a bank, and any event Akoste does not follow, as nothing to apply", async () => {
     const webhooks = webhooksWith();
     for (const type of ['payout.paid', 'charge.succeeded', 'customer.created']) {
       const { body, headers } = signed(event(type, { id: 'po_1', amount: 1 }));

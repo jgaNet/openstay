@@ -2,7 +2,7 @@ import { IResult } from '@Architecture/Domain';
 
 /**
  * A reservation told to the channel manager, in Distribution's words: a booking of a unit of the room type mapped to the channel
- * manager's room type and rate, from `checkIn` to `checkOut` (YYYY-MM-DD), prepaid through Escale for `total` in the minor unit of
+ * manager's room type and rate, from `checkIn` to `checkOut` (YYYY-MM-DD), prepaid through Akoste for `total` in the minor unit of
  * `currency`. `status` says whether it is new, modified (moved to other dates) or cancelled.
  */
 export interface ReservationMessage {
@@ -18,7 +18,7 @@ export interface ReservationMessage {
 }
 
 /**
- * The channel manager, told each reservation Escale made (ADR 151). `told` when it took it; `unconfigured` when Escale has no access
+ * The channel manager, told each reservation Akoste made (ADR 151). `told` when it took it; `unconfigured` when Akoste has no access
  * to a channel manager, so the reservation is noted as not told rather than tried for ever; a failed Result when it did not answer or
  * refused, so the reaction fails and is tried again from the outbox.
  */

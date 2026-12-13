@@ -89,7 +89,7 @@ describe('Accounts → Booking', () => {
           'POST',
           '/listings',
           {
-            title: 'A place that shows Escale',
+            title: 'A place that shows Akoste',
             city,
             capacity: 2,
             nightlyPrice: 10000,

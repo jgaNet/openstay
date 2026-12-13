@@ -1,5 +1,5 @@
 /**
- * The conversations with the Escale team (ADR 133). The bodies are checked for their shape only: a field missing or of the wrong type
+ * The conversations with the Akoste team (ADR 133). The bodies are checked for their shape only: a field missing or of the wrong type
  * is a 400. Which audiences and texts are allowed (a kind of the list, 1 to 500 accounts, 1 to 2,000 characters) is the domain's to
  * refuse, as the operation's error.
  */
@@ -58,7 +58,7 @@ const TeamMessageSchema = {
   required: ['id', 'fromTeam', 'text', 'sentAt'],
   properties: {
     id: { type: 'string' },
-    fromTeam: { type: 'boolean', description: 'True when the Escale team wrote it, false when the account did' },
+    fromTeam: { type: 'boolean', description: 'True when the Akoste team wrote it, false when the account did' },
     text: { type: 'string' },
     sentAt: { type: 'string' },
   },

@@ -1,4 +1,4 @@
-// The home page's showcase when an API is configured: the example listings Escale holds (the listings of a demo
+// The home page's showcase when an API is configured: the example listings Akoste holds (the listings of a demo
 // host, `example: true`), read from the API instead of examples.js, with filters made from what they are — their
 // settings (by the sea, in the mountains, in the countryside, in a city), their countries, pets, instant booking, long stays,
 // room for a family. They are found with `example=only` over the whole map,
@@ -42,7 +42,7 @@ window.OpenStayHomeExamples = async function ({ T, locale, cards, cats, eur, eur
   const countries = [...new Set(listings.map(l => l.country).filter(Boolean))].sort((a, b) =>
     countryName(a).localeCompare(countryName(b), locale),
   );
-  // The settings a traveller looks for first (ADR 122), each a filter when an example has it, named as Escale names it.
+  // The settings a traveller looks for first (ADR 122), each a filter when an example has it, named as Akoste names it.
   const families = (await get('/listing-settings')) || [];
   const labelOf = name => families.flatMap(f => f.settings).find(x => x.name === name)?.label || name;
   const MAIN_SETTINGS = ['seaside', 'mountains', 'countryside', 'city'];

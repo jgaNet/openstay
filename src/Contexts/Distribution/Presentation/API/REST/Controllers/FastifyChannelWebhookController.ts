@@ -22,7 +22,7 @@ export class FastifyChannelWebhookController {
     if (reading.outcome === 'unconfigured') {
       return reply
         .code(400)
-        .send({ error: 'ChannelManagerNotConfigured', message: 'Escale holds no secret for the channel manager' });
+        .send({ error: 'ChannelManagerNotConfigured', message: 'Akoste holds no secret for the channel manager' });
     }
     if (reading.outcome === 'refused') {
       return reply.code(400).send({

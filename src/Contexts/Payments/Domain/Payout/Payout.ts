@@ -30,7 +30,7 @@ export interface PayoutBooking {
 export interface PayoutSnapshot {
   id: string;
   /**
-   * The reference the provider is asked for: the booking's id when the payout pays one booking, or an id of Escale's own for a
+   * The reference the provider is asked for: the booking's id when the payout pays one booking, or an id of Akoste's own for a
    * payout of several (ADR 49). It is the provider's key for the payout, and what a reconciliation matches it by.
    */
   reference: string;
@@ -97,7 +97,7 @@ export class Payout extends AggregateRoot {
 
   /**
    * The reference a payout of these bookings is asked under: the booking's id when it pays one booking (request 33), or else an id of
-   * Escale's own, the same for a host and a day (ADR 49). The sweep reads the payouts that carry it before it opens one.
+   * Akoste's own, the same for a host and a day (ADR 49). The sweep reads the payouts that carry it before it opens one.
    */
   static referenceFor(hostId: string, owedOn: string, bookingIds: string[], currency: string = 'EUR'): string {
     if (bookingIds.length === 1) return bookingIds[0] as string;

@@ -8,7 +8,7 @@ mcp:
     holder out of bounds (InvalidHolder), a caller who is not a host (NotAHost). Answers the proposal: the IBAN and the holder as
     they would be kept, the details the host has now, its expiry (thirty minutes) and the digest. Then request_approval with
     operation "ApplyBankDetailsProposal", intentionId the proposal's id, the digest and an expiresAt; the person reads the
-    proposal in clear on Escale's page and grants; then set_bank_details with the proposal and the approval.
+    proposal in clear on Akoste's page and grants; then set_bank_details with the proposal and the approval.
   read_only: false
   risk: L2
   approval: none

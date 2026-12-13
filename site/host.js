@@ -159,8 +159,8 @@
       }),
     );
   }
-  // ---- the settings (ADR 122): where the home is and what kind of place it is, from Escale's closed list ----------------
-  // Optional; a traveller searches by them. The list and its labels are Escale's (GET /listing-settings), read once.
+  // ---- the settings (ADR 122): where the home is and what kind of place it is, from Akoste's closed list ----------------
+  // Optional; a traveller searches by them. The list and its labels are Akoste's (GET /listing-settings), read once.
   let catalogue = null;
   const settingsList = () =>
     (catalogue =
@@ -900,7 +900,7 @@
   }
 
   // ---- the widget: a frame the host puts on their own site, showing the nights and the price of a stay, whose button opens the
-  // listing's page on Escale in a new tab (the direct-channel storm). Nothing to save: the code is the listing's.
+  // listing's page on Akoste in a new tab (the direct-channel storm). Nothing to save: the code is the listing's.
   function widget(l, box) {
     if (l.status !== 'published') return;
     const W = T.widget;
@@ -908,7 +908,7 @@
       T.widget.path + '?id=' + encodeURIComponent(l.id) + '&lang=' + (T.locale.startsWith('en') ? 'en' : 'fr'),
       location.href,
     ).href;
-    const code = `<iframe src="${src}" width="360" height="300" style="border:0" title="Escale"></iframe>`;
+    const code = `<iframe src="${src}" width="360" height="300" style="border:0" title="Akoste"></iframe>`;
     box.innerHTML = `<details><summary>${W.title}</summary><p class="muted small">${W.explain}</p>
       <div class="field"><label for="widget-${esc(l.id)}">${W.code}</label><textarea id="widget-${esc(l.id)}" rows="3" readonly>${esc(code)}</textarea></div>
       <button type="button" class="pill-btn">${W.copy}</button> <a href="${esc(src)}" target="_blank" rel="noopener">${W.preview}</a></details>`;

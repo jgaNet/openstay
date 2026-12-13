@@ -8,7 +8,7 @@ describe('a notice worded as a push', () => {
       pushMessageOf({ id: 'n1', kind: 'message', accountId: 'a', conversationId: 'c 1', lang: 'fr' }, site),
     ).toEqual({
       title: 'Nouveau message',
-      body: 'Vous avez reçu un nouveau message sur Escale.',
+      body: 'Vous avez reçu un nouveau message sur Akoste.',
       url: 'https://openstay.example.test/messages/#c%201',
       tag: 'conversation-c 1',
     });

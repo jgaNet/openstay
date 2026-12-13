@@ -8,7 +8,7 @@
  * point is the one anyone reads (to within 100 metres). A price is a starting price: a stay is priced by a quote, on the site.
  */
 
-export const SITE = 'https://escale.exostic.com';
+export const SITE = 'https://akoste.exostic.com';
 
 export type Language = 'fr' | 'en';
 export const LANGUAGES: Language[] = ['fr', 'en'];
@@ -79,24 +79,24 @@ const TEXT = {
     noCleaning: 'Pas de frais de ménage',
     rated: (overall: number, count: number) => `Noté ${overall} sur 5 (${count} avis)`,
     unrated: 'Pas encore d’avis',
-    verified: 'Logement vérifié par Escale',
+    verified: 'Logement vérifié par Akoste',
     amenities: 'Équipements',
     settings: 'Cadre',
     priceNote:
-      'Le prix de la nuit peut varier selon les dates ; le prix complet du séjour (nuits, ménage, taxe de séjour) est donné par un devis. Escale ne prend aucune commission.',
+      'Le prix de la nuit peut varier selon les dates ; le prix complet du séjour (nuits, ménage, taxe de séjour) est donné par un devis. Akoste ne prend aucune commission.',
     book: 'Voir les disponibilités et réserver',
-    cityTitle: (city: string) => `Locations à ${city} sans commission — Escale`,
+    cityTitle: (city: string) => `Locations à ${city} sans commission — Akoste`,
     cityHeading: (city: string) => `Logements à ${city}`,
     cityIntro: (city: string, n: number) =>
-      `${n} logement${n > 1 ? 's' : ''} à louer à ${city} sur Escale, sans commission ni pour le voyageur ni pour l’hôte. Le prix affiché est celui de l’hôte.`,
+      `${n} logement${n > 1 ? 's' : ''} à louer à ${city} sur Akoste, sans commission ni pour le voyageur ni pour l’hôte. Le prix affiché est celui de l’hôte.`,
     hotels: 'Hôtels',
     rooms: 'Chambres',
     roomOf: (capacity: number) => `jusqu’à ${capacity} voyageur${capacity > 1 ? 's' : ''}`,
-    citiesTitle: 'Toutes les villes — Escale',
-    citiesHeading: 'Les villes où louer sur Escale',
+    citiesTitle: 'Toutes les villes — Akoste',
+    citiesHeading: 'Les villes où louer sur Akoste',
     other: 'English',
-    listingTitle: (title: string, city: string) => `${title} à ${city} — Escale`,
-    establishmentTitle: (name: string, city: string) => `${name}, hôtel à ${city} — Escale`,
+    listingTitle: (title: string, city: string) => `${title} à ${city} — Akoste`,
+    establishmentTitle: (name: string, city: string) => `${name}, hôtel à ${city} — Akoste`,
   },
   en: {
     locale: 'en-GB',
@@ -109,24 +109,24 @@ const TEXT = {
     noCleaning: 'No cleaning fee',
     rated: (overall: number, count: number) => `Rated ${overall} out of 5 (${count} reviews)`,
     unrated: 'No reviews yet',
-    verified: 'Home verified by Escale',
+    verified: 'Home verified by Akoste',
     amenities: 'Amenities',
     settings: 'Setting',
     priceNote:
-      'The nightly price may vary with the dates; the full price of a stay (nights, cleaning, tourist tax) is given by a quote. Escale takes no commission.',
+      'The nightly price may vary with the dates; the full price of a stay (nights, cleaning, tourist tax) is given by a quote. Akoste takes no commission.',
     book: 'See availability and book',
-    cityTitle: (city: string) => `Commission-free rentals in ${city} — Escale`,
+    cityTitle: (city: string) => `Commission-free rentals in ${city} — Akoste`,
     cityHeading: (city: string) => `Homes in ${city}`,
     cityIntro: (city: string, n: number) =>
-      `${n} home${n > 1 ? 's' : ''} to rent in ${city} on Escale, with no commission for the traveller nor the host. The price shown is the host's.`,
+      `${n} home${n > 1 ? 's' : ''} to rent in ${city} on Akoste, with no commission for the traveller nor the host. The price shown is the host's.`,
     hotels: 'Hotels',
     rooms: 'Rooms',
     roomOf: (capacity: number) => `up to ${capacity} guest${capacity > 1 ? 's' : ''}`,
-    citiesTitle: 'Every city — Escale',
-    citiesHeading: 'The cities to rent in on Escale',
+    citiesTitle: 'Every city — Akoste',
+    citiesHeading: 'The cities to rent in on Akoste',
     other: 'Français',
-    listingTitle: (title: string, city: string) => `${title} in ${city} — Escale`,
-    establishmentTitle: (name: string, city: string) => `${name}, hotel in ${city} — Escale`,
+    listingTitle: (title: string, city: string) => `${title} in ${city} — Akoste`,
+    establishmentTitle: (name: string, city: string) => `${name}, hotel in ${city} — Akoste`,
   },
 } as const;
 
@@ -230,7 +230,7 @@ function page({ language, path, alternate, title, description, body, data, image
   <body data-page="indexable">
     <header class="bar">
       <div class="wrap">
-        <a class="brand" href="${root}${language === 'fr' ? '' : 'en/'}">Escale</a>
+        <a class="brand" href="${root}${language === 'fr' ? '' : 'en/'}">Akoste</a>
         <a class="small" href="${root}${alternate.replace(/^\//, '')}" hreflang="${other(language)}">${t.other}</a>
       </div>
     </header>
