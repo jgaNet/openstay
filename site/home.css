@@ -1255,7 +1255,8 @@ footer a {
     display: none;
   }
 }
-/* The header carries the lockup: the arch, the name outlined and the quay, in the text's colour (the brand's charter). */
+/* The header carries the lockup: the arch, the name outlined, the quay and "BY EXOSTIC" under its end, in the
+   text's colour (the brand's charter). */
 .brand {
   white-space: nowrap;
 }
