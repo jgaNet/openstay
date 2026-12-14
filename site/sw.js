@@ -21,6 +21,11 @@ const SHELL = [
   'favicon.svg',
   'manifest.webmanifest',
   'brand/openstay-icon-256.png',
+  'fonts/fonts.css',
+  'fonts/Fraunces-normal-latin.woff2',
+  'fonts/Fraunces-italic-latin.woff2',
+  'fonts/Inter-normal-latin.woff2',
+  'fonts/BarlowCondensed-normal-latin.woff2',
 ];
 const PATIENCE_MS = 3000;
 
