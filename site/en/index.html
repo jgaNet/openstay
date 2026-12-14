@@ -268,9 +268,10 @@
     <div class="wrap">
       <p class="kicker">Set off. Arrive. Set off again.</p>
       <h1>Stays in people's homes. <span>0% commission.</span></h1>
-      <p class="lede">Say what you are looking for, the way you would tell a friend. Akoste answers with the total price.</p>
+      <p class="lede">Fill in the sentence. Akoste answers with the total price.</p>
       <form class="ask" id="ask" aria-label="Describe your stay">
-        <textarea id="ask-input" rows="1" placeholder="A flat in Nantes from 12 to 15 March, 2 adults, under €100 a night" autocomplete="off" enterkeyhint="search"></textarea>
+        <p class="ask-sentence" id="ask-sentence" aria-label="Your request" aria-live="polite">I'm looking for a place to stay where? when? for 2 guests, at any price.</p>
+        <datalist id="ask-places"></datalist>
         <div class="ask-send">
           <button type="button" id="ask-go" aria-haspopup="menu" aria-expanded="false" aria-controls="ask-menu"><svg aria-hidden="true" style="width:18px;height:18px"><use href="#ic-search"/></svg><span id="ask-go-label">Ask</span><svg aria-hidden="true" viewBox="0 0 12 12" style="width:12px;height:12px"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <div class="ask-menu" id="ask-menu" role="menu" aria-label="Where to ask" hidden>
@@ -280,13 +281,8 @@
             <div class="ask-menu-help"><a id="add-chatgpt" href="#" target="_blank" rel="noopener" hidden>Add Akoste to ChatGPT</a><a href="connect/">Connect Akoste to your assistant</a></div>
           </div>
         </div>
+        <div class="ask-edit" id="ask-edit" role="dialog" hidden></div>
       </form>
-      <div class="ask-read" id="ask-read" role="group" aria-label="What we understood" hidden>
-        <p class="ask-read-leg">Understood</p>
-        <ul class="ask-chips" id="ask-chips" aria-live="polite"></ul>
-        <form class="ask-edit" id="ask-edit" hidden></form>
-        <button type="button" class="ask-search" id="ask-search">See the homes <span aria-hidden="true">→</span></button>
-      </div>
       <a class="announce" href="assistant/hosts/"><b>Hosts</b><span>Let and manage your place with your&nbsp;AI</span><span class="announce-more">In ChatGPT, Claude…</span><span aria-hidden="true">→</span></a>
       <div class="chips" aria-label="Example requests">
         <button type="button" class="chip" data-ask="A house by the sea in Brittany for 4, a week in July">Seaside in Brittany</button>
@@ -565,12 +561,6 @@
       render(listings, 3, 2);
     });
   }
-  const askInput = document.getElementById('ask-input');
-  const grow = () => { askInput.style.height = 'auto'; askInput.style.height = Math.min(askInput.scrollHeight, 200) + 'px'; };
-  askInput.addEventListener('input', grow); grow();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(grow);
-  window.addEventListener('load', grow); window.addEventListener('pageshow', grow); window.addEventListener('resize', grow);
-  [200, 800, 2000].forEach(ms => setTimeout(grow, ms));
   // Where the request goes: Akoste's own search, or the person's assistant with Akoste in it. ChatGPT calls the Akoste app
   // by its name (@Akoste), once it is published in its directory and connected; Claude uses the Akoste connector its user
   // added. The links prefill the request (?q=), observed and not documented by either: the person reads it and sends it there.
@@ -617,130 +607,176 @@
     add.href = chatgptApp.content;
     add.hidden = false;
   }
-  // What the sentence says, read in this page by rules (understand.js: no model, nothing sent) and shown as chips the person
-  // corrects in one click; "Voir les logements" opens the search page with those criteria. What a chip changes stays
-  // changed while the sentence is edited, until the box is emptied.
-  const UT = { lang: 'en', read: 'Understood', go: 'See the homes', edit: 'Change: {t}', remove: 'Remove: {t}', place: 'Town', checkIn: 'Check-in', checkOut: 'Check-out', guests: 'Guests', maxPrice: 'Max price a night (€)', apply: 'OK', cancel: 'Cancel', hint: 'Tap a criterion to correct it.' };
+  // The request is a sentence with blanks, each said in the page's words by understand.js: a blank opens a small editor
+  // under it, and a suggestion fills them all. "Sur Akoste" opens the search page with the criteria; ChatGPT and Claude
+  // receive the sentence the blanks say. The criteria are kept for this tab, so that coming back finds them.
+  const UT = { lang: 'en', lead: "I'm looking for", forW: 'for', names: { kind: 'What you are looking for', place: 'Where', dates: 'When', guests: 'Guests', budget: 'Max price a night' }, kinds: { all: 'A place to stay', homes: 'A house or a flat', hotels: 'A hotel room', free: 'A free stay' }, placeLabel: 'A town or a region', placeHint: 'Or your whole request in one sentence.', checkIn: 'Check-in', checkOut: 'Check-out', budgetLabel: 'Max price a night (€)', anyPrice: 'Any price', apply: 'OK', clear: 'No dates', cancel: 'Cancel', remove: 'Remove: {t}' };
   const U = window.OpenStayUnderstand;
-  const readBox = document.getElementById('ask-read');
-  const chipList = document.getElementById('ask-chips');
+  const askForm = document.getElementById('ask');
+  const line = document.getElementById('ask-sentence');
   const editor = document.getElementById('ask-edit');
-  const towns = [...new Set(listings.map(l => l.c.split(',')[0].trim()))];
   const pad = n => String(n).padStart(2, '0');
-  // The visitor's own day, read once: "ce week-end" is theirs.
+  // The visitor's own day, read once: "ce week-end" in a suggestion is theirs.
   const now = new Date();
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  let edits = {};
-  const removed = new Set();
-  function reading() {
-    const q = U.understand(askInput.value, { lang: UT.lang, today, towns });
-    if ('place' in edits) Object.assign(q, { city: edits.place, region: null, area: null });
-    if ('dates' in edits) Object.assign(q, edits.dates || { checkIn: null, checkOut: null }, { nights: edits.dates ? U.nightsBetween(edits.dates.checkIn, edits.dates.checkOut) : null, month: null });
-    for (const k of ['guests', 'maxPrice', 'pets', 'free', 'kind']) if (k in edits) q[k] = edits[k];
-    q.settings = q.settings.filter(s => !removed.has(s));
-    return q;
+  const towns = [...new Set(listings.map(l => l.c.split(',')[0].trim()))];
+  const EMPTY = () => ({ city: null, region: null, area: null, checkIn: null, checkOut: null, nights: null, month: null, guests: 2, maxPrice: null, pets: false, free: false, kind: null, settings: [] });
+  const KEPT = 'openstay.askCriteria';
+  let q = EMPTY();
+  try { q = { ...EMPTY(), ...JSON.parse(sessionStorage.getItem(KEPT) || '{}') }; } catch { /* nothing kept */ }
+  let opened = null;
+  function blank(name, b) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'blank' + (b.empty ? ' empty' : '') + (b.loose ? ' loose' : '');
+    btn.dataset.blank = name;
+    btn.textContent = b.text;
+    btn.setAttribute('aria-label', UT.lang === 'fr' ? `${UT.names[name]} : ${b.text}` : `${UT.names[name]}: ${b.text}`);
+    btn.setAttribute('aria-haspopup', 'dialog');
+    btn.setAttribute('aria-expanded', String(opened === name));
+    btn.addEventListener('click', () => (opened === name ? closeEditor(true) : openEditor(name)));
+    return btn;
   }
-  const EDITABLE = ['place', 'dates', 'guests', 'maxPrice'];
-  function showReading() {
-    if (!askInput.value.trim()) { edits = {}; removed.clear(); }
-    const list = destination === 'openstay' ? U.chips(reading(), UT.lang) : [];
-    editor.hidden = true;
-    readBox.hidden = !list.length;
-    chipList.replaceChildren(...list.map(c => {
-      const li = document.createElement('li');
-      li.className = 'ask-chip' + (c.loose ? ' loose' : '');
-      li.dataset.field = c.field;
-      const main = document.createElement(EDITABLE.includes(c.field) ? 'button' : 'span');
-      main.textContent = c.text;
-      if (main.tagName === 'BUTTON') {
-        main.type = 'button';
-        main.setAttribute('aria-label', UT.edit.replace('{t}', c.text));
-        main.addEventListener('click', () => openEditor(c.field, li));
-      }
-      const x = document.createElement('button');
-      x.type = 'button';
-      x.className = 'ask-chip-x';
-      x.setAttribute('aria-label', UT.remove.replace('{t}', c.text));
-      x.textContent = '×';
-      x.addEventListener('click', () => {
-        if (c.field.startsWith('setting:')) removed.add(c.field.slice(8));
-        else edits[c.field] = c.field === 'pets' || c.field === 'free' ? false : null;
-        showReading();
-        (chipList.querySelector('button') || askInput).focus();
+  function render() {
+    const b = U.blanks(q, UT.lang);
+    const parts = [`${UT.lead} `, blank('kind', b.kind), ' ', blank('place', b.place), ' ', blank('dates', b.dates), ` ${UT.forW} `, blank('guests', b.guests), ', ', blank('budget', b.budget)];
+    for (const x of b.extras) {
+      const tag = document.createElement('span');
+      tag.className = 'extra';
+      const off = document.createElement('button');
+      off.type = 'button';
+      off.textContent = '×';
+      off.setAttribute('aria-label', UT.remove.replace('{t}', x.text));
+      off.addEventListener('click', () => {
+        if (x.field === 'pets') q.pets = false;
+        else q.settings = q.settings.filter(s => `setting:${s}` !== x.field);
+        render();
+        line.querySelector('[data-blank="budget"]').focus();
       });
-      li.append(main, x);
-      return li;
-    }));
+      tag.append(x.text.charAt(0).toLowerCase() + x.text.slice(1), off);
+      parts.push(', ', tag);
+    }
+    parts.push('.');
+    line.replaceChildren(...parts);
+    try { sessionStorage.setItem(KEPT, JSON.stringify(q)); } catch { /* a private window keeps nothing */ }
   }
-  const field = (label, attrs) => {
+  const input = (label, attrs) => {
     const l = document.createElement('label');
-    const input = document.createElement('input');
-    Object.entries(attrs).forEach(([k, v]) => v !== null && v !== undefined && input.setAttribute(k, v));
-    l.append(label, input);
+    const i = document.createElement('input');
+    Object.entries(attrs).forEach(([k, v]) => v !== null && v !== undefined && v !== '' && i.setAttribute(k, v));
+    l.append(label, i);
     return l;
   };
-  function openEditor(name, chip) {
-    const q = reading();
-    const parts = {
-      place: () => [field(UT.place, { name: 'place', type: 'text', value: q.city || q.region || '', autocomplete: 'off' })],
-      dates: () => [field(UT.checkIn, { name: 'checkIn', type: 'date', value: q.checkIn, min: today }), field(UT.checkOut, { name: 'checkOut', type: 'date', value: q.checkOut, min: today })],
-      guests: () => [field(UT.guests, { name: 'guests', type: 'number', min: '1', max: '50', value: q.guests || 2, inputmode: 'numeric' })],
-      maxPrice: () => [field(UT.maxPrice, { name: 'maxPrice', type: 'number', min: '1', value: q.maxPrice, inputmode: 'numeric' })],
-    }[name]();
-    const ok = document.createElement('button'); ok.type = 'submit'; ok.textContent = UT.apply;
-    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'quiet'; cancel.textContent = UT.cancel;
-    cancel.addEventListener('click', () => { editor.hidden = true; chip.querySelector('button').focus(); });
-    editor.replaceChildren(...parts, ok, cancel);
-    editor.dataset.field = name;
-    editor.hidden = false;
-    editor.querySelector('input').focus();
-  }
-  editor.addEventListener('submit', e => {
-    e.preventDefault();
-    const name = editor.dataset.field;
-    const v = k => editor.elements[k].value.trim();
-    if (name === 'place') edits.place = v('place') || null;
+  const action = (text, cls, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = text;
+    if (cls) b.className = cls;
+    b.addEventListener('click', fn);
+    return b;
+  };
+  // The blanks in the order they are asked: a filled one leads to the next still empty.
+  const ORDER = ['place', 'dates'];
+  function apply(name) {
+    const v = k => (editor.querySelector(`[name="${k}"]`) || { value: '' }).value.trim();
+    if (name === 'place') {
+      const said = v('place');
+      // A whole request typed in the place: read it all, as the person said it.
+      if (/\d/.test(said) || said.split(/\s+/).length > 4) {
+        const r = U.understand(said, { lang: UT.lang, today, towns });
+        for (const [k, x] of Object.entries(r)) if (x !== null && x !== false && !(Array.isArray(x) && !x.length)) q[k] = x;
+        if (r.city) Object.assign(q, { region: null, area: null });
+      } else Object.assign(q, U.placeOf(said, UT.lang));
+    }
     if (name === 'dates') {
       const [a, b] = [v('checkIn'), v('checkOut')];
-      if (a && b && b <= a) return void editor.elements.checkOut.focus();
-      edits.dates = a && b ? { checkIn: a, checkOut: b } : null;
+      if (a && b && b <= a) return void editor.querySelector('[name="checkOut"]').focus();
+      if (!a !== !b) return void editor.querySelector(`[name="${a ? 'checkOut' : 'checkIn'}"]`).focus();
+      Object.assign(q, { checkIn: a || null, checkOut: b || null, nights: a ? U.nightsBetween(a, b) : null, month: null });
     }
-    if (name === 'guests') edits.guests = Math.max(1, Number.parseInt(v('guests'), 10) || 1);
-    if (name === 'maxPrice') edits.maxPrice = Number(v('maxPrice')) > 0 ? Number(v('maxPrice')) : null;
-    showReading();
-    const again = chipList.querySelector(`[data-field="${name}"] button`);
-    (again || askInput).focus();
-  });
-  editor.addEventListener('keydown', e => { if (e.key === 'Escape') { editor.hidden = true; askInput.focus(); } });
-  /** The search page, asked what the chips say; the API the page was opened with is kept. */
-  function searchFor() {
-    const keep = window.OpenStay && window.OpenStay.keep ? window.OpenStay.keep.slice(1) + '&' : '';
-    location.href = `search/?${keep}${U.searchQuery(reading())}`;
+    if (name === 'guests') q.guests = Math.min(50, Math.max(1, Number.parseInt(v('guests'), 10) || 1));
+    if (name === 'budget') q.maxPrice = Number(v('budget')) > 0 ? Math.round(Number(v('budget'))) : null;
+    closeEditor(false);
+    render();
+    const next = ORDER.slice(ORDER.indexOf(name) + 1).find(n => line.querySelector(`[data-blank="${n}"].empty`));
+    if (ORDER.includes(name) && next) openEditor(next);
+    else line.querySelector(`[data-blank="${name}"]`).focus();
   }
-  document.getElementById('ask-search').addEventListener('click', searchFor);
-  askInput.addEventListener('input', showReading);
-  menu.addEventListener('click', showReading);
-  // A page come back to keeps its sentence: its reading is shown again.
-  window.addEventListener('pageshow', showReading);
-  showReading();
-  askInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('ask').requestSubmit(); } });
-  document.getElementById('ask').addEventListener('submit', e => {
-    e.preventDefault();
-    const v = askInput.value.trim();
-    if (destination !== 'openstay') return void window.open(assistantUrl(v || askInput.placeholder), '_blank', 'noopener');
-    if (v) searchFor();
-    else askInput.focus();
+  function openEditor(name) {
+    opened = name;
+    render();
+    const parts = [];
+    if (name === 'kind') {
+      const group = document.createElement('div');
+      group.className = 'ask-kinds';
+      group.setAttribute('role', 'radiogroup');
+      group.setAttribute('aria-label', UT.names.kind);
+      for (const [k, text] of Object.entries(UT.kinds)) {
+        const b = action(text, '', () => {
+          Object.assign(q, { free: k === 'free', kind: k === 'free' || k === 'all' ? null : k });
+          closeEditor(true);
+        });
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-checked', String(U.kindOf(q) === k));
+        group.append(b);
+      }
+      parts.push(group);
+    }
+    if (name === 'place') {
+      parts.push(input(UT.placeLabel, { name: 'place', type: 'text', value: q.city || q.region || '', autocomplete: 'off', list: 'ask-places', enterkeyhint: 'done' }));
+      const hint = document.createElement('p');
+      hint.className = 'ask-hint';
+      hint.textContent = UT.placeHint;
+      parts.push(hint);
+    }
+    if (name === 'dates') parts.push(input(UT.checkIn, { name: 'checkIn', type: 'date', value: q.checkIn, min: today }), input(UT.checkOut, { name: 'checkOut', type: 'date', value: q.checkOut, min: today }));
+    if (name === 'guests') parts.push(input(UT.names.guests, { name: 'guests', type: 'number', min: '1', max: '50', value: q.guests || 2, inputmode: 'numeric' }));
+    if (name === 'budget') parts.push(input(UT.budgetLabel, { name: 'budget', type: 'number', min: '1', value: q.maxPrice, inputmode: 'numeric', placeholder: UT.anyPrice }));
+    if (name !== 'kind') parts.push(action(UT.apply, '', () => apply(name)));
+    if (name === 'dates' && q.checkIn) parts.push(action(UT.clear, 'quiet', () => { Object.assign(q, { checkIn: null, checkOut: null, nights: null, month: null }); closeEditor(true); }));
+    parts.push(action(UT.cancel, 'quiet', () => closeEditor(true)));
+    editor.replaceChildren(...parts);
+    editor.setAttribute('aria-label', UT.names[name]);
+    editor.dataset.blank = name;
+    editor.hidden = false;
+    // Under its blank, inside the box.
+    const at = line.querySelector(`[data-blank="${name}"]`).getBoundingClientRect();
+    const box = askForm.getBoundingClientRect();
+    editor.style.top = `${at.bottom - box.top + 8}px`;
+    editor.style.left = `${Math.max(8, Math.min(at.left - box.left, box.width - editor.offsetWidth - 8))}px`;
+    (editor.querySelector('input, [aria-checked="true"]') || editor.querySelector('button')).focus();
+  }
+  function closeEditor(refocus) {
+    const name = opened;
+    opened = null;
+    editor.hidden = true;
+    render();
+    if (refocus && name) line.querySelector(`[data-blank="${name}"]`).focus();
+  }
+  editor.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); closeEditor(true); }
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); apply(editor.dataset.blank); }
   });
-  // A suggested request goes where the person chose, as one they typed.
-  // On Akoste, it is read first, so that the person sees what the search will ask and corrects it.
+  document.addEventListener('click', e => { if (opened && !e.target.closest('#ask-edit, .blank, .ask-send')) closeEditor(false); });
+  const places = document.getElementById('ask-places');
+  places.replaceChildren(...[...new Set([...towns, ...U.placeNames(UT.lang)])].map(p => Object.assign(document.createElement('option'), { value: p })));
+  render();
+  askForm.addEventListener('submit', e => {
+    e.preventDefault();
+    if (destination !== 'openstay') return void window.open(assistantUrl(U.sentence(q, UT.lang)), '_blank', 'noopener');
+    // Where is the one blank a search cannot do without being asked.
+    if (!q.city && !q.region) return void openEditor('place');
+    const keep = window.OpenStay && window.OpenStay.keep ? window.OpenStay.keep.slice(1) + '&' : '';
+    location.href = `search/?${keep}${U.searchQuery(q)}`;
+  });
+  // A suggestion fills every blank, as if the person had said it; it goes to an assistant straight away, and to Akoste's
+  // search once the person has read it and pressed Demander.
   document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
-    askInput.value = c.dataset.ask || c.textContent;
-    grow();
-    if (destination !== 'openstay') return void document.getElementById('ask').requestSubmit();
-    edits = {};
-    removed.clear();
-    showReading();
-    document.getElementById('ask-search').focus();
+    q = { ...EMPTY(), ...U.understand(c.dataset.ask || c.textContent, { lang: UT.lang, today, towns }) };
+    q.guests = q.guests || 2;
+    closeEditor(false);
+    if (destination !== 'openstay') return void askForm.requestSubmit();
+    where.focus();
   }));
   const cp = document.getElementById('c-price'), cn = document.getElementById('c-nights');
   function calc() {

@@ -172,3 +172,73 @@ test("the search page's address carries every criterion read, and only those", (
 test('today must be given: a reading never falls back on the machine’s day', () => {
   assert.throws(() => understand('ce week-end', { lang: 'fr' }), /today must be a YYYY-MM-DD day/);
 });
+
+test('the place blank takes a town or a region, in either language', () => {
+  assert.deepEqual(here(U.placeOf('bretagne', 'fr')), {
+    city: null,
+    region: 'Bretagne',
+    area: { south: '47.2', west: '-5.2', north: '48.95', east: '-1' },
+  });
+  assert.deepEqual(here(U.placeOf('Brittany', 'en')).region, 'Brittany');
+  assert.deepEqual(here(U.placeOf('saint-malo', 'fr')), { city: 'Saint-Malo', region: null, area: null });
+  assert.deepEqual(here(U.placeOf('plougastel', 'fr')), { city: 'Plougastel', region: null, area: null });
+  assert.deepEqual(here(U.placeOf('  ', 'fr')), { city: null, region: null, area: null });
+  assert.ok(U.placeNames('fr').includes('Lisbonne') && !U.placeNames('fr').includes('Lisbon'));
+  assert.ok(U.placeNames('en').includes('Brittany'));
+});
+
+test('the blanks say the criteria, a question where nothing is said yet', () => {
+  const words = (q, lang) => {
+    const b = here(U.blanks(q, lang));
+    return Object.fromEntries(
+      Object.entries(b).map(([k, v]) => [
+        k,
+        Array.isArray(v) ? v.map(x => x.text) : (v.empty ? '?' : v.loose ? '~' : '') + v.text.replace(/[  ]/g, ' '),
+      ]),
+    );
+  };
+  assert.deepEqual(words(read(''), 'fr'), {
+    kind: 'un logement',
+    place: '?où ?',
+    dates: '?quand ?',
+    guests: '2 voyageurs',
+    budget: '?à tout prix',
+    extras: [],
+  });
+  assert.deepEqual(
+    words(read('Une maison à Douarnenez pour 4, du 10 au 17 juillet, moins de 150 €, avec le chien'), 'fr'),
+    {
+      kind: 'un logement',
+      place: 'à Douarnenez',
+      dates: 'du 10 au 17 juil.',
+      guests: '4 voyageurs',
+      budget: 'à 150 € max la nuit',
+      extras: ['Animaux acceptés'],
+    },
+  );
+  assert.deepEqual(words(read('une semaine en juillet dans les Alpes, un chalet'), 'fr').dates, '~en juillet (7 nuits)');
+  assert.equal(words(read('un chalet dans les Alpes'), 'fr').place, 'dans les Alpes');
+  assert.equal(words(read('du 28 juin au 3 juillet'), 'fr').dates, 'du 28 juin au 3 juil.');
+  assert.equal(words(read('un hôtel à Lyon'), 'fr').kind, "une chambre d'hôtel");
+  assert.equal(words(read('couchsurfing à Lisbonne'), 'fr').kind, 'un accueil gratuit');
+  assert.deepEqual(words(read('A flat in Lisbon July 10-17 for 4', 'en'), 'en'), {
+    kind: 'a place to stay',
+    place: 'in Lisbon',
+    dates: 'from 10 to 17 Jul',
+    guests: '4 guests',
+    budget: '?at any price',
+    extras: [],
+  });
+});
+
+test('the sentence an assistant is sent says what the blanks say, and leaves the questions out', () => {
+  assert.equal(
+    U.sentence(read('Une maison à Douarnenez pour 4, du 10 au 17 juillet, moins de 150 €, avec le chien'), 'fr'),
+    'Je cherche un logement à Douarnenez du 10 au 17 juil. pour 4 voyageurs, à 150 € max la nuit, animaux acceptés.',
+  );
+  assert.equal(U.sentence(read(''), 'fr'), 'Je cherche un logement pour 2 voyageurs.');
+  assert.equal(
+    U.sentence(read('A cabin in the Alps for two, sea view', 'en'), 'en'),
+    "I'm looking for a place to stay in the Alps for 2 guests, sea view, cabin.",
+  );
+});

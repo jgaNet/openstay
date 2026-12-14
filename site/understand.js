@@ -562,9 +562,111 @@
     if (q.pets) p.set('pets', 'true');
     if (q.free) p.set('free', 'true');
     if (q.settings.length) p.set('settings', q.settings.join(','));
-    if (q.kind) p.set('kind', q.kind);
+    if (q.kind && q.kind !== 'all') p.set('kind', q.kind);
     return p.toString();
   }
 
-  root.OpenStayUnderstand = { understand, chips, searchQuery, nightsBetween, addDays };
+  // The fill-in sentence of the home page: each blank's words, and the whole sentence, for a person or an assistant.
+  const REGION_IN = {
+    fr: { "Côte d'Azur": "sur la Côte d'Azur", Alpes: 'dans les Alpes', Pyrénées: 'dans les Pyrénées', 'Pays basque': 'au Pays basque', Portugal: 'au Portugal' },
+    en: { Alps: 'in the Alps', Pyrenees: 'in the Pyrenees', 'Basque Country': 'in the Basque Country', 'French Riviera': 'on the French Riviera' },
+  }; // prettier-ignore
+
+  /** A place a person names in the place blank: one of the regions, searched as its area, or a town. */
+  function placeOf(name, lang = 'fr') {
+    const n = norm((name || '').trim());
+    if (!n) return { city: null, region: null, area: null };
+    const r = REGIONS.find(x => x.words.includes(n) || norm(x[lang]) === n);
+    if (r) return { city: null, region: r[lang], area: { south: String(r.area[0]), west: String(r.area[1]), north: String(r.area[2]), east: String(r.area[3]) } }; // prettier-ignore
+    const known = TOWNS.find(t => norm(t) === n);
+    return { city: known || name.trim().replace(/^./, c => c.toUpperCase()), region: null, area: null };
+  }
+
+  /** Every place the place blank proposes: the towns, then the regions, in the page's language. */
+  const placeNames = lang => [...new Set([...TOWNS.filter(t => lang === 'en' || !/^(Lisbon|Seville|Barcelona|London|Brussels|Geneva)$/.test(t)), ...REGIONS.map(r => r[lang])])]; // prettier-ignore
+
+  const BLANKS = {
+    fr: {
+      kinds: { all: 'un logement', homes: 'une maison ou un appartement', hotels: "une chambre d'hôtel", free: 'un accueil gratuit' },
+      where: 'où ?', at: 'à {p}', in: 'en {p}', when: 'quand ?', anyPrice: 'à tout prix', max: 'à {p} max la nuit',
+      span: 'du {a} au {b}', looseMonth: 'en {m}',
+      lead: 'Je cherche', for: 'pour',
+    },
+    en: {
+      kinds: { all: 'a place to stay', homes: 'a house or a flat', hotels: 'a hotel room', free: 'a free stay' },
+      where: 'where?', at: 'in {p}', in: 'in {p}', when: 'when?', anyPrice: 'at any price', max: 'at {p} max a night',
+      span: 'from {a} to {b}', looseMonth: 'in {m}',
+      lead: "I'm looking for", for: 'for',
+    },
+  }; // prettier-ignore
+
+  /** The kind blank's value for the criteria: a free stay, a hotel room, a home, or any of them. */
+  const kindOf = q => (q.free ? 'free' : q.kind === 'hotels' ? 'hotels' : q.kind === 'homes' ? 'homes' : 'all');
+
+  /** Each blank's words for the criteria, and whether it is still empty (a question) or loose (a month, no day). */
+  function blanks(q, lang = 'fr') {
+    const B = BLANKS[lang];
+    const L = LABELS[lang];
+    const fmt = (iso, opts) =>
+      new Intl.DateTimeFormat(L.locale, { ...opts, timeZone: 'UTC' }).format(new Date(parseDay(iso)));
+    const place = q.city
+      ? { text: fill(B.at, { p: q.city }) }
+      : q.region
+        ? { text: REGION_IN[lang][q.region] || fill(B.in, { p: q.region }) }
+        : { text: B.where, empty: true };
+    let dates = { text: B.when, empty: true };
+    if (q.checkIn && q.checkOut) {
+      const same = q.checkIn.slice(0, 7) === q.checkOut.slice(0, 7);
+      const a = same ? fmt(q.checkIn, { day: 'numeric' }) : fmt(q.checkIn, { day: 'numeric', month: 'short' });
+      dates = { text: fill(B.span, { a, b: fmt(q.checkOut, { day: 'numeric', month: 'short' }) }) };
+    } else if (q.month !== null && q.month !== undefined) {
+      const m = new Intl.DateTimeFormat(L.locale, { month: 'long', timeZone: 'UTC' }).format(
+        new Date(Date.UTC(2000, q.month, 1)),
+      );
+      dates = {
+        text: fill(B.looseMonth, { m }) + (q.nights ? ` (${plural(L.night, q.nights)})` : ''),
+        loose: true,
+      };
+    } else if (q.nights) dates = { text: `(${plural(L.night, q.nights)})`, loose: true };
+    const p =
+      q.maxPrice &&
+      new Intl.NumberFormat(L.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(
+        q.maxPrice,
+      );
+    return {
+      kind: { text: B.kinds[kindOf(q)] },
+      place,
+      dates,
+      guests: { text: plural(L.guest, q.guests || 2) },
+      budget: q.maxPrice ? { text: fill(B.max, { p }) } : { text: B.anyPrice, empty: true },
+      extras: chips(q, lang).filter(c => c.field === 'pets' || c.field.startsWith('setting:')),
+    };
+  }
+
+  /** The sentence the blanks say, as a person would send it to an assistant; the questions left empty are left out. */
+  function sentence(q, lang = 'fr') {
+    const B = BLANKS[lang];
+    const b = blanks(q, lang);
+    const parts = [B.lead, b.kind.text];
+    if (!b.place.empty) parts.push(b.place.text);
+    if (!b.dates.empty) parts.push(b.dates.text);
+    parts.push(`${B.for} ${b.guests.text}`);
+    let out = parts.join(' ');
+    if (!b.budget.empty) out += `, ${b.budget.text}`;
+    if (b.extras.length) out += `, ${b.extras.map(x => x.text.toLowerCase()).join(', ')}`;
+    return `${out}.`.replace(/[  ]/g, ' ');
+  }
+
+  root.OpenStayUnderstand = {
+    understand,
+    chips,
+    searchQuery,
+    nightsBetween,
+    addDays,
+    placeOf,
+    placeNames,
+    blanks,
+    sentence,
+    kindOf,
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
