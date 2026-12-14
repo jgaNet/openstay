@@ -82,9 +82,14 @@ for (const path of ['/', '/en/']) {
         ? ['hero horizon', 'logements', 'prix', 'comment', 'evenements', 'heberger', 'assistant', 'faq', 'app', 'transparence']
         : ['hero horizon', 'homes', 'price', 'how', 'venues', 'host', 'assistant', 'faq', 'app', 'transparency']); // prettier-ignore
       assert.equal(await page.locator('.hp-way').count(), 4);
-      assert.equal(
-        await page.locator('.hp-venues .hp-btn').getAttribute('href'),
-        `${fr ? '' : '../'}search/?venues=true`,
+      // Every way out of the new sections stays in the page's language: no link climbs out of /en/.
+      assert.equal(await page.locator('.hp-venues .hp-btn').getAttribute('href'), 'search/?venues=true');
+      const hrefs = await page.$$eval('main > section[class^="hp-"] a, #assistant a', as =>
+        as.map(a => a.getAttribute('href')),
+      );
+      assert.deepEqual(
+        hrefs.filter(h => h.startsWith('../')),
+        [],
       );
       await page.locator('.hp-way[data-kind="hotels"]').click();
       await page.locator('#ask-edit').waitFor({ state: 'visible' });
