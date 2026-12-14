@@ -1,4 +1,4 @@
-// The bookings a host received (host-bookings/), in a real browser (Chromium, through Playwright): the OpenStay bookings and the stays
+// The bookings a host received (host-bookings/), in a real browser (Chromium, through Playwright): the Akoste bookings and the stays
 // taken elsewhere of a period on one page, each with its listing, its origin and its status; a request waiting links to the page where
 // it is answered; the origin filter; a range the API refuses; an account that is not a host — in both languages and both colour
 // schemes, with axe's WCAG 2.2 AA rules. The API is a fake answered here: nothing outside is reached. `yarn test:site`.
@@ -44,7 +44,7 @@ after(async () => {
   await new Promise(r => server?.close(r));
 });
 
-/** A booking made on OpenStay, as the list answers it. */
+/** A booking made on Akoste, as the list answers it. */
 const booking = (id, listingId, checkIn, checkOut, status, total) => ({
   id,
   listingId,
@@ -168,7 +168,7 @@ for (const { prefix, lang, words } of [
     prefix: '',
     lang: 'fr',
     words: {
-      summary: '2 réservation(s) OpenStay, 2 séjour(s) pris ailleurs, 10 nuit(s).',
+      summary: '2 réservation(s) Akoste, 2 séjour(s) pris ailleurs, 10 nuit(s).',
       period: 'Période : 1 mars – 1 avril 2027',
       stay: '4–8 mars 2027',
       airbnb: 'Airbnb',
@@ -182,7 +182,7 @@ for (const { prefix, lang, words } of [
     prefix: '/en',
     lang: 'en',
     words: {
-      summary: '2 OpenStay booking(s), 2 stay(s) taken elsewhere, 10 night(s).',
+      summary: '2 Akoste booking(s), 2 stay(s) taken elsewhere, 10 night(s).',
       period: 'Period: 1 March – 1 April 2027',
       stay: '4 – 8 Mar 2027',
       airbnb: 'Airbnb',
@@ -245,7 +245,7 @@ for (const { prefix, lang, words } of [
       );
       assert.equal(Math.round(from.top), Math.round(to.top));
       assert.ok(to.right <= 390 && from.width > 120);
-      // Each booking is a card that opens on where it came from, its colour telling OpenStay from elsewhere.
+      // Each booking is a card that opens on where it came from, its colour telling Akoste from elsewhere.
       assert.equal(await page.$eval('table.host-bookings tbody tr', tr => getComputedStyle(tr).display), 'flex');
       const tops = await page.$eval('tr[data-id="s1"]', tr =>
         ['td.origin', 'td[data-label]'].map(q => tr.querySelector(q).getBoundingClientRect().top),
@@ -262,7 +262,7 @@ for (const { prefix, lang, words } of [
     }
   });
 
-  test(`${lang}: the origin filter shows the stays taken elsewhere or the OpenStay bookings alone, and a new range asks the API`, async () => {
+  test(`${lang}: the origin filter shows the stays taken elsewhere or the Akoste bookings alone, and a new range asks the API`, async () => {
     const { page, context, errors, w } = await open(`${prefix}/host-bookings/?from=2027-03-01&to=2027-04-01`);
     try {
       await page.waitForSelector('table.host-bookings');

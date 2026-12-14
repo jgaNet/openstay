@@ -213,6 +213,14 @@
 .account-col .auth-card {
   max-width: none;
 }
+/* Cards stacked inside a block of the column (a booking's details, a host's tools) keep the column's gap between them. */
+.auth-card + .auth-card,
+.actions + .auth-card {
+  margin-top: 16px;
+}
+.account-col > .auth-card + .auth-card {
+  margin-top: 0;
+}
 .auth-card h2 {
   font-size: 1.15rem;
   margin: 0 0 10px;

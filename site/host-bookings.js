@@ -1,4 +1,4 @@
-// The bookings a host received, for every listing they have, on one page: the requests and confirmed bookings made on OpenStay and
+// The bookings a host received, for every listing they have, on one page: the requests and confirmed bookings made on Akoste and
 // the stays taken elsewhere (the outside-stays storm), each marked by `elsewhere`, whose stay shares a night with the range asked
 // (GET /hosts/me/bookings?from=&to=), with the listings' titles (GET /listings/mine). A request waiting for its host links to the page
 // where it is answered (request/#<id>). The page decides nothing: what is listed, and the refusal of a range, are the API's; the range
@@ -26,10 +26,6 @@
   const here = location.pathname + location.search + location.hash;
   const login = '../login/' + (S.keep ? S.keep + '&' : '?') + 'next=' + encodeURIComponent(here);
   if (!auth) return void (location.href = login);
-  document.getElementById('signout').addEventListener('click', () => {
-    S.token.clear();
-    location.href = '../' + S.keep;
-  });
   document.querySelectorAll('a[data-keep]').forEach(a => a.setAttribute('href', a.getAttribute('href') + S.keep));
 
   // This month and the next two, as the page first shows them.

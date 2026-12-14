@@ -96,8 +96,8 @@ const visible = (page, selector) =>
   page.$$eval(selector, els => els.filter(e => e.checkVisibility()).map(e => e.textContent.trim()));
 
 const MENU = {
-  fr: ['Mon compte', 'Mes réservations', 'Messages', 'Mon passeport', 'Mes annonces', 'Mes établissements', 'Mes reversements', 'Mes dons', 'Administration'], // prettier-ignore
-  en: ['My account', 'My bookings', 'Messages', 'My passport', 'My listings', 'My establishments', 'My payouts', 'My donations', 'Administration'], // prettier-ignore
+  fr: ['Mon compte', 'Mes réservations', 'Messages', 'Mon passeport', 'Mes annonces', 'Réservations reçues', 'Mes établissements', 'Mes reversements', 'Mes dons', 'Administration'], // prettier-ignore
+  en: ['My account', 'My bookings', 'Messages', 'My passport', 'My listings', 'Bookings received', 'My establishments', 'My payouts', 'My donations', 'Administration'], // prettier-ignore
 };
 
 for (const [path, lang] of [
