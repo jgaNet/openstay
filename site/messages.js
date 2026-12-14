@@ -31,10 +31,6 @@
     toLogin();
     return;
   }
-  document.getElementById('signout')?.addEventListener('click', () => {
-    S.token.clear();
-    location.href = '../' + S.keep;
-  });
   document.querySelectorAll('a[data-keep]').forEach(a => a.setAttribute('href', a.getAttribute('href') + S.keep));
 
   let me = null;

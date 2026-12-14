@@ -20,10 +20,6 @@
     document.querySelectorAll('button[type=submit], #ver-send, #terms-accept').forEach(b => (b.disabled = true));
     return;
   }
-  document.getElementById('signout')?.addEventListener('click', () => {
-    S.token.clear();
-    location.href = '../' + S.keep;
-  });
   document.querySelectorAll('.pw button').forEach(b =>
     b.addEventListener('click', () => {
       const input = b.parentElement.querySelector('input');
@@ -217,10 +213,7 @@
       me = r.data;
       document.getElementById('me-email').textContent = me.email;
       document.getElementById('me-roles').textContent = (me.roles || []).map(x => T.roleNames[x] || x).join(', ');
-      for (const id of ['my-listings', 'my-hotels']) {
-        const link = document.getElementById(id);
-        if (link) link.hidden = !(me.roles || []).includes('host');
-      }
+      document.documentElement.classList.toggle('is-host', (me.roles || []).includes('host'));
       const select = document.getElementById('language');
       if (me.language && [...select.options].some(o => o.value === me.language)) select.value = me.language;
       document.getElementById('ver-tag').hidden = !me.emailVerified;

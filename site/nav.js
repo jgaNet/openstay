@@ -1,28 +1,180 @@
-// The home page's menu: the links that say why Akoste (the price, transparency, questions) are grouped under one button, so
-// that the bar keeps to one line. The button opens and closes them (aria-expanded); Escape, a click elsewhere or a link
-// followed closes them, and Escape gives the focus back to the button.
+// The site's navigation (nav/nav.mjs writes its markup in every page). Loaded first in the header, before it is drawn:
+// it says on <html> whether someone is signed in, and whether the account lets homes or is an administrator's, from what
+// the last visit learnt, so that the header is drawn once, in its final state. Then it asks the API again when that is
+// old or was learnt for another session, and wires the menus: the menu of "why Akoste", the account menu and the mobile
+// menu open and close on their button (aria-expanded), and close on Escape (the focus goes back to the button), on a
+// click elsewhere or on a link followed. Signing out, from the account menu or the mobile menu, forgets the session and
+// goes to the home page.
 (() => {
-  for (const button of document.querySelectorAll('.nav-more-btn')) {
+  const root = document.documentElement;
+  const TOKEN = 'openstay.token';
+  const SEEN = 'openstay.nav';
+  const store = {
+    get: key => {
+      try {
+        return localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    set: (key, value) => {
+      try {
+        localStorage.setItem(key, value);
+      } catch {
+        /* a private window keeps nothing: the header asks again on the next page */
+      }
+    },
+    remove: key => {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        /* nothing kept */
+      }
+    },
+  };
+  const token = store.get(TOKEN);
+  // What a visit learnt is kept with the end of the token it learnt it for, never the token itself.
+  const mark = token ? token.slice(-12) : '';
+  let seen = null;
+  try {
+    seen = JSON.parse(store.get(SEEN) || 'null');
+  } catch {
+    seen = null;
+  }
+  if (seen && seen.of !== mark) seen = null;
+  // The avatar: the passport's photo, made small, or else the first letter of the account's email; set as properties of
+  // <html> that the bar's .avatar draws, so that it is there when the header is.
+  const show = state => {
+    root.classList.toggle('signed-in', !!state.in);
+    root.classList.toggle('is-host', !!state.host);
+    root.classList.toggle('is-admin', !!state.admin);
+    root.classList.toggle('has-avatar-photo', !!state.photo);
+    root.classList.toggle('has-avatar-initial', !!state.initial);
+    if (state.photo) root.style.setProperty('--avatar-photo', `url("${state.photo}")`);
+    else root.style.removeProperty('--avatar-photo');
+    if (state.initial) root.style.setProperty('--avatar-initial', JSON.stringify(state.initial));
+    else root.style.removeProperty('--avatar-initial');
+  };
+  show({ in: !!token, ...(seen || {}) });
+
+  const params = new URLSearchParams(location.search);
+  const meta = () => document.querySelector('meta[name="openstay-api"]');
+  const keep = params.get('api') ? '?api=' + encodeURIComponent(params.get('api')) : '';
+
+  async function learn() {
+    const api = (params.get('api') || meta()?.content || '').replace(/\/$/, '');
+    if (!token || !api) return;
+    if (seen && Date.now() - seen.at < 10 * 60 * 1000) return;
+    const ask = path =>
+      fetch(api + path, { headers: { accept: 'application/json', authorization: 'Bearer ' + token } }).catch(
+        () => null,
+      );
+    const me = await ask('/accounts/me');
+    if (!me) return;
+    if (me.status === 401) {
+      store.remove(SEEN);
+      return show({});
+    }
+    if (me.status !== 200) return;
+    const account = await me.json().catch(() => ({}));
+    const roles = account.roles || [];
+    const admin = await ask('/admin/verification-requests');
+    const initial = (account.email || '').trim().charAt(0).toUpperCase();
+    const photo = await avatar(api, ask);
+    const state = { of: mark, at: Date.now(), in: true, host: roles.includes('host'), admin: admin?.status === 200, initial, photo }; // prettier-ignore
+    store.set(SEEN, JSON.stringify(state));
+    show(state);
+  }
+
+  /** The passport's photo as a small square picture (never at a public address: inline, or read with the token), or null. */
+  async function avatar(api, ask) {
+    try {
+      const passport = await ask('/accounts/me/passport');
+      if (!passport || passport.status !== 200) return null;
+      const photo = (await passport.json()).photo;
+      if (!photo) return null;
+      let source = photo.dataUrl;
+      if (!source && photo.url) {
+        const bytes = await ask(photo.url);
+        if (!bytes || !bytes.ok) return null;
+        source = URL.createObjectURL(await bytes.blob());
+      }
+      if (!source) return null;
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      const side = Math.min(image.naturalWidth, image.naturalHeight);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 96;
+      canvas
+        .getContext('2d')
+        .drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, 96, 96);
+      if (source.startsWith('blob:')) URL.revokeObjectURL(source);
+      return canvas.toDataURL('image/jpeg', 0.82);
+    } catch {
+      return null;
+    }
+  }
+
+  /** A button that opens and closes the element it controls. */
+  function disclosure(button, others) {
     const menu = document.getElementById(button.getAttribute('aria-controls'));
-    if (!menu) continue;
+    if (!menu) return null;
+    const within = target => button.contains(target) || menu.contains(target);
     const set = open => {
+      if (open) others().forEach(close => close !== set && close(false));
       button.setAttribute('aria-expanded', String(open));
       menu.hidden = !open;
+      if (menu.id === 'nav-panel') root.classList.toggle('nav-open', open);
     };
     button.addEventListener('click', () => set(menu.hidden));
     menu.addEventListener('click', event => {
       if (event.target.closest('a')) set(false);
     });
     document.addEventListener('click', event => {
-      if (!menu.hidden && !button.parentElement.contains(event.target)) set(false);
+      if (!menu.hidden && !within(event.target)) set(false);
     });
     document.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || menu.hidden) return;
       set(false);
       button.focus();
     });
-    button.parentElement.addEventListener('focusout', event => {
-      if (!menu.hidden && !button.parentElement.contains(event.relatedTarget)) set(false);
+    menu.addEventListener('focusout', event => {
+      if (!menu.hidden && event.relatedTarget && !within(event.relatedTarget)) set(false);
     });
+    return set;
   }
+
+  function wire() {
+    const header = document.querySelector('header.bar[data-root]');
+    if (!header) return;
+    const closers = [];
+    for (const button of header.querySelectorAll('.nav-more-btn, .account-btn, .menu-btn')) {
+      const set = disclosure(button, () => closers);
+      if (set) closers.push(set);
+    }
+    // The page in the other language is the same page: it keeps what the address asks (a listing, a booking, the stay
+    // the page opens on), but for the home page, whose sections are named in each language.
+    const onHome = header.querySelector('.brand')?.getAttribute('href') === '#top';
+    for (const link of document.querySelectorAll('#other-lang, [data-other-lang]')) {
+      link.setAttribute('href', link.getAttribute('href') + location.search + (onHome ? '' : location.hash));
+    }
+    if (keep) {
+      for (const link of document.querySelectorAll('[data-nav-keep]')) {
+        if (!link.getAttribute('href').includes('?api=')) link.setAttribute('href', link.getAttribute('href') + keep);
+      }
+    }
+    const home = header.getAttribute('data-root');
+    for (const button of document.querySelectorAll('[data-signout]')) {
+      button.addEventListener('click', () => {
+        if (window.OpenStay) window.OpenStay.token.clear();
+        else store.remove(TOKEN);
+        store.remove(SEEN);
+        location.href = home + keep;
+      });
+    }
+    learn();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
+  else wire();
 })();

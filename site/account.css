@@ -264,12 +264,6 @@
   font: 0.92rem/1.5 var(--body);
   margin: 0 0 14px;
 }
-.bar .linkbtn {
-  margin-left: auto;
-}
-.bar .pill-btn + .linkbtn {
-  margin-left: 0;
-}
 @media (max-width: 480px) {
   .kv {
     grid-template-columns: 1fr;
@@ -1253,11 +1247,6 @@
   background: var(--teal);
   color: var(--on-teal);
   font: 700 0.78rem/1 var(--body);
-}
-.nav .count-badge {
-  margin-left: 6px;
-  min-width: 20px;
-  height: 20px;
 }
 .thread-empty {
   display: grid;

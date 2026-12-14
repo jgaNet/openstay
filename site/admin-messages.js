@@ -22,10 +22,6 @@
   if (!auth)
     return void (location.href =
       up + 'login/' + (S.keep ? S.keep + '&' : '?') + 'next=' + encodeURIComponent(location.pathname + location.hash));
-  document.getElementById('signout').addEventListener('click', () => {
-    S.token.clear();
-    location.href = up + S.keep;
-  });
   document.querySelectorAll('a[data-keep]').forEach(a => a.setAttribute('href', a.getAttribute('href') + S.keep));
 
   const refused = r => {

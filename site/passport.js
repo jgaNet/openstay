@@ -26,10 +26,6 @@
   }
   const auth = S.token.get();
   if (!auth) return void (location.href = loginHref());
-  $('signout')?.addEventListener('click', () => {
-    S.token.clear();
-    location.href = '../' + S.keep;
-  });
 
   let passport = null;
   let photoUrl = null;
@@ -293,6 +289,12 @@
     hide();
     busy($('photo-pick'), async () => {
       const done = await command('/accounts/me/passport/photo', { method: 'PUT', auth, raw: file });
+      // The avatar of the bar is the passport's photo: the next page learns it again.
+      try {
+        localStorage.removeItem('openstay.nav');
+      } catch {
+        /* nothing kept */
+      }
       e.target.value = '';
       if (done) {
         await refresh();
@@ -305,6 +307,12 @@
     hide();
     busy(e.currentTarget, async () => {
       const done = await command('/accounts/me/passport/photo/remove', { auth });
+      // The avatar of the bar is the passport's photo: the next page learns it again.
+      try {
+        localStorage.removeItem('openstay.nav');
+      } catch {
+        /* nothing kept */
+      }
       if (done) {
         await refresh();
         show('ok', T.photoRemoved);

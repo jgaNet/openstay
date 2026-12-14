@@ -14,10 +14,6 @@
   if (!auth)
     return void (location.href =
       '../../login/' + (S.keep ? S.keep + '&' : '?') + 'next=' + encodeURIComponent(location.pathname));
-  document.getElementById('signout').addEventListener('click', () => {
-    S.token.clear();
-    location.href = '../../' + S.keep;
-  });
   document.querySelectorAll('a[data-keep]').forEach(a => a.setAttribute('href', a.getAttribute('href') + S.keep));
 
   // Already acting as someone: this page is the administrator's, not the account's.
