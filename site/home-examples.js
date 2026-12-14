@@ -108,3 +108,32 @@ window.OpenStayHomeExamples = async function ({ T, locale, cards, cats, eur, eur
   show('all');
   return true;
 };
+
+// The row of filters scrolls sideways: its edges fade where more filters wait, and on a computer a round arrow on each
+// such edge scrolls it by most of its width. The row itself is replaced once the examples arrive, so the rail asks for
+// it at each event. The arrows are for the mouse: the keyboard reaches every filter, which scrolls into view.
+document.querySelectorAll('.cats-rail').forEach(rail => {
+  const row = () => rail.querySelector('.cats');
+  const update = () => {
+    const r = row();
+    const room = r && !r.hidden ? r.scrollWidth - r.clientWidth : 0;
+    rail.classList.toggle('can-left', room > 1 && r.scrollLeft > 1);
+    rail.classList.toggle('can-right', room > 1 && r.scrollLeft < room - 1);
+  };
+  const step = dir => {
+    const r = row();
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    r.scrollBy({ left: dir * r.clientWidth * 0.7, behavior: smooth ? 'smooth' : 'auto' });
+  };
+  rail.querySelector('.cats-step.prev').addEventListener('click', () => step(-1));
+  rail.querySelector('.cats-step.next').addEventListener('click', () => step(1));
+  rail.addEventListener('scroll', update, true);
+  new MutationObserver(update).observe(rail, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['hidden'],
+  });
+  new ResizeObserver(update).observe(rail);
+  update();
+});

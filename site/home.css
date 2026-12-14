@@ -432,13 +432,94 @@ input:focus-visible {
 }
 
 /* categories */
+/* The filters' rail: the row scrolls sideways, fades at an edge where more filters wait, and on a computer shows a round
+   arrow there (home-examples.js says which edges). */
+.cats-rail {
+  position: relative;
+  margin-bottom: 22px;
+}
 .cats {
+  --clear-left: 0px;
+  --fade-left: 0px;
+  --clear-right: 0px;
+  --fade-right: 0px;
   display: flex;
   gap: 10px;
   overflow-x: auto;
   padding-block: 4px;
-  margin-bottom: 22px;
   scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 48px;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent var(--clear-left),
+    #000 var(--fade-left),
+    #000 calc(100% - var(--fade-right)),
+    transparent calc(100% - var(--clear-right))
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent var(--clear-left),
+    #000 var(--fade-left),
+    #000 calc(100% - var(--fade-right)),
+    transparent calc(100% - var(--clear-right))
+  );
+}
+.cats > .cat {
+  scroll-snap-align: start;
+}
+.cats-rail.can-left .cats {
+  --fade-left: 72px;
+}
+.cats-rail.can-right .cats {
+  --fade-right: 96px;
+}
+/* Where an arrow shows, the band under it is clear, and the filters come in beside it. */
+@media (hover: hover) and (pointer: fine) {
+  .cats-rail.can-left .cats {
+    --clear-left: 30px;
+    --fade-left: 110px;
+  }
+  .cats-rail.can-right .cats {
+    --clear-right: 30px;
+    --fade-right: 110px;
+  }
+}
+.cats-step {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+.cats-step svg {
+  width: 14px;
+  height: 14px;
+}
+.cats-step:hover {
+  border-color: var(--ink);
+}
+.cats-step.prev {
+  left: -4px;
+}
+.cats-step.next {
+  right: -4px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .cats-rail.can-left .cats-step.prev,
+  .cats-rail.can-right .cats-step.next {
+    display: grid;
+  }
 }
 .cats::-webkit-scrollbar {
   display: none;

@@ -77,15 +77,18 @@ for (const path of ['/', '/en/']) {
     const { page, close } = await open(path, WINDOWS[0]);
     try {
       const placed = await page.evaluate(() => {
-        const cats = document.querySelector('.cats');
+        // The row stands in its rail, which scrolls it sideways; the rail is what stands above the title.
+        const cats = document.querySelector('.cats-rail');
         const head = document.querySelector('.sec-head');
         return {
+          inRail: !!cats.querySelector(':scope > .cats'),
           inHero: !!cats.closest('.hero'),
           before:
             cats.parentElement === head.parentElement &&
             !!(cats.compareDocumentPosition(head) & Node.DOCUMENT_POSITION_FOLLOWING),
         };
       });
+      assert.equal(placed.inRail, true);
       assert.equal(placed.inHero, false);
       assert.equal(placed.before, true);
     } finally {
