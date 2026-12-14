@@ -347,10 +347,10 @@ test('on a phone, the header is one line: the logo and the language, sticky as t
   }
 });
 
-test('the home pages show the way to /connect above the fold on a phone, and it passes axe', async () => {
+test('the home pages show hosts the way to the assistant that lets and manages their place above the fold on a phone, and it passes axe', async () => {
   for (const [home, target, words] of [
-    ['/', '/connect/', /Réservez depuis ChatGPT, Claude ou votre IA/],
-    ['/en/', '/en/connect/', /Book from ChatGPT, Claude or your AI/],
+    ['/', '/assistant/hosts/', /Louez et gérez votre logement avec votre\sIA/],
+    ['/en/', '/en/assistant/hosts/', /Let and manage your place with your\sAI/],
   ]) {
     for (const colorScheme of ['light', 'dark']) {
       const context = await browser.newContext({ ...PHONE, colorScheme });
@@ -372,7 +372,7 @@ test('the home pages show the way to /connect above the fold on a phone, and it 
         });
         assert.deepEqual(violations, []);
         await badge.click();
-        await page.waitForSelector('.int-card');
+        await page.waitForURL(u => new URL(u).pathname === target);
         assert.equal(new URL(page.url()).pathname, target);
       } finally {
         await context.close();
