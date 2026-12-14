@@ -484,6 +484,265 @@ input:focus-visible {
   height: 20px;
 }
 
+/* Horizon: the hero is a dusk over the hills, the host band the same hills smaller, the foot of the page the dawn.
+   The colours are the charter's whatever the theme: the hero is a night sky in light and dark alike. */
+.hero.horizon {
+  position: relative;
+  overflow: hidden;
+  color: #f3efe6;
+  background: linear-gradient(180deg, #0b2433 0%, #123f57 45%, #2e6278 68%, #c98a52 86%, #e9a75a 100%);
+  padding-bottom: 330px;
+}
+/* The sunset: on load the sun goes down behind the ridges, the haze of the day gives way to the amber glow, the
+   reflection lights up on the water and the first stars come out. Every rule below holds the final picture; the
+   animations only play from the earlier one, once, and not at all for those who ask for less motion. */
+.hero.horizon > .wrap {
+  position: relative;
+  z-index: 1;
+}
+.horizon-scene {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 360px;
+  pointer-events: none;
+}
+.hz-sun {
+  fill: #f5b800;
+}
+.hz-haze {
+  opacity: 0;
+}
+.hz-glint {
+  opacity: 0.75;
+}
+.hero.horizon::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 62%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 58% 14%, #f3efe6 0 1.4px, transparent 2px),
+    radial-gradient(circle at 66% 30%, #f3efe6 0 1px, transparent 1.6px),
+    radial-gradient(circle at 74% 9%, #f3efe6 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 81% 24%, #f3efe6 0 1px, transparent 1.6px),
+    radial-gradient(circle at 87% 12%, #f3efe6 0 1.3px, transparent 1.9px),
+    radial-gradient(circle at 93% 34%, #f3efe6 0 1px, transparent 1.6px),
+    radial-gradient(circle at 96% 6%, #f3efe6 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 70% 44%, #f3efe6 0 0.9px, transparent 1.5px),
+    radial-gradient(circle at 4% 10%, #f3efe6 0 1.1px, transparent 1.7px),
+    radial-gradient(circle at 12% 28%, #f3efe6 0 0.9px, transparent 1.5px);
+  opacity: 0.8;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hz-sun {
+    transform-box: fill-box;
+    animation: hz-set 7s cubic-bezier(0.3, 0.05, 0.3, 1) 0.2s backwards;
+  }
+  .hz-haze {
+    animation: hz-haze 6.5s ease-in 0.2s backwards;
+  }
+  .hz-glow {
+    animation: hz-glow 6s ease-out 1.2s backwards;
+  }
+  .hz-glint {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation:
+      hz-glint 2.2s ease-out 4.6s backwards,
+      hz-shimmer 2.4s ease-in-out 6.8s 3 alternate;
+  }
+  .hero.horizon::before {
+    animation:
+      hz-stars 2.6s ease-in 5.6s backwards,
+      hz-twinkle 2.2s ease-in-out 8.2s 4 alternate;
+  }
+}
+@keyframes hz-set {
+  from {
+    transform: translateY(-120px);
+    fill: #ffe7a1;
+  }
+  60% {
+    fill: #f8c93a;
+  }
+}
+@keyframes hz-haze {
+  from {
+    opacity: 1;
+  }
+}
+@keyframes hz-glow {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes hz-glint {
+  from {
+    opacity: 0;
+    transform: scaleX(0.3);
+  }
+}
+@keyframes hz-shimmer {
+  to {
+    opacity: 0.55;
+    transform: scaleX(0.9);
+  }
+}
+@keyframes hz-stars {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes hz-twinkle {
+  to {
+    opacity: 0.45;
+  }
+}
+.horizon-shore {
+  position: absolute;
+  left: -5%;
+  right: -5%;
+  bottom: -1px;
+  height: 56px;
+  background: var(--bg);
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  z-index: 1;
+}
+.hero.horizon .wrap {
+  position: relative;
+  z-index: 2;
+}
+.horizon .kicker {
+  margin: 0 0 14px;
+  font:
+    600 0.95rem/1 'Barlow Condensed',
+    var(--body);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #f5b800;
+}
+.hero.horizon h1 {
+  font-size: clamp(2.6rem, 6vw, 4.6rem);
+  max-width: 14ch;
+}
+.hero.horizon h1 span {
+  color: #f5b800;
+  font-style: italic;
+}
+.hero.horizon p.lede {
+  color: #cfe0e4;
+}
+.horizon .announce {
+  background: rgba(243, 239, 230, 0.1);
+  border-color: rgba(243, 239, 230, 0.35);
+  color: #f3efe6;
+  backdrop-filter: blur(6px);
+}
+.horizon .announce b {
+  background: #f5b800;
+  color: #0b2433;
+}
+.horizon .announce:focus-visible {
+  outline-color: #f5b800;
+}
+.horizon .ask {
+  border-color: rgba(243, 239, 230, 0.3);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+.horizon .chip,
+.horizon .cat {
+  background: rgba(11, 36, 51, 0.35);
+  border-color: rgba(243, 239, 230, 0.3);
+  color: #f3efe6;
+  backdrop-filter: blur(6px);
+}
+.horizon .chip:hover {
+  color: #fff;
+  border-color: rgba(243, 239, 230, 0.7);
+}
+.horizon .cat[aria-pressed='true'] {
+  background: #f3efe6;
+  border-color: #f3efe6;
+  color: #0b2433;
+}
+.horizon .trust {
+  color: #e6eef0;
+}
+.horizon .trust svg {
+  color: #f5b800;
+}
+/* A section's label, above its title: one or two words in the logo's capitals. */
+.leg {
+  margin: 0 0 10px;
+  font:
+    600 0.85rem/1 'Barlow Condensed',
+    var(--body);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--teal);
+}
+.host .leg {
+  color: #f5b800;
+}
+.host.horizon {
+  position: relative;
+  overflow: hidden;
+  padding-bottom: 150px;
+  background: linear-gradient(180deg, #0b2433 0%, #123f57 70%, #2e6278 100%);
+}
+.host.horizon::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 140px;
+  background: url('brand/horizon-range.svg') center bottom / cover no-repeat;
+  pointer-events: none;
+}
+.host.horizon > * {
+  position: relative;
+  z-index: 1;
+}
+.horizon-dawn {
+  height: 200px;
+  margin-top: 40px;
+  background:
+    url('brand/horizon-dawn.svg') center bottom / cover no-repeat,
+    linear-gradient(180deg, transparent 40%, rgba(233, 167, 90, 0.25) 100%);
+}
+.horizon-dawn + footer {
+  border-top: 0;
+  background: #1b4a61;
+  color: #e6eef0;
+}
+@media (max-width: 640px) {
+  .hero.horizon {
+    padding-bottom: 190px;
+  }
+  .horizon-scene {
+    width: 920px;
+    height: 230px;
+    left: calc((100% - 920px) * 0.72);
+  }
+  .horizon-shore {
+    height: 32px;
+  }
+  .horizon .chips .chip:nth-child(n + 3) {
+    display: none;
+  }
+  .host.horizon {
+    padding-bottom: 110px;
+  }
+  .host.horizon::after {
+    height: 100px;
+  }
+  .horizon-dawn {
+    height: 120px;
+  }
+}
+
 /* sections */
 section {
   padding-block: 40px;

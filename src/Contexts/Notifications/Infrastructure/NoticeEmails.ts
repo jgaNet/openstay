@@ -816,7 +816,7 @@ const COLOURS = {
   teal: '#1b4a61',
   tealInk: '#0b2433',
   tealSoft: '#ddebec',
-  stampInk: '#0b6b5f',
+  stampInk: '#7a5600',
 } as const;
 const BODY_FONT = "Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const DISPLAY_FONT = "'Fraunces', Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";

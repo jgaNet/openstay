@@ -8,7 +8,7 @@ describe('The welcome stamp of the welcome email (ADR 145)', () => {
   it('is the passport’s own drawing: its star, its words on their arcs, its day on the band, in the passport’s ink and tilt', () => {
     const svg = welcomeStampSvg(stamp);
 
-    expect(svg).toMatch(/^<svg width="160" height="160" color="#0b6b5f" xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+    expect(svg).toMatch(/^<svg width="160" height="160" color="#7a5600" xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
     expect(svg).toContain('aria-label="Bienvenue, Akoste, 11 déc. 2026"');
     expect(svg).toContain('<polygon');
     expect(svg).toContain('startOffset="50%">BIENVENUE</textPath>');

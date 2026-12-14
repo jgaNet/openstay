@@ -25,7 +25,7 @@ interface InkStamp {
 }
 
 /** The passport's ink (`site/passport.css`, `.stamp.ink-welcome`, in light): the stamp is the same one, in the same ink. */
-const INK = '#0b6b5f';
+const INK = '#7a5600';
 /** Twice the size the email shows it at, so that it stays sharp on a dense screen. */
 const WIDTH = 360;
 
