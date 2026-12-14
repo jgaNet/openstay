@@ -117,6 +117,9 @@ function world({ status = 200 } = {}) {
         ],
       };
     if (path === '/conversations/unread') return { status: 200, data: { total: 0 } };
+    // The bar asks who is signed in: a host, so that it shows what a host sees.
+    if (path === '/accounts/me')
+      return { status: 200, data: { id: 'h1', email: 'host@example.com', roles: ['traveller', 'host'] } };
     return { status: 404, data: { message: 'Not found' } };
   };
   return { asked, answer };
@@ -202,6 +205,17 @@ for (const { prefix, lang, words } of [
         await page.waitForSelector('table.host-bookings');
         assert.deepEqual(w.asked[0], { from: '2027-03-01', to: '2027-04-01' });
         assert.deepEqual(await rows(page), ['b1', 's1', 'b2', 's2']);
+        // The page is a tab of "My bookings": the host goes from the stays they booked to the bookings received, and the
+        // bar marks Bookings.
+        await page.waitForSelector('.sub-tabs', { state: 'visible' });
+        assert.deepEqual(
+          await page.$$eval('.sub-tabs a', as => as.map(a => [a.getAttribute('href'), a.getAttribute('aria-current')])),
+          [
+            ['../bookings/', null],
+            ['../host-bookings/', 'page'],
+          ],
+        );
+        assert.equal(await page.getAttribute('.tabbar a[href$="/bookings/"]', 'aria-current'), 'page');
         assert.equal(await page.textContent('#period'), words.period);
         // A legend says what each origin's colour means.
         assert.deepEqual(await page.$$eval('.origin-legend .origin-badge', bs => bs.map(b => b.className)), [
