@@ -638,7 +638,8 @@
     const E = T.elsewhere;
     const box = document.createElement('section');
     box.className = 'auth-card elsewhere-figures';
-    list.appendChild(box);
+    // Below the listings, beside the host's other tools: the listings come first on the page.
+    document.getElementById('elsewhere-tool').replaceChildren(box);
     const year = String(new Date().getUTCFullYear());
     const money = (amount, currency) => S.money(amount, currency, T.locale);
     const render = (channels, earnings, taxes, asked) => {
