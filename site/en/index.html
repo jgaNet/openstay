@@ -206,32 +206,24 @@
     <div class="wrap">
       <p class="kicker">Set off. Arrive. Set off again.</p>
       <h1>Stays in people's homes. <span>0% commission.</span></h1>
-      <p class="lede">Say what you are looking for, the way you would tell a friend. Akoste understands, and answers with the total price, not a nightly rate that swells at the end.</p>
+      <p class="lede">Say what you are looking for, the way you would tell a friend. Akoste answers with the total price.</p>
       <form class="ask" id="ask" aria-label="Describe your stay">
         <textarea id="ask-input" rows="1" placeholder="A flat in Nantes from 12 to 15 March, 2 adults, under €100 a night" autocomplete="off" enterkeyhint="search"></textarea>
         <div class="ask-send">
-          <button type="submit" id="ask-go"><svg aria-hidden="true" style="width:18px;height:18px"><use href="#ic-search"/></svg><span id="ask-go-label">Ask</span></button>
-          <button type="button" id="ask-where" aria-haspopup="menu" aria-expanded="false" aria-controls="ask-menu" aria-label="Choose where to ask"><svg aria-hidden="true" viewBox="0 0 12 12" style="width:12px;height:12px"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button type="button" id="ask-go" aria-haspopup="menu" aria-expanded="false" aria-controls="ask-menu"><svg aria-hidden="true" style="width:18px;height:18px"><use href="#ic-search"/></svg><span id="ask-go-label">Ask</span><svg aria-hidden="true" viewBox="0 0 12 12" style="width:12px;height:12px"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <div class="ask-menu" id="ask-menu" role="menu" aria-label="Where to ask" hidden>
-            <button type="button" role="menuitemradio" aria-checked="true" data-dest="openstay" data-label="Ask">On Akoste (Demo)</button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-dest="chatgpt" data-label="Ask ChatGPT">In ChatGPT <span aria-hidden="true">↗</span></button>
-            <button type="button" role="menuitemradio" aria-checked="false" data-dest="claude" data-label="Ask Claude">In Claude <span aria-hidden="true">↗</span></button>
+            <button type="button" role="menuitemradio" aria-checked="true" data-dest="openstay">On Akoste (Demo)</button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-dest="chatgpt">In ChatGPT <span aria-hidden="true">↗</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-dest="claude">In Claude <span aria-hidden="true">↗</span></button>
             <div class="ask-menu-help"><a id="add-chatgpt" href="#" target="_blank" rel="noopener" hidden>Add Akoste to ChatGPT</a><a href="connect/">Connect Akoste to your assistant</a></div>
           </div>
         </div>
       </form>
       <a class="announce" href="connect/"><b>New</b><span>Book from ChatGPT, Claude or your AI</span><span class="announce-more">Connect Akoste to your assistant</span><span aria-hidden="true">→</span></a>
       <div class="chips" aria-label="Example requests">
-        <button type="button" class="chip">A house by the sea in Brittany for 4, a week in July</button>
-        <button type="button" class="chip">A chalet in the mountains from 20 to 27 February, pets welcome</button>
-        <button type="button" class="chip">A room in the countryside this weekend, under €70</button>
-        <button type="button" class="chip">Two hotel rooms in Nantes for 4 adults, 3 nights</button>
-      </div>
-      <div class="trust">
-        <span><svg aria-hidden="true"><use href="#ic-check"/></svg>No commission, for you or for the host</span>
-        <span><svg aria-hidden="true"><use href="#ic-check"/></svg>The full price from the first search</span>
-        <span><svg aria-hidden="true"><use href="#ic-check"/></svg>Never the same night twice</span>
-        <span><svg aria-hidden="true"><use href="#ic-check"/></svg>Open source</span>
+        <button type="button" class="chip" data-ask="A house by the sea in Brittany for 4, a week in July">Seaside in Brittany</button>
+        <button type="button" class="chip" data-ask="A chalet in the mountains from 20 to 27 February, pets welcome">Chalet in February</button>
+        <button type="button" class="chip" data-ask="A room in the countryside this weekend, under €70">Countryside weekend</button>
       </div>
     </div>
     <svg class="horizon-scene" viewBox="0 0 1440 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
@@ -777,18 +769,17 @@
   // Where the request goes: Akoste's own search, or the person's assistant with Akoste in it. ChatGPT calls the Akoste app
   // by its name (@Akoste), once it is published in its directory and connected; Claude uses the Akoste connector its user
   // added. The links prefill the request (?q=), observed and not documented by either: the person reads it and sends it there.
-  // The destination is remembered in this browser only.
+  // The button opens the menu and a choice sends the request there; Enter and the examples send it where the person
+  // asked last. The destination is remembered in this browser only.
   const DEST = 'openstay.askDestination';
   const menu = document.getElementById('ask-menu');
-  const where = document.getElementById('ask-where');
-  const goLabel = document.getElementById('ask-go-label');
+  const where = document.getElementById('ask-go');
   let destination = 'openstay';
   function choose(dest) {
     const item = menu.querySelector(`[data-dest="${dest}"]`);
     if (!item) return;
     destination = dest;
     menu.querySelectorAll('[role=menuitemradio]').forEach(x => x.setAttribute('aria-checked', x === item ? 'true' : 'false'));
-    goLabel.textContent = item.dataset.label + (dest === 'openstay' ? '' : ' ↗');
     try { localStorage.setItem(DEST, dest); } catch { /* a private window keeps nothing */ }
   }
   try { choose(localStorage.getItem(DEST) || 'openstay'); } catch { choose('openstay'); }
@@ -802,6 +793,7 @@
     choose(item.dataset.dest);
     openMenu(false);
     where.focus();
+    document.getElementById('ask').requestSubmit();
   }));
   menu.addEventListener('keydown', e => {
     const items = [...menu.querySelectorAll('[role=menuitemradio]')];
@@ -828,7 +820,7 @@
     if (v) answer(v);
   });
   // A suggested request goes where the person chose, as one they typed.
-  document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => { askInput.value = c.textContent; grow(); document.getElementById('ask').requestSubmit(); }));
+  document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => { askInput.value = c.dataset.ask || c.textContent; grow(); document.getElementById('ask').requestSubmit(); }));
   const cp = document.getElementById('c-price'), cn = document.getElementById('c-nights');
   function calc() {
     const g = +cp.value * +cn.value;
