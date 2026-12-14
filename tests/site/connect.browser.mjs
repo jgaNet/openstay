@@ -122,6 +122,8 @@ for (const { path, lang, h1 } of PAGES) {
           assert.ok(overflow <= 0, `the page scrolls sideways by ${overflow}px`);
           // Every manual setup open, so that axe reads the steps too.
           for (const s of await page.$$('details.manual > summary')) await s.click();
+          // The clicks scrolled the page: back at its top, no link is left under the sticky bar, beside its logo.
+          await page.evaluate(() => window.scrollTo(0, 0));
           assert.deepEqual(await axe(page), []);
           assert.deepEqual(errors, []);
           if (SHOTS) {

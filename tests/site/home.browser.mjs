@@ -1,0 +1,95 @@
+// The home page's first screen, in a real browser (Chromium, through Playwright), in both languages: on a desktop window the
+// hero is the window under the bar and the whole horizon is in it, the sun and the water included, with no scroll; the kinds
+// of stay are above the results' title, not in the hero. The API is not reached.
+// `yarn test:site`.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { chromium } from 'playwright';
+
+const SITE = join(process.cwd(), 'site');
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' }; // prettier-ignore
+
+let server;
+let origin;
+let browser;
+
+before(async () => {
+  server = createServer(async (req, res) => {
+    let path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
+    if (path.endsWith('/')) path += 'index.html';
+    try {
+      const body = await readFile(join(SITE, path));
+      res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' });
+      res.end(body);
+    } catch {
+      res.writeHead(404, { 'content-type': 'text/html' });
+      res.end(await readFile(join(SITE, '404.html')));
+    }
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  origin = `http://127.0.0.1:${server.address().port}`;
+  browser = await chromium.launch();
+});
+
+after(async () => {
+  await browser?.close();
+  await new Promise(r => server?.close(r));
+});
+
+/** The page at a window's size, in its final picture (no animation), the API refused. */
+async function open(path, viewport) {
+  const context = await browser.newContext({ viewport, reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  await page.route(/^https:\/\/api\./, route => route.abort());
+  await page.goto(origin + path);
+  return { page, close: () => context.close() };
+}
+
+const WINDOWS = [
+  { width: 1288, height: 718 },
+  { width: 1366, height: 768 },
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+];
+
+for (const path of ['/', '/en/']) {
+  for (const viewport of WINDOWS) {
+    test(`${path} shows the whole horizon without a scroll in a ${viewport.width}×${viewport.height} window`, async () => {
+      const { page, close } = await open(path, viewport);
+      try {
+        const at = await page.evaluate(() => {
+          const box = s => document.querySelector(s).getBoundingClientRect();
+          return { hero: box('.hero').bottom, sun: box('.hz-sun').bottom, scene: box('.horizon-scene').height };
+        });
+        assert.ok(at.hero <= viewport.height, `the hero ends at ${at.hero}, below the window's ${viewport.height}`);
+        assert.ok(at.sun <= viewport.height, 'the sun is in the window');
+        assert.ok(at.scene >= 220, `the scene is ${at.scene}px tall`);
+      } finally {
+        await close();
+      }
+    });
+  }
+
+  test(`${path} sets the kinds of stay above the results' title, not in the hero`, async () => {
+    const { page, close } = await open(path, WINDOWS[0]);
+    try {
+      const placed = await page.evaluate(() => {
+        const cats = document.querySelector('.cats');
+        const head = document.querySelector('.sec-head');
+        return {
+          inHero: !!cats.closest('.hero'),
+          before:
+            cats.parentElement === head.parentElement &&
+            !!(cats.compareDocumentPosition(head) & Node.DOCUMENT_POSITION_FOLLOWING),
+        };
+      });
+      assert.equal(placed.inHero, false);
+      assert.equal(placed.before, true);
+    } finally {
+      await close();
+    }
+  });
+}
