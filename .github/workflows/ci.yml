@@ -57,6 +57,10 @@ jobs:
       - name: Conventions
         run: yarn check:conventions
 
+      # The brand is one file (brand/brand.json): applied everywhere, every lockup the one it draws, no former name left.
+      - name: Brand
+        run: yarn brand:check
+
       - name: Format
         run: yarn format:check
 

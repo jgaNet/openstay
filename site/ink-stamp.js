@@ -290,12 +290,18 @@
         svg('text', { 'font-size': 9, 'letter-spacing': 3, 'font-weight': 700, dy: 8 }, [
           svg('textPath', { href: `#${id}b`, startOffset: '50%' }, '✦ AKOSTE ✦'),
         ]),
-        // The arch of Akoste's logo (site/brand/openstay-icon.svg): its open door, its sun on the sill and its quay, inked as the rest.
-        svg('g', { transform: 'translate(70.65 55.5) scale(0.55)', fill: 'none', stroke: 'currentColor' }, [
-          svg('path', { d: 'M3 38V17a14 14 0 0 1 28 0v21', 'stroke-width': 4.4 }),
-          svg('path', { d: 'M10 31a7 7 0 0 1 14 0z', fill: 'currentColor', stroke: 'none' }),
-          svg('path', { d: 'M0 31h7M27 31h7M7 35.5h20', 'stroke-width': 3.2 }),
+        // brand:mark — the logo, inked as the rest: drawn by brand/brand.mjs from brand/mark-small.svg, never edited here.
+        svg('g', { transform: 'translate(70.65 55.5) scale(0.55)' }, [
+          svg('path', { d: 'M3 38V17a14 14 0 0 1 28 0v21', fill: 'none', stroke: 'currentColor', 'stroke-width': 4.4 }),
+          svg('path', { d: 'M10 31a7 7 0 0 1 14 0z', fill: 'currentColor' }),
+          svg('path', {
+            d: 'M0 31h7M27 31h7M7 35.5h20',
+            stroke: 'currentColor',
+            'stroke-width': 3.2,
+            fill: 'currentColor',
+          }),
         ]),
+        // brand:mark end
         svg('rect', { x: 36, y: 78, width: 88, height: 16, rx: 2 }),
         text(89.5, fit(date, 80, 10, 0.8), date, { class: 'on-ink', 'letter-spacing': 0.8 }),
       ]),
