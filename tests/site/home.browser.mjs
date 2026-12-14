@@ -93,3 +93,35 @@ for (const path of ['/', '/en/']) {
     }
   });
 }
+
+for (const path of ['/', '/en/']) {
+  test(`${path} sets the way to /connect as a card beside the title on a wide window, and as a pill under the search below`, async () => {
+    for (const viewport of [...WINDOWS, { width: 1199, height: 800 }]) {
+      const { page, close } = await open(path, viewport);
+      try {
+        const at = await page.evaluate(() => {
+          const box = s => document.querySelector(s).getBoundingClientRect();
+          const a = document.querySelector('.hero a.announce');
+          return {
+            card: getComputedStyle(a).position === 'absolute',
+            announce: box('.hero a.announce'),
+            others: ['.hero h1', '.hero .lede', '#ask'].map(s => [s, box(s)]),
+          };
+        });
+        const where = `${viewport.width}×${viewport.height}`;
+        if (viewport.width >= 1200) {
+          assert.ok(at.card, `a card at ${where}`);
+          for (const [name, b] of at.others) {
+            const apart = at.announce.right <= b.left || b.right <= at.announce.left || at.announce.bottom <= b.top || b.bottom <= at.announce.top; // prettier-ignore
+            assert.ok(apart, `the card overlaps ${name} at ${where}`);
+          }
+        } else {
+          assert.ok(!at.card, `a pill at ${where}`);
+          assert.ok(at.announce.top >= at.others[2][1].bottom, `the pill is under the search at ${where}`);
+        }
+      } finally {
+        await close();
+      }
+    }
+  });
+}
