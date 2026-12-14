@@ -53,6 +53,7 @@
       maxPrice: p.get('maxPrice') || '',
       pets: p.get('pets') === 'true',
       free: p.get('free') === 'true',
+      venues: p.get('venues') === 'true',
       amenities: list('amenities'),
       settings: list('settings'),
       kind: KINDS.includes(p.get('kind')) ? p.get('kind') : 'all',
@@ -73,6 +74,7 @@
     if (q.maxPrice) p.set('maxPrice', q.maxPrice);
     if (q.pets) p.set('pets', 'true');
     if (q.free) p.set('free', 'true');
+    if (q.venues) p.set('venues', 'true');
     for (const k of LIST) if (q[k].length) p.set(k, q[k].join(','));
     if (q.kind !== 'all') p.set('kind', q.kind);
     if (q.sort !== 'default') p.set('sort', q.sort);
@@ -107,6 +109,8 @@
       maxPrice: F.maxPrice.value.trim().replace(',', '.'),
       pets: F.pets.checked,
       free: F.free.checked,
+      // The event venues are asked from the address (the home page's « Trouver un lieu »), and kept while the search changes.
+      venues: asked().venues,
       amenities: checked('amenities'),
       settings: checked('settings'),
       kind: F.kind.value,
@@ -166,6 +170,7 @@
     }
     if (q.pets) p.set('pets', 'true');
     if (q.free) p.set('free', 'true');
+    if (q.venues) p.set('venues', 'true');
     for (const k of LIST) if (q[k].length) p.set(k, q[k].join(','));
     if (q.sort === 'rating') p.set('sort', 'rating');
     return get(`/listings?${p}`);
@@ -316,7 +321,7 @@
     cards.setAttribute('aria-busy', 'true');
     const [h, r] = await Promise.all([
       q.kind === 'hotels' ? { status: 200, data: [] } : homes(q),
-      q.kind === 'homes' || q.free || q.pets || q.amenities.length || q.settings.length
+      q.kind === 'homes' || q.venues || q.free || q.pets || q.amenities.length || q.settings.length
         ? { status: 200, data: [] }
         : rooms(q),
     ]);

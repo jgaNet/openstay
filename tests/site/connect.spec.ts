@@ -352,14 +352,16 @@ describe('the pages', () => {
   });
 
   it.each([
-    ['site/index.html', 'Connecter votre IA'],
-    ['site/en/index.html', 'Connect your AI'],
-  ])('%s puts the way to /connect in its hero, and as a button in its assistant section', (file, button) => {
+    ['site/index.html', 'Connecter votre IA →'],
+    ['site/en/index.html', 'Connect your AI →'],
+  ])('%s leads hosts to their assistant from its hero, and to /connect from its assistant section', (file, link) => {
     const html = read(file);
     const start = html.indexOf('<section class="hero');
     const hero = html.slice(start, html.indexOf('</section>', start));
-    expect(hero).toContain('<a class="announce" href="connect/">');
-    expect(html).toContain(`<a class="pill-btn primary" href="connect/">${button}</a>`);
+    expect(hero).toContain('<a class="announce" href="assistant/hosts/">');
+    const at = html.indexOf('<section id="assistant"');
+    const assistant = html.slice(at, html.indexOf('</section>', at));
+    expect(assistant).toContain(`<a class="link" href="connect/">${link}</a>`);
   });
 
   it("the badge's colours meet AA on the home's own tokens, in both schemes", () => {

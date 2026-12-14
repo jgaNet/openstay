@@ -1,6 +1,6 @@
 // The home page's first screen, in a real browser (Chromium, through Playwright), in both languages: on a desktop window the
-// hero is the window under the bar and the whole horizon is in it, the sun and the water included, with no scroll; the kinds
-// of stay are above the results' title, not in the hero. The API is not reached.
+// hero is the window under the bar and the whole horizon is in it, the sun and the water included, with no scroll; below it, the
+// four ways to open a door fill the sentence's kind, and the venues lead to their search. The API is not reached.
 // `yarn test:site`.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -73,21 +73,35 @@ for (const path of ['/', '/en/']) {
     });
   }
 
-  test(`${path} sets the kinds of stay above the results' title, not in the hero`, async () => {
+  test(`${path} sets the four ways to open a door below the hero, each kind filling the sentence, and the venues to their search`, async () => {
     const { page, close } = await open(path, WINDOWS[0]);
     try {
-      const placed = await page.evaluate(() => {
-        const cats = document.querySelector('.cats');
-        const head = document.querySelector('.sec-head');
-        return {
-          inHero: !!cats.closest('.hero'),
-          before:
-            cats.parentElement === head.parentElement &&
-            !!(cats.compareDocumentPosition(head) & Node.DOCUMENT_POSITION_FOLLOWING),
-        };
-      });
-      assert.equal(placed.inHero, false);
-      assert.equal(placed.before, true);
+      const fr = path === '/';
+      const order = await page.$$eval('main > section', ss => ss.map(s => s.id || s.className));
+      assert.deepEqual(order, fr
+        ? ['hero horizon', 'logements', 'prix', 'comment', 'evenements', 'heberger', 'assistant', 'faq', 'app', 'transparence']
+        : ['hero horizon', 'homes', 'price', 'how', 'venues', 'host', 'assistant', 'faq', 'app', 'transparency']); // prettier-ignore
+      assert.equal(await page.locator('.hp-way').count(), 4);
+      // Every way out of the new sections stays in the page's language: no link climbs out of /en/.
+      assert.equal(await page.locator('.hp-venues .hp-btn').getAttribute('href'), 'search/?venues=true');
+      const hrefs = await page.$$eval('main > section[class^="hp-"] a, #assistant a', as =>
+        as.map(a => a.getAttribute('href')),
+      );
+      assert.deepEqual(
+        hrefs.filter(h => h.startsWith('../')),
+        [],
+      );
+      await page.locator('.hp-way[data-kind="hotels"]').click();
+      await page.locator('#ask-edit').waitFor({ state: 'visible' });
+      assert.equal(await page.locator('#ask-edit').getAttribute('data-blank'), 'place');
+      assert.equal(
+        await page.locator('[data-blank="kind"]').textContent(),
+        fr ? "une chambre d'hôtel" : 'a hotel room',
+      );
+      assert.equal(new URL(page.url()).pathname, path);
+      await page.keyboard.press('Escape');
+      await page.locator('.hp-way[data-kind="free"]').click();
+      assert.equal(await page.locator('[data-blank="kind"]').textContent(), fr ? 'un accueil gratuit' : 'a free stay');
     } finally {
       await close();
     }
@@ -95,7 +109,7 @@ for (const path of ['/', '/en/']) {
 }
 
 for (const path of ['/', '/en/']) {
-  test(`${path} sets the way to /connect as a card beside the title on a wide window, and as a pill under the search below`, async () => {
+  test(`${path} sets the hosts' message as a card beside the title on a wide window, and as a pill under the search below`, async () => {
     for (const viewport of [...WINDOWS, { width: 1199, height: 800 }]) {
       const { page, close } = await open(path, viewport);
       try {
@@ -122,6 +136,67 @@ for (const path of ['/', '/en/']) {
       } finally {
         await close();
       }
+    }
+  });
+}
+
+// The ask box is a sentence with blanks: each blank opens its editor, the place leads to the dates, a suggestion fills
+// them all, and "On Akoste" opens the search page with the criteria the sentence says; with no place, it asks where.
+for (const [path, empty, town, filled, search] of [
+  [
+    '/',
+    'Je cherche un logement où ? quand ? pour 2 voyageurs, à tout prix.',
+    'Douarnenez',
+    'Je cherche un logement à Douarnenez du 10 au 17 juil. pour 3 voyageurs, à 150 € max la nuit.',
+    { city: 'Douarnenez', checkIn: '2027-07-10', checkOut: '2027-07-17', guests: '3', maxPrice: '150' },
+  ],
+  [
+    '/en/',
+    "I'm looking for a place to stay where? when? for 2 guests, at any price.",
+    'Lisbon',
+    "I'm looking for a place to stay in Lisbon from 10 to 17 Jul for 3 guests, at €150 max a night.",
+    { city: 'Lisbon', checkIn: '2027-07-10', checkOut: '2027-07-17', guests: '3', maxPrice: '150' },
+  ],
+]) {
+  test(`${path} asks with a sentence whose blanks the person fills, then opens the search with them`, async () => {
+    const { page, close } = await open(path, { width: 1280, height: 860 });
+    try {
+      const said = async () =>
+        (await page.locator('#ask-sentence').innerText())
+          .replace(/\s+/g, ' ')
+          .replace(/ ([,.])/g, '$1')
+          .trim();
+      assert.equal(await said(), empty);
+      // With no place, Akoste asks where before searching.
+      await page.click('#ask-go');
+      await page.click('[data-dest="openstay"]');
+      assert.ok(await page.locator('#ask-edit input[name="place"]').isVisible(), 'the place is asked first');
+      await page.fill('#ask-edit input[name="place"]', town);
+      await page.press('#ask-edit input[name="place"]', 'Enter');
+      // The place leads to the dates.
+      await page.fill('#ask-edit input[name="checkIn"]', '2027-07-10');
+      await page.fill('#ask-edit input[name="checkOut"]', '2027-07-17');
+      await page.press('#ask-edit input[name="checkOut"]', 'Enter');
+      await page.click('[data-blank="guests"]');
+      await page.fill('#ask-edit input[name="guests"]', '3');
+      await page.press('#ask-edit input[name="guests"]', 'Enter');
+      await page.click('[data-blank="budget"]');
+      await page.fill('#ask-edit input[name="budget"]', '150');
+      await page.press('#ask-edit input[name="budget"]', 'Enter');
+      assert.equal(await said(), filled);
+      await page.click('#ask-go');
+      await page.click('[data-dest="openstay"]');
+      await page.waitForURL(/\/search\/\?/);
+      const asked = new URL(page.url()).searchParams;
+      for (const [k, v] of Object.entries(search)) assert.equal(asked.get(k), v, k);
+      // Back on the page, the sentence is the one the person left; a suggestion fills it again, without searching.
+      await page.goBack();
+      assert.equal(await said(), filled);
+      await page.locator('.chips .chip').first().click();
+      assert.ok(!page.url().includes('search'), 'a suggestion fills the sentence, it does not search');
+      assert.match(await said(), path === '/' ? /à Lisbonne/ : /in Lisbon/);
+    } finally {
+      await close();
     }
   });
 }
