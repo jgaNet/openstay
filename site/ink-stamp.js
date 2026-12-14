@@ -290,11 +290,11 @@
         svg('text', { 'font-size': 9, 'letter-spacing': 3, 'font-weight': 700, dy: 8 }, [
           svg('textPath', { href: `#${id}b`, startOffset: '50%' }, '✦ AKOSTE ✦'),
         ]),
-        // The house of Akoste's logo (site/brand/openstay-icon.svg): its roof, its walls and its round door, inked as the rest.
-        svg('g', { transform: 'translate(64 50.5)', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.6 }, [
-          svg('path', { d: 'M6 16 16 7l10 9', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
-          svg('path', { d: 'M9.5 14.5V25h13V14.5', 'stroke-linejoin': 'round' }),
-          svg('circle', { cx: 16, cy: 19, r: 2.6, fill: 'currentColor', stroke: 'none' }),
+        // The arch of Akoste's logo (site/brand/openstay-icon.svg): its open door, its sun on the sill and its quay, inked as the rest.
+        svg('g', { transform: 'translate(70.65 55.5) scale(0.55)', fill: 'none', stroke: 'currentColor' }, [
+          svg('path', { d: 'M3 38V17a14 14 0 0 1 28 0v21', 'stroke-width': 4.4 }),
+          svg('path', { d: 'M10 31a7 7 0 0 1 14 0z', fill: 'currentColor', stroke: 'none' }),
+          svg('path', { d: 'M0 31h7M27 31h7M7 35.5h20', 'stroke-width': 3.2 }),
         ]),
         svg('rect', { x: 36, y: 78, width: 88, height: 16, rx: 2 }),
         text(89.5, fit(date, 80, 10, 0.8), date, { class: 'on-ink', 'letter-spacing': 0.8 }),

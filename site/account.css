@@ -745,7 +745,7 @@
   border: 0;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.92);
-  color: #17201f;
+  color: #0b2433;
   width: 28px;
   height: 28px;
   cursor: pointer;
@@ -796,7 +796,7 @@
 
 /* My establishments: a room type inside its establishment, its tools folded. */
 .room-type {
-  border-top: 1px solid var(--line, #e3e7e6);
+  border-top: 1px solid var(--line, #e2dccf);
   padding-top: 12px;
   margin-top: 12px;
 }
@@ -805,7 +805,7 @@
 }
 .type-tools details,
 .head-actions details {
-  border: 1px solid var(--line, #e3e7e6);
+  border: 1px solid var(--line, #e2dccf);
   border-radius: 12px;
   padding: 10px 14px;
   margin: 8px 0;
@@ -915,7 +915,7 @@
   text-overflow: ellipsis;
 }
 .summary-title {
-  font: 700 1.15rem var(--display);
+  font: 500 1.15rem var(--display);
 }
 .summary-text .pill {
   justify-self: start;

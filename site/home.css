@@ -1,54 +1,54 @@
 /* Layout: a marketplace home. Sticky white bar, a search pill as the hero's instrument, horizontal categories,
    a card grid where the total price is the headline, a host calculator, a transparency ledger, questions. */
 :root {
-  --bg: #f6f7f6;
+  --bg: #f3efe6;
   --surface: #ffffff;
-  --ink: #17201f;
-  --muted: #5e6a68;
-  --line: #e3e7e5;
-  --teal: #0f766e;
-  --teal-ink: #0a4f4a;
-  --teal-soft: #dcf1ed;
-  --sun: #f59e0b;
-  --sun-soft: #fff1d6;
+  --ink: #0b2433;
+  --muted: #3d5562;
+  --line: #e2dccf;
+  --teal: #1b4a61;
+  --teal-ink: #0b2433;
+  --teal-soft: #ddebec;
+  --sun: #f5b800;
+  --sun-soft: #fbefc7;
   --on-teal: #ffffff;
-  --band: #0a4f4a;
+  --band: #0b2433;
   --shadow: 0 10px 30px rgba(23, 32, 31, 0.08);
-  --display: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --display: 'Fraunces', 'Inter', ui-sans-serif, system-ui, sans-serif;
   --body: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --r: 18px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #0f1513;
-    --surface: #161d1b;
-    --ink: #eef2f0;
-    --muted: #9eaba7;
-    --line: #26302d;
-    --teal: #2dd4bf;
-    --teal-ink: #a7efe3;
-    --teal-soft: #11332f;
-    --sun: #fbbf24;
-    --sun-soft: #3a2c10;
-    --on-teal: #0f1513;
-    --band: #0c3b37;
+    --bg: #0b2433;
+    --surface: #123447;
+    --ink: #f3efe6;
+    --muted: #a9bfc6;
+    --line: #24495d;
+    --teal: #9cc5cc;
+    --teal-ink: #cfe3e8;
+    --teal-soft: #173f52;
+    --sun: #f5b800;
+    --sun-soft: #3a2f0a;
+    --on-teal: #0b2433;
+    --band: #071a26;
     --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     color-scheme: dark;
   }
 }
 :root[data-theme='dark'] {
-  --bg: #0f1513;
-  --surface: #161d1b;
-  --ink: #eef2f0;
-  --muted: #9eaba7;
-  --line: #26302d;
-  --teal: #2dd4bf;
-  --teal-ink: #a7efe3;
-  --teal-soft: #11332f;
-  --sun: #fbbf24;
-  --sun-soft: #3a2c10;
-  --on-teal: #0f1513;
-  --band: #0c3b37;
+  --bg: #0b2433;
+  --surface: #123447;
+  --ink: #f3efe6;
+  --muted: #a9bfc6;
+  --line: #24495d;
+  --teal: #9cc5cc;
+  --teal-ink: #cfe3e8;
+  --teal-soft: #173f52;
+  --sun: #f5b800;
+  --sun-soft: #3a2f0a;
+  --on-teal: #0b2433;
+  --band: #071a26;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   color-scheme: dark;
 }
@@ -77,6 +77,7 @@ h1,
 h2,
 h3 {
   font-family: var(--display);
+  font-weight: 500;
   letter-spacing: -0.02em;
   text-wrap: balance;
   margin: 0;
@@ -124,7 +125,7 @@ html {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font: 700 1.15rem var(--display);
+  font: 500 1.15rem var(--display);
   text-decoration: none;
 }
 .brand svg {
@@ -373,7 +374,7 @@ input:focus-visible {
   color: var(--teal-ink);
   display: grid;
   place-items: center;
-  font: 800 0.8rem var(--display);
+  font: 600 0.8rem var(--display);
 }
 .answer p {
   margin: 0;
@@ -548,7 +549,7 @@ section {
   top: 12px;
   left: 12px;
   background: rgba(255, 255, 255, 0.92);
-  color: #17201f;
+  color: #0b2433;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -570,7 +571,7 @@ section {
 .heart svg {
   width: 18px;
   height: 18px;
-  color: #17201f;
+  color: #0b2433;
 }
 .card .row {
   display: flex;
@@ -686,7 +687,7 @@ section {
 /* host */
 .host {
   background: var(--band);
-  color: #f3fbf9;
+  color: #f7f4ed;
   border-radius: 28px;
   padding: 40px;
   display: grid;
@@ -699,12 +700,12 @@ section {
   color: #fff;
 }
 .host p {
-  color: #cfe8e3;
+  color: #cfe3e8;
   max-width: 46ch;
 }
 .host .pill-btn {
   background: #fff;
-  color: #0a4f4a;
+  color: #0b2433;
   border-color: #fff;
 }
 .calc {
@@ -716,7 +717,7 @@ section {
 .calc label {
   display: block;
   font-size: 0.85rem;
-  color: #cfe8e3;
+  color: #cfe3e8;
   margin-bottom: 6px;
 }
 .calc input[type='range'] {
@@ -736,19 +737,19 @@ section {
 }
 .calc .out small {
   display: block;
-  color: #cfe8e3;
+  color: #cfe3e8;
   font-size: 0.78rem;
 }
 .calc .out b {
-  font: 800 1.5rem var(--display);
+  font: 600 1.5rem var(--display);
   color: #fff;
 }
 .calc .out b.zero {
-  color: #ffd98a;
+  color: #f9dc7a;
 }
 .calc .note {
   font-size: 0.82rem;
-  color: #cfe8e3;
+  color: #cfe3e8;
   margin: 12px 0 0;
 }
 
@@ -773,7 +774,7 @@ section {
   color: var(--teal-ink);
   display: grid;
   place-items: center;
-  font: 800 1rem var(--display);
+  font: 600 1rem var(--display);
   margin-bottom: 12px;
 }
 .step h3 {
@@ -996,7 +997,7 @@ footer a {
   width: 100%;
   border-radius: 16px;
   overflow: hidden;
-  border: 1px solid var(--line, #e3e7e6);
+  border: 1px solid var(--line, #e2dccf);
   z-index: 0;
 }
 .place-map {
@@ -1019,7 +1020,7 @@ footer a {
   display: inline-block;
   transform: translate(-50%, -50%);
   background: #fff;
-  color: #17201f;
+  color: #0b2433;
   font-weight: 700;
   font-size: 0.8rem;
   padding: 4px 9px;
@@ -1254,7 +1255,12 @@ footer a {
     display: none;
   }
 }
-/* The name is one line, beside its mark. */
+/* The header carries the lockup: the arch, the name outlined, the quay and "BY EXOSTIC" under its end, in the
+   text's colour (the brand's charter). */
 .brand {
   white-space: nowrap;
+}
+.brand svg {
+  width: auto;
+  height: 30px;
 }

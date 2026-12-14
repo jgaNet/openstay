@@ -1,29 +1,29 @@
 :root {
-  --bg: #fbfaf7;
+  --bg: #f3efe6;
   --surface: #ffffff;
-  --text: #1b1f23;
-  --muted: #5b6470;
-  --line: #e6e2da;
-  --accent: #0f766e;
-  --accent-soft: #d9f0ec;
-  --accent-ink: #0b4f4a;
-  --warn-soft: #fdf1dc;
-  --code-bg: #f1efea;
+  --text: #0b2433;
+  --muted: #3d5562;
+  --line: #e2dccf;
+  --accent: #1b4a61;
+  --accent-soft: #ddebec;
+  --accent-ink: #0b2433;
+  --warn-soft: #fbefc7;
+  --code-bg: #ece6da;
   --radius: 14px;
   --max: 1040px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #101418;
-    --surface: #171c22;
-    --text: #eceff3;
-    --muted: #a0a9b4;
-    --line: #2a313a;
-    --accent: #2dd4bf;
-    --accent-soft: #11332f;
-    --accent-ink: #9be8dd;
-    --warn-soft: #3a2f16;
-    --code-bg: #1e252d;
+    --bg: #0b2433;
+    --surface: #123447;
+    --text: #f3efe6;
+    --muted: #a9bfc6;
+    --line: #24495d;
+    --accent: #9cc5cc;
+    --accent-soft: #173f52;
+    --accent-ink: #cfe3e8;
+    --warn-soft: #3a2f0a;
+    --code-bg: #0f2d3f;
   }
 }
 * {
@@ -442,7 +442,12 @@ nav.menu a.lang {
 .legal-table th {
   background: var(--code-bg);
 }
-/* The name is one line, beside its mark. */
+/* The header carries the lockup: the arch, the name outlined, the quay and "BY EXOSTIC" under its end, in the
+   text's colour (the brand's charter). */
 .brand {
   white-space: nowrap;
+}
+.brand svg {
+  width: auto;
+  height: 30px;
 }
