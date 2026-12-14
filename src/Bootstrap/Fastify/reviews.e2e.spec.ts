@@ -65,7 +65,7 @@ async function account(email: string, roles: string[]): Promise<Person> {
   return { token, id: me.id };
 }
 
-/** The OpenStay day `days` after the machine's today, as the server reads days (UTC). */
+/** The Akoste day `days` after the machine's today, as the server reads days (UTC). */
 function day(days: number): string {
   return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 }

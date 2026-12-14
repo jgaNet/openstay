@@ -113,7 +113,7 @@ describe('The calendar address of a listing', () => {
     expect(response.headers.get('content-type')).toBe('text/calendar');
 
     const text = await response.text();
-    expect(text.startsWith('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OpenStay//Calendar//EN\r\n')).toBe(true);
+    expect(text.startsWith('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Akoste//Calendar//EN\r\n')).toBe(true);
     expect(text.endsWith('END:VCALENDAR\r\n')).toBe(true);
     expect(text).toContain('DTSTART;VALUE=DATE:20270301\r\nDTEND;VALUE=DATE:20270303\r\nSUMMARY:Blocked\r\n');
     expect(text).not.toContain('host-calendar-link-3@example.com');

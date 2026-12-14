@@ -463,7 +463,7 @@ describe('Paying a booking', () => {
 });
 
 /**
- * Webhooks as they come (feature 29): the provider's events arrive twice, late or out of order, and about payments OpenStay does
+ * Webhooks as they come (feature 29): the provider's events arrive twice, late or out of order, and about payments Akoste does
  * not know, and money still moves once. A forged webhook is refused and changes nothing.
  */
 describe('Webhooks, as they come', () => {
@@ -594,7 +594,7 @@ describe('Webhooks, as they come', () => {
     expect(after.status).toBe('confirmed');
   });
 
-  it('answers 200 and changes nothing for a webhook about a payment OpenStay does not know', async () => {
+  it('answers 200 and changes nothing for a webhook about a payment Akoste does not know', async () => {
     const { bookingId, traveller, total } = await pendingPayment('unknown');
 
     expect(

@@ -1,7 +1,7 @@
 /**
  * Where a booking's payment is: `due` until it is paid, `pending` while a payment is under way at the provider, `requires_action`
  * while the traveller must act at the bank (strong authentication), `paid` once the provider says it is. `declared` is a payment the
- * host says was paid directly, outside OpenStay: it is never verified, and the provider never moves it (ADR 40).
+ * host says was paid directly, outside Akoste: it is never verified, and the provider never moves it (ADR 40).
  */
 export type PaymentStatus = 'due' | 'pending' | 'requires_action' | 'paid' | 'declared';
 
@@ -120,7 +120,7 @@ export interface PaymentOffer {
 /**
  * Where a proof of transfer is (feature 73): `proof-sent` while the host side checks it, `confirmed-by-host` once it confirmed it (the
  * payment is then declared, never verified), `contested` once it contested it (the payment is due again). `unconfirmed` is never
- * stored: it is a proof still `proof-sent` once `TRANSFER_CONFIRM_DAYS` days have passed since it was sent, read from OpenStay's clock.
+ * stored: it is a proof still `proof-sent` once `TRANSFER_CONFIRM_DAYS` days have passed since it was sent, read from Akoste's clock.
  */
 export type TransferStatus = 'proof-sent' | 'confirmed-by-host' | 'contested' | 'unconfirmed';
 

@@ -1,7 +1,7 @@
 import { IntegrationEvent } from '@Architecture/Domain/EventTypes';
 
 /**
- * The person granted an approval, on OpenStay's page, or asked for its operation to be tried again (ADR 119). Published by Accounts,
+ * The person granted an approval, on Akoste's page, or asked for its operation to be tried again (ADR 119). Published by Accounts,
  * which knows no operation, for the context that owns `operation` (Listings, Booking, Payments, Moderation): it runs its own
  * command on `intentionId` with `arguments` and the approval, as the account (`accountId`) and the client that asked for it
  * (`clientId`, null when the person asked themselves), and settles the approval with the outcome through its port IApprovals.

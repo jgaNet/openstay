@@ -23,7 +23,7 @@ export class PhotoStoreUnavailable extends Exception {
   }
 }
 
-/** An address OpenStay may not fetch a photo from: not https, or a host that is not public (local, private or link-local). */
+/** An address Akoste may not fetch a photo from: not https, or a host that is not public (local, private or link-local). */
 export class PhotoUrlNotAllowed extends Exception {
   constructor(url: string, reason: string, uploadPage?: string) {
     super({
@@ -35,7 +35,7 @@ export class PhotoUrlNotAllowed extends Exception {
   }
 }
 
-/** An address OpenStay could not fetch a photo from: no answer in time, a refusal, or more than 10 MB. */
+/** An address Akoste could not fetch a photo from: no answer in time, a refusal, or more than 10 MB. */
 export class PhotoUnreachable extends Exception {
   constructor(url: string, reason: string, uploadPage?: string) {
     super({

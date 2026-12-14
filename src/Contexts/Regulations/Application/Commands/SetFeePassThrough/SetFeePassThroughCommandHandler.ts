@@ -12,7 +12,7 @@ import { SetFeePassThroughCommandEvent } from './SetFeePassThroughCommandEvent';
 /**
  * Sets the countries where a card fee may be passed on when an administrator asks (feature 90, ADR 89). Only an administrator sets
  * them: Accounts decides who is one, through the port, and anyone else is refused at once with NotAllowed. The list replaces the one
- * there was; the time it is set is the clock's, given by the wiring, and the aggregate refuses a country OpenStay does not list.
+ * there was; the time it is set is the clock's, given by the wiring, and the aggregate refuses a country Akoste does not list.
  */
 export class SetFeePassThroughCommandHandler extends CommandHandler<SetFeePassThroughCommandEvent> {
   constructor(

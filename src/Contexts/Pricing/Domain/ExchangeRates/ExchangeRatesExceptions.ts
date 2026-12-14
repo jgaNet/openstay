@@ -11,7 +11,7 @@ export class RatesBaseNotEuro extends Exception {
   }
 }
 
-/** A rate is given for GBP, CHF or JPY only: the euro's is always 1, and no other currency is priced in OpenStay. */
+/** A rate is given for GBP, CHF or JPY only: the euro's is always 1, and no other currency is priced in Akoste. */
 export class RateForAnotherCurrency extends Exception {
   constructor(currency: string) {
     super({

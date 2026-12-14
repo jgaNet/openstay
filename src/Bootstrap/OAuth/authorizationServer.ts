@@ -44,7 +44,7 @@ const REFRESH_TOKEN_SECONDS = 30 * 86400;
 export interface AuthorizationServerOptions {
   /** The issuer: the API's origin, without a trailing slash; a function when it is known only once the server listens. */
   issuer: string | (() => string);
-  /** OpenStay's MCP resource, the one audience its access tokens carry. */
+  /** Akoste's MCP resource, the one audience its access tokens carry. */
   resource: string;
   /** The private keys the tokens are signed with (EC P-256), the first one signing; configuration, never stored. */
   signingKeys: JWK[];
@@ -61,8 +61,8 @@ export interface AuthorizationServerOptions {
 }
 
 /**
- * OpenStay's own authorization server (ADR 137): the protocol is `oidc-provider`'s, mounted under `/oauth` and at the
- * well-known discovery paths; what is OpenStay's is decided by the contexts' commands — the person signs in with `SignIn`
+ * Akoste's own authorization server (ADR 137): the protocol is `oidc-provider`'s, mounted under `/oauth` and at the
+ * well-known discovery paths; what is Akoste's is decided by the contexts' commands — the person signs in with `SignIn`
  * (the password, then the second factor when the account has it on), and the consent they give is `ConsentAgentAccess`, the
  * delegation of ADR 104, made before the code is issued. The person signs in at every authorization; nothing is remembered.
  *
@@ -123,7 +123,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
         return clientId;
       }
     };
-    // Who the assistant is, as far as OpenStay can tell: a client_id that is a URL is vouched for by the metadata document
+    // Who the assistant is, as far as Akoste can tell: a client_id that is a URL is vouched for by the metadata document
     // its host serves (CIMD); one registered dynamically chose its own name, and only the host it redirects to says more.
     const clientOrigin = async (clientId: string): Promise<{ origin: string; verified: boolean }> => {
       const url = httpsUrl(clientId);
@@ -357,7 +357,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
         clientAuthSigningAlgValues: ['ES256', 'RS256', 'PS256', 'EdDSA'],
       } as Configuration['enabledJWA'],
       // A client authenticates with nothing (PKCE alone) or with an assertion signed by its own published key
-      // (ChatGPT's metadata document asks for the latter); OpenStay never holds a client's secret (ADR 137).
+      // (ChatGPT's metadata document asks for the latter); Akoste never holds a client's secret (ADR 137).
       clientAuthMethods: ['none', 'private_key_jwt'],
       scopes: ['openid', 'offline_access'],
       claims: { openid: ['sub'] },
@@ -378,7 +378,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
           if (method === 'none') return;
           if (method === 'private_key_jwt' && typeof metadata.jwks_uri === 'string') return;
           throw new errors.InvalidClientMetadata(
-            'OpenStay holds no client secret: token_endpoint_auth_method none, or private_key_jwt with a jwks_uri',
+            'Akoste holds no client secret: token_endpoint_auth_method none, or private_key_jwt with a jwks_uri',
           );
         },
       },
@@ -449,7 +449,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
       ...(fetchImpl ? { fetch: fetchImpl } : {}),
       renderError: async (ctx, out) => {
         ctx.type = 'html';
-        ctx.body = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>OpenStay</title></head><body><h1>OpenStay</h1><p>${String(
+        ctx.body = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Akoste</title></head><body><h1>Akoste</h1><p>${String(
           out.error_description ?? out.error,
         ).replace(/[&<>"']/g, '')}</p></body></html>`;
       },

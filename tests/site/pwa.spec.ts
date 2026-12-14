@@ -103,7 +103,7 @@ describe('the installable site', () => {
       data: {
         json: () => ({
           title: 'Nouveau message',
-          body: 'Vous avez reçu un nouveau message sur OpenStay.',
+          body: 'Vous avez reçu un nouveau message sur Akoste.',
           url: 'https://openstay.example.test/messages/#c1',
           tag: 'conversation-c1',
         }),
@@ -113,7 +113,7 @@ describe('the installable site', () => {
       {
         title: 'Nouveau message',
         options: expect.objectContaining({
-          body: 'Vous avez reçu un nouveau message sur OpenStay.',
+          body: 'Vous avez reçu un nouveau message sur Akoste.',
           tag: 'conversation-c1',
           icon: 'https://openstay.example.test/brand/openstay-icon-256.png',
           data: { url: 'https://openstay.example.test/messages/#c1' },
@@ -122,7 +122,7 @@ describe('the installable site', () => {
     ]);
   });
 
-  it('never opens another site, and shows a push it cannot read as OpenStay', async () => {
+  it('never opens another site, and shows a push it cannot read as Akoste', async () => {
     const sw = worker();
     await sw.fire('push', { data: { json: () => ({ title: 'Hi', url: 'https://evil.example/' }) } });
     await sw.fire('push', {
@@ -134,7 +134,7 @@ describe('the installable site', () => {
     });
     expect(sw.shown.map(s => [s.title, s.options.data.url])).toEqual([
       ['Hi', 'https://openstay.example.test/'],
-      ['OpenStay', 'https://openstay.example.test/'],
+      ['Akoste', 'https://openstay.example.test/'],
     ]);
   });
 

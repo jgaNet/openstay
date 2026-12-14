@@ -6,7 +6,7 @@ export class NotAnAdministrator extends Exception {
     super({
       service: 'Messaging',
       type: 'NotAnAdministrator',
-      message: 'Only an administrator writes as the OpenStay team and reads its conversations',
+      message: 'Only an administrator writes as the Akoste team and reads its conversations',
     });
   }
 }

@@ -1,4 +1,4 @@
-# OpenStay welcomes search engines and AI crawlers alike: the page states facts an assistant can use.
+# Akoste welcomes search engines and AI crawlers alike: the page states facts an assistant can use.
 User-agent: *
 Allow: /
 
@@ -53,5 +53,5 @@ Allow: /
 User-agent: MistralAI-User
 Allow: /
 
-Sitemap: https://openstay.exostic.com/sitemap.xml
-Sitemap: https://openstay.exostic.com/sitemap-pages.xml
+Sitemap: https://akoste.exostic.com/sitemap.xml
+Sitemap: https://akoste.exostic.com/sitemap-pages.xml

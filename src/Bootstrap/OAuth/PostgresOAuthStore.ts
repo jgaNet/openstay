@@ -38,8 +38,8 @@ export const OAUTH_DDL = `
 type Row = { payload: string; consumed_at: string | Date | null; expires_at: string | Date | null };
 
 /**
- * The store of OpenStay's authorization server (ADR 137), over the one database: the library's adapter for each of its models,
- * and what OpenStay adds to a grant (its session epoch) and asks of the grants (to forget an account's, when the person revokes
+ * The store of Akoste's authorization server (ADR 137), over the one database: the library's adapter for each of its models,
+ * and what Akoste adds to a grant (its session epoch) and asks of the grants (to forget an account's, when the person revokes
  * a client). The library's writes run in a write turn of their own, outside any transaction of a request: the protocol's
  * records are not part of what a command decides; forgetting a revoked client's grants runs in the reaction's transaction. A record past its time reads as none, and lapsed ones are cleared as interactions are made.
  */
@@ -67,7 +67,7 @@ export class PostgresOAuthStore {
     );
   }
 
-  /** The session epoch the grant was made at; null for a grant OpenStay did not make on a consent. */
+  /** The session epoch the grant was made at; null for a grant Akoste did not make on a consent. */
   async epochOf(grantId: string): Promise<number | null> {
     const row = await this.database.get<{ session_epoch: number }>(
       'SELECT session_epoch FROM oauth_grant_epochs WHERE grant_id = ?',

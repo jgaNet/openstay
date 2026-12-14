@@ -1,4 +1,4 @@
-// OpenStay's service worker (ADR 129, ADR 131). It shows the notices OpenStay pushes, and a tap opens the page the push names, in
+// Akoste's service worker (ADR 129, ADR 131). It shows the notices Akoste pushes, and a tap opens the page the push names, in
 // a window of the site that is already open when there is one. A push carries only what the email would: what happened and
 // where to look, never a message's text.
 // Offline (ADR 131): the site's own pages and files are read from the network first, as before, and the last copy of each is
@@ -64,7 +64,7 @@ self.addEventListener('push', event => {
   } catch {
     notice = {};
   }
-  const title = typeof notice.title === 'string' && notice.title ? notice.title : 'OpenStay';
+  const title = typeof notice.title === 'string' && notice.title ? notice.title : 'Akoste';
   event.waitUntil(
     self.registration.showNotification(title, {
       body: typeof notice.body === 'string' ? notice.body : '',

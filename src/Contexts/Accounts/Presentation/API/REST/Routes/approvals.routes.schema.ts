@@ -27,7 +27,7 @@ const RefusedSchema = {
   properties: { error: { type: 'string' }, message: { type: 'string' } },
 } as const;
 
-/** Requested at once: the approval's id, the page of OpenStay's where the person grants it, when it expires, and where it stands. */
+/** Requested at once: the approval's id, the page of Akoste's where the person grants it, when it expires, and where it stands. */
 export const RequestApprovalResSchema = {
   201: {
     type: 'object',

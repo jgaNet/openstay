@@ -15,7 +15,7 @@ export const REPORTABLE_EURO_CENTS = 200_000;
 
 /**
  * A year the yearly report is asked for, written YYYY (feature 94). Its days run from the first of January up to the last of December,
- * both included, as text, the way OpenStay keeps its days.
+ * both included, as text, the way Akoste keeps its days.
  */
 export class ReportYear {
   private constructor(

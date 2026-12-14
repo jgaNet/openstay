@@ -6,7 +6,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
  * A host declares a booking paid directly (ADR 40): only the host or a manager of the listing may, the payment reads `declared` and
- * never `verified`, the provider is never asked for it, a traveller cannot pay it through OpenStay, and a cancellation refunds nothing
+ * never `verified`, the provider is never asked for it, a traveller cannot pay it through Akoste, and a cancellation refunds nothing
  * through the provider. The application runs against a fake of the provider, which takes every payment it is asked for.
  */
 const PROVIDER_KEY = 'sk_test_declare_paid';
@@ -173,11 +173,11 @@ describe('A host declares a booking paid directly (ADR 40)', () => {
     expect(read.status).toBe('confirmed');
     expect(read.payment).toMatchObject({ status: 'declared', verified: false, fee: 0, refunded: 0 });
 
-    // The traveller cannot pay it through OpenStay: the provider is not asked for a payment of it.
+    // The traveller cannot pay it through Akoste: the provider is not asked for a payment of it.
     expect((await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller)).status).toBe('ERROR');
     expect(providerPayments).toBe(asked);
 
-    // A host refund needs a paid payment: a declared one is never refunded through OpenStay.
+    // A host refund needs a paid payment: a declared one is never refunded through Akoste.
     expect(
       (await command('POST', `/bookings/${bookingId}/refunds`, { amount: 1000, reason: 'Cash given back' }, host))
         .status,

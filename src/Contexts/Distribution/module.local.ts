@@ -51,7 +51,7 @@ import { PostgresConnections } from '@Contexts/Distribution/Infrastructure/Postg
  * wired to the database. `actors` answers, from Accounts, who owns, manages or views an organisation (EstablishmentActors); `roomTypes`
  * answers, from Hotels, an establishment's room types and the type of a unit (RoomTypes); `updates` reads the channel manager's webhook
  * (its signature and its format) at the transport, and names the channel a connection is made to; `channelManager` is told each
- * reservation; `clock` is OpenStay's one now. The policies say what is received, and a disconnection, to Hotels; the reactions to
+ * reservation; `clock` is Akoste's one now. The policies say what is received, and a disconnection, to Hotels; the reactions to
  * Booking's facts tell each booking of a connected unit back. `updates` is exposed for the webhook's route.
  */
 export function distributionWiring(

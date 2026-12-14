@@ -56,7 +56,7 @@ export class ApplyProviderDonationEventEventCommandHandler extends CommandHandle
     this.publishDomainEvents(donation, context);
 
     if (before !== 'paid' && donation.status === 'paid') {
-      // The success counts in the month OpenStay learned of it, by its clock, as a booking's does (features 82 and 83, ADR 83).
+      // The success counts in the month Akoste learned of it, by its clock, as a booking's does (features 82 and 83, ADR 83).
       await this.fees.record({
         fact: `provider-fee:${id}`,
         kind: 'donation',

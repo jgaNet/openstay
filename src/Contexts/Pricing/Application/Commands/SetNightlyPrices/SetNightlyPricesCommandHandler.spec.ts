@@ -12,7 +12,7 @@ import { SetNightlyPricesCommandEvent } from './SetNightlyPricesCommandEvent';
 import { SetNightlyPricesCommandHandler } from './SetNightlyPricesCommandHandler';
 
 /**
- * Setting nightly prices through the handler: what is past is decided on the clock the wiring passes (OpenStay's now), never the
+ * Setting nightly prices through the handler: what is past is decided on the clock the wiring passes (Akoste's now), never the
  * machine's, and only the listing's host or a manager of its organisation sets them.
  */
 const host = Id.generate();

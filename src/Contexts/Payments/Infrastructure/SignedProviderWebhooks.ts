@@ -3,8 +3,8 @@ import { IProviderWebhooks, WebhookReading } from '@Contexts/Payments/Applicatio
 import { IWebhookSignatures } from '@Contexts/Payments/Application/Ports/IWebhookSignatures';
 
 /**
- * The webhooks of the provider OpenStay speaks to over HTTP (`PAYMENT_PROVIDER_URL`, docs/adr/0031): signed in
- * `Provider-Signature`, and already worded as OpenStay words them, so a body that is an event is that one event.
+ * The webhooks of the provider Akoste speaks to over HTTP (`PAYMENT_PROVIDER_URL`, docs/adr/0031): signed in
+ * `Provider-Signature`, and already worded as Akoste words them, so a body that is an event is that one event.
  */
 export class SignedProviderWebhooks implements IProviderWebhooks {
   constructor(private readonly signatures: IWebhookSignatures) {}

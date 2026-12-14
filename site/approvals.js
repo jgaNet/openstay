@@ -1,5 +1,5 @@
 // An approval's page (ADR 100): an assistant acting for the person asked to run an operation that engages them (a booking,
-// a publication, a payment, a cancellation...), and the person grants it here, signed in, on OpenStay's own page — never in
+// a publication, a payment, a cancellation...), and the person grants it here, signed in, on Akoste's own page — never in
 // the assistant. The page reads the approval among the account's (GET /accounts/me/approvals), shows what it is about (the
 // quote, the listing or the booking it names, read as the person reads them), and grants it
 // (POST /accounts/me/approvals/{id}/grant), which runs the operation at once (ADR 119): the page follows it to its outcome,

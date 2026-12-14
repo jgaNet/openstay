@@ -27,10 +27,10 @@ export interface AgentCall {
 }
 
 /**
- * A delegation: what OpenStay still allows a client to do for an account (ADR 104), beside what the provider's token says it
+ * A delegation: what Akoste still allows a client to do for an account (ADR 104), beside what the provider's token says it
  * was granted. It is made the first time the pair calls, notes each later call (when, and the widest scopes seen), and is
  * revoked by the account: from then on every call of the pair is refused, however valid the token, until the person consents
- * to the client again on OpenStay's own consent page, which grants the access anew (ADR 138). The
+ * to the client again on Akoste's own consent page, which grants the access anew (ADR 138). The
  * scopes it keeps are a record of what the person lent, never a right of their own: the transport holds a call to the
  * token's scopes, and the aggregate the person reaches decides what the person may do.
  */
@@ -130,7 +130,7 @@ export class AgentAccess extends AggregateRoot {
   }
 
   /**
-   * The person consents to the client on OpenStay's consent page (ADR 138). An access that stands takes the consent as a call
+   * The person consents to the client on Akoste's consent page (ADR 138). An access that stands takes the consent as a call
    * (`noteCall`). A revoked one is granted anew: it stands again from `at`, with only the scopes this consent gives (none of
    * those lent before the revocation), and records `AgentAccessGranted` as a first grant does. A call alone never does this:
    * only the person's consent lifts a revocation.

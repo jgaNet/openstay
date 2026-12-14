@@ -454,7 +454,7 @@ describe('movementsOf', () => {
     ]);
   });
 
-  it('reads a refund and a transfer by the booking they carry, and leaves out what OpenStay did not make', () => {
+  it('reads a refund and a transfer by the booking they carry, and leaves out what Akoste did not make', () => {
     const refund = movementsOf({
       id: 'txn_r',
       type: 'refund',

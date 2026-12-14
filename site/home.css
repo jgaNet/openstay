@@ -1037,7 +1037,7 @@ footer a {
   }
 }
 
-/* The request's button and where it goes: OpenStay, or the person's assistant (a split button and its menu). */
+/* The request's button and where it goes: Akoste, or the person's assistant (a split button and its menu). */
 .ask-send {
   position: relative;
   display: inline-flex;
@@ -1253,4 +1253,8 @@ footer a {
   .nav:has(.nav-more) {
     display: none;
   }
+}
+/* The name is one line, beside its mark. */
+.brand {
+  white-space: nowrap;
 }

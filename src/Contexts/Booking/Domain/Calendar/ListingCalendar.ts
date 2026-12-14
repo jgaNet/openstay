@@ -1050,7 +1050,7 @@ export class ListingCalendar extends AggregateRoot {
   private withinNightCap(nights: string[], nightCap: number | null): boolean {
     if (nightCap === null) return true;
     const years = [...new Set(nights.map(yearOf))];
-    // The nights booked elsewhere count beside OpenStay's own, since it is the same home; a night counts once (the outside-stays storm).
+    // The nights booked elsewhere count beside Akoste's own, since it is the same home; a night counts once (the outside-stays storm).
     const elsewhere = this.nightsElsewhere();
     return years.every(year => {
       const counted = new Set([...elsewhere].filter(night => yearOf(night) === year));

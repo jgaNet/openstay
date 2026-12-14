@@ -42,7 +42,7 @@ export const SearchQuerySchema = {
     example: {
       type: 'string',
       description:
-        'Set to `only` to see only example listings: listings that show what OpenStay looks like and cannot be booked. Without it, example listings are left out.',
+        'Set to `only` to see only example listings: listings that show what Akoste looks like and cannot be booked. Without it, example listings are left out.',
     },
   },
 } as const;
@@ -120,7 +120,7 @@ const ListingSchema = {
     example: {
       type: 'boolean',
       description:
-        'Whether its host’s account is a demo account: an example listing, which shows OpenStay and is quoted, held or booked by nobody',
+        'Whether its host’s account is a demo account: an example listing, which shows Akoste and is quoted, held or booked by nobody',
     },
     settings: {
       type: 'array',

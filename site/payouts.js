@@ -2,7 +2,7 @@
 // (POST /hosts/me/payout-account) and read with its state (GET /hosts/me/payout-account); its onboarding and its management in
 // this page, with Stripe Connect's embedded components loaded from the session the API asks of Stripe at each visit
 // (GET /hosts/me/payout-account/session), or the provider's onboarding link when it has no components; the schedule
-// (GET and PUT /hosts/me/payout-schedule); and the payouts OpenStay made (GET /hosts/me/payouts). The page decides nothing:
+// (GET and PUT /hosts/me/payout-schedule); and the payouts Akoste made (GET /hosts/me/payouts). The page decides nothing:
 // every state and refusal is the API's, in the page's words. Stripe's components ask the host to sign in to Stripe where they
 // need it, in a window of Stripe's own.
 (() => {

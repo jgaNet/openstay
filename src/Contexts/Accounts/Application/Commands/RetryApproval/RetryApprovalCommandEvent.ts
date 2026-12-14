@@ -1,4 +1,4 @@
 import { CommandEvent } from '@Architecture/Domain';
 
-/** The person asks for the operation of one of their approvals to be tried again, on OpenStay's page (ADR 119). */
+/** The person asks for the operation of one of their approvals to be tried again, on Akoste's page (ADR 119). */
 export class RetryApprovalCommandEvent extends CommandEvent<{ approvalId: string }> {}

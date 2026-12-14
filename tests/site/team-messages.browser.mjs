@@ -1,4 +1,4 @@
-// The conversations with the OpenStay team (ADR 133), in a real browser (Chromium, through Playwright): the administrators'
+// The conversations with the Akoste team (ADR 133), in a real browser (Chromium, through Playwright): the administrators'
 // page in both languages, on a phone and on a desktop, in the light and the dark scheme — writing to a group after reading how
 // many accounts it reaches and confirming, to accounts chosen by their email, answering a conversation — and the account's side
 // in its messages page: the team's conversation in its list, read as the team's, marked read, answered, or started from the
@@ -98,7 +98,7 @@ function world({ team = true, admin = false } = {}) {
             id: 'tm3',
             senderId: 'me',
             fromTeam: true,
-            text: 'Bienvenue sur OpenStay.',
+            text: 'Bienvenue sur Akoste.',
             sentAt: '2026-12-01T09:00:00Z',
           },
         ],
@@ -400,8 +400,8 @@ test('the page refuses an account that is not an administrator', async () => {
 });
 
 for (const { path, team } of [
-  { path: '/messages/', team: 'Équipe OpenStay' },
-  { path: '/en/messages/', team: 'OpenStay team' },
+  { path: '/messages/', team: 'Équipe Akoste' },
+  { path: '/en/messages/', team: 'Akoste team' },
 ]) {
   for (const colorScheme of ['light', 'dark']) {
     test(`${path}#t1, ${colorScheme}: the conversation with the team reads as the team's, and passes axe`, async () => {
@@ -424,7 +424,7 @@ for (const { path, team } of [
 test('the account reads the team in its list, opens it, which marks it read, and answers', async () => {
   const { page, context, w, errors } = await open('/messages/', { wait: '.convo-row' });
   try {
-    assert.equal((await page.textContent('.convo-row b')).trim(), 'Équipe OpenStay');
+    assert.equal((await page.textContent('.convo-row b')).trim(), 'Équipe Akoste');
     assert.equal(await page.locator('.convo-row.unread .count-badge').textContent(), '1');
     assert.equal(await page.locator('.team-link').count(), 0);
     await page.click('.convo-row');
@@ -448,12 +448,12 @@ test('an account the team never wrote to writes to it first, from the link under
     assert.equal(await page.locator('.convo-row').count(), 0);
     await page.click('.team-link a');
     await page.waitForSelector('#composer-text');
-    assert.match(await page.textContent('.thread-head'), /lu par l'équipe OpenStay/);
+    assert.match(await page.textContent('.thread-head'), /lu par l'équipe Akoste/);
     await page.fill('#composer-text', 'Bonjour, une question.');
     await page.click('#composer button[type="submit"]');
     await page.waitForSelector('.convo-row');
     assert.deepEqual(w.sent.at(-1), { toTeam: true, text: 'Bonjour, une question.' });
-    assert.equal((await page.textContent('.convo-row b')).trim(), 'Équipe OpenStay');
+    assert.equal((await page.textContent('.convo-row b')).trim(), 'Équipe Akoste');
     assert.deepEqual(errors, []);
   } finally {
     await context.close();

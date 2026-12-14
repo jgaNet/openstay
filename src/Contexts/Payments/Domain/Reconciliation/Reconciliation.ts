@@ -27,7 +27,7 @@ export interface Reconciliation {
 }
 
 /**
- * Compares the provider's movements of a day with OpenStay's ledger of the same day (ADR 41). A movement is matched by its type,
+ * Compares the provider's movements of a day with Akoste's ledger of the same day (ADR 41). A movement is matched by its type,
  * its reference and its currency (ADR 86): the amounts of each pair are added up on each side, and a pair agrees when the two sums are the same. A pair one
  * side does not have, or whose sums differ, is a mismatch. The mismatches come in order of type, then of reference, then of currency.
  */

@@ -16,7 +16,7 @@ type Json = Record<string, unknown>;
  * rate_plan_id, date_from, date_to, rates [{ rate: "200.00", currency, fraction_size, occupancy? }], closed_to_arrival,
  * closed_to_departure, min_stay_arrival or min_stay, stop_sell, min_stay_through, max_stay).
  *
- * Channex holds the request with the key the channel gave it, sent in the `api-key` header: compared here with `secret`, the one OpenStay
+ * Channex holds the request with the key the channel gave it, sent in the `api-key` header: compared here with `secret`, the one Akoste
  * configured (CHANNEX_WEBHOOK_KEY). Without one nothing can be believed, and nothing is accepted.
  *
  * What is not verified against a test property (ADR 151's open hot spot): whether `date_to` is the last night (read so here) or the day

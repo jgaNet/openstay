@@ -79,7 +79,7 @@ export class ChannelRestrictionsReceivedEvent extends DomainEvent<{
   at: string;
 }> {}
 
-/** A booking of a unit was told to the channel manager as a reservation of the unit's type, prepaid through OpenStay. */
+/** A booking of a unit was told to the channel manager as a reservation of the unit's type, prepaid through Akoste. */
 export class ReservationToldEvent extends DomainEvent<{
   connectionId: string;
   bookingId: string;

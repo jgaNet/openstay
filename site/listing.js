@@ -2,7 +2,7 @@
 // the price of a stay for anyone (GET /listings/{id}/price), then, signed in, the quote (POST /quotes, read at
 // GET /quotes/{id}) and the booking made from it (POST /bookings), which lands on the booking's page. The page
 // decides nothing: a stay the listing does not take is refused by the rule's name. A listing of a demo host (an
-// example, `example: true`) is badged, its price still read, and no quote is offered: it shows OpenStay and cannot be booked.
+// example, `example: true`) is badged, its price still read, and no quote is offered: it shows Akoste and cannot be booked.
 (() => {
   const T = window.OPENSTAY_UI;
   const S = window.OpenStay;
@@ -55,7 +55,7 @@
     if (r.status !== 200) return ((box.innerHTML = `<p class="alert error">${T.network}</p>`), (form.hidden = true));
     listing = r.data;
     const l = listing;
-    document.title = `${l.title} — OpenStay`;
+    document.title = `${l.title} — Akoste`;
     // An event venue is let by the day for the people it receives, and may sleep some of them (the event-venues storm).
     const venue = l.eventVenue || null;
     if (venue) {
@@ -139,7 +139,7 @@
     if (F.checkIn.value && F.checkOut.value) price();
   }
 
-  // ---- where the home is and what kind of place it is (ADR 122), family by family, labelled by OpenStay ---------------
+  // ---- where the home is and what kind of place it is (ADR 122), family by family, labelled by Akoste ---------------
   // A setting its host proposed and an administrator has not decided yet is shown too, in the host's words (ADR 124).
   async function settings() {
     const names = listing.settings || [];
@@ -163,7 +163,7 @@
       .join('');
   }
 
-  // ---- why one can book in confidence: the signals the API has, and what OpenStay never does -------------------
+  // ---- why one can book in confidence: the signals the API has, and what Akoste never does -------------------
   async function trust() {
     const l = listing;
     const box = document.getElementById('trust');

@@ -1,10 +1,10 @@
-# OpenStay
+# Akoste
 
 A place where hosts let rooms and homes to travellers and take no commission: every euro a traveller pays is named
 before they commit, no night is ever booked twice, and what was accepted is kept as it was accepted. The product's
 brief, as its author wrote it, is [`docs/brief.md`](docs/brief.md).
 
-This repository is the product track. Since 28 November 2026 it starts from the tree OpenStay's benchmark took to a
+This repository is the product track. Since 28 November 2026 it starts from the tree Akoste's benchmark took to a
 hundred features (J5b's `clean-3`, kept as the branch `j5b/clean-3`): fourteen contexts then, fifteen since Hotels (ADR 109), sixteen since Distribution (ADR 151), their decisions under
 [`docs/adr`](docs/adr/README.md), their storms under [`conventions/storms`](conventions/storms). The track's first
 step, the strategic session that declared four contexts (ADR 1), is the first decision of that tree too. The
@@ -45,21 +45,21 @@ token `OPENAI_APPS_CHALLENGE` holds. The package the directory installs is [`plu
 and the payment on approval, the host's bookings, the host's money), the MCP configuration that asks at the link for the
 reads alone (ADR 116), the review cases; `plugin.spec.ts` holds it to the catalogue.
 
-OpenStay is an OAuth 2.1 resource server, and the authorization server is Auth0 (ADR 103): with `AUTH0_DOMAIN` (the
+Akoste is an OAuth 2.1 resource server, and the authorization server is Auth0 (ADR 103): with `AUTH0_DOMAIN` (the
 tenant's domain) and `MCP_RESOURCE` (the resource's URI, the audience its tokens carry), a token the tenant signed for
-that resource calls as the OpenStay account its subject is linked to, linked the first time it is seen on an email both
+that resource calls as the Akoste account its subject is linked to, linked the first time it is seen on an email both
 sides verified; a client may ask for the link itself (`POST /v1/accounts/links`, the token as its proof), and the account
 reads and removes its links (`GET`, `DELETE /v1/accounts/me/links`). The protected resource metadata is served at
 `/.well-known/oauth-protected-resource`, and every 401 names it. The tenant is made by
 [`deployments/auth0`](deployments/auth0/README.md); without the two variables, no such token proves anything.
 
-OpenStay is also its own authorization server (ADR 137, `src/Bootstrap/OAuth`), on `oidc-provider`, under `/oauth` and at
+Akoste is also its own authorization server (ADR 137, `src/Bootstrap/OAuth`), on `oidc-provider`, under `/oauth` and at
 `/.well-known/oauth-authorization-server`, once `OAUTH_ISSUER` (the API's origin), `MCP_RESOURCE` and `OAUTH_SIGNING_KEYS` (a
 JSON Web Key Set of EC P-256 private keys) are set: a client registers by its metadata document or by DCR, public or signing its assertions with a key it publishes, never with a secret, the person
-signs in on OpenStay's page with the account's password and, when it is on, its second factor, at every authorization, and
+signs in on Akoste's page with the account's password and, when it is on, its second factor, at every authorization, and
 consents there, which makes the delegation; the access token is a JWT for the MCP resource, an hour long, carrying the
 account's session epoch, and the refresh token is rotated at each use. Its tokens are accepted beside the tenant's; the
-protected resource metadata names OpenStay's issuer once `MCP_AUTHORIZATION_SERVER=openstay`, or when no tenant is set.
+protected resource metadata names Akoste's issuer once `MCP_AUTHORIZATION_SERVER=openstay`, or when no tenant is set.
 
 An agent acts under a delegation the person reads and revokes (ADR 104): the first call of a (account, client) pair makes
 it, every call is held at the transport to the scopes the tool's fragment names (`InsufficientScope`, naming the scope
@@ -72,7 +72,7 @@ authorization server on a `/v1` route is refused by name (`DelegatedTokenNotAcce
 An engaging operation an agent asks for runs on the person's approval (ADR 100): a quote answers its `digest`; the agent asks
 for an approval bound to it (`POST /v1/accounts/me/approvals`, the tool `request_approval`, under the scope of the operation
 approved, ADR 116) and is answered the page of
-OpenStay's where the person grants it (`APPROVAL_PAGE_URL`, with `{id}`; the first web origin's `/approvals/{id}` when not
+Akoste's where the person grants it (`APPROVAL_PAGE_URL`, with `{id}`; the first web origin's `/approvals/{id}` when not
 set); the person reads their approvals (`GET /v1/accounts/me/approvals`, each naming the `client` that asked, ADR 111) and grants one under their own session
 (`POST /v1/accounts/me/approvals/{id}/grant`, exposed to no agent); the booking then runs with `approvalId`
 (`confirm_booking`), which the handler uses once, for that quote's digest as it is now: a price or a condition that changed
@@ -100,7 +100,7 @@ tourist tax and bank details. The reviews a host answers, reports and writes, th
 account, the trader information, the organisations and the notice preferences. Setting the bank details runs on the person's
 approval of a stored intention, since a digest of an IBAN would show them nothing: the agent proposes the details
 (`POST /v1/hosts/me/bank-details/proposals`, `propose_bank_details`), the person reads the proposal in clear beside their current
-details on OpenStay's page (`GET /v1/hosts/me/bank-details/proposals/{id}`) and grants, and the agent applies it
+details on Akoste's page (`GET /v1/hosts/me/bank-details/proposals/{id}`) and grants, and the agent applies it
 (`POST …/proposals/{id}/apply`, `set_bank_details`, L4); the details are set from what was stored, never from what is sent then.
 The account's own operations (terms, trader information, organisations, email, two-factor, closing) stay on the web: no scope of
 ADR 104 lends them.
@@ -122,7 +122,7 @@ transfer to the host stays the person's, at their bank (`get_payment_instruction
 `main`: the facts an assistant or a person can rely on, the MCP tools, and a `llms.txt` beside it. It states what the
 code does and nothing more.
 
-`/connect/` (and `/en/connect/`) is where a person connects OpenStay to their assistant. The page renders what
+`/connect/` (and `/en/connect/`) is where a person connects Akoste to their assistant. The page renders what
 [`site/connect-registry.js`](site/connect-registry.js) lists: the MCP endpoint, each assistant with how it is installed
 (Claude by Anthropic's documented install link, ChatGPT by its custom MCP server steps until the app's address is set,
 Gemini as coming soon, any other MCP client by the URL), and the example prompts with the tools that answer them. A new

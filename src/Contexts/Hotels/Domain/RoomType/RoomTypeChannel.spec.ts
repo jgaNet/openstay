@@ -49,7 +49,7 @@ describe('RoomType and the channel manager (the hotel-distribution storm)', () =
     expect(roomType.channelClosed).toEqual({ [units[1]]: ['2027-03-02'], [units[2]]: ['2027-03-02'] });
   });
 
-  it('counts a unit booked or blocked on OpenStay as closed, and keeps the units it closed first', () => {
+  it('counts a unit booked or blocked on Akoste as closed, and keeps the units it closed first', () => {
     const { roomType, units } = withUnits(3);
     roomType.followChannelAvailability([{ date: '2027-03-02', rooms: 2 }], states({}), AT);
     roomType.pullDomainEvents();

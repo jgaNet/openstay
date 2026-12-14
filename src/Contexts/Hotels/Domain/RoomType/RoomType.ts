@@ -370,7 +370,7 @@ export class RoomType extends AggregateRoot {
 
   /**
    * The channel manager says how many rooms of the type are free on each night (ADR 151, the hotel-distribution storm). On a night where
-   * it says `rooms` are free and the type has u units, u − rooms units are closed by the channel manager, a unit booked on OpenStay
+   * it says `rooms` are free and the type has u units, u − rooms units are closed by the channel manager, a unit booked on Akoste
    * counting as one closed, and so does a unit the hotel blocked: first those it closed already, then those free, the last units in the
    * type's order first. A unit it had closed and no longer needs is opened; it never opens a night it did not close, and a unit the
    * hotel blocked is neither chosen nor opened. Whether a unit is free or booked is what its calendar says now (`states`, by unit, in the order of `nights`). Nights before
@@ -393,7 +393,7 @@ export class RoomType extends AggregateRoot {
       const closedNow = lastFirst.filter(unitId => this.#channelClosed.get(unitId)?.has(date));
       const stateOf = (unitId: string) => states.get(unitId)?.[index] ?? 'free';
       const open = lastFirst.filter(unitId => !closedNow.includes(unitId));
-      // A unit booked, or blocked by the hotel or an outside calendar, is already one OpenStay does not sell that night.
+      // A unit booked, or blocked by the hotel or an outside calendar, is already one Akoste does not sell that night.
       const unsold = open.filter(unitId => stateOf(unitId) !== 'free').length;
       const needed = Math.max(0, this.#unitIds.length - Math.max(0, rooms) - unsold);
       const chosen = [...closedNow, ...open.filter(unitId => stateOf(unitId) === 'free')].slice(0, needed);

@@ -1,5 +1,5 @@
 /*
- * What every OpenStay view shares (ADR 135), inlined in each view when the server reads it, so that a view stays one document that
+ * What every Akoste view shares (ADR 135), inlined in each view when the server reads it, so that a view stays one document that
  * loads nothing: the bridge with the host (JSON-RPC 2.0 over postMessage, the MCP Apps protocol of 2026-01-26), the host's context
  * (theme, locale, style variables, display modes), what a tool answered or the rule that refused it, asking a tool again through
  * the host, the frame's height, elements built from text only, amounts in their currency, and the photo gallery.
@@ -274,7 +274,7 @@ globalThis.openstayView = function openstayView({
     if (live) live.textContent = text;
   }
 
-  // ---- The gallery: the photos OpenStay answered, lazily loaded; one that fails says so, and nothing replaces it. ----
+  // ---- The gallery: the photos Akoste answered, lazily loaded; one that fails says so, and nothing replaces it. ----
   let shown = 0;
   function gallery(photos, title, { start } = {}) {
     if (!photos.length) return el('p', { class: 'notice warn', role: 'status', text: t.noPhotos });

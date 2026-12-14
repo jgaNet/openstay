@@ -1,7 +1,7 @@
 import { paymentCostsOf } from './PaymentCosts';
 
 describe('The payment costs of a month (feature 83)', () => {
-  it('borne by the host for a booking, by OpenStay for a donation, and fees the two together', () => {
+  it('borne by the host for a booking, by Akoste for a donation, and fees the two together', () => {
     const figures = paymentCostsOf(
       '2026-10',
       [

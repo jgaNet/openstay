@@ -10,11 +10,11 @@ const notice = (lang: string) => ({
 });
 
 describe('The welcome email, once the email is verified and the passport stamped (ADR 145)', () => {
-  it('tells the account in French its stamp and its day, how OpenStay works in a few lines, and where its passport is', () => {
+  it('tells the account in French its stamp and its day, how Akoste works in a few lines, and where its passport is', () => {
     const email = noticeEmail(notice('fr'), site);
 
-    expect(email.subject).toBe('Bienvenue sur OpenStay');
-    expect(email.text).toContain('votre passeport OpenStay a reçu son tampon de bienvenue, daté du 11 décembre 2026');
+    expect(email.subject).toBe('Bienvenue sur Akoste');
+    expect(email.text).toContain('votre passeport Akoste a reçu son tampon de bienvenue, daté du 11 décembre 2026');
     expect(email.text).toContain('sans commission');
     expect(email.text).toContain('Demandez un devis');
     expect(email.text).toContain('Pour héberger');
@@ -22,21 +22,21 @@ describe('The welcome email, once the email is verified and the passport stamped
     expect(email.text).toContain('https://openstay.test/passport/');
     expect(email.html).toContain('href="https://openstay.test/passport/"');
     // The stamp itself, drawn without an image a mailbox would block, and said in the text.
-    expect(email.html).toContain('aria-label="Bienvenue, OpenStay, 11 décembre 2026"');
+    expect(email.html).toContain('aria-label="Bienvenue, Akoste, 11 décembre 2026"');
     expect(email.html).toContain('11 DÉCEMBRE 2026');
     expect(email.html).not.toContain('<img src="https://openstay.test/stamp');
-    expect(email.text).toContain('✦ BIENVENUE · OPENSTAY · 11 DÉCEMBRE 2026 ✦');
+    expect(email.text).toContain('✦ BIENVENUE · AKOSTE · 11 DÉCEMBRE 2026 ✦');
     expect(recipientOf(notice('fr'))).toEqual({ accountId: 'traveller-1' });
   });
 
   it('tells it in English to an account that reads English, with the English passport page', () => {
     const email = noticeEmail(notice('en'), site);
 
-    expect(email.subject).toBe('Welcome to OpenStay');
-    expect(email.text).toContain('your OpenStay passport has its welcome stamp, dated 11 December 2026');
+    expect(email.subject).toBe('Welcome to Akoste');
+    expect(email.text).toContain('your Akoste passport has its welcome stamp, dated 11 December 2026');
     expect(email.text).toContain('no commission');
     expect(email.text).toContain('https://openstay.test/en/passport/');
-    expect(email.html).toContain('aria-label="Welcome, OpenStay, 11 December 2026"');
-    expect(email.text).toContain('✦ WELCOME · OPENSTAY · 11 DECEMBER 2026 ✦');
+    expect(email.html).toContain('aria-label="Welcome, Akoste, 11 December 2026"');
+    expect(email.text).toContain('✦ WELCOME · AKOSTE · 11 DECEMBER 2026 ✦');
   });
 });

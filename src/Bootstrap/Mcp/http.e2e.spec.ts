@@ -146,9 +146,9 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
     await command('POST', `/listings/${listingId}/publish`, undefined, host.token);
   });
 
-  it('says who it is when a client connects: openstay, which a person reads as OpenStay', async () => {
+  it('says who it is when a client connects: openstay, which a person reads as Akoste', async () => {
     const { client, close } = await connect();
-    expect(client.getServerVersion()).toMatchObject({ name: 'openstay', title: 'OpenStay' });
+    expect(client.getServerVersion()).toMatchObject({ name: 'openstay', title: 'Akoste' });
     await close();
   });
 
@@ -180,7 +180,7 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
     // The challenge a client opens its sign-in on (ADR 113): the metadata, the scopes the tool wants, a sentence.
     expect(result._meta).toEqual({
       'mcp/www_authenticate': [
-        `Bearer resource_metadata="https://api.openstay.example/.well-known/oauth-protected-resource/mcp", error="insufficient_scope", error_description="Sign in to OpenStay to continue", scope="booking:write"`,
+        `Bearer resource_metadata="https://api.openstay.example/.well-known/oauth-protected-resource/mcp", error="insufficient_scope", error_description="Sign in to Akoste to continue", scope="booking:write"`,
       ],
     });
     await close();

@@ -28,7 +28,7 @@ import { PostgresStayReviewQueries, PostgresStayReviews } from '@Contexts/Review
  * The Reviews context, wired to the database the application keeps its state in (ADR 59, ADR 60). `stays` answers, from Booking's read
  * model, whether a stay took place and who may read its booking; `listings` answers, from Listings' and Accounts' read models, whose
  * listing it is, who manages its organisation and which listings a host has; `accounts` answers whether an account exists, from
- * Accounts' read model, for a host's rating (ADR 61); `clock` is OpenStay's date.
+ * Accounts' read model, for a host's rating (ADR 61); `clock` is Akoste's date.
  */
 export function reviewsWiring(
   database: PostgresDatabase,

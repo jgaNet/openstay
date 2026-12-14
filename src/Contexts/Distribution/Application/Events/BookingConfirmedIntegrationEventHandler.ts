@@ -11,7 +11,7 @@ import { IConnectionRepository } from '@Contexts/Distribution/Domain/Connection/
 
 /**
  * The reaction to Booking's word of a stay booked and confirmed at once (ADR 151): when the listing is a unit of a room type (RoomTypes) of an establishment connected
- * to a channel manager, the booking is told to it as a new reservation of the unit's type, prepaid through OpenStay (ReservationTold),
+ * to a channel manager, the booking is told to it as a new reservation of the unit's type, prepaid through Akoste (ReservationTold),
  * or noted as not told, with why. A booking of a unit of no connected establishment is ignored; one already told is told once.
  */
 export class BookingConfirmedIntegrationEventHandler extends EventHandler<BookingConfirmedIntegrationEvent> {

@@ -283,7 +283,7 @@ const coreOperations: Operation[] = [
     input: RequestApprovalBodySchema as unknown as JsonSchema,
     output: answer(RequestApprovalResSchema[201] as unknown as JsonSchema),
     command: input => RequestApprovalCommandEvent.set(input as unknown as RequestApprovalPayload),
-    // Answered at once, as the route is: the approval's id, the page of OpenStay's to hand the person, and the expiry.
+    // Answered at once, as the route is: the approval's id, the page of Akoste's to hand the person, and the expiry.
     async run(input, context) {
       const operation = await awaitOperation(context.eventBus.publish(this.command!(input), context));
       if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) return operation.result;
@@ -475,7 +475,7 @@ type QuoteStayPayload = {
 };
 
 /** The whole table: the operations of phases 1 to 3, the host's journey (listings and prices; calendar, bookings, messages; money, reviews, account), the traveller's, the
- * administrators' decisions (ADR 117), the conversations with the OpenStay team (ADR 133), and the reads of an approval (ADR 119). */
+ * administrators' decisions (ADR 117), the conversations with the Akoste team (ADR 133), and the reads of an approval (ADR 119). */
 export const operations: Operation[] = [
   ...coreOperations,
   ...listingOperations,

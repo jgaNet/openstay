@@ -1,4 +1,4 @@
-/* The styles every OpenStay view shares (ADR 135): the host's variables first, OpenStay's own as fallbacks; light and dark. */
+/* The styles every Akoste view shares (ADR 135): the host's variables first, Akoste's own as fallbacks; light and dark. */
 :root {
   color-scheme: light dark;
   --os-bg: var(--color-background-primary, light-dark(#ffffff, #171717));

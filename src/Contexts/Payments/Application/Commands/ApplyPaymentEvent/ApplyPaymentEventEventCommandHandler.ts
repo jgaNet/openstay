@@ -40,7 +40,7 @@ const PAYMENT_EVENTS = [
 /**
  * Applies a payment webhook, once (ADR 32). `payment.requires_action` makes the payment under way wait for the traveller's
  * action, at the page the provider named (ADR 33); `payment.succeeded` makes it paid, with the fee the provider gave;
- * `payment.failed` makes it due again, so that the traveller may pay with a new payment. A payment OpenStay does not know is
+ * `payment.failed` makes it due again, so that the traveller may pay with a new payment. A payment Akoste does not know is
  * nothing to move. The money a success or a refund confirms is taken down in the host's ledger, in the same transaction, at the
  * moment the provider gave (ADR 39). The event is recorded in the transaction that applies it, as every webhook is (ADR 29), so
  * that the provider's sending it again changes nothing. The tourist tax a paid booking carries is taken down in the same transaction, as
@@ -151,7 +151,7 @@ export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPa
         const before = payment.status;
         if (payload.type === 'payment.failed') {
           payment.receiveFailed(typeof reason === 'string' ? reason : 'unknown');
-          // A payment that was under way and is due again failed now, by OpenStay's clock; the provider's id makes a second word count once.
+          // A payment that was under way and is due again failed now, by Akoste's clock; the provider's id makes a second word count once.
           if (before !== 'due' && payment.status === 'due') {
             await this.failures.record({ fact: `payment-failed:${id}`, at: this.clock().toISOString() });
           }
@@ -166,7 +166,7 @@ export class ApplyPaymentEventEventCommandHandler extends CommandHandler<ApplyPa
         if (saved.isFailure()) return saved;
         this.publishDomainEvents(payment, context);
         if (before !== 'paid' && payment.status === 'paid') {
-          // The success counts in the month OpenStay learned of it, by its clock, whatever the webhook's time (features 82 and 83, ADR 83).
+          // The success counts in the month Akoste learned of it, by its clock, whatever the webhook's time (features 82 and 83, ADR 83).
           await this.fees.record({
             fact: `provider-fee:${id}`,
             kind: 'booking',

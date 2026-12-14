@@ -13,7 +13,7 @@ const UnauthenticatedSchema = {
 
 /**
  * The body an administrator sends to set the countries. Its shape only is checked here: a list of strings. Whether a string is a country
- * OpenStay lists is the domain's to refuse (API-BODY-SHAPE).
+ * Akoste lists is the domain's to refuse (API-BODY-SHAPE).
  */
 export const SetFeePassThroughBodySchema = {
   type: 'object',

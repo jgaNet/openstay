@@ -3,18 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>My OpenStay account</title>
-    <meta name="description" content="Your OpenStay account: email, roles, language, email verification, terms." />
+    <title>My Akoste account</title>
+    <meta name="description" content="Your Akoste account: email, roles, language, email verification, terms." />
     <meta name="robots" content="noindex, follow" />
-    <link rel="canonical" href="https://openstay.exostic.com/en/account/" />
-    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/account/" />
-    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/account/" />
-    <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/account/" />
+    <link rel="canonical" href="https://akoste.exostic.com/en/account/" />
+    <link rel="alternate" hreflang="fr" href="https://akoste.exostic.com/account/" />
+    <link rel="alternate" hreflang="en" href="https://akoste.exostic.com/en/account/" />
+    <link rel="alternate" hreflang="x-default" href="https://akoste.exostic.com/en/account/" />
     <meta name="theme-color" content="#0f766e" />
     <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="../../manifest.webmanifest" />
     <link rel="apple-touch-icon" href="../../brand/openstay-icon-256.png" />
-    <meta name="apple-mobile-web-app-title" content="OpenStay" />
+    <meta name="apple-mobile-web-app-title" content="Akoste" />
     <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
     <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
@@ -24,9 +24,9 @@
   <body data-page="account">
     <header class="bar">
       <div class="wrap">
-        <a class="brand" href="../" aria-label="OpenStay">
+        <a class="brand" href="../" aria-label="Akoste">
           <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M6 16 16 7l10 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 14.5V25h13V14.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="19" r="2.6" fill="#fff"/></svg>
-          OpenStay
+          Akoste
         </a>
         <nav class="nav" aria-label="Main">
           <a href="../">Home</a>
@@ -39,7 +39,7 @@
     <main class="wrap auth account">
       <div class="account-col">
         <h1>My account</h1>
-        <p class="lede">Your identity on OpenStay, and what is left to do.</p>
+        <p class="lede">Your identity on Akoste, and what is left to do.</p>
         <div class="actions" style="margin:-4px 0 6px"><a class="pill-btn primary" href="../bookings/" data-keep>My bookings</a><a class="pill-btn" href="../passport/" data-keep>My passport</a><a class="pill-btn" href="../host/" data-keep id="my-listings" hidden>My listings</a><a class="pill-btn" href="../hotels/" data-keep id="my-hotels" hidden>My establishments</a><a class="pill-btn" href="../donate/" data-keep>My donations</a></div>
         <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
 
@@ -84,7 +84,7 @@
         </section>
 
         <section class="auth-card" aria-labelledby="terms-title">
-          <h2 id="terms-title">OpenStay's terms <span class="tag" id="terms-tag" hidden></span></h2>
+          <h2 id="terms-title">Akoste's terms <span class="tag" id="terms-tag" hidden></span></h2>
           <p class="lede">You read the version in force and accept it once; a new version will be offered to you when it is published.</p>
           <p class="muted" id="terms-meta"></p>
           <pre class="terms-text" id="terms-text" hidden></pre>
@@ -98,20 +98,20 @@
 
         <section class="auth-card" aria-labelledby="agents-title">
           <h2 id="agents-title">Connected assistants</h2>
-          <p class="lede">The AI assistants (ChatGPT, Claude…) that act for your account, and what you allowed them. Nothing that engages you happens without your approval on OpenStay.</p>
+          <p class="lede">The AI assistants (ChatGPT, Claude…) that act for your account, and what you allowed them. Nothing that engages you happens without your approval on Akoste.</p>
           <div id="agents"></div>
         </section>
 
         <section class="auth-card" aria-labelledby="notices-title">
           <h2 id="notices-title">Notifications</h2>
-          <p class="lede">What OpenStay sends you by email, and as a notification on the devices where you turn it on. The same settings hold for both.</p>
+          <p class="lede">What Akoste sends you by email, and as a notification on the devices where you turn it on. The same settings hold for both.</p>
           <div id="notices-alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
           <div id="notices"></div>
         </section>
 
         <section class="auth-card" aria-labelledby="data-title">
           <h2 id="data-title">Your data</h2>
-          <p class="lede">Everything OpenStay keeps about you, in a JSON file: account, bookings, payments, messages, reviews. See the <a href="../privacy/">privacy policy</a>.</p>
+          <p class="lede">Everything Akoste keeps about you, in a JSON file: account, bookings, payments, messages, reviews. See the <a href="../privacy/">privacy policy</a>.</p>
           <button class="pill-btn" id="export" type="button">Download my data</button>
         </section>
 
@@ -125,13 +125,13 @@
       </div>
     </main>
     <script>
-      window.OPENSTAY_UI = {"prelaunch": "OpenStay is in pre-launch: accounts open with the first listings.", "working": "One moment…", "show": "Show", "hide": "Hide", "badShape": "The request is malformed.", "network": "OpenStay cannot be reached. Check your connection and try again.", "stillPending": "Still in progress; reload the page in a moment.", "saved": "Saved.", "codeSent": "Code sent. Check your inbox.", "verified": "Email verified.", "termsAccepted": "Terms accepted.", "errors": {"EmailAlreadyVerified": "This email is already verified.", "MalformedEmailCode": "The code has six digits.", "WrongEmailCode": "That is not the right code.", "EmailCodeExpired": "This code has expired; ask for a new one.", "NoValidEmailCode": "No code in progress; ask for a new one.", "NotTheCurrentTerms": "This version is no longer in force; reload the page.", "MalformedTermsVersion": "Malformed version.", "MalformedLanguage": "A language is a code such as en, fr or en-GB.", "AccountIsSuspended": "This account is suspended.", "AccountIsClosed": "This account is closed.", "unknown": "Refused: {name}.", "StayToCome": "A stay is to come on this account, as traveller or as host: the account closes once the stay is past or cancelled.", "WrongTwoFactorCode": "This code is not the right one. Check your phone's time, and enter the code it shows now.", "TwoFactorAlreadyOn": "Two-factor authentication is on already.", "TwoFactorNotOn": "Two-factor authentication is not on.", "TwoFactorNotStarted": "Start again."}, "roleNames": {"traveller": "traveller", "host": "host"}, "locale": "en-GB", "tfa": {"on": "Two-factor authentication is on: at each sign-in, OpenStay asks for the code from your authenticator app.", "off": "Protect your account: at each sign-in, OpenStay will also ask for a 6-digit code from an authenticator app (Google Authenticator, 1Password, Authy…). An administrator needs it to act as an account.", "turnOn": "Turn on two-factor authentication", "step1": "Scan this QR code with your authenticator app.", "qr": "QR code of the secret", "manual": "Or type this secret:", "step2": "Enter the 6-digit code it shows.", "code": "Code", "confirm": "Confirm", "turnedOn": "Two-factor authentication is on.", "recovery": "Your recovery codes: keep them somewhere safe. Each works once, if you lose your phone.", "copy": "Copy the codes", "copied": "Codes copied.", "copyByHand": "Copy them by hand: the browser does not let them be copied.", "kept": "I have kept them", "codeOrRecovery": "App code, or recovery code", "turnOff": "Turn off", "turnedOff": "Two-factor authentication is off."}};
+      window.OPENSTAY_UI = {"prelaunch": "Akoste is in pre-launch: accounts open with the first listings.", "working": "One moment…", "show": "Show", "hide": "Hide", "badShape": "The request is malformed.", "network": "Akoste cannot be reached. Check your connection and try again.", "stillPending": "Still in progress; reload the page in a moment.", "saved": "Saved.", "codeSent": "Code sent. Check your inbox.", "verified": "Email verified.", "termsAccepted": "Terms accepted.", "errors": {"EmailAlreadyVerified": "This email is already verified.", "MalformedEmailCode": "The code has six digits.", "WrongEmailCode": "That is not the right code.", "EmailCodeExpired": "This code has expired; ask for a new one.", "NoValidEmailCode": "No code in progress; ask for a new one.", "NotTheCurrentTerms": "This version is no longer in force; reload the page.", "MalformedTermsVersion": "Malformed version.", "MalformedLanguage": "A language is a code such as en, fr or en-GB.", "AccountIsSuspended": "This account is suspended.", "AccountIsClosed": "This account is closed.", "unknown": "Refused: {name}.", "StayToCome": "A stay is to come on this account, as traveller or as host: the account closes once the stay is past or cancelled.", "WrongTwoFactorCode": "This code is not the right one. Check your phone's time, and enter the code it shows now.", "TwoFactorAlreadyOn": "Two-factor authentication is on already.", "TwoFactorNotOn": "Two-factor authentication is not on.", "TwoFactorNotStarted": "Start again."}, "roleNames": {"traveller": "traveller", "host": "host"}, "locale": "en-GB", "tfa": {"on": "Two-factor authentication is on: at each sign-in, Akoste asks for the code from your authenticator app.", "off": "Protect your account: at each sign-in, Akoste will also ask for a 6-digit code from an authenticator app (Google Authenticator, 1Password, Authy…). An administrator needs it to act as an account.", "turnOn": "Turn on two-factor authentication", "step1": "Scan this QR code with your authenticator app.", "qr": "QR code of the secret", "manual": "Or type this secret:", "step2": "Enter the 6-digit code it shows.", "code": "Code", "confirm": "Confirm", "turnedOn": "Two-factor authentication is on.", "recovery": "Your recovery codes: keep them somewhere safe. Each works once, if you lose your phone.", "copy": "Copy the codes", "copied": "Codes copied.", "copyByHand": "Copy them by hand: the browser does not let them be copied.", "kept": "I have kept them", "codeOrRecovery": "App code, or recovery code", "turnOff": "Turn off", "turnedOff": "Two-factor authentication is off."}};
       window.OPENSTAY_UI.labels = {"termsAccept": "I accept version {version}", "termsDone": "Version {version} accepted", "termsNone": "No version of the terms is published yet.", "termsPub": "Published on {date}", "agentsNone": "No assistant is connected to your account.", "agentGranted": "Granted on {granted} · last used on {used}", "agentRevoked": "Access revoked", "revoke": "Revoke access", "revoked": "Access revoked.", "scopeNames": {"accommodation:read": "read listings", "accommodation:write": "manage your listings", "booking:read": "read your bookings", "booking:write": "book and cancel", "payment:read": "read your payments", "payment:write": "pay", "message:read": "read your messages", "message:write": "write messages", "profile:read": "read your profile", "profile:write": "change your profile", "moderation:read": "read moderation", "moderation:write": "decide in moderation"}, "exportName": "openstay-my-data.json", "closeConfirm": "Close your account? You will no longer be able to sign in, and it cannot be undone.", "closed": "Your account is closed."};
     </script>
     <script src="../../api.js"></script>
     <script src="../../account.js"></script>
     <script>
-      window.OPENSTAY_NOTICES_UI = {"working": "One moment…", "network": "OpenStay cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; reload the page in a moment.", "legend": "The notices you receive", "kinds": {"message": "A new message", "booking-requested": "A booking request on your place", "booking-confirmed": "A booking confirmed on your place", "booking-cancelled": "A stay cancelled by OpenStay", "email-verification": "The codes to verify your email"}, "alwaysOn": ["booking-cancelled", "email-verification"], "always": "(always sent)", "save": "Save", "saved": "Your settings are saved.", "deviceTitle": "On this device", "checking": "Checking…", "on": "Notifications are on for this device: a new message, a request, a booking confirmed or cancelled shows here, as well as by email.", "off": "Also get a notification on this device for a new message, a request, a booking confirmed or cancelled, following the settings above.", "turnOn": "Turn on notifications", "turnOff": "Turn off on this device", "turnedOn": "Notifications are on for this device.", "turnedOff": "Notifications are off for this device.", "denied": "OpenStay's notifications are blocked in this browser: allow them in the site's settings, then reload the page.", "unsupported": "This browser does not receive notifications: your notices come by email.", "notOffered": "Notifications on devices are not open yet: your notices come by email.", "iosHomeScreen": "On iPhone and iPad, first add OpenStay to your home screen (Share button, then “Add to Home Screen”), open it from there, then come back here to turn on notifications (iOS 16.4 or later).", "iosNote": "On iPhone and iPad, this works from OpenStay added to the home screen.", "errors": {"InvalidPushSubscription": "The browser gave no valid subscription; try again.", "NotYourPushSubscription": "This device was turned on by another account.", "UnknownNoticeKind": "Unknown kind of notice.", "NoticeKindAlwaysOn": "This notice is always sent.", "unknown": "Refused: {name}."}};
+      window.OPENSTAY_NOTICES_UI = {"working": "One moment…", "network": "Akoste cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; reload the page in a moment.", "legend": "The notices you receive", "kinds": {"message": "A new message", "booking-requested": "A booking request on your place", "booking-confirmed": "A booking confirmed on your place", "booking-cancelled": "A stay cancelled by Akoste", "email-verification": "The codes to verify your email"}, "alwaysOn": ["booking-cancelled", "email-verification"], "always": "(always sent)", "save": "Save", "saved": "Your settings are saved.", "deviceTitle": "On this device", "checking": "Checking…", "on": "Notifications are on for this device: a new message, a request, a booking confirmed or cancelled shows here, as well as by email.", "off": "Also get a notification on this device for a new message, a request, a booking confirmed or cancelled, following the settings above.", "turnOn": "Turn on notifications", "turnOff": "Turn off on this device", "turnedOn": "Notifications are on for this device.", "turnedOff": "Notifications are off for this device.", "denied": "Akoste's notifications are blocked in this browser: allow them in the site's settings, then reload the page.", "unsupported": "This browser does not receive notifications: your notices come by email.", "notOffered": "Notifications on devices are not open yet: your notices come by email.", "iosHomeScreen": "On iPhone and iPad, first add Akoste to your home screen (Share button, then “Add to Home Screen”), open it from there, then come back here to turn on notifications (iOS 16.4 or later).", "iosNote": "On iPhone and iPad, this works from Akoste added to the home screen.", "errors": {"InvalidPushSubscription": "The browser gave no valid subscription; try again.", "NotYourPushSubscription": "This device was turned on by another account.", "UnknownNoticeKind": "Unknown kind of notice.", "NoticeKindAlwaysOn": "This notice is always sent.", "unknown": "Refused: {name}."}};
     </script>
     <script src="../../notices.js"></script>
   </body>

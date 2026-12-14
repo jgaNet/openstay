@@ -158,7 +158,7 @@
       case 'octagon':
         return {
           edge: [polygon(poly(8, 76, Math.PI / 8), 4), polygon(poly(8, 67, Math.PI / 8), 1.5)],
-          inside: [...header(50, 8, `✦ ${small || 'OPENSTAY'} ✦`), ...straight([72, 122, 104], [84])],
+          inside: [...header(50, 8, `✦ ${small || 'AKOSTE'} ✦`), ...straight([72, 122, 104], [84])],
         };
       case 'frame':
         return {
@@ -168,7 +168,7 @@
             svg('line', { x1: 13, y1: 56, x2: 147, y2: 56, 'stroke-width': 1.5 }),
           ],
           inside: [
-            ...header(51, 9, small ? `OPENSTAY · ${small}` : 'OPENSTAY'),
+            ...header(51, 9, small ? `AKOSTE · ${small}` : 'AKOSTE'),
             ...straight([80, 118, 124, 17], [88, 100, 20]),
           ],
         };
@@ -265,7 +265,7 @@
     const h = hash(`welcome:${key}`);
     const up = value => String(value).toLocaleUpperCase(locale);
     const id = `ink-stamp-${++next}`;
-    const label = [words, 'OpenStay', day].join(', ');
+    const label = [words, 'Akoste', day].join(', ');
     const rough = `url(#${id}-rough)`;
     const date = up(day);
     const element = svg('svg', { viewBox: '0 0 160 160', role: 'img', 'aria-label': label }, [
@@ -288,9 +288,9 @@
           svg('textPath', { href: `#${id}t`, startOffset: '50%' }, up(words)),
         ]),
         svg('text', { 'font-size': 9, 'letter-spacing': 3, 'font-weight': 700, dy: 8 }, [
-          svg('textPath', { href: `#${id}b`, startOffset: '50%' }, '✦ OPENSTAY ✦'),
+          svg('textPath', { href: `#${id}b`, startOffset: '50%' }, '✦ AKOSTE ✦'),
         ]),
-        // The house of OpenStay's logo (site/brand/openstay-icon.svg): its roof, its walls and its round door, inked as the rest.
+        // The house of Akoste's logo (site/brand/openstay-icon.svg): its roof, its walls and its round door, inked as the rest.
         svg('g', { transform: 'translate(64 50.5)', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.6 }, [
           svg('path', { d: 'M6 16 16 7l10 9', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
           svg('path', { d: 'M9.5 14.5V25h13V14.5', 'stroke-linejoin': 'round' }),

@@ -215,7 +215,7 @@ const ask = question => prompt.question(question);
 const onlyRequest = process.argv.includes('--request');
 
 try {
-  say(`OpenStay demo accounts on ${API}\n`);
+  say(`Akoste demo accounts on ${API}\n`);
   const tokens = {};
   for (const [role, person] of Object.entries(people)) {
     say(`${role}: ${person.email}`);

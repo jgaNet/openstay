@@ -184,7 +184,7 @@ export const moneyOperations: Operation[] = [
     anonymous: false,
     idempotent: false,
     approvable: true,
-    input: APPROVED_ACTION_INPUT('bookingId', 'The booking whose payment was made outside OpenStay', 'declaration'),
+    input: APPROVED_ACTION_INPUT('bookingId', 'The booking whose payment was made outside Akoste', 'declaration'),
     output: answer(GetBookingPaymentResSchema as unknown as Answers),
     command: input =>
       DeclarePaidDirectlyCommandEvent.set({ bookingId: String(input.bookingId), approvalId: str(input.approvalId) }),

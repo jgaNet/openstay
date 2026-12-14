@@ -77,7 +77,7 @@ export class HttpPhotoFetcher implements IPhotoFetcher {
     return Result.fail(new PhotoUnreachable(address, 'too many redirects'));
   }
 
-  /** The address parsed, when it is one OpenStay may fetch: https, and a host every address of which is public. */
+  /** The address parsed, when it is one Akoste may fetch: https, and a host every address of which is public. */
   private async allowed(url: string, address: string): Promise<IResult<URL>> {
     let parsed: URL;
     try {

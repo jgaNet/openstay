@@ -23,7 +23,7 @@ export const PAYOUT_BATCH = 20;
  * payout is held (ADR 43). Then each payout owed is asked of the provider, to the host's account, under its key for this asking, with its
  * reference (the booking's id for a payout of one booking): the provider's answer is checked by the payout, and recorded in the same
  * transaction. A refusal or a silence leaves the payout owed, and the next run asks again; one payout's failure does not stop the others.
- * While payouts are paused (feature 100, ADR 98) it does nothing. The day and the moment of a request are OpenStay's clock's, passed in from the wiring.
+ * While payouts are paused (feature 100, ADR 98) it does nothing. The day and the moment of a request are Akoste's clock's, passed in from the wiring.
  */
 export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwedPayoutsCommandEvent> {
   constructor(

@@ -12,7 +12,7 @@ export class InvalidPayoutAmount extends Exception {
   }
 }
 
-/** The provider must answer the payout it made as the one OpenStay asked for: the account, the amount and the booking. */
+/** The provider must answer the payout it made as the one Akoste asked for: the account, the amount and the booking. */
 export class InvalidProviderPayout extends Exception {
   constructor(reason: string) {
     super({

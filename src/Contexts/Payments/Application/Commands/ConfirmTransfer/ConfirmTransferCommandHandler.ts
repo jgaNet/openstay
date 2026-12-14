@@ -17,7 +17,7 @@ import { ConfirmTransferCommandEvent } from './ConfirmTransferCommandEvent';
  * Confirms the booking's direct transfer, for the host of its listing or a manager of the listing's organisation (feature 73),
  * while its proof waits for them (proof-sent or unconfirmed). The payment is declared exactly as a host declares it (ADR 40): never
  * verified, never paid through the provider, no payout. The reaction to `PaymentDeclared` tells Booking, which stops the lapse. The
- * declaration is kept in the direct ledger at OpenStay's clock, in the same transaction (feature 83, ADR 84).
+ * declaration is kept in the direct ledger at Akoste's clock, in the same transaction (feature 83, ADR 84).
  */
 export class ConfirmTransferCommandHandler extends CommandHandler<ConfirmTransferCommandEvent> {
   constructor(

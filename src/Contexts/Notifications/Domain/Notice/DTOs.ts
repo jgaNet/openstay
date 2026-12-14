@@ -140,8 +140,8 @@ export interface ArrivalInstructionsNoticeBody {
 }
 
 /**
- * An administrator of OpenStay acting on an account, told to that account each time one starts (ADR 125): from `startedAt` until
- * `endsAt`, ISO instants an hour apart, for `reason`, as the administrator gave it. The administrator is not named: OpenStay acts.
+ * An administrator of Akoste acting on an account, told to that account each time one starts (ADR 125): from `startedAt` until
+ * `endsAt`, ISO instants an hour apart, for `reason`, as the administrator gave it. The administrator is not named: Akoste acts.
  * Its id is the acting session's, which Accounts announced: a session owes one notice ever. It cannot be turned off: with the audit
  * log, it is the account's protection.
  */
@@ -248,7 +248,7 @@ export interface DepositHoldFailedNoticeBody {
 
 /**
  * The welcome email (ADR 145), told to an account once its email is first verified and its passport given its welcome stamp, dated
- * `on` (`YYYY-MM-DD`): it says simply how OpenStay works. Its id is the stamping's, which Accounts announced: an account owes one ever.
+ * `on` (`YYYY-MM-DD`): it says simply how Akoste works. Its id is the stamping's, which Accounts announced: an account owes one ever.
  * It is not a preference: it comes once, when the account starts.
  */
 export interface WelcomeNoticeBody {

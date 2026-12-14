@@ -2,7 +2,7 @@ import { IResult } from '@Architecture/Domain';
 
 /**
  * The fee the payment provider charges, as its published schedule gives it (feature 90, ADR 89): Payments knows the provider, and
- * Pricing asks in its own words through this port, answered by an adapter over Payments' port. OpenStay keeps no copy of the schedule.
+ * Pricing asks in its own words through this port, answered by an adapter over Payments' port. Akoste keeps no copy of the schedule.
  */
 export interface IProviderFees {
   /**

@@ -24,7 +24,7 @@ const MAX_IDEMPOTENT_ATTEMPTS = 10;
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
 /**
- * Stripe's REST API, as far as OpenStay uses it (docs/brief.md §4.7, ADR 31): form-encoded requests with the secret key, an idempotency key on every
+ * Stripe's REST API, as far as Akoste uses it (docs/brief.md §4.7, ADR 31): form-encoded requests with the secret key, an idempotency key on every
  * request that creates something, and an answer that is a failed Result when Stripe refuses, is silent or cannot be reached.
  */
 export class StripeApi {

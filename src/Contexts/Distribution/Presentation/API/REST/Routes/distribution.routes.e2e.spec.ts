@@ -3,7 +3,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
  * Distribution over HTTP (ADR 151, the hotel-distribution storm), against a real PostgreSQL: an owner connects an establishment to its
- * property in Channex and maps its room type; what Channex pushes to the webhook, held by the key OpenStay configured
+ * property in Channex and maps its room type; what Channex pushes to the webhook, held by the key Akoste configured
  * (CHANNEX_WEBHOOK_KEY), closes units, prices and restricts them through Hotels, Booking and Pricing; a host sets a listing's night
  * restrictions, and a hold that does not meet them is refused by name. With no key configured, the webhook refuses, never a 5xx.
  */

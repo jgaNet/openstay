@@ -3,7 +3,7 @@ context: Accounts
 mcp:
   name: get_trader_information
   description: >-
-    The trader information the host declared (legal name, registration number, address), or none while private. Declaring it stays on OpenStay's web.
+    The trader information the host declared (legal name, registration number, address), or none while private. Declaring it stays on Akoste's web.
   read_only: true
   risk: L1
   approval: none

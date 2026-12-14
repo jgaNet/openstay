@@ -1,6 +1,6 @@
 import { ApprovalView } from '@Contexts/Accounts/Domain/Approval/ApprovalReadModels';
 
-/** The approvals as read models, for the person's page and the assistant's reads. Never an aggregate. `at` is OpenStay's now, which says whether one expired. */
+/** The approvals as read models, for the person's page and the assistant's reads. Never an aggregate. `at` is Akoste's now, which says whether one expired. */
 export interface IApprovalQueries {
   /** The approvals asked of an account, the most recently requested first. */
   findViewsOf(accountId: string, at: Date): Promise<ApprovalView[]>;

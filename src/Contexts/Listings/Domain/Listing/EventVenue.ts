@@ -29,7 +29,7 @@ export function isEventType(raw: unknown): raw is EventType {
 /** The largest deposit a host asks, in the listing's currency's major unit: 3,000 (the event-venues storm). */
 export const DEPOSIT_MAX_MAJOR = 3000;
 
-/** The largest deposit in the minor unit of `currency`: the yen has none smaller, every other currency OpenStay prices in has cents. */
+/** The largest deposit in the minor unit of `currency`: the yen has none smaller, every other currency Akoste prices in has cents. */
 export function depositMaxOf(currency: string): number {
   return currency === 'JPY' ? DEPOSIT_MAX_MAJOR : DEPOSIT_MAX_MAJOR * 100;
 }

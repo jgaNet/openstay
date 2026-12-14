@@ -1,9 +1,9 @@
 ---
 name: host-money
-description: Read a host's money on OpenStay — payments of their bookings, payouts, earnings, statement, tourist tax — and act on it on the host's approval: declare a booking paid directly, confirm a traveller's transfer, refund part of a booking, set the bank details the host is paid on. Use when a host asks about payments, payouts, earnings, refunds or bank details.
+description: Read a host's money on Akoste — payments of their bookings, payouts, earnings, statement, tourist tax — and act on it on the host's approval: declare a booking paid directly, confirm a traveller's transfer, refund part of a booking, set the bank details the host is paid on. Use when a host asks about payments, payouts, earnings, refunds or bank details.
 ---
 
-Money moves only on the host's approval, granted on OpenStay's page. You prepare, show the amounts, hand the
+Money moves only on the host's approval, granted on Akoste's page. You prepare, show the amounts, hand the
 link, and act once the tool's answer says the approval was used; you never move money yourself.
 
 ## Reading
@@ -35,14 +35,14 @@ link, and act once the tool's answer says the approval was used; you never move 
 
 ## Setting the bank details
 
-The IBAN is read in clear by the host on OpenStay's page before it is set; you never set it from the chat.
+The IBAN is read in clear by the host on Akoste's page before it is set; you never set it from the chat.
 
 1. `propose_bank_details` with the IBAN and the holder: it stores the proposal (valid thirty minutes),
    answers it with its `id`, the details the host has now and the `digest`. An IBAN that is not one, or a
    holder out of bounds, is refused by name: ask the host for the right value.
 2. `request_approval` with `operation` `"ApplyBankDetailsProposal"`, `intentionId` the proposal's id, the
-   digest and an `expiresAt`; hand the host the link. On OpenStay's page they read the proposal in clear.
+   digest and an `expiresAt`; hand the host the link. On Akoste's page they read the proposal in clear.
 3. Once granted, `set_bank_details` with the `proposalId` and the `approvalId`. `get_bank_details_proposal`
    reads a proposal by its id.
 
-Never ask for, repeat or store a card number, a password or a code: OpenStay never needs one through you.
+Never ask for, repeat or store a card number, a password or a code: Akoste never needs one through you.

@@ -571,3 +571,7 @@ footer {
 footer p + p {
   margin-top: 8px;
 }
+/* The name is one line, beside its mark. */
+.brand {
+  white-space: nowrap;
+}

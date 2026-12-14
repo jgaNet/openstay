@@ -278,7 +278,7 @@ describe('A traveller passport (ADR 145)', () => {
     );
   });
 
-  it('keeps travel preferences private, naming only settings Listings has and a currency OpenStay prices in', async () => {
+  it('keeps travel preferences private, naming only settings Listings has and a currency Akoste prices in', async () => {
     await start(0);
     const host = await account('passport-host-3@example.com', ['host']);
     const traveller = await account('passport-traveller-3@example.com', ['traveller']);

@@ -442,3 +442,7 @@ nav.menu a.lang {
 .legal-table th {
   background: var(--code-bg);
 }
+/* The name is one line, beside its mark. */
+.brand {
+  white-space: nowrap;
+}

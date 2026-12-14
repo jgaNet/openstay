@@ -9,7 +9,7 @@ import { IApprovals } from '@Contexts/Accounts/Application/Ports/IApprovals';
 
 import { RequestApprovalCommandEvent } from './RequestApprovalCommandEvent';
 
-/** What a request answers: the approval's id, the page of OpenStay's where the person grants it, when it expires, and where it stands. */
+/** What a request answers: the approval's id, the page of Akoste's where the person grants it, when it expires, and where it stands. */
 export interface RequestedApproval {
   id: string;
   approveUrl: string;
@@ -22,7 +22,7 @@ export type ApprovalPage = (approvalId: string) => string;
 
 /**
  * Asks the signed-in account for an approval (ADR 100): whoever prepares the intention asks (an agent, through the transport),
- * and the person grants on OpenStay's page, never here; the client that asks for the account (ADR 104) is kept on the approval, so
+ * and the person grants on Akoste's page, never here; the client that asks for the account (ADR 104) is kept on the approval, so
  * that the person reads who asked, and so are the operation's arguments, which it runs with once granted (ADR 119). The aggregate
  * refuses an intention expired already. The result is `{ id, approveUrl, expiresAt, status: "pending" }`, which the asker hands
  * the person.

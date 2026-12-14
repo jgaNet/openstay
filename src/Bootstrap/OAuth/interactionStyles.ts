@@ -54,6 +54,7 @@ button { font: inherit; }
 .bar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font: 700 1.15rem var(--display); text-decoration: none; color: inherit; }
 .brand svg { width: 30px; height: 30px; }
+.brand { white-space: nowrap; }
 .auth { min-height: calc(100vh - 64px); display: grid; place-items: start center; padding-block: 40px 60px; }
 .auth-card { width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 28px 28px 24px; box-shadow: var(--shadow); }
 .auth-card h1 { font-size: 1.6rem; margin-bottom: 6px; }

@@ -3,7 +3,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
  * Accounts → Booking, over HTTP (request 50, ADR 52): a traveller closes the account, and Booking releases the nights the traveller
- * held, so another traveller may hold them. Closing asks Booking whether a stay is to come on OpenStay's now (request 57): the app runs
+ * held, so another traveller may hold them. Closing asks Booking whether a stay is to come on Akoste's now (request 57): the app runs
  * thirty days behind the machine, so a stay that ended on the machine is still to come, and its traveller's closing is refused.
  */
 const OFFSET_DAYS = -30;
@@ -98,7 +98,7 @@ describe('Accounts → Booking', () => {
     expect(taken.status).toBe('SUCCESS');
   }, 30000);
 
-  it("refuses a traveller's closing while a stay is to come on OpenStay's now, and keeps the booking the request answered", async () => {
+  it("refuses a traveller's closing while a stay is to come on Akoste's now, and keeps the booking the request answered", async () => {
     const host = await account('booking-host-stay@example.com', ['host']);
     const traveller = await account('booking-traveller-stay@example.com', ['traveller']);
     const listingId = await publishedListing(host.token);

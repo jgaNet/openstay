@@ -4,11 +4,11 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * « Ajoute ces photos à mon annonce OpenStay », as ChatGPT asks it (feature import-listing-photos, ADR 134): over the endpoint
+ * « Ajoute ces photos à mon annonce Akoste », as ChatGPT asks it (feature import-listing-photos, ADR 134): over the endpoint
  * ChatGPT connects to (Streamable HTTP, POST /mcp), with a token the authorization server delegated to the host, in raw JSON-RPC as
  * ChatGPT sends it, the files given as OpenAI documents them — `{ download_url, file_id, mime_type?, file_name? }`, one array at the
  * top level of the input. The tool is discovered as ChatGPT discovers it (tools/list, `openai/fileParams`, the scan's file schema),
- * then called: one photo, several, too large, a format OpenStay does not take, another host's listing, past twenty, a retry; each
+ * then called: one photo, several, too large, a format Akoste does not take, another host's listing, past twenty, a retry; each
  * photo kept is read back from the listing and fetched at its address. The temporary addresses are answered by a fake network given
  * to the composition root: no Internet. The authorization server is stood in for: `delegated:<subject>:<email>:<client>:<scopes>`.
  */

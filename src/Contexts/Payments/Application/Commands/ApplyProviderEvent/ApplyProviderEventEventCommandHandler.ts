@@ -9,8 +9,8 @@ import { ApplyProviderEventEventCommandEvent } from './ApplyProviderEventEventCo
 
 /**
  * Applies a webhook of the provider, once. An event applied before is nothing new. An `account.updated` moves the payout
- * account it is about to the status the provider names; every other event, and one about an account OpenStay does not
- * know, says nothing OpenStay keeps, and is answered as applied all the same. The event is recorded in the transaction that
+ * account it is about to the status the provider names; every other event, and one about an account Akoste does not
+ * know, says nothing Akoste keeps, and is answered as applied all the same. The event is recorded in the transaction that
  * applies it, so a failure leaves nothing applied and the provider sends the event again (docs/adr/0031, ADR 29).
  */
 export class ApplyProviderEventEventCommandHandler extends CommandHandler<ApplyProviderEventEventCommandEvent> {

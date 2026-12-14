@@ -3,39 +3,39 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>OpenStay for developers and AI assistants — MCP server, API, architecture</title>
-    <meta name="description" content="How an AI assistant or a program reaches OpenStay: the Model Context Protocol (MCP) server and its nine tools, connecting it to Claude Desktop, machine-readable facts, the open architecture and the public decisions." />
-    <link rel="canonical" href="https://openstay.exostic.com/en/developers/" />
-    <link rel="alternate" hreflang="fr" href="https://openstay.exostic.com/developers/" />
-    <link rel="alternate" hreflang="en" href="https://openstay.exostic.com/en/developers/" />
-    <link rel="alternate" hreflang="x-default" href="https://openstay.exostic.com/en/developers/" />
+    <title>Akoste for developers and AI assistants — MCP server, API, architecture</title>
+    <meta name="description" content="How an AI assistant or a program reaches Akoste: the Model Context Protocol (MCP) server and its nine tools, connecting it to Claude Desktop, machine-readable facts, the open architecture and the public decisions." />
+    <link rel="canonical" href="https://akoste.exostic.com/en/developers/" />
+    <link rel="alternate" hreflang="fr" href="https://akoste.exostic.com/developers/" />
+    <link rel="alternate" hreflang="en" href="https://akoste.exostic.com/en/developers/" />
+    <link rel="alternate" hreflang="x-default" href="https://akoste.exostic.com/en/developers/" />
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
     <meta name="theme-color" content="#0f766e" />
     <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="../../manifest.webmanifest" />
     <link rel="apple-touch-icon" href="../../brand/openstay-icon-256.png" />
-    <meta name="apple-mobile-web-app-title" content="OpenStay" />
+    <meta name="apple-mobile-web-app-title" content="Akoste" />
     <link rel="alternate" type="text/plain" href="../../llms.txt" title="llms.txt" />
     <meta property="og:type" content="article" />
-    <meta property="og:site_name" content="OpenStay" />
+    <meta property="og:site_name" content="Akoste" />
     <meta property="og:locale" content="en_GB" />
-    <meta property="og:title" content="OpenStay for developers and AI assistants — MCP server, API, architecture" />
-    <meta property="og:description" content="How an AI assistant or a program reaches OpenStay: the Model Context Protocol (MCP) server and its nine tools, connecting it to Claude Desktop, machine-readable facts, the open architecture and the public decisions." />
-    <meta property="og:url" content="https://openstay.exostic.com/en/developers/" />
-    <meta property="og:image" content="https://openstay.exostic.com/en/og.png" />
+    <meta property="og:title" content="Akoste for developers and AI assistants — MCP server, API, architecture" />
+    <meta property="og:description" content="How an AI assistant or a program reaches Akoste: the Model Context Protocol (MCP) server and its nine tools, connecting it to Claude Desktop, machine-readable facts, the open architecture and the public decisions." />
+    <meta property="og:url" content="https://akoste.exostic.com/en/developers/" />
+    <meta property="og:image" content="https://akoste.exostic.com/en/og.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "TechArticle",
-        "@id": "https://openstay.exostic.com/en/developers/#article",
-        "headline": "OpenStay for developers and AI assistants",
+        "@id": "https://akoste.exostic.com/en/developers/#article",
+        "headline": "Akoste for developers and AI assistants",
         "inLanguage": "en",
-        "url": "https://openstay.exostic.com/en/developers/",
-        "isPartOf": { "@id": "https://openstay.exostic.com/#website" },
-        "about": { "@id": "https://openstay.exostic.com/#application" },
-        "publisher": { "@id": "https://openstay.exostic.com/#organization" },
-        "description": "How an AI assistant or a program reaches OpenStay: the Model Context Protocol (MCP) server and its nine tools, connecting it to Claude Desktop, machine-readable facts, the open architecture and the public decisions."
+        "url": "https://akoste.exostic.com/en/developers/",
+        "isPartOf": { "@id": "https://akoste.exostic.com/#website" },
+        "about": { "@id": "https://akoste.exostic.com/#application" },
+        "publisher": { "@id": "https://akoste.exostic.com/#organization" },
+        "description": "How an AI assistant or a program reaches Akoste: the Model Context Protocol (MCP) server and its nine tools, connecting it to Claude Desktop, machine-readable facts, the open architecture and the public decisions."
       }
     </script>
     <link rel="stylesheet" href="../../styles.css" />
@@ -43,13 +43,13 @@
   <body>
     <div class="wrap">
       <header class="top">
-        <a class="brand" href="../" aria-label="OpenStay">
+        <a class="brand" href="../" aria-label="Akoste">
           <svg viewBox="0 0 32 32" aria-hidden="true">
             <path d="M4 16 16 5l12 11" fill="none" stroke="#0f766e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
             <path d="M8 14v12h16V14" fill="none" stroke="#0f766e" stroke-width="3" stroke-linejoin="round" />
             <circle cx="16" cy="19" r="3" fill="#0f766e" />
           </svg>
-          OpenStay
+          Akoste
         </a>
         <nav class="menu" aria-label="Sections">
           <a href="../">Home</a>
@@ -65,14 +65,14 @@
         <div class="hero" style="grid-template-columns: 1fr; padding-bottom: 8px">
           <div>
             <h1>For developers and AI assistants</h1>
-            <p class="lede" style="max-width: 70ch">Everything OpenStay does for a person, it does for a program: through a REST API, and through an MCP server built on the same modules. This page says how to connect, what the tools answer, and how it is built.</p>
+            <p class="lede" style="max-width: 70ch">Everything Akoste does for a person, it does for a program: through a REST API, and through an MCP server built on the same modules. This page says how to connect, what the tools answer, and how it is built.</p>
           </div>
         </div>
 
         <section id="mcp">
           <h2>For AI assistants: an MCP server, not scraping</h2>
           <p class="sub">
-            OpenStay serves its operations to assistants through the Model Context Protocol, from the same modules as its
+            Akoste serves its operations to assistants through the Model Context Protocol, from the same modules as its
             API. An agent searches, checks availability, calculates a full price and gets a quote under the same rules as the
             website, and a refusal carries the name of the rule that refused.
           </p>
@@ -131,7 +131,7 @@ DATABASE_URL=postgresql://… yarn start:mcp</code></pre>
               <h3>Next: remotely, with your consent</h3>
               <p>
                 A Streamable HTTP endpoint on the same server as the API, OAuth 2.1 with an external identity provider, scopes
-                (<code>booking:write</code>, <code>message:read</code>…) you grant and revoke, and an approval on OpenStay's
+                (<code>booking:write</code>, <code>message:read</code>…) you grant and revoke, and an approval on Akoste's
                 own page for anything that commits money. An agent never books on your behalf without you reading and
                 approving the intention.
               </p>
@@ -193,7 +193,7 @@ DATABASE_URL=postgresql://… yarn start:mcp</code></pre>
             <article class="card">
               <h3>Architecture as data</h3>
               <p>
-                OpenStay is written in TypeScript on <a href="https://github.com/jgaNet/clean-ddd">clean-ddd</a>: Clean
+                Akoste is written in TypeScript on <a href="https://github.com/jgaNet/clean-ddd">clean-ddd</a>: Clean
                 Architecture and Domain-Driven Design, fourteen bounded contexts, import rules generated from a YAML contract
                 and checked on every build.
               </p>
@@ -227,7 +227,7 @@ DATABASE_URL=postgresql://… yarn start:mcp</code></pre>
 
     <footer>
       <div class="wrap">
-        <span>OpenStay. Open source, no commission.</span>
+        <span>Akoste. Open source, no commission.</span>
         <span>
           <a href="../">Home</a> ·
           <a href="https://github.com/jgaNet/openstay">Code</a> ·

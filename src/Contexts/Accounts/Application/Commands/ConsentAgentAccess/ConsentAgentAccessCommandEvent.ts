@@ -1,7 +1,7 @@
 import { CommandEvent } from '@Architecture/Domain';
 
 /**
- * The signed-in person consents to a client on OpenStay's consent page (ADR 137, ADR 138): the delegation is made, noted, or,
+ * The signed-in person consents to a client on Akoste's consent page (ADR 137, ADR 138): the delegation is made, noted, or,
  * when the person had revoked it, granted anew. `scopes` are the words the client asked for; `clientName` what its metadata
  * document gives, null otherwise.
  */

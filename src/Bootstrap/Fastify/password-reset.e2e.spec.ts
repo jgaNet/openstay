@@ -11,7 +11,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 type OutgoingEmail = { from: string; to: string; subject: string; text: string; html: string; messageId: string };
 
-const FROM = 'OpenStay <openstay@exostic.test>';
+const FROM = 'Akoste <openstay@exostic.test>';
 const PASSWORD = 'a-long-password';
 const NEW_PASSWORD = 'a-brand-new-password';
 const sent: OutgoingEmail[] = [];

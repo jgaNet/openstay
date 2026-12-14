@@ -5,8 +5,8 @@ import { ProviderEvent } from '@Contexts/Payments/Application/Commands/ApplyProv
  * - `refused`: the signature is missing, does not match or is too old; nothing is applied.
  * - `unreadable`: signed, but not an event of the provider.
  * - `unavailable`: an event, but what it is about could not be learned from the provider now; it is sent again.
- * - `events`: the events in OpenStay's words (`payment.succeeded`, `refund.failed`, `payout.paid`, `account.updated`…), none
- *   when the provider spoke of nothing OpenStay follows.
+ * - `events`: the events in Akoste's words (`payment.succeeded`, `refund.failed`, `payout.paid`, `account.updated`…), none
+ *   when the provider spoke of nothing Akoste follows.
  */
 export type WebhookReading =
   | { outcome: 'refused' }
@@ -15,7 +15,7 @@ export type WebhookReading =
   | { outcome: 'events'; events: ProviderEvent[] };
 
 /**
- * The provider's webhooks, read into OpenStay's words: whether one came from the provider, and what it says happened. The
+ * The provider's webhooks, read into Akoste's words: whether one came from the provider, and what it says happened. The
  * provider's own vocabulary stays behind it, so the commands that apply an event know one language whatever the provider.
  */
 export interface IProviderWebhooks {

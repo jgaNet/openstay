@@ -47,7 +47,7 @@ export function stepAt(at: Date): number {
 /**
  * The step a code is the code of: the current step, or the one before or after it (request 77), and a step later than `lastStep`.
  * Of the steps that match, the latest is the answer, so a code of an earlier step is never the one that counts. Null when none does.
- * The current step is the machine's, passed in: codes follow the machine's clock, not OpenStay's.
+ * The current step is the machine's, passed in: codes follow the machine's clock, not Akoste's.
  */
 export function stepOfCode({
   code,

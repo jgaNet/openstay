@@ -29,7 +29,7 @@ export class PaymentRequiresActionEvent extends DomainEvent<{
 }> {}
 
 /**
- * A host declared the booking's payment made directly, outside OpenStay (ADR 40). Payments does not verify it: the payment is
+ * A host declared the booking's payment made directly, outside Akoste (ADR 40). Payments does not verify it: the payment is
  * `declared`, and the booking is marked paid for the lapse only.
  */
 export class PaymentDeclaredEvent extends DomainEvent<{
@@ -53,7 +53,7 @@ export class RefundOwedEvent extends DomainEvent<{
 }> {}
 
 /**
- * OpenStay asked the provider for the refund and the provider accepted it: the refund is pending, under the provider's
+ * Akoste asked the provider for the refund and the provider accepted it: the refund is pending, under the provider's
  * `providerRefundId`.
  */
 export class RefundRequestedEvent extends DomainEvent<{

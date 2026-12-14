@@ -287,7 +287,7 @@ export class TravellerPassport extends AggregateRoot {
 
   /**
    * Sets the travel preferences: 1 to 16 adults and 0 to 16 children, whole numbers; whether a pet travels; settings named in the
-   * list `known` gives, each once in the order given; and a currency OpenStay prices in, or none.
+   * list `known` gives, each once in the order given; and a currency Akoste prices in, or none.
    */
   setPreferences(input: TravelPreferences, known: string[]): IResult<undefined> {
     const whole = (n: unknown, min: number) =>

@@ -728,7 +728,7 @@ export class Payment extends AggregateRoot {
   }
 
   /**
-   * The host says the booking was paid directly, outside OpenStay (ADR 40). Only a due payment is declared: one under way, paid,
+   * The host says the booking was paid directly, outside Akoste (ADR 40). Only a due payment is declared: one under way, paid,
    * lapsed or cancelled is refused, and one already declared is nothing new. A declared payment is never verified, and the provider never moves it.
    * Records `PaymentDeclared`.
    */
