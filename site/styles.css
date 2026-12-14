@@ -449,5 +449,10 @@ nav.menu a.lang {
 }
 .brand svg {
   width: auto;
-  height: 30px;
+  height: 44px;
+}
+@media (max-width: 640px) {
+  .brand svg {
+    height: 36px;
+  }
 }

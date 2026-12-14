@@ -53,7 +53,8 @@ button { font: inherit; }
 .bar { background: var(--surface); border-bottom: 1px solid var(--line); }
 .bar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font: 500 1.15rem var(--display); text-decoration: none; color: inherit; }
-.brand svg { width: auto; height: 30px; }
+.brand svg { width: auto; height: 44px; }
+@media (max-width: 640px) { .brand svg { height: 36px; } }
 .brand { white-space: nowrap; }
 .auth { min-height: calc(100vh - 64px); display: grid; place-items: start center; padding-block: 40px 60px; }
 .auth-card { width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 28px 28px 24px; box-shadow: var(--shadow); }
