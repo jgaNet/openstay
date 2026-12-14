@@ -389,6 +389,12 @@ for (const { prefix, lang, open: openLabel, rename, pick, title, widget } of [
       wait: '#host-page-tool form',
     });
     try {
+      // The listings come first on the page; the host's page, the sources and the figures elsewhere come after them.
+      await page.waitForSelector('#list .listing-card');
+      const tops = await page.$$eval(['#list .listing-card', '#host-page-tool', '#sources-tool'].join(','), els =>
+        els.map(el => (el.closest('#list') ? 'list' : el.id)),
+      );
+      assert.deepEqual([...new Set(tops)], ['list', 'host-page-tool', 'sources-tool']);
       await page.fill('#hp-open-name', 'casa-azul');
       await page.click(`#host-page-tool button:has-text("${openLabel}")`);
       await page.waitForSelector('#host-page-tool .host-page');
