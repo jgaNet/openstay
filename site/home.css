@@ -352,83 +352,153 @@ input:focus-visible {
   color: var(--ink);
   border-color: var(--muted);
 }
-.answer {
-  display: none;
-  gap: 12px;
-  align-items: start;
+/* What the ask box read from the sentence: chips the person corrects, then the search page with them. */
+.ask-read {
+  margin-top: 10px;
   background: var(--surface);
+  color: var(--ink);
   border: 1px solid var(--line);
-  border-radius: 22px;
-  padding: 18px 20px;
-  margin-bottom: 22px;
-}
-.answer.on {
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  padding: 12px 12px 12px 18px;
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
 }
-.answer .av {
-  flex: 0 0 auto;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+.ask-read[hidden],
+.ask-edit[hidden] {
+  display: none;
+}
+.ask-read-leg {
+  margin: 0;
+  font:
+    600 0.8rem/1 'Barlow Condensed',
+    var(--body);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.ask-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1 1 340px;
+  min-width: 0;
+}
+.ask-chip {
+  white-space: nowrap;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
   background: var(--teal-soft);
   color: var(--teal-ink);
-  display: grid;
-  place-items: center;
-  font: 600 0.8rem var(--display);
-}
-.answer p {
-  margin: 0;
-  line-height: 1.5;
-}
-.answer p + p {
-  margin-top: 8px;
-}
-.answer b {
-  color: var(--teal-ink);
-}
-.answer .demo {
-  display: inline-block;
-  margin-left: 8px;
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  background: var(--sun-soft);
   border-radius: 999px;
-  padding: 2px 8px;
-  vertical-align: middle;
-  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 600;
 }
-.thinking {
-  display: inline-flex;
+.ask-chip.loose {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--teal-soft);
+  font-weight: 500;
+}
+.ask-chip > span,
+.ask-chip > button:first-child {
+  padding: 6px 4px 6px 12px;
+}
+.ask-chip button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 999px;
+}
+.ask-chip > button:first-child:hover {
+  text-decoration: underline;
+}
+.ask-chip .ask-chip-x {
+  width: 28px;
+  height: 28px;
+  font-size: 1.05rem;
+  line-height: 1;
+  opacity: 0.7;
+}
+.ask-chip .ask-chip-x:hover {
+  opacity: 1;
+}
+.ask-chip button:focus-visible,
+.ask-search:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 1px;
+}
+.ask-search {
+  border: 0;
+  background: var(--teal);
+  color: var(--on-teal);
+  border-radius: 999px;
+  padding: 10px 18px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  margin-left: auto;
+}
+@media (max-width: 600px) {
+  .ask-read {
+    padding: 12px;
+  }
+  .ask-search {
+    flex: 1 1 100%;
+    padding: 12px 18px;
+  }
+}
+.ask-search:hover {
+  filter: brightness(1.07);
+}
+.ask-edit {
+  order: 1;
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.ask-edit label {
+  display: grid;
   gap: 4px;
+  font-size: 0.85rem;
+  color: var(--muted);
 }
-.thinking i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--muted);
-  animation: blink 1s infinite;
+.ask-edit input {
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink);
+  background: var(--bg, transparent);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  min-width: 0;
 }
-.thinking i:nth-child(2) {
-  animation-delay: 0.2s;
+.ask-edit input[type='number'] {
+  width: 8em;
 }
-.thinking i:nth-child(3) {
-  animation-delay: 0.4s;
+.ask-edit button {
+  border: 0;
+  border-radius: 999px;
+  padding: 9px 16px;
+  font-weight: 700;
+  cursor: pointer;
+  background: var(--teal);
+  color: var(--on-teal);
 }
-@keyframes blink {
-  0%,
-  80%,
-  100% {
-    opacity: 0.25;
-  }
-  40% {
-    opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .thinking i {
-    animation: none;
-  }
+.ask-edit button.quiet {
+  background: none;
+  color: var(--muted);
 }
 
 /* categories */

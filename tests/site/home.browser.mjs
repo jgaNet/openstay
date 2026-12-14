@@ -95,7 +95,7 @@ for (const path of ['/', '/en/']) {
 }
 
 for (const path of ['/', '/en/']) {
-  test(`${path} sets the way to /connect as a card beside the title on a wide window, and as a pill under the search below`, async () => {
+  test(`${path} sets the hosts' message as a card beside the title on a wide window, and as a pill under the search below`, async () => {
     for (const viewport of [...WINDOWS, { width: 1199, height: 800 }]) {
       const { page, close } = await open(path, viewport);
       try {
@@ -122,6 +122,56 @@ for (const path of ['/', '/en/']) {
       } finally {
         await close();
       }
+    }
+  });
+}
+
+// The ask box on Akoste: what the sentence says is shown as chips, a chip corrects or removes a criterion, and the search
+// page opens with the criteria the chips say. The suggestions are read, not sent.
+for (const [path, sentence, chipsRead, chipsAfter, search] of [
+  [
+    '/',
+    'Une maison à Douarnenez pour 4, du 10 au 17 juillet, moins de 150 €, avec le chien',
+    ['Douarnenez', '10–17 juil. · 7 nuits', '4 voyageurs', '150 € max la nuit', 'Animaux acceptés'],
+    ['Douarnenez', '10–17 juil. · 7 nuits', '3 voyageurs', '150 € max la nuit'],
+    { city: 'Douarnenez', guests: '3', maxPrice: '150', pets: null },
+  ],
+  [
+    '/en/',
+    'A flat in Lisbon from the 10th to the 17th of July for 4, under €120 a night, with my dog',
+    ['Lisbon', '10–17 Jul · 7 nights', '4 guests', '€120 max a night', 'Pets welcome'],
+    ['Lisbon', '10–17 Jul · 7 nights', '3 guests', '€120 max a night'],
+    { city: 'Lisbon', guests: '3', maxPrice: '120', pets: null },
+  ],
+]) {
+  test(`${path} reads the sentence as chips the person corrects, then opens the search with them`, async () => {
+    const { page, close } = await open(path, { width: 1280, height: 860 });
+    try {
+      const chips = () => page.locator('#ask-chips > li > :first-child').allTextContents();
+      const clean = list => list.map(t => t.replace(/[\u00a0\u202f]/g, ' '));
+      assert.ok(await page.locator('#ask-read').isHidden(), 'nothing read before a sentence');
+      await page.fill('#ask-input', sentence);
+      assert.deepEqual(clean(await chips()), chipsRead);
+      await page.locator('#ask-chips [data-field="guests"] > button').first().click();
+      await page.locator('#ask-edit input[name="guests"]').fill('3');
+      await page.locator('#ask-edit input[name="guests"]').press('Enter');
+      await page.locator('#ask-chips [data-field="pets"] .ask-chip-x').click();
+      assert.deepEqual(clean(await chips()), chipsAfter);
+      await page.click('#ask-search');
+      await page.waitForURL(/\/search\/\?/);
+      const asked = new URL(page.url()).searchParams;
+      for (const [k, v] of Object.entries(search)) assert.equal(asked.get(k), v, k);
+      assert.match(asked.get('checkIn'), /^\d{4}-07-10$/);
+      assert.match(asked.get('checkOut'), /^\d{4}-07-17$/);
+      await page.goto(origin + path);
+      await page.locator('.chips .chip').first().click();
+      assert.ok(
+        page.url().startsWith(origin + path) && !page.url().includes('search'),
+        'a suggestion is read, not sent',
+      );
+      assert.ok((await chips()).length >= 2, 'a suggestion shows its reading');
+    } finally {
+      await close();
     }
   });
 }

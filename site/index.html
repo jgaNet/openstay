@@ -273,14 +273,20 @@
         <div class="ask-send">
           <button type="button" id="ask-go" aria-haspopup="menu" aria-expanded="false" aria-controls="ask-menu"><svg aria-hidden="true" style="width:18px;height:18px"><use href="#ic-search"/></svg><span id="ask-go-label">Demander</span><svg aria-hidden="true" viewBox="0 0 12 12" style="width:12px;height:12px"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <div class="ask-menu" id="ask-menu" role="menu" aria-label="Où demander" hidden>
-            <button type="button" role="menuitemradio" aria-checked="true" data-dest="openstay">Sur Akoste (Démo)</button>
+            <button type="button" role="menuitemradio" aria-checked="true" data-dest="openstay">Sur Akoste <small>· la recherche</small></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-dest="chatgpt">Dans ChatGPT <span aria-hidden="true">↗</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-dest="claude">Dans Claude <span aria-hidden="true">↗</span></button>
             <div class="ask-menu-help"><a id="add-chatgpt" href="#" target="_blank" rel="noopener" hidden>Ajouter Akoste à ChatGPT</a><a href="connect/">Brancher Akoste à votre assistant</a></div>
           </div>
         </div>
       </form>
-      <a class="announce" href="connect/"><b>Nouveau</b><span>Réservez depuis ChatGPT, Claude ou votre IA</span><span class="announce-more">Brancher Akoste à votre assistant</span><span aria-hidden="true">→</span></a>
+      <div class="ask-read" id="ask-read" role="group" aria-label="Ce que nous avons compris" hidden>
+        <p class="ask-read-leg">Compris</p>
+        <ul class="ask-chips" id="ask-chips" aria-live="polite"></ul>
+        <form class="ask-edit" id="ask-edit" hidden></form>
+        <button type="button" class="ask-search" id="ask-search">Voir les logements <span aria-hidden="true">→</span></button>
+      </div>
+      <a class="announce" href="assistant/hosts/"><b>Hôtes</b><span>Créez et gérez vos annonces en parlant à votre IA</span><span class="announce-more">Avec ChatGPT, Claude ou votre assistant</span><span aria-hidden="true">→</span></a>
       <div class="chips" aria-label="Exemples de demandes">
         <button type="button" class="chip" data-ask="Une maison au bord de la mer en Bretagne pour 4, une semaine en juillet">Bord de mer en Bretagne</button>
         <button type="button" class="chip" data-ask="Un chalet à la montagne du 20 au 27 février, animaux acceptés">Chalet en février</button>
@@ -338,8 +344,6 @@
         <div><p class="leg">Le total</p><h2 id="results-title">Le total, tout de suite</h2><p id="results-sub">Chaque carte dit ce que coûtent trois nuits, ménage et taxe de séjour compris. Pas de surprise à la dernière page.</p></div>
         <a class="link" href="#prix">Pourquoi c'est possible →</a>
       </div>
-      <div class="answer" id="answer" role="status" aria-live="polite"><div class="av">OS</div><div id="answer-body"></div></div>
-      <div class="results-map" id="results-map" hidden></div>
       <div class="cards" id="cards"></div>
     </div>
   </section>
@@ -499,6 +503,7 @@
 <script src="install.js"></script>
 <script src="map.js"></script>
 <script src="home-examples.js"></script>
+<script src="understand.js"></script>
 <script>
   const eur = n => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
   const eur0 = n => Math.round(n).toLocaleString('fr-FR') + ' €';
@@ -509,7 +514,6 @@
   const totalOf = (l, nights, guests) => roomsOf(l, guests) * (nights * l.p + l.clean) + nights * guests * l.tax;
   const fits = (l, guests) => (l.room ? roomsOf(l, guests) <= Math.min(10, l.free) : l.cap >= guests);
   const cards = document.getElementById('cards');
-  const sceneWord = { sea: 'au bord de la mer', mount: 'à la montagne', city: 'en ville', field: 'à la campagne' };
   const stay = { checkIn: '', checkOut: '' };
   function setStay(checkIn, checkOut, nights) {
     const start = checkIn ? new Date(checkIn) : new Date(Date.now() + 14 * 86400000);
@@ -550,260 +554,8 @@
     document.querySelectorAll('.cat').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
     const cat = b.dataset.cat;
     render(listings.filter(l => cat === 'all' || l.s === cat || l.tags.includes(cat)), 3, 2);
-    document.getElementById('answer').classList.remove('on');
-    resultsMap.hidden = true;
   }));
 
-  // The demo assistant: reads the place, the dates, the guests and the budget from the sentence, and answers
-  // on the example listings the way the real assistant will answer on the real ones, through the MCP tools.
-  const months = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
-  const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  // The settings a request asks for (ADR 122), in Akoste's words: the scene's when no town is named, then the kind of
-  // place, the view or the surroundings the sentence names. A search keeps the homes that have every one.
-  const SCENE_SETTING = { sea: 'seaside', mount: 'mountains', city: 'city', field: 'countryside' };
-  const SETTING_WORDS = [
-    [/vue (sur (la )?)?mer/, 'sea-view'],
-    [/vue (sur (la )?)?montagne/, 'mountain-view'],
-    [/vue (sur (le |un )?)?lac/, 'lake-view'],
-    [/cabane dans les arbres/, 'treehouse'],
-    [/cabane(?! dans les arbres)/, 'cabin'],
-    [/chalet/, 'chalet'],
-    [/ferme/, 'farm'],
-    [/insolite/, 'unusual'],
-    [/yourte|\btente\b/, 'yurt-or-tent'],
-    [/peniche|bateau/, 'boat'],
-    [/chateau|manoir/, 'castle-or-manor'],
-    [/\bvillage\b/, 'village'],
-    [/\bforet\b/, 'forest'],
-    [/\bile\b/, 'island'],
-    [/vignoble|vignes/, 'vineyard'],
-  ];
-  function settingsOf(t, q) {
-    const out = !q.city && q.scene ? [SCENE_SETTING[q.scene]] : [];
-    for (const [re, name] of SETTING_WORDS) if (re.test(t) && !out.includes(name)) out.push(name);
-    return out;
-  }
-  function understand(text) {
-    const t = norm(text);
-    const q = { scene: null, city: null, guests: 2, nights: 3, budget: null, pets: /animau|chien|chat/.test(t), when: null, free: /couch ?surf|gratuit|canap/.test(t) };
-    for (const l of listings) { const city = norm(l.c).split(',')[0]; if (t.includes(city)) { q.city = l.c.split(',')[0]; q.scene = l.s; } }
-    if (!q.scene) {
-      if (/mer|plage|ocean|cote|bretagne|littoral/.test(t)) q.scene = 'sea';
-      else if (/montagne|ski|chalet|alpes|pyren|neige/.test(t)) q.scene = 'mount';
-      else if (/ville|centre|appart|studio|urbain/.test(t)) q.scene = 'city';
-      else if (/campagne|ferme|calme|vert|nature|chambre d'hote/.test(t)) q.scene = 'field';
-    }
-    q.settings = settingsOf(t, q);
-    if (!q.city) {
-      const m = text.match(/(?:^|\s)(?:à|en|sur|vers|dans|pr[eè]s d[e'])\s+([A-ZÀ-Ý][\wÀ-ÿ'’-]+(?:[ -][A-ZÀ-Ý][\wÀ-ÿ'’-]+)*)/);
-      if (m && !['Bretagne', 'France', 'Europe'].includes(m[1])) q.city = m[1];
-    }
-    const g = t.match(/(\d+)\s*(adultes?|personnes?|voyageurs?|pers\b|amis)/) || t.match(/pour\s+(\d+)/);
-    if (g) q.guests = Math.max(1, +g[1]);
-    else if (/a deux|en couple|2 ?adultes/.test(t)) q.guests = 2;
-    else if (/seul|solo|une personne/.test(t)) q.guests = 1;
-    const b = t.match(/(moins de|max(?:imum)?|jusqu'a|sous)\s*(\d+)\s*(?:€|euros?)/) || t.match(/(\d+)\s*(?:€|euros?)\s*(?:la nuit|par nuit|max)/);
-    if (b) q.budget = +(b[2] || b[1]);
-    const d = t.match(/du\s+(\d{1,2})\s*(?:er)?\s*(?:([a-z]+)\s+)?au\s+(\d{1,2})\s*(?:er)?\s*([a-z]+)?/);
-    if (d) {
-      const m2 = months.findIndex(m => d[4] && norm(m) === d[4]); const m1 = d[2] ? months.findIndex(m => norm(m) === d[2]) : m2;
-      let n = (+d[3]) - (+d[1]); if (n <= 0 && m1 >= 0 && m2 >= 0 && m1 !== m2) n += 30; if (n > 0 && n < 60) q.nights = n;
-      q.when = (m1 === m2 || m1 < 0 ? `du ${d[1]} au ${d[3]} ${m2 >= 0 ? months[m2] : ''}` : `du ${d[1]} ${months[m1]} au ${d[3]} ${m2 >= 0 ? months[m2] : ''}`).replace(/\s+/g, ' ').trim();
-      if (m2 >= 0) { const y = new Date().getFullYear() + (m2 < new Date().getMonth() ? 1 : 0); const mi = m1 >= 0 ? m1 : m2; q.checkIn = `${y}-${String(mi + 1).padStart(2, '0')}-${String(d[1]).padStart(2, '0')}`; q.checkOut = `${y + (m2 < mi ? 1 : 0)}-${String(m2 + 1).padStart(2, '0')}-${String(d[3]).padStart(2, '0')}`; }
-    } else {
-      const w = t.match(/(une|1) semaine/); if (w) q.nights = 7;
-      const n = t.match(/(\d+)\s*nuits?/); if (n) q.nights = +n[1];
-      if (/week-?end/.test(t)) { q.nights = 2; q.when = 'ce week-end'; }
-      const m = months.find(m => new RegExp('\\b' + norm(m) + '\\b').test(t)); if (m && !q.when) q.when = 'en ' + m;
-    }
-    return q;
-  }
-  // What the answer counts: room types when it found only hotels' rooms, homes otherwise.
-  const what = list => list.every(l => l.room) ? (list.length > 1 ? 'types de chambre' : 'type de chambre') : (list.length > 1 ? 'logements' : 'logement');
-  // The results on a map, above the cards; "search this area" searches the rectangle the map shows.
-  const resultsMap = document.getElementById('results-map');
-  function showMap(items, onArea) {
-    if (!window.OpenStayMap || !items.some(i => Number.isFinite(i.latitude))) return void (resultsMap.hidden = true);
-    resultsMap.hidden = false;
-    window.OpenStayMap.results(resultsMap, items, onArea);
-  }
-  function answer(text) {
-    const q = understand(text);
-    if (window.OpenStay && window.OpenStay.api) return search(q);
-    let list = listings.filter(l => (!q.scene || l.s === q.scene) && (!q.budget || l.p <= q.budget) && (!q.pets || l.tags.includes('pets')) && fits(l, q.guests));
-    // Asked for a hotel, the room types only, whatever the scene a word of the sentence suggested.
-    if (/hotel/.test(norm(text))) list = listings.filter(l => l.room && (!q.budget || l.p <= q.budget) && fits(l, q.guests));
-    if (q.city) list = list.filter(l => l.c.startsWith(q.city));
-    list.sort((a, b) => b.r - a.r);
-    const body = document.getElementById('answer-body');
-    const box = document.getElementById('answer');
-    box.classList.add('on');
-    body.innerHTML = '<span class="thinking" aria-label="L\'assistant réfléchit"><i></i><i></i><i></i></span>';
-    document.getElementById('logements').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    const where = q.city ? `à ${q.city}` : q.scene ? sceneWord[q.scene] : 'partout';
-    const sep = ', ';
-    const span = `${q.nights} nuit${q.nights > 1 ? 's' : ''}${q.when ? ' ' + q.when : ''}`;
-    setStay(q.checkIn, q.checkOut, q.nights);
-    setTimeout(() => {
-      render(list, q.nights, q.guests);
-      const demoItems = shown => [...cards.children].map((a, i) => ({ id: shown[i].id, latitude: shown[i].lat, longitude: shown[i].lng, label: shown[i].t, href: a.getAttribute('href'), price: eur0(shown[i].p), amount: shown[i].p }));
-      showMap(demoItems(list), area => {
-        const inside = listings.filter(l => fits(l, q.guests) && (!q.budget || l.p <= q.budget) && l.lat >= +area.south && l.lat <= +area.north && l.lng >= +area.west && l.lng <= +area.east);
-        render(inside, q.nights, q.guests);
-        document.getElementById('results-title').textContent = `${inside.length} ${what(inside)} dans cette zone, ${span}`;
-        showMap(demoItems(inside), null);
-      });
-      document.getElementById('results-title').textContent = list.length ? `${list.length} ${what(list)} ${where}${sep}${span}` : 'Rien ne correspond, pour l\'instant';
-      document.getElementById('results-sub').textContent = `Pour ${q.guests} voyageur${q.guests > 1 ? 's' : ''}${q.budget ? ', à moins de ' + eur0(q.budget) + ' la nuit' : ''}${q.pets ? ', animaux acceptés' : ''}. Total ménage et taxe de séjour compris.`;
-      if (!list.length) {
-        body.innerHTML = `<p>Je n'ai rien ${where} dans ces conditions. Je peux élargir le budget ou regarder les dates voisines. <span class="demo">Démo sur des exemples</span></p>`;
-        return;
-      }
-      const best = list[0]; const total = totalOf(best, q.nights, q.guests);
-      body.innerHTML = `<p>${list.length} ${what(list)} ${list.length > 1 ? 'sont libres' : 'est libre'} ${where}${sep}${span}, pour ${q.guests} voyageur${q.guests > 1 ? 's' : ''}${q.budget ? ' sous ' + eur0(q.budget) + ' la nuit' : ''}. <span class="demo">Démo sur des exemples</span></p>
-        <p>Le mieux noté : <b>${best.room ? best.t + ', ' + best.hotel : best.t}</b> (${best.c}), ${best.r.toLocaleString('fr-FR')} sur ${best.n} avis. <b>Total : ${eur(total)}</b> pour ${q.nights} nuit${q.nights > 1 ? 's' : ''}, ménage et taxe de séjour compris, commission 0 €. Je vous prépare le devis quand vous voulez : il figera ce prix trente minutes.</p>`;
-    }, 700);
-  }
-
-  // With an API, the request is a search (GET /listings) among the example listings, the listings of a host an administrator
-  // marked as a demo account (`example: true`), each badged; each card leads to the listing's page with the stay.
-  const SEARCH_T = {"needCity": "Dites-moi dans quelle ville, et je cherche.", "none": "Rien ne correspond, pour l'instant", "noneBody": "Je n'ai rien {where} dans ces conditions. Essayez d'autres dates ou un autre budget.", "found": "{n} logement{s} {where}, {span}", "foundBody": "{n} logement{s} {verb} {where}, {span}, pour {guests} voyageur{gs}{budget}.", "best": "Le mieux noté : <b>{title}</b> ({city}){rating}. <b>Total : {total}</b> pour {nights}, ménage et taxe de séjour compris, commission 0 €. Ouvrez-le pour figer ce prix par un devis.", "free1": "est libre", "freeN": "sont libres", "sub": "Pour {guests} voyageur{gs}{budget}. Total ménage et taxe de séjour compris, lu à l'instant.", "failed": "La recherche a été refusée : {why}.", "nightsW": "nuit", "aNight": "la nuit", "forW": "pour", "allIn": "tout compris", "under": ", à moins de {b} la nuit", "whereW": "à", "locale": "fr-FR", "hotelW": "Hôtel", "roomsFree1": "1 chambre libre", "roomsFreeN": "{n} chambres libres", "roomW": "la chambre", "inArea": "dans cette zone", "exampleW": "Exemple", "anywhere": "partout", "sorted": "{n} logement{s} {where}, triés selon votre demande, {span}", "sortedBody": "Je n'ai rien d'exact {asked} ; voici les {n} logement{s} libres {where}, {span}, du plus proche de votre demande au plus éloigné.", "askedIn": "à {city}", "askedAny": "pour cette demande", "closest": "Le plus proche : <b>{title}</b> ({city}){rating}. <b>Total : {total}</b> pour {nights}, ménage et taxe de séjour compris, commission 0 €. Ouvrez-le pour figer ce prix par un devis.", "noneAnywhere": "Je n'ai rien de libre dans ces conditions, nulle part pour l'instant. Essayez d'autres dates ou un autre budget.", "freeW": "Gratuit", "demo": "Démo sur des exemples"};
-  const fill = (str, v) => str.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
-  const toDate = d => d.toISOString().slice(0, 10);
-  const nightsLabel = n => `${n} ${SEARCH_T.nightsW}${n > 1 ? 's' : ''}`;
-  function datesOf(q) {
-    if (q.checkIn && q.checkOut) return [q.checkIn, q.checkOut];
-    const start = new Date(); start.setDate(start.getDate() + 14);
-    const end = new Date(start); end.setDate(end.getDate() + q.nights);
-    return [toDate(start), toDate(end)];
-  }
-  // The API knows a city by its own name: a city said in the reader's language is asked by that name.
-  const API_CITY = { lisbonne: 'Lisbon', seville: 'Seville', barcelone: 'Barcelona', londres: 'London', rome: 'Rome', bruxelles: 'Brussels', geneve: 'Geneva' };
-  const apiCity = city => API_CITY[norm(city)] || city;
-  // The whole map: a request with no city, or a city where nothing is free, is searched everywhere and sorted.
-  const WORLD = { north: '85', south: '-85', west: '-180', east: '180' };
-  // How close a home is to the request: its town, the settings asked that it has (ADR 122), its price against the budget;
-  // the cheaper first among equals.
-  function closeness(q, home, nightly) {
-    let score = 0;
-    if (q.city && norm(home.city || '').includes(norm(apiCity(q.city)))) score += 100;
-    const has = home.settings || [];
-    for (const name of q.settings || []) if (has.includes(name)) score += 40;
-    if (q.budget) score += nightly <= q.budget * 100 ? 20 : -Math.min(40, (nightly - q.budget * 100) / 100);
-    return score - nightly / 100000;
-  }
-  async function search(q, area) {
-    const S = window.OpenStay;
-    const box = document.getElementById('answer'); const body = document.getElementById('answer-body');
-    box.classList.add('on');
-    (document.getElementById('logements') || document.getElementById('homes')).scrollIntoView({ behavior: 'smooth', block: 'start' });
-    // Nothing names a place: the request is searched everywhere, and the homes are sorted by how close they come to it.
-    const sorted = !!(area && area === WORLD) || (!q.city && !area);
-    if (!q.city && !area) area = WORLD;
-    body.innerHTML = '<span class="thinking"><i></i><i></i><i></i></span>';
-    const [checkIn, checkOut] = datesOf(q);
-    const place = area || { city: apiCity(q.city) };
-    const params = new URLSearchParams({ ...place, checkIn, checkOut, guests: String(q.guests) });
-    // Sorted, the budget orders the homes instead of leaving out the ones above it.
-    if (q.budget && !sorted) params.set('maxPrice', String(q.budget * 100));
-    if (q.pets) params.set('pets', 'true');
-    // Couch surfing: only the listings hosted for free (the free-hosting storm).
-    if (q.free) params.set('free', 'true');
-    // The home page shows the examples only (the listings of a demo host): a request is searched among them, never among the
-    // real listings or the hotels' rooms, and every card is badged.
-    // The settings asked, all of them, then the first alone, then none: the closest homes, never no answer (ADR 122).
-    const wanted = q.settings || [];
-    const tries = [wanted, ...(wanted.length > 1 ? [wanted.slice(0, 1)] : []), ...(wanted.length ? [[]] : [])];
-    let r = null;
-    for (const names of tries) {
-      const asked = new URLSearchParams(params);
-      if (names.length) asked.set('settings', names.join(','));
-      r = await S.call('/listings?' + asked + '&example=only');
-      if (r.status !== 200 || (Array.isArray(r.data) && r.data.length)) break;
-    }
-    const rt = { status: 200, data: [] };
-    const ex = { status: 200, data: [] };
-    // The room types of the establishments of the city, free on every night, beside the homes: one list.
-    // A party larger than a room takes several rooms of the type, held together, ten at most.
-    const roomsFor = t => Math.ceil(q.guests / t.capacity);
-    const types = (rt.status === 200 && Array.isArray(rt.data) ? rt.data : []).filter(
-      t => roomsFor(t) <= Math.min(10, t.freeUnits),
-    );
-    const where = sorted ? SEARCH_T.anywhere : area ? SEARCH_T.inArea : `${SEARCH_T.whereW} ${q.city}`;
-    const span = `${nightsLabel(q.nights)} ${checkIn} → ${checkOut}`;
-    if (r.status !== 200) { body.innerHTML = `<p>${fill(SEARCH_T.failed, { why: (r.data && (r.data.error || r.data.message)) || r.status })}</p>`; return; }
-    const list = r.data;
-    const examples = ex.status === 200 && Array.isArray(ex.data) ? ex.data : [];
-    const budget = q.budget ? fill(SEARCH_T.under, { b: eur0(q.budget) }) : '';
-    document.getElementById('results-sub').textContent = fill(SEARCH_T.sub, { guests: q.guests, gs: q.guests > 1 ? 's' : '', budget });
-    cards.innerHTML = '';
-    const mapItems = [];
-    const count = list.length + types.length;
-    // A city where nothing is free: the same request, everywhere, sorted.
-    if (!count && !examples.length && !area) return search(q, WORLD);
-    if (!count) {
-      document.getElementById('results-title').textContent = SEARCH_T.none;
-      body.innerHTML = `<p>${sorted ? SEARCH_T.noneAnywhere : fill(SEARCH_T.noneBody, { where })} <span class="demo">${SEARCH_T.demo}</span></p>`;
-      resultsMap.hidden = !area;
-      if (!examples.length) return;
-    } else document.getElementById('results-title').textContent = fill(sorted ? SEARCH_T.sorted : SEARCH_T.found, { n: count, s: count > 1 ? 's' : '', where, span });
-    const totals = await Promise.all([...list, ...examples].map(async l => {
-      const p = await S.call(`/listings/${encodeURIComponent(l.id)}/price?checkIn=${checkIn}&checkOut=${checkOut}&guests=${q.guests}`);
-      return p.status === 200 ? p.data : null;
-    }));
-    function listingCard(l, total) {
-      const a = document.createElement('a');
-      a.className = 'card';
-      a.href = `listing/${S.keep ? S.keep + '&' : '?'}checkIn=${checkIn}&checkOut=${checkOut}&guests=${q.guests}&source=search#${encodeURIComponent(l.id)}`;
-      const rating = l.rating && l.rating.count ? `${l.rating.overall.toLocaleString(SEARCH_T.locale, { maximumFractionDigits: 1 })} <span class="muted" style="font-weight:400">(${l.rating.count})</span>` : '';
-      const cover = l.photos && l.photos.length ? `<img src="${S.esc(l.photos[0].url)}" alt="" loading="lazy" class="cover-photo" />` : `<svg aria-hidden="true"><use href="#sc-${['sea', 'mount', 'city', 'field'][(l.id.charCodeAt(0) || 0) % 4]}"/></svg>`;
-      a.innerHTML = `<div class="cover">${cover}${l.example ? `<span class="badge">${SEARCH_T.exampleW}</span>` : ''}<span class="heart" aria-hidden="true"><svg><use href="#ic-heart"/></svg></span></div>
-        <div class="row"><h3>${S.esc(l.title)}</h3>${rating ? `<span class="rate"><svg aria-hidden="true"><use href="#ic-star"/></svg>${rating}</span>` : ''}</div>
-        <div class="sub">${S.esc(l.city)}</div>
-        <div class="price tabular">${l.free ? `<b>${SEARCH_T.freeW}</b>` : `<b>${eur0(l.nightlyPrice / 100)}</b> <span class="muted">${SEARCH_T.aNight}</span>`}${total ? `<span class="total">${eur(total.total / 100)} ${SEARCH_T.forW} ${nightsLabel(total.nights)}, ${SEARCH_T.allIn}</span>` : ''}</div>`;
-      a.dataset.price = l.nightlyPrice;
-      a.dataset.score = closeness(q, l, l.nightlyPrice);
-      if (l.location) mapItems.push({ id: l.id, ...l.location, label: S.esc(l.title), href: a.getAttribute('href'), price: eur0(l.nightlyPrice / 100), amount: l.nightlyPrice });
-      return a;
-    }
-    list.forEach((l, i) => cards.appendChild(listingCard(l, totals[i])));
-    const exampleCards = examples.map((l, i) => listingCard(l, totals[list.length + i]));
-    types.forEach(t => {
-      const a = document.createElement('a');
-      a.className = 'card room-card';
-      a.href = `room/${S.keep ? S.keep + '&' : '?'}checkIn=${checkIn}&checkOut=${checkOut}&guests=${q.guests}&rooms=${roomsFor(t)}#${encodeURIComponent(t.establishmentId)}/${encodeURIComponent(t.id)}`;
-      const cover = t.coverPhotoUrl ? `<img src="${S.esc(t.coverPhotoUrl)}" alt="" loading="lazy" class="cover-photo" />` : `<svg aria-hidden="true"><use href="#sc-city"/></svg>`;
-      const free = t.freeUnits > 1 ? fill(SEARCH_T.roomsFreeN, { n: t.freeUnits }) : SEARCH_T.roomsFree1;
-      a.innerHTML = `<div class="cover">${cover}<span class="badge">${SEARCH_T.hotelW}</span></div>
-        <div class="row"><h3>${S.esc(t.name)}</h3></div>
-        <div class="sub">${S.esc(t.establishmentName)} · ${S.esc(t.city)}</div>
-        <div class="price tabular"><b>${eur0(t.nightlyPrice / 100)}</b> <span class="muted">${SEARCH_T.roomW}</span><span class="total">${free}</span></div>`;
-      a.dataset.price = t.nightlyPrice;
-      a.dataset.score = closeness(q, t, t.nightlyPrice);
-      if (t.location) mapItems.push({ id: t.id, ...t.location, label: `${S.esc(t.name)} · ${S.esc(t.establishmentName)}`, href: a.getAttribute('href'), price: eur0(t.nightlyPrice / 100), amount: t.nightlyPrice });
-      cards.appendChild(a);
-    });
-    showMap(mapItems, next => search(q, next));
-    if (sorted) {
-      // Searched everywhere: from the closest to the request to the furthest, the real homes first, then the examples.
-      const closest = (x, y) => y.dataset.score - x.dataset.score;
-      [...cards.children].sort(closest).forEach(c => cards.appendChild(c));
-      exampleCards.sort(closest).forEach(c => cards.appendChild(c));
-    } else {
-      // Homes and rooms in one list, by the price of a night.
-      [...cards.children].sort((x, y) => x.dataset.price - y.dataset.price).forEach(c => cards.appendChild(c));
-      // The examples after the real results, or alone when there are none.
-      exampleCards.forEach(c => cards.appendChild(c));
-    }
-    if (!count) return;
-    const best = sorted
-      ? list.slice().sort((a, b) => closeness(q, b, b.nightlyPrice) - closeness(q, a, a.nightlyPrice))[0]
-      : list.slice().sort((a, b) => ((b.rating && b.rating.overall) || 0) - ((a.rating && a.rating.overall) || 0))[0];
-    const bt = totals[list.indexOf(best)];
-    const asked = q.city ? fill(SEARCH_T.askedIn, { city: q.city }) : SEARCH_T.askedAny;
-    body.innerHTML = `<p>${fill(sorted ? SEARCH_T.sortedBody : SEARCH_T.foundBody, { asked, n: count, s: count > 1 ? 's' : '', verb: count > 1 ? SEARCH_T.freeN : SEARCH_T.free1, where, span, guests: q.guests, gs: q.guests > 1 ? 's' : '', budget })} <span class="demo">${SEARCH_T.demo}</span></p>` +
-      (bt ? `<p>${fill(sorted ? SEARCH_T.closest : SEARCH_T.best, { title: S.esc(best.title), city: S.esc(best.city), rating: best.rating && best.rating.count ? ', ★ ' + best.rating.overall.toLocaleString(SEARCH_T.locale, { maximumFractionDigits: 1 }) : '', total: eur(bt.total / 100), nights: nightsLabel(bt.nights) })}</p>` : '');
-  }
   // The category chips filter the examples only; with an API the request is the way in.
   if (withApi) {
     window.OpenStayHomeExamples({ T: { all: 'Tout', instant: 'Réservation immédiate', pets: 'Animaux bienvenus', long: 'Longs séjours', family: '4 voyageurs et plus', example: 'Exemple', aNight: 'la nuit', forW: 'pour', nights: 'nuits', allIn: 'tout compris', listingPath: 'listing/', cities: { Lisbon: 'Lisbonne', Porto: 'Porto', Seville: 'Séville', Barcelona: 'Barcelone' } }, locale: 'fr-FR', cards, cats: document.querySelector('.cats'), eur, eur0 }).then(shown => {
@@ -864,15 +616,131 @@
     add.href = chatgptApp.content;
     add.hidden = false;
   }
+  // What the sentence says, read in this page by rules (understand.js: no model, nothing sent) and shown as chips the person
+  // corrects in one click; "Voir les logements" opens the search page with those criteria. What a chip changes stays
+  // changed while the sentence is edited, until the box is emptied.
+  const UT = { lang: 'fr', read: 'Compris', go: 'Voir les logements', edit: 'Modifier : {t}', remove: 'Retirer : {t}', place: 'Ville', checkIn: 'Arrivée', checkOut: 'Départ', guests: 'Voyageurs', maxPrice: 'Prix max la nuit (€)', apply: 'OK', cancel: 'Annuler', hint: 'Touchez un critère pour le corriger.' };
+  const U = window.OpenStayUnderstand;
+  const readBox = document.getElementById('ask-read');
+  const chipList = document.getElementById('ask-chips');
+  const editor = document.getElementById('ask-edit');
+  const towns = [...new Set(listings.map(l => l.c.split(',')[0].trim()))];
+  const pad = n => String(n).padStart(2, '0');
+  // The visitor's own day, read once: "ce week-end" is theirs.
+  const now = new Date();
+  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  let edits = {};
+  const removed = new Set();
+  function reading() {
+    const q = U.understand(askInput.value, { lang: UT.lang, today, towns });
+    if ('place' in edits) Object.assign(q, { city: edits.place, region: null, area: null });
+    if ('dates' in edits) Object.assign(q, edits.dates || { checkIn: null, checkOut: null }, { nights: edits.dates ? U.nightsBetween(edits.dates.checkIn, edits.dates.checkOut) : null, month: null });
+    for (const k of ['guests', 'maxPrice', 'pets', 'free', 'kind']) if (k in edits) q[k] = edits[k];
+    q.settings = q.settings.filter(s => !removed.has(s));
+    return q;
+  }
+  const EDITABLE = ['place', 'dates', 'guests', 'maxPrice'];
+  function showReading() {
+    if (!askInput.value.trim()) { edits = {}; removed.clear(); }
+    const list = destination === 'openstay' ? U.chips(reading(), UT.lang) : [];
+    editor.hidden = true;
+    readBox.hidden = !list.length;
+    chipList.replaceChildren(...list.map(c => {
+      const li = document.createElement('li');
+      li.className = 'ask-chip' + (c.loose ? ' loose' : '');
+      li.dataset.field = c.field;
+      const main = document.createElement(EDITABLE.includes(c.field) ? 'button' : 'span');
+      main.textContent = c.text;
+      if (main.tagName === 'BUTTON') {
+        main.type = 'button';
+        main.setAttribute('aria-label', UT.edit.replace('{t}', c.text));
+        main.addEventListener('click', () => openEditor(c.field, li));
+      }
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'ask-chip-x';
+      x.setAttribute('aria-label', UT.remove.replace('{t}', c.text));
+      x.textContent = '×';
+      x.addEventListener('click', () => {
+        if (c.field.startsWith('setting:')) removed.add(c.field.slice(8));
+        else edits[c.field] = c.field === 'pets' || c.field === 'free' ? false : null;
+        showReading();
+        (chipList.querySelector('button') || askInput).focus();
+      });
+      li.append(main, x);
+      return li;
+    }));
+  }
+  const field = (label, attrs) => {
+    const l = document.createElement('label');
+    const input = document.createElement('input');
+    Object.entries(attrs).forEach(([k, v]) => v !== null && v !== undefined && input.setAttribute(k, v));
+    l.append(label, input);
+    return l;
+  };
+  function openEditor(name, chip) {
+    const q = reading();
+    const parts = {
+      place: () => [field(UT.place, { name: 'place', type: 'text', value: q.city || q.region || '', autocomplete: 'off' })],
+      dates: () => [field(UT.checkIn, { name: 'checkIn', type: 'date', value: q.checkIn, min: today }), field(UT.checkOut, { name: 'checkOut', type: 'date', value: q.checkOut, min: today })],
+      guests: () => [field(UT.guests, { name: 'guests', type: 'number', min: '1', max: '50', value: q.guests || 2, inputmode: 'numeric' })],
+      maxPrice: () => [field(UT.maxPrice, { name: 'maxPrice', type: 'number', min: '1', value: q.maxPrice, inputmode: 'numeric' })],
+    }[name]();
+    const ok = document.createElement('button'); ok.type = 'submit'; ok.textContent = UT.apply;
+    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'quiet'; cancel.textContent = UT.cancel;
+    cancel.addEventListener('click', () => { editor.hidden = true; chip.querySelector('button').focus(); });
+    editor.replaceChildren(...parts, ok, cancel);
+    editor.dataset.field = name;
+    editor.hidden = false;
+    editor.querySelector('input').focus();
+  }
+  editor.addEventListener('submit', e => {
+    e.preventDefault();
+    const name = editor.dataset.field;
+    const v = k => editor.elements[k].value.trim();
+    if (name === 'place') edits.place = v('place') || null;
+    if (name === 'dates') {
+      const [a, b] = [v('checkIn'), v('checkOut')];
+      if (a && b && b <= a) return void editor.elements.checkOut.focus();
+      edits.dates = a && b ? { checkIn: a, checkOut: b } : null;
+    }
+    if (name === 'guests') edits.guests = Math.max(1, Number.parseInt(v('guests'), 10) || 1);
+    if (name === 'maxPrice') edits.maxPrice = Number(v('maxPrice')) > 0 ? Number(v('maxPrice')) : null;
+    showReading();
+    const again = chipList.querySelector(`[data-field="${name}"] button`);
+    (again || askInput).focus();
+  });
+  editor.addEventListener('keydown', e => { if (e.key === 'Escape') { editor.hidden = true; askInput.focus(); } });
+  /** The search page, asked what the chips say; the API the page was opened with is kept. */
+  function searchFor() {
+    const keep = window.OpenStay && window.OpenStay.keep ? window.OpenStay.keep.slice(1) + '&' : '';
+    location.href = `search/?${keep}${U.searchQuery(reading())}`;
+  }
+  document.getElementById('ask-search').addEventListener('click', searchFor);
+  askInput.addEventListener('input', showReading);
+  menu.addEventListener('click', showReading);
+  // A page come back to keeps its sentence: its reading is shown again.
+  window.addEventListener('pageshow', showReading);
+  showReading();
   askInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('ask').requestSubmit(); } });
   document.getElementById('ask').addEventListener('submit', e => {
     e.preventDefault();
     const v = askInput.value.trim();
     if (destination !== 'openstay') return void window.open(assistantUrl(v || askInput.placeholder), '_blank', 'noopener');
-    if (v) answer(v);
+    if (v) searchFor();
+    else askInput.focus();
   });
   // A suggested request goes where the person chose, as one they typed.
-  document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => { askInput.value = c.dataset.ask || c.textContent; grow(); document.getElementById('ask').requestSubmit(); }));
+  // On Akoste, it is read first, so that the person sees what the search will ask and corrects it.
+  document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+    askInput.value = c.dataset.ask || c.textContent;
+    grow();
+    if (destination !== 'openstay') return void document.getElementById('ask').requestSubmit();
+    edits = {};
+    removed.clear();
+    showReading();
+    document.getElementById('ask-search').focus();
+  }));
   const cp = document.getElementById('c-price'), cn = document.getElementById('c-nights');
   function calc() {
     const g = +cp.value * +cn.value;
