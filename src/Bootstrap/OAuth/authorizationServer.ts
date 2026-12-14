@@ -36,6 +36,8 @@ export const OAUTH_ROUTES = {
 } as const;
 
 const INTERACTION = '/oauth/interaction';
+/** How long an authorization waits for the person, from its first page to the consent. */
+const INTERACTION_SECONDS = 600;
 
 /** The lifetimes ADR 137 decides: an hour for an access token, thirty days unused for a refresh token. */
 const ACCESS_TOKEN_SECONDS = 3600;
@@ -229,6 +231,14 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
       pending.drop(uid);
       attempts.succeeded(email);
       const signedIn = result.data as { accountId: string; sessionEpoch: number };
+      // Nothing is remembered (ADR 137): a sign-in this browser made a moment ago for another account is ended here. The
+      // library would otherwise answer with its own sign-out form, posted to a page Akoste does not serve, and the person
+      // would be left on it.
+      if (interaction.session && interaction.session.accountId !== signedIn.accountId) {
+        await (await provider().Session.find(interaction.session.cookie))?.destroy();
+        delete interaction.session;
+        await interaction.save(INTERACTION_SECONDS);
+      }
       reply.hijack();
       await provider().interactionFinished(
         request.raw,
@@ -415,7 +425,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
         AccessToken: ACCESS_TOKEN_SECONDS,
         AuthorizationCode: 60,
         IdToken: ACCESS_TOKEN_SECONDS,
-        Interaction: 600,
+        Interaction: INTERACTION_SECONDS,
         Session: 600,
         Grant: 365 * 86400,
         RefreshToken: () => REFRESH_TOKEN_SECONDS,

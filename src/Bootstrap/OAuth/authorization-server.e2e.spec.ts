@@ -591,6 +591,38 @@ describe('Akoste as its own authorization server (ADR 137)', () => {
     expect(page).toContain('name="password"');
   });
 
+  it('connects another account in the same browser right after a first one, ending the first sign-in', async () => {
+    await account('oauth-ida@example.com');
+    const jon = await account('oauth-jon@example.com');
+    const clientId = await publicClient('Assistant Ida');
+    const first = (await startAuthorization(clientId)) as Flow;
+    const { html } = await follow(first.browser, await signIn(first, 'oauth-ida@example.com'));
+    await consent(first.browser, html!);
+
+    // The same browser, a minute later, another account: the library would ask to sign the first one out, on a page
+    // Akoste does not serve; the earlier sign-in is ended instead, and the authorization goes on for the account given.
+    const verifier = randomBytes(32).toString('base64url');
+    const query = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: REDIRECT,
+      response_type: 'code',
+      scope: SCOPE,
+      resource: RESOURCE,
+      code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+      code_challenge_method: 'S256',
+    });
+    const opened = await first.browser.go(`/oauth/authorize?${query}`);
+    const page = await first.browser.go(location(opened));
+    const second: Flow = { browser: first.browser, verifier, state: '', page, html: await page.text() };
+    const signedIn = await follow(second.browser, await signIn(second, 'oauth-jon@example.com'));
+    expect(signedIn.html).toContain('Autoriser cet assistant');
+    expect(signedIn.html).not.toContain('session/end');
+
+    const { status, body } = await tokenFor(clientId, await consent(second.browser, signedIn.html!), verifier);
+    expect(status).toBe(200);
+    expect(decodeJwt(body.access_token)).toMatchObject({ sub: jon.id });
+  });
+
   it('refuses the sign-in for a while after repeated failures, with the same answer as a wrong password', async () => {
     await account('oauth-ivy@example.com');
     const clientId = await publicClient('Assistant Ivy');
