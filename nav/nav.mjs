@@ -79,7 +79,6 @@ const WORDS = {
       messages: 'Messages',
       passport: 'Mon passeport',
       host: 'Mes annonces',
-      hostBookings: 'Réservations reçues',
       hotels: 'Mes établissements',
       payouts: 'Mes reversements',
       donate: 'Mes dons',
@@ -113,7 +112,6 @@ const WORDS = {
       messages: 'Messages',
       passport: 'My passport',
       host: 'My listings',
-      hostBookings: 'Bookings received',
       hotels: 'My establishments',
       payouts: 'My payouts',
       donate: 'My donations',
@@ -130,8 +128,6 @@ const ICONS = {
   account: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.4-3.6 4.3-5.5 7.5-5.5s6.1 1.9 7.5 5.5"/>',
   passport: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><circle cx="12" cy="10.5" r="3"/><path d="M9 17h6"/>',
   host: '<path d="M4 11.5 12 4.5l8 7V20H4z"/><path d="M10 20v-5h4v5"/>',
-  hostBookings:
-    '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="m9 15 2 2 4-4"/>',
   hotels:
     '<rect x="5" y="3.5" width="14" height="17" rx="1.5"/><path d="M9 7.5h2M13 7.5h2M9 11.5h2M13 11.5h2M10.5 20.5v-4h3v4"/>',
   payouts:
@@ -153,11 +149,10 @@ const CHEVRON =
  */
 const ACCOUNT = [
   { key: 'account', path: 'account/', when: 'in', current: ['account/'] },
-  { key: 'bookings', path: 'bookings/', when: 'in', current: ['bookings/', 'invoice/', 'request/'] },
+  { key: 'bookings', path: 'bookings/', when: 'in', current: ['bookings/', 'invoice/', 'request/', 'host-bookings/'] },
   { key: 'messages', path: 'messages/', when: 'in', current: ['messages/'], unread: true },
   { key: 'passport', path: 'passport/', when: 'in', current: ['passport/'] },
   { key: 'host', path: 'host/', when: 'host', current: ['host/', 'photos/'] },
-  { key: 'hostBookings', path: 'host-bookings/', when: 'host', current: ['host-bookings/'] },
   { key: 'hotels', path: 'hotels/', when: 'host', current: ['hotels/'] },
   { key: 'payouts', path: 'host/payouts/', when: 'host', current: ['host/payouts/'] },
   { key: 'donate', path: 'donate/', when: 'in', current: ['donate/'] },
