@@ -396,10 +396,10 @@ test('a signed-out visitor is sent to sign in, and brought back to the conversat
 });
 
 test('the bar of the account pages counts the unread messages', async () => {
-  const { page, context } = await open('/bookings/', { wait: 'a[data-unread] .count-badge' });
+  const { page, context } = await open('/bookings/', { wait: '.nav a[data-unread] .count-badge' });
   try {
-    assert.equal(await page.locator('a[data-unread] .count-badge').textContent(), '1');
-    assert.equal(await page.locator('a[data-unread] .count-badge').getAttribute('aria-label'), '1 non lus');
+    assert.equal(await page.locator('.nav a[data-unread] .count-badge').textContent(), '1');
+    assert.equal(await page.locator('.nav a[data-unread] .count-badge').getAttribute('aria-label'), '1 non lus');
   } finally {
     await context.close();
   }

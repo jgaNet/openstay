@@ -1300,9 +1300,6 @@ footer a {
   .steps {
     grid-template-columns: 1fr;
   }
-  .nav {
-    display: none;
-  }
   .split,
   .host,
   .ai {
@@ -1331,9 +1328,6 @@ footer a {
   .ask button {
     justify-content: center;
     padding: 13px 20px;
-  }
-  .bar .pill-btn:not(.primary) {
-    display: none;
   }
   .hero h1 {
     max-width: none;
@@ -1588,11 +1582,6 @@ footer a {
   display: flex;
   justify-content: flex-end;
 }
-@media (max-width: 900px) {
-  .bar .pill-btn.install-btn {
-    display: inline-flex;
-  }
-}
 @media (max-width: 640px) {
   .app-band {
     grid-template-columns: 1fr;
@@ -1605,16 +1594,11 @@ footer a {
     border-radius: 18px;
   }
 }
-@media (max-width: 1180px) {
+@media (max-width: 1320px) {
   .bar .pill-btn.install-btn {
     padding: 9px 11px;
   }
   .bar .install-btn span {
-    display: none;
-  }
-}
-@media (max-width: 1060px) {
-  .nav:has(.nav-more) {
     display: none;
   }
 }
@@ -1631,4 +1615,370 @@ footer a {
   .brand svg {
     height: 36px;
   }
+}
+
+/* The navigation, the same on every page (nav/nav.mjs writes it, nav.js wires it). What a visitor and a signed-in account
+   see differs by the classes nav.js sets on <html> before the header is drawn: signed-in, is-host, is-admin. Wide, the bar
+   holds the links, the language and the account menu; narrower, one menu button opens them all below the bar; on a phone,
+   once signed in, a bar of four shortcuts stays at the bottom of the screen. */
+html:not(.signed-in) [data-when='in'],
+html:not(.signed-in) [data-when='host'],
+html:not(.signed-in) [data-when='admin'],
+html.signed-in [data-when='out'],
+html:not(.is-host) [data-when='host'],
+html:not(.is-admin) [data-when='admin'] {
+  display: none !important;
+}
+.bar .wrap {
+  gap: 12px;
+}
+.bar .nav {
+  margin-right: auto;
+  margin-left: 12px;
+}
+.nav a[aria-current='page'] {
+  color: var(--ink);
+  background: var(--bg);
+}
+.bar-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.lang-link {
+  color: var(--muted);
+  font-weight: 500;
+  text-decoration: none;
+  padding: 8px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.lang-link:hover {
+  color: var(--ink);
+  background: var(--bg);
+}
+.account {
+  position: relative;
+}
+.account-btn,
+.menu-btn {
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.account-btn {
+  padding: 7px 12px 7px 9px;
+}
+.account-btn:hover,
+.account-btn[aria-expanded='true'],
+.menu-btn:hover,
+.menu-btn[aria-expanded='true'] {
+  background: var(--bg);
+}
+.account-btn[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.menu-btn {
+  display: none;
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+  padding: 0;
+}
+.account-menu {
+  left: auto;
+  right: 0;
+  min-width: 250px;
+}
+.account-menu a,
+.account-menu button,
+.nav-panel a:not(.pill-btn):not(.lang-link) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: var(--ink);
+  text-decoration: none;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+.account-menu svg,
+.nav-panel a svg {
+  flex: none;
+  color: var(--muted);
+}
+.account-menu button {
+  width: 100%;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 10px 10px;
+  margin-top: 4px;
+  padding-top: 12px;
+  cursor: pointer;
+}
+.account-menu a:hover,
+.account-menu button:hover,
+.nav-panel a:not(.pill-btn):not(.lang-link):hover {
+  background: var(--bg);
+}
+.account-menu a[aria-current='page'],
+.nav-panel a[aria-current='page'] {
+  background: var(--bg);
+  font-weight: 700;
+}
+.account-menu a[aria-current='page'] svg,
+.nav-panel a[aria-current='page'] svg {
+  color: var(--teal-ink);
+}
+.bar .count-badge,
+.tabbar .count-badge,
+.account-shortcuts .count-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--teal);
+  color: var(--on-teal);
+  font: 700 0.75rem/1 var(--body);
+  margin-left: 6px;
+}
+.account-menu .count-badge,
+.nav-panel .count-badge {
+  margin-left: auto;
+}
+.account-btn:focus-visible,
+.menu-btn:focus-visible,
+.lang-link:focus-visible,
+.account-menu a:focus-visible,
+.account-menu button:focus-visible,
+.nav-panel a:focus-visible,
+.nav-panel button:focus-visible,
+.tabbar a:focus-visible,
+.account-shortcuts a:focus-visible,
+.account-shortcuts button:focus-visible {
+  outline: 3px solid var(--teal-soft);
+  outline-offset: 2px;
+}
+
+/* The mobile menu: below the bar, the whole width, every link of the bar and of the account menu. */
+.nav-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  max-height: calc(100dvh - 64px - env(safe-area-inset-top, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.nav-panel[hidden] {
+  display: none;
+}
+.nav-panel .wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  gap: 6px;
+  padding-block: 10px 16px;
+  min-height: 0;
+  align-items: stretch;
+}
+.panel-group {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.panel-title {
+  margin: 6px 12px 2px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding-top: 6px;
+}
+.panel-foot .lang-link {
+  margin-right: auto;
+}
+.panel-foot button.pill-btn {
+  font: inherit;
+  font-weight: 600;
+}
+
+@media (min-width: 1061px) {
+  .nav-panel {
+    display: none !important;
+  }
+}
+@media (max-width: 1060px) {
+  .bar .nav,
+  .bar-actions > .lang-link,
+  .bar-actions > .become-host,
+  .bar-actions > .account {
+    display: none !important;
+  }
+  .menu-btn {
+    display: inline-flex;
+  }
+}
+
+/* The shortcuts at the bottom of a phone's screen, once signed in. */
+.tabbar {
+  display: none;
+}
+@media (max-width: 760px) {
+  .tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 9;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .tabbar a {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    padding: 8px 4px 9px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
+  .tabbar a[aria-current='page'] {
+    color: var(--teal-ink);
+  }
+  .tabbar a[aria-current='page']::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 30%;
+    right: 30%;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: var(--teal);
+  }
+  .tabbar .count-badge {
+    position: absolute;
+    top: 4px;
+    left: calc(50% + 6px);
+    margin: 0;
+    min-width: 18px;
+    height: 18px;
+    font-size: 0.7rem;
+  }
+  html.signed-in body {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-width: 760px) and (display-mode: standalone) {
+  .tabbar a {
+    padding-bottom: 6px;
+  }
+}
+
+/* The account page's shortcuts: the account menu's entries, as tiles. */
+.account-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  margin: 0 0 8px;
+}
+.account-shortcuts a,
+.account-shortcuts button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+}
+.account-shortcuts a:hover,
+.account-shortcuts button:hover {
+  background: var(--bg);
+}
+.account-shortcuts svg {
+  flex: none;
+  color: var(--teal-ink);
+}
+.account-shortcuts button {
+  color: var(--muted);
+}
+.account-shortcuts button svg {
+  color: var(--muted);
+}
+.account-shortcuts .count-badge {
+  margin-left: auto;
+}
+
+/* The account's avatar, in the account button and the shortcut to the account: the passport's photo, or the first letter
+   of the email, or the icon until nav.js knows either. */
+.avatar {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  background: var(--bg) center / cover no-repeat;
+  color: var(--teal-ink);
+  font: 700 0.85rem/1 var(--body);
+  overflow: hidden;
+}
+.account-btn .avatar {
+  margin: -3px 0 -3px -4px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+html.has-avatar-initial .avatar svg,
+html.has-avatar-photo .avatar svg {
+  display: none;
+}
+html.has-avatar-initial:not(.has-avatar-photo) .avatar::after {
+  content: var(--avatar-initial);
+}
+html.has-avatar-photo .avatar {
+  background-image: var(--avatar-photo);
+}
+.tabbar .avatar {
+  width: 22px;
+  height: 22px;
+  font-size: 0.78rem;
+}
+.tabbar a[aria-current='page'] .avatar {
+  box-shadow: 0 0 0 2px var(--teal);
 }

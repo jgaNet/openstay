@@ -23,14 +23,8 @@
     location.href = up + 'login/' + S.keep;
     return;
   }
-  document.getElementById('signout')?.addEventListener('click', () => {
-    S.token.clear();
-    location.href = up + S.keep;
-  });
-  // The booking it is for, and the page in the other language, keep the booking.
+  // The booking it is for keeps the booking (the page in the other language keeps it too: nav.js).
   document.getElementById('back').href = `${up}bookings/${S.keep}#${encodeURIComponent(bookingId)}`;
-  const other = document.querySelector('nav a[hreflang]');
-  if (other) other.href = other.getAttribute('href') + location.search;
   document.getElementById('print').addEventListener('click', () => window.print());
 
   const party = (title, p, extra) => `<section class="party"><h3>${title}</h3>

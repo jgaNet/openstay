@@ -64,11 +64,6 @@
     document.getElementById('signin').hidden = false;
     document.getElementById('signin-link').setAttribute('href', loginHref());
   } else {
-    document.getElementById('signout').hidden = false;
-    document.getElementById('signout').addEventListener('click', () => {
-      S.token.clear();
-      location.href = '../' + S.keep;
-    });
     mineCard.hidden = false;
     list();
   }

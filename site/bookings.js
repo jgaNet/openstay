@@ -31,10 +31,6 @@
     location.href = '../login/' + S.keep;
     return;
   }
-  document.getElementById('signout').addEventListener('click', () => {
-    S.token.clear();
-    location.href = '../' + S.keep;
-  });
   document.querySelectorAll('a[data-keep]').forEach(a => a.setAttribute('href', a.getAttribute('href') + S.keep));
   const listings = new Map();
   async function listingName(id) {

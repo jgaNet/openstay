@@ -23,10 +23,6 @@
   if (!id) return show('error', T.noId);
   const auth = S.token.get();
   if (!auth) return void toLogin();
-  document.getElementById('signout').addEventListener('click', () => {
-    S.token.clear();
-    location.href = '../' + S.keep;
-  });
   document.querySelectorAll('a[data-keep]').forEach(a => a.setAttribute('href', a.getAttribute('href') + S.keep));
   load();
 

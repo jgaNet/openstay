@@ -205,7 +205,8 @@ test('signing out, or another account signing in, takes the copy away', async ()
 
   await page.goto(origin + '/bookings/');
   await page.waitForSelector('.booking-row');
-  await page.click('#signout');
+  await page.click('.menu-btn');
+  await page.click('#nav-panel [data-signout]');
   await page.waitForURL(url => url.pathname === '/');
   assert.deepEqual(await kept(), []);
 

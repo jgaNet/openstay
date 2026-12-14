@@ -61,6 +61,10 @@ jobs:
       - name: Brand
         run: yarn brand:check
 
+      # The navigation is one file (nav/nav.mjs): every page carries the header and the account shortcuts it writes.
+      - name: Navigation
+        run: yarn nav:check
+
       - name: Format
         run: yarn format:check
 

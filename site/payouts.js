@@ -29,10 +29,6 @@
   const here = location.pathname + location.search + location.hash;
   const login = T.loginHref + (S.keep ? S.keep + '&' : '?') + 'next=' + encodeURIComponent(here);
   if (!auth) return void (location.href = login);
-  document.getElementById('signout').addEventListener('click', () => {
-    S.token.clear();
-    location.href = T.homeHref + S.keep;
-  });
   document.querySelectorAll('a[data-keep]').forEach(a => a.setAttribute('href', a.getAttribute('href') + S.keep));
   load();
 

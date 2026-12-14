@@ -15,10 +15,6 @@
   if (!S.api) return show('notice', T.prelaunch);
   const auth = S.token.get();
   if (!auth) return void (location.href = '../../login/' + S.keep);
-  document.getElementById('signout').addEventListener('click', () => {
-    S.token.clear();
-    location.href = '../../' + S.keep;
-  });
   document.querySelectorAll('a[data-keep]').forEach(a => a.setAttribute('href', a.getAttribute('href') + S.keep));
   load();
 
