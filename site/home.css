@@ -430,24 +430,6 @@ input:focus-visible {
     animation: none;
   }
 }
-.trust {
-  display: flex;
-  gap: 10px 22px;
-  flex-wrap: wrap;
-  margin-top: 22px;
-  font-size: 0.95rem;
-  color: var(--muted);
-}
-.trust span {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.trust svg {
-  width: 18px;
-  height: 18px;
-  color: var(--teal);
-}
 
 /* categories */
 .cats {
@@ -770,12 +752,6 @@ input:focus-visible {
   border-color: #f3efe6;
   color: #0b2433;
 }
-.horizon .trust {
-  color: #e6eef0;
-}
-.horizon .trust svg {
-  color: #f5b800;
-}
 /* A section's label, above its title: one or two words in the logo's capitals. */
 .leg {
   margin: 0 0 10px;
@@ -821,7 +797,7 @@ input:focus-visible {
 }
 /* A window not tall enough for the text and the whole scene: the text is set wider and tighter — the title on two
    lines, the lede on two, no kicker — and two examples are asked. */
-@media (min-width: 641px) and (max-height: 900px) {
+@media (min-width: 641px) and (max-height: 880px) {
   .hero.horizon {
     padding-top: 24px;
   }
@@ -839,12 +815,15 @@ input:focus-visible {
     max-width: 72ch;
     margin: 12px 0 18px;
   }
-  .horizon .chips .chip:nth-child(n + 3) {
-    display: none;
+}
+/* On a computer the text sits in the middle of the sky: the height the scene leaves goes half above it, half below. */
+@media (min-width: 641px) {
+  .hero.horizon > .wrap {
+    margin-top: auto;
   }
 }
 /* The card beside a title set wide: the title and the lede leave it its column. */
-@media (min-width: 1200px) and (max-height: 900px) {
+@media (min-width: 1200px) and (max-height: 880px) {
   .hero.horizon h1 {
     max-width: calc(100% - 340px);
   }
@@ -862,9 +841,6 @@ input:focus-visible {
   }
   .horizon-shore {
     height: 32px;
-  }
-  .horizon .chips .chip:nth-child(n + 3) {
-    display: none;
   }
   .host.horizon {
     padding-bottom: 110px;
@@ -1431,20 +1407,14 @@ footer a {
   }
 }
 
-/* The request's button and where it goes: Akoste, or the person's assistant (a split button and its menu). */
+/* The request's button and where it goes: Akoste, or the person's assistant (a menu button and its menu). */
 .ask-send {
   position: relative;
   display: inline-flex;
   align-items: stretch;
 }
-.ask .ask-send #ask-go {
-  border-radius: 999px 0 0 999px;
-  padding-right: 14px;
-}
-.ask .ask-send #ask-where {
-  border-radius: 0 999px 999px 0;
-  padding: 12px 14px 12px 11px;
-  border-left: 1px solid color-mix(in srgb, var(--on-teal) 30%, transparent);
+.ask .ask-send #ask-go[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
 }
 .ask-menu {
   position: absolute;

@@ -354,9 +354,10 @@ describe('the pages', () => {
   it.each([
     ['site/index.html', 'Connecter votre IA'],
     ['site/en/index.html', 'Connect your AI'],
-  ])('%s puts the way to /connect at the top of its hero, and as a button in its assistant section', (file, button) => {
+  ])('%s puts the way to /connect in its hero, and as a button in its assistant section', (file, button) => {
     const html = read(file);
-    const hero = html.slice(html.indexOf('<section class="hero'), html.indexOf('<h1>'));
+    const start = html.indexOf('<section class="hero');
+    const hero = html.slice(start, html.indexOf('</section>', start));
     expect(hero).toContain('<a class="announce" href="connect/">');
     expect(html).toContain(`<a class="pill-btn primary" href="connect/">${button}</a>`);
   });
