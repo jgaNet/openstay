@@ -202,6 +202,23 @@ for (const t of PAGES) {
     }
   });
 
+  test(`${t.path} asks the API for the event venues the home page sends to it, and keeps asking while the search changes`, async () => {
+    const { page, context, w } = await open(`${t.path}?city=Lisbonne&venues=true`);
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results li').length > 0);
+      const first = new URLSearchParams(w.asked.find(a => a.startsWith('/listings?')).split('?')[1]);
+      assert.equal(first.get('venues'), 'true');
+      assert.ok(!w.asked.some(a => a.startsWith('/room-types')), 'a hotel room is no venue');
+      await page.fill('#guests', '40');
+      await page.locator('.search-fields button[type="submit"]').click();
+      await page.waitForFunction(() => /guests=40/.test(location.search));
+      assert.equal(new URL(page.url()).searchParams.get('venues'), 'true');
+      assert.ok(w.asked.some(a => a.startsWith('/listings?') && a.includes('guests=40') && a.includes('venues=true')));
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`${t.path} sorts by the lowest price and narrows to one type, kept in the address`, async () => {
     const { page, context, w } = await open(`${t.path}?${STAY}&sort=price`);
     try {

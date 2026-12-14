@@ -1,6 +1,6 @@
 // The home page's first screen, in a real browser (Chromium, through Playwright), in both languages: on a desktop window the
-// hero is the window under the bar and the whole horizon is in it, the sun and the water included, with no scroll; the kinds
-// of stay are above the results' title, not in the hero. The API is not reached.
+// hero is the window under the bar and the whole horizon is in it, the sun and the water included, with no scroll; below it, the
+// four ways to open a door fill the sentence's kind, and the venues lead to their search. The API is not reached.
 // `yarn test:site`.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -73,21 +73,30 @@ for (const path of ['/', '/en/']) {
     });
   }
 
-  test(`${path} sets the kinds of stay above the results' title, not in the hero`, async () => {
+  test(`${path} sets the four ways to open a door below the hero, each kind filling the sentence, and the venues to their search`, async () => {
     const { page, close } = await open(path, WINDOWS[0]);
     try {
-      const placed = await page.evaluate(() => {
-        const cats = document.querySelector('.cats');
-        const head = document.querySelector('.sec-head');
-        return {
-          inHero: !!cats.closest('.hero'),
-          before:
-            cats.parentElement === head.parentElement &&
-            !!(cats.compareDocumentPosition(head) & Node.DOCUMENT_POSITION_FOLLOWING),
-        };
-      });
-      assert.equal(placed.inHero, false);
-      assert.equal(placed.before, true);
+      const fr = path === '/';
+      const order = await page.$$eval('main > section', ss => ss.map(s => s.id || s.className));
+      assert.deepEqual(order, fr
+        ? ['hero horizon', 'logements', 'prix', 'comment', 'evenements', 'heberger', 'assistant', 'faq', 'app', 'transparence']
+        : ['hero horizon', 'homes', 'price', 'how', 'venues', 'host', 'assistant', 'faq', 'app', 'transparency']); // prettier-ignore
+      assert.equal(await page.locator('.hp-way').count(), 4);
+      assert.equal(
+        await page.locator('.hp-venues .hp-btn').getAttribute('href'),
+        `${fr ? '' : '../'}search/?venues=true`,
+      );
+      await page.locator('.hp-way[data-kind="hotels"]').click();
+      await page.locator('#ask-edit').waitFor({ state: 'visible' });
+      assert.equal(await page.locator('#ask-edit').getAttribute('data-blank'), 'place');
+      assert.equal(
+        await page.locator('[data-blank="kind"]').textContent(),
+        fr ? "une chambre d'hôtel" : 'a hotel room',
+      );
+      assert.equal(new URL(page.url()).pathname, path);
+      await page.keyboard.press('Escape');
+      await page.locator('.hp-way[data-kind="free"]').click();
+      assert.equal(await page.locator('[data-blank="kind"]').textContent(), fr ? 'un accueil gratuit' : 'a free stay');
     } finally {
       await close();
     }
