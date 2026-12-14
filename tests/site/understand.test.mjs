@@ -160,7 +160,7 @@ test("the search page's address carries every criterion read, and only those", (
   );
   assert.equal(
     searchQuery(q),
-    'city=Douarnenez&checkIn=2027-07-10&checkOut=2027-07-17&guests=4&maxPrice=150&pets=true',
+    'city=Douarnenez&checkIn=2027-07-10&checkOut=2027-07-17&guests=4&maxPrice=150&pets=true&kind=homes',
   );
   assert.equal(
     searchQuery(read('Une cabane dans les arbres en Dordogne')),
@@ -208,7 +208,7 @@ test('the blanks say the criteria, a question where nothing is said yet', () => 
   assert.deepEqual(
     words(read('Une maison à Douarnenez pour 4, du 10 au 17 juillet, moins de 150 €, avec le chien'), 'fr'),
     {
-      kind: 'un logement',
+      kind: 'une maison ou un appartement',
       place: 'à Douarnenez',
       dates: 'du 10 au 17 juil.',
       guests: '4 voyageurs',
@@ -216,13 +216,16 @@ test('the blanks say the criteria, a question where nothing is said yet', () => 
       extras: ['Animaux acceptés'],
     },
   );
-  assert.deepEqual(words(read('une semaine en juillet dans les Alpes, un chalet'), 'fr').dates, '~en juillet (7 nuits)');
+  assert.deepEqual(
+    words(read('une semaine en juillet dans les Alpes, un chalet'), 'fr').dates,
+    '~en juillet (7 nuits)',
+  );
   assert.equal(words(read('un chalet dans les Alpes'), 'fr').place, 'dans les Alpes');
   assert.equal(words(read('du 28 juin au 3 juillet'), 'fr').dates, 'du 28 juin au 3 juil.');
   assert.equal(words(read('un hôtel à Lyon'), 'fr').kind, "une chambre d'hôtel");
   assert.equal(words(read('couchsurfing à Lisbonne'), 'fr').kind, 'un accueil gratuit');
   assert.deepEqual(words(read('A flat in Lisbon July 10-17 for 4', 'en'), 'en'), {
-    kind: 'a place to stay',
+    kind: 'a house or a flat',
     place: 'in Lisbon',
     dates: 'from 10 to 17 Jul',
     guests: '4 guests',
@@ -234,7 +237,7 @@ test('the blanks say the criteria, a question where nothing is said yet', () => 
 test('the sentence an assistant is sent says what the blanks say, and leaves the questions out', () => {
   assert.equal(
     U.sentence(read('Une maison à Douarnenez pour 4, du 10 au 17 juillet, moins de 150 €, avec le chien'), 'fr'),
-    'Je cherche un logement à Douarnenez du 10 au 17 juil. pour 4 voyageurs, à 150 € max la nuit, animaux acceptés.',
+    'Je cherche une maison ou un appartement à Douarnenez du 10 au 17 juil. pour 4 voyageurs, à 150 € max la nuit, animaux acceptés.',
   );
   assert.equal(U.sentence(read(''), 'fr'), 'Je cherche un logement pour 2 voyageurs.');
   assert.equal(

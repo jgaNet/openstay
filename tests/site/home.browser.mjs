@@ -180,7 +180,7 @@ for (const [path, empty, town, filled, search] of [
       assert.equal(await said(), filled);
       await page.locator('.chips .chip').first().click();
       assert.ok(!page.url().includes('search'), 'a suggestion fills the sentence, it does not search');
-      assert.match(await said(), path === '/' ? /en Bretagne/ : /in Brittany/);
+      assert.match(await said(), path === '/' ? /à Lisbonne/ : /in Lisbon/);
     } finally {
       await close();
     }

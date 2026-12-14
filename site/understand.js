@@ -265,6 +265,7 @@
       pets: /animaux|\bchiens?\b|\bchats?\b|toutou/,
       free: /couch ?surf|gratuit|canape/,
       hotel: /\bhotels?\b/,
+      home: /\b(maison|appartement|appart|studio|gite|villa)s?\b/,
       // Read on the sentence as written: the town keeps its capital and its accents.
       places: /(?:^|[\s,])(?:à|a|en|sur|vers|dans|pr[eè]s\s+d(?:e\s|u\s|['’])|autour\s+d(?:e\s|u\s|['’])|aux?)\s*/,
     },
@@ -294,6 +295,7 @@
       pets: /\bpets?\b|\bdogs?\b|\bcats?\b/,
       free: /couch ?surf|for free|free stay|free hosting/,
       hotel: /\bhotels?\b/,
+      home: /\b(house|flat|apartment|cottage|villa)s?\b/,
       places: /(?:^|[\s,])(?:in|at|near|around|to)\s+/,
     },
   };
@@ -482,7 +484,7 @@
       maxPrice: budgetOf(t, lang),
       pets: W.pets.test(t),
       free: W.free.test(t),
-      kind: W.hotel.test(t) ? 'hotels' : null,
+      kind: W.hotel.test(t) ? 'hotels' : W.home.test(t) ? 'homes' : null,
       settings,
     };
   }
