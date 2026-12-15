@@ -84,6 +84,8 @@
     const state = { of: mark, at: Date.now(), in: true, host: roles.includes('host'), admin: admin?.status === 200, initial, photo }; // prettier-ignore
     store.set(SEEN, JSON.stringify(state));
     show(state);
+    // An administrator's badge counts the team's unread too (ADR 153): read it again once that is learnt.
+    if (state.admin && !seen?.admin) window.dispatchEvent(new CustomEvent('openstay:unread-changed'));
   }
 
   /** The passport's photo as a small square picture (never at a public address: inline, or read with the token), or null. */

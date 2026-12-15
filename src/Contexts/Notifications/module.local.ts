@@ -54,6 +54,7 @@ import { MessageSentIntegrationEventHandler } from '@Contexts/Notifications/Appl
 import { TeamMessageSentIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/TeamMessageSentIntegrationEventHandler';
 import { GetNoticePreferencesQueryHandler } from '@Contexts/Notifications/Application/Queries/GetNoticePreferences/GetNoticePreferencesQueryHandler';
 import { NoticeDelivery } from '@Contexts/Notifications/Application/NoticeDelivery';
+import { IAdministrators } from '@Contexts/Notifications/Domain/Notice/Ports/IAdministrators';
 import { IRecipientLanguages } from '@Contexts/Notifications/Domain/Notice/Ports/IRecipientLanguages';
 import { SettingProposalDecidedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ListingIntegrationEvents';
 import { SettingProposalDecidedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/SettingProposalDecidedIntegrationEventHandler';
@@ -127,6 +128,7 @@ export function notificationsWiring(
   clock: Clock,
   messageNoticeWindowSeconds = 900,
   push?: INoticePush & IPushKeyQueries,
+  administrators: IAdministrators = { ids: async () => [] },
 ) {
   const preferences = new PostgresNoticePreferences(database);
   const preferenceQueries = new PostgresNoticePreferenceQueries(database);
@@ -210,7 +212,7 @@ export function notificationsWiring(
       },
       {
         event: TeamMessageSentIntegrationEvent,
-        handlers: [new TeamMessageSentIntegrationEventHandler(messageOwing, clock)],
+        handlers: [new TeamMessageSentIntegrationEventHandler(messageOwing, administrators, clock)],
       },
       {
         event: EmailVerificationRequestedIntegrationEvent,

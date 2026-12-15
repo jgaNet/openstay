@@ -136,6 +136,16 @@ export class PostgresAccountQueries implements IAccountQueries {
     return emails;
   }
 
+  async findAdministratorIds(): Promise<string[]> {
+    const emails = this.administrators.all();
+    if (!emails.length) return [];
+    const rows = await this.database.all<{ id: string }>(
+      `SELECT id FROM accounts WHERE email IS NOT NULL AND LOWER(email) IN (${emails.map(() => '?').join(', ')}) ORDER BY id`,
+      ...emails,
+    );
+    return rows.map(each => each.id);
+  }
+
   async isAdministrator(id: string): Promise<boolean> {
     const view = await this.findView(id);
     return view !== null && this.administrators.includes(view.email);

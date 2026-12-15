@@ -333,7 +333,8 @@ function columnsOf(body: NoticeBody) {
       endsOn: body.to,
     };
   }
-  if (body.kind === 'message') {
+  // A message's notice, to a party of a conversation or to an administrator (ADR 153): the one body that names a conversation.
+  if ('conversationId' in body) {
     return { ...none, accountId: body.accountId, conversationId: body.conversationId };
   }
   if (body.kind === 'email-verification') {
@@ -431,8 +432,8 @@ function toSnapshot(row: NoticeRow): NoticeSnapshot {
                 reason: row.reason!,
                 lang,
               }
-            : row.kind === 'message'
-              ? { kind: 'message', accountId: row.account_id!, conversationId: row.conversation_id!, lang }
+            : row.kind === 'message' || row.kind === 'team-message'
+              ? { kind: row.kind, accountId: row.account_id!, conversationId: row.conversation_id!, lang }
               : row.kind === 'booking-cancelled' ||
                   row.kind === 'booking-accepted' ||
                   row.kind === 'booking-declined' ||

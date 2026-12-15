@@ -5,6 +5,10 @@
 // (POST /conversations), or adds to the one that exists. A message of the other side can be reported (POST
 // /messages/{id}/report). The conversation with the Akoste team (ADR 133) is one of them (GET /team-conversation), answered
 // there (POST /team-conversation/messages) and marked read (POST /team-conversations/{id}/read); #team writes to it first.
+// For an administrator (ADR 153), the page opens with the team's inbox: every account's conversation with the team, the
+// latest first, with what no administrator has read (GET /team-conversations, refused to anyone else); one at #inbox-<id>
+// (GET /team-conversations/{id}), marked read for the team as it is opened and answered as the team (POST /team-messages to
+// that one account).
 // The page decides nothing: what is masked, refused or unread is the API's, shown in the page's words.
 (() => {
   const T = window.OPENSTAY_UI;
@@ -39,6 +43,9 @@
   let poll = null;
   const listings = new Map();
   let team = null;
+  let inbox = null; // the team's conversations, for an administrator; null for anyone else
+  let inboxAllowed = true; // asked until the API refuses it once
+  const INBOX = 'inbox-';
 
   async function whoAmI() {
     if (me) return me;
@@ -66,7 +73,8 @@
     const about = S.params.get('listing');
     if (!(await whoAmI())) return void (listBody.innerHTML = `<p class="alert error">${esc(T.network)}</p>`);
     await list(id);
-    if (id === 'team' || (id && team && team.id === id)) await openTeam();
+    if (id.startsWith(INBOX) && inbox) await openInbox(id.slice(INBOX.length));
+    else if (id === 'team' || (id && team && team.id === id)) await openTeam();
     else if (id) await open(id);
     else if (about) await compose(about, S.params.get('booking'));
     else closePane();
@@ -86,7 +94,10 @@
   function startPolling() {
     stopPolling();
     poll = setInterval(
-      () => openId && !document.hidden && (openId === 'team' ? refreshTeam() : refresh(openId)),
+      () =>
+        openId &&
+        !document.hidden &&
+        (openId === 'team' ? refreshTeam() : openId.startsWith(INBOX) ? refreshInbox(openId) : refresh(openId)),
       POLL_MS,
     );
   }
@@ -97,17 +108,26 @@
 
   // ---- the list -----------------------------------------------------------------------------------------------------
   async function list(selected) {
-    const [r, t] = await Promise.all([S.call('/conversations/mine', { auth }), S.call('/team-conversation', { auth })]);
+    const [r, t, x] = await Promise.all([
+      S.call('/conversations/mine', { auth }),
+      S.call('/team-conversation', { auth }),
+      inboxAllowed ? S.call('/team-conversations', { auth }) : Promise.resolve(null),
+    ]);
     if (r.status === 401) return (S.token.clear(), toLogin());
     if (r.status !== 200) return void (listBody.innerHTML = `<p class="alert error">${esc(T.network)}</p>`);
     team = t.status === 200 && t.data && t.data.id ? t.data : null;
+    if (x && (x.status === 403 || x.status === 404)) inboxAllowed = false;
+    inbox = x && x.status === 200 && Array.isArray(x.data) ? x.data : inboxAllowed ? inbox : null;
+    const inboxPart = inbox ? inboxList(selected) : null;
+    const mineTitle = inbox ? `<h2 class="convo-section">${esc(T.mine)}</h2>` : '';
     const rows = r.data.slice();
     if (team)
       rows.push({ team: true, id: team.id, unread: team.unread, lastMessageAt: team.messages.at(-1)?.sentAt || '' });
     const conversations = rows.sort((a, b) => (a.lastMessageAt < b.lastMessageAt ? 1 : -1));
     const toTeam = `<p class="small team-link"><a href="#team">${esc(T.writeTeam)}</a></p>`;
     if (!conversations.length) {
-      listBody.innerHTML = `<div class="empty"><p>${esc(T.none)}</p><p class="muted small">${esc(T.noneHint)}</p><a class="pill-btn primary" href="../">${esc(T.findOne)}</a></div>${toTeam}`;
+      listBody.innerHTML = `${mineTitle}<div class="empty"><p>${esc(T.none)}</p><p class="muted small">${esc(T.noneHint)}</p><a class="pill-btn primary" href="../">${esc(T.findOne)}</a></div>${toTeam}`;
+      if (inboxPart) listBody.prepend(inboxPart);
       return;
     }
     if (team && (selected === 'team' || selected === team.id)) selected = team.id;
@@ -130,7 +150,118 @@
       ul.appendChild(li);
     }
     listBody.replaceChildren(ul);
+    if (mineTitle) listBody.insertAdjacentHTML('afterbegin', mineTitle);
+    if (inboxPart) listBody.prepend(inboxPart);
     if (!team) listBody.insertAdjacentHTML('beforeend', toTeam);
+  }
+
+  // ---- the team's inbox, for an administrator (ADR 153) ---------------------------------------------------------------
+  function inboxList(selected) {
+    const part = document.createElement('div');
+    part.className = 'inbox';
+    const unread = inbox.reduce((sum, c) => sum + (c.unread || 0), 0);
+    part.innerHTML = `<h2 class="convo-section" id="inbox-title">${esc(T.inbox)}${unread ? ` <span class="count-badge" aria-label="${esc(T.unreadCount.replace('{n}', unread))}">${unread}</span>` : ''}</h2>`;
+    if (!inbox.length) {
+      part.insertAdjacentHTML('beforeend', `<p class="muted small inbox-empty">${esc(T.inboxNone)}</p>`);
+      return part;
+    }
+    const ul = document.createElement('ul');
+    ul.className = 'convo-list';
+    ul.setAttribute('aria-labelledby', 'inbox-title');
+    for (const c of inbox) {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      const current = selected === INBOX + c.id;
+      a.className = 'convo-row' + (c.unread ? ' unread' : '') + (current ? ' current' : '');
+      a.href = '#' + INBOX + encodeURIComponent(c.id);
+      if (current) a.setAttribute('aria-current', 'page');
+      const count = c.unread
+        ? `<span class="count-badge" aria-label="${esc(T.unreadCount.replace('{n}', c.unread))}">${c.unread}</span>`
+        : '';
+      a.innerHTML = `<span class="convo-main"><b></b><span class="muted small"></span></span>${count}`;
+      a.querySelector('b').textContent = c.email || T.noEmail;
+      const last = c.lastMessage;
+      a.querySelector('.muted').textContent = last
+        ? `${last.fromTeam ? T.team : T.account} · ${when(last.sentAt)} · ${last.text.slice(0, 60)}`
+        : '';
+      li.appendChild(a);
+      ul.appendChild(li);
+    }
+    part.appendChild(ul);
+    return part;
+  }
+
+  async function openInbox(id) {
+    openId = INBOX + id;
+    shownCount = 0;
+    layout.classList.add('has-thread');
+    pane.innerHTML = `<p class="muted">${esc(T.loading)}</p>`;
+    const r = await S.call('/team-conversations/' + encodeURIComponent(id), { auth });
+    if (r.status === 401) return (S.token.clear(), toLogin());
+    if (r.status === 404 || r.status === 403)
+      return void (pane.innerHTML = `${back()}<p class="alert error">${esc(T.notFound)}</p>`);
+    if (r.status !== 200) return void (pane.innerHTML = `${back()}<p class="alert error">${esc(T.network)}</p>`);
+    const c = r.data;
+    pane.innerHTML = `
+      ${back()}
+      <div class="thread-head">
+        <h2 id="thread-title"></h2>
+        <p class="muted small">${esc(T.inboxHint)}</p>
+      </div>
+      <ol class="thread-messages" id="thread-messages" aria-labelledby="thread-title" aria-live="polite"></ol>
+      ${composer(false)}`;
+    pane.querySelector('#thread-title').textContent = c.email || T.noEmail;
+    renderInbox(c);
+    bindComposer(async text => {
+      const done = await command('/team-messages', {
+        body: { audience: { kind: 'accounts', accountIds: [c.accountId] }, text },
+        auth,
+      });
+      if (!done) return false;
+      await refreshInbox(openId);
+      await list(openId);
+      return true;
+    });
+    markInboxRead(c);
+    startPolling();
+  }
+
+  async function refreshInbox(key) {
+    const r = await S.call('/team-conversations/' + encodeURIComponent(key.slice(INBOX.length)), { auth });
+    if (r.status !== 200 || openId !== key) return;
+    if (r.data.messages.length !== shownCount) {
+      renderInbox(r.data);
+      markInboxRead(r.data);
+    }
+  }
+
+  function markInboxRead(c) {
+    if (!c.unread) return;
+    S.call('/team-conversations/' + encodeURIComponent(c.id) + '/read', { method: 'POST', body: {}, auth })
+      .then(r => (r.status === 202 ? S.settled(r.data.operationId, auth) : null))
+      .then(() => list(openId))
+      .then(() => window.dispatchEvent(new CustomEvent('openstay:unread-changed')))
+      .catch(() => null);
+  }
+
+  function renderInbox(c) {
+    const box = document.getElementById('thread-messages');
+    if (!box) return;
+    shownCount = c.messages.length;
+    box.innerHTML = c.messages.length ? '' : `<li class="muted">${esc(T.noMessages)}</li>`;
+    for (const m of c.messages) {
+      const li = document.createElement('li');
+      li.className = 'msg ' + (m.fromTeam ? 'mine' : 'theirs');
+      li.innerHTML = `
+        <div class="bubble"><span class="sr-only"></span><p class="msg-text"></p></div>
+        <div class="msg-meta small muted"><span class="who"></span> · <time datetime="${esc(m.sentAt)}">${esc(when(m.sentAt))}</time></div>`;
+      const who = m.fromTeam ? T.team : T.account;
+      li.querySelector('.sr-only').textContent = who + ' :';
+      li.querySelector('.who').textContent = who;
+      li.querySelector('.msg-text').textContent = m.text;
+      box.appendChild(li);
+    }
+    box.lastElementChild?.scrollIntoView({ block: 'nearest' });
   }
 
   // ---- one conversation ---------------------------------------------------------------------------------------------

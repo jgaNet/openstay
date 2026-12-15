@@ -93,6 +93,7 @@ import { systemClock } from '@Architecture/Infrastructure/Clock/SystemClock';
 import { flagRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/flags.routes';
 import { reportRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/reports.routes';
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
+import { AccountsAdministrators as NotificationsAccountsAdministrators } from '@Contexts/Notifications/Infrastructure/AccountsAdministrators';
 import { AccountsRecipientLanguages } from '@Contexts/Notifications/Infrastructure/AccountsRecipientLanguages';
 import { AccountsRecipientAddresses } from '@Contexts/Notifications/Infrastructure/AccountsRecipientAddresses';
 import { HttpNoticeService } from '@Contexts/Notifications/Infrastructure/HttpNoticeService';
@@ -898,6 +899,7 @@ export async function createApplication({
     clock,
     messageNoticeWindowSeconds,
     push,
+    new NotificationsAccountsAdministrators(accounts.accountQueries),
   );
 
   const app = new FastifyApplication({

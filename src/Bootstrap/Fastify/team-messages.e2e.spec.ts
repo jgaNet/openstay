@@ -9,8 +9,8 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  * An administrator writes as the Akoste team (ADR 133), over HTTP: to one account, which reads it in its conversation with the team,
  * is told of it as of any new message, and answers; to every host, every traveller or everyone, counted before it is sent and written
  * in the conversation of each account it reaches; refused to anyone who is not an administrator, and for a chosen account that is not
- * open. The administrators read every conversation with the team, with what the accounts wrote that none of them read; the audit log
- * keeps each message to a group once.
+ * open. The administrators read every conversation with the team, with what the accounts wrote that none of them read, and each of
+ * them is told when an account writes to the team (ADR 153); the audit log keeps each message to a group once.
  */
 
 type Offer = { id: string; kind: string; accountId: string; conversationId: string };
@@ -191,9 +191,11 @@ describe('The Akoste team writes to accounts (ADR 133)', () => {
     ]);
     await command('POST', `/team-conversations/${conversationId}/read`, undefined, admin.token);
     expect((await get<ForTeam>(`/team-conversations/${conversationId}`, admin.token)).body.unread).toBe(0);
-    // The account's answer told nobody: one notice, the team's.
+    // The account's answer is told to the administrator, as a message to the team (ADR 153): the account is not told of its own.
+    const both = await untilOffered(conversationId, 2);
+    expect(both[1]).toEqual(expect.objectContaining({ kind: 'team-message', accountId: admin.id, conversationId }));
     await sleep(100);
-    expect(offers.filter(each => each.conversationId === conversationId)).toHaveLength(1);
+    expect(offers.filter(each => each.conversationId === conversationId)).toHaveLength(2);
   });
 
   it('counts each group, writes to it in the conversation of every account it holds, and writes it down once', async () => {
@@ -272,6 +274,9 @@ describe('The Akoste team writes to accounts (ADR 133)', () => {
 
     const list = await get<ListItem[]>('/team-conversations', admin.token);
     expect(list.body[0]).toEqual(expect.objectContaining({ id: conversationId, unread: 1 }));
+    // Each administrator is told, by email and push, that an account wrote to the team (ADR 153).
+    const [told] = await untilOffered(conversationId, 1);
+    expect(told).toEqual(expect.objectContaining({ kind: 'team-message', accountId: admin.id, conversationId }));
 
     const stranger = await command('POST', `/team-conversations/${conversationId}/read`, undefined, traveller.token);
     expect(stranger).toEqual(expect.objectContaining({ status: 'ERROR', error: 'NotFound' }));
