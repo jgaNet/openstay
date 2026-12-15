@@ -1,0 +1,106 @@
+# Who may talk to whom in the namespace (ADR 158). The cluster is shared: without a policy, any pod of any namespace reaches the API
+# and PostgreSQL directly, and the API reaches anything inside the cluster. With these, everything is refused unless allowed here:
+# - every pod may ask the cluster's DNS (kube-system, port 53);
+# - the API is reached by ingress-nginx only (namespace ingress-nginx), on its port;
+# - the API reaches PostgreSQL on 5432, and the internet on 80, 443, 465 and 587 (Stripe, Channex, SMTP, Google Cloud Storage, the
+#   outside calendars, the photos added from an address, the authorization server's keys and the clients' metadata), never an
+#   address of a private range (the cluster, the node, the cloud's metadata service): a URL a person gives cannot reach inside;
+# - PostgreSQL is reached by the API alone, and reaches nothing;
+# - cert-manager's HTTP-01 solver, which it starts in this namespace to renew the certificate, is reached by ingress-nginx.
+# The cluster's network plugin must enforce NetworkPolicy (OVH's Managed Kubernetes does, with Calico/Canal): see README.md.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: akoste-api
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: akoste-api
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - { protocol: TCP, port: 10000 }
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres
+      ports:
+        - { protocol: TCP, port: 5432 }
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+              - 127.0.0.0/8
+      ports:
+        - { protocol: TCP, port: 80 }
+        - { protocol: TCP, port: 443 }
+        - { protocol: TCP, port: 465 }
+        - { protocol: TCP, port: 587 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: akoste-api
+      ports:
+        - { protocol: TCP, port: 5432 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: acme-http01-solver
+spec:
+  podSelector:
+    matchLabels:
+      acme.cert-manager.io/http01-solver: 'true'
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - { protocol: TCP, port: 8089 }

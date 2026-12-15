@@ -321,6 +321,9 @@ export function trustProxyOf(value: string | undefined): number | string | undef
  * (ADR 105); the STDIO entry builds the same server over the same application.
  * An engaging operation an agent asks for runs on an approval the person grants on the front end's page (ADR 100): its address is
  * `APPROVAL_PAGE_URL`, with `{id}` for the approval's id (`<first web origin>/approvals/{id}` when not set), answered to the asker.
+ * Every request is held to Akoste's limits (ADR 158, `rateLimits.ts`), counted by account or by the client's address, which is
+ * read from `X-Forwarded-For` only behind the proxies `TRUST_PROXY` names (a hop count, or addresses and CIDRs; none when not set);
+ * `RATE_LIMITS=off` turns them off, for the test run alone.
  * A new context is wired here as those are: its module after the others, its routes as full paths from the root, as
  * Booking's and Listings' are (docs/adr/0016-listings-mounts-its-routes-from-the-root.md).
  */

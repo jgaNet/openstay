@@ -10,6 +10,7 @@ with that tag. What runs:
 | `StatefulSet/postgres`     | PostgreSQL 16, 10 GiB volume, reached at `postgres:5432`                              |
 | `Ingress/akoste-api`     | One host for the API and `/mcp`, TLS by cert-manager                                  |
 | `ConfigMap/akoste-config`| [`production/config.env`](production/config.env): everything that is not a secret      |
+| `NetworkPolicy/*`          | [`base/network-policies.yaml`](base/network-policies.yaml): who may talk to whom       |
 
 ## Once, before the first deploy
 
@@ -34,13 +35,37 @@ with that tag. What runs:
      --docker-server=ghcr.io --docker-username=<github user> --docker-password=<token>
    ```
 
-5. **GitHub's access.** The workflow deploys as the service account `akoste/github-deployer`, whose Role allows
-   configmaps, services, deployments, statefulsets and ingresses in `akoste` and nothing else (no secrets, no other
-   namespace, so not the namespace itself: it is created by hand, step 4):
+5. **GitHub's access.** The workflow deploys as the service account `akoste/github-deployer`. Its Role lets it change the
+   objects the overlay holds, each by its name — the Deployment `akoste-api`, the StatefulSet `postgres`, their Services, the
+   Ingress, the NetworkPolicies — and create the ConfigMaps kustomize names after their content; nothing else (no Secret, no
+   Pod of its own, no other namespace, so not the namespace itself: it is created by hand, step 4). An object of a new kind
+   or a new name is therefore created once by an administrator, as the first deploy is:
 
    ```bash
    kubectl apply -f deployments/k8s/access/github-deployer.yaml
+   kubectl apply -k deployments/k8s/production        # once, as an administrator: what the deployer may then only change
    ```
+
+   **What RBAC cannot hold.** Whoever may patch `deployment/akoste-api` may change its pod template: mount any Secret of the
+   namespace (`akoste-secrets`, `akoste-postgres`, `ghcr-pull`, the deployer's own token), run any image or command. RBAC
+   has no rule on what a pod template says; only an admission policy does. Two, both built into Kubernetes (no component to
+   install), applied by an administrator of the cluster:
+
+   - **Pod Security Admission** on the namespace, which refuses a privileged pod, a host path, a pod running as root or
+     keeping capabilities. The API and PostgreSQL meet the `restricted` level; check cert-manager's solver pods do too
+     (`warn` first, then `enforce`):
+
+     ```bash
+     kubectl label namespace akoste pod-security.kubernetes.io/warn=restricted pod-security.kubernetes.io/audit=restricted
+     # once no warning is printed at a deploy and at a certificate's renewal:
+     kubectl label namespace akoste pod-security.kubernetes.io/enforce=restricted
+     ```
+
+   - **A ValidatingAdmissionPolicy** (Kubernetes 1.30 and later) bound to the namespace and to the user
+     `system:serviceaccount:akoste:github-deployer`, which refuses a Deployment or StatefulSet whose containers use another
+     image than `ghcr.io/jganet/akoste@…`/`ghcr.io/jganet/akoste:<sha>` and `postgres:16`, or name a Secret other than
+     `akoste-secrets`, `akoste-postgres` and `ghcr-pull`. It is not in this directory: it is a cluster's object, written and
+     tested against the cluster's version by its administrator.
 
    Its kubeconfig (the cluster's server and CA, the account's token) is the secret `OVH_KUBECONFIG` of the GitHub
    environment `production`. Add required reviewers there if a deploy should wait for an approval.
@@ -125,6 +150,25 @@ with a log line.
 ```env
 DEMO_EMAILS=demo@exostic.com
 ```
+
+## Network policies, rate limits and the containers
+
+[`base/network-policies.yaml`](base/network-policies.yaml) refuses every connection in the namespace that it does not allow
+(ADR 158): the API is reached from `ingress-nginx` only, PostgreSQL from the API only, and the API reaches PostgreSQL, the
+cluster's DNS and the internet on 80, 443, 465 and 587, never a private range (the cluster, the nodes, the metadata service).
+They hold only where the cluster's network plugin enforces NetworkPolicy, as OVH's Managed Kubernetes does (Canal/Calico).
+After the first deploy with them, check the site, a payment's webhook, an email and a certificate renewal still work.
+
+The API counts requests per minute and answers `429` with `Retry-After` past its limits (ADR 158); it reads the client's
+address from `X-Forwarded-For` as ingress-nginx writes it, because `TRUST_PROXY=1` in [`production/config.env`](production/config.env)
+believes the one proxy in front of it. For the address to be the client's and not a node's, the ingress controller must see
+it: ingress-nginx's Service with `externalTrafficPolicy: Local`, or the load balancer's PROXY protocol with `use-proxy-protocol`
+in its ConfigMap. Without it every client counts as the same few addresses. HSTS is ingress-nginx's: it sends
+`Strict-Transport-Security` on every TLS host unless its ConfigMap says `hsts: "false"`.
+
+Both containers run as a user that is not root, with no capability and no privilege escalation; the API's root filesystem is
+read-only, with an `emptyDir` at `/tmp`. The images are pinned by tag (`postgres:16`) and by the commit's sha (the API): pin
+`postgres` by digest (`postgres:16@sha256:…`) when you want its updates to be a change of this file.
 
 ## Day to day
 
