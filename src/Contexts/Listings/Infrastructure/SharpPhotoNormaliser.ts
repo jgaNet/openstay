@@ -1,4 +1,4 @@
-import sharp from 'sharp';
+import sharp, { type Metadata } from 'sharp';
 
 import { IResult, Result } from '@Architecture/Domain';
 
@@ -21,7 +21,7 @@ export class SharpPhotoNormaliser implements IPhotoNormaliser {
     const input = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const options = { limitInputPixels: ListingPhotoFile.MAX_PIXELS, failOn: 'error' as const };
 
-    let header: sharp.Metadata;
+    let header: Metadata;
     try {
       header = await sharp(input, options).metadata();
     } catch {
