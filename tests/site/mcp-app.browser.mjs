@@ -389,7 +389,7 @@ for (const [name, device] of [
       assert.equal(await frame.locator('.counter').textContent(), 'Photo 1 of 2');
       assert.equal(await frame.locator('html').getAttribute('lang'), 'en');
       const background = await frame.locator('body').evaluate(body => getComputedStyle(body).backgroundColor);
-      assert.equal(background, theme === 'dark' ? 'rgb(23, 23, 23)' : 'rgb(255, 255, 255)');
+      assert.equal(background, theme === 'dark' ? 'rgb(18, 52, 71)' : 'rgb(255, 255, 255)');
       assert.equal(await frame.locator('.notice.warn:visible').count(), 0);
       // Nothing but what the listing says: no stray text where a part is absent.
       assert.doesNotMatch(await frame.locator('main').textContent(), /null|undefined/);
@@ -416,7 +416,7 @@ test('changes theme when the host says its context changed, without loading agai
     window.__post({ method: 'ui/notifications/host-context-changed', params: { theme: 'dark' } }),
   );
   await frame.locator('html[data-theme="dark"]').waitFor();
-  assert.equal(await frame.locator('body').evaluate(body => getComputedStyle(body).backgroundColor), 'rgb(23, 23, 23)');
+  assert.equal(await frame.locator('body').evaluate(body => getComputedStyle(body).backgroundColor), 'rgb(18, 52, 71)');
   assert.equal(requests.length, loaded);
   await context.close();
 });
@@ -580,7 +580,7 @@ for (const theme of ['light', 'dark']) {
     await frame.locator('h1').waitFor();
     assert.equal(
       await frame.locator('body').evaluate(body => getComputedStyle(body).backgroundColor),
-      theme === 'dark' ? 'rgb(23, 23, 23)' : 'rgb(255, 255, 255)',
+      theme === 'dark' ? 'rgb(18, 52, 71)' : 'rgb(255, 255, 255)',
     );
     const overflow = await view.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
