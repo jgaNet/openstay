@@ -167,7 +167,7 @@ describe('Free hosting', () => {
       await h.command('PUT', `/listings/${id}/extra-guests`, { fromGuests: 1, perGuestPerNight: 1500 }, host),
     ).toMatchObject({ status: 'ERROR', error: 'ListingIsFree' });
     expect(
-      await h.command('POST', `/listings/${id}/codes`, { code: 'WELCOME', percent: 10, uses: 5 }, host),
+      await h.command('POST', `/listings/${id}/codes`, { code: 'WELCOME10', percent: 10, uses: 5 }, host),
     ).toMatchObject({ status: 'ERROR', error: 'ListingIsFree' });
     expect(await h.command('PUT', `/listings/${id}/free-hosting`, { free: false }, host)).toMatchObject({
       status: 'ERROR',

@@ -734,9 +734,9 @@ describe('the MCP channel', () => {
     ).toEqual([20000, 20000, 15000]);
     const codes = await client.callTool({
       name: 'create_promotion_code',
-      arguments: { listingId: listing.id, code: 'summer', percent: 10, uses: 3 },
+      arguments: { listingId: listing.id, code: 'summer2027', percent: 10, uses: 3 },
     });
-    expect((structured(codes).items as { code: string }[]).map(code => code.code)).toEqual(['SUMMER']);
+    expect((structured(codes).items as { code: string }[]).map(code => code.code)).toEqual(['SUMMER2027']);
 
     const mine = await client.callTool({ name: 'get_my_listings', arguments: {} });
     expect((structured(mine).items as { id: string }[]).map(each => each.id)).toContain(listing.id);
