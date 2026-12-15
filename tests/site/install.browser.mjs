@@ -193,6 +193,40 @@ test('once the site runs as the app, the install controls are hidden', async () 
   }
 });
 
+test('Android colours its own bars as the site’s bars, in each scheme, on every page, and the app’s manifest is Akoste’s', async () => {
+  const { readdir } = await import('node:fs/promises');
+  const pages = (await readdir(SITE, { recursive: true })).filter(f => f.endsWith('.html'));
+  for (const file of pages) {
+    const html = await readFile(join(SITE, file), 'utf8');
+    const colours = [...html.matchAll(/<meta name="theme-color"([^>]*)>/g)].map(m => m[1]);
+    if (!colours.length) continue;
+    assert.deepEqual(
+      colours.map(c => c.trim()),
+      [
+        'media="(prefers-color-scheme: light)" content="#ffffff" /',
+        'media="(prefers-color-scheme: dark)" content="#123447" /',
+      ],
+      file,
+    );
+  }
+  for (const colorScheme of ['light', 'dark']) {
+    const { page, context } = await open('/', { device: PHONE, colorScheme });
+    try {
+      const { meta, bar } = await page.evaluate(() => {
+        const meta = [...document.querySelectorAll('meta[name="theme-color"]')].find(m => matchMedia(m.media).matches);
+        const [r, g, b] = getComputedStyle(document.querySelector('.tabbar')).backgroundColor.match(/\d+/g).map(Number);
+        return { meta: meta.content, bar: '#' + [r, g, b].map(n => n.toString(16).padStart(2, '0')).join('') };
+      });
+      assert.equal(meta, bar, colorScheme);
+    } finally {
+      await context.close();
+    }
+  }
+  const manifest = JSON.parse(await readFile(join(SITE, 'manifest.webmanifest'), 'utf8'));
+  assert.equal(manifest.theme_color, '#123447');
+  assert.equal(manifest.background_color, '#123447');
+});
+
 test('the bar keeps to one line, and the menu groups why Akoste under one button', async () => {
   for (const { path, more, first } of [
     { path: '/', more: 'Pourquoi Akoste', first: '#prix' },
