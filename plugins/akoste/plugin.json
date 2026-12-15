@@ -47,8 +47,8 @@
         "termsOfServiceURL": "https://akoste.exostic.com/terms/",
         "defaultPrompt": [
           "What can you do for me on Akoste, as a traveller or as a host?",
-          "Find a place for two in La Rochelle from 12 to 16 April under 120 euros a night.",
-          "Help me list my home on Akoste, one question at a time."
+          "Find a seaside home for 4 in Brittany next July and show me the full price, fees included.",
+          "My flat is already listed on another site: help me put it on Akoste from its text."
         ],
         "brandColor": "#1B4A61",
         "brandColorDark": "#B5D6DB",
