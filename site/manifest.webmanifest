@@ -8,8 +8,8 @@
   "start_url": "./?source=app",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f6f7f6",
-  "theme_color": "#0f766e",
+  "background_color": "#123447",
+  "theme_color": "#123447",
   "categories": ["travel"],
   "icons": [
     { "src": "brand/openstay-icon-150.png", "sizes": "150x150", "type": "image/png", "purpose": "any" },
