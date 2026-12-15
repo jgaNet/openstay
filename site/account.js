@@ -9,10 +9,20 @@
     alertBox,
     loginHref: kind === 'account' ? '../login/' : '',
   });
-  // After signing in, back to the page that asked for it (a path of this site), or to the account.
+  // After signing in, back to the page that asked for it (a page of this site, read as the browser reads it: `/\evil`, a
+  // tab in `//` or `javascript:` resolve elsewhere and are refused), or to the account.
   const next = S.params.get('next');
+  const backTo = () => {
+    if (!next || !next.startsWith('/')) return null;
+    try {
+      const url = new URL(next, location.origin);
+      return url.origin === location.origin ? url.pathname + url.search + url.hash : null;
+    } catch {
+      return null;
+    }
+  };
   const toAccount = () => {
-    location.href = next && /^\/(?!\/)/.test(next) ? next : '../account/' + S.keep;
+    location.href = backTo() || '../account/' + S.keep;
   };
 
   if (!S.api) {
