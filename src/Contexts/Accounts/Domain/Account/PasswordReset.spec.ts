@@ -8,6 +8,7 @@ import {
   PasswordResetEvent,
   PasswordResetLinkExpired,
   PasswordResetRequestedEvent,
+  resetTokenHash,
   sameToken,
 } from './PasswordReset';
 
@@ -29,20 +30,22 @@ function registered(): Account {
 }
 
 describe('Account password reset (ADR 128)', () => {
-  it('keeps the link asked for until its half hour is over, and records the request with the token', () => {
+  it('keeps the link asked for until its half hour is over, as the hash of its token, and records the request with the token', () => {
     const account = registered();
     const id = account.requestPasswordReset({ token: TOKEN, at, validForSeconds: TTL });
     expect(id.isSuccess()).toBe(true);
     const expiresAt = later(TTL).toISOString();
     expect(account.toSnapshot().passwordReset).toEqual({
       id: id.data,
-      token: TOKEN,
+      tokenHash: resetTokenHash(TOKEN),
       requestedAt: at.toISOString(),
       expiresAt,
     });
     expect(account.pullDomainEvents()).toEqual([
       PasswordResetRequestedEvent.set({ id: id.data!, accountId: account._id.value, token: TOKEN, expiresAt }),
     ]);
+    // The token itself is kept nowhere (ADR 155): only the event that sends it carries it.
+    expect(JSON.stringify(account.toSnapshot())).not.toContain(TOKEN);
     // Rebuilt from its snapshot, it keeps it.
     expect(Account.fromSnapshot(account.toSnapshot()).toSnapshot().passwordReset).toEqual(
       account.toSnapshot().passwordReset,
@@ -55,7 +58,7 @@ describe('Account password reset (ADR 128)', () => {
     account.pullDomainEvents();
     expect(account.requestPasswordReset({ token: OTHER, at: later(59), validForSeconds: TTL }).data).toBeNull();
     expect(account.pullDomainEvents()).toEqual([]);
-    expect(account.toSnapshot().passwordReset?.token).toBe(TOKEN);
+    expect(account.toSnapshot().passwordReset?.tokenHash).toBe(resetTokenHash(TOKEN));
 
     expect(account.requestPasswordReset({ token: OTHER, at: later(60), validForSeconds: TTL }).data).toEqual(
       expect.any(String),
@@ -106,7 +109,13 @@ describe('Account password reset (ADR 128)', () => {
   it('forgets the link when the email changes or the account closes, and refuses a closed or suspended account', () => {
     const changed = registered();
     changed.requestPasswordReset({ token: TOKEN, at, validForSeconds: TTL });
-    changed.changeEmail({ email: Email.create('new@example.com').data! });
+    changed.changeEmail({
+      email: Email.create('new@example.com').data!,
+      passwordMatches: true,
+      at,
+      currentStep: 0,
+      codeAt: () => '',
+    });
     expect(changed.toSnapshot().passwordReset).toBeNull();
 
     const closed = registered();
@@ -132,7 +141,7 @@ describe('Account password reset (ADR 128)', () => {
     expect(() =>
       Account.fromSnapshot({
         ...snapshot,
-        passwordReset: { id: 'r', token: 'bad', requestedAt: at.toISOString(), expiresAt: at.toISOString() },
+        passwordReset: { id: 'r', tokenHash: 'bad', requestedAt: at.toISOString(), expiresAt: at.toISOString() },
       }),
     ).toThrow('invalid password reset');
   });

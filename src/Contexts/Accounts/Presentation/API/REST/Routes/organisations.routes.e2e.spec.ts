@@ -23,7 +23,10 @@ const request = (method: string, path: string, body?: unknown, token?: string) =
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
-async function settled(operationId: string, token?: string): Promise<{ status: string; result?: { id: string } }> {
+async function settled(
+  operationId: string,
+  token?: string,
+): Promise<{ status: string; result?: { id: string }; error?: string }> {
   for (let attempt = 0; attempt < 200; attempt++) {
     const record = (await (
       await fetch(`${api}/operations/${operationId}`, {
@@ -32,6 +35,7 @@ async function settled(operationId: string, token?: string): Promise<{ status: s
     ).json()) as {
       status: string;
       result?: { id: string };
+      error?: string;
     };
     if (record.status && record.status !== 'PENDING' && record.status !== 'SENT') return record;
     await new Promise(resolve => setTimeout(resolve, 5));
@@ -106,5 +110,23 @@ describe('Organisations: POST /v1/organisations, GET /v1/organisations/{id}, GET
     }[];
     expect(mine.map(each => each.id)).toEqual([second, first]);
     expect(mine.map(each => each.name)).toEqual(['Second', 'First']);
+  });
+
+  it('tells no one but the owner whether an address has an account, when a member is added (ADR 155)', async () => {
+    const host = await account('organisations-8@example.com', ['host']);
+    const other = await account('organisations-9@example.com', ['host']);
+    const id = (await command('POST', '/organisations', { name: 'Porto Seguro' }, host)).result!.id;
+
+    for (const email of ['organisations-8@example.com', 'nobody-at-all@example.com']) {
+      const added = await command('POST', `/organisations/${id}/members`, { email, role: 'viewer' }, other);
+      expect(added).toMatchObject({ status: 'ERROR', error: 'NotTheOwner' });
+    }
+    const unknown = await command(
+      'POST',
+      `/organisations/${id}/members`,
+      { email: 'nobody-at-all@example.com', role: 'viewer' },
+      host,
+    );
+    expect(unknown).toMatchObject({ status: 'ERROR', error: 'NoAccountWithEmail' });
   });
 });

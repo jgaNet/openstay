@@ -63,7 +63,8 @@ export class RequestApprovalCommandHandler extends CommandHandler<RequestApprova
     return Result.ok<RequestedApproval>({
       id,
       approveUrl: this.page(id),
-      expiresAt: expiresAt.toISOString(),
+      // A day at the latest, as the approval decided (ADR 155).
+      expiresAt: requested.data.toSnapshot().expiresAt,
       status: 'pending',
     });
   }
