@@ -281,4 +281,18 @@ describe('The Akoste team writes to accounts (ADR 133)', () => {
     const stranger = await command('POST', `/team-conversations/${conversationId}/read`, undefined, traveller.token);
     expect(stranger).toEqual(expect.objectContaining({ status: 'ERROR', error: 'NotFound' }));
   });
+
+  it('counts nothing new to an administrator in its own conversation with the team, which it reads as the account it is', async () => {
+    const written = await command('POST', '/team-conversation/messages', { text: 'A note to the team' }, admin.token);
+    const conversationId = written.result!.conversationId as string;
+
+    const list = await get<ListItem[]>('/team-conversations', admin.token);
+    expect(list.body.find(each => each.id === conversationId)).toEqual(expect.objectContaining({ unread: 0 }));
+    expect(await command('POST', `/team-conversations/${conversationId}/read`, undefined, admin.token)).toEqual(
+      expect.objectContaining({ status: 'SUCCESS' }),
+    );
+    expect(
+      (await get<ListItem[]>('/team-conversations', admin.token)).body.find(each => each.id === conversationId),
+    ).toEqual(expect.objectContaining({ unread: 0 }));
+  });
 });

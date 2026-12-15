@@ -33,6 +33,7 @@ const PAGES = [
   'bookings/',
   'invoice/',
   'messages/',
+  'notifications/',
   'approvals/',
   'account/',
   'passport/',
@@ -71,12 +72,14 @@ const WORDS = {
     signIn: 'Se connecter',
     signOut: 'Se déconnecter',
     myAccount: 'Mon compte',
+    bell: 'Notifications',
     other: { lang: 'en', label: 'English' },
     tabs: { search: 'Rechercher', bookings: 'Réservations', messages: 'Messages', account: 'Compte' },
     entries: {
       account: 'Mon compte',
       bookings: 'Mes réservations',
       messages: 'Messages',
+      notifications: 'Notifications',
       passport: 'Mon passeport',
       host: 'Mes annonces',
       hotels: 'Mes établissements',
@@ -104,12 +107,14 @@ const WORDS = {
     signIn: 'Sign in',
     signOut: 'Sign out',
     myAccount: 'My account',
+    bell: 'Notifications',
     other: { lang: 'fr', label: 'Français' },
     tabs: { search: 'Search', bookings: 'Bookings', messages: 'Messages', account: 'Account' },
     entries: {
       account: 'My account',
       bookings: 'My bookings',
       messages: 'Messages',
+      notifications: 'Notifications',
       passport: 'My passport',
       host: 'My listings',
       hotels: 'My establishments',
@@ -125,6 +130,7 @@ const ICONS = {
   bookings: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/>',
   messages:
     '<path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-8.5L6 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V6.5A1.5 1.5 0 0 1 5 5z"/>',
+  notifications: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   account: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.4-3.6 4.3-5.5 7.5-5.5s6.1 1.9 7.5 5.5"/>',
   passport: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><circle cx="12" cy="10.5" r="3"/><path d="M9 17h6"/>',
   host: '<path d="M4 11.5 12 4.5l8 7V20H4z"/><path d="M10 20v-5h4v5"/>',
@@ -151,6 +157,7 @@ const ACCOUNT = [
   { key: 'account', path: 'account/', when: 'in', current: ['account/'] },
   { key: 'bookings', path: 'bookings/', when: 'in', current: ['bookings/', 'invoice/', 'request/', 'host-bookings/'] },
   { key: 'messages', path: 'messages/', when: 'in', current: ['messages/'], unread: true },
+  { key: 'notifications', path: 'notifications/', when: 'in', current: ['notifications/'], notices: true },
   { key: 'passport', path: 'passport/', when: 'in', current: ['passport/'] },
   { key: 'host', path: 'host/', when: 'host', current: ['host/', 'photos/'] },
   { key: 'hotels', path: 'hotels/', when: 'host', current: ['hotels/'] },
@@ -203,7 +210,7 @@ const current = (where, pages) => (pages.includes(where.page) ? ' aria-current="
 /** One entry of the account menu (or of its copy in the mobile menu), a link with its icon. */
 function accountLink(where, e, { id } = {}) {
   const w = WORDS[where.lang];
-  const extra = (e.unread ? ' data-unread' : '') + (id ? ` id="${id}"` : '');
+  const extra = (e.unread ? ' data-unread' : '') + (e.notices ? ' data-notices' : '') + (id ? ` id="${id}"` : '');
   return `<a href="${where.up}${e.path}" data-nav-keep data-when="${e.when}"${current(where, e.current)}${extra}>${icon(e.key)}<span>${w.entries[e.key]}</span></a>`;
 }
 
@@ -246,6 +253,7 @@ function header(where, { lockup, install }) {
     `${i}${i}${i}<a class="lang-link" id="other-lang" ${otherLang}>${w.other.label}</a>`,
     `${i}${i}${i}<a class="pill-btn become-host" href="${where.up}signup/?role=host" data-when="out">${w.becomeHost}</a>`,
     `${i}${i}${i}<a class="pill-btn primary" href="${where.up}login/" data-nav-keep data-when="out">${w.signIn}</a>`,
+    `${i}${i}${i}<a class="bell-link" href="${where.up}notifications/" data-nav-keep data-when="in" data-notices aria-label="${w.bell}"${current(where, ['notifications/'])}>${icon('notifications')}</a>`,
     `${i}${i}${i}<div class="account" data-when="in">`,
     `${i}${i}${i}${i}<button type="button" class="account-btn" aria-expanded="false" aria-controls="account-menu"><span class="avatar">${icon('account', 18)}</span><span>${w.myAccount}</span> ${CHEVRON}</button>`,
     `${i}${i}${i}${i}<div class="nav-menu account-menu" id="account-menu" hidden>`,

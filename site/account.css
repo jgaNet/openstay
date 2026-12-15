@@ -1828,3 +1828,87 @@
 .one-listing .listing-card.named .listing-summary::after {
   content: none;
 }
+
+/* My notifications: the unread messages on one line, then the notifications, newest first, the new ones marked. */
+.notice-messages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  align-items: center;
+  margin: 18px 0 8px;
+  padding: 14px 18px;
+  border-radius: var(--r);
+  background: var(--teal-soft);
+  color: var(--teal-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.notice-messages:hover .notice-open {
+  text-decoration: underline;
+}
+.notice-list {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.notice-item a {
+  display: grid;
+  grid-template-columns: 12px 1fr;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.notice-item a:hover {
+  border-color: var(--teal);
+}
+.notice-item a:focus-visible {
+  outline: 3px solid var(--sun);
+  outline-offset: 2px;
+}
+.notice-dot {
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: transparent;
+}
+.notice-item.is-new .notice-dot {
+  background: var(--sun);
+}
+.notice-item.is-new a {
+  border-color: var(--sun);
+  box-shadow: var(--shadow);
+}
+.notice-text {
+  display: grid;
+  gap: 4px;
+}
+.notice-body,
+.notice-text time,
+.notice-time {
+  color: var(--muted);
+}
+.notice-text time,
+.notice-time {
+  font-size: 0.85rem;
+}
+.notice-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.notice-title .pill.new {
+  background: var(--sun-soft);
+}
+.notice-empty {
+  padding: 18px 0;
+  color: var(--muted);
+}

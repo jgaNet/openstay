@@ -74,6 +74,7 @@ import { supportWiring } from '@Contexts/Support/module.local';
 import { claimRoutes } from '@Contexts/Support/Presentation/API/REST/Routes/claims.routes';
 import { ticketRoutes } from '@Contexts/Support/Presentation/API/REST/Routes/tickets.routes';
 import { noticePreferenceRoutes } from '@Contexts/Notifications/Presentation/API/REST/Routes/notice-preferences.routes';
+import { notificationRoutes } from '@Contexts/Notifications/Presentation/API/REST/Routes/notifications.routes';
 import { pushSubscriptionRoutes } from '@Contexts/Notifications/Presentation/API/REST/Routes/push-subscriptions.routes';
 import { BookingStays as SupportBookingStays } from '@Contexts/Support/Infrastructure/BookingStays';
 import { AccountsAdministrators as SupportAccountsAdministrators } from '@Contexts/Support/Infrastructure/AccountsAdministrators';
@@ -975,6 +976,7 @@ export async function createApplication({
     .registerRoutes('/', transparencyRoutes, { sustainabilityModule: sustainability })
     .registerRoutes('/', noticePreferenceRoutes, { notificationsModule: notifications.module })
     .registerRoutes('/', pushSubscriptionRoutes, { notificationsModule: notifications.module })
+    .registerRoutes('/', notificationRoutes, { notificationsModule: notifications.module })
     .registerRoutes('/', searchRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarLinkRoutes, { bookingModule: booking })

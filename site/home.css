@@ -1878,6 +1878,40 @@ html:not(.is-admin) [data-when='admin'] {
   }
 }
 
+/* The bell: the account's notifications, with how many are new. Kept on a phone, beside the menu button. */
+.bell-link {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+.bell-link:hover,
+.bell-link[aria-current='page'] {
+  background: var(--bg);
+}
+.bell-link:focus-visible {
+  outline: 3px solid var(--sun);
+  outline-offset: 2px;
+}
+.bar .bell-link .count-badge {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  margin: 0;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  font-size: 0.7rem;
+  background: var(--sun);
+  color: var(--band);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
 /* The shortcuts at the bottom of a phone's screen, once signed in. */
 .tabbar {
   display: none;
