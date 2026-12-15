@@ -5,8 +5,8 @@
 // back to. A refusal is the name of the rule, in the page's words. The cards are built from text, never from markup.
 (() => {
   'use strict';
-  const S = window.OpenStay;
-  const T = window.OPENSTAY_SEARCH;
+  const S = window.Akoste;
+  const T = window.AKOSTE_SEARCH;
   const form = document.getElementById('search-form');
   const F = form.elements;
   const status = document.getElementById('search-status');
@@ -365,9 +365,9 @@
     }
     cards.replaceChildren(...shown.map(c => c.node));
     const pins = shown.map(c => c.pin).filter(Boolean);
-    if (window.OpenStayMap && (pins.length || q.area)) {
+    if (window.AkosteMap && (pins.length || q.area)) {
       mapBox.hidden = false;
-      window.OpenStayMap.results(mapBox, pins, area => go({ ...read(area), city: q.city }));
+      window.AkosteMap.results(mapBox, pins, area => go({ ...read(area), city: q.city }));
     }
   }
 

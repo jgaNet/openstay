@@ -32,7 +32,7 @@ describe('reconcile', () => {
     expect(result).toEqual({
       date: DAY,
       matched: 0,
-      mismatches: [{ type: 'payout', reference: 'bk_2', currency: 'EUR', provider: -9000, openstay: null }],
+      mismatches: [{ type: 'payout', reference: 'bk_2', currency: 'EUR', provider: -9000, akoste: null }],
     });
   });
 
@@ -42,7 +42,7 @@ describe('reconcile', () => {
     expect(result).toEqual({
       date: DAY,
       matched: 0,
-      mismatches: [{ type: 'refund', reference: 'bk_3', currency: 'EUR', provider: null, openstay: -4000 }],
+      mismatches: [{ type: 'refund', reference: 'bk_3', currency: 'EUR', provider: null, akoste: -4000 }],
     });
   });
 
@@ -56,7 +56,7 @@ describe('reconcile', () => {
     expect(result).toEqual({
       date: DAY,
       matched: 0,
-      mismatches: [{ type: 'fee', reference: 'bk_4', currency: 'EUR', provider: -360, openstay: -350 }],
+      mismatches: [{ type: 'fee', reference: 'bk_4', currency: 'EUR', provider: -360, akoste: -350 }],
     });
   });
 
@@ -86,8 +86,8 @@ describe('reconcile in several currencies', () => {
 
     expect(result.matched).toBe(0);
     expect(result.mismatches).toEqual([
-      { type: 'charge', reference: 'bk_9', currency: 'EUR', provider: null, openstay: 12000 },
-      { type: 'charge', reference: 'bk_9', currency: 'GBP', provider: 12000, openstay: null },
+      { type: 'charge', reference: 'bk_9', currency: 'EUR', provider: null, akoste: 12000 },
+      { type: 'charge', reference: 'bk_9', currency: 'GBP', provider: 12000, akoste: null },
     ]);
   });
 });

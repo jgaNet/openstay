@@ -175,7 +175,7 @@ const KERNEL = binding.kernel;
 
 /** DOMAIN-ONE-CLOCK: the machine's time is read by the system clock alone; everything else is passed a clock. */
 const ONE_CLOCK_MESSAGE =
-  "DOMAIN-ONE-CLOCK: an application has one now. Take a `Clock` (@Architecture/Application) in the constructor, pass the clock the wiring builds (OpenStay's, or `systemClock` where the machine's time is meant), and give `clock()` to the behaviour; a domain method's time parameter has no default (`yarn architecture rule DOMAIN-ONE-CLOCK`). A duration is measured with `performance.now()`.";
+  "DOMAIN-ONE-CLOCK: an application has one now. Take a `Clock` (@Architecture/Application) in the constructor, pass the clock the wiring builds (Akoste's, or `systemClock` where the machine's time is meant), and give `clock()` to the behaviour; a domain method's time parameter has no default (`yarn architecture rule DOMAIN-ONE-CLOCK`). A duration is measured with `performance.now()`.";
 const ONE_CLOCK = [
   { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: ONE_CLOCK_MESSAGE },
   { selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']", message: ONE_CLOCK_MESSAGE },

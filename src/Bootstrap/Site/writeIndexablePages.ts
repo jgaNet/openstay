@@ -6,7 +6,7 @@
  *
  * A read that fails stops the run with a failure: the site published before stays as it was, rather than one with pages missing.
  *
- *   OPENSTAY_API=https://api.openstay.exostic.com/v1 yarn site:pages [site directory]
+ *   AKOSTE_API=https://api.akoste.exostic.com/v1 yarn site:pages [site directory]
  */
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -41,11 +41,11 @@ async function read<T>(api: string, path: string, language?: Language): Promise<
   return (await response.json()) as T;
 }
 
-/** The labels the site's listing page gives, in its language: the one place they are written (`window.OPENSTAY_UI`). */
+/** The labels the site's listing page gives, in its language: the one place they are written (`window.AKOSTE_UI`). */
 async function siteWords(site: string, language: Language, api: string): Promise<Words> {
   const html = await readFile(join(site, language === 'fr' ? 'listing' : 'en/listing', 'index.html'), 'utf8');
-  const json = /window\.OPENSTAY_UI = (\{.*\});\s*$/m.exec(html)?.[1];
-  if (!json) throw new Error(`No OPENSTAY_UI in the ${language} listing page`);
+  const json = /window\.AKOSTE_UI = (\{.*\});\s*$/m.exec(html)?.[1];
+  if (!json) throw new Error(`No AKOSTE_UI in the ${language} listing page`);
   const ui = JSON.parse(json) as { amenity: Record<string, string>; policy: Record<string, string> };
   const families = await read<{ settings: { name: string; label: string }[] }[]>(api, '/listing-settings', language);
   const setting = Object.fromEntries(families.flatMap(family => family.settings.map(each => [each.name, each.label])));
@@ -161,7 +161,7 @@ export async function writeIndexablePages(api: string, site: string): Promise<{ 
 }
 
 if (process.argv[1] && /writeIndexablePages\.ts$/.test(process.argv[1])) {
-  const api = (process.env.OPENSTAY_API ?? 'https://api.openstay.exostic.com/v1').replace(/\/$/, '');
+  const api = (process.env.AKOSTE_API ?? 'https://api.akoste.exostic.com/v1').replace(/\/$/, '');
   const site = process.argv[2] ?? 'site';
   writeIndexablePages(api, site).then(
     ({ pages }) => process.stdout.write(`${pages} indexable pages written to ${site}\n`),

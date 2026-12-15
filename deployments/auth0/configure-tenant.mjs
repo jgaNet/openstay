@@ -6,7 +6,7 @@
  *
  *   AUTH0_DOMAIN=<tenant>.eu.auth0.com \
  *   AUTH0_MGMT_CLIENT_ID=… AUTH0_MGMT_CLIENT_SECRET=… \
- *   MCP_RESOURCE=https://api.openstay.example/mcp \
+ *   MCP_RESOURCE=https://api.akoste.example/mcp \
  *   node deployments/auth0/configure-tenant.mjs [--dry-run] [--grants-app] [--promote-connections=a,b]
  *
  * What it does, in order:
@@ -61,7 +61,7 @@ export const SCOPES = [
   ['moderation:write', 'Verify listings and close reports on your approval, if you are an administrator'],
 ];
 
-const ACTION_NAME = 'openstay-mcp-email-claims';
+const ACTION_NAME = 'akoste-mcp-email-claims';
 const GRANTS_APP_NAME = 'Akoste grant revocation';
 
 function env(name, fallback) {
@@ -90,7 +90,7 @@ const domain = env('AUTH0_DOMAIN')
 const issuer = `https://${domain}/`;
 const managementAudience = `${issuer}api/v2/`;
 const resource = env('MCP_RESOURCE');
-const claimsNamespace = env('OPENSTAY_CLAIMS_NAMESPACE', 'https://openstay.app/');
+const claimsNamespace = env('AKOSTE_CLAIMS_NAMESPACE', 'https://akoste.app/');
 const apiName = env('MCP_API_NAME', 'Akoste MCP');
 
 async function managementToken() {
@@ -375,5 +375,5 @@ say('  while the tenant is not entitled to dynamic CIMD registration, register t
 say('\nAkoste’s environment:');
 say(`  AUTH0_DOMAIN=${domain}`);
 say(`  MCP_RESOURCE=${resource}`);
-say(`  OPENSTAY_CLAIMS_NAMESPACE=${claimsNamespace}`);
+say(`  AKOSTE_CLAIMS_NAMESPACE=${claimsNamespace}`);
 say(`  (issuer ${issuer}, keys at ${issuer}.well-known/jwks.json${api?.id ? `, API ${api.id}` : ''})`);

@@ -5,8 +5,8 @@
 // taken — and the rooms are booked one by one (POST /bookings), landing on the bookings page. The page decides
 // nothing: what the establishment or the calendar refuses comes back by the rule's name.
 (() => {
-  const T = window.OPENSTAY_UI;
-  const S = window.OpenStay;
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
   const alertBox = document.getElementById('alert');
   const { show, hide, command, busy, reason } = S.page({ T, alertBox, loginHref: '../login/' });
   const money = (c, cur) => S.money(c, cur, T.locale);
@@ -113,8 +113,8 @@
         </ul>
         <p class="alert notice trust-rule">${T.trust.never}</p>
       </section>`;
-    if (place && window.OpenStayMap)
-      window.OpenStayMap.place(document.getElementById('place-map'), {
+    if (place && window.AkosteMap)
+      window.AkosteMap.place(document.getElementById('place-map'), {
         ...place,
         withinMetres: 0,
         label: esc(establishment.name),

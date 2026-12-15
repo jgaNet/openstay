@@ -4,13 +4,13 @@
  * (theme, locale, style variables, display modes), what a tool answered or the rule that refused it, asking a tool again through
  * the host, the frame's height, elements built from text only, amounts in their currency, and the photo gallery.
  *
- * A view calls openstayView({ appName, tool, texts, argsOf, render }) once; `render(data, kit)` draws what the tool answered.
+ * A view calls akosteView({ appName, tool, texts, argsOf, render }) once; `render(data, kit)` draws what the tool answered.
  * `tool` is the tool a refresh asks again: its name, or a function of the answer and the input when one view renders several tools.
  * Nothing here holds a credential or reaches the network: the host forwards a tools/call on the person's connection.
  */
 'use strict';
 
-globalThis.openstayView = function openstayView({
+globalThis.akosteView = function akosteView({
   appName,
   tool,
   texts,

@@ -5,7 +5,7 @@ credentials and instructions go in the portal's **Review details** form, never i
 
 ## 1. The review data, in production
 
-The five positive cases (`plugins/openstay/plugin.json`) run against what the reviewers find. A case whose data is missing
+The five positive cases (`plugins/akoste/plugin.json`) run against what the reviewers find. A case whose data is missing
 is the most common rejection, so this data is created once and kept:
 
 | Account | Sign-in | What it holds |
@@ -35,20 +35,20 @@ is the most common rejection, so this data is created once and kept:
    `developerName` the directory shows, and must match `plugin.json`'s.
 2. **Project**: an organisation project with global data residency (not EU), and the `api.apps.write` permission.
 3. **Demo video**: record the 5 positive cases, in ChatGPT, as `R`, and put its public URL in
-   `review.demo_recording_url` (today a placeholder: `https://openstay.example/plugin/demo`).
+   `review.demo_recording_url` (today a placeholder: `https://akoste.example/plugin/demo`).
 4. **Logo**: `assets/icon.svg` and `assets/logo.svg` are the placeholder mark (square, valid); replace them with the brand's
    if there is one.
 5. **Domain**: the portal shows a token when the server is connected; set `OPENAI_APPS_CHALLENGE` to it on the API and
-   redeploy, so that `https://api.openstay.exostic.com/.well-known/openai-apps-challenge` answers it (today 404, as expected
+   redeploy, so that `https://api.akoste.exostic.com/.well-known/openai-apps-challenge` answers it (today 404, as expected
    without the variable).
-6. **Submit**: `yarn plugin:zip`, upload `plugins/openstay.zip` as a plugin **With MCP**, connect
-   `https://api.openstay.exostic.com/mcp`, scan the tools, fill **Review details** with section 2, and submit.
+6. **Submit**: `yarn plugin:zip`, upload `plugins/akoste.zip` as a plugin **With MCP**, connect
+   `https://api.akoste.exostic.com/mcp`, scan the tools, fill **Review details** with section 2, and submit.
 
 ## What is already in place
 
 - The package: manifest, listing (fr and en), 5 skills, 5 positive and 3 negative cases, commerce statement, release notes.
 - The server: Streamable HTTP at `/mcp`, OAuth (mixed access), 175 tools, each with `readOnlyHint`, `destructiveHint` and
-  `openWorldHint`; `yarn plugin:discover https://api.openstay.exostic.com/mcp` ends with « the server publishes this contract ».
+  `openWorldHint`; `yarn plugin:discover https://api.akoste.exostic.com/mcp` ends with « the server publishes this contract ».
 - The pages: `/support/`, `/privacy/` (the data the tools return: email, booking dates and amounts, the other party's contact,
   the IBAN read back to its host), `/terms/`, in French and English, all answering 200.
 

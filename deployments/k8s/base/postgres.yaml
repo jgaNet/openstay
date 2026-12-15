@@ -1,5 +1,5 @@
 # The PostgreSQL the state is kept in, inside the cluster: one instance, its data on a volume the cluster's default
-# storage class provisions (Cinder on OVH). Its password is the Secret openstay-postgres (key POSTGRES_PASSWORD),
+# storage class provisions (Cinder on OVH). Its password is the Secret akoste-postgres (key POSTGRES_PASSWORD),
 # created by hand once, never committed: see deployments/k8s/README.md.
 apiVersion: v1
 kind: Service
@@ -42,24 +42,24 @@ spec:
               containerPort: 5432
           env:
             - name: POSTGRES_USER
-              value: openstay
+              value: akoste
             - name: POSTGRES_DB
-              value: openstay
+              value: akoste
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: openstay-postgres
+                  name: akoste-postgres
                   key: POSTGRES_PASSWORD
             # A fresh volume holds lost+found at its root, which initdb refuses: the data lives one level down.
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
           readinessProbe:
             exec:
-              command: ['pg_isready', '-U', 'openstay', '-d', 'openstay']
+              command: ['pg_isready', '-U', 'akoste', '-d', 'akoste']
             periodSeconds: 5
           livenessProbe:
             exec:
-              command: ['pg_isready', '-U', 'openstay', '-d', 'openstay']
+              command: ['pg_isready', '-U', 'akoste', '-d', 'akoste']
             initialDelaySeconds: 30
             periodSeconds: 10
           resources:

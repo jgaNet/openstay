@@ -4,8 +4,8 @@
 // /accounts/me/push-subscriptions) and its id kept on the device to turn it off (DELETE /accounts/me/push-subscriptions/{id}).
 // The two kinds that are always on are shown as such. On iPhone and iPad, a page receives pushes only once on the home screen.
 (() => {
-  const S = window.OpenStay;
-  const N = window.OPENSTAY_NOTICES_UI;
+  const S = window.Akoste;
+  const N = window.AKOSTE_NOTICES_UI;
   const box = document.getElementById('notices');
   const alertBox = document.getElementById('notices-alert');
   if (!S || !N || !box || !alertBox || !S.api) return;
@@ -17,7 +17,7 @@
     loginHref: '../login/',
   });
   const esc = S.esc;
-  const KEPT = 'openstay.push';
+  const KEPT = 'akoste.push';
   const kept = {
     get() {
       try {

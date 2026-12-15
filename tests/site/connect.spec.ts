@@ -63,8 +63,8 @@ function load(...files: string[]): Record<string, unknown> {
   for (const file of files) runInNewContext(read(file), { window, URL });
   return window;
 }
-const registry = (): Registry => load('site/connect-registry.js').OpenStayConnectRegistry as Registry;
-const i18n = () => load('site/connect-i18n.js').OpenStayConnectI18n as Record<'fr' | 'en', Lang & Words>;
+const registry = (): Registry => load('site/connect-registry.js').AkosteConnectRegistry as Registry;
+const i18n = () => load('site/connect-i18n.js').AkosteConnectI18n as Record<'fr' | 'en', Lang & Words>;
 
 /** A document whose meta tags are `metas`. */
 const docWith = (metas: Record<string, string>) => ({
@@ -85,7 +85,7 @@ function contrast(a: string, b: string): number {
   return (x + 0.05) / (y + 0.05);
 }
 
-const PROD_MCP = 'https://api.openstay.exostic.com/mcp';
+const PROD_MCP = 'https://api.akoste.exostic.com/mcp';
 
 describe('the integration registry', () => {
   it('is sound as shipped', () => {
@@ -96,7 +96,7 @@ describe('the integration registry', () => {
     const r = registry();
     expect(r.CONFIG.mcpUrl).toBe(PROD_MCP);
     expect(read('deployments/k8s/production/config.env')).toContain(`MCP_RESOURCE=${PROD_MCP}`);
-    expect(JSON.parse(read('plugins/openstay/mcp.json')).mcpServers.openstay.url).toBe(PROD_MCP);
+    expect(JSON.parse(read('plugins/akoste/mcp.json')).mcpServers.akoste.url).toBe(PROD_MCP);
   });
 
   it('refuses a registry with a duplicate id, a missing name, a missing resolver or an insecure URL', () => {
@@ -143,7 +143,7 @@ describe("Claude's install link", () => {
   it('is the documented custom connector link, with the endpoint percent-encoded', () => {
     expect(registry().claudeInstallUrl(PROD_MCP, 'Akoste')).toBe(
       'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Akoste' +
-        '&connectorUrl=https%3A%2F%2Fapi.openstay.exostic.com%2Fmcp',
+        '&connectorUrl=https%3A%2F%2Fapi.akoste.exostic.com%2Fmcp',
     );
   });
 
@@ -166,7 +166,7 @@ describe("Claude's install link", () => {
 
   it('the OAuth discovery document is the resource path the API serves', () => {
     expect(registry().protectedResourceUrl(PROD_MCP)).toBe(
-      'https://api.openstay.exostic.com/.well-known/oauth-protected-resource/mcp',
+      'https://api.akoste.exostic.com/.well-known/oauth-protected-resource/mcp',
     );
   });
 });
@@ -189,7 +189,7 @@ describe('the status of each integration', () => {
 
   it("ChatGPT becomes one click once the app's address is configured, and only for an https address", () => {
     const r = registry();
-    const app = 'https://chatgpt.com/apps/openstay';
+    const app = 'https://chatgpt.com/apps/akoste';
     expect(byId(r.resolveAll({ ...r.CONFIG, chatgptAppUrl: app })).chatgpt).toMatchObject({
       status: 'available',
       installUrl: app,
@@ -220,9 +220,7 @@ describe('the status of each integration', () => {
 
   it("a page's meta tags override the endpoint and the app's address", () => {
     const r = registry();
-    const config = r.configFrom(
-      docWith({ 'openstay-mcp': 'https://staging.example.com/mcp', 'openstay-chatgpt-app': '' }),
-    );
+    const config = r.configFrom(docWith({ 'akoste-mcp': 'https://staging.example.com/mcp', 'akoste-chatgpt-app': '' }));
     expect(config.mcpUrl).toBe('https://staging.example.com/mcp');
     expect(config.chatgptAppUrl).toBe('');
     expect(r.configFrom(docWith({})).mcpUrl).toBe(PROD_MCP);
@@ -231,7 +229,7 @@ describe('the status of each integration', () => {
 });
 
 describe('the example prompts', () => {
-  const catalogue = JSON.parse(read('plugins/openstay/tools.json')).tools as {
+  const catalogue = JSON.parse(read('plugins/akoste/tools.json')).tools as {
     name: string;
     _meta?: { securitySchemes?: { type: string }[] };
     securitySchemes?: { type: string }[];

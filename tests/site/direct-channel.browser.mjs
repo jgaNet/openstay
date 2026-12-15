@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);
 const SITE = join(process.cwd(), 'site');
 const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
 const SHOTS = process.env.SCREENSHOTS || '';
-const API = 'https://api.openstay.exostic.com/v1';
+const API = 'https://api.akoste.exostic.com/v1';
 
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.xml': 'application/xml', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json' }; // prettier-ignore
 
@@ -191,7 +191,7 @@ async function open(path, { w = world(), wait, signedIn = true, viewport = { wid
   // A new tab starts on about:blank, which has no storage: the token is kept on the site's pages only.
   if (signedIn)
     await context.addInitScript(() => {
-      if (location.protocol === 'http:') localStorage.setItem('openstay.token', 'a-token');
+      if (location.protocol === 'http:') localStorage.setItem('akoste.token', 'a-token');
     });
   const page = await context.newPage();
   const errors = [];

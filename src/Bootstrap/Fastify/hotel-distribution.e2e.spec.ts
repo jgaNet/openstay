@@ -13,7 +13,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  */
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const WEBHOOK_KEY = 'channex-pushes-with-this-key';
-const API_KEY = 'openstay-tells-with-this-key';
+const API_KEY = 'akoste-tells-with-this-key';
 
 /** Every booking the stand-in was sent, with the key it was sent with; it refuses the next `failing` ones with 503. */
 const received: { path: string; key: string | undefined; booking: Record<string, unknown> }[] = [];

@@ -9,11 +9,11 @@ import { CATALOGUE_PATH, fileParamProblems, type PublishedContract } from './cat
 
 /**
  * What a deployed server publishes, read as ChatGPT reads it when a connection is created or refreshed (ADR 134): `initialize`, then
- * `tools/list`, anonymous, over Streamable HTTP. Compared with the published contract of this tree (`plugins/openstay/tools.json`):
+ * `tools/list`, anonymous, over Streamable HTTP. Compared with the published contract of this tree (`plugins/akoste/tools.json`):
  * a tool the server lacks or has more of, a tool whose definition differs, and a file OpenAI's scan would refuse. It proves what the
  * server says, after a deployment; what ChatGPT shows depends on its own copy, refreshed from ChatGPT (README of the package).
  *
- * `yarn plugin:discover https://api.openstay.exostic.com/mcp` — exit 0 when the server publishes this contract, 1 otherwise.
+ * `yarn plugin:discover https://api.akoste.exostic.com/mcp` — exit 0 when the server publishes this contract, 1 otherwise.
  */
 async function rpc(url: string, method: string, params: unknown, id: number): Promise<Record<string, unknown>> {
   const response = await fetch(url, {
@@ -53,7 +53,7 @@ async function main(url: string): Promise<number> {
   const server = await rpc(
     url,
     'initialize',
-    { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'openstay-discover', version: '1' } },
+    { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'akoste-discover', version: '1' } },
     1,
   );
   const live = ((await rpc(url, 'tools/list', {}, 2)).tools as Tool[]) ?? [];

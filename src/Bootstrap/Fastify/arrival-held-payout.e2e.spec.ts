@@ -16,7 +16,7 @@ import { OutgoingEmail } from '@Contexts/Notifications/Infrastructure/SmtpNotice
 const PROVIDER_KEY = 'sk_test_arrival';
 const WEBHOOK_SECRET = 'whsec_test_arrival';
 const ADMIN = 'arrival-admin-e2e@example.com';
-const FROM = 'Akoste <openstay@arrival.test>';
+const FROM = 'Akoste <akoste@arrival.test>';
 const sent: OutgoingEmail[] = [];
 
 let provider: Server;

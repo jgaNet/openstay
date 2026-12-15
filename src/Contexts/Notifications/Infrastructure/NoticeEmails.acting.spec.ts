@@ -1,6 +1,6 @@
 import { noticeEmail, recipientOf } from './NoticeEmails';
 
-const site = 'https://openstay.test';
+const site = 'https://akoste.test';
 const notice = (lang: string) => ({
   id: 'session-1',
   kind: 'administrator-acting' as const,
@@ -19,7 +19,7 @@ describe('An administrator of Akoste acting on an account, as an email (ADR 125)
     expect(email.text).toBe(
       'Bonjour,\n\nUn administrateur d’Akoste agit sur votre compte du 7 décembre 2026 à 10:00 (UTC) jusqu’au ' +
         '7 décembre 2026 à 11:00 (UTC), pour cette raison :\n\n    Add the settings to the example listings, at your request\n\n' +
-        'Si vous ne vous y attendiez pas, écrivez au support d’Akoste : https://openstay.test/support/' +
+        'Si vous ne vous y attendiez pas, écrivez au support d’Akoste : https://akoste.test/support/' +
         '\n\n—\nAkoste\nCet e-mail vous est envoyé par Akoste.',
     );
     expect(recipientOf(notice('fr'))).toEqual({ accountId: 'host-1' });
@@ -32,7 +32,7 @@ describe('An administrator of Akoste acting on an account, as an email (ADR 125)
     expect(email.text).toBe(
       'Hello,\n\nAn administrator of Akoste is acting on your account from 7 December 2026 at 10:00 (UTC) until ' +
         '7 December 2026 at 11:00 (UTC), for this reason:\n\n    Add the settings to the example listings, at your request\n\n' +
-        "If you did not expect it, write to Akoste's support: https://openstay.test/en/support/" +
+        "If you did not expect it, write to Akoste's support: https://akoste.test/en/support/" +
         '\n\n—\nAkoste\nThis email was sent by Akoste.',
     );
   });

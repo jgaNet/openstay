@@ -17,7 +17,7 @@ permissions:
   packages: write
 
 env:
-  IMAGE: ghcr.io/jganet/openstay
+  IMAGE: ghcr.io/jganet/akoste
 
 jobs:
   image:
@@ -121,5 +121,5 @@ jobs:
       - name: Wait for the rollout
         if: steps.latest.outputs.current == 'true'
         run: |
-          kubectl -n openstay rollout status statefulset/postgres --timeout=5m
-          kubectl -n openstay rollout status deployment/openstay-api --timeout=5m
+          kubectl -n akoste rollout status statefulset/postgres --timeout=5m
+          kubectl -n akoste rollout status deployment/akoste-api --timeout=5m

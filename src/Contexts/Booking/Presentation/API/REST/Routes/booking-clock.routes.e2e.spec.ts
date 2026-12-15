@@ -80,7 +80,7 @@ async function instantListing(token: string): Promise<string> {
 }
 
 /** An instant on Akoste's clock is at least this: the machine's time, moved by the offset, a day of slack aside. */
-const onOpenStaysClock = (iso: string, since: number) =>
+const onAkostesClock = (iso: string, since: number) =>
   expect(new Date(iso).getTime()).toBeGreaterThanOrEqual(since + (OFFSET_DAYS - 1) * DAY_MS);
 
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -111,13 +111,13 @@ describe('Accounts → Booking', () => {
       payment: { dueBy: string } | null;
     };
     expect(read.travellerId).toBe(traveller.id);
-    onOpenStaysClock(read.payment!.dueBy, since);
+    onAkostesClock(read.payment!.dueBy, since);
 
     const history = (await (
       await request('GET', `/bookings/${bookingId}/history`, undefined, traveller.token)
     ).json()) as { status: string; at: string }[];
     expect(history[0].status).toBe('confirmed');
-    onOpenStaysClock(history[0].at, since);
+    onAkostesClock(history[0].at, since);
   }, 30000);
 
   it("holds nights on Akoste's now, and releases them at that now once the traveller closes their account", async () => {
@@ -134,7 +134,7 @@ describe('Accounts → Booking', () => {
       expiresAt: string;
     }[];
     expect(holds.map(hold => hold.listingId)).toEqual([listingId]);
-    onOpenStaysClock(holds[0].expiresAt, since);
+    onAkostesClock(holds[0].expiresAt, since);
     expect((await command('POST', '/holds', stay, another.token)).status).not.toBe('SUCCESS');
 
     expect((await command('POST', '/accounts/me/close', undefined, closing.token)).status).toBe('SUCCESS');

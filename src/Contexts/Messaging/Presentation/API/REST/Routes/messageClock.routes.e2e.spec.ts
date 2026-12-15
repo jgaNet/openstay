@@ -109,7 +109,7 @@ async function untilOffered(conversationId: string): Promise<Offer> {
 }
 
 /** Within a minute of the machine's time plus the offset. */
-const atOpenStayTime = (instant: string) =>
+const atAkosteTime = (instant: string) =>
   Math.abs(new Date(instant).getTime() - (Date.now() + OFFSET_DAYS * DAY_MS)) < 60_000;
 
 describe('Messaging → Notifications', () => {
@@ -136,6 +136,6 @@ describe('Messaging → Notifications', () => {
     const read = await request('GET', `/conversations/${conversationId}`, undefined, traveller.token);
     const messages = ((await read.json()) as { messages: { text: string; sentAt: string }[] }).messages;
     expect(messages.map(each => each.text)).toEqual(['Is parking free?', 'Yes']);
-    expect(messages.every(each => atOpenStayTime(each.sentAt))).toBe(true);
+    expect(messages.every(each => atAkosteTime(each.sentAt))).toBe(true);
   }, 20_000);
 });

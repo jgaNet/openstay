@@ -7,7 +7,7 @@
 // here; what a page shows offline from the API, it keeps itself (api.js).
 'use strict';
 
-const CACHE = 'openstay-site-v1';
+const CACHE = 'akoste-site-v1';
 // Kept as soon as the app is installed: the offline page, and my bookings with what they need.
 const SHELL = [
   'offline/',
@@ -20,7 +20,7 @@ const SHELL = [
   'bookings.js',
   'favicon.svg',
   'manifest.webmanifest',
-  'brand/openstay-icon-256.png',
+  'brand/akoste-icon-256.png',
   'fonts/fonts.css',
   'fonts/Fraunces-normal-latin.woff2',
   'fonts/Fraunces-italic-latin.woff2',
@@ -43,13 +43,17 @@ self.addEventListener('activate', event =>
     caches
       .keys()
       .then(keys =>
-        Promise.all(keys.filter(k => k.startsWith('openstay-site-') && k !== CACHE).map(k => caches.delete(k))),
+        Promise.all(
+          keys
+            .filter(k => (k.startsWith('akoste-site-') && k !== CACHE) || k.startsWith('openstay-site-'))
+            .map(k => caches.delete(k)),
+        ),
       )
       .then(() => self.clients.claim()),
   ),
 );
 
-const ICON = new URL('brand/openstay-icon-256.png', self.registration.scope).href;
+const ICON = new URL('brand/akoste-icon-256.png', self.registration.scope).href;
 const SITE = new URL(self.registration.scope);
 
 /** The page a push may open: one of this site's, never another's. */

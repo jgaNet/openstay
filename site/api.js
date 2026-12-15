@@ -1,16 +1,30 @@
 // The front end's client of the Akoste API, shared by the account and booking pages: on another origin, with a
 // bearer token, never a cookie (FastifyApplication.ts, CORS for WEB_ORIGINS). The API's address comes from
-// <meta name="openstay-api">, or from ?api= for a local try; with neither the pages say pre-launch and send nothing.
+// <meta name="akoste-api">, or from ?api= for a local try; with neither the pages say pre-launch and send nothing.
 // A command is accepted at once (202) and followed at /operations/{id} by the account that made it; a refusal is
 // the name of the rule, which each page translates.
-window.OpenStay = (() => {
+window.Akoste = (() => {
+  // What a browser kept under the site's former name (openstay.*) is taken up under Akoste's, once, so that no one
+  // is signed out by the rename (the same lines open api.js and nav.js, whichever a page loads first).
+  for (const area of ['localStorage', 'sessionStorage']) {
+    try {
+      const kept = window[area];
+      for (const key of Object.keys(kept).filter(k => k.startsWith('openstay.'))) {
+        const now = `akoste.${key.slice('openstay.'.length)}`;
+        if (kept.getItem(now) === null) kept.setItem(now, kept.getItem(key));
+        kept.removeItem(key);
+      }
+    } catch {
+      /* a private window keeps nothing to take up */
+    }
+  }
   const params = new URLSearchParams(location.search);
-  const meta = document.querySelector('meta[name="openstay-api"]');
+  const meta = document.querySelector('meta[name="akoste-api"]');
   const api = (params.get('api') || (meta && meta.content) || '').replace(/\/$/, '');
   const keep = params.get('api') ? '?api=' + encodeURIComponent(params.get('api')) : '';
   // No API yet, but the examples: the reads are answered from them, so that the pages show the pre-launch site.
-  const demo = !api && !!window.OPENSTAY_EXAMPLES;
-  const TOKEN = 'openstay.token';
+  const demo = !api && !!window.AKOSTE_EXAMPLES;
+  const TOKEN = 'akoste.token';
   const token = {
     get: () => {
       try {
@@ -39,7 +53,7 @@ window.OpenStay = (() => {
   };
 
   async function call(path, { method = 'GET', body, auth, raw, language } = {}) {
-    if (demo) return window.OPENSTAY_EXAMPLES.answer(path, method);
+    if (demo) return window.AKOSTE_EXAMPLES.answer(path, method);
     const headers = { accept: 'application/json' };
     if (raw) headers['content-type'] = 'application/octet-stream';
     else if (body !== undefined) headers['content-type'] = 'application/json';
@@ -64,8 +78,8 @@ window.OpenStay = (() => {
   // An administrator acting as an account (ADR 125): the session's token is the one every page uses, the administrator's own
   // kept aside; a banner says so on every page, until when, with a way to stop. Stopping, or the hour passing, gives the
   // administrator's own token back.
-  const ACTING = 'openstay.acting';
-  const ADMIN_TOKEN = 'openstay.adminToken';
+  const ACTING = 'akoste.acting';
+  const ADMIN_TOKEN = 'akoste.adminToken';
   const kept = {
     get: key => {
       try {
@@ -147,7 +161,7 @@ window.OpenStay = (() => {
   // they are for, and the arrival instructions of a paid stay. It is the account's own and goes with it: signing out, another
   // account signing in or an administrator starting or stopping acting as an account clears it, and nothing is kept while an
   // administrator acts as one.
-  const OFFLINE = 'openstay.offline.';
+  const OFFLINE = 'akoste.offline.';
   const offline = {
     save(path, data) {
       if (acting.get()) return;
@@ -280,7 +294,7 @@ window.OpenStay = (() => {
       link.appendChild(badge);
     });
   }
-  window.addEventListener('openstay:unread-changed', unreadBadge);
+  window.addEventListener('akoste:unread-changed', unreadBadge);
 
   // The site is an installable app (ADR 129): its service worker, at the site's root beside this file, receives the pushes,
   // opens the page a tap names, and keeps the site's own pages and files for offline (ADR 131).

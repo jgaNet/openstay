@@ -22,13 +22,13 @@ let api: string;
 
 beforeAll(async () => {
   app = await createApplication({
-    mailFrom: 'Akoste <openstay@exostic.test>',
+    mailFrom: 'Akoste <akoste@exostic.test>',
     mailer: async email => {
       sent.push(email);
     },
     vapidPublicKey: keys.publicKey,
     vapidPrivateKey: keys.privateKey,
-    webOrigins: ['https://openstay.example.test'],
+    webOrigins: ['https://akoste.example.test'],
     pushSender: async (device, payload) => {
       pushed.push({ endpoint: device.endpoint, payload: JSON.parse(payload) as Pushed['payload'] });
       return device.endpoint === GONE ? 410 : 201;
@@ -168,7 +168,7 @@ describe('the push channel', () => {
     expect(push.payload).toEqual({
       title: 'New message',
       body: 'You have a new message on Akoste.',
-      url: `https://openstay.example.test/en/messages/#${conversation}`,
+      url: `https://akoste.example.test/en/messages/#${conversation}`,
       tag: `conversation-${conversation}`,
     });
     expect(JSON.stringify(push.payload)).not.toContain('parking');

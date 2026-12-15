@@ -4,8 +4,8 @@
 // decides nothing: a stay the listing does not take is refused by the rule's name. A listing of a demo host (an
 // example, `example: true`) is badged, its price still read, and no quote is offered: it shows Akoste and cannot be booked.
 (() => {
-  const T = window.OPENSTAY_UI;
-  const S = window.OpenStay;
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
   const alertBox = document.getElementById('alert');
   const { show, hide, command, busy, reason } = S.page({ T, alertBox, loginHref: '../login/' });
   const money = (c, cur) => S.money(c, cur, T.locale);
@@ -131,8 +131,7 @@
       <section id="reviews"></section>
       <section class="auth-card trust" id="trust"></section>`;
     // The home's point as the API answers it: to within a hundred metres for anyone but its host (ADR 115).
-    if (l.location && window.OpenStayMap)
-      window.OpenStayMap.place(document.getElementById('place-map'), { ...l.location });
+    if (l.location && window.AkosteMap) window.AkosteMap.place(document.getElementById('place-map'), { ...l.location });
     settings();
     trust();
     reviews();

@@ -7,16 +7,16 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 
 import { Exposure, loadExposures, validateExposures } from './exposure';
 import { Operation, operations } from './operations';
-import { INSTRUCTIONS, toolOf } from './OpenStayMcpServer';
+import { INSTRUCTIONS, toolOf } from './AkosteMcpServer';
 
 /**
  * The published contract (ADR 114): what a plugin directory reads of the server at its scan and stores as the plugin's
  * definition — the server's instructions and every tool with its schemas, annotations and `_meta` — written as a file
- * of the package, `plugins/openstay/tools.json`, from the fragments and the table, without an application. A change to
+ * of the package, `plugins/akoste/tools.json`, from the fragments and the table, without an application. A change to
  * it in a pull request is a change to what the directory holds: a tool held until it passes again, a tool gone at once.
  * `plugin.spec.ts` holds the file equal to the catalogue; `yarn plugin:catalogue --write` rewrites it.
  */
-export const CATALOGUE_PATH = join('plugins', 'openstay', 'tools.json');
+export const CATALOGUE_PATH = join('plugins', 'akoste', 'tools.json');
 
 export interface PublishedContract {
   instructions: string;

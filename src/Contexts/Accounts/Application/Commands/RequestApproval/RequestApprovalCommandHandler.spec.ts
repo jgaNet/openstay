@@ -23,7 +23,7 @@ import { RequestApprovalCommandHandler, RequestedApproval } from './RequestAppro
  * where the person grants it; granted by that person alone, once; an expiry that is not a time is refused by name.
  */
 const at = () => new Date('2026-11-29T10:00:00Z');
-const page = (id: string) => `https://app.openstay.example/approvals/${id}`;
+const page = (id: string) => `https://app.akoste.example/approvals/${id}`;
 
 function approvalsInMemory(): IApprovals & { all: Approval[] } {
   const all: Approval[] = [];

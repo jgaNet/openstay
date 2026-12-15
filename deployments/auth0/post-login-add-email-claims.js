@@ -6,7 +6,7 @@
  *
  * Deployed by `configure-tenant.mjs`, which passes the two values below as the Action's secrets:
  *   MCP_RESOURCE       the identifier of the API that is Akoste's MCP resource
- *   CLAIMS_NAMESPACE   the prefix of the claims, `https://openstay.app/` unless configured otherwise
+ *   CLAIMS_NAMESPACE   the prefix of the claims, `https://akoste.app/` unless configured otherwise
  */
 
 /**
@@ -15,7 +15,7 @@
  */
 exports.onExecutePostLogin = async (event, api) => {
   const resource = event.secrets.MCP_RESOURCE;
-  const namespace = event.secrets.CLAIMS_NAMESPACE || 'https://openstay.app/';
+  const namespace = event.secrets.CLAIMS_NAMESPACE || 'https://akoste.app/';
   if (!resource || event.resource_server?.identifier !== resource) return;
   api.accessToken.setCustomClaim(`${namespace}email`, event.user.email ?? null);
   api.accessToken.setCustomClaim(`${namespace}email_verified`, event.user.email_verified === true);

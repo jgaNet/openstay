@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);
 const SITE = join(process.cwd(), 'site');
 const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
 const SHOTS = process.env.SCREENSHOTS || '';
-const MCP = 'https://api.openstay.exostic.com/mcp';
+const MCP = 'https://api.akoste.exostic.com/mcp';
 const CLAUDE_LINK =
   'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Akoste&connectorUrl=' +
   encodeURIComponent(MCP);
@@ -73,7 +73,7 @@ async function open(path, { device = DESKTOP, colorScheme = 'light', patch } = {
   }
   await context.addInitScript(() => {
     window.__events = [];
-    window.addEventListener('openstay:analytics', e => window.__events.push(e.detail));
+    window.addEventListener('akoste:analytics', e => window.__events.push(e.detail));
   });
   const page = await context.newPage();
   const errors = [];
@@ -208,12 +208,12 @@ test('ChatGPT has no install link until its app is published: its steps open fro
 });
 
 test("ChatGPT's button appears once the app's address is configured", async () => {
-  const app = 'https://chatgpt.com/apps/openstay';
+  const app = 'https://chatgpt.com/apps/akoste';
   const { page, context } = await open('/en/connect/', {
     patch: html =>
       html.replace(
         '<meta charset="utf-8" />',
-        `<meta charset="utf-8" /><meta name="openstay-chatgpt-app" content="${app}" />`,
+        `<meta charset="utf-8" /><meta name="akoste-chatgpt-app" content="${app}" />`,
       ),
   });
   try {
@@ -290,7 +290,7 @@ test('a refused clipboard says so and selects the text to copy by hand', async (
 test('without an MCP endpoint, the page says so instead of offering a broken install', async () => {
   const { page, context, errors } = await open('/en/connect/', {
     patch: html =>
-      html.replace('<meta charset="utf-8" />', '<meta charset="utf-8" /><meta name="openstay-mcp" content="" />'),
+      html.replace('<meta charset="utf-8" />', '<meta charset="utf-8" /><meta name="akoste-mcp" content="" />'),
   });
   try {
     const cards = await page.$$eval('.int-card', cs => cs.map(c => c.dataset.status));

@@ -19,7 +19,7 @@ beforeAll(async () => {
   app = await createApplication();
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
-  site = await mkdtemp(join(tmpdir(), 'openstay-site-'));
+  site = await mkdtemp(join(tmpdir(), 'akoste-site-'));
   for (const path of ['listing', 'en/listing']) await cp(join('site', path), join(site, path), { recursive: true });
 });
 afterAll(async () => {

@@ -5,8 +5,8 @@
 // one at #<id> (GET /team-conversations/{id}), marked read for the team as it is opened (POST /team-conversations/{id}/read)
 // and answered as a message to that one account. The page decides nothing: who may, and what is refused, is the API's.
 (() => {
-  const T = window.OPENSTAY_UI;
-  const S = window.OpenStay;
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
   const alertBox = document.getElementById('alert');
   const up = location.pathname.includes('/en/') ? '../../../' : '../../';
   const { show, hide, command, busy } = S.page({ T, alertBox, loginHref: up + 'login/' });

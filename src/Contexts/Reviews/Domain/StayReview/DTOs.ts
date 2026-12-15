@@ -1,5 +1,5 @@
 /** A stay the aggregate is opened for: its booking, its listing, its traveller and its check-out. */
-export interface OpenStayReviews {
+export interface AkosteReviews {
   bookingId: string;
   listingId: string;
   travellerId: string;

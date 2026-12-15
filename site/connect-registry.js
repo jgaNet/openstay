@@ -5,19 +5,19 @@
    each example prompt relies on.
 
    Two values may be overridden by the page at deploy time, without touching this file, by a meta tag (the site's
-   convention, as `openstay-api` and `openstay-chatgpt-app` on the home page):
-     <meta name="openstay-mcp" content="https://…/mcp" />
-     <meta name="openstay-chatgpt-app" content="https://chatgpt.com/apps/…" />   (empty: not published yet)
+   convention, as `akoste-api` and `akoste-chatgpt-app` on the home page):
+     <meta name="akoste-mcp" content="https://…/mcp" />
+     <meta name="akoste-chatgpt-app" content="https://chatgpt.com/apps/…" />   (empty: not published yet)
 
-   Loaded as a plain script by the page (window.OpenStayConnectRegistry) and read by the unit tests in Node. */
+   Loaded as a plain script by the page (window.AkosteConnectRegistry) and read by the unit tests in Node. */
 (function (root) {
   'use strict';
 
   /** What the page knows of Akoste's MCP server. Nothing here is a secret: it is what any client is told. */
   const CONFIG = {
-    // The production endpoint (deployments/k8s/production/config.env, MCP_RESOURCE; plugins/openstay/mcp.json).
-    mcpUrl: 'https://api.openstay.exostic.com/mcp',
-    // Akoste's page in ChatGPT's app directory; empty until the app is reviewed and published (plugins/openstay).
+    // The production endpoint (deployments/k8s/production/config.env, MCP_RESOURCE; plugins/akoste/mcp.json).
+    mcpUrl: 'https://api.akoste.exostic.com/mcp',
+    // Akoste's page in ChatGPT's app directory; empty until the app is reviewed and published (plugins/akoste).
     chatgptAppUrl: '',
     connectorName: 'Akoste',
     // Streamable HTTP, stateless, POST only (ADR 105).
@@ -131,7 +131,7 @@
   ];
 
   /**
-   * The example prompts, each with the MCP tools that answer it (plugins/openstay/tools.json): the page shows a prompt
+   * The example prompts, each with the MCP tools that answer it (plugins/akoste/tools.json): the page shows a prompt
    * only when every tool it names is in `TOOLS`, the catalogue the server publishes.
    */
   const PROMPTS = [
@@ -162,9 +162,9 @@
       const el = doc.querySelector('meta[name="' + name + '"]');
       return el ? (el.getAttribute('content') || '').trim() : null;
     };
-    const mcp = meta('openstay-mcp');
+    const mcp = meta('akoste-mcp');
     if (mcp !== null) config.mcpUrl = mcp;
-    const app = meta('openstay-chatgpt-app');
+    const app = meta('akoste-chatgpt-app');
     if (app !== null) config.chatgptAppUrl = app;
     return config;
   }
@@ -228,5 +228,5 @@
     availablePrompts,
     validate,
   };
-  root.OpenStayConnectRegistry = api;
+  root.AkosteConnectRegistry = api;
 })(typeof window !== 'undefined' ? window : globalThis);

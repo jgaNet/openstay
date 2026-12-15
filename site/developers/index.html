@@ -14,7 +14,7 @@
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#123447" />
     <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="../manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="../brand/openstay-icon-256.png" />
+    <link rel="apple-touch-icon" href="../brand/akoste-icon-256.png" />
     <meta name="apple-mobile-web-app-title" content="Akoste" />
     <link rel="alternate" type="text/plain" href="../llms.txt" title="llms.txt" />
     <meta property="og:type" content="article" />
@@ -116,7 +116,7 @@
               <h3>Aujourd'hui : en local, par STDIO</h3>
               <p>Depuis le dépôt, avec une base PostgreSQL :</p>
               <pre><code>git clone https://github.com/jgaNet/openstay
-cd openstay &amp;&amp; yarn install
+cd akoste &amp;&amp; yarn install
 DATABASE_URL=postgresql://… yarn start:mcp</code></pre>
               <p>
                 Dans Claude Desktop, déclarez la commande dans <code>claude_desktop_config.json</code>. Les huit outils de
@@ -165,10 +165,10 @@ DATABASE_URL=postgresql://… yarn start:mcp</code></pre>
           </p>
           <pre><code>{
   "mcpServers": {
-    "openstay": {
+    "akoste": {
       "command": "/bin/bash",
-      "args": ["-lc", "cd /chemin/vers/openstay &amp;&amp; exec yarn start:mcp"],
-      "env": { "DATABASE_URL": "postgresql://postgres@127.0.0.1:5432/openstay" }
+      "args": ["-lc", "cd /chemin/vers/akoste &amp;&amp; exec yarn start:mcp"],
+      "env": { "DATABASE_URL": "postgresql://postgres@127.0.0.1:5432/akoste" }
     }
   }
 }</code></pre>

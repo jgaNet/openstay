@@ -88,7 +88,7 @@ const serverUrl = () =>
 
 async function createDatabase(): Promise<{ url: string; name: string }> {
   const url = serverUrl();
-  const name = `openstay_test_${randomUUID().replaceAll('-', '')}`;
+  const name = `akoste_test_${randomUUID().replaceAll('-', '')}`;
   const admin = new Client({ connectionString: url.toString() });
   await admin.connect();
   try {

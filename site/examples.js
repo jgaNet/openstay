@@ -1,7 +1,7 @@
 // The example listings of the pre-launch site, one source for the home page and the listing's page. While no API is
 // configured, api.js answers the reads from here (the search, a listing, its price, its nights, its reviews), so that
 // the pages work on the examples; every command answers PreLaunch. Marked as examples wherever they are shown.
-window.OPENSTAY_EXAMPLES = (() => {
+window.AKOSTE_EXAMPLES = (() => {
   const L = [
     {
       id: 'ex-1',

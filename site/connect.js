@@ -1,15 +1,15 @@
 /* The /connect page: renders the assistants of connect-registry.js and the prompts it lists, in the page's language
    (connect-i18n.js), into the containers the HTML holds. It writes text nodes only, never HTML built from data.
 
-   Analytics: the site has no analytics. The page announces what happened as a DOM event, `openstay:analytics`, whose
+   Analytics: the site has no analytics. The page announces what happened as a DOM event, `akoste:analytics`, whose
    detail is { name, integration?, prompt? } and nothing else, so that a privacy-respecting collector can be plugged in
    later without changing this file. No text a person typed or copied, no credential, no identifier of the person is
    ever in it, and an install click is only a click: nothing says the installation happened. */
 (function () {
   'use strict';
 
-  const R = window.OpenStayConnectRegistry;
-  const I18N = window.OpenStayConnectI18n;
+  const R = window.AkosteConnectRegistry;
+  const I18N = window.AkosteConnectI18n;
   if (!R || !I18N) return;
   const lang = /^fr/i.test(document.documentElement.lang || '') ? 'fr' : 'en';
   const T = I18N[lang];
@@ -18,7 +18,7 @@
   function track(name, detail) {
     const event = Object.assign({ name }, detail || {});
     try {
-      window.dispatchEvent(new CustomEvent('openstay:analytics', { detail: event }));
+      window.dispatchEvent(new CustomEvent('akoste:analytics', { detail: event }));
     } catch {
       /* an old browser without CustomEvent: nothing is collected */
     }

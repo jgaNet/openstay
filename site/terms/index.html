@@ -18,7 +18,7 @@
     <meta property="og:url" content="https://akoste.exostic.com/terms/" />
     <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="../manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="../brand/openstay-icon-256.png" />
+    <link rel="apple-touch-icon" href="../brand/akoste-icon-256.png" />
     <meta name="apple-mobile-web-app-title" content="Akoste" />
     <link rel="stylesheet" href="../styles.css" />
   </head>
@@ -61,14 +61,14 @@
 
         <section id="contact">
           <h2>Contact</h2>
-          <p class="sub" style="max-width: 75ch">EXOSTIC, SAS au capital de 2 501 €, 16 impasse du Chêne Vert, 17340 Châtelaillon-Plage, France (SIRET 812 086 965 00041, TVA FR80 812086965) — <a href="mailto:openstay@exostic.com">openstay@exostic.com</a>. Voir aussi la <a href="../privacy/">politique de confidentialité</a> et l'<a href="../support/">aide</a>. Voir les <a href="#mentions-legales">mentions légales</a>.</p>
+          <p class="sub" style="max-width: 75ch">EXOSTIC, SAS au capital de 2 501 €, 16 impasse du Chêne Vert, 17340 Châtelaillon-Plage, France (SIRET 812 086 965 00041, TVA FR80 812086965) — <a href="mailto:akoste@exostic.com">akoste@exostic.com</a>. Voir aussi la <a href="../privacy/">politique de confidentialité</a> et l'<a href="../support/">aide</a>. Voir les <a href="#mentions-legales">mentions légales</a>.</p>
 
         </section>
 
 
         <section id="mentions-legales">
           <h2>Mentions légales</h2>
-          <p class="sub" style="max-width: 75ch">Éditeur : EXOSTIC, SAS au capital de 2 501 €, 16 impasse du Chêne Vert, 17340 Châtelaillon-Plage, France ; RCS La Rochelle 812 086 965 ; TVA FR80 812086965 ; <a href="mailto:openstay@exostic.com">openstay@exostic.com</a>.</p>
+          <p class="sub" style="max-width: 75ch">Éditeur : EXOSTIC, SAS au capital de 2 501 €, 16 impasse du Chêne Vert, 17340 Châtelaillon-Plage, France ; RCS La Rochelle 812 086 965 ; TVA FR80 812086965 ; <a href="mailto:akoste@exostic.com">akoste@exostic.com</a>.</p>
           <p class="sub" style="max-width: 75ch">Directeur de la publication : Jérémy Gay.</p>
           <p class="sub" style="max-width: 75ch">Hébergement du site : GitHub, Inc. (GitHub Pages), 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis. Hébergement de l'application et des données : OVH SAS, 2 rue Kellermann, 59100 Roubaix, France ; serveurs à Gravelines.</p>
         </section>
@@ -93,7 +93,7 @@
         const meta = document.getElementById('terms-meta');
         const text = document.getElementById('terms-text');
         try {
-          const r = await fetch('https://api.openstay.exostic.com/v1/terms', { headers: { accept: 'application/json' } });
+          const r = await fetch('https://api.akoste.exostic.com/v1/terms', { headers: { accept: 'application/json' } });
           if (r.status === 404) return void (meta.textContent = "Aucune version n'est encore publiée. Akoste est en pré-lancement ; la première version s'affichera ici dès sa publication.");
           if (!r.ok) return void (meta.textContent = "Les conditions n'ont pas pu être chargées. Réessayez dans un instant.");
           const current = await r.json();

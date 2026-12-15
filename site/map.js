@@ -2,7 +2,7 @@
 // (a hotel's exact point, or a home's to within the hundred metres the API answers it, ADR 115), the results of a
 // search (each with its link, and "search this area"), and a picker for a host (a click, a dragged marker, or an
 // address found with OpenStreetMap's Nominatim). Its texts follow the page's language.
-window.OpenStayMap = (() => {
+window.AkosteMap = (() => {
   const LEAFLET = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/';
   let loading = null;
   function load() {

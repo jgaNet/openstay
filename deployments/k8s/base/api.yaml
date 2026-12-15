@@ -1,16 +1,16 @@
 # The API server, which also serves MCP over HTTP at /mcp (src/Bootstrap/Mcp/http.ts). One replica: the sweeps that
 # expire quotes, requests and unpaid bookings run inside the process every JOBS_INTERVAL_SECONDS, and two replicas would
-# run each one twice. Its settings are the ConfigMap openstay-config (in the overlay) and the Secret openstay-secrets
+# run each one twice. Its settings are the ConfigMap akoste-config (in the overlay) and the Secret akoste-secrets
 # (created by hand, see README.md); DATABASE_URL is built here from the in-cluster PostgreSQL's password.
 apiVersion: v1
 kind: Service
 metadata:
-  name: openstay-api
+  name: akoste-api
   labels:
-    app.kubernetes.io/name: openstay-api
+    app.kubernetes.io/name: akoste-api
 spec:
   selector:
-    app.kubernetes.io/name: openstay-api
+    app.kubernetes.io/name: akoste-api
   ports:
     - name: http
       port: 80
@@ -19,9 +19,9 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: openstay-api
+  name: akoste-api
   labels:
-    app.kubernetes.io/name: openstay-api
+    app.kubernetes.io/name: akoste-api
 spec:
   replicas: 1
   strategy:
@@ -29,11 +29,11 @@ spec:
     type: Recreate
   selector:
     matchLabels:
-      app.kubernetes.io/name: openstay-api
+      app.kubernetes.io/name: akoste-api
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: openstay-api
+        app.kubernetes.io/name: akoste-api
     spec:
       imagePullSecrets:
         - name: ghcr-pull
@@ -43,18 +43,18 @@ spec:
       initContainers:
         - name: wait-for-postgres
           image: postgres:16
-          command: ['sh', '-c', 'until pg_isready -h postgres -p 5432 -U openstay; do sleep 2; done']
+          command: ['sh', '-c', 'until pg_isready -h postgres -p 5432 -U akoste; do sleep 2; done']
       containers:
         - name: api
-          image: ghcr.io/jganet/openstay
+          image: ghcr.io/jganet/akoste
           ports:
             - name: http
               containerPort: 10000
           envFrom:
             - configMapRef:
-                name: openstay-config
+                name: akoste-config
             - secretRef:
-                name: openstay-secrets
+                name: akoste-secrets
                 optional: true
           env:
             - name: HOST
@@ -64,10 +64,10 @@ spec:
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: openstay-postgres
+                  name: akoste-postgres
                   key: POSTGRES_PASSWORD
             - name: DATABASE_URL
-              value: postgresql://openstay:$(POSTGRES_PASSWORD)@postgres:5432/openstay
+              value: postgresql://akoste:$(POSTGRES_PASSWORD)@postgres:5432/akoste
           startupProbe:
             tcpSocket:
               port: http

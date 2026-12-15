@@ -439,10 +439,10 @@
         ],
         "openai/toolInvocation/invoking": "Accept booking request…",
         "openai/toolInvocation/invoked": "Accept booking request: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "AcceptBookingRequest",
-        "openstay/risk": "L3",
-        "openstay/approval": "required"
+        "akoste/context": "Booking",
+        "akoste/operation": "AcceptBookingRequest",
+        "akoste/risk": "L3",
+        "akoste/approval": "required"
       }
     },
     {
@@ -534,10 +534,10 @@
         ],
         "openai/toolInvocation/invoking": "Accept setting proposal…",
         "openai/toolInvocation/invoked": "Accept setting proposal: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "AcceptSettingProposal",
-        "openstay/risk": "L3",
-        "openstay/approval": "required"
+        "akoste/context": "Listings",
+        "akoste/operation": "AcceptSettingProposal",
+        "akoste/risk": "L3",
+        "akoste/approval": "required"
       }
     },
     {
@@ -633,10 +633,10 @@
         ],
         "openai/toolInvocation/invoking": "Add listing photo…",
         "openai/toolInvocation/invoked": "Add listing photo: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "AddListingPhotoFromUrl",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "AddListingPhotoFromUrl",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -702,10 +702,10 @@
         ],
         "openai/toolInvocation/invoking": "Add room type…",
         "openai/toolInvocation/invoked": "Add room type: done",
-        "openstay/context": "Hotels",
-        "openstay/operation": "AddRoomType",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Hotels",
+        "akoste/operation": "AddRoomType",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -762,10 +762,10 @@
         ],
         "openai/toolInvocation/invoking": "Add units…",
         "openai/toolInvocation/invoked": "Add units: done",
-        "openstay/context": "Hotels",
-        "openstay/operation": "AddUnits",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Hotels",
+        "akoste/operation": "AddUnits",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -834,10 +834,10 @@
         ],
         "openai/toolInvocation/invoking": "Allot rooms…",
         "openai/toolInvocation/invoked": "Allot rooms: done",
-        "openstay/context": "Hotels",
-        "openstay/operation": "AllotRooms",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Hotels",
+        "akoste/operation": "AllotRooms",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -1017,10 +1017,10 @@
         ],
         "openai/toolInvocation/invoking": "Answer claim…",
         "openai/toolInvocation/invoked": "Answer claim: done",
-        "openstay/context": "Support",
-        "openstay/operation": "AnswerClaim",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Support",
+        "akoste/operation": "AnswerClaim",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -1617,10 +1617,10 @@
         ],
         "openai/toolInvocation/invoking": "Archive listing…",
         "openai/toolInvocation/invoked": "Archive listing: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "ArchiveListing",
-        "openstay/risk": "L3",
-        "openstay/approval": "required"
+        "akoste/context": "Listings",
+        "akoste/operation": "ArchiveListing",
+        "akoste/risk": "L3",
+        "akoste/approval": "required"
       }
     },
     {
@@ -1684,10 +1684,10 @@
         ],
         "openai/toolInvocation/invoking": "Block nights in listings…",
         "openai/toolInvocation/invoked": "Block nights in listings: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "BlockNightsInListings",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "BlockNightsInListings",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -1791,10 +1791,10 @@
         ],
         "openai/toolInvocation/invoking": "Block nights…",
         "openai/toolInvocation/invoked": "Block nights: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "BlockNights",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "BlockNights",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -1867,10 +1867,10 @@
         ],
         "openai/toolInvocation/invoking": "Block units…",
         "openai/toolInvocation/invoked": "Block units: done",
-        "openstay/context": "Hotels",
-        "openstay/operation": "BlockUnits",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Hotels",
+        "akoste/operation": "BlockUnits",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -2058,10 +2058,10 @@
         ],
         "openai/toolInvocation/invoking": "Calculate total price…",
         "openai/toolInvocation/invoked": "Calculate total price: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetStayPrice",
-        "openstay/risk": "L0",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetStayPrice",
+        "akoste/risk": "L0",
+        "akoste/approval": "none"
       }
     },
     {
@@ -2502,10 +2502,10 @@
         ],
         "openai/toolInvocation/invoking": "Cancel booking…",
         "openai/toolInvocation/invoked": "Cancel booking: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "CancelBooking",
-        "openstay/risk": "L3",
-        "openstay/approval": "required"
+        "akoste/context": "Booking",
+        "akoste/operation": "CancelBooking",
+        "akoste/risk": "L3",
+        "akoste/approval": "required"
       }
     },
     {
@@ -2555,10 +2555,10 @@
         ],
         "openai/toolInvocation/invoking": "Cancel outside stay…",
         "openai/toolInvocation/invoked": "Cancel outside stay: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "CancelOutsideStay",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "CancelOutsideStay",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -3006,10 +3006,10 @@
         ],
         "openai/toolInvocation/invoking": "Change booking dates…",
         "openai/toolInvocation/invoked": "Change booking dates: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "ChangeBookingDates",
-        "openstay/risk": "L3",
-        "openstay/approval": "required"
+        "akoste/context": "Booking",
+        "akoste/operation": "ChangeBookingDates",
+        "akoste/risk": "L3",
+        "akoste/approval": "required"
       }
     },
     {
@@ -3110,10 +3110,10 @@
         ],
         "openai/toolInvocation/invoking": "Check availability…",
         "openai/toolInvocation/invoked": "Check availability: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetCalendar",
-        "openstay/risk": "L0",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetCalendar",
+        "akoste/risk": "L0",
+        "akoste/approval": "none"
       }
     },
     {
@@ -3713,10 +3713,10 @@
         ],
         "openai/toolInvocation/invoking": "Clear seasonal prices…",
         "openai/toolInvocation/invoked": "Clear seasonal prices: done",
-        "openstay/context": "Pricing",
-        "openstay/operation": "ClearSeasonalPrices",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Pricing",
+        "akoste/operation": "ClearSeasonalPrices",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -3805,10 +3805,10 @@
         ],
         "openai/toolInvocation/invoking": "Complete outside stay…",
         "openai/toolInvocation/invoked": "Complete outside stay: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "CompleteOutsideStay",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "CompleteOutsideStay",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -3907,10 +3907,10 @@
         ],
         "openai/toolInvocation/invoking": "Confirm arrival…",
         "openai/toolInvocation/invoked": "Confirm arrival: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "ConfirmArrival",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "ConfirmArrival",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -4366,10 +4366,10 @@
         ],
         "openai/toolInvocation/invoking": "Confirm booking…",
         "openai/toolInvocation/invoked": "Confirm booking: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "BookStay",
-        "openstay/risk": "L3",
-        "openstay/approval": "required"
+        "akoste/context": "Booking",
+        "akoste/operation": "BookStay",
+        "akoste/risk": "L3",
+        "akoste/approval": "required"
       }
     },
     {
@@ -4554,10 +4554,10 @@
         ],
         "openai/toolInvocation/invoking": "Confirm transfer…",
         "openai/toolInvocation/invoked": "Confirm transfer: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "ConfirmTransfer",
-        "openstay/risk": "L3",
-        "openstay/approval": "required"
+        "akoste/context": "Payments",
+        "akoste/operation": "ConfirmTransfer",
+        "akoste/risk": "L3",
+        "akoste/approval": "required"
       }
     },
     {
@@ -4607,10 +4607,10 @@
         ],
         "openai/toolInvocation/invoking": "Connect establishment…",
         "openai/toolInvocation/invoked": "Connect establishment: done",
-        "openstay/context": "Distribution",
-        "openstay/operation": "ConnectEstablishment",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Distribution",
+        "akoste/operation": "ConnectEstablishment",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -4794,10 +4794,10 @@
         ],
         "openai/toolInvocation/invoking": "Contest transfer…",
         "openai/toolInvocation/invoked": "Contest transfer: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "ContestTransfer",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "ContestTransfer",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -5433,10 +5433,10 @@
         ],
         "openai/toolInvocation/invoking": "Correct invoice…",
         "openai/toolInvocation/invoked": "Correct invoice: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "CorrectInvoice",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "CorrectInvoice",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -5508,10 +5508,10 @@
         ],
         "openai/toolInvocation/invoking": "Count audience…",
         "openai/toolInvocation/invoked": "Count audience: done",
-        "openstay/context": "Messaging",
-        "openstay/operation": "CountAudience",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Messaging",
+        "akoste/operation": "CountAudience",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -5736,10 +5736,10 @@
         ],
         "openai/toolInvocation/invoking": "Create booking quote…",
         "openai/toolInvocation/invoked": "Create booking quote: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "QuoteStay",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "QuoteStay",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -5825,10 +5825,10 @@
         ],
         "openai/toolInvocation/invoking": "Create promotion code…",
         "openai/toolInvocation/invoked": "Create promotion code: done",
-        "openstay/context": "Pricing",
-        "openstay/operation": "CreatePromotionCode",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Pricing",
+        "akoste/operation": "CreatePromotionCode",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -6427,10 +6427,10 @@
         ],
         "openai/toolInvocation/invoking": "Declare amenities…",
         "openai/toolInvocation/invoked": "Declare amenities: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "DeclareAmenities",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "DeclareAmenities",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -7042,10 +7042,10 @@
         ],
         "openai/toolInvocation/invoking": "Declare house rules…",
         "openai/toolInvocation/invoked": "Declare house rules: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "DeclareHouseRules",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "DeclareHouseRules",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -7139,10 +7139,10 @@
         ],
         "openai/toolInvocation/invoking": "Declare invoicing details…",
         "openai/toolInvocation/invoked": "Declare invoicing details: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "DeclareInvoicingDetails",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "DeclareInvoicingDetails",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -7327,10 +7327,10 @@
         ],
         "openai/toolInvocation/invoking": "Declare paid directly…",
         "openai/toolInvocation/invoked": "Declare paid directly: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "DeclarePaidDirectly",
-        "openstay/risk": "L3",
-        "openstay/approval": "required"
+        "akoste/context": "Payments",
+        "akoste/operation": "DeclarePaidDirectly",
+        "akoste/risk": "L3",
+        "akoste/approval": "required"
       }
     },
     {
@@ -7929,10 +7929,10 @@
         ],
         "openai/toolInvocation/invoking": "Declare settings…",
         "openai/toolInvocation/invoked": "Declare settings: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "DeclareSettings",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "DeclareSettings",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -8528,10 +8528,10 @@
         ],
         "openai/toolInvocation/invoking": "Declare tourist tax…",
         "openai/toolInvocation/invoked": "Declare tourist tax: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "DeclareTouristTax",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "DeclareTouristTax",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -8967,10 +8967,10 @@
         ],
         "openai/toolInvocation/invoking": "Decline booking request…",
         "openai/toolInvocation/invoked": "Decline booking request: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "DeclineBookingRequest",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "DeclineBookingRequest",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -9600,10 +9600,10 @@
         ],
         "openai/toolInvocation/invoking": "Describe listing…",
         "openai/toolInvocation/invoked": "Describe listing: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "DescribeListing",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "DescribeListing",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -9850,10 +9850,10 @@
         ],
         "openai/toolInvocation/invoking": "Describe passport…",
         "openai/toolInvocation/invoked": "Describe passport: done",
-        "openstay/context": "Accounts",
-        "openstay/operation": "DescribePassport",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Accounts",
+        "akoste/operation": "DescribePassport",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -9899,10 +9899,10 @@
         ],
         "openai/toolInvocation/invoking": "Disconnect establishment…",
         "openai/toolInvocation/invoked": "Disconnect establishment: done",
-        "openstay/context": "Distribution",
-        "openstay/operation": "DisconnectEstablishment",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Distribution",
+        "akoste/operation": "DisconnectEstablishment",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -9964,10 +9964,10 @@
         ],
         "openai/toolInvocation/invoking": "Dismiss report…",
         "openai/toolInvocation/invoked": "Dismiss report: done",
-        "openstay/context": "Moderation",
-        "openstay/operation": "DismissReport",
-        "openstay/risk": "L3",
-        "openstay/approval": "required"
+        "akoste/context": "Moderation",
+        "akoste/operation": "DismissReport",
+        "akoste/risk": "L3",
+        "akoste/approval": "required"
       }
     },
     {
@@ -10602,10 +10602,10 @@
         ],
         "openai/toolInvocation/invoking": "Draft listing…",
         "openai/toolInvocation/invoked": "Draft listing: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "DraftListing",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "DraftListing",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -10778,18 +10778,18 @@
         ],
         "openai/toolInvocation/invoking": "Edit listing…",
         "openai/toolInvocation/invoked": "Edit listing: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "GetListing",
-        "openstay/risk": "L1",
-        "openstay/approval": "none",
+        "akoste/context": "Listings",
+        "akoste/operation": "GetListing",
+        "akoste/risk": "L1",
+        "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/listing-editor-v4.html",
+          "resourceUri": "ui://akoste/listing-editor-v4.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/listing-editor-v4.html"
+        "openai/outputTemplate": "ui://akoste/listing-editor-v4.html"
       }
     },
     {
@@ -10866,10 +10866,10 @@
         ],
         "openai/toolInvocation/invoking": "Favourite listing…",
         "openai/toolInvocation/invoked": "Favourite listing: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "FavouriteListing",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "FavouriteListing",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -10939,10 +10939,10 @@
         ],
         "openai/toolInvocation/invoking": "Find account by email…",
         "openai/toolInvocation/invoked": "Find account by email: done",
-        "openstay/context": "Accounts",
-        "openstay/operation": "FindAccountByEmail",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Accounts",
+        "akoste/operation": "FindAccountByEmail",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -11531,10 +11531,10 @@
         ],
         "openai/toolInvocation/invoking": "Get accommodation details…",
         "openai/toolInvocation/invoked": "Get accommodation details: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "GetListing",
-        "openstay/risk": "L0",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "GetListing",
+        "akoste/risk": "L0",
+        "akoste/approval": "none"
       }
     },
     {
@@ -11566,10 +11566,10 @@
         ],
         "openai/toolInvocation/invoking": "Get accommodation reviews…",
         "openai/toolInvocation/invoked": "Get accommodation reviews: done",
-        "openstay/context": "Reviews",
-        "openstay/operation": "GetListingReviews",
-        "openstay/risk": "L0",
-        "openstay/approval": "none"
+        "akoste/context": "Reviews",
+        "akoste/operation": "GetListingReviews",
+        "akoste/risk": "L0",
+        "akoste/approval": "none"
       }
     },
     {
@@ -11633,10 +11633,10 @@
         ],
         "openai/toolInvocation/invoking": "Get acting session…",
         "openai/toolInvocation/invoked": "Get acting session: done",
-        "openstay/context": "Accounts",
-        "openstay/operation": "GetActingSession",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Accounts",
+        "akoste/operation": "GetActingSession",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -11784,10 +11784,10 @@
         ],
         "openai/toolInvocation/invoking": "Get approval…",
         "openai/toolInvocation/invoked": "Get approval: done",
-        "openstay/context": "Accounts",
-        "openstay/operation": "GetApproval",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Accounts",
+        "akoste/operation": "GetApproval",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -11886,10 +11886,10 @@
         ],
         "openai/toolInvocation/invoking": "Get arrival instructions…",
         "openai/toolInvocation/invoked": "Get arrival instructions: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetArrivalInstructions",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetArrivalInstructions",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -11989,10 +11989,10 @@
         ],
         "openai/toolInvocation/invoking": "Get bank details proposal…",
         "openai/toolInvocation/invoked": "Get bank details proposal: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "GetBankDetailsProposal",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "GetBankDetailsProposal",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -12054,10 +12054,10 @@
         ],
         "openai/toolInvocation/invoking": "Get bank details…",
         "openai/toolInvocation/invoked": "Get bank details: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "GetBankDetails",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "GetBankDetails",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -12212,10 +12212,10 @@
         ],
         "openai/toolInvocation/invoking": "Get booking claims…",
         "openai/toolInvocation/invoked": "Get booking claims: done",
-        "openstay/context": "Support",
-        "openstay/operation": "GetBookingClaims",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Support",
+        "akoste/operation": "GetBookingClaims",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -12388,10 +12388,10 @@
         ],
         "openai/toolInvocation/invoking": "Get booking conditions…",
         "openai/toolInvocation/invoked": "Get booking conditions: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetBookingConditions",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetBookingConditions",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -12472,10 +12472,10 @@
         ],
         "openai/toolInvocation/invoking": "Get booking history…",
         "openai/toolInvocation/invoked": "Get booking history: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetBookingHistory",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetBookingHistory",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -12655,10 +12655,10 @@
         ],
         "openai/toolInvocation/invoking": "Get booking payment…",
         "openai/toolInvocation/invoked": "Get booking payment: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "GetBookingPayment",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "GetBookingPayment",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -12693,10 +12693,10 @@
         ],
         "openai/toolInvocation/invoking": "Get booking reviews…",
         "openai/toolInvocation/invoked": "Get booking reviews: done",
-        "openstay/context": "Reviews",
-        "openstay/operation": "GetBookingReviews",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Reviews",
+        "akoste/operation": "GetBookingReviews",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -12775,10 +12775,10 @@
         ],
         "openai/toolInvocation/invoking": "Get booking sources…",
         "openai/toolInvocation/invoked": "Get booking sources: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetBookingSources",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetBookingSources",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -13214,10 +13214,10 @@
         ],
         "openai/toolInvocation/invoking": "Get booking…",
         "openai/toolInvocation/invoked": "Get booking: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetBooking",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetBooking",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -13293,10 +13293,10 @@
         ],
         "openai/toolInvocation/invoking": "Get calendar conflicts…",
         "openai/toolInvocation/invoked": "Get calendar conflicts: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetCalendarConflicts",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetCalendarConflicts",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -13343,10 +13343,10 @@
         ],
         "openai/toolInvocation/invoking": "Get calendar link…",
         "openai/toolInvocation/invoked": "Get calendar link: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetCalendarLink",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetCalendarLink",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -13404,10 +13404,10 @@
         ],
         "openai/toolInvocation/invoking": "Get card check…",
         "openai/toolInvocation/invoked": "Get card check: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "GetCardCheck",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "GetCardCheck",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -13556,10 +13556,10 @@
         ],
         "openai/toolInvocation/invoking": "Get channel activity…",
         "openai/toolInvocation/invoked": "Get channel activity: done",
-        "openstay/context": "Distribution",
-        "openstay/operation": "GetChannelActivity",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Distribution",
+        "akoste/operation": "GetChannelActivity",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -13657,10 +13657,10 @@
         ],
         "openai/toolInvocation/invoking": "Get channel connection…",
         "openai/toolInvocation/invoked": "Get channel connection: done",
-        "openstay/context": "Distribution",
-        "openstay/operation": "GetChannelConnection",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Distribution",
+        "akoste/operation": "GetChannelConnection",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -13723,10 +13723,10 @@
         ],
         "openai/toolInvocation/invoking": "Get channel tourist taxes…",
         "openai/toolInvocation/invoked": "Get channel tourist taxes: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetChannelTouristTaxes",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetChannelTouristTaxes",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -13902,10 +13902,10 @@
         ],
         "openai/toolInvocation/invoking": "Get claim…",
         "openai/toolInvocation/invoked": "Get claim: done",
-        "openstay/context": "Support",
-        "openstay/operation": "GetClaim",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Support",
+        "akoste/operation": "GetClaim",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -14034,10 +14034,10 @@
         ],
         "openai/toolInvocation/invoking": "Get conversation…",
         "openai/toolInvocation/invoked": "Get conversation: done",
-        "openstay/context": "Messaging",
-        "openstay/operation": "GetConversation",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Messaging",
+        "akoste/operation": "GetConversation",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -14136,10 +14136,10 @@
         ],
         "openai/toolInvocation/invoking": "Get deposit…",
         "openai/toolInvocation/invoked": "Get deposit: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "GetDeposit",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "GetDeposit",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -14355,10 +14355,10 @@
         ],
         "openai/toolInvocation/invoking": "Get establishment…",
         "openai/toolInvocation/invoked": "Get establishment: done",
-        "openstay/context": "Hotels",
-        "openstay/operation": "GetEstablishment",
-        "openstay/risk": "L0",
-        "openstay/approval": "none"
+        "akoste/context": "Hotels",
+        "akoste/operation": "GetEstablishment",
+        "akoste/risk": "L0",
+        "akoste/approval": "none"
       }
     },
     {
@@ -14414,10 +14414,10 @@
         ],
         "openai/toolInvocation/invoking": "Get event types…",
         "openai/toolInvocation/invoked": "Get event types: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "GetEventTypes",
-        "openstay/risk": "L0",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "GetEventTypes",
+        "akoste/risk": "L0",
+        "akoste/approval": "none"
       }
     },
     {
@@ -14471,10 +14471,10 @@
         ],
         "openai/toolInvocation/invoking": "Get exchange rates…",
         "openai/toolInvocation/invoked": "Get exchange rates: done",
-        "openstay/context": "Pricing",
-        "openstay/operation": "GetRates",
-        "openstay/risk": "L0",
-        "openstay/approval": "none"
+        "akoste/context": "Pricing",
+        "akoste/operation": "GetRates",
+        "akoste/risk": "L0",
+        "akoste/approval": "none"
       }
     },
     {
@@ -14509,10 +14509,10 @@
         ],
         "openai/toolInvocation/invoking": "Get guest reviews…",
         "openai/toolInvocation/invoked": "Get guest reviews: done",
-        "openstay/context": "Reviews",
-        "openstay/operation": "GetGuestReviews",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Reviews",
+        "akoste/operation": "GetGuestReviews",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -14980,10 +14980,10 @@
         ],
         "openai/toolInvocation/invoking": "Get host bookings…",
         "openai/toolInvocation/invoked": "Get host bookings: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetHostBookings",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetHostBookings",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -15065,10 +15065,10 @@
         ],
         "openai/toolInvocation/invoking": "Get host occupancy…",
         "openai/toolInvocation/invoked": "Get host occupancy: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetHostOccupancy",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetHostOccupancy",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -15183,10 +15183,10 @@
         ],
         "openai/toolInvocation/invoking": "Get host page…",
         "openai/toolInvocation/invoked": "Get host page: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "GetHostPage",
-        "openstay/risk": "L0",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "GetHostPage",
+        "akoste/risk": "L0",
+        "akoste/approval": "none"
       }
     },
     {
@@ -15236,10 +15236,10 @@
         ],
         "openai/toolInvocation/invoking": "Get host rating…",
         "openai/toolInvocation/invoked": "Get host rating: done",
-        "openstay/context": "Reviews",
-        "openstay/operation": "GetHostRating",
-        "openstay/risk": "L0",
-        "openstay/approval": "none"
+        "akoste/context": "Reviews",
+        "akoste/operation": "GetHostRating",
+        "akoste/risk": "L0",
+        "akoste/approval": "none"
       }
     },
     {
@@ -15324,10 +15324,10 @@
         ],
         "openai/toolInvocation/invoking": "Get imported calendars…",
         "openai/toolInvocation/invoked": "Get imported calendars: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetImportedCalendars",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetImportedCalendars",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -15937,10 +15937,10 @@
         ],
         "openai/toolInvocation/invoking": "Get invoice…",
         "openai/toolInvocation/invoked": "Get invoice: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "GetInvoice",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "GetInvoice",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -16005,10 +16005,10 @@
         ],
         "openai/toolInvocation/invoking": "Get invoicing details…",
         "openai/toolInvocation/invoked": "Get invoicing details: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "GetInvoicingDetails",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "GetInvoicingDetails",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -16236,10 +16236,10 @@
         ],
         "openai/toolInvocation/invoking": "Get issued invoices…",
         "openai/toolInvocation/invoked": "Get issued invoices: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "GetIssuedInvoices",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "GetIssuedInvoices",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -16619,10 +16619,10 @@
         ],
         "openai/toolInvocation/invoking": "Get listing bookings…",
         "openai/toolInvocation/invoked": "Get listing bookings: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetListingBookings",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetListingBookings",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -16991,10 +16991,10 @@
         ],
         "openai/toolInvocation/invoking": "Get listing checklist…",
         "openai/toolInvocation/invoked": "Get listing checklist: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "GetListingChecklist",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "GetListingChecklist",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -17070,10 +17070,10 @@
         ],
         "openai/toolInvocation/invoking": "Get listing settings…",
         "openai/toolInvocation/invoked": "Get listing settings: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "GetListingSettings",
-        "openstay/risk": "L0",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "GetListingSettings",
+        "akoste/risk": "L0",
+        "akoste/approval": "none"
       }
     },
     {
@@ -17236,10 +17236,10 @@
         ],
         "openai/toolInvocation/invoking": "Get listing to moderate…",
         "openai/toolInvocation/invoked": "Get listing to moderate: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "GetListingToModerate",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "GetListingToModerate",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -17301,10 +17301,10 @@
         ],
         "openai/toolInvocation/invoking": "Get listing translations…",
         "openai/toolInvocation/invoked": "Get listing translations: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "GetListingTranslations",
-        "openstay/risk": "L0",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "GetListingTranslations",
+        "akoste/risk": "L0",
+        "akoste/approval": "none"
       }
     },
     {
@@ -17377,10 +17377,10 @@
         "openai/profile": true,
         "openai/toolInvocation/invoking": "Get my account…",
         "openai/toolInvocation/invoked": "Get my account: done",
-        "openstay/context": "Accounts",
-        "openstay/operation": "GetMyAccount",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Accounts",
+        "akoste/operation": "GetMyAccount",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -17753,10 +17753,10 @@
         ],
         "openai/toolInvocation/invoking": "Get my bookings…",
         "openai/toolInvocation/invoked": "Get my bookings: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetMyBookings",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetMyBookings",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -17827,10 +17827,10 @@
         ],
         "openai/toolInvocation/invoking": "Get my conversations…",
         "openai/toolInvocation/invoked": "Get my conversations: done",
-        "openstay/context": "Messaging",
-        "openstay/operation": "GetMyConversations",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Messaging",
+        "akoste/operation": "GetMyConversations",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -17910,10 +17910,10 @@
         ],
         "openai/toolInvocation/invoking": "Get my earnings…",
         "openai/toolInvocation/invoked": "Get my earnings: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "GetMyEarnings",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "GetMyEarnings",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -17983,10 +17983,10 @@
         ],
         "openai/toolInvocation/invoking": "Get my favourites…",
         "openai/toolInvocation/invoked": "Get my favourites: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "GetMyFavourites",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "GetMyFavourites",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -18064,10 +18064,10 @@
         ],
         "openai/toolInvocation/invoking": "Get my holds…",
         "openai/toolInvocation/invoked": "Get my holds: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetMyHolds",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetMyHolds",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -18163,10 +18163,10 @@
         ],
         "openai/toolInvocation/invoking": "Get my host pages…",
         "openai/toolInvocation/invoked": "Get my host pages: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "GetMyHostPages",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "GetMyHostPages",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -18663,10 +18663,10 @@
         ],
         "openai/toolInvocation/invoking": "Get my listings…",
         "openai/toolInvocation/invoked": "Get my listings: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "GetMyListings",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "GetMyListings",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -18754,10 +18754,10 @@
         ],
         "openai/toolInvocation/invoking": "Get my organisations…",
         "openai/toolInvocation/invoked": "Get my organisations: done",
-        "openstay/context": "Accounts",
-        "openstay/operation": "GetMyOrganisations",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Accounts",
+        "akoste/operation": "GetMyOrganisations",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -18978,10 +18978,10 @@
         ],
         "openai/toolInvocation/invoking": "Get my passport…",
         "openai/toolInvocation/invoked": "Get my passport: done",
-        "openstay/context": "Accounts",
-        "openstay/operation": "GetMyPassport",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Accounts",
+        "akoste/operation": "GetMyPassport",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -19059,10 +19059,10 @@
         ],
         "openai/toolInvocation/invoking": "Get my payouts…",
         "openai/toolInvocation/invoked": "Get my payouts: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "GetMyPayouts",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "GetMyPayouts",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -19150,10 +19150,10 @@
         ],
         "openai/toolInvocation/invoking": "Get my quotes…",
         "openai/toolInvocation/invoked": "Get my quotes: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetMyQuotes",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetMyQuotes",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -19231,10 +19231,10 @@
         ],
         "openai/toolInvocation/invoking": "Get my receipts…",
         "openai/toolInvocation/invoked": "Get my receipts: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "GetMyReceipts",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "GetMyReceipts",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -19325,10 +19325,10 @@
         ],
         "openai/toolInvocation/invoking": "Get my statement…",
         "openai/toolInvocation/invoked": "Get my statement: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "GetMyStatement",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "GetMyStatement",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -19405,10 +19405,10 @@
         ],
         "openai/toolInvocation/invoking": "Get my team conversation…",
         "openai/toolInvocation/invoked": "Get my team conversation: done",
-        "openstay/context": "Messaging",
-        "openstay/operation": "GetMyTeamConversation",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Messaging",
+        "akoste/operation": "GetMyTeamConversation",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -19474,10 +19474,10 @@
         ],
         "openai/toolInvocation/invoking": "Get nightly prices…",
         "openai/toolInvocation/invoked": "Get nightly prices: done",
-        "openstay/context": "Pricing",
-        "openstay/operation": "GetNightlyPrices",
-        "openstay/risk": "L0",
-        "openstay/approval": "none"
+        "akoste/context": "Pricing",
+        "akoste/operation": "GetNightlyPrices",
+        "akoste/risk": "L0",
+        "akoste/approval": "none"
       }
     },
     {
@@ -19543,10 +19543,10 @@
         ],
         "openai/toolInvocation/invoking": "Get nights booked…",
         "openai/toolInvocation/invoked": "Get nights booked: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetNightsBooked",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetNightsBooked",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -19601,10 +19601,10 @@
         ],
         "openai/toolInvocation/invoking": "Get notice preferences…",
         "openai/toolInvocation/invoked": "Get notice preferences: done",
-        "openstay/context": "Notifications",
-        "openstay/operation": "GetNoticePreferences",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Notifications",
+        "akoste/operation": "GetNoticePreferences",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -19688,10 +19688,10 @@
         ],
         "openai/toolInvocation/invoking": "Get organisation…",
         "openai/toolInvocation/invoked": "Get organisation: done",
-        "openstay/context": "Accounts",
-        "openstay/operation": "GetOrganisation",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Accounts",
+        "akoste/operation": "GetOrganisation",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -19764,10 +19764,10 @@
         ],
         "openai/toolInvocation/invoking": "Get outside earnings…",
         "openai/toolInvocation/invoked": "Get outside earnings: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetOutsideEarnings",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetOutsideEarnings",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -19921,10 +19921,10 @@
         ],
         "openai/toolInvocation/invoking": "Get outside stays…",
         "openai/toolInvocation/invoked": "Get outside stays: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetOutsideStays",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetOutsideStays",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -19982,10 +19982,10 @@
         ],
         "openai/toolInvocation/invoking": "Get payment instructions…",
         "openai/toolInvocation/invoked": "Get payment instructions: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "GetPaymentInstructions",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "GetPaymentInstructions",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -20032,10 +20032,10 @@
         ],
         "openai/toolInvocation/invoking": "Get payout account…",
         "openai/toolInvocation/invoked": "Get payout account: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "GetPayoutAccount",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "GetPayoutAccount",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -20081,10 +20081,10 @@
         ],
         "openai/toolInvocation/invoking": "Get payout schedule…",
         "openai/toolInvocation/invoked": "Get payout schedule: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "GetPayoutSchedule",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "GetPayoutSchedule",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -20169,10 +20169,10 @@
         ],
         "openai/toolInvocation/invoking": "Get platform fees…",
         "openai/toolInvocation/invoked": "Get platform fees: done",
-        "openstay/context": "Sustainability",
-        "openstay/operation": "GetTransparency",
-        "openstay/risk": "L0",
-        "openstay/approval": "none"
+        "akoste/context": "Sustainability",
+        "akoste/operation": "GetTransparency",
+        "akoste/risk": "L0",
+        "akoste/approval": "none"
       }
     },
     {
@@ -20246,10 +20246,10 @@
         ],
         "openai/toolInvocation/invoking": "Get promotion codes…",
         "openai/toolInvocation/invoked": "Get promotion codes: done",
-        "openstay/context": "Pricing",
-        "openstay/operation": "GetPromotionCodes",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Pricing",
+        "akoste/operation": "GetPromotionCodes",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -20454,10 +20454,10 @@
         ],
         "openai/toolInvocation/invoking": "Get quote…",
         "openai/toolInvocation/invoked": "Get quote: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetQuote",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetQuote",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -20571,10 +20571,10 @@
         ],
         "openai/toolInvocation/invoking": "Get report…",
         "openai/toolInvocation/invoked": "Get report: done",
-        "openstay/context": "Moderation",
-        "openstay/operation": "GetReport",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Moderation",
+        "akoste/operation": "GetReport",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -20599,10 +20599,10 @@
         ],
         "openai/toolInvocation/invoking": "Get review rules…",
         "openai/toolInvocation/invoked": "Get review rules: done",
-        "openstay/context": "Reviews",
-        "openstay/operation": "GetReviewRules",
-        "openstay/risk": "L0",
-        "openstay/approval": "none"
+        "akoste/context": "Reviews",
+        "akoste/operation": "GetReviewRules",
+        "akoste/risk": "L0",
+        "akoste/approval": "none"
       }
     },
     {
@@ -20745,10 +20745,10 @@
         ],
         "openai/toolInvocation/invoking": "Get room type…",
         "openai/toolInvocation/invoked": "Get room type: done",
-        "openstay/context": "Hotels",
-        "openstay/operation": "GetRoomType",
-        "openstay/risk": "L0",
-        "openstay/approval": "none"
+        "akoste/context": "Hotels",
+        "akoste/operation": "GetRoomType",
+        "akoste/risk": "L0",
+        "akoste/approval": "none"
       }
     },
     {
@@ -20845,10 +20845,10 @@
         ],
         "openai/toolInvocation/invoking": "Get team conversation…",
         "openai/toolInvocation/invoked": "Get team conversation: done",
-        "openstay/context": "Messaging",
-        "openstay/operation": "GetTeamConversation",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Messaging",
+        "akoste/operation": "GetTeamConversation",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -20913,10 +20913,10 @@
         ],
         "openai/toolInvocation/invoking": "Get tourist tax collected…",
         "openai/toolInvocation/invoked": "Get tourist tax collected: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "GetTouristTaxCollected",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "GetTouristTaxCollected",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -20994,10 +20994,10 @@
         ],
         "openai/toolInvocation/invoking": "Get tourist tax to declare…",
         "openai/toolInvocation/invoked": "Get tourist tax to declare: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetTouristTaxToDeclare",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetTouristTaxToDeclare",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -21044,10 +21044,10 @@
         ],
         "openai/toolInvocation/invoking": "Get trader information…",
         "openai/toolInvocation/invoked": "Get trader information: done",
-        "openstay/context": "Accounts",
-        "openstay/operation": "GetTraderInformation",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Accounts",
+        "akoste/operation": "GetTraderInformation",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -21209,10 +21209,10 @@
         ],
         "openai/toolInvocation/invoking": "Get traveller passport…",
         "openai/toolInvocation/invoked": "Get traveller passport: done",
-        "openstay/context": "Accounts",
-        "openstay/operation": "GetTravellerPassport",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Accounts",
+        "akoste/operation": "GetTravellerPassport",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -21252,10 +21252,10 @@
         ],
         "openai/toolInvocation/invoking": "Get unread messages…",
         "openai/toolInvocation/invoked": "Get unread messages: done",
-        "openstay/context": "Messaging",
-        "openstay/operation": "GetUnreadMessages",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Messaging",
+        "akoste/operation": "GetUnreadMessages",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -21352,10 +21352,10 @@
         ],
         "openai/toolInvocation/invoking": "Hold nights…",
         "openai/toolInvocation/invoked": "Hold nights: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "HoldNights",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "HoldNights",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -21447,10 +21447,10 @@
         ],
         "openai/toolInvocation/invoking": "Link outside calendars…",
         "openai/toolInvocation/invoked": "Link outside calendars: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "LinkOutsideCalendars",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "LinkOutsideCalendars",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -21538,10 +21538,10 @@
         ],
         "openai/toolInvocation/invoking": "List reports…",
         "openai/toolInvocation/invoked": "List reports: done",
-        "openstay/context": "Moderation",
-        "openstay/operation": "GetOpenReports",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Moderation",
+        "akoste/operation": "GetOpenReports",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -21631,10 +21631,10 @@
         ],
         "openai/toolInvocation/invoking": "List setting proposals…",
         "openai/toolInvocation/invoked": "List setting proposals: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "ListSettingProposals",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "ListSettingProposals",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -21721,10 +21721,10 @@
         ],
         "openai/toolInvocation/invoking": "List team conversations…",
         "openai/toolInvocation/invoked": "List team conversations: done",
-        "openstay/context": "Messaging",
-        "openstay/operation": "GetTeamConversations",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Messaging",
+        "akoste/operation": "GetTeamConversations",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -21837,10 +21837,10 @@
         ],
         "openai/toolInvocation/invoking": "List verification requests…",
         "openai/toolInvocation/invoked": "List verification requests: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "ListVerificationRequests",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "ListVerificationRequests",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -21894,10 +21894,10 @@
         ],
         "openai/toolInvocation/invoking": "Locate establishment…",
         "openai/toolInvocation/invoked": "Locate establishment: done",
-        "openstay/context": "Hotels",
-        "openstay/operation": "LocateEstablishment",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Hotels",
+        "akoste/operation": "LocateEstablishment",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -22498,10 +22498,10 @@
         ],
         "openai/toolInvocation/invoking": "Locate listing…",
         "openai/toolInvocation/invoked": "Locate listing: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "LocateListing",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "LocateListing",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -22596,18 +22596,18 @@
         ],
         "openai/toolInvocation/invoking": "Manage listing photos…",
         "openai/toolInvocation/invoked": "Manage listing photos: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "GetListing",
-        "openstay/risk": "L1",
-        "openstay/approval": "none",
+        "akoste/context": "Listings",
+        "akoste/operation": "GetListing",
+        "akoste/risk": "L1",
+        "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/photo-manager-v4.html",
+          "resourceUri": "ui://akoste/photo-manager-v4.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/photo-manager-v4.html"
+        "openai/outputTemplate": "ui://akoste/photo-manager-v4.html"
       }
     },
     {
@@ -22676,10 +22676,10 @@
         ],
         "openai/toolInvocation/invoking": "Map room types…",
         "openai/toolInvocation/invoked": "Map room types: done",
-        "openstay/context": "Distribution",
-        "openstay/operation": "MapRoomTypes",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Distribution",
+        "akoste/operation": "MapRoomTypes",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -22808,10 +22808,10 @@
         ],
         "openai/toolInvocation/invoking": "Mark conversation read…",
         "openai/toolInvocation/invoked": "Mark conversation read: done",
-        "openstay/context": "Messaging",
-        "openstay/operation": "MarkConversationRead",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Messaging",
+        "akoste/operation": "MarkConversationRead",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -22883,10 +22883,10 @@
         ],
         "openai/toolInvocation/invoking": "Merge setting proposal…",
         "openai/toolInvocation/invoked": "Merge setting proposal: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "MergeSettingProposal",
-        "openstay/risk": "L3",
-        "openstay/approval": "required"
+        "akoste/context": "Listings",
+        "akoste/operation": "MergeSettingProposal",
+        "akoste/risk": "L3",
+        "akoste/approval": "required"
       }
     },
     {
@@ -22965,10 +22965,10 @@
         ],
         "openai/toolInvocation/invoking": "Message accounts…",
         "openai/toolInvocation/invoked": "Message accounts: done",
-        "openstay/context": "Messaging",
-        "openstay/operation": "MessageAccounts",
-        "openstay/risk": "L3",
-        "openstay/approval": "required"
+        "akoste/context": "Messaging",
+        "akoste/operation": "MessageAccounts",
+        "akoste/risk": "L3",
+        "akoste/approval": "required"
       }
     },
     {
@@ -23564,10 +23564,10 @@
         ],
         "openai/toolInvocation/invoking": "Move listing to organisation…",
         "openai/toolInvocation/invoked": "Move listing to organisation: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "MoveListingToOrganisation",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "MoveListingToOrganisation",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -23751,10 +23751,10 @@
         ],
         "openai/toolInvocation/invoking": "Open claim…",
         "openai/toolInvocation/invoked": "Open claim: done",
-        "openstay/context": "Support",
-        "openstay/operation": "OpenClaim",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Support",
+        "akoste/operation": "OpenClaim",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -23938,10 +23938,10 @@
         ],
         "openai/toolInvocation/invoking": "Open damage claim…",
         "openai/toolInvocation/invoked": "Open damage claim: done",
-        "openstay/context": "Support",
-        "openstay/operation": "OpenDamageClaim",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Support",
+        "akoste/operation": "OpenDamageClaim",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -24032,10 +24032,10 @@
         ],
         "openai/toolInvocation/invoking": "Open establishment…",
         "openai/toolInvocation/invoked": "Open establishment: done",
-        "openstay/context": "Hotels",
-        "openstay/operation": "OpenEstablishment",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Hotels",
+        "akoste/operation": "OpenEstablishment",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -24086,10 +24086,10 @@
         ],
         "openai/toolInvocation/invoking": "Open host page…",
         "openai/toolInvocation/invoked": "Open host page: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "OpenHostPage",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "OpenHostPage",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -24136,10 +24136,10 @@
         ],
         "openai/toolInvocation/invoking": "Open payout account…",
         "openai/toolInvocation/invoked": "Open payout account: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "OpenPayoutAccount",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "OpenPayoutAccount",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -24191,10 +24191,10 @@
         ],
         "openai/toolInvocation/invoking": "Open photo upload link…",
         "openai/toolInvocation/invoked": "Open photo upload link: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "OpenPhotoUploadLink",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "OpenPhotoUploadLink",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -24240,10 +24240,10 @@
         ],
         "openai/toolInvocation/invoking": "Pause channel connection…",
         "openai/toolInvocation/invoked": "Pause channel connection: done",
-        "openstay/context": "Distribution",
-        "openstay/operation": "PauseConnection",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Distribution",
+        "akoste/operation": "PauseConnection",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -24304,10 +24304,10 @@
         ],
         "openai/toolInvocation/invoking": "Pay booking…",
         "openai/toolInvocation/invoked": "Pay booking: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "PayBooking",
-        "openstay/risk": "L4",
-        "openstay/approval": "required"
+        "akoste/context": "Payments",
+        "akoste/operation": "PayBooking",
+        "akoste/risk": "L4",
+        "akoste/approval": "required"
       }
     },
     {
@@ -24405,10 +24405,10 @@
         ],
         "openai/toolInvocation/invoking": "Pick host page listings…",
         "openai/toolInvocation/invoked": "Pick host page listings: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "PickHostPageListings",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "PickHostPageListings",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -24560,10 +24560,10 @@
         ],
         "openai/toolInvocation/invoking": "Preview date change…",
         "openai/toolInvocation/invoked": "Preview date change: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetDateChangePreview",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "GetDateChangePreview",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -24639,10 +24639,10 @@
         ],
         "openai/toolInvocation/invoking": "Preview refund…",
         "openai/toolInvocation/invoked": "Preview refund: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "GetRefundPreview",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "GetRefundPreview",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -24746,10 +24746,10 @@
         ],
         "openai/toolInvocation/invoking": "Propose bank details…",
         "openai/toolInvocation/invoked": "Propose bank details: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "ProposeBankDetails",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "ProposeBankDetails",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -25349,10 +25349,10 @@
         ],
         "openai/toolInvocation/invoking": "Propose setting…",
         "openai/toolInvocation/invoked": "Propose setting: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "ProposeSetting",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "ProposeSetting",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -25949,10 +25949,10 @@
         ],
         "openai/toolInvocation/invoking": "Publish listing…",
         "openai/toolInvocation/invoked": "Publish listing: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "PublishListing",
-        "openstay/risk": "L3",
-        "openstay/approval": "required"
+        "akoste/context": "Listings",
+        "akoste/operation": "PublishListing",
+        "akoste/risk": "L3",
+        "akoste/approval": "required"
       }
     },
     {
@@ -26155,10 +26155,10 @@
         ],
         "openai/toolInvocation/invoking": "Record outside stay…",
         "openai/toolInvocation/invoked": "Record outside stay: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "RecordOutsideStay",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "RecordOutsideStay",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -26251,10 +26251,10 @@
         ],
         "openai/toolInvocation/invoking": "Refund booking…",
         "openai/toolInvocation/invoked": "Refund booking: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "RefundBooking",
-        "openstay/risk": "L4",
-        "openstay/approval": "required"
+        "akoste/context": "Payments",
+        "akoste/operation": "RefundBooking",
+        "akoste/risk": "L4",
+        "akoste/approval": "required"
       }
     },
     {
@@ -26312,10 +26312,10 @@
         ],
         "openai/toolInvocation/invoking": "Refuse listing verification…",
         "openai/toolInvocation/invoked": "Refuse listing verification: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "RefuseListingVerification",
-        "openstay/risk": "L3",
-        "openstay/approval": "required"
+        "akoste/context": "Listings",
+        "akoste/operation": "RefuseListingVerification",
+        "akoste/risk": "L3",
+        "akoste/approval": "required"
       }
     },
     {
@@ -26386,10 +26386,10 @@
         ],
         "openai/toolInvocation/invoking": "Refuse setting proposal…",
         "openai/toolInvocation/invoked": "Refuse setting proposal: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "RefuseSettingProposal",
-        "openstay/risk": "L3",
-        "openstay/approval": "required"
+        "akoste/context": "Listings",
+        "akoste/operation": "RefuseSettingProposal",
+        "akoste/risk": "L3",
+        "akoste/approval": "required"
       }
     },
     {
@@ -26450,10 +26450,10 @@
         ],
         "openai/toolInvocation/invoking": "Reinstate listing…",
         "openai/toolInvocation/invoked": "Reinstate listing: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "ReinstateListing",
-        "openstay/risk": "L3",
-        "openstay/approval": "required"
+        "akoste/context": "Listings",
+        "akoste/operation": "ReinstateListing",
+        "akoste/risk": "L3",
+        "akoste/approval": "required"
       }
     },
     {
@@ -26538,10 +26538,10 @@
         ],
         "openai/toolInvocation/invoking": "Release hold…",
         "openai/toolInvocation/invoked": "Release hold: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "ReleaseHold",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "ReleaseHold",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -26618,10 +26618,10 @@
         ],
         "openai/toolInvocation/invoking": "Remove listing photo…",
         "openai/toolInvocation/invoked": "Remove listing photo: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "RemoveListingPhoto",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "RemoveListingPhoto",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -26716,10 +26716,10 @@
         ],
         "openai/toolInvocation/invoking": "Rename host page…",
         "openai/toolInvocation/invoked": "Rename host page: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "RenameHostPage",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "RenameHostPage",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -26799,10 +26799,10 @@
         ],
         "openai/toolInvocation/invoking": "Reorder listing photos…",
         "openai/toolInvocation/invoked": "Reorder listing photos: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "ReorderListingPhotos",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "ReorderListingPhotos",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -26856,10 +26856,10 @@
         ],
         "openai/toolInvocation/invoking": "Reply to review…",
         "openai/toolInvocation/invoked": "Reply to review: done",
-        "openstay/context": "Reviews",
-        "openstay/operation": "ReplyToReview",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Reviews",
+        "akoste/operation": "ReplyToReview",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -26913,10 +26913,10 @@
         ],
         "openai/toolInvocation/invoking": "Report message…",
         "openai/toolInvocation/invoked": "Report message: done",
-        "openstay/context": "Messaging",
-        "openstay/operation": "ReportMessage",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Messaging",
+        "akoste/operation": "ReportMessage",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -26967,10 +26967,10 @@
         ],
         "openai/toolInvocation/invoking": "Report passport photo…",
         "openai/toolInvocation/invoked": "Report passport photo: done",
-        "openstay/context": "Accounts",
-        "openstay/operation": "ReportPassportPhoto",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Accounts",
+        "akoste/operation": "ReportPassportPhoto",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -27024,10 +27024,10 @@
         ],
         "openai/toolInvocation/invoking": "Report review…",
         "openai/toolInvocation/invoked": "Report review: done",
-        "openstay/context": "Reviews",
-        "openstay/operation": "ReportReview",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Reviews",
+        "akoste/operation": "ReportReview",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -27105,10 +27105,10 @@
         ],
         "openai/toolInvocation/invoking": "Request approval…",
         "openai/toolInvocation/invoked": "Request approval: done",
-        "openstay/context": "Accounts",
-        "openstay/operation": "RequestApproval",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Accounts",
+        "akoste/operation": "RequestApproval",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -27744,10 +27744,10 @@
         ],
         "openai/toolInvocation/invoking": "Request invoice…",
         "openai/toolInvocation/invoked": "Request invoice: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "RequestInvoice",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "RequestInvoice",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -27793,10 +27793,10 @@
         ],
         "openai/toolInvocation/invoking": "Resume channel connection…",
         "openai/toolInvocation/invoked": "Resume channel connection: done",
-        "openstay/context": "Distribution",
-        "openstay/operation": "ResumeConnection",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Distribution",
+        "akoste/operation": "ResumeConnection",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -27895,10 +27895,10 @@
         ],
         "openai/toolInvocation/invoking": "Retry deposit hold…",
         "openai/toolInvocation/invoked": "Retry deposit hold: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "RetryDepositHold",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "RetryDepositHold",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -27947,10 +27947,10 @@
         ],
         "openai/toolInvocation/invoking": "Review guest…",
         "openai/toolInvocation/invoked": "Review guest: done",
-        "openstay/context": "Reviews",
-        "openstay/operation": "ReviewGuest",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Reviews",
+        "akoste/operation": "ReviewGuest",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -28001,10 +28001,10 @@
         ],
         "openai/toolInvocation/invoking": "Review stay…",
         "openai/toolInvocation/invoked": "Review stay: done",
-        "openstay/context": "Reviews",
-        "openstay/operation": "ReviewStay",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Reviews",
+        "akoste/operation": "ReviewStay",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -28051,10 +28051,10 @@
         ],
         "openai/toolInvocation/invoking": "Rotate calendar link…",
         "openai/toolInvocation/invoked": "Rotate calendar link: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "RotateCalendarLink",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "RotateCalendarLink",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -28431,10 +28431,10 @@
         ],
         "openai/toolInvocation/invoking": "Search accommodations…",
         "openai/toolInvocation/invoked": "Search accommodations: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "SearchListings",
-        "openstay/risk": "L0",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "SearchListings",
+        "akoste/risk": "L0",
+        "akoste/approval": "none"
       }
     },
     {
@@ -28583,10 +28583,10 @@
         ],
         "openai/toolInvocation/invoking": "Search room types…",
         "openai/toolInvocation/invoked": "Search room types: done",
-        "openstay/context": "Hotels",
-        "openstay/operation": "SearchRoomTypes",
-        "openstay/risk": "L0",
-        "openstay/approval": "none"
+        "akoste/context": "Hotels",
+        "akoste/operation": "SearchRoomTypes",
+        "akoste/risk": "L0",
+        "akoste/approval": "none"
       }
     },
     {
@@ -28725,10 +28725,10 @@
         ],
         "openai/toolInvocation/invoking": "Send message…",
         "openai/toolInvocation/invoked": "Send message: done",
-        "openstay/context": "Messaging",
-        "openstay/operation": "SendMessage",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Messaging",
+        "akoste/operation": "SendMessage",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -29334,10 +29334,10 @@
         ],
         "openai/toolInvocation/invoking": "Set arrival days…",
         "openai/toolInvocation/invoked": "Set arrival days: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "SetArrivalDays",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "SetArrivalDays",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -29934,10 +29934,10 @@
         ],
         "openai/toolInvocation/invoking": "Set arrival instructions…",
         "openai/toolInvocation/invoked": "Set arrival instructions: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "SetArrivalInstructions",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "SetArrivalInstructions",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -30011,10 +30011,10 @@
         ],
         "openai/toolInvocation/invoking": "Set bank details…",
         "openai/toolInvocation/invoked": "Set bank details: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "ApplyBankDetailsProposal",
-        "openstay/risk": "L4",
-        "openstay/approval": "required"
+        "akoste/context": "Payments",
+        "akoste/operation": "ApplyBankDetailsProposal",
+        "akoste/risk": "L4",
+        "akoste/approval": "required"
       }
     },
     {
@@ -30610,10 +30610,10 @@
         ],
         "openai/toolInvocation/invoking": "Set booking mode…",
         "openai/toolInvocation/invoked": "Set booking mode: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "SetBookingMode",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "SetBookingMode",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -31213,10 +31213,10 @@
         ],
         "openai/toolInvocation/invoking": "Set booking window…",
         "openai/toolInvocation/invoked": "Set booking window: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "SetBookingWindow",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "SetBookingWindow",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -31291,10 +31291,10 @@
         ],
         "openai/toolInvocation/invoking": "Set channel tourist tax…",
         "openai/toolInvocation/invoked": "Set channel tourist tax: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "SetChannelTouristTax",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "SetChannelTouristTax",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -31894,10 +31894,10 @@
         ],
         "openai/toolInvocation/invoking": "Set discounts…",
         "openai/toolInvocation/invoked": "Set discounts: done",
-        "openstay/context": "Pricing",
-        "openstay/operation": "SetDiscounts",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Pricing",
+        "akoste/operation": "SetDiscounts",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -32513,10 +32513,10 @@
         ],
         "openai/toolInvocation/invoking": "Set event venue…",
         "openai/toolInvocation/invoked": "Set event venue: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "SetEventVenue",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "SetEventVenue",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -33116,10 +33116,10 @@
         ],
         "openai/toolInvocation/invoking": "Set extra guest fee…",
         "openai/toolInvocation/invoked": "Set extra guest fee: done",
-        "openstay/context": "Pricing",
-        "openstay/operation": "SetExtraGuestFee",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Pricing",
+        "akoste/operation": "SetExtraGuestFee",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -33725,10 +33725,10 @@
         ],
         "openai/toolInvocation/invoking": "Set free hosting…",
         "openai/toolInvocation/invoked": "Set free hosting: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "SetFreeHosting",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "SetFreeHosting",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -34328,10 +34328,10 @@
         ],
         "openai/toolInvocation/invoking": "Set last minute discount…",
         "openai/toolInvocation/invoked": "Set last minute discount: done",
-        "openstay/context": "Pricing",
-        "openstay/operation": "SetLastMinuteDiscount",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Pricing",
+        "akoste/operation": "SetLastMinuteDiscount",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -34927,10 +34927,10 @@
         ],
         "openai/toolInvocation/invoking": "Set listing country…",
         "openai/toolInvocation/invoked": "Set listing country: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "SetListingCountry",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "SetListingCountry",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -35526,10 +35526,10 @@
         ],
         "openai/toolInvocation/invoking": "Set listing currency…",
         "openai/toolInvocation/invoked": "Set listing currency: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "SetListingCurrency",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "SetListingCurrency",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -36121,10 +36121,10 @@
         ],
         "openai/toolInvocation/invoking": "Set listing default language…",
         "openai/toolInvocation/invoked": "Set listing default language: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "SetListingDefaultLanguage",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "SetListingDefaultLanguage",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -36721,10 +36721,10 @@
         ],
         "openai/toolInvocation/invoking": "Set listing time zone…",
         "openai/toolInvocation/invoked": "Set listing time zone: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "SetListingTimeZone",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "SetListingTimeZone",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -37320,10 +37320,10 @@
         ],
         "openai/toolInvocation/invoking": "Set listing visibility…",
         "openai/toolInvocation/invoked": "Set listing visibility: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "SetListingVisibility",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "SetListingVisibility",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -37439,10 +37439,10 @@
         ],
         "openai/toolInvocation/invoking": "Set night restrictions…",
         "openai/toolInvocation/invoked": "Set night restrictions: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "SetNightRestrictions",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "SetNightRestrictions",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -38053,10 +38053,10 @@
         ],
         "openai/toolInvocation/invoking": "Set nightly prices…",
         "openai/toolInvocation/invoked": "Set nightly prices: done",
-        "openstay/context": "Pricing",
-        "openstay/operation": "SetNightlyPrices",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Pricing",
+        "akoste/operation": "SetNightlyPrices",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -38287,10 +38287,10 @@
         ],
         "openai/toolInvocation/invoking": "Set passport visibility…",
         "openai/toolInvocation/invoked": "Set passport visibility: done",
-        "openstay/context": "Accounts",
-        "openstay/operation": "SetPassportVisibility",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Accounts",
+        "akoste/operation": "SetPassportVisibility",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -38349,10 +38349,10 @@
         ],
         "openai/toolInvocation/invoking": "Set payout schedule…",
         "openai/toolInvocation/invoked": "Set payout schedule: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "SetPayoutSchedule",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "SetPayoutSchedule",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -38948,10 +38948,10 @@
         ],
         "openai/toolInvocation/invoking": "Set registration number…",
         "openai/toolInvocation/invoked": "Set registration number: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "SetRegistrationNumber",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "SetRegistrationNumber",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -39005,10 +39005,10 @@
         ],
         "openai/toolInvocation/invoking": "Set room type price…",
         "openai/toolInvocation/invoked": "Set room type price: done",
-        "openstay/context": "Hotels",
-        "openstay/operation": "SetRoomTypePrice",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Hotels",
+        "akoste/operation": "SetRoomTypePrice",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -39076,10 +39076,10 @@
         ],
         "openai/toolInvocation/invoking": "Set seasonal price in listings…",
         "openai/toolInvocation/invoked": "Set seasonal price in listings: done",
-        "openstay/context": "Pricing",
-        "openstay/operation": "SetSeasonalPriceInListings",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Pricing",
+        "akoste/operation": "SetSeasonalPriceInListings",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -39683,10 +39683,10 @@
         ],
         "openai/toolInvocation/invoking": "Set seasonal price…",
         "openai/toolInvocation/invoked": "Set seasonal price: done",
-        "openstay/context": "Pricing",
-        "openstay/operation": "SetSeasonalPrice",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Pricing",
+        "akoste/operation": "SetSeasonalPrice",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -40286,10 +40286,10 @@
         ],
         "openai/toolInvocation/invoking": "Set stay limits…",
         "openai/toolInvocation/invoked": "Set stay limits: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "SetStayLimits",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "SetStayLimits",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -40539,10 +40539,10 @@
         ],
         "openai/toolInvocation/invoking": "Set travel preferences…",
         "openai/toolInvocation/invoked": "Set travel preferences: done",
-        "openstay/context": "Accounts",
-        "openstay/operation": "SetTravelPreferences",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Accounts",
+        "akoste/operation": "SetTravelPreferences",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -40643,18 +40643,18 @@
         ],
         "openai/toolInvocation/invoking": "Show availability…",
         "openai/toolInvocation/invoked": "Show availability: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetCalendar",
-        "openstay/risk": "L0",
-        "openstay/approval": "none",
+        "akoste/context": "Booking",
+        "akoste/operation": "GetCalendar",
+        "akoste/risk": "L0",
+        "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/availability-calendar-v4.html",
+          "resourceUri": "ui://akoste/availability-calendar-v4.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/availability-calendar-v4.html"
+        "openai/outputTemplate": "ui://akoste/availability-calendar-v4.html"
       }
     },
     {
@@ -41072,18 +41072,18 @@
         ],
         "openai/toolInvocation/invoking": "Show booking…",
         "openai/toolInvocation/invoked": "Show booking: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetBooking",
-        "openstay/risk": "L1",
-        "openstay/approval": "none",
+        "akoste/context": "Booking",
+        "akoste/operation": "GetBooking",
+        "akoste/risk": "L1",
+        "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/booking-summary-v4.html",
+          "resourceUri": "ui://akoste/booking-summary-v4.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/booking-summary-v4.html"
+        "openai/outputTemplate": "ui://akoste/booking-summary-v4.html"
       }
     },
     {
@@ -41538,18 +41538,18 @@
         ],
         "openai/toolInvocation/invoking": "Show host dashboard…",
         "openai/toolInvocation/invoked": "Show host dashboard: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetHostBookings",
-        "openstay/risk": "L1",
-        "openstay/approval": "none",
+        "akoste/context": "Booking",
+        "akoste/operation": "GetHostBookings",
+        "akoste/risk": "L1",
+        "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/host-dashboard-v4.html",
+          "resourceUri": "ui://akoste/host-dashboard-v4.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/host-dashboard-v4.html"
+        "openai/outputTemplate": "ui://akoste/host-dashboard-v4.html"
       }
     },
     {
@@ -41641,18 +41641,18 @@
         ],
         "openai/toolInvocation/invoking": "Show listing photos…",
         "openai/toolInvocation/invoked": "Show listing photos: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "GetListing",
-        "openstay/risk": "L0",
-        "openstay/approval": "none",
+        "akoste/context": "Listings",
+        "akoste/operation": "GetListing",
+        "akoste/risk": "L0",
+        "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/listing-gallery-v4.html",
+          "resourceUri": "ui://akoste/listing-gallery-v4.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/listing-gallery-v4.html"
+        "openai/outputTemplate": "ui://akoste/listing-gallery-v4.html"
       }
     },
     {
@@ -42228,18 +42228,18 @@
         ],
         "openai/toolInvocation/invoking": "Show listing preview…",
         "openai/toolInvocation/invoked": "Show listing preview: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "GetListing",
-        "openstay/risk": "L0",
-        "openstay/approval": "none",
+        "akoste/context": "Listings",
+        "akoste/operation": "GetListing",
+        "akoste/risk": "L0",
+        "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/listing-preview-v4.html",
+          "resourceUri": "ui://akoste/listing-preview-v4.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/listing-preview-v4.html"
+        "openai/outputTemplate": "ui://akoste/listing-preview-v4.html"
       }
     },
     {
@@ -42460,18 +42460,18 @@
         ],
         "openai/toolInvocation/invoking": "Show my passport…",
         "openai/toolInvocation/invoked": "Show my passport: done",
-        "openstay/context": "Accounts",
-        "openstay/operation": "GetMyPassport",
-        "openstay/risk": "L1",
-        "openstay/approval": "none",
+        "akoste/context": "Accounts",
+        "akoste/operation": "GetMyPassport",
+        "akoste/risk": "L1",
+        "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/traveller-passport-v1.html",
+          "resourceUri": "ui://akoste/traveller-passport-v1.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/traveller-passport-v1.html"
+        "openai/outputTemplate": "ui://akoste/traveller-passport-v1.html"
       }
     },
     {
@@ -42671,18 +42671,18 @@
         ],
         "openai/toolInvocation/invoking": "Show quote…",
         "openai/toolInvocation/invoked": "Show quote: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "GetQuote",
-        "openstay/risk": "L1",
-        "openstay/approval": "none",
+        "akoste/context": "Booking",
+        "akoste/operation": "GetQuote",
+        "akoste/risk": "L1",
+        "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/booking-summary-v4.html",
+          "resourceUri": "ui://akoste/booking-summary-v4.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/booking-summary-v4.html"
+        "openai/outputTemplate": "ui://akoste/booking-summary-v4.html"
       }
     },
     {
@@ -43059,18 +43059,18 @@
         ],
         "openai/toolInvocation/invoking": "Show search results…",
         "openai/toolInvocation/invoked": "Show search results: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "SearchListings",
-        "openstay/risk": "L0",
-        "openstay/approval": "none",
+        "akoste/context": "Booking",
+        "akoste/operation": "SearchListings",
+        "akoste/risk": "L0",
+        "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/search-results-v4.html",
+          "resourceUri": "ui://akoste/search-results-v4.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/search-results-v4.html"
+        "openai/outputTemplate": "ui://akoste/search-results-v4.html"
       }
     },
     {
@@ -43232,18 +43232,18 @@
         ],
         "openai/toolInvocation/invoking": "Show traveller passport…",
         "openai/toolInvocation/invoked": "Show traveller passport: done",
-        "openstay/context": "Accounts",
-        "openstay/operation": "GetTravellerPassport",
-        "openstay/risk": "L1",
-        "openstay/approval": "none",
+        "akoste/context": "Accounts",
+        "akoste/operation": "GetTravellerPassport",
+        "akoste/risk": "L1",
+        "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://openstay/host-traveller-passport-v1.html",
+          "resourceUri": "ui://akoste/host-traveller-passport-v1.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://openstay/host-traveller-passport-v1.html"
+        "openai/outputTemplate": "ui://akoste/host-traveller-passport-v1.html"
       }
     },
     {
@@ -43301,10 +43301,10 @@
         ],
         "openai/toolInvocation/invoking": "Start acting as…",
         "openai/toolInvocation/invoked": "Start acting as: done",
-        "openstay/context": "Accounts",
-        "openstay/operation": "StartActingAs",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Accounts",
+        "akoste/operation": "StartActingAs",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -43443,10 +43443,10 @@
         ],
         "openai/toolInvocation/invoking": "Start conversation…",
         "openai/toolInvocation/invoked": "Start conversation: done",
-        "openstay/context": "Messaging",
-        "openstay/operation": "StartConversation",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Messaging",
+        "akoste/operation": "StartConversation",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -43490,10 +43490,10 @@
         ],
         "openai/toolInvocation/invoking": "Stop acting as…",
         "openai/toolInvocation/invoked": "Stop acting as: done",
-        "openstay/context": "Accounts",
-        "openstay/operation": "EndActingAs",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Accounts",
+        "akoste/operation": "EndActingAs",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -44085,10 +44085,10 @@
         ],
         "openai/toolInvocation/invoking": "Suspend listing…",
         "openai/toolInvocation/invoked": "Suspend listing: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "SuspendListing",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "SuspendListing",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -44142,10 +44142,10 @@
         ],
         "openai/toolInvocation/invoking": "Translate establishment…",
         "openai/toolInvocation/invoked": "Translate establishment: done",
-        "openstay/context": "Hotels",
-        "openstay/operation": "TranslateEstablishment",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Hotels",
+        "akoste/operation": "TranslateEstablishment",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -44745,10 +44745,10 @@
         ],
         "openai/toolInvocation/invoking": "Translate listing…",
         "openai/toolInvocation/invoked": "Translate listing: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "TranslateListing",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "TranslateListing",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -44810,10 +44810,10 @@
         ],
         "openai/toolInvocation/invoking": "Translate room type…",
         "openai/toolInvocation/invoked": "Translate room type: done",
-        "openstay/context": "Hotels",
-        "openstay/operation": "TranslateRoomType",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Hotels",
+        "akoste/operation": "TranslateRoomType",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -44917,10 +44917,10 @@
         ],
         "openai/toolInvocation/invoking": "Unblock nights…",
         "openai/toolInvocation/invoked": "Unblock nights: done",
-        "openstay/context": "Booking",
-        "openstay/operation": "UnblockNights",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Booking",
+        "akoste/operation": "UnblockNights",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -44997,10 +44997,10 @@
         ],
         "openai/toolInvocation/invoking": "Unfavourite listing…",
         "openai/toolInvocation/invoked": "Unfavourite listing: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "UnfavouriteListing",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "UnfavouriteListing",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -45062,10 +45062,10 @@
         ],
         "openai/toolInvocation/invoking": "Uphold report…",
         "openai/toolInvocation/invoked": "Uphold report: done",
-        "openstay/context": "Moderation",
-        "openstay/operation": "UpholdReport",
-        "openstay/risk": "L3",
-        "openstay/approval": "required"
+        "akoste/context": "Moderation",
+        "akoste/operation": "UpholdReport",
+        "akoste/risk": "L3",
+        "akoste/approval": "required"
       }
     },
     {
@@ -45275,10 +45275,10 @@
         ],
         "openai/toolInvocation/invoking": "Upload listing photos…",
         "openai/toolInvocation/invoked": "Upload listing photos: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "ImportListingPhotos",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Listings",
+        "akoste/operation": "ImportListingPhotos",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -45341,10 +45341,10 @@
         ],
         "openai/toolInvocation/invoking": "Verify card…",
         "openai/toolInvocation/invoked": "Verify card: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "VerifyCard",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "VerifyCard",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -45402,10 +45402,10 @@
         ],
         "openai/toolInvocation/invoking": "Verify listing…",
         "openai/toolInvocation/invoked": "Verify listing: done",
-        "openstay/context": "Listings",
-        "openstay/operation": "VerifyListing",
-        "openstay/risk": "L3",
-        "openstay/approval": "required"
+        "akoste/context": "Listings",
+        "akoste/operation": "VerifyListing",
+        "akoste/risk": "L3",
+        "akoste/approval": "required"
       }
     },
     {
@@ -45557,10 +45557,10 @@
         ],
         "openai/toolInvocation/invoking": "Wait for approval…",
         "openai/toolInvocation/invoked": "Wait for approval: done",
-        "openstay/context": "Accounts",
-        "openstay/operation": "WaitForApproval",
-        "openstay/risk": "L1",
-        "openstay/approval": "none"
+        "akoste/context": "Accounts",
+        "akoste/operation": "WaitForApproval",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
       }
     },
     {
@@ -45659,10 +45659,10 @@
         ],
         "openai/toolInvocation/invoking": "Waive deposit…",
         "openai/toolInvocation/invoked": "Waive deposit: done",
-        "openstay/context": "Payments",
-        "openstay/operation": "WaiveDeposit",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Payments",
+        "akoste/operation": "WaiveDeposit",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     },
     {
@@ -45708,10 +45708,10 @@
         ],
         "openai/toolInvocation/invoking": "Write to team…",
         "openai/toolInvocation/invoked": "Write to team: done",
-        "openstay/context": "Messaging",
-        "openstay/operation": "WriteToTeam",
-        "openstay/risk": "L2",
-        "openstay/approval": "none"
+        "akoste/context": "Messaging",
+        "akoste/operation": "WriteToTeam",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
       }
     }
   ]

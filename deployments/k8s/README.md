@@ -1,15 +1,15 @@
 # Deploying main to Kubernetes (OVH)
 
 `main` deploys itself: when `ci` passes on a push to `main`, [`deploy.yml`](../../.github/workflows/deploy.yml) builds
-the [`Dockerfile`](../../Dockerfile), pushes `ghcr.io/jganet/openstay:<sha>` and applies [`production/`](production)
+the [`Dockerfile`](../../Dockerfile), pushes `ghcr.io/jganet/akoste:<sha>` and applies [`production/`](production)
 with that tag. What runs:
 
 | Object                     | What it is                                                                            |
 | -------------------------- | ------------------------------------------------------------------------------------- |
-| `Deployment/openstay-api`  | The API server, MCP over HTTP at `/mcp` included; one replica (the sweeps run inside) |
+| `Deployment/akoste-api`  | The API server, MCP over HTTP at `/mcp` included; one replica (the sweeps run inside) |
 | `StatefulSet/postgres`     | PostgreSQL 16, 10 GiB volume, reached at `postgres:5432`                              |
-| `Ingress/openstay-api`     | One host for the API and `/mcp`, TLS by cert-manager                                  |
-| `ConfigMap/openstay-config`| [`production/config.env`](production/config.env): everything that is not a secret      |
+| `Ingress/akoste-api`     | One host for the API and `/mcp`, TLS by cert-manager                                  |
+| `ConfigMap/akoste-config`| [`production/config.env`](production/config.env): everything that is not a secret      |
 
 ## Once, before the first deploy
 
@@ -19,23 +19,23 @@ with that tag. What runs:
    `162.19.108.123`; ClusterIssuer `letsencrypt-production`, which the ingress uses). Point your DNS `A` record at
    `162.19.108.123`.
 
-3. **Your host.** The API is served at `api.openstay.exostic.com` and the front end is assumed at `https://akoste.exostic.com`: change them in [`production/ingress.yaml`](production/ingress.yaml)
+3. **Your host.** The API is served at `api.akoste.exostic.com` and the front end is assumed at `https://akoste.exostic.com`: change them in [`production/ingress.yaml`](production/ingress.yaml)
    and [`production/config.env`](production/config.env).
 4. **The secrets**, never committed:
 
    ```bash
-   kubectl create namespace openstay
-   kubectl -n openstay create secret generic openstay-postgres \
+   kubectl create namespace akoste
+   kubectl -n akoste create secret generic akoste-postgres \
      --from-literal=POSTGRES_PASSWORD="$(openssl rand -hex 24)"
    # Auth0, payment provider, GCS, admins… — any variable createApplication.ts reads, one KEY=value per line
-   kubectl -n openstay create secret generic openstay-secrets --from-env-file=production.secrets.env
+   kubectl -n akoste create secret generic akoste-secrets --from-env-file=production.secrets.env
    # Pull access to the GHCR image (a token with read:packages), unless you make the package public
-   kubectl -n openstay create secret docker-registry ghcr-pull \
+   kubectl -n akoste create secret docker-registry ghcr-pull \
      --docker-server=ghcr.io --docker-username=<github user> --docker-password=<token>
    ```
 
-5. **GitHub's access.** The workflow deploys as the service account `openstay/github-deployer`, whose Role allows
-   configmaps, services, deployments, statefulsets and ingresses in `openstay` and nothing else (no secrets, no other
+5. **GitHub's access.** The workflow deploys as the service account `akoste/github-deployer`, whose Role allows
+   configmaps, services, deployments, statefulsets and ingresses in `akoste` and nothing else (no secrets, no other
    namespace, so not the namespace itself: it is created by hand, step 4):
 
    ```bash
@@ -49,12 +49,12 @@ Then push to `main`, or run the `deploy` workflow by hand.
 
 ## Payments with Stripe Connect
 
-Set `STRIPE_SECRET_KEY` in `openstay-secrets` and Akoste pays through Stripe Connect instead of `PAYMENT_PROVIDER_URL`
+Set `STRIPE_SECRET_KEY` in `akoste-secrets` and Akoste pays through Stripe Connect instead of `PAYMENT_PROVIDER_URL`
 (`src/Contexts/Payments/Infrastructure/StripePaymentProvider.ts`). In the Stripe dashboard (test mode first):
 
 1. **Connect** → enable it, Express accounts: a host's payout account is one, onboarded in Akoste's Payouts page with Connect's
    embedded components (ADR 148), or on Stripe's pages from the assistant's link.
-2. **Developers → Webhooks**: two endpoints, both at `https://api.openstay.exostic.com/v1/payments/webhook` (every route is under `API_PREFIX`):
+2. **Developers → Webhooks**: two endpoints, both at `https://api.akoste.exostic.com/v1/payments/webhook` (every route is under `API_PREFIX`):
    - *Your account*: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
      `checkout.session.async_payment_failed`, `checkout.session.expired`, `refund.created`, `refund.updated`,
      `refund.failed`, `charge.dispute.created`, `charge.dispute.closed`, `transfer.created`, and for the monthly donations
@@ -66,7 +66,7 @@ Set `STRIPE_SECRET_KEY` in `openstay-secrets` and Akoste pays through Stripe Con
    other shapes.
 3. A **restricted key** (`rk_live_…`) is enough, with: Checkout Sessions, Refunds, Transfers, Connect → Accounts, Account
    Links and Account Sessions in *Write*; Balance, Balance transactions, Charges, Disputes, PaymentIntents in *Read*.
-4. Into `openstay-secrets`:
+4. Into `akoste-secrets`:
 
    ```env
    STRIPE_SECRET_KEY=sk_test_...
@@ -84,14 +84,14 @@ Set `STRIPE_SECRET_KEY` in `openstay-secrets` and Akoste pays through Stripe Con
 
 With `SMTP_HOST` set, every notice (the code that verifies an email at sign-up, a booking, a message, a calendar conflict) is
 sent by email, in the account's language, with a link to the site's page
-(`src/Contexts/Notifications/Infrastructure/SmtpNoticeService.ts`). Into `openstay-secrets`, for OVH's mailbox:
+(`src/Contexts/Notifications/Infrastructure/SmtpNoticeService.ts`). Into `akoste-secrets`, for OVH's mailbox:
 
 ```env
 SMTP_HOST=ssl0.ovh.net
 SMTP_PORT=465
-SMTP_USER=openstay@exostic.com
+SMTP_USER=akoste@exostic.com
 SMTP_PASSWORD=...
-MAIL_FROM=Akoste <openstay@exostic.com>
+MAIL_FROM=Akoste <akoste@exostic.com>
 ```
 
 For mail to reach the inbox, `exostic.com` needs DKIM on (OVH manager → Emails → DKIM) beside its SPF
@@ -103,14 +103,14 @@ For mail to reach the inbox, `exostic.com` needs DKIM on (OVH manager → Emails
 With a VAPID key pair set, the four notices a person acts on at once (a new message, a booking requested, confirmed or
 cancelled) are also pushed to the devices each account turned on from its account page, once their email is sent (ADR 129,
 `src/Contexts/Notifications/Infrastructure/WebPushNoticePush.ts`). Without the pair nothing is pushed and the site offers no
-push. Make the pair once, on any machine, with `npx web-push generate-vapid-keys`, and put both into `openstay-secrets` (the
+push. Make the pair once, on any machine, with `npx web-push generate-vapid-keys`, and put both into `akoste-secrets` (the
 private key is a secret: never commit it; changing it later asks every device to be turned on again):
 
 ```env
 VAPID_PUBLIC_KEY=B...
 VAPID_PRIVATE_KEY=...
 # optional: who the push services may write to; `mailto:` MAIL_FROM's address when not set
-VAPID_SUBJECT=mailto:openstay@exostic.com
+VAPID_SUBJECT=mailto:akoste@exostic.com
 ```
 
 ## Demo account
@@ -129,9 +129,9 @@ DEMO_EMAILS=demo@exostic.com
 ## Day to day
 
 ```bash
-kubectl -n openstay logs deploy/openstay-api -f
-kubectl -n openstay rollout undo deploy/openstay-api      # back to the previous image
-kubectl -n openstay exec -it postgres-0 -- psql -U openstay openstay
+kubectl -n akoste logs deploy/akoste-api -f
+kubectl -n akoste rollout undo deploy/akoste-api      # back to the previous image
+kubectl -n akoste exec -it postgres-0 -- psql -U akoste akoste
 ```
 
 Postgres runs in the cluster with no backup: schedule `pg_dump` (a CronJob to OVH Object Storage) before real data lives there.
@@ -140,7 +140,7 @@ Postgres runs in the cluster with no backup: schedule `pg_dump` (a CronJob to OV
 
 Akoste signs a person in for an assistant itself, with the account's password and second factor, and issues the tokens of
 its MCP resource (ADR 137, `src/Bootstrap/OAuth`). `OAUTH_ISSUER` (the API's origin) is in [`production/config.env`](production/config.env);
-the server starts once `OAUTH_SIGNING_KEYS` is in `openstay-secrets` too: a JSON Web Key Set of EC P-256 private keys, each with
+the server starts once `OAUTH_SIGNING_KEYS` is in `akoste-secrets` too: a JSON Web Key Set of EC P-256 private keys, each with
 its `kid`, the first one signing. Make one, on any machine, from the repository (it prints the line to paste):
 
 ```bash
@@ -153,15 +153,15 @@ console.log('OAUTH_SIGNING_KEYS=' + JSON.stringify({ keys: [{ ...(await exportJW
 The key is a secret: never commit it. To rotate it, put the new key first and keep the old one after it for an hour (the
 life of an access token), then remove the old one.
 
-`MCP_AUTHORIZATION_SERVER=openstay` in `production/config.env` makes the protected resource metadata name Akoste's issuer
+`MCP_AUTHORIZATION_SERVER=akoste` in `production/config.env` makes the protected resource metadata name Akoste's issuer
 (ADR 137, step 2): an assistant that connects from then on signs in on Akoste, and one connected through the Auth0 tenant
 (`AUTH0_DOMAIN`) keeps working until its tokens lapse, since the tokens of both are accepted. Without `OAUTH_SIGNING_KEYS`
 the server does not start and the metadata keeps naming the tenant, so the switch never names an issuer that does not
 answer. Once deployed, check it from anywhere:
 
 ```bash
-curl -s https://api.openstay.exostic.com/.well-known/oauth-protected-resource/mcp   # authorization_servers: the API's origin
-curl -s https://api.openstay.exostic.com/.well-known/oauth-authorization-server     # the issuer's metadata
+curl -s https://api.akoste.exostic.com/.well-known/oauth-protected-resource/mcp   # authorization_servers: the API's origin
+curl -s https://api.akoste.exostic.com/.well-known/oauth-authorization-server     # the issuer's metadata
 ```
 
 Then validate it in each assistant (ChatGPT, Claude, Codex): connect, sign in with the password and the second factor,

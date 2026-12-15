@@ -6,9 +6,23 @@
 // click elsewhere or on a link followed. Signing out, from the account menu or the mobile menu, forgets the session and
 // goes to the home page.
 (() => {
+  // What a browser kept under the site's former name (openstay.*) is taken up under Akoste's, once, so that no one
+  // is signed out by the rename (the same lines open api.js and nav.js, whichever a page loads first).
+  for (const area of ['localStorage', 'sessionStorage']) {
+    try {
+      const kept = window[area];
+      for (const key of Object.keys(kept).filter(k => k.startsWith('openstay.'))) {
+        const now = `akoste.${key.slice('openstay.'.length)}`;
+        if (kept.getItem(now) === null) kept.setItem(now, kept.getItem(key));
+        kept.removeItem(key);
+      }
+    } catch {
+      /* a private window keeps nothing to take up */
+    }
+  }
   const root = document.documentElement;
-  const TOKEN = 'openstay.token';
-  const SEEN = 'openstay.nav';
+  const TOKEN = 'akoste.token';
+  const SEEN = 'akoste.nav';
   const store = {
     get: key => {
       try {
@@ -58,7 +72,7 @@
   show({ in: !!token, ...(seen || {}) });
 
   const params = new URLSearchParams(location.search);
-  const meta = () => document.querySelector('meta[name="openstay-api"]');
+  const meta = () => document.querySelector('meta[name="akoste-api"]');
   const keep = params.get('api') ? '?api=' + encodeURIComponent(params.get('api')) : '';
 
   async function learn() {
@@ -85,7 +99,7 @@
     store.set(SEEN, JSON.stringify(state));
     show(state);
     // An administrator's badge counts the team's unread too (ADR 153): read it again once that is learnt.
-    if (state.admin && !seen?.admin) window.dispatchEvent(new CustomEvent('openstay:unread-changed'));
+    if (state.admin && !seen?.admin) window.dispatchEvent(new CustomEvent('akoste:unread-changed'));
   }
 
   /** The passport's photo as a small square picture (never at a public address: inline, or read with the token), or null. */
@@ -169,7 +183,7 @@
     const home = header.getAttribute('data-root');
     for (const button of document.querySelectorAll('[data-signout]')) {
       button.addEventListener('click', () => {
-        if (window.OpenStay) window.OpenStay.token.clear();
+        if (window.Akoste) window.Akoste.token.clear();
         else store.remove(TOKEN);
         store.remove(SEEN);
         location.href = home + keep;

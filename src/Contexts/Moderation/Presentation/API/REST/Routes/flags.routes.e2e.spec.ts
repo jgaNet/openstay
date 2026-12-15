@@ -104,7 +104,7 @@ async function flagsOf(admin: Person, accountId: string, count: number): Promise
 const settle = () => new Promise(resolve => setTimeout(resolve, 500));
 
 /** Whether `at` is an instant of Akoste's clock, CLOCK_OFFSET_DAYS ahead of the machine's, between two machine instants. */
-const isOpenStayTime = (at: string, before: number, after: number) =>
+const isAkosteTime = (at: string, before: number, after: number) =>
   Date.parse(at) >= before + OFFSET_DAYS * DAY_MS && Date.parse(at) <= after + OFFSET_DAYS * DAY_MS;
 
 describe('GET /v1/admin/flags', () => {
@@ -205,7 +205,7 @@ describe('Booking → Moderation', () => {
       kind: 'many-cancellations',
       at: expect.any(String),
     });
-    expect(isOpenStayTime(flag.at, before, after)).toBe(true);
+    expect(isAkosteTime(flag.at, before, after)).toBe(true);
 
     // A fifth the same day adds none, and the flagged traveller books and reads as before.
     expect((await command('POST', `/bookings/${bookings[4]}/cancel`, undefined, traveller.token)).status).toBe(
@@ -264,7 +264,7 @@ describe('Messaging → Moderation', () => {
     ).json()) as { travellerId: string; messages: { text: string; sentAt: string }[] };
     expect(conversation.travellerId).toBe(traveller.id);
     expect(flag.at).toBe(conversation.messages[0].sentAt);
-    expect(isOpenStayTime(flag.at, Date.now() - 60_000, Date.now())).toBe(true);
+    expect(isAkosteTime(flag.at, Date.now() - 60_000, Date.now())).toBe(true);
   }, 60_000);
 });
 

@@ -11,8 +11,8 @@
  *   yarn brand:check   refuses a brand not yet applied, a lockup, an icon or a stamp that is not the one the brand draws,
  *                      and a former name still written somewhere.
  *
- * The name is replaced where it stands as a word, never inside an identifier (`window.OpenStay`, `OPENSTAY_TOKEN`,
- * `openstay-icon-256.png` stay as they are), and never in the decisions, the conventions or the guides (docs/,
+ * The name is replaced where it stands as a word, never inside an identifier (`window.Akoste`, `AKOSTE_TOKEN`,
+ * `akoste-icon-256.png` stay as they are), and never in the decisions, the conventions or the guides (docs/,
  * conventions/, CLAUDE.md): those record what was true when they were written. See brand/README.md.
  */
 import { execFileSync } from 'node:child_process';
@@ -149,9 +149,9 @@ function tile({ icon }) {
 /** The files that are the app icon, whole: the tile in an SVG whose opening tag and spacing each file keeps. */
 const ICONS = [
   'site/favicon.svg',
-  'site/brand/openstay-icon.svg',
-  'plugins/openstay/assets/icon.svg',
-  'plugins/openstay/assets/logo.svg',
+  'site/brand/akoste-icon.svg',
+  'plugins/akoste/assets/icon.svg',
+  'plugins/akoste/assets/logo.svg',
 ];
 function iconFile(text, brand) {
   return text.replace(
@@ -253,7 +253,7 @@ async function drawPictures(brand, { icons }) {
       await square.setContent(
         `<body style="margin:0;background:transparent"><svg width="${size}" height="${size}" viewBox="0 0 32 32">${tile(brand)}</svg></body>`,
       );
-      await square.screenshot({ path: join(ROOT, `site/brand/openstay-icon-${size}.png`), omitBackground: true });
+      await square.screenshot({ path: join(ROOT, `site/brand/akoste-icon-${size}.png`), omitBackground: true });
       await square.close();
     }
   await browser.close();

@@ -21,7 +21,7 @@ export function serverUrl(): string {
  * The test run drops them all at its end (jest.teardown.ts, `disposeEphemeralDatabases()`).
  */
 export async function createEphemeralUrl(): Promise<string> {
-  const name = `openstay_test_${randomUUID().replaceAll('-', '')}`;
+  const name = `akoste_test_${randomUUID().replaceAll('-', '')}`;
   await withAdmin(admin => admin.query(`CREATE DATABASE ${identifier(name)}`));
 
   const url = new URL(serverUrl());
@@ -41,7 +41,7 @@ export async function openEphemeralDatabase(): Promise<PostgresDatabase> {
 export async function disposeEphemeralDatabases(): Promise<void> {
   await withAdmin(async admin => {
     const { rows } = await admin.query<{ datname: string }>(
-      "SELECT datname FROM pg_database WHERE datname LIKE 'openstay\\_test\\_%'",
+      "SELECT datname FROM pg_database WHERE datname LIKE 'akoste\\_test\\_%'",
     );
     for (const { datname } of rows) {
       await admin.query(`DROP DATABASE IF EXISTS ${identifier(datname)} WITH (FORCE)`);

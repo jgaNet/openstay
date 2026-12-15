@@ -21,7 +21,7 @@ tools.json       the published contract: the server's instructions and every too
 `tools.json` is what the directory stores at the scan and re-reads daily: a tool whose definition changed is held until
 it passes again, a tool removed goes at once, a tool added is reviewed on its own. The file makes that change visible
 where it is decided, in a pull request: a diff on it is a change to the published contract. `yarn plugin:catalogue`
-says whether it is the catalogue, and the check below holds it. `yarn plugin:zip` writes `plugins/openstay.zip`, the
+says whether it is the catalogue, and the check below holds it. `yarn plugin:zip` writes `plugins/akoste.zip`, the
 archive the portal takes.
 
 `src/Bootstrap/Mcp/plugin.spec.ts` holds the package to the catalogue: every tool a skill or a review case names exists,
@@ -38,7 +38,7 @@ or does not identify the publisher:
   origin is a new plugin); the path can.
 - `plugin.json` → `websiteURL`, `supportURL`, `privacyPolicyURL`, `termsOfServiceURL`: public HTTPS pages, served from
   `site/` (`/support/`, `/privacy/`, `/terms/`, in French and under `/en/`); the publisher is Exostic and the support address
-  openstay@exostic.com, and `/terms/` shows the version in force (`GET /v1/terms`). The privacy policy must name the categories of personal data the tools return (an account's email, a booking's dates and amounts,
+  akoste@exostic.com, and `/terms/` shows the version in force (`GET /v1/terms`). The privacy policy must name the categories of personal data the tools return (an account's email, a booking's dates and amounts,
   the other party's contact once a booking is confirmed, a host's IBAN read back to the host), why, to whom, for how long.
 - `developerName` and `author`: the name verified on the platform (individual or business); the directory shows the
   verified identity, not this field.
@@ -53,14 +53,14 @@ or does not identify the publisher:
 2. In ChatGPT, **Plugins → Add custom MCP server**, the `/mcp` URL, OAuth; the sign-in is Auth0's, the consent lists the
    scopes `defaultScopes` asks for. **Create as a plugin**, then run the review cases of `plugin.json` as prompts.
 3. For the whole package, add this repository's marketplace (`.agents/plugins/marketplace.json`) in the ChatGPT desktop
-   application, install `openstay` from it, and run the cases again: the skills must pick the tools the cases name.
+   application, install `akoste` from it, and run the cases again: the skills must pick the tools the cases name.
 
 ## Submitting it
 
 The whole procedure, the review data and the reviewer details to paste: [`../REVIEWING.md`](../REVIEWING.md).
 
 1. Verify the identity on the platform, hold the `api.apps.write` permission, use a project with global data residency.
-2. `yarn plugin:zip` (the folder as the archive's single top-level directory), and upload `plugins/openstay.zip` at the
+2. `yarn plugin:zip` (the folder as the archive's single top-level directory), and upload `plugins/akoste.zip` at the
    plugin submission portal as a plugin **With MCP**.
 3. Connect the server: the portal hands a token to serve at `/.well-known/openai-apps-challenge` — set
    `OPENAI_APPS_CHALLENGE` to it and redeploy (ADR 113) — then scans the tools and shows the annotations the server
@@ -80,7 +80,7 @@ ChatGPT keeps its own copy of the tools: a tool the server adds or changes is no
 1. Check what the server publishes, as ChatGPT reads it:
 
    ```bash
-   yarn plugin:discover https://api.openstay.exostic.com/mcp
+   yarn plugin:discover https://api.akoste.exostic.com/mcp
    ```
 
    It must end with `the server publishes this contract`. Otherwise it names the tool missing, in another form, or with a
@@ -99,10 +99,10 @@ ChatGPT keeps its own copy of the tools: a tool the server adds or changes is no
 
 `show_listing_preview`, `show_listing_photos`, `show_search_results`, `show_quote`, `show_booking`, `show_availability`, `show_host_dashboard`, `manage_listing_photos` and `edit_listing` are rendered by a host that renders MCP Apps views (ChatGPT, and any host that implements the
 extension) as a card with the listing's photos in a gallery; a host that renders none reads the same answer as text. The view
-is the resource `ui://openstay/listing-preview-v4.html` (`text/html;profile=mcp-app`), one HTML file in `mcp-apps/`, whose
+is the resource `ui://akoste/listing-preview-v4.html` (`text/html;profile=mcp-app`), one HTML file in `mcp-apps/`, whose
 frame may load images from the photos' origin only and connect nowhere.
 
-1. With the MCP Inspector (`npx @modelcontextprotocol/inspector`), connected to `https://api.openstay.exostic.com/mcp`:
+1. With the MCP Inspector (`npx @modelcontextprotocol/inspector`), connected to `https://api.akoste.exostic.com/mcp`:
    **Resources** lists the view, **Read** answers its HTML with `_meta.ui.csp.resourceDomains` naming the bucket's origin;
    **Tools** shows `show_listing_preview` and `show_listing_photos` with `_meta.ui.resourceUri`; calling it for a published listing answers it without
    `arrivalInstructions`. The Inspector's **Apps** tab, where the installed version has one, renders the view.
@@ -143,8 +143,8 @@ Installing from a GitHub address takes a repository's root, so for a test the fo
 clone of this repository:
 
 ```bash
-agy plugin validate --strict plugins/openstay
-agy plugin install ./plugins/openstay
+agy plugin validate --strict plugins/akoste
+agy plugin install ./plugins/akoste
 ```
 
 then `/mcp` in the CLI, the server marked `[Auth Needed]`, **Authenticate**, and the review cases of `plugin.json` as

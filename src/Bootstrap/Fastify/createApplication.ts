@@ -34,10 +34,7 @@ import { NoProviderGrants } from '@Contexts/Accounts/Infrastructure/NoProviderGr
 import { IDelegatedTokens } from '@Contexts/Accounts/Application/Ports/IDelegatedTokens';
 import { JwksDelegatedTokens } from '@Contexts/Accounts/Infrastructure/JwksDelegatedTokens';
 import { NoDelegatedTokens } from '@Contexts/Accounts/Infrastructure/NoDelegatedTokens';
-import {
-  EachDelegatedTokens,
-  OpenStayDelegatedTokens,
-} from '@Contexts/Accounts/Infrastructure/OpenStayDelegatedTokens';
+import { EachDelegatedTokens, AkosteDelegatedTokens } from '@Contexts/Accounts/Infrastructure/AkosteDelegatedTokens';
 import { serveAuthorizationServer } from '@Bootstrap/OAuth/authorizationServer';
 import { PostgresOAuthStore } from '@Bootstrap/OAuth/PostgresOAuthStore';
 import { publicHalf, signingKeysOf } from '@Bootstrap/OAuth/signingKeys';
@@ -88,7 +85,7 @@ import { RatingsOfListings as BookingRatings } from '@Contexts/Booking/Infrastru
 import { reviewRoutes } from '@Contexts/Reviews/Presentation/API/REST/Routes/reviews.routes';
 import { BookingStayFacts } from '@Contexts/Booking/Infrastructure/BookingStayFacts';
 import { BookingStays } from '@Contexts/Reviews/Infrastructure/BookingStays';
-import { openStayClock } from '@SharedKernel/Application/Clock';
+import { akosteClock } from '@SharedKernel/Application/Clock';
 import { systemClock } from '@Architecture/Infrastructure/Clock/SystemClock';
 import { flagRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/flags.routes';
 import { reportRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/reports.routes';
@@ -298,13 +295,13 @@ const NOTICE_DELIVERY_MS = 1_000;
  * is placed by the Base Adresse Nationale (`geocoder`, France only; a test gives a fake).
  * Akoste is an OAuth 2.1 resource server when `AUTH0_DOMAIN` (the tenant's domain) and `MCP_RESOURCE` (the resource's URI,
  * the audience its tokens carry) are set (ADR 103): the tokens the tenant signs for that resource are verified by its keys,
- * the email they carry is read under `OPENSTAY_CLAIMS_NAMESPACE` (`https://openstay.app/` when not set), and the protected
+ * the email they carry is read under `AKOSTE_CLAIMS_NAMESPACE` (`https://akoste.app/` when not set), and the protected
  * resource metadata is served at its well-known paths. Without them, no such token proves anything, and nothing is published.
  * Akoste is also its own authorization server when `OAUTH_ISSUER` (the API's origin, no trailing slash), `MCP_RESOURCE` and
  * `OAUTH_SIGNING_KEYS` (a JSON Web Key Set of EC P-256 private keys, the first one signing) are set (ADR 137): the person
  * signs in there with the account's password and second factor and consents to an assistant, and its tokens are accepted
  * beside the tenant's. The protected resource metadata names the tenant while there is one, and Akoste's issuer once
- * `MCP_AUTHORIZATION_SERVER=openstay`, or when no tenant is configured.
+ * `MCP_AUTHORIZATION_SERVER=akoste`, or when no tenant is configured.
  * When a person revokes an agent, the tenant is asked to forget the grant too, through the Management API application
  * `AUTH0_MGMT_CLIENT_ID` / `AUTH0_MGMT_CLIENT_SECRET` name (ADR 104, best effort); without them, Akoste's own fact alone refuses it.
  * The MCP server is served over Streamable HTTP at `/mcp`, stateless, beside the API, from the fragments under `exposure/`
@@ -377,7 +374,7 @@ export async function createApplication({
   geocoder = new BanAddressGeocoder(),
   authorizationServerDomain = process.env.AUTH0_DOMAIN || undefined,
   mcpResource = process.env.MCP_RESOURCE || undefined,
-  claimsNamespace = process.env.OPENSTAY_CLAIMS_NAMESPACE || undefined,
+  claimsNamespace = process.env.AKOSTE_CLAIMS_NAMESPACE || undefined,
   delegatedTokens,
   managementClientId = process.env.AUTH0_MGMT_CLIENT_ID || undefined,
   managementClientSecret = process.env.AUTH0_MGMT_CLIENT_SECRET || undefined,
@@ -477,7 +474,7 @@ export async function createApplication({
   oauthIssuer?: string | (() => string);
   /** The JSON Web Key Set of the private keys Akoste's tokens are signed with (ADR 137). */
   oauthSigningKeys?: string;
-  /** Which authorization server the protected resource metadata names: `openstay`, or the tenant's while there is one. */
+  /** Which authorization server the protected resource metadata names: `akoste`, or the tenant's while there is one. */
   mcpAuthorizationServer?: string;
   /** What fetches a client's metadata document, for a suite that gives its own network. */
   oauthFetch?: typeof fetch;
@@ -489,7 +486,7 @@ export async function createApplication({
   const database = await PostgresDatabase.open(databaseUrl ?? (await createEphemeralUrl()));
   // Akoste's date is the machine's time plus CLOCK_OFFSET_DAYS days, a whole number, 0 when not set (ADR 59).
   if (!Number.isInteger(clockOffsetDays)) throw new Error('CLOCK_OFFSET_DAYS is a whole number of days');
-  const clock = openStayClock(clockOffsetDays, systemClock);
+  const clock = akosteClock(clockOffsetDays, systemClock);
   const tracker = trackerWiring(database, clock);
   // A proof of transfer nobody answered reads unconfirmed TRANSFER_CONFIRM_DAYS days after it was sent, 7 when not set (feature 73).
   if (!Number.isInteger(transferConfirmDays) || transferConfirmDays < 0) {
@@ -510,13 +507,13 @@ export async function createApplication({
   const oauthStore = ownIssuer ? new PostgresOAuthStore(database) : undefined;
   let oauthCookieKey = '';
   const advertised =
-    ownIssuer && (mcpAuthorizationServer === 'openstay' || !issuer) ? 'openstay' : issuer ? 'provider' : undefined;
+    ownIssuer && (mcpAuthorizationServer === 'akoste' || !issuer) ? 'akoste' : issuer ? 'provider' : undefined;
   const protectedResource: ProtectedResource | undefined =
     mcpResource && advertised
       ? {
           resource: mcpResource,
           get authorizationServers() {
-            return [advertised === 'openstay' ? ownIssuerNow() : issuer!];
+            return [advertised === 'akoste' ? ownIssuerNow() : issuer!];
           },
         }
       : undefined;
@@ -528,7 +525,7 @@ export async function createApplication({
   const tokensOfProvider =
     ownIssuer && ownSigningKeys && mcpResource
       ? new EachDelegatedTokens(
-          new OpenStayDelegatedTokens(
+          new AkosteDelegatedTokens(
             ownIssuerNow,
             mcpResource,
             { keys: ownSigningKeys.map(publicHalf) },
@@ -1000,7 +997,7 @@ export async function createApplication({
     exposures: loadExposures(process.cwd()),
     operations: mcpOperations,
     logger,
-    info: { name: 'openstay', title: 'Akoste', version: process.env.npm_package_version ?? '0.1.0' },
+    info: { name: 'akoste', title: 'Akoste', version: process.env.npm_package_version ?? '0.1.0' },
     webOrigins,
     protectedResource,
     // The views' frames load the photos from where they are stored and from nowhere else (ADR 135): the bucket, or this server.

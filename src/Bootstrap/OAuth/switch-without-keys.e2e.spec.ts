@@ -2,11 +2,11 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * The switch of ADR 137's second step, held to the keys: `MCP_AUTHORIZATION_SERVER=openstay` names Akoste's issuer
+ * The switch of ADR 137's second step, held to the keys: `MCP_AUTHORIZATION_SERVER=akoste` names Akoste's issuer
  * only when its server runs. Without `OAUTH_SIGNING_KEYS` it does not start, and the protected resource metadata keeps
  * naming the tenant, so an assistant is never sent to an issuer that does not answer.
  */
-const RESOURCE = 'https://api.openstay.example/mcp';
+const RESOURCE = 'https://api.akoste.example/mcp';
 
 let app: FastifyApplication;
 beforeAll(async () => {
@@ -14,9 +14,9 @@ beforeAll(async () => {
     delegatedTokens: { verify: async () => null },
     authorizationServerDomain: 'tenant.example.auth0.com',
     mcpResource: RESOURCE,
-    oauthIssuer: 'https://api.openstay.example',
+    oauthIssuer: 'https://api.akoste.example',
     oauthSigningKeys: '',
-    mcpAuthorizationServer: 'openstay',
+    mcpAuthorizationServer: 'akoste',
   });
   await app.start(0);
 });

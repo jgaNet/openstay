@@ -63,7 +63,7 @@ async function open(path, { device = DESKTOP, colorScheme = 'light', standalone 
   });
   await context.addInitScript(standalone => {
     window.__events = [];
-    window.addEventListener('openstay:analytics', e => window.__events.push(e.detail));
+    window.addEventListener('akoste:analytics', e => window.__events.push(e.detail));
     if (standalone) {
       const real = window.matchMedia.bind(window);
       window.matchMedia = query =>

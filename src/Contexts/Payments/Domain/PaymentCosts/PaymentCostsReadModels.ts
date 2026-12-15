@@ -17,8 +17,8 @@ export type ProviderCosts = {
   amount: number;
   fees: number;
   boreByHost: number;
-  boreByOpenStay: number;
-  /** The fees of payments of bookings with a card fee line (feature 90); `boreByHost + boreByOpenStay + boreByTraveller = fees`. */
+  boreByAkoste: number;
+  /** The fees of payments of bookings with a card fee line (feature 90); `boreByHost + boreByAkoste + boreByTraveller = fees`. */
   boreByTraveller: number;
 };
 

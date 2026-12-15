@@ -1,5 +1,5 @@
 {
-  "name": "openstay",
+  "name": "akoste",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -23,7 +23,7 @@
     "plugin:discover": "tsx --tsconfig ./tsconfig.json src/Bootstrap/Mcp/discover.ts",
     "site:pages": "tsx --tsconfig ./tsconfig.json src/Bootstrap/Site/writeIndexablePages.ts",
     "plugin:views": "tsx --tsconfig ./tsconfig.json src/Bootstrap/Mcp/views.ts",
-    "plugin:zip": "cd plugins && rm -f openstay.zip && zip -qr openstay.zip openstay -x '*.DS_Store' && echo plugins/openstay.zip",
+    "plugin:zip": "cd plugins && rm -f akoste.zip && zip -qr akoste.zip akoste -x '*.DS_Store' && echo plugins/akoste.zip",
     "test:site": "node --test --test-concurrency=1 tests/site/understand.test.mjs tests/site/connect.browser.mjs tests/site/messages.browser.mjs tests/site/team-messages.browser.mjs tests/site/install.browser.mjs tests/site/offline.browser.mjs tests/site/mcp-app.browser.mjs tests/site/donate.browser.mjs tests/site/free-hosting.browser.mjs tests/site/direct-channel.browser.mjs tests/site/host-bookings.browser.mjs tests/site/passport.browser.mjs tests/site/payouts.browser.mjs tests/site/login.browser.mjs tests/site/invoices.browser.mjs tests/site/assistant.browser.mjs tests/site/search.browser.mjs tests/site/home.browser.mjs tests/site/nav.browser.mjs",
     "brand:apply": "node brand/brand.mjs apply",
     "brand:check": "node brand/brand.mjs check",

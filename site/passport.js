@@ -3,8 +3,8 @@
 // the bytes; POST …/photo/remove), the stamps of the completed stays, and the travel preferences (PUT …/preferences), never shown.
 // The page decides nothing: every value is the API's to refuse, and a refusal is shown in the page's words.
 (() => {
-  const T = window.OPENSTAY_UI;
-  const S = window.OpenStay;
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
   const esc = S.esc;
   const alertBox = document.getElementById('alert');
   const here = location.pathname;
@@ -75,13 +75,13 @@
     const items = [...list, ...(welcome ? [{ welcome }] : [])];
     items.forEach((s, order) => {
       const inked = s.welcome
-        ? OpenStayInkStamp.welcomeStamp({
+        ? AkosteInkStamp.welcomeStamp({
             key: passport.accountId,
             words: T.welcome,
             day: day(s.welcome.on),
             locale: T.locale,
           })
-        : OpenStayInkStamp.inkStamp({
+        : AkosteInkStamp.inkStamp({
             key: s.bookingId,
             city: s.city,
             country: withCountry ? country(s.country) : '',
@@ -312,7 +312,7 @@
       const done = await command('/accounts/me/passport/photo', { method: 'PUT', auth, raw: file });
       // The avatar of the bar is the passport's photo: the next page learns it again.
       try {
-        localStorage.removeItem('openstay.nav');
+        localStorage.removeItem('akoste.nav');
       } catch {
         /* nothing kept */
       }
@@ -330,7 +330,7 @@
       const done = await command('/accounts/me/passport/photo/remove', { auth });
       // The avatar of the bar is the passport's photo: the next page learns it again.
       try {
-        localStorage.removeItem('openstay.nav');
+        localStorage.removeItem('akoste.nav');
       } catch {
         /* nothing kept */
       }

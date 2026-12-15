@@ -10,7 +10,7 @@ const DAY_MS = 86_400_000;
 export type { Clock };
 
 /** The time `machine` reads plus `offsetDays` days (`CLOCK_OFFSET_DAYS`, 0 when not set): the wiring passes the system clock. */
-export function openStayClock(offsetDays: number, machine: Clock): Clock {
+export function akosteClock(offsetDays: number, machine: Clock): Clock {
   return () => new Date(machine().getTime() + offsetDays * DAY_MS);
 }
 

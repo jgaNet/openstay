@@ -6,7 +6,7 @@
     <title>Akoste</title>
     <meta name="robots" content="noindex, nofollow" />
     <!-- The API this widget reads; empty, it says pre-launch and reads nothing. -->
-    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <meta name="akoste-api" content="https://api.akoste.exostic.com/v1" />
     <style>
       :root {
         color-scheme: light dark;
@@ -160,7 +160,7 @@
           p.textContent = text;
           out.appendChild(p);
         };
-        const meta = document.querySelector('meta[name="openstay-api"]');
+        const meta = document.querySelector('meta[name="akoste-api"]');
         const api = (params.get('api') || (meta && meta.content) || '').replace(/\/$/, '');
         const id = params.get('id') || '';
         if (!api) return say(T.prelaunch, 'muted');

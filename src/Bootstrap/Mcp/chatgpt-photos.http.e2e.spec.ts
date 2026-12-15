@@ -79,7 +79,7 @@ beforeAll(async () => {
     photoNetwork,
     delegatedTokens: authorizationServer,
     authorizationServerDomain: 'tenant.example.auth0.com',
-    mcpResource: 'https://api.openstay.example/mcp',
+    mcpResource: 'https://api.akoste.example/mcp',
     emailVerificationCodes: { propose: () => codes.shift() ?? '000000' },
   });
   await app.start(0);

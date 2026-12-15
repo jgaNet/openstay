@@ -5,8 +5,8 @@
 // card opens the listing's page saying the traveller came from the host's page, so the booking made there says so too. Homes
 // only: a hotel's rooms are not on it.
 (() => {
-  const T = window.OPENSTAY_UI;
-  const S = window.OpenStay;
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
   const alertBox = document.getElementById('alert');
   const { show } = S.page({ T, alertBox, loginHref: '../login/' });
   const esc = S.esc;

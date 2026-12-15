@@ -9,7 +9,7 @@ hundred features (J5b's `clean-3`, kept as the branch `j5b/clean-3`): fourteen c
 [`docs/adr`](docs/adr/README.md), their storms under [`conventions/storms`](conventions/storms). The track's first
 step, the strategic session that declared four contexts (ADR 1), is the first decision of that tree too. The
 benchmark itself, with its requests, its hidden tests and its storms, stays in
-[clean-ddd](https://github.com/jgaNet/clean-ddd/tree/main/docs/evaluations/benchmark/openstay), so that no tree an
+[clean-ddd](https://github.com/jgaNet/clean-ddd/tree/main/docs/evaluations/benchmark/akoste), so that no tree an
 agent works in ever holds the tests that grade it.
 
 An application built on the Clean Architecture and Domain-Driven Design reference implementation
@@ -40,7 +40,7 @@ transport is [`src/Bootstrap/Mcp`](src/Bootstrap/Mcp/README.md). The catalogue i
 shared by ChatGPT and Codex) reviews and lists (ADR 113): each tool says as `_meta`, from its fragment, who may call it
 and under which scopes, the read of the account is the profile, a refusal for want of a caller or a scope carries the
 challenge the client signs in or steps up on, and the host is proved at `/.well-known/openai-apps-challenge` by the
-token `OPENAI_APPS_CHALLENGE` holds. The package the directory installs is [`plugins/openstay`](plugins/openstay/README.md)
+token `OPENAI_APPS_CHALLENGE` holds. The package the directory installs is [`plugins/akoste`](plugins/akoste/README.md)
 (ADR 114): the manifest and its listing, five skills that sequence the tools (the search on the full price, the booking
 and the payment on approval, the host's bookings, the host's money), the MCP configuration that asks at the link for the
 reads alone (ADR 116), the review cases; `plugin.spec.ts` holds it to the catalogue.
@@ -59,7 +59,7 @@ JSON Web Key Set of EC P-256 private keys) are set: a client registers by its me
 signs in on Akoste's page with the account's password and, when it is on, its second factor, at every authorization, and
 consents there, which makes the delegation; the access token is a JWT for the MCP resource, an hour long, carrying the
 account's session epoch, and the refresh token is rotated at each use. Its tokens are accepted beside the tenant's; the
-protected resource metadata names Akoste's issuer once `MCP_AUTHORIZATION_SERVER=openstay`, or when no tenant is set.
+protected resource metadata names Akoste's issuer once `MCP_AUTHORIZATION_SERVER=akoste`, or when no tenant is set.
 
 An agent acts under a delegation the person reads and revokes (ADR 104): the first call of a (account, client) pair makes
 it, every call is held at the transport to the scopes the tool's fragment names (`InsufficientScope`, naming the scope
@@ -127,7 +127,7 @@ code does and nothing more.
 (Claude by Anthropic's documented install link, ChatGPT by its custom MCP server steps until the app's address is set,
 Gemini as coming soon, any other MCP client by the URL), and the example prompts with the tools that answer them. A new
 assistant is an entry there and its words in [`site/connect-i18n.js`](site/connect-i18n.js). Two meta tags override the
-registry at deploy time: `openstay-mcp` (the endpoint) and `openstay-chatgpt-app` (the app's page in ChatGPT's
+registry at deploy time: `akoste-mcp` (the endpoint) and `akoste-chatgpt-app` (the app's page in ChatGPT's
 directory, once published). `tests/site/connect.spec.ts` holds the registry, the links, the translations, the SEO and
 the colour contrasts in `yarn test:units`; `yarn test:site` runs the page in Chromium (both languages, phone and
 desktop, light and dark, clipboard, keyboard, axe), every outside host mocked.

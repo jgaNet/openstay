@@ -1,11 +1,11 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "openstay",
+  "name": "akoste",
   "version": "0.1.0",
   "description": "Find, book and pay for a stay with a host, or run your listings and bookings as a host, on Akoste: the platform takes no commission.",
   "author": {
     "name": "Exostic",
-    "email": "openstay@exostic.com",
+    "email": "akoste@exostic.com",
     "url": "https://akoste.exostic.com"
   },
   "homepage": "https://akoste.exostic.com",
@@ -105,7 +105,7 @@
             }
           ]
         },
-        "demo_recording_url": "https://openstay.example/plugin/demo",
+        "demo_recording_url": "https://akoste.example/plugin/demo",
         "commerce": true,
         "commerce_description": "A traveller books a stay with a host through the plugin, on their own approval granted on Akoste's page. Payment is never taken in the conversation: the plugin hands the traveller the payment provider's hosted page, where they pay themselves; Akoste takes no commission on the stay."
       },

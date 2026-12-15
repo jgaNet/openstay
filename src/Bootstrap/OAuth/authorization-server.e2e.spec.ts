@@ -18,7 +18,7 @@ import { stepAt } from '@Contexts/Accounts/Domain/Account/TwoFactor';
  * password and second factor on Akoste's page, the consent made the delegation, the token for the MCP resource, a call to a
  * tool with it, the refresh and its rotation, the revocation from the account, and a token the account has moved on from.
  */
-const RESOURCE = 'https://api.openstay.example/mcp';
+const RESOURCE = 'https://api.akoste.example/mcp';
 const REDIRECT = 'https://assistant.example/callback';
 const DOCUMENT_CLIENT = 'https://assistant.example/oauth/client.json';
 const SCOPE = 'profile:read booking:read';
@@ -81,7 +81,7 @@ let api: string;
 const SERVER = new URL(
   process.env.TEST_DATABASE_URL || process.env.DATABASE_URL || 'postgresql://postgres@127.0.0.1:55432/postgres',
 );
-const DATABASE = `openstay_test_${randomUUID().replaceAll('-', '')}`;
+const DATABASE = `akoste_test_${randomUUID().replaceAll('-', '')}`;
 const databaseUrl = Object.assign(new URL(SERVER), { pathname: `/${DATABASE}` }).toString();
 async function onDatabase<T>(url: string, run: (client: PgClient) => Promise<T>): Promise<T> {
   const client = new PgClient({ connectionString: url });
@@ -107,7 +107,7 @@ beforeAll(async () => {
     oauthIssuer: () => app.address,
     oauthSigningKeys: JSON.stringify({ keys: [jwk] }),
     mcpResource: RESOURCE,
-    mcpAuthorizationServer: 'openstay',
+    mcpAuthorizationServer: 'akoste',
     oauthFetch: documents as typeof fetch,
     logger,
     adminEmails: ADMIN,
@@ -350,7 +350,7 @@ async function callTool(accessToken: string, name: string) {
   const transport = new StreamableHTTPClientTransport(new URL(`${origin}/mcp`), {
     requestInit: { headers: { authorization: `Bearer ${accessToken}` } },
   });
-  const client = new Client({ name: 'openstay-oauth-suite', version: 'test' });
+  const client = new Client({ name: 'akoste-oauth-suite', version: 'test' });
   await client.connect(transport);
   try {
     return (await client.callTool({ name, arguments: {} })) as {

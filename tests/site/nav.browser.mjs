@@ -70,7 +70,7 @@ async function open(path, { device = DESKTOP, roles, admin = false, photo = null
     await context.addInitScript(token => {
       if (sessionStorage.getItem('seeded')) return;
       sessionStorage.setItem('seeded', '1');
-      localStorage.setItem('openstay.token', token);
+      localStorage.setItem('akoste.token', token);
     }, TOKEN);
   }
   const page = await context.newPage();
@@ -152,11 +152,11 @@ for (const lang of ['fr', 'en']) {
 test('a traveller who lets no home, and is no administrator, sees neither the host’s entries nor the administration', async () => {
   const { page, context } = await open('/account/', { roles: ['traveller'] });
   try {
-    await page.waitForFunction(() => localStorage.getItem('openstay.nav'));
+    await page.waitForFunction(() => localStorage.getItem('akoste.nav'));
     await page.locator('.account-btn').click();
     assert.deepEqual(await visible(page, '#account-menu > a'), ['Mon compte', 'Mes réservations', 'Messages', 'Mon passeport', 'Mes dons']); // prettier-ignore
     // What was learnt is kept for the next page, which draws its header in its final state at once.
-    const kept = JSON.parse(await page.evaluate(() => localStorage.getItem('openstay.nav')));
+    const kept = JSON.parse(await page.evaluate(() => localStorage.getItem('akoste.nav')));
     assert.equal(kept.host, false);
     assert.equal(kept.admin, false);
     assert.ok(!JSON.stringify(kept).includes(TOKEN), 'the token itself is not kept again');
@@ -241,8 +241,8 @@ test('signing out from the mobile menu forgets the session and goes home', async
     await page.locator('.menu-btn').click();
     await page.locator('#nav-panel [data-signout]').click();
     await page.waitForURL(url => url.pathname === '/en/');
-    assert.equal(await page.evaluate(() => localStorage.getItem('openstay.token')), null);
-    assert.equal(await page.evaluate(() => localStorage.getItem('openstay.nav')), null);
+    assert.equal(await page.evaluate(() => localStorage.getItem('akoste.token')), null);
+    assert.equal(await page.evaluate(() => localStorage.getItem('akoste.nav')), null);
     assert.equal(await page.locator('.bar-actions > a.primary').isVisible(), true);
   } finally {
     await context.close();
@@ -270,7 +270,7 @@ test('signed in, the account button shows the account’s avatar: the first lett
   ]) {
     const { page, context, errors } = await open('/', { roles: ['traveller'], photo });
     try {
-      await page.waitForFunction(() => localStorage.getItem('openstay.nav'));
+      await page.waitForFunction(() => localStorage.getItem('akoste.nav'));
       const avatar = page.locator('.account-btn .avatar');
       await page.waitForFunction(k => document.documentElement.classList.contains(`has-avatar-${k}`), expect);
       const drawn = await avatar.evaluate(e => ({

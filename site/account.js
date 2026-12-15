@@ -1,7 +1,7 @@
-// The account pages: sign-up, sign-in, my account. The client is api.js; the texts are the page's OPENSTAY_UI.
+// The account pages: sign-up, sign-in, my account. The client is api.js; the texts are the page's AKOSTE_UI.
 (() => {
-  const T = window.OPENSTAY_UI;
-  const S = window.OpenStay;
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
   const kind = document.body.dataset.page;
   const alertBox = document.getElementById('alert');
   const { show, hide, reason, command, busy } = S.page({

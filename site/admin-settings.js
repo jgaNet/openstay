@@ -4,8 +4,8 @@
 // (…/merge) or refuses it with a reason the hosts read (…/refuse). Each is decided at once by the API, for every listing that
 // proposed the same words, and the proposal leaves the queue.
 (() => {
-  const T = window.OPENSTAY_UI;
-  const S = window.OpenStay;
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
   const alertBox = document.getElementById('alert');
   const { show, hide, command, busy } = S.page({ T, alertBox, loginHref: '../../login/' });
   const esc = S.esc;

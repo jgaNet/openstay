@@ -17,16 +17,16 @@ export function paymentCostsOf(
   const bookingFees = feesOf('booking');
   const boreByTraveller = lines.find(line => line.kind === 'booking')?.feesBorneByTraveller ?? 0;
   const boreByHost = bookingFees - boreByTraveller;
-  const boreByOpenStay = feesOf('donation');
+  const boreByAkoste = feesOf('donation');
 
   return {
     month,
     provider: {
       payments: lines.reduce((total, line) => total + line.payments, 0),
       amount: lines.reduce((total, line) => total + line.amount, 0),
-      fees: boreByHost + boreByOpenStay + boreByTraveller,
+      fees: boreByHost + boreByAkoste + boreByTraveller,
       boreByHost,
-      boreByOpenStay,
+      boreByAkoste,
       boreByTraveller,
     },
     direct: { payments: direct.payments, amount: direct.amount, fees: 0 },

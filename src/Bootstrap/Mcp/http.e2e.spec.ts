@@ -5,7 +5,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 import { loadExposures } from './exposure';
-import { refusalOf } from './OpenStayMcpServer';
+import { refusalOf } from './AkosteMcpServer';
 
 /**
  * The MCP server over Streamable HTTP (ADR 105): one endpoint beside the API, stateless, serving the same catalogue as
@@ -14,8 +14,8 @@ import { refusalOf } from './OpenStayMcpServer';
  * refused; the server opens no stream. The authorization server is stood in for: `delegated:<subject>:<email>:<client>:<scopes>`.
  */
 const ISSUER = 'https://tenant.example.auth0.com/';
-const RESOURCE = 'https://api.openstay.example/mcp';
-const WEB_ORIGIN = 'https://app.openstay.example';
+const RESOURCE = 'https://api.akoste.example/mcp';
+const WEB_ORIGIN = 'https://app.akoste.example';
 
 const authorizationServer = {
   async verify(token: string) {
@@ -106,7 +106,7 @@ async function account(
 /** An MCP client over the endpoint, with the headers a request carries. */
 async function connect(headers: Record<string, string> = {}): Promise<{ client: Client; close(): Promise<void> }> {
   const transport = new StreamableHTTPClientTransport(endpoint, { requestInit: { headers } });
-  const client = new Client({ name: 'openstay-http-suite', version: 'test' });
+  const client = new Client({ name: 'akoste-http-suite', version: 'test' });
   await client.connect(transport);
   return { client, close: () => client.close() };
 }
@@ -146,9 +146,9 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
     await command('POST', `/listings/${listingId}/publish`, undefined, host.token);
   });
 
-  it('says who it is when a client connects: openstay, which a person reads as Akoste', async () => {
+  it('says who it is when a client connects: akoste, which a person reads as Akoste', async () => {
     const { client, close } = await connect();
-    expect(client.getServerVersion()).toMatchObject({ name: 'openstay', title: 'Akoste' });
+    expect(client.getServerVersion()).toMatchObject({ name: 'akoste', title: 'Akoste' });
     await close();
   });
 
@@ -175,12 +175,12 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
       error: 'AuthenticationRequired',
       message: expect.any(String),
       status: 401,
-      resource_metadata: 'https://api.openstay.example/.well-known/oauth-protected-resource/mcp',
+      resource_metadata: 'https://api.akoste.example/.well-known/oauth-protected-resource/mcp',
     });
     // The challenge a client opens its sign-in on (ADR 113): the metadata, the scopes the tool wants, a sentence.
     expect(result._meta).toEqual({
       'mcp/www_authenticate': [
-        `Bearer resource_metadata="https://api.openstay.example/.well-known/oauth-protected-resource/mcp", error="insufficient_scope", error_description="Sign in to Akoste to continue", scope="booking:write"`,
+        `Bearer resource_metadata="https://api.akoste.example/.well-known/oauth-protected-resource/mcp", error="insufficient_scope", error_description="Sign in to Akoste to continue", scope="booking:write"`,
       ],
     });
     await close();
@@ -197,7 +197,7 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
     const response = await rpc({ authorization: 'Bearer not-a-token-anyone-signed' });
     expect(response.status).toBe(401);
     expect(response.headers.get('www-authenticate')).toBe(
-      `Bearer resource_metadata="https://api.openstay.example/.well-known/oauth-protected-resource/mcp", error="invalid_token"`,
+      `Bearer resource_metadata="https://api.akoste.example/.well-known/oauth-protected-resource/mcp", error="invalid_token"`,
     );
     expect(await response.json()).toMatchObject({ error: 'InvalidToken' });
 

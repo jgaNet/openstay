@@ -5,8 +5,8 @@
 // (POST /accounts/me/approvals/{id}/grant), which runs the operation at once (ADR 119): the page follows it to its outcome,
 // offers to try again after a rule refused it, and lets the person say no instead (POST .../refuse).
 (() => {
-  const T = window.OPENSTAY_UI;
-  const S = window.OpenStay;
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
   const alertBox = document.getElementById('alert');
   const { show, hide, command, busy } = S.page({ T, alertBox, loginHref: '../login/' });
   const esc = S.esc;

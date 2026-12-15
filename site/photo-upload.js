@@ -4,8 +4,8 @@
 // file chosen as its own command (POST /photo-upload-links/{secret}/photos), and says which went in and which did not, and why.
 // The page decides nothing: an expired, closed or replaced link is the API's word, in the page's.
 (() => {
-  const T = window.OPENSTAY_UI;
-  const S = window.OpenStay;
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
   const alertBox = document.getElementById('alert');
   const { show, command } = S.page({ T, alertBox, loginHref: '../login/', onSignedOut: () => undefined });
   const esc = S.esc;

@@ -7,7 +7,7 @@ import vm from 'node:vm';
 
 const sandbox = { URLSearchParams, Intl };
 vm.runInNewContext(readFileSync(new URL('../../site/understand.js', import.meta.url), 'utf8'), sandbox);
-const U = sandbox.OpenStayUnderstand;
+const U = sandbox.AkosteUnderstand;
 /** The sandbox's values as this realm's, so that deepEqual compares their content only. */
 const here = v => JSON.parse(JSON.stringify(v));
 const understand = (...a) => U.understand(...a);

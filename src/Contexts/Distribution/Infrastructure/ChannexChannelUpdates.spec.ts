@@ -1,6 +1,6 @@
 import { ChannexChannelUpdates } from './ChannexChannelUpdates';
 
-const KEY = 'a-key-configured-on-openstay';
+const KEY = 'a-key-configured-on-akoste';
 
 const body = JSON.stringify({
   data: [

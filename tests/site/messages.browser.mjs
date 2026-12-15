@@ -16,7 +16,7 @@ const require = createRequire(import.meta.url);
 const SITE = join(process.cwd(), 'site');
 const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
 const SHOTS = process.env.SCREENSHOTS || '';
-const API = 'https://api.openstay.exostic.com/v1';
+const API = 'https://api.akoste.exostic.com/v1';
 
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.xml': 'application/xml', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json' }; // prettier-ignore
 
@@ -231,7 +231,7 @@ async function open(path, { device = DESKTOP, colorScheme = 'light', w = world()
       return route.fulfill({ status: 200, contentType: 'text/css', body: '' });
     return route.fulfill({ status: 200, contentType: 'text/html', body: '<title>mocked</title>' });
   });
-  await context.addInitScript(() => localStorage.setItem('openstay.token', 'a-token'));
+  await context.addInitScript(() => localStorage.setItem('akoste.token', 'a-token'));
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));

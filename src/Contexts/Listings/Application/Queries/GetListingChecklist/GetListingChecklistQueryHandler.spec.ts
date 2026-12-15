@@ -7,7 +7,7 @@ import { SuspendedBy } from '@Contexts/Listings/Domain/Listing/SuspendedBy';
 import { textsFor } from './ChecklistTexts';
 import { checklistOf } from './GetListingChecklistQueryHandler';
 
-const SITE = 'https://openstay.example';
+const SITE = 'https://akoste.example';
 const { texts } = textsFor('fr');
 const paris = CityRegistrationRule.create({ required: true, pattern: '\\d{13}' }).data as CityRegistrationRule;
 

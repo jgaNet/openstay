@@ -21,7 +21,7 @@ interface Shown {
 
 /** The service worker run against a fake `self` at `scope`: what it listens to, what it shows and which windows it opens. */
 function worker(
-  scope = 'https://openstay.example.test/',
+  scope = 'https://akoste.example.test/',
   windows: { url: string }[] = [],
   globals: Record<string, unknown> = {},
 ) {
@@ -104,7 +104,7 @@ describe('the installable site', () => {
         json: () => ({
           title: 'Nouveau message',
           body: 'Vous avez reçu un nouveau message sur Akoste.',
-          url: 'https://openstay.example.test/messages/#c1',
+          url: 'https://akoste.example.test/messages/#c1',
           tag: 'conversation-c1',
         }),
       },
@@ -115,8 +115,8 @@ describe('the installable site', () => {
         options: expect.objectContaining({
           body: 'Vous avez reçu un nouveau message sur Akoste.',
           tag: 'conversation-c1',
-          icon: 'https://openstay.example.test/brand/openstay-icon-256.png',
-          data: { url: 'https://openstay.example.test/messages/#c1' },
+          icon: 'https://akoste.example.test/brand/akoste-icon-256.png',
+          data: { url: 'https://akoste.example.test/messages/#c1' },
         }),
       },
     ]);
@@ -133,13 +133,13 @@ describe('the installable site', () => {
       },
     });
     expect(sw.shown.map(s => [s.title, s.options.data.url])).toEqual([
-      ['Hi', 'https://openstay.example.test/'],
-      ['Akoste', 'https://openstay.example.test/'],
+      ['Hi', 'https://akoste.example.test/'],
+      ['Akoste', 'https://akoste.example.test/'],
     ]);
   });
 
   it('opens the page a tap names, in a window of the site already open when there is one', async () => {
-    const url = 'https://openstay.example.test/en/messages/#c2';
+    const url = 'https://akoste.example.test/en/messages/#c2';
     let closed = 0;
     const notification = { close: () => void closed++, data: { url } };
 
@@ -148,11 +148,11 @@ describe('the installable site', () => {
     expect(none.opened).toEqual([url]);
     expect(closed).toBe(1);
 
-    const open = worker('https://openstay.example.test/', [{ url: 'https://openstay.example.test/account/' }]);
+    const open = worker('https://akoste.example.test/', [{ url: 'https://akoste.example.test/account/' }]);
     await open.fire('notificationclick', { notification });
     expect(open.opened).toEqual([]);
     expect(open.navigated).toEqual([url]);
-    expect(open.focused).toEqual(['https://openstay.example.test/account/']);
+    expect(open.focused).toEqual(['https://akoste.example.test/account/']);
   });
 });
 
@@ -190,7 +190,7 @@ function memoryCaches(fetch: (url: string) => Promise<Response>) {
 }
 
 describe('the installable site offline', () => {
-  const SCOPE = 'https://openstay.example.test/';
+  const SCOPE = 'https://akoste.example.test/';
   // The three seconds the network is given pass at once with `late`, never without it.
   const offlineWorker = (pages: Record<string, string>, options: { never?: boolean; late?: boolean } = {}) => {
     const net = network(pages, options);
@@ -212,11 +212,11 @@ describe('the installable site offline', () => {
 
   it('keeps the offline page and my bookings when installed, and drops an older cache when activated', async () => {
     const { sw, memory } = offlineWorker({ '/offline/': 'hors ligne', '/en/offline/': 'offline', '/bookings/': 'mes' });
-    memory.stores.set('openstay-site-v0', new Map());
+    memory.stores.set('akoste-site-v0', new Map());
     await sw.fire('install', {});
     await sw.fire('activate', {});
-    expect([...memory.stores.keys()]).toEqual(['openstay-site-v1']);
-    const kept = [...memory.stores.get('openstay-site-v1')!.keys()];
+    expect([...memory.stores.keys()]).toEqual(['akoste-site-v1']);
+    const kept = [...memory.stores.get('akoste-site-v1')!.keys()];
     expect(kept).toEqual([`${SCOPE}offline/`, `${SCOPE}en/offline/`, `${SCOPE}bookings/`]);
     for (const path of ['offline/index.html', 'en/offline/index.html', 'bookings/index.html', 'en/bookings/index.html'])
       expect(existsSync(join(SITE, path))).toBe(true);
@@ -234,7 +234,7 @@ describe('the installable site offline', () => {
 
   it('shows the copy when the network takes too long', async () => {
     const slow = offlineWorker({}, { never: true, late: true });
-    const cache = await slow.memory.caches.open('openstay-site-v1');
+    const cache = await slow.memory.caches.open('akoste-site-v1');
     await cache.put(`${SCOPE}bookings/`, new Response('kept'));
     expect(await (await slow.ask(`${SCOPE}bookings/`))!.text()).toBe('kept');
   });
@@ -256,7 +256,7 @@ describe('the installable site offline', () => {
 
   it('leaves another origin (the API, the fonts) and anything but a read to the browser', async () => {
     const { ask, net } = offlineWorker({});
-    expect(await ask('https://api.openstay.example.test/v1/bookings/mine', { mode: 'cors' })).toBeUndefined();
+    expect(await ask('https://api.akoste.example.test/v1/bookings/mine', { mode: 'cors' })).toBeUndefined();
     expect(await ask(`${SCOPE}bookings/`, { method: 'POST' })).toBeUndefined();
     expect(net.asked).toEqual([]);
   });

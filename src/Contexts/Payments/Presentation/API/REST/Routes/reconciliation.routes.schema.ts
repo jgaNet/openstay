@@ -17,13 +17,13 @@ export const ReconcileResSchema = {
         type: 'array',
         items: {
           type: 'object',
-          required: ['type', 'reference', 'currency', 'provider', 'openstay'],
+          required: ['type', 'reference', 'currency', 'provider', 'akoste'],
           properties: {
             type: { type: 'string' },
             reference: { type: 'string' },
             currency: { type: 'string' },
             provider: { type: ['number', 'null'] },
-            openstay: { type: ['number', 'null'] },
+            akoste: { type: ['number', 'null'] },
           },
         },
       },

@@ -28,8 +28,8 @@ describe('The calendar file of a listing', () => {
       at,
     );
     expect(file.events).toEqual([
-      { uid: 'booking-booking-1@openstay', start: '2027-03-12', end: '2027-03-14', summary: 'Booked' },
-      { uid: 'booking-booking-2@openstay', start: '2027-03-20', end: '2027-03-21', summary: 'Booked' },
+      { uid: 'booking-booking-1@akoste', start: '2027-03-12', end: '2027-03-14', summary: 'Booked' },
+      { uid: 'booking-booking-2@akoste', start: '2027-03-20', end: '2027-03-21', summary: 'Booked' },
     ]);
   });
 
@@ -39,8 +39,8 @@ describe('The calendar file of a listing', () => {
       at,
     );
     expect(file.events).toEqual([
-      { uid: 'blocked-listing-1-2027-03-09@openstay', start: '2027-03-09', end: '2027-03-11', summary: 'Blocked' },
-      { uid: 'blocked-listing-1-2027-03-15@openstay', start: '2027-03-15', end: '2027-03-16', summary: 'Blocked' },
+      { uid: 'blocked-listing-1-2027-03-09@akoste', start: '2027-03-09', end: '2027-03-11', summary: 'Blocked' },
+      { uid: 'blocked-listing-1-2027-03-15@akoste', start: '2027-03-15', end: '2027-03-16', summary: 'Blocked' },
     ]);
   });
 
@@ -55,7 +55,7 @@ describe('The calendar file of a listing', () => {
       }),
       at,
     );
-    expect(file.events.map(each => each.uid)).toEqual(['booking-waiting@openstay']);
+    expect(file.events.map(each => each.uid)).toEqual(['booking-waiting@akoste']);
   });
 
   it('answers the stamp as an ISO instant and renders CRLF lines with the dates and no private detail', () => {
@@ -68,7 +68,7 @@ describe('The calendar file of a listing', () => {
         'VERSION:2.0',
         'PRODID:-//Akoste//Calendar//EN',
         'BEGIN:VEVENT',
-        'UID:booking-booking-1@openstay',
+        'UID:booking-booking-1@akoste',
         'DTSTAMP:20270310T093045Z',
         'DTSTART;VALUE=DATE:20270312',
         'DTEND;VALUE=DATE:20270313',

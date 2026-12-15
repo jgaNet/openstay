@@ -7,7 +7,7 @@ import { JwksDelegatedTokens } from './JwksDelegatedTokens';
  * another audience or a past expiry answer null; the claims are read as Auth0 writes them (ADR 103's addendum).
  */
 const ISSUER = 'https://tenant.example.auth0.com/';
-const AUDIENCE = 'https://api.openstay.example/mcp';
+const AUDIENCE = 'https://api.akoste.example/mcp';
 
 let signer: CryptoKey;
 let tokens: JwksDelegatedTokens;
@@ -39,8 +39,8 @@ const auth0Claims = {
   sub: 'auth0|6500',
   azp: 'client-1',
   scope: 'booking:read booking:write',
-  'https://openstay.app/email': 'ana@example.com',
-  'https://openstay.app/email_verified': true,
+  'https://akoste.app/email': 'ana@example.com',
+  'https://akoste.app/email_verified': true,
 };
 
 describe('JwksDelegatedTokens', () => {

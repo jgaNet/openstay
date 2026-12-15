@@ -3,7 +3,7 @@
 // a dialog with the steps for the device it is on (iPhone and iPad from Safari's Share menu, a Mac from Safari's File menu,
 // Android and computers from the browser's menu). Once the site runs as the app, the controls are hidden.
 (() => {
-  const T = window.OPENSTAY_INSTALL_UI;
+  const T = window.AKOSTE_INSTALL_UI;
   const controls = () => document.querySelectorAll('[data-install]');
   if (!T) return;
 
@@ -59,7 +59,7 @@
 
   async function install(event) {
     event.preventDefault();
-    window.dispatchEvent(new CustomEvent('openstay:analytics', { detail: { name: 'app_install_clicked', device } }));
+    window.dispatchEvent(new CustomEvent('akoste:analytics', { detail: { name: 'app_install_clicked', device } }));
     if (offer) {
       const prompt = offer;
       offer = null;

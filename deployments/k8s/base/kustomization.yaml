@@ -3,7 +3,7 @@ kind: Kustomization
 
 labels:
   - pairs:
-      app.kubernetes.io/part-of: openstay
+      app.kubernetes.io/part-of: akoste
     includeSelectors: false
 
 resources:

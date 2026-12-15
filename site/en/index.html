@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <meta name="akoste-api" content="https://api.akoste.exostic.com/v1" />
     <title>Akoste — Stays in people's homes, 0% commission</title>
     <meta
       name="description"
@@ -17,10 +17,10 @@
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#123447" />
     <!-- Akoste's page in ChatGPT's app directory, e.g. https://chatgpt.com/apps/...; empty until the app is published, and the link is hidden. -->
-    <meta name="openstay-chatgpt-app" content="" />
+    <meta name="akoste-chatgpt-app" content="" />
     <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="../manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="../brand/openstay-icon-256.png" />
+    <link rel="apple-touch-icon" href="../brand/akoste-icon-256.png" />
     <meta name="apple-mobile-web-app-title" content="Akoste" />
     <link rel="alternate" type="text/plain" href="../llms.txt" title="llms.txt" />
 
@@ -276,7 +276,7 @@
         <div class="ask-send">
           <button type="button" id="ask-go" aria-haspopup="menu" aria-expanded="false" aria-controls="ask-menu"><svg aria-hidden="true" style="width:18px;height:18px"><use href="#ic-search"/></svg><span id="ask-go-label">Ask</span><svg aria-hidden="true" viewBox="0 0 12 12" style="width:12px;height:12px"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <div class="ask-menu" id="ask-menu" role="menu" aria-label="Where to ask" hidden>
-            <button type="button" role="menuitemradio" aria-checked="true" data-dest="openstay">On Akoste <small>· search</small></button>
+            <button type="button" role="menuitemradio" aria-checked="true" data-dest="akoste">On Akoste <small>· search</small></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-dest="chatgpt">In ChatGPT <span aria-hidden="true">↗</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-dest="claude">In Claude <span aria-hidden="true">↗</span></button>
             <div class="ask-menu-help"><a id="add-chatgpt" href="#" target="_blank" rel="noopener" hidden>Add Akoste to ChatGPT</a><a href="connect/">Connect Akoste to your assistant</a></div>
@@ -443,7 +443,7 @@
   <section id="app" aria-labelledby="app-title">
     <div class="wrap">
       <div class="app-band">
-        <img src="../brand/openstay-icon-256.png" width="96" height="96" alt="" />
+        <img src="../brand/akoste-icon-256.png" width="96" height="96" alt="" />
         <div>
           <h2 id="app-title">Akoste, in your pocket</h2>
           <p class="muted">Install the app to reach your bookings and messages in one tap, and be told of a new message or a booking, even with the site closed. Free, with no app store: it installs from your browser, on a phone as on a computer.</p>
@@ -475,21 +475,21 @@
 
 <script src="../examples.js"></script>
 <script src="../api.js"></script>
-<script>window.OPENSTAY_INSTALL_UI = {"title": "Install the Akoste app", "lede": "The app installs from your browser, for free and with no app store. It opens like an app and receives your notifications: a new message, a request, a booking confirmed or cancelled.", "close": "Close", "devices": {"ios": "On iPhone and iPad", "android": "On Android", "mac": "On a Mac, with Safari", "computer": "On a computer, with Chrome or Edge"}, "steps": {"ios": ["Open this page in <b>Safari</b>.", "Tap <b>Share</b> (the square with an arrow pointing up).", "Choose <b>Add to Home Screen</b>, then <b>Add</b>."], "android": ["Open this page in <b>Chrome</b>.", "Tap the <b>⋮</b> menu at the top right.", "Choose <b>Install app</b> (or <b>Add to Home screen</b>)."], "mac": ["In Safari, open the <b>File</b> menu.", "Choose <b>Add to Dock</b>, then <b>Add</b>."], "computer": ["Click the install icon in the address bar, or open the browser's <b>⋮</b> menu.", "Choose <b>Install Akoste</b>."]}};</script>
+<script>window.AKOSTE_INSTALL_UI = {"title": "Install the Akoste app", "lede": "The app installs from your browser, for free and with no app store. It opens like an app and receives your notifications: a new message, a request, a booking confirmed or cancelled.", "close": "Close", "devices": {"ios": "On iPhone and iPad", "android": "On Android", "mac": "On a Mac, with Safari", "computer": "On a computer, with Chrome or Edge"}, "steps": {"ios": ["Open this page in <b>Safari</b>.", "Tap <b>Share</b> (the square with an arrow pointing up).", "Choose <b>Add to Home Screen</b>, then <b>Add</b>."], "android": ["Open this page in <b>Chrome</b>.", "Tap the <b>⋮</b> menu at the top right.", "Choose <b>Install app</b> (or <b>Add to Home screen</b>)."], "mac": ["In Safari, open the <b>File</b> menu.", "Choose <b>Add to Dock</b>, then <b>Add</b>."], "computer": ["Click the install icon in the address bar, or open the browser's <b>⋮</b> menu.", "Choose <b>Install Akoste</b>."]}};</script>
 <script src="../install.js"></script>
 <script src="../understand.js"></script>
 <script>
   // Example listings, marked as such on every card.
-  const listings = [...window.OPENSTAY_EXAMPLES.list(), ...window.OPENSTAY_EXAMPLES.rooms()];
+  const listings = [...window.AKOSTE_EXAMPLES.list(), ...window.AKOSTE_EXAMPLES.rooms()];
   // Where the request goes: Akoste's own search, or the person's assistant with Akoste in it. ChatGPT calls the Akoste app
   // by its name (@Akoste), once it is published in its directory and connected; Claude uses the Akoste connector its user
   // added. The links prefill the request (?q=), observed and not documented by either: the person reads it and sends it there.
   // The button opens the menu and a choice sends the request there; Enter and the examples send it where the person
   // asked last. The destination is remembered in this browser only.
-  const DEST = 'openstay.askDestination';
+  const DEST = 'akoste.askDestination';
   const menu = document.getElementById('ask-menu');
   const where = document.getElementById('ask-go');
-  let destination = 'openstay';
+  let destination = 'akoste';
   function choose(dest) {
     const item = menu.querySelector(`[data-dest="${dest}"]`);
     if (!item) return;
@@ -497,7 +497,7 @@
     menu.querySelectorAll('[role=menuitemradio]').forEach(x => x.setAttribute('aria-checked', x === item ? 'true' : 'false'));
     try { localStorage.setItem(DEST, dest); } catch { /* a private window keeps nothing */ }
   }
-  try { choose(localStorage.getItem(DEST) || 'openstay'); } catch { choose('openstay'); }
+  try { choose(localStorage.getItem(DEST) || 'akoste'); } catch { choose('akoste'); }
   const openMenu = open => {
     menu.hidden = !open;
     where.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -521,7 +521,7 @@
   const assistantUrl = text => destination === 'chatgpt'
     ? 'https://chatgpt.com/?q=' + encodeURIComponent('@Akoste ' + text)
     : 'https://claude.ai/new?q=' + encodeURIComponent('With Akoste: ' + text);
-  const chatgptApp = document.querySelector('meta[name="openstay-chatgpt-app"]');
+  const chatgptApp = document.querySelector('meta[name="akoste-chatgpt-app"]');
   if (chatgptApp && chatgptApp.content) {
     const add = document.getElementById('add-chatgpt');
     add.href = chatgptApp.content;
@@ -531,7 +531,7 @@
   // under it, and a suggestion fills them all. "Sur Akoste" opens the search page with the criteria; ChatGPT and Claude
   // receive the sentence the blanks say. The criteria are kept for this tab, so that coming back finds them.
   const UT = { lang: 'en', lead: "I'm looking for", forW: 'for', names: { kind: 'What you are looking for', place: 'Where', dates: 'When', guests: 'Guests', budget: 'Max price a night' }, kinds: { all: 'A place to stay', homes: 'A house or a flat', hotels: 'A hotel room', free: 'A free stay' }, placeLabel: 'A town or a region', placeHint: 'Or your whole request in one sentence.', checkIn: 'Check-in', checkOut: 'Check-out', budgetLabel: 'Max price a night (€)', anyPrice: 'Any price', apply: 'OK', clear: 'No dates', cancel: 'Cancel', remove: 'Remove: {t}' };
-  const U = window.OpenStayUnderstand;
+  const U = window.AkosteUnderstand;
   const askForm = document.getElementById('ask');
   const line = document.getElementById('ask-sentence');
   const editor = document.getElementById('ask-edit');
@@ -541,7 +541,7 @@
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const towns = [...new Set(listings.map(l => l.c.split(',')[0].trim()))];
   const EMPTY = () => ({ city: null, region: null, area: null, checkIn: null, checkOut: null, nights: null, month: null, guests: 2, maxPrice: null, pets: false, free: false, kind: null, settings: [] });
-  const KEPT = 'openstay.askCriteria';
+  const KEPT = 'akoste.askCriteria';
   let q = EMPTY();
   try { q = { ...EMPTY(), ...JSON.parse(sessionStorage.getItem(KEPT) || '{}') }; } catch { /* nothing kept */ }
   let opened = null;
@@ -683,10 +683,10 @@
   render();
   askForm.addEventListener('submit', e => {
     e.preventDefault();
-    if (destination !== 'openstay') return void window.open(assistantUrl(U.sentence(q, UT.lang)), '_blank', 'noopener');
+    if (destination !== 'akoste') return void window.open(assistantUrl(U.sentence(q, UT.lang)), '_blank', 'noopener');
     // Where is the one blank a search cannot do without being asked.
     if (!q.city && !q.region) return void openEditor('place');
-    const keep = window.OpenStay && window.OpenStay.keep ? window.OpenStay.keep.slice(1) + '&' : '';
+    const keep = window.Akoste && window.Akoste.keep ? window.Akoste.keep.slice(1) + '&' : '';
     location.href = `search/?${keep}${U.searchQuery(q)}`;
   });
   // A suggestion fills every blank, as if the person had said it; it goes to an assistant straight away, and to Akoste's
@@ -695,7 +695,7 @@
     q = { ...EMPTY(), ...U.understand(c.dataset.ask || c.textContent, { lang: UT.lang, today, towns }) };
     q.guests = q.guests || 2;
     closeEditor(false);
-    if (destination !== 'openstay') return void askForm.requestSubmit();
+    if (destination !== 'akoste') return void askForm.requestSubmit();
     where.focus();
   }));
   // A kind of stay fills the sentence's first blank, then asks where: a search needs a place.

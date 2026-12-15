@@ -1,6 +1,6 @@
 import { noticeEmail, recipientOf } from './NoticeEmails';
 
-const site = 'https://openstay.test';
+const site = 'https://akoste.test';
 
 describe('The notices of a paid stay, as emails (ADR 118)', () => {
   it('tells the host a card payment is received and that the payout follows the arrival', () => {
@@ -93,11 +93,11 @@ describe('The notices of a paid stay, as emails (ADR 118)', () => {
     expect(fr.text).toMatch(/320,50\s€/);
     expect(fr.text).toContain('10 février 2027');
     expect(fr.text).toContain('10:30');
-    expect(fr.text).toContain('https://openstay.test/bookings/#b-1');
+    expect(fr.text).toContain('https://akoste.test/bookings/#b-1');
     const en = noticeEmail({ ...notice, lang: 'en' }, site);
     expect(en.subject).toBe('Your payment is confirmed');
     expect(en.text).toContain('€320.50');
-    expect(en.text).toContain('https://openstay.test/en/bookings/#b-1');
+    expect(en.text).toContain('https://akoste.test/en/bookings/#b-1');
     expect(recipientOf(notice)).toEqual({ accountId: 'traveller-1' });
   });
 });

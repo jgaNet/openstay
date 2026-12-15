@@ -15,7 +15,7 @@ import { ConsentAgentAccessCommandEvent } from '@Contexts/Accounts/Application/C
 import { IAccountQueries } from '@Contexts/Accounts/Domain/Account/Ports/IAccountQueries';
 import { TwoFactorRequired, WrongTwoFactorCode } from '@Contexts/Accounts/Domain/Account/TwoFactorExceptions';
 import { DELEGATION_SCOPES, delegationScopesOf } from '@Contexts/Accounts/Domain/AgentAccess/Scopes';
-import { GRANT_CLAIM, SESSION_EPOCH_CLAIM } from '@Contexts/Accounts/Infrastructure/OpenStayDelegatedTokens';
+import { GRANT_CLAIM, SESSION_EPOCH_CLAIM } from '@Contexts/Accounts/Infrastructure/AkosteDelegatedTokens';
 
 import { codePage, consentPage, languageOf, messagePage, signInPage } from '@Bootstrap/OAuth/interactionPages';
 import { PendingSignIns } from '@Bootstrap/OAuth/pendingSignIns';
@@ -245,7 +245,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
         reply.raw,
         {
           login: { accountId: signedIn.accountId, remember: false, amr: codeStep ? ['pwd', 'otp'] : ['pwd'] },
-          openstay: { sessionEpoch: signedIn.sessionEpoch },
+          akoste: { sessionEpoch: signedIn.sessionEpoch },
         },
         { mergeWithLastSubmission: false },
       );
@@ -261,8 +261,8 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
       if (!csrfHolds(uid, request.body?.csrf)) return html(reply, messagePage(language, 'expired', site), 403);
       const accountId = interaction.session.accountId;
       const clientId = String(interaction.params.client_id);
-      const sessionEpoch = (interaction.lastSubmission as { openstay?: { sessionEpoch?: number } } | undefined)
-        ?.openstay?.sessionEpoch;
+      const sessionEpoch = (interaction.lastSubmission as { akoste?: { sessionEpoch?: number } } | undefined)?.akoste
+        ?.sessionEpoch;
       if (typeof sessionEpoch !== 'number') return html(reply, messagePage(language, 'expired', site), 400);
 
       // The consent is the delegation (ADR 104): made, widened, or granted anew after a revocation (ADR 138), as the person,
@@ -381,9 +381,9 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
       },
       // No client secret: a public client, or one that signs its assertions with a key it publishes (ADR 137).
       extraClientMetadata: {
-        properties: ['openstay_public'],
+        properties: ['akoste_public'],
         validator(_ctx, key, _value, metadata) {
-          if (key !== 'openstay_public') return;
+          if (key !== 'akoste_public') return;
           const method = metadata.token_endpoint_auth_method;
           if (method === 'none') return;
           if (method === 'private_key_jwt' && typeof metadata.jwks_uri === 'string') return;

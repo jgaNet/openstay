@@ -1,6 +1,6 @@
 import { pushMessageOf } from '@Contexts/Notifications/Infrastructure/WebPushNoticePush';
 
-const site = 'https://openstay.example.test/';
+const site = 'https://akoste.example.test/';
 
 describe('a notice worded as a push', () => {
   it('pushes the four notices a person acts on at once, in their language, with the page to open', () => {
@@ -9,18 +9,18 @@ describe('a notice worded as a push', () => {
     ).toEqual({
       title: 'Nouveau message',
       body: 'Vous avez reçu un nouveau message sur Akoste.',
-      url: 'https://openstay.example.test/messages/#c%201',
+      url: 'https://akoste.example.test/messages/#c%201',
       tag: 'conversation-c 1',
     });
     expect(
       pushMessageOf({ id: 'n2', kind: 'booking-requested', hostId: 'h', bookingId: 'b1', lang: 'en' }, site),
-    ).toMatchObject({ title: 'Booking request', url: 'https://openstay.example.test/en/request/#b1', tag: 'n2' });
+    ).toMatchObject({ title: 'Booking request', url: 'https://akoste.example.test/en/request/#b1', tag: 'n2' });
     expect(
       pushMessageOf({ id: 'n3', kind: 'booking-confirmed', hostId: 'h', bookingId: 'b1', lang: 'fr' }, site),
-    ).toMatchObject({ title: 'Réservation confirmée', url: 'https://openstay.example.test/host/' });
+    ).toMatchObject({ title: 'Réservation confirmée', url: 'https://akoste.example.test/host/' });
     expect(
       pushMessageOf({ id: 'n4', kind: 'booking-cancelled', accountId: 'a', bookingId: 'b1', lang: 'en' }, site),
-    ).toMatchObject({ title: 'Booking cancelled', url: 'https://openstay.example.test/en/bookings/#b1' });
+    ).toMatchObject({ title: 'Booking cancelled', url: 'https://akoste.example.test/en/bookings/#b1' });
   });
 
   it('pushes each administrator the message an account wrote to the team, opening the team channel (ADR 153)', () => {
@@ -29,7 +29,7 @@ describe('a notice worded as a push', () => {
     ).toEqual({
       title: 'Message to the team',
       body: 'An account wrote to the Akoste team.',
-      url: 'https://openstay.example.test/en/messages/#inbox-tc1',
+      url: 'https://akoste.example.test/en/messages/#inbox-tc1',
       tag: 'team-conversation-tc1',
     });
   });
