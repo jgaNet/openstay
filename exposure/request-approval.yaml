@@ -8,7 +8,9 @@ mcp:
     the arguments given here: nothing else is called after. operation names it; intentionId and digest are the thing's
     as its read answers them; expiresAt is when the approval lapses; arguments carries what the operation needs beside
     the intention, by name. For a booking: operation "BookStay", intentionId the quote's id, digest the quote's digest
-    and expiresAt its validUntil, from create_booking_quote; arguments may carry an idempotencyKey. For a publication or
+    and expiresAt its validUntil, from create_booking_quote; arguments may carry an idempotencyKey, and carry the
+    traveller's own introduction (introduction) for a listing hosted for free and the event (eventType, from
+    get_event_types) for an event venue. For a publication or
     an archiving: "PublishListing" or "ArchiveListing", intentionId the listing's id and its digest; no arguments. For a
     booking of the person's: "CancelBooking", "AcceptBookingRequest", "PayBooking", "DeclarePaidDirectly" or
     "ConfirmTransfer", intentionId the booking's id and the digest its read answers; no arguments. For a change of dates:

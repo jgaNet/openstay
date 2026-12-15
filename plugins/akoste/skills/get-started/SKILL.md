@@ -31,7 +31,8 @@ Then explain the two things the person will see:
    not try.
 
 Offer three starting points: a search, their bookings (`get_my_bookings`) or, for a host, their listings
-(`get_my_listings`) and the requests waiting for an answer (`get_host_bookings`).
+(`get_my_listings`) and the requests waiting for an answer (`get_host_bookings`); someone who wants to let a place
+starts from its checklist (`get_listing_checklist`).
 
 Do not list every tool. Do not promise anything the catalogue does not do: you never pay, never move money,
 never sign anyone in yourself.

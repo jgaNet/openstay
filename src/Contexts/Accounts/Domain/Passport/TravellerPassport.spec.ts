@@ -191,4 +191,55 @@ describe('TravellerPassport', () => {
     expect(rebuilt.pullDomainEvents()).toEqual([]);
     expect(() => TravellerPassport.fromSnapshot({ ...snapshot, shown: ['email' as never] })).toThrow();
   });
+
+  describe('an upload link for the photo', () => {
+    const secret = 'a'.repeat(40);
+    const later = (minutes: number) => new Date(at.getTime() + minutes * 60_000);
+
+    it('takes one photo within thirty minutes, and is closed by it', () => {
+      const passport = TravellerPassport.openFor(account);
+      passport.setPhoto('photo-1', at);
+      passport.pullDomainEvents();
+
+      const opened = passport.openPhotoUploadLink(secret, at);
+      expect(opened.isSuccess() && opened.data.expiresAt.toISOString()).toBe(later(30).toISOString());
+      expect(passport.pullDomainEvents().map(event => event.name)).toEqual(['PassportPhotoUploadLinkOpenedEvent']);
+
+      const set = passport.setPhotoByLink(secret, 'photo-2', later(29));
+      expect(set.isSuccess() && set.data).toBe('photo-1');
+      expect(passport.photoId).toBe('photo-2');
+      expect(passport.pullDomainEvents().map(event => event.name)).toEqual([
+        'PassportPhotoUploadLinkClosedEvent',
+        'PassportPhotoSetEvent',
+      ]);
+      expect(typeOf(passport.setPhotoByLink(secret, 'photo-3', later(29)))).toBe('PassportPhotoUploadLinkClosed');
+    });
+
+    it('refuses a photo past its thirty minutes, a secret it does not carry, and one a new link replaced', () => {
+      const passport = TravellerPassport.openFor(account);
+      passport.openPhotoUploadLink(secret, at);
+
+      expect(typeOf(passport.setPhotoByLink(secret, 'photo-1', later(30)))).toBe('PassportPhotoUploadLinkExpired');
+      expect(typeOf(passport.setPhotoByLink('b'.repeat(40), 'photo-1', later(1)))).toBe(
+        'PassportPhotoUploadLinkClosed',
+      );
+
+      passport.openPhotoUploadLink('c'.repeat(40), later(1));
+      expect(typeOf(passport.photoUploadLinkOpen(secret, later(2)))).toBe('PassportPhotoUploadLinkClosed');
+      expect(passport.photoUploadLinkOpen('c'.repeat(40), later(2)).isSuccess()).toBe(true);
+      expect(passport.photoId).toBeNull();
+    });
+
+    it('refuses a secret too short to be unguessable, and is kept through storage and erased with the passport', () => {
+      const passport = TravellerPassport.openFor(account);
+      expect(typeOf(passport.openPhotoUploadLink('short', at))).toBe('InvalidPassportPhotoUploadLink');
+
+      passport.openPhotoUploadLink(secret, at);
+      const rebuilt = TravellerPassport.fromSnapshot(passport.toSnapshot());
+      expect(rebuilt.photoUploadLinkOpen(secret, later(1)).isSuccess()).toBe(true);
+
+      rebuilt.erase();
+      expect(rebuilt.toSnapshot().photoUploadLink).toBeNull();
+    });
+  });
 });

@@ -38,6 +38,9 @@ const COMMANDS: Record<string, Build> = {
         quoteId,
         approvalId,
         ...(typeof args.idempotencyKey === 'string' ? { idempotencyKey: args.idempotencyKey } : {}),
+        // A free stay is asked with the traveller's introduction, a venue for an event: the booking's rules need them.
+        ...(typeof args.introduction === 'string' ? { introduction: args.introduction } : {}),
+        ...(typeof args.eventType === 'string' ? { eventType: args.eventType } : {}),
       }),
     ),
   CancelBooking: (bookingId, _args, approvalId) => Result.ok(CancelBookingCommandEvent.set({ bookingId, approvalId })),

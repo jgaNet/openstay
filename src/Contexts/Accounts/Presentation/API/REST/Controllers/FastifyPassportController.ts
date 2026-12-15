@@ -7,6 +7,9 @@ import { DescribePassportCommandEvent } from '@Contexts/Accounts/Application/Com
 import { RemovePassportPhotoCommandEvent } from '@Contexts/Accounts/Application/Commands/RemovePassportPhoto/RemovePassportPhotoCommandEvent';
 import { ReportPassportPhotoCommandEvent } from '@Contexts/Accounts/Application/Commands/ReportPassportPhoto/ReportPassportPhotoCommandEvent';
 import { SetPassportPhotoCommandEvent } from '@Contexts/Accounts/Application/Commands/SetPassportPhoto/SetPassportPhotoCommandEvent';
+import { OpenPassportPhotoUploadLinkCommandEvent } from '@Contexts/Accounts/Application/Commands/OpenPassportPhotoUploadLink/OpenPassportPhotoUploadLinkCommandEvent';
+import { SetPassportPhotoByLinkCommandEvent } from '@Contexts/Accounts/Application/Commands/SetPassportPhotoByLink/SetPassportPhotoByLinkCommandEvent';
+import { GetPassportPhotoUploadLinkQueryHandler } from '@Contexts/Accounts/Application/Queries/GetPassportPhotoUploadLink/GetPassportPhotoUploadLinkQueryHandler';
 import { SetPassportPhotoFromUrlCommandEvent } from '@Contexts/Accounts/Application/Commands/SetPassportPhotoFromUrl/SetPassportPhotoFromUrlCommandEvent';
 import { SetPassportVisibilityCommandEvent } from '@Contexts/Accounts/Application/Commands/SetPassportVisibility/SetPassportVisibilityCommandEvent';
 import { SetTravelPreferencesCommandEvent } from '@Contexts/Accounts/Application/Commands/SetTravelPreferences/SetTravelPreferencesCommandEvent';
@@ -50,6 +53,36 @@ export class FastifyPassportController {
   /** The photo is what the address holds, fetched when the operation runs, whose result is `{ id, url }`. */
   async setPhotoFromUrl(req: FastifyRequest<{ Body: { url: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(SetPassportPhotoFromUrlCommandEvent.set({ url: req.body.url }));
+  }
+
+  /** Answered at once, `{ url, expiresAt }`: the assistant hands the link on. */
+  async openPhotoUploadLink(_: FastifyRequest, reply: FastifyReply) {
+    return reply.awaitCommand(OpenPassportPhotoUploadLinkCommandEvent.set({}));
+  }
+
+  /** The upload link as its page reads it, for whoever holds it; a link nobody opened is a 404. */
+  async photoUploadLink(req: FastifyRequest<{ Params: { secret: string } }>, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(GetPassportPhotoUploadLinkQueryHandler)
+      .handle({ secret: req.params.secret }, req.executionContext);
+    if (result.isFailure()) {
+      const error = result.error as { type?: string; message: string };
+      return reply.code(404).send({ error: error.type, message: error.message });
+    }
+    return result.data;
+  }
+
+  /**
+   * Accepted at once, without signing in: the link is the proof. Whether it is still open, and the photo's type and size, are
+   * decided when the operation runs; its result is `{ id, url }`.
+   */
+  async setPhotoByLink(
+    req: FastifyRequest<{ Params: { secret: string }; Body: Buffer | undefined }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      SetPassportPhotoByLinkCommandEvent.set({ secret: req.params.secret, bytes: new Uint8Array(req.body ?? []) }),
+    );
   }
 
   async removePhoto(_: FastifyRequest, reply: FastifyReply) {

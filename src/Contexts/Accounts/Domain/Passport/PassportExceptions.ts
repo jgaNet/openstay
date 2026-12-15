@@ -129,3 +129,44 @@ export class PassportNotShared extends Exception {
     });
   }
 }
+
+/** A secret the source of randomness proposed that is not one a link may carry: at least 32 letters and digits. */
+export class InvalidPassportPhotoUploadLink extends Exception {
+  constructor() {
+    super({
+      service: 'Accounts',
+      type: 'InvalidPassportPhotoUploadLink',
+      message: 'An upload link carries at least 32 letters and digits',
+    });
+  }
+}
+
+/** A link no passport ever opened. */
+export class PassportPhotoUploadLinkNotFound extends Exception {
+  constructor() {
+    super({ service: 'Accounts', type: 'PassportPhotoUploadLinkNotFound', message: 'This upload link does not exist' });
+  }
+}
+
+/** A link closed: used for a photo already, or replaced by a newer one. */
+export class PassportPhotoUploadLinkClosed extends Exception {
+  constructor() {
+    super({
+      service: 'Accounts',
+      type: 'PassportPhotoUploadLinkClosed',
+      message: 'This upload link was used or replaced: ask for a new one',
+    });
+  }
+}
+
+/** A link past its thirty minutes. */
+export class PassportPhotoUploadLinkExpired extends Exception {
+  constructor(expiredAt: string) {
+    super({
+      service: 'Accounts',
+      type: 'PassportPhotoUploadLinkExpired',
+      message: 'This upload link has expired: ask for a new one',
+      context: { expiredAt },
+    });
+  }
+}
