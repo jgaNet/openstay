@@ -1,5 +1,10 @@
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * The audit log over HTTP (ADR 70): an administrator reads the entries about one subject, the oldest first; anyone else is refused
@@ -11,7 +16,8 @@ const VISITOR = 'audit-visitor-1@example.com';
 let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
-  app = await createApplication({ adminEmails: ADMIN });
+  app = await createApplication({ databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()), adminEmails: ADMIN });
+  administrators = administratorSignUp(suiteDatabaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -28,8 +34,13 @@ const request = (method: string, path: string, body?: unknown, token?: string) =
   });
 
 async function account(email: string): Promise<string> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles: ['traveller'] });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles: ['traveller'],
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   return ((await login.json()) as { token: string }).token;
 }

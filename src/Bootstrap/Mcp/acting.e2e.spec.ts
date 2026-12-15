@@ -11,6 +11,11 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 import { loadExposures } from './exposure';
 import { operations } from './operations';
 import { AkosteMcpServer, refusalOf, type McpSession } from './AkosteMcpServer';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * An administrator acting as an account through their assistant (ADR 125): the account found by its email, a session started with
@@ -26,7 +31,8 @@ const REASON = 'The owner asked us to add the settings to their listing';
 const exposures = loadExposures(process.cwd());
 
 beforeAll(async () => {
-  app = await createApplication({ adminEmails: ADMIN });
+  app = await createApplication({ databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()), adminEmails: ADMIN });
+  administrators = administratorSignUp(suiteDatabaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -61,8 +67,13 @@ async function command(method: string, path: string, body: unknown, token: strin
 }
 
 async function account(email: string, roles: string[]): Promise<{ token: string; id: string }> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const { token } = (await login.json()) as { token: string };
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };
@@ -129,7 +140,10 @@ describe('acting as an account over MCP (ADR 125)', () => {
     const { secret } = (await (await request('POST', '/accounts/me/2fa', {}, admin.token)).json()) as {
       secret: string;
     };
-    expect((await request('POST', '/accounts/me/2fa/confirm', { code: codeOf(secret) }, admin.token)).status).toBe(200);
+    const confirmed = await request('POST', '/accounts/me/2fa/confirm', { code: codeOf(secret) }, admin.token);
+    expect(confirmed.status).toBe(200);
+    // Every session before ended with it: the administrator goes on with the token it was answered (ADR 155).
+    admin.token = ((await confirmed.json()) as { token: string }).token;
     const listingId = (
       await command(
         'POST',

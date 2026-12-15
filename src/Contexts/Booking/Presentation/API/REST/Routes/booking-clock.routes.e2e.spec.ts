@@ -137,7 +137,7 @@ describe('Accounts → Booking', () => {
     onAkostesClock(holds[0].expiresAt, since);
     expect((await command('POST', '/holds', stay, another.token)).status).not.toBe('SUCCESS');
 
-    expect((await command('POST', '/accounts/me/close', undefined, closing.token)).status).toBe('SUCCESS');
+    expect((await request('POST', '/accounts/me/close', {}, closing.token)).status).toBe(200);
 
     let taken = await command('POST', '/holds', stay, another.token);
     for (let attempt = 0; attempt < 200 && taken.status !== 'SUCCESS'; attempt++) {

@@ -1,11 +1,14 @@
 import { createHmac } from 'node:crypto';
 
 import { ExecutionContext } from '@Architecture/Application';
-import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 import { GetOperationQueryHandler } from '@Contexts/Tracker/Application/Queries/GetOperation/GetOperationQueryHandler';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
 
 /**
  * An administrator acts as an account (ADR 125), over HTTP: finds it by its email, starts a session of an hour under its guards
@@ -38,6 +41,7 @@ async function start(clockOffsetDays: number) {
       sent.push(email);
     },
   });
+  administrators = administratorSignUp(databaseUrl, `${ADMIN},${OTHER_ADMIN}`);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 }
@@ -80,8 +84,13 @@ async function command(method: string, path: string, body: unknown, token: strin
 }
 
 async function account(email: string, roles: string[]): Promise<{ token: string; id: string }> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const { token } = (await login.json()) as { token: string };
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };
@@ -111,9 +120,12 @@ function codeOf(secret: string): string {
   return String(binary % 1_000_000).padStart(6, '0');
 }
 
-async function twoFactorOn(token: string): Promise<void> {
+/** Turns two-factor sign-in on, and answers the caller's new token: every session before ended (ADR 155). */
+async function twoFactorOn(token: string): Promise<string> {
   const { secret } = (await (await request('POST', '/accounts/me/2fa', {}, token)).json()) as { secret: string };
-  expect((await request('POST', '/accounts/me/2fa/confirm', { code: codeOf(secret) }, token)).status).toBe(200);
+  const confirmed = await request('POST', '/accounts/me/2fa/confirm', { code: codeOf(secret) }, token);
+  expect(confirmed.status).toBe(200);
+  return ((await confirmed.json()) as { token: string }).token;
 }
 
 async function draftListing(token: string): Promise<string> {
@@ -189,7 +201,7 @@ describe('POST /admin/acting', () => {
       await refusal(await request('POST', '/admin/acting', { accountId: host.id, reason: REASON }, admin.token)),
     ).toEqual({ status: 422, error: 'ActingNeedsTwoFactor' });
 
-    await twoFactorOn(admin.token);
+    admin.token = await twoFactorOn(admin.token);
 
     expect(
       await refusal(

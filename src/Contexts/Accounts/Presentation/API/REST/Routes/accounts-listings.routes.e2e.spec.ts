@@ -128,10 +128,13 @@ describe('Accounts → Listings: a host with a stay to come cannot close, so its
     );
     expect(booked.status).toBe('SUCCESS');
 
-    expect(await behindCommand('POST', '/accounts/me/close', {}, host)).toMatchObject({
-      status: 'ERROR',
-      error: 'StayToCome',
+    const refused = await fetch(`${behindApi}/accounts/me/close`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${host}` },
+      body: '{}',
     });
+    expect(refused.status).toBe(422);
+    expect(await refused.json()).toMatchObject({ error: 'StayToCome' });
     expect(await (await fetch(`${behindApi}/listings/${id}`)).json()).toMatchObject({ id, status: 'published' });
   });
 
@@ -159,7 +162,7 @@ describe('Accounts → Listings', () => {
     expect((await command('POST', `/listings/${id}/publish`, undefined, host.token)).status).toBe('SUCCESS');
     expect(await (await request('GET', `/listings/${id}`)).json()).toMatchObject({ id, status: 'published' });
 
-    expect((await command('POST', '/accounts/me/close', {}, host.token)).status).toBe('SUCCESS');
+    expect((await request('POST', '/accounts/me/close', {}, host.token)).status).toBe(200);
 
     await eventually(async () => (await request('GET', `/listings/${id}`)).status === 404);
   });
@@ -171,7 +174,7 @@ describe('Accounts → Listings', () => {
     const kept = (await command('POST', '/listings', flat, staying.token)).result as { id: string };
     expect((await command('POST', `/listings/${kept.id}/publish`, undefined, staying.token)).status).toBe('SUCCESS');
 
-    expect((await command('POST', '/accounts/me/close', {}, closing.token)).status).toBe('SUCCESS');
+    expect((await request('POST', '/accounts/me/close', {}, closing.token)).status).toBe(200);
 
     expect(await (await request('GET', `/listings/${kept.id}`)).json()).toMatchObject({
       id: kept.id,

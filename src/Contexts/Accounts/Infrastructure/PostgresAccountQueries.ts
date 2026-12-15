@@ -101,8 +101,9 @@ export class PostgresAccountQueries implements IAccountQueries {
   }
 
   async isCurrentSession(id: string, sessionEpoch: number): Promise<boolean> {
+    // A closed account has no email: its tokens prove nothing any more, whatever their epoch (ADR 155).
     const row = await this.database.get<{ id: string }>(
-      'SELECT id FROM accounts WHERE id = ? AND session_epoch = ? AND suspended = 0',
+      'SELECT id FROM accounts WHERE id = ? AND session_epoch = ? AND suspended = 0 AND email IS NOT NULL',
       id,
       sessionEpoch,
     );
@@ -136,19 +137,27 @@ export class PostgresAccountQueries implements IAccountQueries {
     return emails;
   }
 
+  /** An administrator's account is open, not suspended, and its address in ADMIN_EMAILS is verified (ADR 41, ADR 155). */
   async findAdministratorIds(): Promise<string[]> {
     const emails = this.administrators.all();
     if (!emails.length) return [];
     const rows = await this.database.all<{ id: string }>(
-      `SELECT id FROM accounts WHERE email IS NOT NULL AND LOWER(email) IN (${emails.map(() => '?').join(', ')}) ORDER BY id`,
+      `SELECT id FROM accounts WHERE email IS NOT NULL AND email_verified = 1 AND suspended = 0 AND LOWER(email) IN (${emails.map(() => '?').join(', ')}) ORDER BY id`,
       ...emails,
     );
     return rows.map(each => each.id);
   }
 
+  /**
+   * Whether the account is an administrator: its address is in ADMIN_EMAILS and verified, it is open and not suspended (ADR 155).
+   * An address on the list that nobody proved is nobody's: whoever signed up with it is no administrator.
+   */
   async isAdministrator(id: string): Promise<boolean> {
-    const view = await this.findView(id);
-    return view !== null && this.administrators.includes(view.email);
+    const row = await this.database.get<{ email: string }>(
+      'SELECT email FROM accounts WHERE id = ? AND email IS NOT NULL AND email_verified = 1 AND suspended = 0',
+      id,
+    );
+    return row !== undefined && this.administrators.includes(row.email);
   }
 
   async findTraderInformation(id: string): Promise<TraderInformationView | null> {
