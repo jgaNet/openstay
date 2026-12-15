@@ -3,8 +3,8 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
  * A booking's history over HTTP: every change of its state, oldest first, with the account that made it or null when
- * nobody did, read by its traveller and its host alone. Each party reads the other's email once the booking is confirmed,
- * and still once it is cancelled; before that, and for a request declined, there is none.
+ * nobody did, read by its traveller and its host alone. Each party reads the other's email once the booking is confirmed and
+ * its payment paid or declared, and still once it is cancelled; before that, and for a request declined, there is none.
  */
 type Settled = { status: string; result?: { id: string } };
 type Entry = { status: string; by: string | null; at: string };
@@ -100,7 +100,7 @@ async function book(token: string, quoteId: string): Promise<string> {
 }
 
 describe('A booking history', () => {
-  it("of a booking confirmed at once has one entry, confirmed, made by nobody; its parties read each other's email", async () => {
+  it("of a booking confirmed at once has one entry, confirmed, made by nobody; its parties read each other's email once it is paid", async () => {
     const host = await account('history-instant-host@example.com', ['host']);
     const traveller = await account('history-instant-traveller@example.com', ['traveller']);
     const id = await listing(host.token, 'instant');
@@ -109,6 +109,11 @@ describe('A booking history', () => {
     const history = await readHistory(bookingId, traveller.token);
     expect(history.status).toBe(200);
     expect(history.body).toEqual([expect.objectContaining({ status: 'confirmed', by: null })]);
+
+    // Confirmed but not paid: booking at once must not be a way to collect the host's address.
+    expect((await read(`/bookings/${bookingId}`, traveller.token)).body).not.toHaveProperty('contact');
+    expect((await read(`/bookings/${bookingId}`, host.token)).body).not.toHaveProperty('contact');
+    await command('POST', `/bookings/${bookingId}/declare-paid`, undefined, host.token);
 
     expect((await read(`/bookings/${bookingId}`, traveller.token)).body).toMatchObject({
       status: 'confirmed',
@@ -119,7 +124,7 @@ describe('A booking history', () => {
     });
   });
 
-  it('of a request accepted by its host: requested by the traveller, then confirmed by the host; contact only once confirmed', async () => {
+  it('of a request accepted by its host: requested by the traveller, then confirmed by the host; contact only once confirmed and paid', async () => {
     const host = await account('history-accept-host@example.com', ['host']);
     const traveller = await account('history-accept-traveller@example.com', ['traveller']);
     const id = await listing(host.token, 'request');
@@ -139,6 +144,8 @@ describe('A booking history', () => {
       ['confirmed', host.id],
     ]);
     expect(Date.parse(history[1].at)).toBeGreaterThanOrEqual(Date.parse(history[0].at));
+    expect((await read(`/bookings/${bookingId}`, traveller.token)).body).not.toHaveProperty('contact');
+    await command('POST', `/bookings/${bookingId}/declare-paid`, undefined, host.token);
     expect((await read(`/bookings/${bookingId}`, traveller.token)).body).toMatchObject({
       contact: { email: 'history-accept-host@example.com' },
     });
@@ -160,11 +167,12 @@ describe('A booking history', () => {
     expect((await read(`/bookings/${bookingId}`, traveller.token)).body).not.toHaveProperty('contact');
   });
 
-  it('of a cancelled booking keeps the confirmation and the cancellation, and still shows contact details', async () => {
+  it('of a cancelled booking keeps the confirmation and the cancellation, and still shows contact details once it was paid', async () => {
     const host = await account('history-cancel-host@example.com', ['host']);
     const traveller = await account('history-cancel-traveller@example.com', ['traveller']);
     const id = await listing(host.token, 'instant');
     const bookingId = await book(traveller.token, await quote(traveller.token, id, '2027-10-02', '2027-10-05'));
+    await command('POST', `/bookings/${bookingId}/declare-paid`, undefined, host.token);
 
     await command('POST', `/bookings/${bookingId}/cancel`, undefined, traveller.token);
 

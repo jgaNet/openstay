@@ -665,6 +665,39 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
           };
     }
 
+    case 'bank-details-changed': {
+      const at = arrivalTime(notice.at, 'UTC', lang);
+      return lang === 'fr'
+        ? {
+            subject: 'Votre IBAN a été changé',
+            blocks: [
+              paragraph(
+                `L'IBAN sur lequel les voyageurs vous paient par virement a été changé le ${at}. ` +
+                  `Le nouvel IBAN se termine par ${notice.ibanEnding}.`,
+              ),
+              action(
+                'Écrire au support',
+                page('support/'),
+                `Si ce n'est pas vous, changez tout de suite votre mot de passe, puis écrivez au support d’Akoste avant que des voyageurs vous paient`,
+              ),
+            ],
+          }
+        : {
+            subject: 'Your IBAN was changed',
+            blocks: [
+              paragraph(
+                `The IBAN travellers pay you on by transfer was changed on ${at}. ` +
+                  `The new IBAN ends in ${notice.ibanEnding}.`,
+              ),
+              action(
+                'Write to support',
+                page('support/'),
+                `If it was not you, change your password at once, then write to Akoste's support before travellers pay you`,
+              ),
+            ],
+          };
+    }
+
     case 'calendar-conflict':
       return lang === 'fr'
         ? {
@@ -967,6 +1000,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
       return { accountId: notice.accountId, address: notice.email };
     case 'password-reset':
     case 'password-changed':
+    case 'bank-details-changed':
     case 'monthly-donation-interrupted':
     case 'welcome':
     case 'invoice-issued':

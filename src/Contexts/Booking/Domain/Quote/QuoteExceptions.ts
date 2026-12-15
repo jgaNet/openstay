@@ -235,3 +235,18 @@ export class EventTooLong extends Exception {
     });
   }
 }
+
+/**
+ * Too many wrong promotion codes were given at this listing today, by this traveller or by callers not signed in (ADR 156): a code
+ * is not tried again before tomorrow, and the stay can still be asked without one.
+ */
+export class TooManyPromotionCodeTries extends Exception {
+  constructor() {
+    super({
+      service: 'Booking',
+      type: 'TooManyPromotionCodeTries',
+      message:
+        'Too many wrong promotion codes were given at this listing today: try again tomorrow, or ask without a code',
+    });
+  }
+}

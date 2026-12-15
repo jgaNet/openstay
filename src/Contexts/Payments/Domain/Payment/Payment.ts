@@ -38,6 +38,7 @@ import {
   TransferProofAlreadySent,
   InvalidContestReason,
   PaymentTransferAwaitingHost,
+  PaymentTotalChanged,
 } from './PaymentExceptions';
 import { DisputeOutcome, PaymentStatus, RefundStatus, TransferProofType } from './PaymentReadModels';
 import { TransferProofFile } from './TransferProofFile';
@@ -315,6 +316,17 @@ export class Payment extends AggregateRoot {
   /** Only the booking's traveller pays it. */
   checkPayBy(traveller: string): IResult<undefined> {
     return this.#travellerId === traveller ? Result.ok() : Result.fail(new NotTheTraveller());
+  }
+
+  /**
+   * Whether the payment may be asked of the provider for the booking whose total Booking states now, `bookingTotal` in cents, or null
+   * when Booking states none (ADR 156, amends ADR 141). A move commits the booking's new total before Booking's fact reaches the
+   * payment: a payment still due at another amount than that total is refused, never asked at the total the booking no longer shows.
+   * Once the move reaches it, the payment follows the new total and is asked for it.
+   */
+  checkFollows(bookingTotal: number | null): IResult<undefined> {
+    if (bookingTotal === null || this.#status !== 'due' || bookingTotal === this.#amount) return Result.ok();
+    return Result.fail(new PaymentTotalChanged(bookingTotal, this.#amount));
   }
 
   /**

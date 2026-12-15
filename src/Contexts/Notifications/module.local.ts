@@ -87,6 +87,9 @@ import {
 import { InvoiceAwaitingHostIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/InvoiceAwaitingHostIntegrationEventHandler';
 import { InvoiceIssuedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/InvoiceIssuedIntegrationEventHandler';
 import { InvoiceNoticeOwing } from '@Contexts/Notifications/Domain/InvoiceNotice/InvoiceNoticeOwing';
+import { BankDetailsChangedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
+import { BankDetailsChangedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BankDetailsChangedIntegrationEventHandler';
+import { BankDetailsNoticeOwing } from '@Contexts/Notifications/Domain/BankDetailsNotice/BankDetailsNoticeOwing';
 import { MonthlyDonationNoticeOwing } from '@Contexts/Notifications/Domain/MonthlyDonationNotice/MonthlyDonationNoticeOwing';
 import { DepositNoticeOwing } from '@Contexts/Notifications/Domain/DepositNotice/DepositNoticeOwing';
 import { DepositHoldFailedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/DepositHoldFailedIntegrationEventHandler';
@@ -147,6 +150,7 @@ export function notificationsWiring(
   const monthlyDonationOwing = new MonthlyDonationNoticeOwing(notices, languages);
   const depositOwing = new DepositNoticeOwing(notices, languages);
   const invoiceOwing = new InvoiceNoticeOwing(notices, languages);
+  const bankDetailsOwing = new BankDetailsNoticeOwing(notices, languages);
   const subscriptions = new PostgresPushSubscriptions(database);
 
   const module = new Module({
@@ -267,6 +271,10 @@ export function notificationsWiring(
       {
         event: InvoiceIssuedIntegrationEvent,
         handlers: [new InvoiceIssuedIntegrationEventHandler(invoiceOwing)],
+      },
+      {
+        event: BankDetailsChangedIntegrationEvent,
+        handlers: [new BankDetailsChangedIntegrationEventHandler(bankDetailsOwing)],
       },
     ],
   });

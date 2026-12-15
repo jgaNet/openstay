@@ -37,6 +37,12 @@ export interface ActivityEntry {
   reason: string | null;
 }
 
+/** An update received: its request's id, and when it came (ISO 8601). */
+export interface RequestReceived {
+  id: string;
+  at: string;
+}
+
 export interface ConnectionSnapshot {
   id: string;
   version: number;
@@ -49,8 +55,8 @@ export interface ConnectionSnapshot {
   mappings: Mapping[];
   /** By `<kind>|<roomTypeId>|<night>`, the instant of the update last applied to that night (ISO 8601). */
   applied: Record<string, string>;
-  /** The ids of the last updates received, the newest first. */
-  requestIds: string[];
+  /** The updates received in the last REQUEST_IDS_DAYS days, by their request's id and when they came, the newest first. */
+  requestIds: RequestReceived[];
   reservations: Reservation[];
   /** The newest first, ACTIVITY_MAX at most. */
   activity: ActivityEntry[];

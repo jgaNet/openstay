@@ -28,6 +28,8 @@ import { PostgresApprovalUses } from '@Contexts/Accounts/Infrastructure/Postgres
 import { AccountsApprovals as BookingAccountsApprovals } from '@Contexts/Booking/Infrastructure/AccountsApprovals';
 import { AccountsApprovals as ListingsAccountsApprovals } from '@Contexts/Listings/Infrastructure/AccountsApprovals';
 import { AccountsApprovals as PaymentsAccountsApprovals } from '@Contexts/Payments/Infrastructure/AccountsApprovals';
+import { AccountsPasswordConfirmations } from '@Contexts/Payments/Infrastructure/AccountsPasswordConfirmations';
+import { ScryptPasswordHasher } from '@Contexts/Accounts/Infrastructure/ScryptPasswordHasher';
 import { IProviderGrants } from '@Contexts/Accounts/Application/Ports/IProviderGrants';
 import { Auth0ProviderGrants } from '@Contexts/Accounts/Infrastructure/Auth0ProviderGrants';
 import { NoProviderGrants } from '@Contexts/Accounts/Infrastructure/NoProviderGrants';
@@ -112,6 +114,7 @@ import { AccountsAdministrators as SustainabilityAccountsAdministrators } from '
 import { ListingsActors } from '@Contexts/Payments/Infrastructure/ListingsActors';
 import { BookingStayInvoiceLines } from '@Contexts/Payments/Infrastructure/BookingStayInvoiceLines';
 import { BookingStayNights } from '@Contexts/Payments/Infrastructure/BookingStayNights';
+import { BookingTotals } from '@Contexts/Payments/Infrastructure/BookingTotals';
 import { ListingsCountries } from '@Contexts/Payments/Infrastructure/ListingsCountries';
 import { ListingsVerification } from '@Contexts/Payments/Infrastructure/ListingsVerification';
 import { PricingExchangeRates as PaymentsExchangeRates } from '@Contexts/Payments/Infrastructure/PricingExchangeRates';
@@ -828,6 +831,16 @@ export async function createApplication({
     transferConfirmDays,
     // A refund an agent asks for runs on the person's approval, used once in a transaction of Accounts' own (ADR 100).
     new PaymentsAccountsApprovals(new PostgresApprovalUses(database)),
+    // Bank details change only with the host's current password (ADR 156), checked as a sign-in checks it, and a wrong one counted
+    // in the same sign-in attempts, so that this is no way around them.
+    new AccountsPasswordConfirmations(
+      accounts.accountQueries,
+      (password, hash) => new ScryptPasswordHasher().verify(password, hash),
+      signInAttempts,
+    ),
+    // A payment is asked of the provider at the total Booking states now, read from Booking's read model through a port Payments owns,
+    // so that a move Payments has not heard yet is never paid at the old total (ADR 156).
+    new BookingTotals(new PostgresBookingQueries(database, clock)),
   );
   // Sustainability asks Booking whether a booking named with a donation is the donor's, and Payments whether a provider is configured and
   // the provider's page of a donation: each through its own port (feature 80, ADR 82).

@@ -5,7 +5,7 @@ mcp:
   description: >-
     What a connection to a channel manager received and told, the newest first, to a member of the establishment's
     organisation: each update received (availability, rates, restrictions) with how many nights it spoke of, each one applied
-    to nothing with why (notMapped, otherRate, stale, invalid, paused), each booking told or not told; and, apart, the bookings
+    to nothing with why (notMapped, otherRate, priceOutOfBounds, stale, invalid, paused), each booking told or not told; and, apart, the bookings
     not told yet, with why (notTold). Changes nothing. Refused NotFound or NotAllowed.
   read_only: true
   risk: L1

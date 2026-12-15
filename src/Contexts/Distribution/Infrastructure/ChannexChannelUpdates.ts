@@ -4,6 +4,9 @@ import { ChannelUpdateReading, IChannelUpdates } from '@Contexts/Distribution/Ap
 import { ChannelChange, ChannelUpdate } from '@Contexts/Distribution/Domain/Connection/ChannelUpdate';
 import { dayAfter, parseDay } from '@Contexts/Distribution/Domain/Night';
 
+/** The most decimals a currency has (ISO 4217): a `fraction_size` above is not read. */
+const MAX_FRACTION_SIZE = 3;
+
 /** The name a connection gives Channex. */
 export const CHANNEX = 'channex';
 
@@ -17,11 +20,13 @@ type Json = Record<string, unknown>;
  * closed_to_departure, min_stay_arrival or min_stay, stop_sell, min_stay_through, max_stay).
  *
  * Channex holds the request with the key the channel gave it, sent in the `api-key` header: compared here with `secret`, the one Akoste
- * configured (CHANNEX_WEBHOOK_KEY). Without one nothing can be believed, and nothing is accepted.
+ * configured (CHANNEX_WEBHOOK_KEY). Without one nothing can be believed, and nothing is accepted. The Open Channel API signs no body
+ * and dates no request: the key is the only proof, so what it carries is bounded in the domain (prices held to the room type's own,
+ * request ids kept a week, ADR 156).
  *
  * What is not verified against a test property (ADR 151's open hot spot): whether `date_to` is the last night (read so here) or the day
  * after; whether each change item is the object itself or wraps it under its key (both are read); whether `fraction_size` is the number
- * of decimals of `rate` (read so, 2 when absent); which entry of a per-person rate is the room's price (the one without `occupancy`, else
+ * of decimals of `rate` (read so, 2 when absent, 0 to 3 only); which entry of a per-person rate is the room's price (the one without `occupancy`, else
  * the largest). `stop_sell`, `min_stay_through` and `max_stay` have no word in Distribution and are not read. Channex says no time an
  * update was sent: it is the time it is received.
  */
@@ -125,8 +130,13 @@ function roomRate(rates: unknown): { price: number; currency: string } | null {
   const entry =
     entries.find(each => each.occupancy === undefined) ??
     [...entries].sort((a, b) => Number(b.occupancy) - Number(a.occupancy))[0];
-  const decimals = Number.isInteger(entry.fraction_size) ? (entry.fraction_size as number) : 2;
   const amount = Number(entry.rate);
   if (!Number.isFinite(amount)) return null;
-  return { price: Math.round(amount * 10 ** decimals), currency: entry.currency as string };
+  // A currency has 0 to 3 decimals (ISO 4217): any other fraction_size is not one Akoste can read, and the price is said as none, which
+  // the connection flags as invalid rather than multiply by 10 to a power the sender chose (ADR 156).
+  const decimals = entry.fraction_size === undefined ? 2 : entry.fraction_size;
+  if (!Number.isInteger(decimals) || (decimals as number) < 0 || (decimals as number) > MAX_FRACTION_SIZE) {
+    return { price: Number.NaN, currency: entry.currency as string };
+  }
+  return { price: Math.round(amount * 10 ** (decimals as number)), currency: entry.currency as string };
 }
