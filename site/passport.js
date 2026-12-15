@@ -108,6 +108,8 @@
     photoUrl = null;
     if (!passport.photo) return;
     if (passport.photo.dataUrl) return void (photoUrl = passport.photo.dataUrl);
+    // A path of the API, never an address: the token goes to the API only.
+    if (!/^\/(?!\/)/.test(String(passport.photo.url))) return;
     const response = await fetch(S.api + passport.photo.url, { headers: { authorization: 'Bearer ' + auth } });
     if (response.ok) photoUrl = URL.createObjectURL(await response.blob());
   }

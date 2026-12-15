@@ -75,13 +75,13 @@
       ${establishment.status !== 'published' ? `<p class="alert notice">${T.notPublished}</p>` : ''}
       ${
         photos.length
-          ? `<div class="gallery"><a class="gallery-main" href="${esc(photos[0].url)}" target="_blank" rel="noopener"><img src="${esc(photos[0].url)}" alt="${esc(type.name)}" /></a>${
+          ? `<div class="gallery"><a class="gallery-main" href="${esc(S.followable(photos[0].url) || '#')}" target="_blank" rel="noopener"><img src="${esc(photos[0].url)}" alt="${esc(type.name)}" /></a>${
               photos.length > 1
                 ? `<div class="gallery-thumbs">${photos
                     .slice(1)
                     .map(
                       ph =>
-                        `<a href="${esc(ph.url)}" target="_blank" rel="noopener"><img src="${esc(ph.url)}" alt="" loading="lazy" /></a>`,
+                        `<a href="${esc(S.followable(ph.url) || '#')}" target="_blank" rel="noopener"><img src="${esc(ph.url)}" alt="" loading="lazy" /></a>`,
                     )
                     .join('')}</div>`
                 : ''
@@ -179,7 +179,7 @@
     if (!F.checkIn.value || !F.checkOut.value) return show('error', T.needDates);
     if (F.checkOut.value <= F.checkIn.value) return show('error', T.badDates);
     if (Number(F.rooms.value) > MAX_ROOMS) F.rooms.value = MAX_ROOMS;
-    const q = new URLSearchParams([...S.params.entries()].filter(([k]) => k === 'api'));
+    const q = new URLSearchParams(S.override ? { api: S.override } : {});
     for (const k of ['checkIn', 'checkOut', 'guests', 'rooms']) q.set(k, F[k].value);
     history.replaceState(null, '', '?' + q + location.hash);
     price();

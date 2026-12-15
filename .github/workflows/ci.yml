@@ -65,6 +65,10 @@ jobs:
       - name: Navigation
         run: yarn nav:check
 
+      # The site's Content-Security-Policy is one file (csp/csp.mjs): every page carries the policy it writes.
+      - name: Content-Security-Policy
+        run: yarn csp:check
+
       - name: Format
         run: yarn format:check
 

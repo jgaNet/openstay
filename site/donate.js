@@ -92,7 +92,8 @@
     const until = Date.now() + 15000;
     while (Date.now() < until) {
       const { status, data } = await S.call(path, { auth: S.token.get() });
-      if (status === 200 && data && data.payUrl) return data.payUrl;
+      // The provider's page, at an https address only (S.followable); another answer is no page to go to.
+      if (status === 200 && data && data.payUrl) return S.followable(data.payUrl);
       await new Promise(r => setTimeout(r, 500));
     }
     return null;
@@ -153,8 +154,8 @@
     if (m.public && m.name) facts.push(esc(L.publicAs.replace('{name}', m.name)));
     const ended = m.status === 'stopped' || m.status === 'lapsed' || m.status === 'abandoned';
     const actions = [];
-    if (m.status === 'pending' && m.payUrl) {
-      actions.push(`<a class="pill-btn primary" href="${esc(m.payUrl)}">${esc(L.payFirst)}</a>`);
+    if (m.status === 'pending' && S.followable(m.payUrl)) {
+      actions.push(`<a class="pill-btn primary" href="${esc(S.followable(m.payUrl))}">${esc(L.payFirst)}</a>`);
     }
     if (!ended) actions.push(`<button class="pill-btn" type="button" data-stop="${esc(m.id)}">${esc(L.stop)}</button>`);
     const change =
