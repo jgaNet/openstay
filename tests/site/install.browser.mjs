@@ -198,6 +198,9 @@ test('Android colours its own bars as the site’s bars, in each scheme, on ever
   const pages = (await readdir(SITE, { recursive: true })).filter(f => f.endsWith('.html'));
   for (const file of pages) {
     const html = await readFile(join(SITE, file), 'utf8');
+    // The page reaches the screen's edges, so that Android draws its buttons over the page's own bottom bar.
+    const viewport = html.match(/<meta name="viewport" content="([^"]*)"/);
+    if (viewport) assert.match(viewport[1], /viewport-fit=cover/, file);
     const colours = [...html.matchAll(/<meta name="theme-color"([^>]*)>/g)].map(m => m[1]);
     if (!colours.length) continue;
     assert.deepEqual(

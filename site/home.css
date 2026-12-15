@@ -65,6 +65,11 @@ body {
   font: 16px/1.55 var(--body);
   -webkit-font-smoothing: antialiased;
 }
+/* The page reaches the screen's edges (viewport-fit=cover): Android draws its navigation buttons over the page's own bottom,
+   in the page's colours; what the page shows keeps clear of them. */
+body {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
 body::before {
   content: '';
   position: fixed;
