@@ -3,15 +3,22 @@ import { OutsideCalendarUrls, readOutsideCalendar } from './OutsideCalendar';
 const ics = (...lines: string[]) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...lines, 'END:VCALENDAR', ''].join('\r\n');
 
 describe('The addresses of outside calendars', () => {
-  it('keeps up to 10 http(s) addresses, in the order given, each once', () => {
-    const urls = OutsideCalendarUrls.create(['https://a.test/x.ics', 'http://b.test/y', 'https://a.test/x.ics']);
-    expect(urls.isSuccess() && urls.data.value).toEqual(['https://a.test/x.ics', 'http://b.test/y']);
+  it('keeps up to 10 https addresses, in the order given, each once', () => {
+    const urls = OutsideCalendarUrls.create(['https://a.test/x.ics', 'https://b.test/y', 'https://a.test/x.ics']);
+    expect(urls.isSuccess() && urls.data.value).toEqual(['https://a.test/x.ics', 'https://b.test/y']);
     expect(OutsideCalendarUrls.create([]).isSuccess()).toBe(true);
   });
 
-  it('refuses an address that is not http(s), and more than 10', () => {
-    const notHttp = OutsideCalendarUrls.create(['ftp://a.test/x.ics']);
-    expect(notHttp.isFailure() && notHttp.error.type).toBe('InvalidOutsideCalendarUrl');
+  it('refuses an address that is not https, http included (ADR 157), and more than 10', () => {
+    for (const address of [
+      'ftp://a.test/x.ics',
+      'http://a.test/x.ics',
+      'HTTP://a.test/x.ics',
+      'webcal://a.test/x.ics',
+    ]) {
+      const notHttps = OutsideCalendarUrls.create(['https://b.test/y.ics', address]);
+      expect([address, notHttps.isFailure() && notHttps.error.type]).toEqual([address, 'InvalidOutsideCalendarUrl']);
+    }
     const notUrl = OutsideCalendarUrls.create(['https://']);
     expect(notUrl.isFailure() && notUrl.error.type).toBe('InvalidOutsideCalendarUrl');
     const many = OutsideCalendarUrls.create(Array.from({ length: 11 }, (_, i) => `https://a.test/${i}.ics`));

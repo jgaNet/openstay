@@ -13,21 +13,37 @@ const day = (offset: number) => new Date(Date.now() + offset * DAY_MS).toISOStri
 const ical = (offset: number) => day(offset).replace(/-/g, '');
 
 /** What the outside calendar server answers, by path: a status and a body. */
-const outside = new Map<string, { status: number; body: string }>();
+const outside = new Map<string, { status: number; body: string; location?: string }>();
+/** The paths the outside calendar server was asked for. */
+const served: string[] = [];
 let outsideServer: Server;
 let outsideUrl: string;
+/** Where the outside calendars really answer: this machine, behind the public name the guarded fetch is shown (ADR 157). */
+let localCalendars: string;
+const calendarNetwork = {
+  resolve: async () => ['93.184.216.34'],
+  fetch: ((input: string | URL | Request, init?: RequestInit) =>
+    fetch(String(input).replace('https://calendars.example', localCalendars), init)) as typeof fetch,
+};
 
 let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
   outsideServer = createServer((req, res) => {
+    served.push(req.url ?? '');
     const answer = outside.get(req.url ?? '') ?? { status: 404, body: 'Not found' };
-    res.writeHead(answer.status, { 'content-type': 'text/calendar' }).end(answer.body);
+    res
+      .writeHead(answer.status, {
+        'content-type': 'text/calendar',
+        ...(answer.location ? { location: answer.location } : {}),
+      })
+      .end(answer.body);
   });
   await new Promise<void>(resolve => outsideServer.listen(0, '127.0.0.1', resolve));
-  outsideUrl = `http://127.0.0.1:${(outsideServer.address() as AddressInfo).port}`;
+  localCalendars = `http://127.0.0.1:${(outsideServer.address() as AddressInfo).port}`;
+  outsideUrl = 'https://calendars.example';
 
-  app = await createApplication({ jobsIntervalSeconds: 1 });
+  app = await createApplication({ calendarNetwork, jobsIntervalSeconds: 1 });
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -142,7 +158,7 @@ describe('Calendar import', () => {
     const id = await publishedListing(host);
 
     expect(await imported(id, host)).toEqual([]);
-    const urls = ['https://b.invalid/one.ics', 'http://a.invalid/two.ics'];
+    const urls = ['https://b.invalid/one.ics', 'https://a.invalid/two.ics'];
     expect((await command('PUT', `/listings/${id}/imported-calendars`, { urls }, host)).status).toBe('SUCCESS');
     const list = await imported(id, host);
     expect(list.map(each => each.url)).toEqual(urls);
@@ -154,6 +170,10 @@ describe('Calendar import', () => {
     );
     expect(
       (await command('PUT', `/listings/${id}/imported-calendars`, { urls: ['ftp://a.invalid/x'] }, host)).error,
+    ).toBe('InvalidOutsideCalendarUrl');
+    // An address a person gives is fetched over https only (ADR 157).
+    expect(
+      (await command('PUT', `/listings/${id}/imported-calendars`, { urls: ['http://a.invalid/x.ics'] }, host)).error,
     ).toBe('InvalidOutsideCalendarUrl');
     expect((await command('PUT', `/listings/${id}/imported-calendars`, { urls }, stranger)).error).toBe(
       'NotTheListingHost',
@@ -224,6 +244,29 @@ describe('Calendar import', () => {
     outside.set('/b.ics', { status: 200, body: calendarOf() });
     expect((await swept(id, host)).map(each => each.reason)).toEqual([null]);
     expect(await nights(id, 15, 16)).toEqual(['0off:null']);
+  });
+
+  it('never fetches a private address, an IP literal of one, a redirect to one or more than 2 MB: each is a calendar that did not answer (ADR 157)', async () => {
+    const host = await account('host-import-ssrf@example.com', ['host']);
+    const id = await publishedListing(host);
+    const port = new URL(localCalendars).port;
+    outside.set('/moved.ics', { status: 302, body: '', location: 'https://169.254.169.254/latest/meta-data' });
+    outside.set('/huge.ics', { status: 200, body: `BEGIN:VCALENDAR\r\n${'X'.repeat(2_200_000)}\r\nEND:VCALENDAR\r\n` });
+    served.length = 0;
+
+    const urls = [
+      `https://127.0.0.1:${port}/loopback.ics`,
+      `https://[::ffff:10.0.0.1]:${port}/mapped.ics`,
+      `${outsideUrl}/moved.ics`,
+      `${outsideUrl}/huge.ics`,
+    ];
+    expect((await command('PUT', `/listings/${id}/imported-calendars`, { urls }, host)).status).toBe('SUCCESS');
+    const list = await swept(id, host);
+    expect(list.map(each => each.reason)).toEqual(['unreachable', 'unreachable', 'unreachable', 'unreachable']);
+    // The private addresses were never asked; the redirect was asked, and not where it pointed.
+    // (The other listings of the suite are swept beside it: only this one's paths are looked for.)
+    expect(served.filter(path => path === '/loopback.ics' || path === '/mapped.ics')).toEqual([]);
+    expect(served).toContain('/moved.ics');
   });
 });
 

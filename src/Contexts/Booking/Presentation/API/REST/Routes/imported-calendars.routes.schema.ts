@@ -1,5 +1,5 @@
 /**
- * The body is checked for its shape only: a list of texts. How many, and whether each is an http:// or https:// address, is
+ * The body is checked for its shape only: a list of texts. How many, and whether each is an https:// address, is
  * the domain's to refuse, as the operation's error (feature 96).
  */
 export const LinkOutsideCalendarsBodySchema = {
