@@ -43,7 +43,20 @@ export const actingOperations: Operation[] = [
     context: 'Accounts',
     anonymous: false,
     idempotent: false,
-    input: StartActingAsBodySchema as unknown as JsonSchema,
+    // Over MCP it runs on the administrator's approval (ADR 158): the account found answers the digest it is asked with. It is
+    // about the administrator's own session, so it runs as the administrator, as stopping and reading it do.
+    approvable: true,
+    asAdministrator: true,
+    input: {
+      ...(StartActingAsBodySchema as unknown as JsonSchema),
+      properties: {
+        ...(StartActingAsBodySchema as unknown as { properties: Record<string, unknown> }).properties,
+        approvalId: {
+          type: 'string',
+          description: 'The administrator’s approval to act as this account for this reason, from request_approval',
+        },
+      },
+    },
     // The session as the administrator reads it at once: no token, which the client does not use.
     output: {
       type: 'object',
@@ -51,11 +64,19 @@ export const actingOperations: Operation[] = [
       properties: { id: { type: 'string' }, accountId: { type: 'string' }, endsAt: { type: 'string' } },
     },
     command: input =>
-      StartActingAsCommandEvent.set({ accountId: String(input.accountId), reason: String(input.reason) }),
-    async run(input, context) {
+      StartActingAsCommandEvent.set({
+        accountId: String(input.accountId),
+        reason: String(input.reason),
+        ...(typeof input.approvalId === 'string' ? { approvalId: input.approvalId } : {}),
+      }),
+    async run(input, context, application) {
       const result = await outcomeOf(this.command!(input), context);
       if (result.isFailure()) return result;
-      const started = result.data as StartedActing;
+      return this.answer!(input, result.data, context, application);
+    },
+    // What the session started on the approval answered, as the tool answers it: no token, no epoch.
+    async answer(_input, result) {
+      const started = result as StartedActing;
       return Result.ok({ id: started.id, accountId: started.accountId, endsAt: started.endsAt });
     },
   },

@@ -243,6 +243,14 @@
           <p class="muted">${T.reach.replace('{n}', r.data.recipients)}</p>`;
         return;
       }
+      if (kind === 'account') {
+        const r = await S.call('/admin/accounts/' + id, { auth });
+        if (r.status !== 200) throw new Error();
+        const x = r.data;
+        el.innerHTML = `<h2>${esc(x.email || a.intentionId)}</h2>
+          <p class="muted">${esc((T.accountStatus && T.accountStatus[x.status]) || x.status)}</p>`;
+        return;
+      }
       if (kind === 'moderation') {
         const r = await S.call('/admin/listings/' + id, { auth });
         if (r.status !== 200) throw new Error();

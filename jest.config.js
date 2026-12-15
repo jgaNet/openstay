@@ -10,6 +10,9 @@ const isCI = process.env.CI === 'true';
 // one only when both are set (there is no default), so the test run sets them.
 process.env.ADMIN_IDENTIFIER ||= 'admin@admin.fr';
 process.env.ADMIN_PASSWORD ||= 'admin';
+// The suites sign in and sign up far more often than a person does, from one address: the limits (ADR 158) are off for the
+// run, and the suites that test them turn them on.
+process.env.RATE_LIMITS ||= 'off';
 
 export default {
   verbose: true,

@@ -254,9 +254,22 @@ import { RequestOwedPayoutsCommandEvent } from '@Contexts/Payments/Application/C
 import { RequestOwedRefundsCommandEvent } from '@Contexts/Payments/Application/Commands/RequestOwedRefunds/RequestOwedRefundsCommandEvent';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { akosteRateLimits } from '@Bootstrap/Fastify/rateLimits';
 
 /** How often the notices the outside service has not accepted are offered to it again (a retry comes within a second of a failure). */
 const NOTICE_DELIVERY_MS = 1_000;
+
+/**
+ * `TRUST_PROXY` as Fastify takes it (ADR 158): a whole number is a hop count, anything else the addresses and CIDRs believed,
+ * comma-separated; not set, or empty, believes none. `true` is refused: it would believe any address a client writes.
+ */
+export function trustProxyOf(value: string | undefined): number | string | undefined {
+  const given = value?.trim();
+  if (!given) return undefined;
+  if (/^\d+$/.test(given)) return Number(given);
+  if (given === 'true') throw new Error("TRUST_PROXY is a hop count or the proxies' addresses, never true");
+  return given;
+}
 
 /**
  * The composition root an application starts from (ADR 27): every context is wired here to the one
@@ -310,6 +323,9 @@ const NOTICE_DELIVERY_MS = 1_000;
  * (ADR 105); the STDIO entry builds the same server over the same application.
  * An engaging operation an agent asks for runs on an approval the person grants on the front end's page (ADR 100): its address is
  * `APPROVAL_PAGE_URL`, with `{id}` for the approval's id (`<first web origin>/approvals/{id}` when not set), answered to the asker.
+ * Every request is held to Akoste's limits (ADR 158, `rateLimits.ts`), counted by account or by the client's address, which is
+ * read from `X-Forwarded-For` only behind the proxies `TRUST_PROXY` names (a hop count, or addresses and CIDRs; none when not set);
+ * `RATE_LIMITS=off` turns them off, for the test run alone.
  * A new context is wired here as those are: its module after the others, its routes as full paths from the root, as
  * Booking's and Listings' are (docs/adr/0016-listings-mounts-its-routes-from-the-root.md).
  */
@@ -389,6 +405,9 @@ export async function createApplication({
   oauthFetch,
   signInAttempts = new SignInAttempts(),
   openaiAppsChallenge = process.env.OPENAI_APPS_CHALLENGE || undefined,
+  trustProxy = trustProxyOf(process.env.TRUST_PROXY),
+  rateLimits = process.env.RATE_LIMITS !== 'off',
+  background = true,
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -485,6 +504,19 @@ export async function createApplication({
   oauthFetch?: typeof fetch;
   /** The failed sign-ins counted against guessing, the API's and the authorization server's page alike (ADR 137). */
   signInAttempts?: SignInAttempts;
+  /**
+   * The proxies believed about the client's address (`TRUST_PROXY`, ADR 158): a hop count (`1`, the ingress in front), or addresses
+   * and CIDRs, comma-separated. Not set: none is, and the limits count by the connection's address.
+   */
+  trustProxy?: number | string;
+  /** Whether the requests are held to Akoste's limits (ADR 158): always, unless `RATE_LIMITS=off` (the test run's). */
+  rateLimits?: boolean;
+  /**
+   * Whether this process does the application's work nobody asks for (ADR 158): it migrates the database, relays what a previous
+   * run left in the outbox, runs the sweeps and the notice sender, and marks the demo and welcomed accounts. The API's server
+   * does; the STDIO entry does not, so that a client started against a database never pays, refunds or emails anyone by itself.
+   */
+  background?: boolean;
 } = {}): Promise<FastifyApplication> {
   // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
@@ -927,6 +959,8 @@ export async function createApplication({
     authenticate: accounts.authenticate,
     protectedResource,
     unitOfWork: () => new PostgresUnitOfWork(database),
+    ...(trustProxy !== undefined ? { trustProxy } : {}),
+    ...(rateLimits ? { rateLimits: akosteRateLimits(apiPrefix) } : {}),
   })
     .setEventBus(tracker.eventBus)
     .registerModule(tracker.module)
@@ -1065,10 +1099,13 @@ export async function createApplication({
   const { reactions, delivery } = notifications;
   if (reactions && delivery) app.registerModule(reactions);
 
-  await database.migrate();
+  // A process that does no background work (the STDIO entry) migrates nothing either: it finds the tables the server made.
+  if (background) await database.migrate();
+  else await database.attach();
   // The key the authorization server's cookies and forms are signed with, kept by the database across restarts and instances.
   if (oauthStore) oauthCookieKey = await database.setting('oauth.cookie-key', () => randomBytes(32).toString('hex'));
   await app.startModules();
+  if (!background) return app;
   // The sweeps and the notice sender start only now, once the tables exist: the sender reads the notices on the
   // database's connection without the write lock, and a tick that fired during the migration's transaction, on a
   // slow machine, found no table yet and aborted that transaction (CI, 28 November).

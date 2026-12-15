@@ -171,9 +171,11 @@ import { RefuseApprovalCommandHandler } from '@Contexts/Accounts/Application/Com
 import { RetryApprovalCommandEvent } from '@Contexts/Accounts/Application/Commands/RetryApproval/RetryApprovalCommandEvent';
 import { RetryApprovalCommandHandler } from '@Contexts/Accounts/Application/Commands/RetryApproval/RetryApprovalCommandHandler';
 import { ApprovalGrantedHandler } from '@Contexts/Accounts/Application/Events/ApprovalGrantedHandler';
+import { RunApprovedActingHandler } from '@Contexts/Accounts/Application/Events/RunApprovedActingHandler';
 import { ApprovalRetriedHandler } from '@Contexts/Accounts/Application/Events/ApprovalRetriedHandler';
 import { ApprovalGrantedEvent, ApprovalRetriedEvent } from '@Contexts/Accounts/Domain/Approval/ApprovalEvents';
 import { PostgresApprovals } from '@Contexts/Accounts/Infrastructure/PostgresApprovals';
+import { PostgresApprovalUses } from '@Contexts/Accounts/Infrastructure/PostgresApprovalUses';
 import { PostgresApprovalQueries } from '@Contexts/Accounts/Infrastructure/PostgresApprovalQueries';
 import { StartActingAsCommandEvent } from '@Contexts/Accounts/Application/Commands/StartActingAs/StartActingAsCommandEvent';
 import { StartActingAsCommandHandler } from '@Contexts/Accounts/Application/Commands/StartActingAs/StartActingAsCommandHandler';
@@ -267,6 +269,8 @@ export function accountsWiring(
   const agentAccesses = new PostgresAgentAccesses(database);
   const agentAccessQueries = new PostgresAgentAccessQueries(database);
   const approvals = new PostgresApprovals(database);
+  // The uses of an approval, for Accounts' own operation that runs on one (ADR 158), as the other contexts' adapters use them.
+  const approvalUses = new PostgresApprovalUses(database);
   const approvalQueries = new PostgresApprovalQueries(database);
   const actingSessions = new PostgresActingSessions(database);
   const actingSessionQueries = new PostgresActingSessionQueries(database);
@@ -374,7 +378,7 @@ export function accountsWiring(
       { event: RetryApprovalCommandEvent, handlers: [new RetryApprovalCommandHandler(approvals, clock)] },
       {
         event: StartActingAsCommandEvent,
-        handlers: [new StartActingAsCommandHandler(actingSessions, accounts, accountQueries, clock)],
+        handlers: [new StartActingAsCommandHandler(actingSessions, accounts, accountQueries, clock, approvalUses)],
       },
       {
         event: EndActingAsCommandEvent,
@@ -441,8 +445,15 @@ export function accountsWiring(
       { event: AccountMarkedAsDemoEvent, handlers: [new AccountMarkedAsDemoHandler()] },
       { event: AccountUnmarkedAsDemoEvent, handlers: [new AccountUnmarkedAsDemoHandler()] },
       { event: AgentAccessRevokedEvent, handlers: [new AgentAccessRevokedHandler(linkQueries, providerGrants)] },
-      { event: ApprovalGrantedEvent, handlers: [new ApprovalGrantedHandler()] },
-      { event: ApprovalRetriedEvent, handlers: [new ApprovalRetriedHandler()] },
+      // Accounts' own approved operation (ADR 158), beside the translation every other context hears.
+      {
+        event: ApprovalGrantedEvent,
+        handlers: [new ApprovalGrantedHandler(), new RunApprovedActingHandler(approvalUses, clock)],
+      },
+      {
+        event: ApprovalRetriedEvent,
+        handlers: [new ApprovalRetriedHandler(), new RunApprovedActingHandler(approvalUses, clock)],
+      },
       { event: ActingStartedEvent, handlers: [new ActingStartedHandler()] },
       { event: ActingEndedEvent, handlers: [new ActingEndedHandler()] },
     ],

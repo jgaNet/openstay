@@ -2,7 +2,7 @@
   "mcpServers": {
     "auth0": {
       "command": "npx",
-      "args": ["-y", "@auth0/auth0-mcp-server", "run"],
+      "args": ["-y", "@auth0/auth0-mcp-server@0.1.0-beta.19", "run"],
       "env": { "AUTH0_MCP_ANALYTICS": "false" }
     }
   }
