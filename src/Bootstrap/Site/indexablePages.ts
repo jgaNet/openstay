@@ -200,6 +200,23 @@ interface Page {
   image?: string;
 }
 
+/**
+ * The Content-Security-Policy of an indexable page, as a <meta> (the site is static files: no header of ours). The page runs no
+ * script (its JSON-LD is data, not run) and reaches nothing: its styles, fonts and icons are the site's, its photos any https
+ * address. The site's own pages carry theirs, written by csp/csp.mjs.
+ */
+export const INDEXABLE_POLICY = [
+  "default-src 'self'",
+  "script-src 'none'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: https:",
+  "font-src 'self'",
+  "connect-src 'none'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ');
+
 /** A whole page: its head (title, description, canonical, its other language, the manifest), the site's bar, its body. */
 function page({ language, path, alternate, title, description, body, data, image }: Page): string {
   const root = rootOf(path);
@@ -209,6 +226,7 @@ function page({ language, path, alternate, title, description, body, data, image
 <html lang="${language}">
   <head>
     <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="${INDEXABLE_POLICY}" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${escape(title)}</title>
     <meta name="description" content="${escape(description)}" />
