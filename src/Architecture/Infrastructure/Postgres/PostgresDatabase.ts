@@ -142,6 +142,20 @@ export class PostgresDatabase {
     }
   }
 
+  /**
+   * Uses the declared schemas as `migrate()` leaves them, without creating anything (ADR 158): the connection's search path
+   * holds every declared schema. For a process that finds the tables another one made (the STDIO entry).
+   */
+  async attach(): Promise<void> {
+    const release = await this.acquire();
+    try {
+      const schemas = [...new Set(this.#declared.map(each => each.schema))];
+      if (schemas.length) await this.#client.query(`SET search_path TO ${schemas.map(identifier).join(', ')}`);
+    } finally {
+      release();
+    }
+  }
+
   /** The write turn: resolves, with the function that ends it, once every earlier turn has ended. */
   acquire(): Promise<() => void> {
     let release!: () => void;

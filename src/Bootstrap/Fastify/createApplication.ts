@@ -401,6 +401,7 @@ export async function createApplication({
   openaiAppsChallenge = process.env.OPENAI_APPS_CHALLENGE || undefined,
   trustProxy = trustProxyOf(process.env.TRUST_PROXY),
   rateLimits = process.env.RATE_LIMITS !== 'off',
+  background = true,
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -502,6 +503,12 @@ export async function createApplication({
   trustProxy?: number | string;
   /** Whether the requests are held to Akoste's limits (ADR 158): always, unless `RATE_LIMITS=off` (the test run's). */
   rateLimits?: boolean;
+  /**
+   * Whether this process does the application's work nobody asks for (ADR 158): it migrates the database, relays what a previous
+   * run left in the outbox, runs the sweeps and the notice sender, and marks the demo and welcomed accounts. The API's server
+   * does; the STDIO entry does not, so that a client started against a database never pays, refunds or emails anyone by itself.
+   */
+  background?: boolean;
 } = {}): Promise<FastifyApplication> {
   // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
@@ -1082,10 +1089,13 @@ export async function createApplication({
   const { reactions, delivery } = notifications;
   if (reactions && delivery) app.registerModule(reactions);
 
-  await database.migrate();
+  // A process that does no background work (the STDIO entry) migrates nothing either: it finds the tables the server made.
+  if (background) await database.migrate();
+  else await database.attach();
   // The key the authorization server's cookies and forms are signed with, kept by the database across restarts and instances.
   if (oauthStore) oauthCookieKey = await database.setting('oauth.cookie-key', () => randomBytes(32).toString('hex'));
   await app.startModules();
+  if (!background) return app;
   // The sweeps and the notice sender start only now, once the tables exist: the sender reads the notices on the
   // database's connection without the write lock, and a tick that fired during the migration's transaction, on a
   // slow machine, found no table yet and aborted that transaction (CI, 28 November).
