@@ -101,6 +101,8 @@
           fetchClientSecret,
           locale: T.stripeLocale,
           appearance: appearance(),
+          // Akoste's own typefaces, from the site: Stripe draws in a frame of its own, which loads them from this sheet.
+          fonts: [{ cssSrc: new URL('/fonts/fonts.css', location.origin).href }],
         });
         // The page follows the device's scheme, and so do Stripe's components, should it change while the page is open.
         // The page follows the device's scheme and width, and so do Stripe's components, should either change while it is open.
@@ -130,16 +132,18 @@
   }
 
   // Stripe's components draw in the page's own colours (home.css), read in the scheme the page is shown in: their default text is
-  // dark, and on the dark scheme's card it could hardly be read. The fallbacks are the light scheme's.
+  // dark, and on the dark scheme it could hardly be read. They sit on the page itself, not in a card (account.css): their
+  // background is the page's, and the blocks they draw take the cards' corners, so that no box stands inside another.
+  // The fallbacks are the light scheme's.
   function appearance() {
     const css = getComputedStyle(document.documentElement);
     const color = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
     const teal = color('--teal', '#1b4a61');
     return {
       variables: {
-        fontFamily: 'Inter, system-ui, sans-serif',
+        fontFamily: "Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
         colorPrimary: teal,
-        colorBackground: color('--surface', '#ffffff'),
+        colorBackground: color('--bg', '#f3efe6'),
         colorText: color('--ink', '#0b2433'),
         colorSecondaryText: color('--muted', '#3d5562'),
         colorBorder: color('--line', '#e2dccf'),
@@ -149,6 +153,11 @@
         buttonSecondaryColorBackground: color('--surface', '#ffffff'),
         buttonSecondaryColorBorder: color('--line', '#e2dccf'),
         buttonSecondaryColorText: color('--ink', '#0b2433'),
+        borderRadius: '14px',
+        buttonBorderRadius: '999px',
+        formBorderRadius: '10px',
+        badgeBorderRadius: '999px',
+        overlayBorderRadius: '18px',
         // On a phone, the same components a size smaller and closer together, so that each block and its button fit the card.
         ...(window.matchMedia?.(PHONE).matches ? COMPACT : {}),
       },
