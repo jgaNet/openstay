@@ -40,7 +40,18 @@ describe('the plugin package', () => {
     expect(manifest.$schema).toBe('https://agent-plugins.org/schemas/1.0.0/plugin.schema.json');
     expect(manifest.name).toBe('akoste');
     expect(manifest.version).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(skills).toEqual(['book-a-stay', 'find-a-stay', 'get-started', 'host-bookings', 'host-money', 'list-a-home']);
+    expect(skills).toEqual([
+      'book-a-stay',
+      'find-a-stay',
+      'get-started',
+      'host-bookings',
+      'host-money',
+      'host-pricing',
+      'hotels-and-channels',
+      'list-a-home',
+      'passport',
+      'the-stay',
+    ]);
     expect(openai.onboardingSkill).toBe('./skills/get-started/SKILL.md');
     for (const path of [openai.onboardingSkill, ui.composerIcon, ui.logo] as string[]) {
       expect(path).toMatch(/^\.\//);

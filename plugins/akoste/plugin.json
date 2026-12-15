@@ -110,7 +110,7 @@
         "commerce_description": "A traveller books a stay with a host through the plugin, on their own approval granted on Akoste's page. Payment is never taken in the conversation: the plugin hands the traveller the payment provider's hosted page, where they pay themselves; Akoste takes no commission on the stay."
       },
       "publication": {
-        "release_notes": "First version: the public search and prices, the traveller's journey (quote, hold, book, pay, move, cancel, review, claim) and the host's journey (listings, calendar, prices, booking requests, messages, payments, payouts, bank details), every engaging operation on the person's approval. 0.2.0: a skill that creates, completes and publishes a listing from its checklist, one question at a time, from what the host says or from the text of a listing they have elsewhere.",
+        "release_notes": "First version: the public search and prices, the traveller's journey (quote, hold, book, pay, move, cancel, review, claim) and the host's journey (listings, calendar, prices, booking requests, messages, payments, payouts, bank details), every engaging operation on the person's approval. 0.2.0: skills to create, complete and publish a listing from its checklist (from what the host says or from the text of a listing they have elsewhere), to set prices, discounts and stay rules and keep stays let elsewhere in the calendar, to complete the traveller's passport, to go through a stay and after it, and to run a hotel, its channel manager and the host's own page.",
         "translations": {
           "fr-FR": {
             "subtitle": "Séjours chez l'habitant",

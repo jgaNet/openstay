@@ -10,7 +10,8 @@ plugin.json      the portable manifest (Agent Plugins 1.0.0) and, under extensio
                  skill, the five positive and three negative review cases, the commerce statement, the release notes
 mcp.json         the one MCP server: Streamable HTTP, mixed access (public tools anonymous, the rest under OAuth), the
                  client identified by its metadata document (CIMD), and the scopes asked at the link (ADR 113)
-skills/          one SKILL.md per workflow: get-started (onboarding), find-a-stay, book-a-stay, host-bookings, host-money, list-a-home
+skills/          one SKILL.md per workflow: get-started (onboarding), find-a-stay, book-a-stay, the-stay, passport,
+                 list-a-home, host-pricing, host-bookings, host-money, hotels-and-channels
 assets/          the icon and the logo (square SVG)
 mcp_config.json  the same server for Antigravity (Google's agent, which replaced Gemini CLI): Streamable HTTP at `serverUrl`,
                  the client identified by Antigravity's metadata document (CIMD) or registered dynamically, no scope listed

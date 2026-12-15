@@ -27,9 +27,10 @@ its answer. The usual ones:
 
 - the place: `locate_listing` (the address as the host writes it, or coordinates), `set_listing_country`,
   `set_listing_time_zone`, `declare_settings` (seaside, mountains, city, its view, what is nearby, the kind of place;
-  `get_listing_settings` lists them);
+  `get_listing_settings` lists them, and `propose_setting` proposes one the list lacks, in the host's words);
 - the layout and the texts: `describe_listing` (title, description, capacity, rooms, prices, policy),
-  `set_listing_default_language`, `translate_listing` for another language;
+  `set_listing_default_language`, `translate_listing` for another language
+  (`get_listing_translations` reads them);
 - the amenities and the rules: `declare_amenities`, `declare_house_rules` (pets, smoking, events, arrival and
   departure times), `set_arrival_days`, `set_stay_limits`;
 - the price: `set_extra_guest_fee`, `set_nightly_prices` for given nights, `set_listing_currency`;
@@ -38,7 +39,7 @@ its answer. The usual ones:
 - what the city asks: `set_registration_number`, with the number the host gives;
 - the arrival: `set_arrival_instructions`, private, sent to the traveller of a paid booking only.
 
-A place that is not a home has its own tool: `set_event_venue` for a hall or a venue let by the day, `set_free_hosting`
+A place that is not a home has its own tool: `set_event_venue` for a hall or a venue let by the day (the events it takes: `get_event_types`), `set_free_hosting`
 for a host who hosts for free.
 
 ## A home already listed elsewhere
