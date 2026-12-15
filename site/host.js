@@ -38,22 +38,17 @@
     for (const l of r.data) {
       const unit = units.get(l.id);
       const card = document.createElement('section');
-      // A listing that is not active (a draft, a suspended one) is open, since it waits for its host; its status says which; an
-      // active one shows its cover, its title and its place, and the rest opens on a click (or from a link, #<listing id>).
+      // Each listing has a page of its own, #<listing id>: the list shows its cover, its title, its place and its status, and a
+      // click opens its page, with everything the host sets on it.
       const active = l.status === 'published' || l.status === 'archived';
       card.className = 'auth-card listing-card' + (active ? '' : ' inactive');
       card.id = 'l-' + l.id;
       card.innerHTML = `<button type="button" class="listing-summary" aria-controls="more-${esc(l.id)}"><span class="summary-cover">${cover(l)}</span><span class="summary-text"><span class="summary-title" title="${esc(l.title)}">${esc(l.title)}</span><span class="summary-where muted">${esc(where(l))}</span><span class="summary-pills">${pills(l)}</span></span></button><div class="listing-more" id="more-${esc(l.id)}"><p class="muted small"><a href="../listing/${S.keep}#${encodeURIComponent(l.id)}">${T.seePage}</a></p><div class="photos"></div><div class="place-tool"></div><div class="settings-tool"></div><div class="arrival-tool"></div><div class="free-tool"></div><div class="venue-tool"></div><div class="booking-mode-tool"></div><div class="calendars-tool"></div><div class="restrictions-tool"></div><div class="elsewhere-tool"></div><div class="visibility-tool"></div><div class="widget-tool"></div><div class="verification"><p class="muted">${T.loading}</p></div></div>`;
-      unfold(card, !active);
+      unfold(card, false);
+      // The address bar names the listing, so its page can be kept, sent, and left with the browser's back button.
       card.querySelector('.listing-summary').addEventListener('click', () => {
-        const open = !card.classList.contains('open');
-        if (open) closeOthers(card);
-        unfold(card, open);
-        // The address bar names the open listing, so the link can be kept or sent; closing it forgets it.
-        const named = decodeURIComponent(location.hash.slice(1)) === l.id;
-        if (open) history.replaceState(null, '', '#' + encodeURIComponent(l.id));
-        else if (named) history.replaceState(null, '', location.pathname + location.search);
-        if (!open) card.classList.remove('named');
+        if (decodeURIComponent(location.hash.slice(1)) === l.id) return;
+        location.hash = encodeURIComponent(l.id);
       });
       list.appendChild(card);
       photos(l, card.querySelector('.photos'));
@@ -76,24 +71,28 @@
     }
     toNamedListing();
   }
-  // A link to one listing (`#<listing id>`): its card is opened and its photos are brought into view.
+  // A listing's page (`#<listing id>`, from a click or a link): that listing alone, open, under a link back to all of them; with
+  // no listing named, or one that is not the host's, the list.
   function toNamedListing() {
     const id = decodeURIComponent(location.hash.slice(1));
     const card = id && document.getElementById('l-' + id);
-    if (!card) return;
-    closeOthers(card);
-    unfold(card, true);
-    card.classList.add('named');
-    card.querySelector('.photos').scrollIntoView({ block: 'start' });
-  }
-  // One listing open at a time: opening one, by a click or a link, closes the others, drafts included.
-  function closeOthers(card) {
-    list.querySelectorAll('.listing-card.open').forEach(other => {
-      if (other === card) return;
-      unfold(other, false);
-      other.classList.remove('named');
+    document.documentElement.classList.toggle('one-listing', !!card);
+    allListings.hidden = !card;
+    list.querySelectorAll('.listing-card').forEach(each => {
+      const it = each === card;
+      unfold(each, it);
+      each.classList.toggle('named', it);
     });
+    if (card) window.scrollTo(0, 0);
   }
+  const allListings = document.getElementById('all-listings');
+  allListings.href = location.pathname + S.keep;
+  allListings.addEventListener('click', e => {
+    e.preventDefault();
+    history.pushState(null, '', location.pathname + location.search);
+    toNamedListing();
+  });
+  window.addEventListener('popstate', toNamedListing);
   function unfold(card, open) {
     card.classList.toggle('open', open);
     card.querySelector('.listing-summary').setAttribute('aria-expanded', String(open));
