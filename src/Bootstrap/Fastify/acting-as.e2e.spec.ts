@@ -6,6 +6,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 import { GetOperationQueryHandler } from '@Contexts/Tracker/Application/Queries/GetOperation/GetOperationQueryHandler';
+import { digestOfActing } from '@Contexts/Accounts/Domain/ActingSession/ActingDigest';
 
 /**
  * An administrator acts as an account (ADR 125), over HTTP: finds it by its email, starts a session of an hour under its guards
@@ -166,6 +167,7 @@ describe('GET /admin/accounts?email=', () => {
       roles: ['host'],
       twoFactor: false,
       suspended: false,
+      digest: digestOfActing({ accountId: host.id, email: HOST }),
     });
 
     expect(
