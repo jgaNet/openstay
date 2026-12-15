@@ -353,7 +353,7 @@
                 "description": "The other party's email"
               }
             },
-            "description": "Only a booking confirmed, or cancelled once confirmed, has one: the other party's email"
+            "description": "Only a booking confirmed, or cancelled once confirmed, and settled (its payment paid or declared, or a stay that owes nothing) has one: the other party's email"
           },
           "termsVersion": {
             "type": [
@@ -2416,7 +2416,7 @@
                 "description": "The other party's email"
               }
             },
-            "description": "Only a booking confirmed, or cancelled once confirmed, has one: the other party's email"
+            "description": "Only a booking confirmed, or cancelled once confirmed, and settled (its payment paid or declared, or a stay that owes nothing) has one: the other party's email"
           },
           "termsVersion": {
             "type": [
@@ -2920,7 +2920,7 @@
                 "description": "The other party's email"
               }
             },
-            "description": "Only a booking confirmed, or cancelled once confirmed, has one: the other party's email"
+            "description": "Only a booking confirmed, or cancelled once confirmed, and settled (its payment paid or declared, or a stay that owes nothing) has one: the other party's email"
           },
           "termsVersion": {
             "type": [
@@ -4280,7 +4280,7 @@
                 "description": "The other party's email"
               }
             },
-            "description": "Only a booking confirmed, or cancelled once confirmed, has one: the other party's email"
+            "description": "Only a booking confirmed, or cancelled once confirmed, and settled (its payment paid or declared, or a stay that owes nothing) has one: the other party's email"
           },
           "termsVersion": {
             "type": [
@@ -5745,7 +5745,7 @@
     {
       "name": "create_promotion_code",
       "title": "create promotion code",
-      "description": "Creates a promotion code at a listing of the host's: code (letters and digits, kept in capitals), percent off the nights, and how many uses it has. A traveller gives it when quoting. Answers the listing's codes with the uses each has left.",
+      "description": "Creates a promotion code at a listing of the host's: code (8 to 20 letters and digits, kept in capitals: a shorter one would be guessed), percent off the nights, and how many uses it has. A traveller gives it when quoting. Answers the listing's codes with the uses each has left.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -8881,7 +8881,7 @@
                 "description": "The other party's email"
               }
             },
-            "description": "Only a booking confirmed, or cancelled once confirmed, has one: the other party's email"
+            "description": "Only a booking confirmed, or cancelled once confirmed, and settled (its payment paid or declared, or a stay that owes nothing) has one: the other party's email"
           },
           "termsVersion": {
             "type": [
@@ -13133,7 +13133,7 @@
                 "description": "The other party's email"
               }
             },
-            "description": "Only a booking confirmed, or cancelled once confirmed, has one: the other party's email"
+            "description": "Only a booking confirmed, or cancelled once confirmed, and settled (its payment paid or declared, or a stay that owes nothing) has one: the other party's email"
           },
           "termsVersion": {
             "type": [
@@ -13418,7 +13418,7 @@
     {
       "name": "get_channel_activity",
       "title": "get channel activity",
-      "description": "What a connection to a channel manager received and told, the newest first, to a member of the establishment's organisation: each update received (availability, rates, restrictions) with how many nights it spoke of, each one applied to nothing with why (notMapped, otherRate, stale, invalid, paused), each booking told or not told; and, apart, the bookings not told yet, with why (notTold). Changes nothing. Refused NotFound or NotAllowed.",
+      "description": "What a connection to a channel manager received and told, the newest first, to a member of the establishment's organisation: each update received (availability, rates, restrictions) with how many nights it spoke of, each one applied to nothing with why (notMapped, otherRate, priceOutOfBounds, stale, invalid, paused), each booking told or not told; and, apart, the bookings not told yet, with why (notTold). Changes nothing. Refused NotFound or NotAllowed.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -14905,7 +14905,7 @@
                       "description": "The other party's email"
                     }
                   },
-                  "description": "Only a booking confirmed, or cancelled once confirmed, has one: the other party's email"
+                  "description": "Only a booking confirmed, or cancelled once confirmed, and settled (its payment paid or declared, or a stay that owes nothing) has one: the other party's email"
                 },
                 "source": {
                   "type": "string",
@@ -16600,7 +16600,7 @@
                       "description": "The other party's email"
                     }
                   },
-                  "description": "Only a booking confirmed, or cancelled once confirmed, has one: the other party's email"
+                  "description": "Only a booking confirmed, or cancelled once confirmed, and settled (its payment paid or declared, or a stay that owes nothing) has one: the other party's email"
                 }
               }
             }
@@ -17734,7 +17734,7 @@
                       "description": "The other party's email"
                     }
                   },
-                  "description": "Only a booking confirmed, or cancelled once confirmed, has one: the other party's email"
+                  "description": "Only a booking confirmed, or cancelled once confirmed, and settled (its payment paid or declared, or a stay that owes nothing) has one: the other party's email"
                 }
               }
             }
