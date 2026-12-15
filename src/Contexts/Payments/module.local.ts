@@ -121,6 +121,9 @@ import { RequestInvoiceCommandEvent } from '@Contexts/Payments/Application/Comma
 import { RequestInvoiceCommandHandler } from '@Contexts/Payments/Application/Commands/RequestInvoice/RequestInvoiceCommandHandler';
 import { InvoiceAwaitingHostHandler } from '@Contexts/Payments/Application/Events/InvoiceAwaitingHostHandler';
 import { InvoiceIssuedHandler } from '@Contexts/Payments/Application/Events/InvoiceIssuedHandler';
+import { IPasswordConfirmations } from '@Contexts/Payments/Application/Ports/IPasswordConfirmations';
+import { BankDetailsSetHandler } from '@Contexts/Payments/Application/Events/BankDetailsSetHandler';
+import { BankDetailsSetEvent } from '@Contexts/Payments/Domain/BankDetails/BankDetailsEvents';
 import { InvoicingDetailsDeclaredHandler } from '@Contexts/Payments/Application/Events/InvoicingDetailsDeclaredHandler';
 import { RefundSucceededHandler } from '@Contexts/Payments/Application/Events/RefundSucceededHandler';
 import { IStayInvoiceLines } from '@Contexts/Payments/Application/Ports/IStayInvoiceLines';
@@ -242,6 +245,7 @@ export function paymentsWiring(
   clock: Clock,
   transferConfirmDays: number,
   approvals: IApprovals,
+  passwords: IPasswordConfirmations,
 ): { module: Module; webhooks: IProviderWebhooks; providerFeeQueries: IProviderFeeQueries } {
   const accounts = new PostgresPayoutAccounts(database);
   const accountQueries = new PostgresPayoutAccountQueries(database);
@@ -337,7 +341,7 @@ export function paymentsWiring(
       },
       {
         event: SetBankDetailsCommandEvent,
-        handlers: [new SetBankDetailsCommandHandler(bankDetails, hosts, clock)],
+        handlers: [new SetBankDetailsCommandHandler(bankDetails, hosts, clock, passwords)],
       },
       {
         event: ProposeBankDetailsCommandEvent,
@@ -346,7 +350,14 @@ export function paymentsWiring(
       {
         event: ApplyBankDetailsProposalCommandEvent,
         handlers: [
-          new ApplyBankDetailsProposalCommandHandler(bankDetailsProposals, bankDetails, hosts, approvals, clock),
+          new ApplyBankDetailsProposalCommandHandler(
+            bankDetailsProposals,
+            bankDetails,
+            hosts,
+            approvals,
+            clock,
+            passwords,
+          ),
         ],
       },
       {
@@ -485,6 +496,10 @@ export function paymentsWiring(
       {
         event: InvoiceIssuedEvent,
         handlers: [new InvoiceIssuedHandler()],
+      },
+      {
+        event: BankDetailsSetEvent,
+        handlers: [new BankDetailsSetHandler()],
       },
       {
         event: TransferContestedEvent,

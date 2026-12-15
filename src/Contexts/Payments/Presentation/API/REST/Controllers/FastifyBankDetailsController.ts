@@ -18,9 +18,14 @@ export class FastifyBankDetailsController {
     this.#module = module;
   }
 
-  /** Accepted at once; whether the IBAN and the holder are allowed, and whether the caller is a host, is the operation's to say. */
-  async set(req: FastifyRequest<{ Body: { iban: string; holder: string } }>, reply: FastifyReply) {
-    return reply.acceptCommand(SetBankDetailsCommandEvent.set({ iban: req.body.iban, holder: req.body.holder }));
+  /**
+   * Accepted at once; whether the IBAN and the holder are allowed, whether the caller is a host, and whether the password is theirs
+   * (ADR 156), is the operation's to say.
+   */
+  async set(req: FastifyRequest<{ Body: { iban: string; holder: string; password: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      SetBankDetailsCommandEvent.set({ iban: req.body.iban, holder: req.body.holder, password: req.body.password }),
+    );
   }
 
   /** Accepted at once; the proposal's id is the operation's result. Whether the values are allowed is the operation's to say (ADR 100). */
@@ -39,14 +44,18 @@ export class FastifyBankDetailsController {
   }
 
   /**
-   * Accepted at once. The body is optional: a channel that requires an approval sends `{ approvalId }` (ADR 100); the web sends none.
-   * Its shape is checked here, since a body schema would refuse the absence of one: anything but an object with a string is a 400.
+   * Accepted at once. The body is `{ password }`, the account's current password (ADR 156), or, from a channel that requires an
+   * approval, `{ approvalId }` (ADR 100). Its shape is checked here, since a body schema cannot say "one or the other": a body with
+   * neither, or with a field that is not a string, is a 400. Whether the password is the account's is the operation's to say.
    */
   async apply(req: FastifyRequest<{ Params: { id: string }; Body?: unknown }>, reply: FastifyReply) {
-    const approvalId = optionalApprovalId(req.body);
-    if (approvalId === INVALID)
-      return reply.code(400).send({ message: 'The body, when sent, is { approvalId: string }' });
-    return reply.acceptCommand(ApplyBankDetailsProposalCommandEvent.set({ proposalId: req.params.id, approvalId }));
+    const proof = proofOf(req.body);
+    if (proof === INVALID) {
+      return reply
+        .code(400)
+        .send({ message: 'The body is { password: string }, or { approvalId: string } once approved' });
+    }
+    return reply.acceptCommand(ApplyBankDetailsProposalCommandEvent.set({ proposalId: req.params.id, ...proof }));
   }
 
   async read(req: FastifyRequest, reply: FastifyReply) {
@@ -83,12 +92,12 @@ export class FastifyBankDetailsController {
   }
 }
 
-/** The shape of an optional `{ approvalId }` body (ADR 100): the id, undefined when no body or none was sent, INVALID otherwise. */
+/** The proof an application carries (ADR 100, ADR 156): an approval's id, or the account's password; INVALID for anything else. */
 const INVALID = Symbol('invalid body');
-function optionalApprovalId(body: unknown): string | undefined | typeof INVALID {
-  if (body === undefined || body === null || body === '') return undefined;
-  if (typeof body !== 'object') return INVALID;
-  const approvalId = (body as { approvalId?: unknown }).approvalId;
-  if (approvalId === undefined) return undefined;
-  return typeof approvalId === 'string' ? approvalId : INVALID;
+function proofOf(body: unknown): { approvalId: string } | { password: string } | typeof INVALID {
+  if (body === undefined || body === null || typeof body !== 'object') return INVALID;
+  const { approvalId, password } = body as { approvalId?: unknown; password?: unknown };
+  if (approvalId !== undefined) return typeof approvalId === 'string' ? { approvalId } : INVALID;
+  if (password !== undefined) return typeof password === 'string' ? { password } : INVALID;
+  return INVALID;
 }

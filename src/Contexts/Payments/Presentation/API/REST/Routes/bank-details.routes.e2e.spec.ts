@@ -10,6 +10,8 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 const GB = 'GB82WEST12345698765432';
 const DE = 'DE89370400440532013000';
 const ADMIN = 'bank-details-admin@example.com';
+/** Every account here signs up with it: setting bank details takes it (ADR 156). */
+const PW = 'a-long-password';
 const FARM = {
   title: 'A farm',
   city: 'Lisbon',
@@ -75,14 +77,28 @@ describe('Direct payment instructions (ADR 72)', () => {
 
     // Nothing to read while the host has none; a non-host has none to set.
     expect((await request('GET', '/hosts/me/bank-details', undefined, host)).status).toBe(404);
-    const refused = await command('PUT', '/hosts/me/bank-details', { iban: GB, holder: 'Ana' }, traveller);
+    const refused = await command(
+      'PUT',
+      '/hosts/me/bank-details',
+      { iban: GB, holder: 'Ana', password: PW },
+      traveller,
+    );
     expect(refused).toMatchObject({ status: 'ERROR', error: 'NotAHost' });
     // The shape is the transport's: the value is the domain's.
     expect((await request('PUT', '/hosts/me/bank-details', { iban: GB }, host)).status).toBe(400);
+    // The current password is part of the shape (ADR 156): without it, a 400.
+    expect((await request('PUT', '/hosts/me/bank-details', { iban: GB, holder: 'Ana' }, host)).status).toBe(400);
     expect(
-      await command('PUT', '/hosts/me/bank-details', { iban: 'GB82WEST12345698765433', holder: 'Ana' }, host),
+      await command(
+        'PUT',
+        '/hosts/me/bank-details',
+        { iban: 'GB82WEST12345698765433', holder: 'Ana', password: PW },
+        host,
+      ),
     ).toMatchObject({ status: 'ERROR', error: 'InvalidIban' });
-    expect(await command('PUT', '/hosts/me/bank-details', { iban: GB, holder: '   ' }, host)).toMatchObject({
+    expect(
+      await command('PUT', '/hosts/me/bank-details', { iban: GB, holder: '   ', password: PW }, host),
+    ).toMatchObject({
       status: 'ERROR',
       error: 'InvalidHolder',
     });
@@ -108,7 +124,7 @@ describe('Direct payment instructions (ADR 72)', () => {
         await command(
           'PUT',
           '/hosts/me/bank-details',
-          { iban: 'gb82 west 1234 5698 7654 32', holder: 'Ana Host' },
+          { iban: 'gb82 west 1234 5698 7654 32', holder: 'Ana Host', password: PW },
           host,
         )
       ).status,
@@ -151,13 +167,13 @@ describe('Direct payment instructions (ADR 72)', () => {
     expect((await request('GET', path)).status).toBe(401);
 
     // The same IBAN again, with a new holder, keeps the instant; another IBAN is read as it is now.
-    await command('PUT', '/hosts/me/bank-details', { iban: GB, holder: 'Ana H.' }, host);
+    await command('PUT', '/hosts/me/bank-details', { iban: GB, holder: 'Ana H.', password: PW }, host);
     const again = (await (await request('GET', '/hosts/me/bank-details', undefined, host)).json()) as Record<
       string,
       string
     >;
     expect(again).toMatchObject({ iban: GB, holder: 'Ana H.', changedAt: mine.changedAt });
-    await command('PUT', '/hosts/me/bank-details', { iban: DE, holder: 'Ana H.' }, host);
+    await command('PUT', '/hosts/me/bank-details', { iban: DE, holder: 'Ana H.', password: PW }, host);
     expect(await (await request('GET', path, undefined, traveller)).json()).toEqual({
       iban: DE,
       holder: 'Ana H.',
@@ -201,11 +217,15 @@ describe('Accounts → Payments', () => {
     const me = (await (await request('GET', '/accounts/me', undefined, host)).json()) as { id: string };
     expect(me.id).toEqual(expect.any(String));
 
-    expect((await command('PUT', '/hosts/me/bank-details', { iban: GB, holder: 'Ana' }, host)).status).toBe('SUCCESS');
+    expect(
+      (await command('PUT', '/hosts/me/bank-details', { iban: GB, holder: 'Ana', password: PW }, host)).status,
+    ).toBe('SUCCESS');
     expect(await (await request('GET', '/hosts/me/bank-details', undefined, host)).json()).toMatchObject({ iban: GB });
 
     const traveller = await account('traveller-link-bank-details-e2e@example.com', ['traveller']);
-    expect(await command('PUT', '/hosts/me/bank-details', { iban: GB, holder: 'Ana' }, traveller)).toMatchObject({
+    expect(
+      await command('PUT', '/hosts/me/bank-details', { iban: GB, holder: 'Ana', password: PW }, traveller),
+    ).toMatchObject({
       status: 'ERROR',
       error: 'NotAHost',
     });

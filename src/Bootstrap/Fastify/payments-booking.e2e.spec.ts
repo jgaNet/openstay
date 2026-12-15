@@ -75,7 +75,7 @@ describe('Payments → Booking', () => {
     await commandAccepted(
       'PUT',
       '/hosts/me/bank-details',
-      { iban: 'PT50000201231234567890154', holder: 'Host' },
+      { iban: 'PT50000201231234567890154', holder: 'Host', password: 'a-long-password' },
       host.token,
     );
 

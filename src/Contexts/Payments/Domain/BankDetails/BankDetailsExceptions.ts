@@ -49,3 +49,17 @@ export class BankDetailsProposalAlreadyApplied extends Exception {
     });
   }
 }
+
+/**
+ * Bank details are set, or a proposal of them applied without an approval, only with the account's current password (ADR 156): the
+ * password given is not it, or none was given, or too many wrong ones were given lately.
+ */
+export class WrongPassword extends Exception {
+  constructor() {
+    super({
+      service: 'Payments',
+      type: 'WrongPassword',
+      message: 'The current password of the account is needed to change the bank details, and it is not this one',
+    });
+  }
+}

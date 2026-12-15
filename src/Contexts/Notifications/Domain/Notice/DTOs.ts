@@ -263,6 +263,19 @@ export interface WelcomeNoticeBody {
 }
 
 /**
+ * The IBAN the account is paid on directly changed, at `at`, an ISO instant, to one that ends in `ibanEnding` (ADR 156): told to the host
+ * at every change, the first included. Its id is the change's, which Payments announced. It cannot be turned off: it is how a host sees
+ * a change they did not make, before travellers pay to it.
+ */
+export interface BankDetailsChangedNoticeBody {
+  kind: 'bank-details-changed';
+  accountId: string;
+  ibanEnding: string;
+  at: string;
+  lang: string;
+}
+
+/**
  * What a notice says, fixed when it is made: every attempt to deliver it sends this body under the notice's own id, so the
  * service recognises a repeat. The kind names which fields the body has.
  */
@@ -285,7 +298,8 @@ export type NoticeBody =
   | InvoiceAwaitingHostNoticeBody
   | InvoiceIssuedNoticeBody
   | DepositHoldFailedNoticeBody
-  | WelcomeNoticeBody;
+  | WelcomeNoticeBody
+  | BankDetailsChangedNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */
 export type WithoutLanguage<T> = T extends unknown ? Omit<T, 'lang'> : never;

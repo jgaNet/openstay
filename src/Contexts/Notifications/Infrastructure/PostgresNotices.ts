@@ -263,6 +263,10 @@ function columnsOf(body: NoticeBody) {
     const rest = { accountId: body.accountId, at: body.at };
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
   }
+  if (body.kind === 'bank-details-changed') {
+    const rest = { accountId: body.accountId, ibanEnding: body.ibanEnding, at: body.at };
+    return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
+  }
   // An outside calendar's health keeps its fields as JSON, as the newer kinds do (the calendar-sync-health storm).
   if (isOutsideCalendarNotice(body)) {
     const rest = {
@@ -358,6 +362,7 @@ function toSnapshot(row: NoticeRow): NoticeSnapshot {
   if (
     row.kind === 'password-reset' ||
     row.kind === 'password-changed' ||
+    row.kind === 'bank-details-changed' ||
     row.kind === 'monthly-donation-interrupted' ||
     row.kind === 'invoice-awaiting-host' ||
     row.kind === 'invoice-issued' ||

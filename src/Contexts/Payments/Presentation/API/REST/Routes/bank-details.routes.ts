@@ -48,7 +48,7 @@ export const bankDetailsRoutes = function (
   );
   fastify.post(
     '/hosts/me/bank-details/proposals/:id/apply',
-    // No body schema: the body is optional (the web sends none), and the controller checks its shape (ADR 100).
+    // No body schema: the body is the password or an approval, one or the other, and the controller checks its shape (ADR 100, ADR 156).
     { schema: { tags: ['payments'], response: ApplyBankDetailsProposalResSchema } },
     controller.apply.bind(controller),
   );
