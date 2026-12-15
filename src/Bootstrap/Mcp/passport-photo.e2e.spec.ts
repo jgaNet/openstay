@@ -140,6 +140,7 @@ describe('the avatar a traveller sends their assistant', () => {
       expect(set._meta).toMatchObject({ 'openai/fileParams': ['file'] });
       expect(Object.keys(set.inputSchema.properties ?? {}).sort()).toEqual(['file', 'url']);
       expect(tools.some(each => each.name === 'remove_passport_photo')).toBe(true);
+      expect(tools.some(each => each.name === 'open_passport_photo_upload_link')).toBe(true);
     } finally {
       await close();
     }
@@ -196,9 +197,10 @@ describe('the avatar a traveller sends their assistant', () => {
       expect(refusal(await call({ url: 'https://intranet.example/me.png' }))).toMatchObject({
         error: 'PassportPhotoUrlNotAllowed',
       });
-      expect(refusal(await call({ url: 'https://images.example/nothing.png' }))).toMatchObject({
-        error: 'PassportPhotoUnreachable',
-      });
+      // An address Akoste cannot read is answered with an upload link, opened then, where the person sets the photo instead.
+      const unreachable = refusal(await call({ url: 'https://images.example/nothing.png' }));
+      expect(unreachable).toMatchObject({ error: 'PassportPhotoUnreachable' });
+      expect(unreachable?.uploadPage).toMatch(/\/passport-photo\/#[0-9a-f]{40}$/);
       expect(refusal(await call({ file: chatgptFile(new TextEncoder().encode('not a photo')) }))).toMatchObject({
         error: 'PassportPhotoRefused',
       });
@@ -229,5 +231,63 @@ describe('the avatar a traveller sends their assistant', () => {
       (await request('POST', '/accounts/me/passport/photo/from-url', { url: 'https://images.example/api.png' })).status,
     ).toBe(401);
     expect((await request('POST', '/accounts/me/passport/photo/from-url', {}, traveller.token)).status).toBe(400);
+  });
+
+  it('opens an upload link the person sets the photo through from their device, without signing in, once', async () => {
+    const traveller = await account();
+    const { client, close } = await mcp(asTraveller(traveller));
+    let secret: string;
+    try {
+      const opened = (await client.callTool({ name: 'open_passport_photo_upload_link', arguments: {} }))
+        .structuredContent as { url: string; expiresAt: string };
+      expect(opened.url).toMatch(/\/passport-photo\/#[0-9a-f]{40}$/);
+      expect(Date.parse(opened.expiresAt)).toBeGreaterThan(Date.now() + 29 * 60_000);
+      secret = opened.url.split('#')[1];
+    } finally {
+      await close();
+    }
+
+    const link = `/passport-photo-upload-links/${secret}`;
+    expect(await (await request('GET', link)).json()).toMatchObject({ status: 'open', hasPhoto: false });
+
+    const put = (bytes: Uint8Array) =>
+      fetch(`${api}${link}/photo`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/octet-stream' },
+        body: new Blob([bytes as Uint8Array<ArrayBuffer>]),
+      });
+    // A file that is no photo is refused, and leaves the link open.
+    const refused = await put(new TextEncoder().encode('not a photo'));
+    expect(refused.status).toBe(202);
+    expect((await settled(((await refused.json()) as { operationId: string }).operationId)).error).toBe(
+      'PassportPhotoRefused',
+    );
+
+    const sent = await put(portrait);
+    expect(sent.status).toBe(202);
+    const done = await settled(((await sent.json()) as { operationId: string }).operationId);
+    expect(done.status).toBe('SUCCESS');
+    const mine = (await (await request('GET', '/accounts/me/passport', undefined, traveller.token)).json()) as Passport;
+    expect(mine.photo?.id).toBe(done.result!.id);
+    expect((await photoOf(mine.photo!.url, traveller.token)).width).toBe(480);
+
+    // The link took its photo: it is closed, and a second send is refused by name.
+    expect(await (await request('GET', link)).json()).toMatchObject({ status: 'closed', hasPhoto: true });
+    const again = await put(portrait);
+    expect((await settled(((await again.json()) as { operationId: string }).operationId)).error).toBe(
+      'PassportPhotoUploadLinkClosed',
+    );
+    expect((await request('GET', `/passport-photo-upload-links/${'0'.repeat(40)}`)).status).toBe(404);
+  });
+
+  it('opens the link through the API too, at once, for a signed-in caller only', async () => {
+    const traveller = await account();
+    const opened = await request('POST', '/accounts/me/passport/photo-upload-link/open', undefined, traveller.token);
+    expect(opened.status).toBe(200);
+    expect(await opened.json()).toEqual({
+      url: expect.stringMatching(/#[0-9a-f]{40}$/),
+      expiresAt: expect.any(String),
+    });
+    expect((await request('POST', '/accounts/me/passport/photo-upload-link/open')).status).toBe(401);
   });
 });

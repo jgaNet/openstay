@@ -163,6 +163,7 @@ describe('the exposure fragments', () => {
       'open_damage_claim',
       'open_establishment',
       'open_host_page',
+      'open_passport_photo_upload_link',
       'open_payout_account',
       'open_photo_upload_link',
       'pause_channel_connection',

@@ -569,6 +569,8 @@ export async function createApplication({
       places: new PlacesOfListings(new PostgresListingQueries(database)),
       appreciations: new AppreciationsOfStays(new PostgresStayReviewQueries(database)),
       settingNames: new SettingNamesOfListings(new PostgresListingQueries(database)),
+      // The page an upload link opens is the site's, at the first web origin, as a listing's (ADR 130).
+      uploadPage: secret => `${webOrigins[0] ?? publicUrl ?? `http://localhost:${port}`}/passport-photo/#${secret}`,
       // A photo an assistant sends by address is fetched with the guards of a listing photo's, its refusals said in Accounts' words.
       photos: {
         async fetch(url) {
