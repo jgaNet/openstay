@@ -4,6 +4,7 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IApprovals } from '@Contexts/Payments/Application/Ports/IApprovals';
+import { IBookingTotals } from '@Contexts/Payments/Application/Ports/IBookingTotals';
 import { settleApproval } from '@SharedKernel/Application/Approvals';
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
 import {
@@ -25,7 +26,8 @@ import { PayBookingCommandEvent } from './PayBookingCommandEvent';
  * payment id and the page to pay on, and the page to act on while the payment waits for the traveller's action (ADR 33). A
  * payment under way is the same payment: asking again asks the provider for nothing. The
  * provider is asked under the payment's attempt key, so a retry after a crash finds its first payment and never a second one
- * (ADR 32). A booking that owes nothing, or is paid, is refused.
+ * (ADR 32). A booking that owes nothing, or is paid, is refused, and so is one whose total Booking now states otherwise than the
+ * payment's amount: a move the payment has not followed yet is never paid at the old total (`totals`, ADR 156).
  *
  * A payment asked for with an approval (ADR 100, ADR 112) uses it before its transaction: the approval must be the caller's,
  * granted, still valid, never used, for this operation and for the payment's digest as it stands — the booking, its status, its
@@ -38,6 +40,7 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
     private readonly provider: IPaymentProvider,
     private readonly approvals: IApprovals,
     private readonly clock: Clock,
+    private readonly totals: IBookingTotals,
   ) {
     super();
   }
@@ -92,6 +95,9 @@ export class PayBookingCommandHandler extends CommandHandler<PayBookingCommandEv
     if (payment.status === 'pending' || payment.status === 'requires_action') return Result.ok(offerOf(payment));
     // While the host side checks a proof of transfer, the provider is not asked for the booking (feature 73).
     if (payment.transferAwaitsHost) return Result.fail(new PaymentTransferAwaitingHost());
+    // A move Booking committed and Payments has not heard yet: the provider is never asked for the old total (ADR 156).
+    const follows = payment.checkFollows(await this.totals.totalOf(payment.bookingId));
+    if (follows.isFailure()) return follows;
 
     const asked = await this.provider.createPayment({
       amount: payment.amount,

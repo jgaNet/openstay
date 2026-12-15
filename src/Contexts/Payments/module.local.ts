@@ -197,6 +197,7 @@ import { GetPaymentCostsQueryHandler } from '@Contexts/Payments/Application/Quer
 import { GetHostsReportQueryHandler } from '@Contexts/Payments/Application/Queries/GetHostsReport/GetHostsReportQueryHandler';
 import { PostgresHostsReportQueries } from '@Contexts/Payments/Infrastructure/PostgresHostsReportQueries';
 import { IStayNights } from '@Contexts/Payments/Application/Ports/IStayNights';
+import { IBookingTotals } from '@Contexts/Payments/Application/Ports/IBookingTotals';
 import { IListingCountries } from '@Contexts/Payments/Application/Ports/IListingCountries';
 import { IExchangeRates } from '@Contexts/Payments/Application/Ports/IExchangeRates';
 import { IProviderFeeQueries } from '@Contexts/Payments/Domain/ProviderFee/Ports/IProviderFeeQueries';
@@ -246,6 +247,7 @@ export function paymentsWiring(
   transferConfirmDays: number,
   approvals: IApprovals,
   passwords: IPasswordConfirmations,
+  bookingTotals: IBookingTotals,
 ): { module: Module; webhooks: IProviderWebhooks; providerFeeQueries: IProviderFeeQueries } {
   const accounts = new PostgresPayoutAccounts(database);
   const accountQueries = new PostgresPayoutAccountQueries(database);
@@ -401,7 +403,7 @@ export function paymentsWiring(
       },
       {
         event: PayBookingCommandEvent,
-        handlers: [new PayBookingCommandHandler(payments, provider, approvals, clock)],
+        handlers: [new PayBookingCommandHandler(payments, provider, approvals, clock, bookingTotals)],
       },
       {
         event: DeclarePaidDirectlyCommandEvent,
