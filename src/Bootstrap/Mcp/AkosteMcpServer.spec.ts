@@ -45,7 +45,7 @@ const exposure: Exposure = {
   execution: { idempotent: true },
 };
 const application = {
-  executionContext: (traceId: string) => new ExecutionContext({ traceId, auth: {} }),
+  executionContext: (traceId: string) => ({ traceId, auth: {} }) as unknown as ExecutionContext,
 } as unknown as AkosteMcpServerOptions['application'];
 
 it('compiles each tool once, at start, whatever the number of servers and calls over it', async () => {

@@ -82,6 +82,8 @@ export const approvalOperations: Operation[] = [
     context: 'Accounts',
     anonymous: false,
     idempotent: true,
+    // The approval is the administrator's own while they act as an account, as it was asked (ADR 158).
+    asAdministrator: true,
     input: { type: 'object', required: ['approvalId'], properties: APPROVAL_ID },
     output: answer(GetApprovalResSchema as unknown as Answers),
     async run(input, context, application) {
@@ -95,6 +97,7 @@ export const approvalOperations: Operation[] = [
     context: 'Accounts',
     anonymous: false,
     idempotent: true,
+    asAdministrator: true,
     input: {
       type: 'object',
       required: ['approvalId'],

@@ -12,6 +12,7 @@ import {
 } from '@Contexts/Accounts/Domain/Account/AccountReadModels';
 import { Administrators } from '@Contexts/Accounts/Domain/Account/Administrators';
 import { AccountRole } from '@Contexts/Accounts/Domain/Account/AccountRoles';
+import { digestOfActing } from '@Contexts/Accounts/Domain/ActingSession/ActingDigest';
 
 type ViewRow = {
   id: string;
@@ -77,6 +78,7 @@ export class PostgresAccountQueries implements IAccountQueries {
       roles: JSON.parse(row.roles) as AccountRole[],
       twoFactor: row.two_factor_secret !== null,
       suspended: row.suspended === 1,
+      digest: digestOfActing({ accountId: row.id, email: row.email }),
     };
   }
 

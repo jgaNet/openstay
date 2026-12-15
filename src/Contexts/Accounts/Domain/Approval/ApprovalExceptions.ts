@@ -73,3 +73,15 @@ export class ApprovalRefused extends Exception {
     super({ service: 'Accounts', type: 'ApprovalRefused', message: 'The person refused this approval' });
   }
 }
+
+/** The approval does not carry what Accounts' operation needs to run on it (ADR 158): acting as an account needs its reason. */
+export class ApprovalArgumentsMissing extends Exception {
+  constructor(missing: string[]) {
+    super({
+      service: 'Accounts',
+      type: 'ApprovalArgumentsMissing',
+      message: `The approval does not carry what the operation needs: ${missing.join(', ')}`,
+      context: { missing },
+    });
+  }
+}

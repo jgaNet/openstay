@@ -30,6 +30,7 @@ import {
 } from '@Architecture/Application';
 import { UseAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/UseAgentAccess/UseAgentAccessCommandEvent';
 import { GetActingSessionQueryHandler } from '@Contexts/Accounts/Application/Queries/GetActingSession/GetActingSessionQueryHandler';
+import { GetMyApprovalsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyApprovals/GetMyApprovalsQueryHandler';
 
 import {
   AppsOptions,
@@ -189,8 +190,9 @@ export const INSTRUCTIONS =
   'their approval, asked with the digest the read answers, after showing them the decision and its note. ' +
   'A message to accounts as the Akoste team (message_accounts) runs on their approval too: show them the text and how ' +
   'many accounts count_audience says it reaches, and ask with the digest count_audience answers for that audience and text. ' +
-  'An administrator who starts acting as an account (start_acting_as, on their explicit request, with their reason) is that ' +
-  'account in every other tool until stop_acting_as or the end of the hour: say so to them before acting, and stop when done. ' +
+  'An administrator who starts acting as an account (start_acting_as, on their explicit request, with their reason, and on ' +
+  'their approval, asked with the digest find_account_by_email answers) is that account in every other tool until ' +
+  'stop_acting_as or the end of the hour: say so to them before acting, and stop when done. ' +
   'A photo the person sends for their passport, their avatar, goes to set_passport_photo (a file where the client passes ' +
   'files, else a public https address); send only a photo they chose for it, and remove_passport_photo removes it on their ' +
   'request. ' +
@@ -535,14 +537,30 @@ export class AkosteMcpServer {
   /**
    * The account the caller acts as, when they are an administrator with a session open now (ADR 125), asked of Accounts at each
    * call, as the caller: nothing for an anonymous session, for one whose token is a session's already (it is the account's), and
-   * for anyone Accounts does not answer a session for.
+   * for anyone Accounts does not answer a session for. An assistant acting for the administrator (a delegated token) acts through
+   * the session only when it was started on an approval that assistant asked for (ADR 158): a session the administrator opened
+   * elsewhere, or another assistant's, leaves its calls the administrator's own.
    */
   private async actingAs(caller: ExecutionContext): Promise<string | undefined> {
     if (!caller.auth.subjectId || caller.auth.actingAdministratorId) return undefined;
     // Asked without the logger: a caller who is no administrator, or acts as nobody, is the common case, not a refusal to log.
     const quiet = new ExecutionContext({ traceId: caller.traceId, auth: caller.auth, eventBus: caller.eventBus });
-    const open = await this.#application.getModule('Accounts').getQuery(GetActingSessionQueryHandler).handle({}, quiet);
-    return open.isSuccess() ? open.data.accountId : undefined;
+    const accounts = this.#application.getModule('Accounts');
+    const open = await accounts.getQuery(GetActingSessionQueryHandler).handle({}, quiet);
+    if (!open.isSuccess()) return undefined;
+    const agent = this.#session.agent;
+    if (!agent) return open.data.accountId;
+    const approvals = await accounts.getQuery(GetMyApprovalsQueryHandler).handle(undefined, quiet);
+    const startedForThisAgent =
+      approvals.isSuccess() &&
+      approvals.data.some(
+        approval =>
+          approval.operation === 'StartActingAs' &&
+          approval.status === 'executed' &&
+          approval.client?.id === agent.clientId &&
+          (approval.result as { id?: unknown } | null)?.id === open.data.id,
+      );
+    return startedForThisAgent ? open.data.accountId : undefined;
   }
 
   /** The contract's rule at the transport: a signed-in caller, or an operation its handler opens to anyone. */

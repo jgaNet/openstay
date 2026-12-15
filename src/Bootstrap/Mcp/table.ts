@@ -16,8 +16,9 @@ export interface Operation extends ExposedOperation {
   output?: JsonSchema;
   run(input: Record<string, unknown>, context: ExecutionContext, application: Application): Promise<IResult<unknown>>;
   /**
-   * True of an operation about the administrator's own acting session (ADR 125): it runs as the administrator even while their
-   * session is open, when every other call of theirs runs as the account they act as.
+   * True of an operation about the administrator's own acting session (ADR 125), or about their own approvals (ADR 158): it runs as
+   * the administrator even while their session is open, when every other call of theirs runs as the account they act as. An
+   * approval is always the person's behind the assistant: never asked of, nor granted for, the account an administrator acts as.
    */
   asAdministrator?: boolean;
   /** The command the operation publishes, for the transport to ask who may reach it; queries have none. */
