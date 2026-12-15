@@ -34,6 +34,8 @@ import { ITravellerReceipts } from '@Contexts/Accounts/Application/Ports/ITravel
 import { IStaysToCome } from '@Contexts/Accounts/Application/Ports/IStaysToCome';
 import { CloseAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/CloseAccount/CloseAccountCommandEvent';
 import { CloseAccountCommandHandler } from '@Contexts/Accounts/Application/Commands/CloseAccount/CloseAccountCommandHandler';
+import { EndSessionsCommandEvent } from '@Contexts/Accounts/Application/Commands/EndSessions/EndSessionsCommandEvent';
+import { EndSessionsCommandHandler } from '@Contexts/Accounts/Application/Commands/EndSessions/EndSessionsCommandHandler';
 import { AccountClosedHandler } from '@Contexts/Accounts/Application/Events/AccountClosedHandler';
 import { AccountClosedEvent } from '@Contexts/Accounts/Domain/Account/AccountClosed';
 import { SuspendAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/SuspendAccount/SuspendAccountCommandEvent';
@@ -95,7 +97,7 @@ import { PostgresAccounts } from '@Contexts/Accounts/Infrastructure/PostgresAcco
 import { PostgresOrganisationQueries } from '@Contexts/Accounts/Infrastructure/PostgresOrganisationQueries';
 import { PostgresOrganisations } from '@Contexts/Accounts/Infrastructure/PostgresOrganisations';
 import { ScryptPasswordHasher } from '@Contexts/Accounts/Infrastructure/ScryptPasswordHasher';
-import { HmacTokens } from '@Contexts/Accounts/Infrastructure/HmacTokens';
+import { HmacTokens, tokenKeyOf } from '@Contexts/Accounts/Infrastructure/HmacTokens';
 import { bearerAuthenticator } from '@Contexts/Accounts/Presentation/API/REST/authenticate';
 import { Administrators } from '@Contexts/Accounts/Domain/Account/Administrators';
 import { Clock } from '@SharedKernel/Application/Clock';
@@ -110,6 +112,7 @@ import { SetLanguageCommandHandler } from '@Contexts/Accounts/Application/Comman
 import { EmailVerificationRequestedHandler } from '@Contexts/Accounts/Application/Events/EmailVerificationRequestedHandler';
 import { PasswordResetRequestedHandler } from '@Contexts/Accounts/Application/Events/PasswordResetRequestedHandler';
 import { PasswordResetHandler } from '@Contexts/Accounts/Application/Events/PasswordResetHandler';
+import { EmailChangedHandler } from '@Contexts/Accounts/Application/Events/EmailChangedHandler';
 import { AccountWelcomedHandler } from '@Contexts/Accounts/Application/Events/AccountWelcomedHandler';
 import { AccountWelcomedEvent } from '@Contexts/Accounts/Domain/Account/AccountWelcome';
 import { PasswordResetEvent, PasswordResetRequestedEvent } from '@Contexts/Accounts/Domain/Account/PasswordReset';
@@ -119,7 +122,10 @@ import { ResetPasswordCommandEvent } from '@Contexts/Accounts/Application/Comman
 import { ResetPasswordCommandHandler } from '@Contexts/Accounts/Application/Commands/ResetPassword/ResetPasswordCommandHandler';
 import { IPasswordResetTokens } from '@Contexts/Accounts/Application/Ports/IPasswordResetTokens';
 import { RandomPasswordResetTokens } from '@Contexts/Accounts/Infrastructure/RandomPasswordResetTokens';
-import { EmailVerificationRequestedEvent } from '@Contexts/Accounts/Domain/Account/EmailVerification';
+import {
+  EmailChangedEvent,
+  EmailVerificationRequestedEvent,
+} from '@Contexts/Accounts/Domain/Account/EmailVerification';
 import { IEmailVerificationCodes } from '@Contexts/Accounts/Application/Ports/IEmailVerificationCodes';
 import { DeclareTraderInformationCommandEvent } from '@Contexts/Accounts/Application/Commands/DeclareTraderInformation/DeclareTraderInformationCommandEvent';
 import { DeclareTraderInformationCommandHandler } from '@Contexts/Accounts/Application/Commands/DeclareTraderInformation/DeclareTraderInformationCommandHandler';
@@ -255,15 +261,27 @@ export function accountsWiring(
   providerGrants: IProviderGrants = new NoProviderGrants(),
   approvalPage: ApprovalPage = id => `/approvals/${id}`,
   passwordResetTokens: IPasswordResetTokens = new RandomPasswordResetTokens(),
+  tokenKey?: string,
 ) {
   const accounts = new PostgresAccounts(database);
-  const accountQueries = new PostgresAccountQueries(database, new Administrators(administratorEmails));
+  const administrators = new Administrators(administratorEmails);
+  const accountQueries = new PostgresAccountQueries(database, administrators);
   const organisations = new PostgresOrganisations(database);
   const organisationQueries = new PostgresOrganisationQueries(database);
   const hasher = new ScryptPasswordHasher();
   const terms = new PostgresTerms(database);
   const termsQueries = new PostgresTermsQueries(database);
-  const tokens = new HmacTokens(() => database.setting('accounts.token-key', () => randomBytes(32).toString('hex')));
+  // The tokens' key is ACCOUNT_TOKEN_KEY when it is set, kept out of the database (ADR 155); else the one the database keeps.
+  // A key that is not one stops the application as it starts, never at a sign-in.
+  const givenKey = tokenKey === undefined ? undefined : tokenKeyOf(tokenKey);
+  const tokens = new HmacTokens(
+    givenKey === undefined
+      ? () => database.setting('accounts.token-key', () => randomBytes(32).toString('hex'))
+      : async () => givenKey,
+    // A token's thirty days are the machine's, as a two-factor code's step is (ADR 79): CLOCK_OFFSET_DAYS moves the business's now,
+    // and does not sign anyone out (ADR 155).
+    machineClock,
+  );
   const links = new PostgresAccountLinks(database);
   const linkQueries = new PostgresAccountLinkQueries(database);
   const agentAccesses = new PostgresAgentAccesses(database);
@@ -287,7 +305,7 @@ export function accountsWiring(
   const module = new Module({
     name: 'Accounts',
     commands: [
-      { event: SignUpCommandEvent, handlers: [new SignUpCommandHandler(accounts, hasher)] },
+      { event: SignUpCommandEvent, handlers: [new SignUpCommandHandler(accounts, hasher, administrators)] },
       {
         event: SignInCommandEvent,
         handlers: [new SignInCommandHandler(accounts, hasher, twoFactorCodes, clock, machineClock)],
@@ -302,7 +320,7 @@ export function accountsWiring(
       },
       {
         event: DisableTwoFactorCommandEvent,
-        handlers: [new DisableTwoFactorCommandHandler(accounts, twoFactorCodes, clock, machineClock)],
+        handlers: [new DisableTwoFactorCommandHandler(accounts, hasher, twoFactorCodes, clock, machineClock)],
       },
       {
         event: CreateOrganisationCommandEvent,
@@ -314,6 +332,7 @@ export function accountsWiring(
         event: CloseAccountCommandEvent,
         handlers: [new CloseAccountCommandHandler(accounts, staysToCome, clock)],
       },
+      { event: EndSessionsCommandEvent, handlers: [new EndSessionsCommandHandler(accounts, clock)] },
       {
         event: SuspendAccountCommandEvent,
         handlers: [new SuspendAccountCommandHandler(accounts, accountQueries, clock)],
@@ -346,7 +365,12 @@ export function accountsWiring(
         ],
       },
       { event: ResetPasswordCommandEvent, handlers: [new ResetPasswordCommandHandler(accounts, hasher, clock)] },
-      { event: ChangeEmailCommandEvent, handlers: [new ChangeEmailCommandHandler(accounts)] },
+      {
+        event: ChangeEmailCommandEvent,
+        handlers: [
+          new ChangeEmailCommandHandler(accounts, administrators, hasher, twoFactorCodes, clock, machineClock),
+        ],
+      },
       { event: SetLanguageCommandEvent, handlers: [new SetLanguageCommandHandler(accounts)] },
       {
         event: DeclareTraderInformationCommandEvent,
@@ -432,6 +456,7 @@ export function accountsWiring(
       { event: EmailVerificationRequestedEvent, handlers: [new EmailVerificationRequestedHandler()] },
       { event: PasswordResetRequestedEvent, handlers: [new PasswordResetRequestedHandler()] },
       { event: PasswordResetEvent, handlers: [new PasswordResetHandler()] },
+      { event: EmailChangedEvent, handlers: [new EmailChangedHandler()] },
       // The welcome stamp is announced, for Notifications to send the welcome email (ADR 145).
       { event: AccountWelcomedEvent, handlers: [new AccountWelcomedHandler()] },
       {

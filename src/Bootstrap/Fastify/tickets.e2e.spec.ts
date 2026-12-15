@@ -1,6 +1,9 @@
-import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
 
 /**
  * Support tickets (request 74): an account opens a ticket, the account and the administrators write in it, and either closes it. Its
@@ -21,6 +24,7 @@ beforeAll(async () => {
     adminEmails: ADMIN,
     paymentTtlSeconds: YEAR_SECONDS,
   });
+  administrators = administratorSignUp(databaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -60,8 +64,13 @@ async function act(method: string, path: string, body: unknown, token: string): 
 type Person = { token: string; id: string };
 
 async function account(email: string, roles: string[]): Promise<Person> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const token = ((await login.json()) as { token: string }).token;
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };
@@ -186,8 +195,13 @@ it('an invalid subject or text is refused, and the administrators list the ticke
 
 it('Accounts → Support: the account Accounts makes keeps the id its sign-up answered, and Support finds its ticket by it', async () => {
   const email = 'tickets-link-5@example.com';
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles: ['traveller'] });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles: ['traveller'],
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const token = ((await login.json()) as { token: string }).token;
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };

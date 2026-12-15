@@ -6,6 +6,7 @@ import { InMemoryDataSource } from '@Architecture/Infrastructure/DataSources/InM
 import { Role } from '@SharedKernel/Domain';
 
 import { GetOperationQueryHandler } from '@Contexts/Tracker/Application/Queries/GetOperation/GetOperationQueryHandler';
+import { GetOperationsQueryHandler } from '@Contexts/Tracker/Application/Queries/GetOperations/GetOperationsQueryHandler';
 import { OperationRecord } from '@Contexts/Tracker/Application/ReadModel/OperationRecord';
 import { InMemoryOperationRecords } from '@Contexts/Tracker/Infrastructure/InMemoryOperationRecords';
 
@@ -24,7 +25,10 @@ const record = (id: string, subjectId?: string): OperationRecord => ({
 });
 
 const records = new InMemoryOperationRecords(new InMemoryDataSource<OperationRecord>());
-const handler = new GetOperationQueryHandler(records);
+// Accounts says who is an administrator (ADR 155): here, the account `root` alone. A role in the context decides nothing.
+const administrators = { isAdministrator: async (id: string) => id === 'root' };
+const handler = new GetOperationQueryHandler(records, administrators);
+const listing = new GetOperationsQueryHandler(records, administrators);
 beforeAll(async () => {
   await records.save(record('nobody', ''));
   await records.save(record('alice', 'alice'));
@@ -38,7 +42,7 @@ describe('GetOperation', () => {
   });
 
   it('shows an operation an account started to that account and to an administrator', async () => {
-    for (const context of [as(Role.USER, 'alice'), as(Role.ADMIN, 'root')]) {
+    for (const context of [as(Role.USER, 'alice'), as(Role.USER, 'root')]) {
       expect((await handler.execute({ id: 'alice' }, context)).data).toMatchObject({ id: 'alice' });
     }
   });
@@ -52,6 +56,19 @@ describe('GetOperation', () => {
   it('tells another account that an operation it did not start does not exist', async () => {
     for (const id of ['alice', 'unknown']) {
       expect((await handler.execute({ id }, as(Role.USER, 'bob'))).error).toBeInstanceOf(NotFoundException);
+    }
+  });
+
+  it('asks Accounts who is an administrator, and believes no role the context carries', async () => {
+    expect((await handler.execute({ id: 'alice' }, as(Role.ADMIN, 'mallory'))).error).toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('GetOperations', () => {
+  it('lists every operation to an administrator Accounts names, and to nobody else', async () => {
+    expect((await listing.handle({}, as(Role.USER, 'root'))).data).toHaveLength(2);
+    for (const context of [as(Role.USER, 'alice'), as(Role.ADMIN, 'mallory'), anonymous]) {
+      expect((await listing.handle({}, context)).error).toBeInstanceOf(NotAllowedException);
     }
   });
 });

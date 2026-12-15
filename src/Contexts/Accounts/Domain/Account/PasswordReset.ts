@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { DomainEvent, Exception } from '@Architecture/Domain';
 
 /**
@@ -11,12 +13,14 @@ export const RESET_REQUEST_INTERVAL_SECONDS = 60;
 
 /**
  * The link an account waits for its new password through (ADR 128): made by the aggregate when it is asked for, kept until it is
- * used, expired, or replaced by a new one.
+ * used, expired, or replaced by a new one. The token itself is kept nowhere: only its hash (ADR 155), so that a copy of the database
+ * sets no password.
  */
 export interface PendingPasswordReset {
   /** The id of the request the link belongs to, made when it is: one per request. */
   id: string;
-  token: string;
+  /** The SHA-256 of the token the link carries, in hexadecimal (`resetTokenHash`). */
+  tokenHash: string;
   /** The instant it was asked for, an ISO-8601 string: the next one may be asked for a minute later. */
   requestedAt: string;
   /** The instant it stops being valid, an ISO-8601 string. */
@@ -66,6 +70,11 @@ export class PasswordResetLinkExpired extends Exception {
   }
 }
 
+/** What is kept of a token (ADR 155): its SHA-256, in hexadecimal. The token is 32 random bytes: no salt is needed. */
+export function resetTokenHash(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
 /** Whether two tokens are the same, taking as long whatever the first character that differs. */
 export function sameToken(given: string, kept: string): boolean {
   if (given.length !== kept.length) return false;
@@ -74,12 +83,13 @@ export function sameToken(given: string, kept: string): boolean {
   return difference === 0;
 }
 
-/** A stored link is what the aggregate keeps: a token of the right shape and two instants. */
+/** A stored link is what the aggregate keeps: the hash of a token and two instants. */
 export function isStoredReset(reset: PendingPasswordReset): boolean {
   return (
     typeof reset.id === 'string' &&
     reset.id.length > 0 &&
-    RESET_TOKEN_FORMAT.test(reset.token) &&
+    typeof reset.tokenHash === 'string' &&
+    /^[0-9a-f]{64}$/.test(reset.tokenHash) &&
     !Number.isNaN(Date.parse(reset.requestedAt)) &&
     !Number.isNaN(Date.parse(reset.expiresAt))
   );

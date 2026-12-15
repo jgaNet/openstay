@@ -4,7 +4,8 @@ import { Email } from '@SharedKernel/Domain';
 
 import { Account } from '@Contexts/Accounts/Domain/Account/Account';
 import { DEFAULT_LANGUAGE, AccountLanguage } from '@Contexts/Accounts/Domain/Account/AccountLanguage';
-import { EmailAlreadyUsed } from '@Contexts/Accounts/Domain/Account/AccountExceptions';
+import { AdministratorEmailReserved, EmailAlreadyUsed } from '@Contexts/Accounts/Domain/Account/AccountExceptions';
+import { Administrators } from '@Contexts/Accounts/Domain/Account/Administrators';
 import { Password } from '@Contexts/Accounts/Domain/Account/Password';
 import { AccountRoles } from '@Contexts/Accounts/Domain/Account/AccountRoles';
 import { IAccounts } from '@Contexts/Accounts/Application/Ports/IAccounts';
@@ -15,7 +16,8 @@ import { SignUpCommandEvent } from './SignUpCommandEvent';
 /**
  * Makes an account. Anyone may ask. The rules are the value objects' (the email's format, the
  * password's length, the roles) and the one fact of the collection, that no account uses the email
- * already, which the store answers. The answer is the new account's id.
+ * already, which the store answers. An administrator's address (ADMIN_EMAILS) is taken by nobody this way (ADR 155): an
+ * administrator signs up before the address is listed. The answer is the new account's id.
  */
 export class SignUpCommandHandler extends CommandHandler<SignUpCommandEvent> {
   /** Anyone may sign up: there is nobody signed in yet (docs/adr/0053). */
@@ -24,6 +26,7 @@ export class SignUpCommandHandler extends CommandHandler<SignUpCommandEvent> {
   constructor(
     private readonly accounts: IAccounts,
     private readonly hasher: IPasswordHasher,
+    private readonly administrators: Administrators,
   ) {
     super();
   }
@@ -40,6 +43,8 @@ export class SignUpCommandHandler extends CommandHandler<SignUpCommandEvent> {
 
     const language = AccountLanguage.create(payload.language ?? DEFAULT_LANGUAGE);
     if (language.isFailure()) return language;
+
+    if (this.administrators.includes(email.data.value)) return Result.fail(new AdministratorEmailReserved());
 
     if (await this.accounts.findByEmail(email.data)) {
       return Result.fail(new EmailAlreadyUsed(email.data.value));

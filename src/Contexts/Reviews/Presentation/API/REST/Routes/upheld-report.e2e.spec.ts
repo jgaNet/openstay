@@ -4,6 +4,10 @@ import { Client } from 'pg';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
 
 /**
  * Moderation tells Reviews a report was upheld: the review is removed from every list and from the ratings, for everyone, and its
@@ -61,6 +65,7 @@ async function start(clockOffsetDays: number) {
     paymentTtlSeconds: YEAR_SECONDS,
     adminEmails: ADMIN,
   });
+  administrators = administratorSignUp(databaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 }
@@ -103,8 +108,13 @@ async function command(method: string, path: string, body: unknown, token: strin
 type Person = { token: string; id: string };
 
 async function account(email: string, roles: string[]): Promise<Person> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const token = ((await login.json()) as { token: string }).token;
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };

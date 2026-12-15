@@ -632,6 +632,40 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
           };
     }
 
+    case 'email-changed': {
+      const at = arrivalTime(notice.at, 'UTC', lang);
+      const to = masked(notice.email);
+      return lang === 'fr'
+        ? {
+            subject: 'L’adresse email de votre compte a été changée',
+            blocks: [
+              paragraph(
+                `L’adresse email de votre compte Akoste a été changée le ${at}, pour ${to}. ` +
+                  `Ce message est envoyé à l’ancienne adresse. Toutes les sessions ouvertes avant ont été déconnectées.`,
+              ),
+              action(
+                'Écrire au support',
+                page('support/'),
+                `Si ce n'est pas vous, écrivez tout de suite au support d’Akoste depuis cette adresse`,
+              ),
+            ],
+          }
+        : {
+            subject: 'The email of your account was changed',
+            blocks: [
+              paragraph(
+                `The email address of your Akoste account was changed on ${at}, to ${to}. ` +
+                  `This message is sent to the old address. Every session opened before was signed out.`,
+              ),
+              action(
+                'Write to support',
+                page('support/'),
+                `If it was not you, write to Akoste's support at once from this address`,
+              ),
+            ],
+          };
+    }
+
     case 'password-changed': {
       const at = arrivalTime(notice.at, 'UTC', lang);
       return lang === 'fr'
@@ -986,6 +1020,13 @@ function arrivalTime(arrivesAt: string, timeZone: string, lang: Lang): string {
   return `${parts} (${timeZone})`;
 }
 
+/** An address told only in part, as the old one reads the new: its first letter and its domain, `j•••@example.com` (ADR 155). */
+function masked(email: string): string {
+  const at = email.lastIndexOf('@');
+  if (at <= 0) return '•••';
+  return `${email[0]}•••${email.slice(at)}`;
+}
+
 /** An amount in the minor unit of its currency, written as the reader writes money: 32000 EUR is « 320,00 € » in French. */
 function money(amount: number, currency: string, lang: Lang): string {
   const format = new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', { style: 'currency', currency });
@@ -998,6 +1039,9 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
   switch (notice.kind) {
     case 'email-verification':
       return { accountId: notice.accountId, address: notice.email };
+    // The change of an email is told to the address it left, where its owner still reads if it was not theirs (ADR 155).
+    case 'email-changed':
+      return { accountId: notice.accountId, address: notice.previousEmail };
     case 'password-reset':
     case 'password-changed':
     case 'bank-details-changed':

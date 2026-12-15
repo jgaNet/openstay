@@ -1253,3 +1253,11 @@ relationships:
     why: >-
       Only the owners and managers of an establishment's organisation connect it to a channel manager and map it: Distribution asks
       Accounts, through a port it owns, what the caller may do in that organisation, as Hotels does (ADR 151).
+  - upstream: Accounts
+    downstream: Tracker
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      An administrator reads the operations every account made, and who is an administrator is Accounts' fact (an account whose address
+      is listed, verified, open and not suspended), never a role the token carries: Tracker asks through the port IAdministrators it
+      owns, answered from Accounts' read model (ADR 155).

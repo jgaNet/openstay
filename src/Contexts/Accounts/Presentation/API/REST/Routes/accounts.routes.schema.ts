@@ -54,9 +54,11 @@ export const ConfirmTwoFactorBodySchema = {
   properties: { code: { type: 'string' } },
 } as const;
 
+/** Turning it off proves the person again: the password, and a code or a recovery code (ADR 155). */
 export const DisableTwoFactorBodySchema = {
   type: 'object',
-  properties: { code: { type: 'string' }, recoveryCode: { type: 'string' } },
+  required: ['password'],
+  properties: { password: { type: 'string' }, code: { type: 'string' }, recoveryCode: { type: 'string' } },
 } as const;
 
 /** Asking for a secret: answered at once as `{ secret }`, or followed at the operation when the deadline passes (request 77). */
@@ -74,12 +76,15 @@ export const StartTwoFactorResSchema = {
   },
 } as const;
 
-/** Confirming: answered at once as the ten recovery codes, `{ recoveryCodes }` (request 77). */
+/**
+ * Confirming: answered at once as the ten recovery codes, `{ recoveryCodes }` (request 77), and the caller's new token, since every
+ * other session ends (ADR 155).
+ */
 export const ConfirmTwoFactorResSchema = {
   200: {
     type: 'object',
-    required: ['recoveryCodes'],
-    properties: { recoveryCodes: { type: 'array', items: { type: 'string' } } },
+    required: ['recoveryCodes', 'token'],
+    properties: { recoveryCodes: { type: 'array', items: { type: 'string' } }, token: { type: 'string' } },
   },
   202: {
     description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}',
@@ -89,8 +94,16 @@ export const ConfirmTwoFactorResSchema = {
   },
 } as const;
 
-/** Turning it off: answered at once with no body (request 77). */
+/** Answered at once with the caller's new token, as every other session ends (ADR 155). */
+const RenewedTokenSchema = {
+  type: 'object',
+  required: ['token'],
+  properties: { token: { type: 'string' } },
+} as const;
+
+/** Turning it off: answered at once with the caller's new token, `{ token }` (request 77, ADR 155). */
 export const DisableTwoFactorResSchema = {
+  200: RenewedTokenSchema,
   202: {
     description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}',
     type: 'object',
@@ -99,8 +112,12 @@ export const DisableTwoFactorResSchema = {
   },
 } as const;
 
-/** A closing is accepted at once; its outcome is followed at the operation (request 50). */
+/**
+ * A closing is answered at once, 200 with no body, or its refusal by name (request 50; ADR 155: the closed account's token is
+ * refused, so its outcome cannot be followed with it); past the deadline it is still the operation, followed like any other.
+ */
 export const CloseAccountResSchema = {
+  200: { description: 'The account is closed', type: 'null' },
   202: {
     description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}',
     type: 'object',
@@ -140,10 +157,38 @@ export const PasswordCommandResSchema = {
   },
 } as const;
 
+/** The new address, and the proof that it is the person: the password and, with two-factor sign-in on, a code (ADR 155). */
 export const ChangeEmailBodySchema = {
   type: 'object',
-  required: ['email'],
-  properties: { email: { type: 'string' } },
+  required: ['email', 'password'],
+  properties: {
+    email: { type: 'string' },
+    password: { type: 'string' },
+    code: { type: 'string' },
+    recoveryCode: { type: 'string' },
+  },
+} as const;
+
+/** Changing the email: answered at once with the caller's new token, `{ token }`, or its refusal by name (ADR 155). */
+export const ChangeEmailResSchema = {
+  200: RenewedTokenSchema,
+  202: {
+    description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}',
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+  },
+} as const;
+
+/** Ending every session: answered at once with no body; the caller signs in again (ADR 155). */
+export const EndSessionsResSchema = {
+  200: { description: 'Every session of the account ended', type: 'null' },
+  202: {
+    description: 'Accepted: the outcome is followed at GET /v1/operations/{operationId}',
+    type: 'object',
+    required: ['operationId'],
+    properties: { operationId: { type: 'string' } },
+  },
 } as const;
 
 /** The three email commands are accepted at once; their outcome is followed at the operation (request 76). */

@@ -8,6 +8,7 @@ import { PostgresUnitOfWork } from '@Architecture/Infrastructure/Postgres/Postgr
 import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
 
 import { trackerWiring } from '@Contexts/Tracker/module.local';
+import { AccountsAdministrators as TrackerAccountsAdministrators } from '@Contexts/Tracker/Infrastructure/AccountsAdministrators';
 import { CardFees } from '@Contexts/Pricing/Domain/CardFee/CardFees';
 import { RegulationsPassThroughCountries } from '@Contexts/Pricing/Infrastructure/RegulationsPassThroughCountries';
 import { CityTouristTax } from '@Contexts/Pricing/Domain/CityTouristTax/CityTouristTax';
@@ -402,6 +403,7 @@ export async function createApplication({
   managementClientSecret = process.env.AUTH0_MGMT_CLIENT_SECRET || undefined,
   providerGrants,
   approvalPageUrl = process.env.APPROVAL_PAGE_URL || undefined,
+  accountTokenKey = process.env.ACCOUNT_TOKEN_KEY || undefined,
   oauthIssuer = process.env.OAUTH_ISSUER || undefined,
   oauthSigningKeys = process.env.OAUTH_SIGNING_KEYS || undefined,
   mcpAuthorizationServer = process.env.MCP_AUTHORIZATION_SERVER || undefined,
@@ -497,6 +499,11 @@ export async function createApplication({
   providerGrants?: IProviderGrants;
   /** Where the person grants an approval (ADR 100): the front end's page, `{id}` standing for the approval's id. */
   approvalPageUrl?: string;
+  /**
+   * The key Akoste's own tokens are signed with (ADR 155), ACCOUNT_TOKEN_KEY: 64 hexadecimal characters or more (32 bytes). Without
+   * it, the key the database keeps is used, made once.
+   */
+  accountTokenKey?: string;
   /** Akoste's own issuer (ADR 137), the API's origin; a function when a suite knows it only once the server listens. */
   oauthIssuer?: string | (() => string);
   /** The JSON Web Key Set of the private keys Akoste's tokens are signed with (ADR 137). */
@@ -527,7 +534,8 @@ export async function createApplication({
   // Akoste's date is the machine's time plus CLOCK_OFFSET_DAYS days, a whole number, 0 when not set (ADR 59).
   if (!Number.isInteger(clockOffsetDays)) throw new Error('CLOCK_OFFSET_DAYS is a whole number of days');
   const clock = akosteClock(clockOffsetDays, systemClock);
-  const tracker = trackerWiring(database, clock);
+  // Who follows every operation is an administrator, whom Accounts decides (ADR 155): Accounts is wired below, on the Tracker's bus.
+  const tracker = trackerWiring(database, clock, new TrackerAccountsAdministrators(() => accounts.accountQueries));
   // A proof of transfer nobody answered reads unconfirmed TRANSFER_CONFIRM_DAYS days after it was sent, 7 when not set (feature 73).
   if (!Number.isInteger(transferConfirmDays) || transferConfirmDays < 0) {
     throw new Error('TRANSFER_CONFIRM_DAYS is a whole number of days, 0 or more');
@@ -633,6 +641,8 @@ export async function createApplication({
     tokensOfProvider,
     grantsOfProvider,
     approvalPage,
+    undefined,
+    accountTokenKey,
   );
   // Listings shows the discounts and the extra guest fee of a listing from Pricing's read model, which is stateless over the one database (ADR 45).
   const collaborators = new AccountsCollaborators(accounts.organisationQueries);

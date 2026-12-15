@@ -56,6 +56,20 @@ export class PasswordResetRequestedIntegrationEvent extends IntegrationEvent<{
 export class PasswordChangedIntegrationEvent extends IntegrationEvent<{ id: string; accountId: string; at: string }> {}
 
 /**
+ * An account changed its email, and every session before was signed out (ADR 155): Notifications tells the address it left, as a
+ * security notice that is always sent, so that a change its owner did not make is seen where they still read. `id` is the change's
+ * own id, made by the Account aggregate, which the notice is built on; `previousEmail` the address told, `email` the new one; `at`
+ * is when it changed, an ISO-8601 string.
+ */
+export class EmailChangedIntegrationEvent extends IntegrationEvent<{
+  id: string;
+  accountId: string;
+  previousEmail: string;
+  email: string;
+  at: string;
+}> {}
+
+/**
  * An account's passport was given its welcome stamp, when its email was first verified (ADR 145): Notifications sends it the welcome
  * email, which says simply how Akoste works. `id` is the stamping's own id, made by the Account aggregate, which the email is built
  * on, so a redelivered event sends no second one; `accountId` is the account, `on` the day the stamp is dated, `YYYY-MM-DD`.

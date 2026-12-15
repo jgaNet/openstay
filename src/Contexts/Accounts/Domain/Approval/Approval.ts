@@ -20,6 +20,9 @@ import {
 } from './ApprovalExceptions';
 import { ApprovalError, ApprovalStatus } from './ApprovalReadModels';
 
+/** An approval waits a day at most, whatever the asker says (ADR 155): a link the person was handed does not stand for weeks. */
+export const APPROVAL_LONGEST_SECONDS = 24 * 60 * 60;
+
 export interface ApprovalSnapshot {
   id: string;
   accountId: string;
@@ -111,7 +114,8 @@ export class Approval extends AggregateRoot {
   /**
    * Asks the account for an approval; refused when the intention has expired already (ApprovalExpired). The client that asks for
    * the account, when one does (ADR 104), is kept, so that the person reads who asked; so are the operation's arguments (ADR 119),
-   * which the operation runs with once granted. Records `ApprovalRequested`.
+   * which the operation runs with once granted. It expires when the asker says, and a day after it is asked for at the latest
+   * (ADR 155). Records `ApprovalRequested`.
    */
   static request({
     accountId,
@@ -133,6 +137,7 @@ export class Approval extends AggregateRoot {
     at: Date;
   }): IResult<Approval> {
     if (expiresAt.getTime() <= at.getTime()) return Result.fail(new ApprovalExpired(expiresAt.toISOString()));
+    const until = new Date(Math.min(expiresAt.getTime(), at.getTime() + APPROVAL_LONGEST_SECONDS * 1000));
 
     const approval = new Approval(
       Id.generate(),
@@ -141,7 +146,7 @@ export class Approval extends AggregateRoot {
       client,
       {
         requestedAt: at,
-        expiresAt,
+        expiresAt: until,
         grantedAt: null,
         usedAt: null,
         executedAt: null,
@@ -158,7 +163,7 @@ export class Approval extends AggregateRoot {
         operation,
         intentionId,
         clientId: client?.id ?? null,
-        expiresAt: expiresAt.toISOString(),
+        expiresAt: until.toISOString(),
       }),
     );
     return Result.ok(approval);

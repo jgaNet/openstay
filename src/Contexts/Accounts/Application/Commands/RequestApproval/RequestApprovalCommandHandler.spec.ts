@@ -126,6 +126,42 @@ describe('RequestApprovalCommandHandler and GrantApprovalCommandHandler', () => 
     expect(approvals.all[0].status(at())).toBe('pending');
   });
 
+  it('waits a day at most, whatever expiry the asker gives (ADR 155)', async () => {
+    const approvals = approvalsInMemory();
+    const requested = await new RequestApprovalCommandHandler(approvals, at, page).execute(
+      ask('2027-03-01T00:00:00Z'),
+      as(Id.generate().value),
+    );
+
+    expect((requested.data as RequestedApproval).expiresAt).toBe('2026-11-30T10:00:00.000Z');
+    expect(approvals.all[0].status(new Date('2026-11-30T09:59:59Z'))).toBe('pending');
+    expect(approvals.all[0].status(new Date('2026-11-30T10:00:01Z'))).toBe('expired');
+  });
+
+  it('is granted, refused or retried by the person alone, never by an administrator acting as them (ADR 155)', async () => {
+    const ana = Id.generate().value;
+    const approvals = approvalsInMemory();
+    const { id } = (await new RequestApprovalCommandHandler(approvals, at, page).execute(ask(), as(ana)))
+      .data as RequestedApproval;
+    const acting = new ExecutionContext({
+      traceId: 'trace',
+      auth: { subjectId: ana, role: 'USER', actingAdministratorId: 'admin-1' },
+      eventBus: new InMemoryEventBus({ eventEmitter: new EventEmitter(), clock: () => new Date() }),
+    });
+
+    const granted = await new GrantApprovalCommandHandler(approvals, at).execute(
+      GrantApprovalCommandEvent.set({ approvalId: id }),
+      acting,
+    );
+    expect(granted.isFailure() && granted.error.type).toBe('NotWhileActingAs');
+    const refused = await new RefuseApprovalCommandHandler(approvals, at).execute(
+      RefuseApprovalCommandEvent.set({ approvalId: id }),
+      acting,
+    );
+    expect(refused.isFailure() && refused.error.type).toBe('NotWhileActingAs');
+    expect(approvals.all[0].status(at())).toBe('pending');
+  });
+
   it('stores the arguments it is asked with (ADR 119)', async () => {
     const approvals = approvalsInMemory();
     const asked = RequestApprovalCommandEvent.set({

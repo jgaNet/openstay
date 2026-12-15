@@ -15,12 +15,14 @@ import { ArrivalInstructionsDueIntegrationEventHandler } from '@Contexts/Notific
 import { ArrivalNoticeOwing } from '@Contexts/Notifications/Domain/ArrivalNotice/ArrivalNoticeOwing';
 import {
   AccountWelcomedIntegrationEvent,
+  EmailChangedIntegrationEvent,
   EmailVerificationRequestedIntegrationEvent,
   PasswordChangedIntegrationEvent,
   PasswordResetRequestedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
 import { PasswordResetRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/PasswordResetRequestedIntegrationEventHandler';
 import { PasswordChangedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/PasswordChangedIntegrationEventHandler';
+import { EmailChangedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/EmailChangedIntegrationEventHandler';
 import { PasswordNoticeOwing } from '@Contexts/Notifications/Domain/PasswordNotice/PasswordNoticeOwing';
 import { AccountWelcomedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/AccountWelcomedIntegrationEventHandler';
 import { WelcomeNoticeOwing } from '@Contexts/Notifications/Domain/WelcomeNotice/WelcomeNoticeOwing';
@@ -229,6 +231,11 @@ export function notificationsWiring(
       {
         event: PasswordChangedIntegrationEvent,
         handlers: [new PasswordChangedIntegrationEventHandler(passwordOwing)],
+      },
+      // A changed email owes the address it left the notice that tells it (ADR 155).
+      {
+        event: EmailChangedIntegrationEvent,
+        handlers: [new EmailChangedIntegrationEventHandler(passwordOwing)],
       },
       // The welcome stamp owes the account the welcome email (ADR 145).
       {

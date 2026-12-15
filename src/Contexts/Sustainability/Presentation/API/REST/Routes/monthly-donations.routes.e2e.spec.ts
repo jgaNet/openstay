@@ -4,6 +4,11 @@ import { AddressInfo } from 'node:net';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * Monthly donations (ADR 139), over HTTP, against a fake of the provider and of the notice service: an account pledges an amount every
@@ -59,6 +64,7 @@ beforeAll(async () => {
   await new Promise<void>(resolve => notices.listen(0, '127.0.0.1', resolve));
 
   app = await createApplication({
+    databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()),
     clockOffsetDays: 0,
     paymentProviderUrl: `http://127.0.0.1:${(provider.address() as AddressInfo).port}`,
     paymentProviderKey: 'provider-key',
@@ -66,6 +72,7 @@ beforeAll(async () => {
     adminEmails: ADMIN,
     notifyUrl: `http://127.0.0.1:${(notices.address() as AddressInfo).port}/notify`,
   });
+  administrators = administratorSignUp(suiteDatabaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 
@@ -109,7 +116,7 @@ type Person = { token: string; id: string };
 
 async function account(base: string, email: string): Promise<Person> {
   const accepted = await request(base, 'POST', '/accounts', {
-    email,
+    email: administrators.address(email),
     password: 'a-long-password',
     roles: ['traveller'],
   });
@@ -119,6 +126,7 @@ async function account(base: string, email: string): Promise<Person> {
     if (record.status && record.status !== 'PENDING' && record.status !== 'SENT') break;
     await new Promise(resolve => setTimeout(resolve, 5));
   }
+  await administrators.listed(email);
   const login = await request(base, 'POST', '/accounts/login', { email, password: 'a-long-password' });
   const { token } = (await login.json()) as { token: string };
   const me = (await (await request(base, 'GET', '/accounts/me', undefined, token)).json()) as { id: string };

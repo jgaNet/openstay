@@ -12,6 +12,10 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 import { Rfc6238TwoFactorCodes } from '@Contexts/Accounts/Infrastructure/Rfc6238TwoFactorCodes';
 import { stepAt } from '@Contexts/Accounts/Domain/Account/TwoFactor';
+import { administratorSignUp } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
 
 /**
  * Akoste's own authorization server (ADR 137), driven as an MCP client drives it: discovery from the resource's metadata,
@@ -120,6 +124,7 @@ beforeAll(async () => {
     logger,
     adminEmails: ADMIN,
   });
+  administrators = administratorSignUp(databaseUrl, ADMIN);
   await app.start(0);
   origin = app.address;
   api = `${origin}/${app.apiPrefix}`;
@@ -151,8 +156,13 @@ async function settled(operationId: string, token?: string): Promise<{ status: s
 }
 
 async function account(email: string): Promise<{ token: string; id: string }> {
-  const accepted = await request('POST', '/accounts', { email, password: PASSWORD, roles: ['traveller'] });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: PASSWORD,
+    roles: ['traveller'],
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const { token } = (await (await request('POST', '/accounts/login', { email, password: PASSWORD })).json()) as {
     token: string;
   };

@@ -3,6 +3,11 @@ import { AddressInfo } from 'node:net';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * An administrator reconciles a day: the provider's transactions of that day against Akoste's ledger (ADR 41). The application runs
@@ -48,10 +53,12 @@ let api: string;
 let adminToken: string;
 beforeAll(async () => {
   app = await createApplication({
+    databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()),
     paymentProviderUrl: providerUrl,
     paymentProviderKey: PROVIDER_KEY,
     adminEmails: `Other@example.com, ${ADMIN}`,
   });
+  administrators = administratorSignUp(suiteDatabaseUrl, `Other@example.com, ${ADMIN}`);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
   adminToken = await signedIn(ADMIN, ['host']);
@@ -76,9 +83,10 @@ async function signedIn(email: string, roles: string[]): Promise<string> {
   const accepted = await fetch(`${api}/accounts`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email, password: 'a-long-password', roles }),
+    body: JSON.stringify({ email: administrators.address(email), password: 'a-long-password', roles }),
   });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await fetch(`${api}/accounts/login`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
