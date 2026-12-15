@@ -10783,13 +10783,13 @@
         "akoste/risk": "L1",
         "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://akoste/listing-editor-v4.html",
+          "resourceUri": "ui://akoste/listing-editor-v5.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://akoste/listing-editor-v4.html"
+        "openai/outputTemplate": "ui://akoste/listing-editor-v5.html"
       }
     },
     {
@@ -22601,13 +22601,13 @@
         "akoste/risk": "L1",
         "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://akoste/photo-manager-v4.html",
+          "resourceUri": "ui://akoste/photo-manager-v5.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://akoste/photo-manager-v4.html"
+        "openai/outputTemplate": "ui://akoste/photo-manager-v5.html"
       }
     },
     {
@@ -40648,13 +40648,13 @@
         "akoste/risk": "L0",
         "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://akoste/availability-calendar-v4.html",
+          "resourceUri": "ui://akoste/availability-calendar-v5.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://akoste/availability-calendar-v4.html"
+        "openai/outputTemplate": "ui://akoste/availability-calendar-v5.html"
       }
     },
     {
@@ -41077,13 +41077,13 @@
         "akoste/risk": "L1",
         "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://akoste/booking-summary-v4.html",
+          "resourceUri": "ui://akoste/booking-summary-v5.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://akoste/booking-summary-v4.html"
+        "openai/outputTemplate": "ui://akoste/booking-summary-v5.html"
       }
     },
     {
@@ -41543,13 +41543,13 @@
         "akoste/risk": "L1",
         "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://akoste/host-dashboard-v4.html",
+          "resourceUri": "ui://akoste/host-dashboard-v5.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://akoste/host-dashboard-v4.html"
+        "openai/outputTemplate": "ui://akoste/host-dashboard-v5.html"
       }
     },
     {
@@ -41646,13 +41646,13 @@
         "akoste/risk": "L0",
         "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://akoste/listing-gallery-v4.html",
+          "resourceUri": "ui://akoste/listing-gallery-v5.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://akoste/listing-gallery-v4.html"
+        "openai/outputTemplate": "ui://akoste/listing-gallery-v5.html"
       }
     },
     {
@@ -42233,13 +42233,13 @@
         "akoste/risk": "L0",
         "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://akoste/listing-preview-v4.html",
+          "resourceUri": "ui://akoste/listing-preview-v5.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://akoste/listing-preview-v4.html"
+        "openai/outputTemplate": "ui://akoste/listing-preview-v5.html"
       }
     },
     {
@@ -42465,13 +42465,13 @@
         "akoste/risk": "L1",
         "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://akoste/traveller-passport-v1.html",
+          "resourceUri": "ui://akoste/traveller-passport-v2.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://akoste/traveller-passport-v1.html"
+        "openai/outputTemplate": "ui://akoste/traveller-passport-v2.html"
       }
     },
     {
@@ -42676,13 +42676,13 @@
         "akoste/risk": "L1",
         "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://akoste/booking-summary-v4.html",
+          "resourceUri": "ui://akoste/booking-summary-v5.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://akoste/booking-summary-v4.html"
+        "openai/outputTemplate": "ui://akoste/booking-summary-v5.html"
       }
     },
     {
@@ -43064,13 +43064,13 @@
         "akoste/risk": "L0",
         "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://akoste/search-results-v4.html",
+          "resourceUri": "ui://akoste/search-results-v5.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://akoste/search-results-v4.html"
+        "openai/outputTemplate": "ui://akoste/search-results-v5.html"
       }
     },
     {
@@ -43237,13 +43237,13 @@
         "akoste/risk": "L1",
         "akoste/approval": "none",
         "ui": {
-          "resourceUri": "ui://akoste/host-traveller-passport-v1.html",
+          "resourceUri": "ui://akoste/host-traveller-passport-v2.html",
           "visibility": [
             "model",
             "app"
           ]
         },
-        "openai/outputTemplate": "ui://akoste/host-traveller-passport-v1.html"
+        "openai/outputTemplate": "ui://akoste/host-traveller-passport-v2.html"
       }
     },
     {
