@@ -106,9 +106,9 @@ describe('A cancellation', () => {
       refund: { amount: 32000, status: 'owed' },
     });
     expect(typeof (seen.body.cancellation as { at: string }).at).toBe('string');
+    // Never paid: the parties never read each other's email, cancelled or not.
     expect((await read(`/bookings/${bookingId}`, host)).body).toEqual({
       ...seen.body,
-      contact: { email: 'traveller-cancel-1@example.com' },
       cancellationNow: { by: 'host', refundable: 32000 },
       digest: expect.any(String),
     });
