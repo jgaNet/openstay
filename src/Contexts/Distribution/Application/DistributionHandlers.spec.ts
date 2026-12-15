@@ -40,12 +40,18 @@ function contextOf(id?: string) {
 }
 
 const typeOf = (error: unknown) => (error as { type?: string }).type;
+/** No room type's own price to hold a channel's price to. */
+const NO_PRICES = new Map<string, never>();
 
 /** Hotels' facts: establishment est-1 of org-1 with type-1, whose units are unit-1 and unit-2. */
 const roomTypes: IRoomTypes = {
   ofEstablishment: async id =>
     id === 'est-1'
-      ? { establishmentId: 'est-1', organisationId: 'org-1', roomTypes: [{ id: 'type-1', name: 'Double' }] }
+      ? {
+          establishmentId: 'est-1',
+          organisationId: 'org-1',
+          roomTypes: [{ id: 'type-1', name: 'Double', nightlyPrice: 10000, currency: 'EUR' }],
+        }
       : null,
   typeOfUnit: async listingId =>
     listingId === 'unit-1' || listingId === 'unit-2' ? { roomTypeId: 'type-1', establishmentId: 'est-1' } : null,
@@ -134,11 +140,26 @@ describe('ConnectEstablishment (the hotel-distribution storm)', () => {
   });
 });
 
+describe('One live connection per property (ADR 156)', () => {
+  it('refuses, at the store, a second establishment saved on a property another connected meanwhile', async () => {
+    const { connections } = await connectedHotel();
+    const owner = { id: new Id('owner-2'), permission: 'owner' as const };
+    const racing = Connection.connect({
+      establishment: { id: 'est-2', organisationId: 'org-2' },
+      by: owner,
+      channel: 'channex',
+      propertyId: 'prop-1',
+      at: NOW,
+    }).data as Connection;
+    expect(typeOf((await connections.save(racing)).error)).toBe('PropertyAlreadyConnected');
+  });
+});
+
 describe('ReceiveChannelUpdate (the hotel-distribution storm)', () => {
   it('is asked by anyone, and says what it receives by room type and night once', async () => {
     expect(ReceiveChannelUpdateCommandHandler.anonymous).toBe(true);
     const { connections } = await connectedHotel();
-    const handler = new ReceiveChannelUpdateCommandHandler(connections, () => NOW);
+    const handler = new ReceiveChannelUpdateCommandHandler(connections, () => NOW, roomTypes);
     const update = ReceiveChannelUpdateCommandEvent.set({
       channel: 'channex',
       updates: [
@@ -163,6 +184,39 @@ describe('ReceiveChannelUpdate (the hotel-distribution storm)', () => {
     expect(twice.published).toEqual([]);
   });
 
+  it("holds the rates it receives to each room type's own nightly price, read from Hotels", async () => {
+    const { connections } = await connectedHotel();
+    const handler = new ReceiveChannelUpdateCommandHandler(connections, () => NOW, roomTypes);
+    const rate = (requestId: string, price: number) =>
+      ReceiveChannelUpdateCommandEvent.set({
+        channel: 'channex',
+        updates: [
+          {
+            requestId,
+            propertyId: 'prop-1',
+            sentAt: null,
+            changes: [
+              {
+                kind: 'rates',
+                channelRoomTypeId: 'cm-room',
+                channelRateId: 'cm-rate',
+                from: '2027-03-02',
+                to: '2027-03-03',
+                price,
+                currency: 'EUR',
+              },
+            ],
+          },
+        ],
+      });
+    const cent = contextOf();
+    expect((await handler.execute(rate('r-1', 1), cent.context)).data).toEqual({ nights: 0 });
+    expect(cent.published).toEqual([]);
+    const believed = contextOf();
+    expect((await handler.execute(rate('r-2', 9000), believed.context)).data).toEqual({ nights: 1 });
+    expect(believed.published.map(each => each.name)).toEqual(['ChannelRatesReceivedEvent']);
+  });
+
   it('is published to Hotels as ChannelAvailabilityReceived', async () => {
     const { context, published } = contextOf();
     const { connection } = await connectedHotel();
@@ -176,6 +230,7 @@ describe('ReceiveChannelUpdate (the hotel-distribution storm)', () => {
         ],
       },
       NOW,
+      NO_PRICES,
     );
     const [event] = connection.pullDomainEvents();
     await new ChannelAvailabilityReceivedHandler().execute(event as never, context);

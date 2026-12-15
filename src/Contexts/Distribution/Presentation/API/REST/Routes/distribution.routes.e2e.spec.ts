@@ -360,6 +360,46 @@ describe('Distribution: the webhook', () => {
     const priced = await eventually(quoted, nights => nights[0]?.price === 12000);
     expect(priced.map(night => night.price)).toEqual([12000, 9000]);
   });
+  it("flags a price far from the room type's own and applies it to nothing (ADR 156)", async () => {
+    const h = await hotel(1);
+    const propertyId = property();
+    const connectionId = await connected(h, propertyId);
+    const [from, to] = [day(44), day(45)];
+    const rate = (requestId: string, amount: string) =>
+      webhook(
+        pushed(propertyId, requestId, [
+          {
+            room_type_id: 'cm-room',
+            rate_plan_id: 'cm-rate',
+            date_from: from,
+            date_to: from,
+            rates: [{ rate: amount, currency: 'EUR', fraction_size: 2 }],
+          },
+        ]),
+      );
+    expect((await rate('r-1', '0.01')).status).toBe(200);
+    expect((await rate('r-2', '90000.00')).status).toBe(200);
+    const activity = await eventually(
+      () =>
+        read<{ entries: { kind: string; reason: string | null }[] }>(
+          `/channel-connections/${connectionId}/activity`,
+          h.token,
+        ),
+      each => each.body.entries.filter(entry => entry.reason === 'priceOutOfBounds').length === 2,
+    );
+    expect(activity.body.entries.filter(entry => entry.reason === 'priceOutOfBounds')).toHaveLength(2);
+
+    const traveller = await account(['traveller']);
+    const made = await command(
+      'POST',
+      '/quotes',
+      { listingId: h.unitIds[0], checkIn: from, checkOut: to, guests: 1 },
+      traveller,
+    );
+    const nights = (await read<{ nightlyPrices: { price: number }[] }>(`/quotes/${made.result!.id}`, traveller)).body
+      .nightlyPrices;
+    expect(nights.map(night => night.price)).toEqual([9000]);
+  });
 });
 
 describe('Booking: the night restrictions a host sets', () => {
