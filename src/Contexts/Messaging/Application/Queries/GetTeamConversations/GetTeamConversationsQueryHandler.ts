@@ -10,7 +10,12 @@ import { IAccountDirectory } from '@Contexts/Messaging/Application/Ports/IAccoun
 /** A team conversation in the administrators' list, with the email of its account (null once the account is closed). */
 export type TeamConversationListItem = TeamConversationSummaryView & { email: string | null };
 
-/** Every conversation with the team, the latest message first (ADR 133). Only an administrator reads it. */
+/**
+ * Every conversation with the team, the latest message first (ADR 133). Only an administrator reads it. An administrator's own
+ * conversation with the team is in the list as any account's, but what it wrote there is not new to it: it counts no unread message
+ * for that administrator (for the others it does, until one of them reads it). Without this, its count would never go down: reading
+ * its own conversation, an administrator reads it as the account it is, never for the team.
+ */
 export class GetTeamConversationsQueryHandler extends QueryHandler<
   ITeamConversationQueries,
   Record<string, never>,
@@ -30,6 +35,13 @@ export class GetTeamConversationsQueryHandler extends QueryHandler<
 
     const list = await this.queries.listForTeam();
     const emails = await this.accounts.emailsOf(list.map(each => each.accountId));
-    return Result.ok(list.map(each => ({ ...each, email: emails.get(each.accountId) ?? null })));
+    const me = by.data.value;
+    return Result.ok(
+      list.map(each => ({
+        ...each,
+        unread: each.accountId === me ? 0 : each.unread,
+        email: emails.get(each.accountId) ?? null,
+      })),
+    );
   }
 }
