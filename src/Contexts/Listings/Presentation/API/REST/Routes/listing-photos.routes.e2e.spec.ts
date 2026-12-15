@@ -1,3 +1,5 @@
+import sharp from 'sharp';
+
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
@@ -7,11 +9,32 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  * by nobody else, never on an archived listing; carried by the listing's read model, the host's listings and the search; the object
  * gone from the store once a removal's fact is durable; and refused by name when no store is configured. The store is the local stand-in
  * (the bytes in the database, served by the server itself), and the addresses are answered by a fake network — a `fetch` and a
- * resolver given to the composition root — behind the real fetcher's guards: no bucket and no Internet in the suite.
+ * resolver given to the composition root — behind the real fetcher's guards: no bucket and no Internet in the suite. Every photo is
+ * a real image, since every photo is decoded and written again with no metadata before it is kept (ADR 157): the JPEG carries the
+ * GPS position a phone writes, and what is served carries none.
  */
-const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
-const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50]);
+let JPEG: Uint8Array<ArrayBuffer>;
+let PNG: Uint8Array<ArrayBuffer>;
+let WEBP: Uint8Array<ArrayBuffer>;
+const canvas = () => sharp({ create: { width: 24, height: 16, channels: 3, background: { r: 30, g: 140, b: 120 } } });
+beforeAll(async () => {
+  JPEG = new Uint8Array(
+    await canvas()
+      .jpeg()
+      .withExif({
+        IFD0: { Make: 'Phone' },
+        IFD3: {
+          GPSLatitudeRef: 'N',
+          GPSLatitude: '48/1 51/1 24/1',
+          GPSLongitudeRef: 'E',
+          GPSLongitude: '2/1 21/1 3/1',
+        },
+      })
+      .toBuffer(),
+  );
+  PNG = new Uint8Array(await canvas().png().toBuffer());
+  WEBP = new Uint8Array(await canvas().webp().toBuffer());
+});
 const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]);
 const HEIC = new Uint8Array([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63]);
 const MAX_BYTES = 10_485_760;
@@ -161,17 +184,21 @@ describe('POST /listings/{id}/photos (feature listing-photos)', () => {
 
     const added = await add(listingId, 'room.jpg', JPEG, host.token);
     expect(added.status).toBe('SUCCESS');
-    expect(added.result).toEqual({ ...PHOTO, type: 'image/jpeg', size: JPEG.length });
+    expect(added.result).toEqual({ ...PHOTO, type: 'image/jpeg', size: expect.any(Number) });
     const first = added.result as PhotoRead;
     expect(first.url).toBe(`${api}/photos/listings/${listingId}/${first.url.split('/').pop()}`);
-    // The address serves the bytes as sent, with their type, to anyone.
+    // The address serves the bytes kept, with their type, to anyone: the image written again, its GPS position gone (ADR 157).
     const served = await fetch(first.url);
     expect(served.status).toBe(200);
     expect(served.headers.get('content-type')).toBe('image/jpeg');
-    expect(Array.from(new Uint8Array(await served.arrayBuffer()))).toEqual(Array.from(JPEG));
+    const kept = Buffer.from(await served.arrayBuffer());
+    expect(kept.length).toBe(first.size);
+    expect(Boolean((await sharp(Buffer.from(JPEG)).metadata()).exif)).toBe(true);
+    const metadata = await sharp(kept).metadata();
+    expect([metadata.format, metadata.width, metadata.height, metadata.exif]).toEqual(['jpeg', 24, 16, undefined]);
 
     const png = (await add(listingId, 'scan.pdf', PNG, host.token)).result as PhotoRead;
-    expect(png).toMatchObject({ type: 'image/png', size: PNG.length });
+    expect(png).toMatchObject({ type: 'image/png', size: expect.any(Number) });
     const webp = (await add(listingId, 'view.webp', WEBP, host.token)).result as PhotoRead;
     expect(webp.type).toBe('image/webp');
 
@@ -226,11 +253,11 @@ describe('POST /listings/{id}/photos/from-url (feature listing-photos)', () => {
 
     const added = await fromUrl(listingId, 'https://img.example/photos/kitchen.png', host.token);
     expect(added.status).toBe('SUCCESS');
-    expect(added.result).toEqual({ ...PHOTO, type: 'image/png', size: PNG.length });
+    expect(added.result).toEqual({ ...PHOTO, type: 'image/png', size: expect.any(Number) });
     expect((added.result as PhotoRead).url).toMatch(new RegExp(`^${api}/photos/listings/${listingId}/`));
 
     const moved = await fromUrl(listingId, 'https://img.example/photos/moved.jpg', host.token);
-    expect(moved.result).toMatchObject({ type: 'image/jpeg', size: JPEG.length });
+    expect(moved.result).toMatchObject({ type: 'image/jpeg', size: expect.any(Number) });
     expect((await read(listingId, host.token)).photos.map(each => each.type)).toEqual(['image/png', 'image/jpeg']);
   });
 
