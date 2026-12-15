@@ -79,5 +79,5 @@ the host copies from that site, so that a night booked there is blocked here.
 
 ## Later
 
-`get_my_listings` lists the host's listings in every state; `edit_listing` opens one to edit in a view. Archiving one
+`get_my_listings` lists the host's listings in every state; `edit_listing` opens one to edit in a view. `suspend_listing` takes a published one off the market for a while (bookings made stand), and `publish_listing` puts it back. Archiving one
 is for good and runs on the host's approval: `request_approval` with `"ArchiveListing"`, then `archive_listing`.

@@ -42,14 +42,19 @@ describe('the plugin package', () => {
     expect(manifest.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(skills).toEqual([
       'book-a-stay',
+      'book-a-venue',
+      'book-hotel-rooms',
       'find-a-stay',
+      'free-stay',
       'get-started',
       'host-bookings',
       'host-money',
       'host-pricing',
       'hotels-and-channels',
       'list-a-home',
+      'moderation',
       'passport',
+      'talk-to-the-host',
       'the-stay',
     ]);
     expect(openai.onboardingSkill).toBe('./skills/get-started/SKILL.md');
