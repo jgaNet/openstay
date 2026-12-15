@@ -58,4 +58,6 @@ export interface IAccountQueries {
   findEmails(ids: string[]): Promise<Map<string, string>>;
   /** Whether the account is one of Akoste's administrators: Accounts decides it, from ADMIN_EMAILS (ADR 41). */
   isAdministrator(id: string): Promise<boolean>;
+  /** The ids of the open accounts of Akoste's administrators, whom Accounts decides from ADMIN_EMAILS (ADR 41). */
+  findAdministratorIds(): Promise<string[]>;
 }

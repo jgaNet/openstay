@@ -354,6 +354,20 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
           };
     }
 
+    case 'team-message': {
+      // An account wrote to the team (ADR 153): told to each administrator, read in the team's channel of the messages page.
+      const conversation = page(`messages/#inbox-${encodeURIComponent(notice.conversationId)}`);
+      return lang === 'fr'
+        ? {
+            subject: 'Nouveau message à l’équipe Akoste',
+            blocks: [paragraph(`Un compte a écrit à l’équipe Akoste.`), action('Le lire', conversation)],
+          }
+        : {
+            subject: 'New message to the Akoste team',
+            blocks: [paragraph(`An account wrote to the Akoste team.`), action('Read it', conversation)],
+          };
+    }
+
     case 'setting-proposal-decided': {
       const listing = page(`host/#${encodeURIComponent(notice.listingId)}`);
       const label = notice.labels ? notice.labels[lang] : notice.setting;
@@ -975,6 +989,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'booking-expired':
     case 'booking-cancelled':
     case 'message':
+    case 'team-message':
       return { accountId: notice.accountId };
   }
 }

@@ -1481,6 +1481,22 @@
 .team-link {
   margin: 12px 4px 0;
 }
+/* The team's inbox, for an administrator (ADR 153), above the administrator's own conversations. */
+.convo-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 4px 8px;
+  font-size: 0.95rem;
+}
+.inbox {
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.inbox-empty {
+  margin: 0 4px;
+}
 
 /* Supporting Akoste (ADR 139): one monthly donation, its state and what its donor may do. */
 .monthly {

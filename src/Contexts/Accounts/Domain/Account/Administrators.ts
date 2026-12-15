@@ -17,4 +17,9 @@ export class Administrators {
   includes(email: string): boolean {
     return this.emails.has(email.trim().toLowerCase());
   }
+
+  /** Every administrator's email, lower-cased: what the read model finds their accounts by. */
+  all(): string[] {
+    return [...this.emails];
+  }
 }

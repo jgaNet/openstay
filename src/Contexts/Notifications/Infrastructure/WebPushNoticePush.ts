@@ -32,6 +32,7 @@ export type PushSender = (
 /** The kinds pushed: those a person acts on at once. The others stay email only. */
 const PUSHED = new Set([
   'message',
+  'team-message',
   'booking-requested',
   'booking-confirmed',
   'booking-cancelled',
@@ -61,6 +62,13 @@ export function pushMessageOf(notice: NoticeToSend, site: string): PushMessage |
         body: fr ? 'Vous avez reçu un nouveau message sur Akoste.' : 'You have a new message on Akoste.',
         url: page(`messages/#${encodeURIComponent(notice.conversationId)}`),
         tag: `conversation-${notice.conversationId}`,
+      };
+    case 'team-message':
+      return {
+        title: fr ? 'Message à l’équipe' : 'Message to the team',
+        body: fr ? 'Un compte a écrit à l’équipe Akoste.' : 'An account wrote to the Akoste team.',
+        url: page(`messages/#inbox-${encodeURIComponent(notice.conversationId)}`),
+        tag: `team-conversation-${notice.conversationId}`,
       };
     case 'booking-requested':
       return {

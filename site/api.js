@@ -254,14 +254,21 @@ window.OpenStay = (() => {
   const esc = s =>
     String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-  // The messages link of a page's bar carries how many messages are unread (GET /conversations/unread), read again when the
+  // The messages link of a page's bar carries how many messages are unread (GET /conversations/unread), and for an
+  // administrator what no administrator has read of the team's conversations (GET /team-conversations), read again when the
   // messages page marks a conversation read.
   async function unreadBadge() {
     const links = document.querySelectorAll('a[data-unread]');
     const auth = token.get();
     if (!links.length || !auth || !api) return;
     const { status, data } = await call('/conversations/unread', { auth }).catch(() => ({ status: 0 }));
-    const total = status === 200 && data ? data.total : 0;
+    let total = status === 200 && data ? data.total : 0;
+    // An administrator's badge also counts what accounts wrote to the team that no administrator has read (ADR 153).
+    if (document.documentElement.classList.contains('is-admin')) {
+      const team = await call('/team-conversations', { auth }).catch(() => ({ status: 0 }));
+      if (team.status === 200 && Array.isArray(team.data))
+        total += team.data.reduce((sum, each) => sum + (each.unread || 0), 0);
+    }
     const en = (document.documentElement.lang || 'fr').startsWith('en');
     links.forEach(link => {
       link.querySelector('.count-badge')?.remove();

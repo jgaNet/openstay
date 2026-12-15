@@ -23,6 +23,17 @@ describe('a notice worded as a push', () => {
     ).toMatchObject({ title: 'Booking cancelled', url: 'https://openstay.example.test/en/bookings/#b1' });
   });
 
+  it('pushes each administrator the message an account wrote to the team, opening the team channel (ADR 153)', () => {
+    expect(
+      pushMessageOf({ id: 'n6', kind: 'team-message', accountId: 'admin', conversationId: 'tc1', lang: 'en' }, site),
+    ).toEqual({
+      title: 'Message to the team',
+      body: 'An account wrote to the Akoste team.',
+      url: 'https://openstay.example.test/en/messages/#inbox-tc1',
+      tag: 'team-conversation-tc1',
+    });
+  });
+
   it('leaves the other notices to the email', () => {
     expect(
       pushMessageOf(

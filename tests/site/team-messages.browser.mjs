@@ -189,6 +189,7 @@ function answer(w, method, url, body) {
   }
   if (method === 'GET' && (m = path.match(/^\/operations\/(.+)$/)))
     return json(200, w.operations[m[1]] || { status: 'PENDING' });
+  if (method === 'GET' && path === '/admin/verification-requests') return w.admin ? json(200, []) : forbidden();
   if (method === 'GET' && path === '/push-subscriptions/key') return json(200, { publicKey: null });
   return json(404, { message: 'Not found' });
 }
@@ -427,6 +428,7 @@ test('the account reads the team in its list, opens it, which marks it read, and
     assert.equal((await page.textContent('.convo-row b')).trim(), 'Équipe Akoste');
     assert.equal(await page.locator('.convo-row.unread .count-badge').textContent(), '1');
     assert.equal(await page.locator('.team-link').count(), 0);
+    assert.equal(await page.locator('.inbox').count(), 0);
     await page.click('.convo-row');
     await page.waitForSelector('.msg');
     await page.waitForFunction(() => !document.querySelector('.convo-row.unread'));
@@ -454,6 +456,76 @@ test('an account the team never wrote to writes to it first, from the link under
     await page.waitForSelector('.convo-row');
     assert.deepEqual(w.sent.at(-1), { toTeam: true, text: 'Bonjour, une question.' });
     assert.equal((await page.textContent('.convo-row b')).trim(), 'Équipe Akoste');
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+// The administrators' channel in the messages page (ADR 153): the team's inbox above their own conversations.
+for (const { path, lang, inbox } of [
+  { path: '/messages/', lang: 'fr', inbox: 'Boîte de l’équipe' },
+  { path: '/en/messages/', lang: 'en', inbox: 'Team inbox' },
+]) {
+  for (const colorScheme of ['light', 'dark']) {
+    test(`${path}#inbox-t1 for an administrator, ${colorScheme}: the team's inbox and a conversation, fits, and passes axe`, async () => {
+      const { page, context, errors } = await open(path + '#inbox-t1', {
+        colorScheme,
+        device: PHONE,
+        w: world({ admin: true }),
+        wait: '.msg',
+      });
+      try {
+        assert.equal(await page.getAttribute('html', 'lang'), lang);
+        assert.equal((await page.textContent('#thread-title')).trim(), 'hote@example.com');
+        assert.equal(await page.locator('.msg.mine').count(), 1);
+        assert.equal(await page.locator('.msg.theirs').count(), 1);
+        await fits(page);
+        assert.deepEqual(await axe(page), []);
+        assert.deepEqual(errors, []);
+        await shot(page, `team-inbox-${lang}-${colorScheme}`);
+      } finally {
+        await context.close();
+      }
+      const desktop = await open(path, { colorScheme, w: world({ admin: true }), wait: '.inbox .convo-row' });
+      try {
+        assert.match(await desktop.page.textContent('.inbox h2'), new RegExp(inbox));
+        await fits(desktop.page);
+        assert.deepEqual(await axe(desktop.page), []);
+        assert.deepEqual(desktop.errors, []);
+        await shot(desktop.page, `team-inbox-list-${lang}-${colorScheme}`);
+      } finally {
+        await desktop.context.close();
+      }
+    });
+  }
+}
+
+test('an administrator reads the team’s inbox in the messages page, opens a conversation, which is marked read, and answers it', async () => {
+  const { page, context, w, errors } = await open('/messages/', {
+    w: world({ admin: true }),
+    wait: '.inbox .convo-row',
+  });
+  try {
+    assert.deepEqual(await page.$$eval('.inbox .convo-row b', bs => bs.map(b => b.textContent)), [
+      'hote@example.com',
+      'voyageur@example.com',
+    ]);
+    assert.equal(await page.locator('.inbox h2 .count-badge').textContent(), '1');
+    assert.equal(await page.locator('.inbox .convo-row.unread .count-badge').textContent(), '1');
+    // The administrator's own conversation with the team stays below, under its own title.
+    assert.match(await page.textContent('#list-body'), /Mes conversations/);
+    // The bar's badge counts the team's unread beside the administrator's own.
+    await page.waitForFunction(() => document.querySelector('a[data-unread] .count-badge')?.textContent === '2');
+    await page.click('.inbox .convo-row >> nth=0');
+    await page.waitForSelector('.msg');
+    assert.match(page.url(), /#inbox-t1$/);
+    await page.waitForFunction(() => !document.querySelector('.inbox .convo-row.unread'));
+    assert.deepEqual(w.sent[0], { read: 't1' });
+    await page.fill('#composer-text', 'Merci, à bientôt');
+    await page.press('#composer-text', 'Control+Enter');
+    await page.waitForFunction(() => document.querySelectorAll('.msg').length === 3);
+    assert.deepEqual(w.sent.at(-1), { audience: { kind: 'accounts', accountIds: ['a1'] }, text: 'Merci, à bientôt' });
     assert.deepEqual(errors, []);
   } finally {
     await context.close();

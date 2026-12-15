@@ -45,12 +45,14 @@ export class MessageNoticeOwing {
 
   /**
    * The notice of a new message owed to `told`, the account a message is for, at most once per window of its conversation: a message
-   * of the Akoste team to an account is one (ADR 133), told as any new message is.
+   * of the Akoste team to an account is one (ADR 133), told as any new message is; a message an account writes to the team is owed to
+   * each administrator as a `team-message` (ADR 153), under the same preference and the same window, each administrator's own.
    */
   async oweTo(
     told: string,
     message: { messageId: string; conversationId: string },
     at: Date,
+    kind: 'message' | 'team-message' = 'message',
   ): Promise<IResult<Notice | null>> {
     const preferences = (await this.preferences.findByAccount(told)) ?? NoticePreferences.defaultsFor(told);
     if (!preferences.allows('message')) return Result.ok(null);
@@ -64,7 +66,7 @@ export class MessageNoticeOwing {
     if (!owed) return Result.ok(null);
 
     const lang = await this.languages.languageOf(told);
-    const notice = Notice.create({ kind: 'message', accountId: told, conversationId: message.conversationId, lang });
+    const notice = Notice.create({ kind, accountId: told, conversationId: message.conversationId, lang });
     const saved = await this.notices.save(notice);
     if (saved.isFailure()) return saved;
     return Result.ok(notice);

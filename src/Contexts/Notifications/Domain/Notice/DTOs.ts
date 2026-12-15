@@ -32,9 +32,13 @@ export interface RequestOutcomeNoticeBody {
   lang: string;
 }
 
-/** A notice about a message, told to one of the two parties of a conversation (the other side of the message). */
+/**
+ * A notice about a message: `message`, told to one of the two parties of a conversation (the other side of the message), or to an
+ * account the Akoste team wrote to; `team-message`, told to each administrator when an account writes to the team (ADR 153), the
+ * conversation being that account's with the team.
+ */
 export interface MessageNoticeBody {
-  kind: 'message';
+  kind: 'message' | 'team-message';
   accountId: string;
   conversationId: string;
   lang: string;

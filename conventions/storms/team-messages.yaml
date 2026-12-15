@@ -18,8 +18,9 @@ hotSpots:
 - question: How does it reach the account?
   decision: >-
     As a new message does (the owner, 8 December 2026): in the messages page with the unread count, and the notice of a new
-    message by email and push, under the account's preferences and the window of its conversation. An account's answer tells
-    no administrator: they read the conversations with the team on their page.
+    message by email and push, under the account's preferences and the window of its conversation. An account's answer was
+    told to no administrator at first; since 15 December 2026 (the owner, ADR 153) each administrator is told of it by email and
+    push, and reads, marks read and answers the conversations with the team in a channel of the messages page.
 - question: Which groups?
   decision: >-
     Chosen accounts (1 to 500), every host (an account that hosts a listing that is not archived), every traveller (an account
