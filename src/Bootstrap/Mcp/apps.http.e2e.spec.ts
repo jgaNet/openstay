@@ -235,8 +235,8 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
     const tools = ((await rpc('tools/list', {})).result as { tools: Tool[] }).tools;
     const preview = tools.find(tool => tool.name === 'show_listing_preview')!;
     expect(preview._meta).toMatchObject({
-      ui: { resourceUri: 'ui://akoste/listing-preview-v4.html', visibility: ['model', 'app'] },
-      'openai/outputTemplate': 'ui://akoste/listing-preview-v4.html',
+      ui: { resourceUri: 'ui://akoste/listing-preview-v5.html', visibility: ['model', 'app'] },
+      'openai/outputTemplate': 'ui://akoste/listing-preview-v5.html',
       securitySchemes: [{ type: 'noauth' }],
     });
     // What the view leaves out, the output schema leaves out: a client holds the answer to it.
@@ -283,9 +283,9 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
     const listed = ((await rpc('resources/list', {})).result as { resources: { uri: string; mimeType: string }[] })
       .resources;
     expect(listed).toContainEqual(
-      expect.objectContaining({ uri: 'ui://akoste/listing-preview-v4.html', mimeType: UI_MIME_TYPE }),
+      expect.objectContaining({ uri: 'ui://akoste/listing-preview-v5.html', mimeType: UI_MIME_TYPE }),
     );
-    const read = (await rpc('resources/read', { uri: 'ui://akoste/listing-preview-v4.html' })).result as {
+    const read = (await rpc('resources/read', { uri: 'ui://akoste/listing-preview-v5.html' })).result as {
       contents: {
         uri: string;
         mimeType: string;
@@ -318,7 +318,7 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
     expect(shown.content[0].text).not.toContain(INSTRUCTIONS);
     expect(JSON.stringify(shown)).not.toContain(INSTRUCTIONS);
 
-    const { contents } = (await rpc('resources/read', { uri: 'ui://akoste/listing-preview-v4.html' })).result as {
+    const { contents } = (await rpc('resources/read', { uri: 'ui://akoste/listing-preview-v5.html' })).result as {
       contents: { _meta: { ui: { csp: { resourceDomains: string[] } } } }[];
     };
     for (const photo of shown.structuredContent.photos) {
@@ -368,7 +368,7 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
 });
 
 describe('the listing gallery, an MCP Apps view, over POST /mcp', () => {
-  const GALLERY = 'ui://akoste/listing-gallery-v4.html';
+  const GALLERY = 'ui://akoste/listing-gallery-v5.html';
   const photosOf = async (listingId: string, token: string) =>
     (await call('show_listing_photos', { listingId }, token)).structuredContent.photos.map(photo => photo.id);
 
@@ -382,7 +382,7 @@ describe('the listing gallery, an MCP Apps view, over POST /mcp', () => {
   it('serves the gallery as one document under the same policy, what every view shares inlined', async () => {
     const listed = ((await rpc('resources/list', {})).result as { resources: { uri: string }[] }).resources;
     expect(listed.map(resource => resource.uri)).toEqual(
-      expect.arrayContaining(['ui://akoste/listing-preview-v4.html', GALLERY]),
+      expect.arrayContaining(['ui://akoste/listing-preview-v5.html', GALLERY]),
     );
     const [content] = (
       (await rpc('resources/read', { uri: GALLERY })).result as {
@@ -430,7 +430,7 @@ describe('the listing gallery, an MCP Apps view, over POST /mcp', () => {
 });
 
 describe('the search results, an MCP Apps view, over POST /mcp', () => {
-  const RESULTS = 'ui://akoste/search-results-v4.html';
+  const RESULTS = 'ui://akoste/search-results-v5.html';
   type Found = { order: string; listings: Listing[] };
 
   it('lists show_search_results with its view, taking the search’s criteria and answering its shape', async () => {
@@ -490,7 +490,7 @@ describe('the search results, an MCP Apps view, over POST /mcp', () => {
 });
 
 describe('the booking summary, an MCP Apps view, over POST /mcp', () => {
-  const SUMMARY = 'ui://akoste/booking-summary-v4.html';
+  const SUMMARY = 'ui://akoste/booking-summary-v5.html';
   type Summary = Record<string, unknown> & { id: string; lines: unknown[]; total: number };
   type Answered = { isError?: boolean; structuredContent: Summary; content: { text: string }[] };
   const reader = (email: string, scopes = 'booking:read') =>
@@ -599,7 +599,7 @@ describe('the booking summary, an MCP Apps view, over POST /mcp', () => {
 });
 
 describe('the availability calendar, an MCP Apps view, over POST /mcp', () => {
-  const CALENDAR = 'ui://akoste/availability-calendar-v4.html';
+  const CALENDAR = 'ui://akoste/availability-calendar-v5.html';
   type Nights = { items: { date: string; available: boolean; source: string | null }[] };
   type Answered = { isError?: boolean; structuredContent: Nights; content: { text: string }[] };
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
@@ -661,7 +661,7 @@ describe('the availability calendar, an MCP Apps view, over POST /mcp', () => {
 });
 
 describe('the host dashboard, an MCP Apps view, over POST /mcp', () => {
-  const DASHBOARD = 'ui://akoste/host-dashboard-v4.html';
+  const DASHBOARD = 'ui://akoste/host-dashboard-v5.html';
   type Booking = Record<string, unknown> & { id: string; listingId: string; status: string };
   type Answered<T> = { isError?: boolean; structuredContent: { items: T[] }; content: { text: string }[] };
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
@@ -748,7 +748,7 @@ describe('the host dashboard, an MCP Apps view, over POST /mcp', () => {
 });
 
 describe('the photo manager, an MCP Apps view that acts, over POST /mcp', () => {
-  const MANAGER = 'ui://akoste/photo-manager-v4.html';
+  const MANAGER = 'ui://akoste/photo-manager-v5.html';
   type Photos = { id: string; url: string }[];
 
   it('lists manage_listing_photos with its view, for a signed-in host, answering the photos and what names them', async () => {
@@ -832,7 +832,7 @@ describe('the photo manager, an MCP Apps view that acts, over POST /mcp', () => 
 });
 
 describe('the listing editor, an MCP Apps view that acts, over POST /mcp', () => {
-  const EDITOR = 'ui://akoste/listing-editor-v4.html';
+  const EDITOR = 'ui://akoste/listing-editor-v5.html';
   type Edited = { isError?: boolean; structuredContent: Record<string, unknown>; content: { text: string }[] };
   const run = async (name: string, args: Record<string, unknown>, token?: string) =>
     (await rpc('tools/call', { name, arguments: args }, token)).result as Edited;
@@ -918,7 +918,7 @@ describe('the listing editor, an MCP Apps view that acts, over POST /mcp', () =>
 });
 
 describe('the traveller passport, an MCP Apps view, over POST /mcp', () => {
-  const PASSPORT = 'ui://akoste/traveller-passport-v1.html';
+  const PASSPORT = 'ui://akoste/traveller-passport-v2.html';
   type Answered = { isError?: boolean; structuredContent: Record<string, unknown> & { shown: string[] } };
   const reader = (email: string, scopes: string) => `delegated:auth0|reader-${++serial}:${email}:chatgpt:${scopes}`;
   const called = async (name: string, args: Record<string, unknown>, token?: string) =>
@@ -952,7 +952,7 @@ describe('the traveller passport, an MCP Apps view, over POST /mcp', () => {
 });
 
 describe('the traveller passport as the host reads it, an MCP Apps view, over POST /mcp', () => {
-  const PASSPORT = 'ui://akoste/host-traveller-passport-v1.html';
+  const PASSPORT = 'ui://akoste/host-traveller-passport-v2.html';
   type Answered = { isError?: boolean; structuredContent: Record<string, unknown> };
   const reader = (email: string, scopes: string) => `delegated:auth0|reader-${++serial}:${email}:chatgpt:${scopes}`;
   const called = async (name: string, args: Record<string, unknown>, token?: string) =>

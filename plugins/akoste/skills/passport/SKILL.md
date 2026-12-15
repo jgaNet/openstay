@@ -19,7 +19,11 @@ preferences are never shown.
    Say plainly what each choice shows, and change only what the traveller asked.
 4. `set_travel_preferences` keeps, privately, the guests, a pet, the settings they look for (names from
    `get_listing_settings`) and the currency prices are shown in; a search and a booking start from them.
-5. The photo is added on Akoste's site, not here.
+5. The photo, the avatar hosts see: `set_passport_photo` from a photo the traveller sent in the conversation or a
+   public https address; a photo on their device or behind a private link goes through
+   `open_passport_photo_upload_link`, whose url (thirty minutes, one photo) you give them as it is.
+   `remove_passport_photo` removes it when they ask. Show it with `set_passport_visibility` only if they want hosts
+   to see it.
 
 Stamps come by themselves: the welcome stamp once the email is verified, then one per completed stay.
 
