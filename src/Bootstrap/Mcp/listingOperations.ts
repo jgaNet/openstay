@@ -146,7 +146,7 @@ const readListing = (application: Application, context: ExecutionContext, listin
  * `file_id` and a temporary `download_url`, both required, and optionally the type it says and the file's name, never trusted.
  * The four properties, those two required and no other: OpenAI's scan refuses a tool whose file schema says otherwise.
  */
-const OPENAI_FILE: JsonSchema = {
+export const OPENAI_FILE: JsonSchema = {
   type: 'object',
   properties: {
     download_url: { type: 'string' },

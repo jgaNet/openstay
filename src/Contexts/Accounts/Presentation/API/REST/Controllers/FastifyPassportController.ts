@@ -7,6 +7,7 @@ import { DescribePassportCommandEvent } from '@Contexts/Accounts/Application/Com
 import { RemovePassportPhotoCommandEvent } from '@Contexts/Accounts/Application/Commands/RemovePassportPhoto/RemovePassportPhotoCommandEvent';
 import { ReportPassportPhotoCommandEvent } from '@Contexts/Accounts/Application/Commands/ReportPassportPhoto/ReportPassportPhotoCommandEvent';
 import { SetPassportPhotoCommandEvent } from '@Contexts/Accounts/Application/Commands/SetPassportPhoto/SetPassportPhotoCommandEvent';
+import { SetPassportPhotoFromUrlCommandEvent } from '@Contexts/Accounts/Application/Commands/SetPassportPhotoFromUrl/SetPassportPhotoFromUrlCommandEvent';
 import { SetPassportVisibilityCommandEvent } from '@Contexts/Accounts/Application/Commands/SetPassportVisibility/SetPassportVisibilityCommandEvent';
 import { SetTravelPreferencesCommandEvent } from '@Contexts/Accounts/Application/Commands/SetTravelPreferences/SetTravelPreferencesCommandEvent';
 import { GetMyPassportQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyPassport/GetMyPassportQueryHandler';
@@ -44,6 +45,11 @@ export class FastifyPassportController {
   /** The photo is the body; its type is read from its bytes when the operation runs, whose result is `{ id, url }`. */
   async setPhoto(req: FastifyRequest<{ Body: Buffer | undefined }>, reply: FastifyReply) {
     return reply.acceptCommand(SetPassportPhotoCommandEvent.set({ bytes: new Uint8Array(req.body ?? []) }));
+  }
+
+  /** The photo is what the address holds, fetched when the operation runs, whose result is `{ id, url }`. */
+  async setPhotoFromUrl(req: FastifyRequest<{ Body: { url: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(SetPassportPhotoFromUrlCommandEvent.set({ url: req.body.url }));
   }
 
   async removePhoto(_: FastifyRequest, reply: FastifyReply) {
