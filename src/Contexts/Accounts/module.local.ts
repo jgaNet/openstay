@@ -63,6 +63,13 @@ import { SetPassportVisibilityCommandEvent } from '@Contexts/Accounts/Applicatio
 import { SetPassportVisibilityCommandHandler } from '@Contexts/Accounts/Application/Commands/SetPassportVisibility/SetPassportVisibilityCommandHandler';
 import { SetPassportPhotoCommandEvent } from '@Contexts/Accounts/Application/Commands/SetPassportPhoto/SetPassportPhotoCommandEvent';
 import { SetPassportPhotoCommandHandler } from '@Contexts/Accounts/Application/Commands/SetPassportPhoto/SetPassportPhotoCommandHandler';
+import { OpenPassportPhotoUploadLinkCommandEvent } from '@Contexts/Accounts/Application/Commands/OpenPassportPhotoUploadLink/OpenPassportPhotoUploadLinkCommandEvent';
+import { OpenPassportPhotoUploadLinkCommandHandler } from '@Contexts/Accounts/Application/Commands/OpenPassportPhotoUploadLink/OpenPassportPhotoUploadLinkCommandHandler';
+import { SetPassportPhotoByLinkCommandEvent } from '@Contexts/Accounts/Application/Commands/SetPassportPhotoByLink/SetPassportPhotoByLinkCommandEvent';
+import { SetPassportPhotoByLinkCommandHandler } from '@Contexts/Accounts/Application/Commands/SetPassportPhotoByLink/SetPassportPhotoByLinkCommandHandler';
+import { GetPassportPhotoUploadLinkQueryHandler } from '@Contexts/Accounts/Application/Queries/GetPassportPhotoUploadLink/GetPassportPhotoUploadLinkQueryHandler';
+import { SetPassportPhotoFromUrlCommandEvent } from '@Contexts/Accounts/Application/Commands/SetPassportPhotoFromUrl/SetPassportPhotoFromUrlCommandEvent';
+import { SetPassportPhotoFromUrlCommandHandler } from '@Contexts/Accounts/Application/Commands/SetPassportPhotoFromUrl/SetPassportPhotoFromUrlCommandHandler';
 import { RemovePassportPhotoCommandEvent } from '@Contexts/Accounts/Application/Commands/RemovePassportPhoto/RemovePassportPhotoCommandEvent';
 import { RemovePassportPhotoCommandHandler } from '@Contexts/Accounts/Application/Commands/RemovePassportPhoto/RemovePassportPhotoCommandHandler';
 import { SetTravelPreferencesCommandEvent } from '@Contexts/Accounts/Application/Commands/SetTravelPreferences/SetTravelPreferencesCommandEvent';
@@ -80,12 +87,15 @@ import { IListingPlaces } from '@Contexts/Accounts/Application/Ports/IListingPla
 import { IStayAppreciations } from '@Contexts/Accounts/Application/Ports/IStayAppreciations';
 import { IListingSettingNames } from '@Contexts/Accounts/Application/Ports/IListingSettingNames';
 import { IPassportPhotoNormaliser } from '@Contexts/Accounts/Application/Ports/IPassportPhotoNormaliser';
+import { IPassportPhotoSource } from '@Contexts/Accounts/Application/Ports/IPassportPhotoSource';
+import { IPassportPhotoUploadSecrets } from '@Contexts/Accounts/Application/Ports/IPassportPhotoUploadSecrets';
 import { ITravellerStays } from '@Contexts/Accounts/Application/Ports/ITravellerStays';
 import { PassportPhotoReportedEvent } from '@Contexts/Accounts/Domain/Passport/PassportEvents';
 import { PostgresPassports } from '@Contexts/Accounts/Infrastructure/PostgresPassports';
 import { PostgresPassportQueries } from '@Contexts/Accounts/Infrastructure/PostgresPassportQueries';
 import { PostgresPassportPhotoFiles } from '@Contexts/Accounts/Infrastructure/PostgresPassportPhotoFiles';
 import { SharpPassportPhotoNormaliser } from '@Contexts/Accounts/Infrastructure/SharpPassportPhotoNormaliser';
+import { RandomPassportPhotoUploadSecrets } from '@Contexts/Accounts/Infrastructure/RandomPassportPhotoUploadSecrets';
 import { ReportUpheldIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ModerationIntegrationEvents';
 import { PostgresAccountQueries } from '@Contexts/Accounts/Infrastructure/PostgresAccountQueries';
 import { PostgresAccounts } from '@Contexts/Accounts/Infrastructure/PostgresAccounts';
@@ -210,7 +220,10 @@ import { PostgresActingSessionQueries } from '@Contexts/Accounts/Infrastructure/
  * `passwordResetTokens` proposes the tokens a password reset link carries, 32 random bytes (ADR 128); a link works for
  * PASSWORD_RESET_TTL_SECONDS, half an hour.
  * `passport` holds what the traveller's passport asks other contexts (ADR 145), each through a port Accounts owns: the traveller's
- * bookings (Booking), where listings are and the names of their settings (Listings); its photos are normalised by `normaliser`.
+ * bookings (Booking), where listings are and the names of their settings (Listings); its photos are normalised by `normaliser`, and
+ * fetched from an address by `photos` when an assistant sends one (none: such a photo is refused as unreachable); an upload link
+ * opens the page `uploadPage` names for its secret (the site's `/passport-photo/#…` when not given), with a secret `uploadSecrets`
+ * draws.
  */
 /** What a passport asks of Booking and Listings, and how its photos are normalised (ADR 145). */
 export interface PassportSources {
@@ -219,7 +232,15 @@ export interface PassportSources {
   appreciations: IStayAppreciations;
   settingNames: IListingSettingNames;
   normaliser?: IPassportPhotoNormaliser;
+  photos?: IPassportPhotoSource;
+  uploadPage?: (secret: string) => string;
+  uploadSecrets?: IPassportPhotoUploadSecrets;
 }
+
+/** No way to fetch a photo from an address: each is refused, by name, and the rest runs. */
+const NO_PHOTO_SOURCE: IPassportPhotoSource = {
+  fetch: async () => ({ refused: 'unreachable', reason: 'no photo is fetched from an address here' }),
+};
 
 /** How long a password reset link works: half an hour (ADR 128). */
 export const PASSWORD_RESET_TTL_SECONDS = 1800;
@@ -384,6 +405,40 @@ export function accountsWiring(
         ],
       },
       {
+        event: SetPassportPhotoFromUrlCommandEvent,
+        handlers: [
+          new SetPassportPhotoFromUrlCommandHandler(
+            passports,
+            passportPhotos,
+            passport.normaliser ?? new SharpPassportPhotoNormaliser(),
+            passport.photos ?? NO_PHOTO_SOURCE,
+            clock,
+          ),
+        ],
+      },
+      {
+        event: OpenPassportPhotoUploadLinkCommandEvent,
+        handlers: [
+          new OpenPassportPhotoUploadLinkCommandHandler(
+            passports,
+            passport.uploadSecrets ?? new RandomPassportPhotoUploadSecrets(),
+            passport.uploadPage ?? (secret => `/passport-photo/#${secret}`),
+            clock,
+          ),
+        ],
+      },
+      {
+        event: SetPassportPhotoByLinkCommandEvent,
+        handlers: [
+          new SetPassportPhotoByLinkCommandHandler(
+            passports,
+            passportPhotos,
+            passport.normaliser ?? new SharpPassportPhotoNormaliser(),
+            clock,
+          ),
+        ],
+      },
+      {
         event: RemovePassportPhotoCommandEvent,
         handlers: [new RemovePassportPhotoCommandHandler(passports, passportPhotos)],
       },
@@ -458,6 +513,7 @@ export function accountsWiring(
         passport.appreciations,
         clock,
       ),
+      new GetPassportPhotoUploadLinkQueryHandler(passports, clock),
       new GetPassportPhotoQueryHandler(passportQueries, passportReaders),
       new GetOrganisationQueryHandler(organisationQueries, organisationListings),
       new GetMyOrganisationsQueryHandler(organisationQueries, organisationListings),

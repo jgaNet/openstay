@@ -39,6 +39,52 @@ export const SetTravelPreferencesBodySchema = {
   },
 } as const;
 
+/** A refusal answered at once, under the name of the rule that refused it. */
+const NamedRefusalSchema = {
+  type: 'object',
+  properties: { error: { type: 'string' }, message: { type: 'string' } },
+} as const;
+
+/** The upload link of the passport's photo, as it is opened: the page it opens, and when it stops taking a photo. */
+export const OpenPassportPhotoUploadLinkResultSchema = {
+  type: 'object',
+  required: ['url', 'expiresAt'],
+  properties: {
+    url: { type: 'string', description: 'The page where the photo is set from the device, without signing in' },
+    expiresAt: {
+      type: 'string',
+      description: 'When the link stops taking a photo: thirty minutes after it was opened',
+    },
+  },
+} as const;
+
+export const OpenPassportPhotoUploadLinkResSchema = {
+  200: OpenPassportPhotoUploadLinkResultSchema,
+  401: NamedRefusalSchema,
+  422: NamedRefusalSchema,
+} as const;
+
+/** The upload link as its page reads it: whether it takes a photo, until when, and whether one is set already. */
+export const GetPassportPhotoUploadLinkResSchema = {
+  200: {
+    type: 'object',
+    required: ['status', 'expiresAt', 'hasPhoto'],
+    properties: {
+      status: { type: 'string', enum: ['open', 'closed', 'expired'] },
+      expiresAt: { type: ['string', 'null'] },
+      hasPhoto: { type: 'boolean' },
+    },
+  },
+  404: NamedRefusalSchema,
+} as const;
+
+/** The shape only (API-BODY-SHAPE): an address; whether Akoste may fetch it, and whether it holds a photo, is the operation's. */
+export const SetPassportPhotoFromUrlBodySchema = {
+  type: 'object',
+  required: ['url'],
+  properties: { url: { type: 'string' } },
+} as const;
+
 export const ReportPassportPhotoBodySchema = {
   type: 'object',
   required: ['reason'],

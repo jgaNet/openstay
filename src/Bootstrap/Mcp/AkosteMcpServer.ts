@@ -186,6 +186,10 @@ export const INSTRUCTIONS =
   'many accounts count_audience says it reaches, and ask with the digest count_audience answers for that audience and text. ' +
   'An administrator who starts acting as an account (start_acting_as, on their explicit request, with their reason) is that ' +
   'account in every other tool until stop_acting_as or the end of the hour: say so to them before acting, and stop when done. ' +
+  'A photo the person sends for their passport, their avatar, goes to set_passport_photo (a file where the client passes ' +
+  'files, else a public https address); send only a photo they chose for it, and remove_passport_photo removes it on their ' +
+  'request; a photo it cannot take goes through open_passport_photo_upload_link, whose url (valid thirty minutes, one ' +
+  'photo) you give the person, as a refusal that carries uploadPage is answered. ' +
   "At a paid stay's arrival, a traveller who says they are in confirms it with confirm_arrival, which pays the host; " +
   'one who reports a problem opens a claim with open_claim instead, which holds the payout; never confirm an arrival ' +
   "the traveller did not confirm. get_arrival_instructions gives the host's instructions to get in, private to that " +

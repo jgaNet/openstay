@@ -2,22 +2,28 @@ import { CommandEvent, IResult, Result } from '@Architecture/Domain';
 import { Application, awaitOperation, ExecutionContext, OperationStatus } from '@Architecture/Application';
 
 import { DescribePassportCommandEvent } from '@Contexts/Accounts/Application/Commands/DescribePassport/DescribePassportCommandEvent';
+import { OpenPassportPhotoUploadLinkCommandEvent } from '@Contexts/Accounts/Application/Commands/OpenPassportPhotoUploadLink/OpenPassportPhotoUploadLinkCommandEvent';
+import { RemovePassportPhotoCommandEvent } from '@Contexts/Accounts/Application/Commands/RemovePassportPhoto/RemovePassportPhotoCommandEvent';
 import { ReportPassportPhotoCommandEvent } from '@Contexts/Accounts/Application/Commands/ReportPassportPhoto/ReportPassportPhotoCommandEvent';
+import { SetPassportPhotoFromUrlCommandEvent } from '@Contexts/Accounts/Application/Commands/SetPassportPhotoFromUrl/SetPassportPhotoFromUrlCommandEvent';
 import { SetPassportVisibilityCommandEvent } from '@Contexts/Accounts/Application/Commands/SetPassportVisibility/SetPassportVisibilityCommandEvent';
 import { SetTravelPreferencesCommandEvent } from '@Contexts/Accounts/Application/Commands/SetTravelPreferences/SetTravelPreferencesCommandEvent';
 import { GetMyPassportQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyPassport/GetMyPassportQueryHandler';
 import { GetPassportPhotoQueryHandler } from '@Contexts/Accounts/Application/Queries/GetPassportPhoto/GetPassportPhotoQueryHandler';
 import { GetTravellerPassportQueryHandler } from '@Contexts/Accounts/Application/Queries/GetTravellerPassport/GetTravellerPassportQueryHandler';
+import { withPassportUploadPage } from '@Contexts/Accounts/Application/PassportPhotoExceptions';
 import {
   DescribePassportBodySchema,
   GetMyPassportResSchema,
   GetTravellerPassportResSchema,
+  OpenPassportPhotoUploadLinkResultSchema,
   ReportPassportPhotoBodySchema,
   SetPassportVisibilityBodySchema,
   SetTravelPreferencesBodySchema,
 } from '@Contexts/Accounts/Presentation/API/REST/Routes/passport.routes.schema';
 
-import { PendingOperation, withId, type JsonSchema, type Operation } from './table';
+import { OPENAI_FILE } from './listingOperations';
+import { outcomeOf, PendingOperation, withId, type JsonSchema, type Operation } from './table';
 
 /**
  * The traveller's passport (ADR 145) on the MCP channel: the traveller reads it, as data or as a card where the client renders
@@ -79,6 +85,26 @@ async function publishThen(
 
 const MINE = withInlinePhoto(GetMyPassportResSchema, true);
 
+/**
+ * set_passport_photo's input: the photo either as a public https address (`url`) or as one file the person sent in the conversation
+ * (`file`), an OpenAI file reference whose temporary address Akoste fetches (ADR 130).
+ */
+const PHOTO_INPUT: JsonSchema = {
+  type: 'object',
+  $defs: { OpenAIFile: OPENAI_FILE },
+  properties: {
+    url: { type: 'string', description: 'The public https address of the image' },
+    file: { $ref: '#/$defs/OpenAIFile' },
+  },
+};
+
+/** The address the photo is fetched from: the file's temporary one when the person sent a file, the url given otherwise. */
+function photoAddressOf(input: Input): string {
+  const file = input.file as { download_url?: unknown } | undefined;
+  if (file && typeof file.download_url === 'string') return file.download_url;
+  return typeof input.url === 'string' ? input.url : '';
+}
+
 /** A change of the traveller's own passport, answered with the passport as it now stands. */
 const change = (name: string, input: JsonSchema, build: (input: Input) => CommandEvent<unknown>): Operation => ({
   name,
@@ -133,6 +159,42 @@ export const passportOperations: Operation[] = [
   change('SetPassportVisibility', SetPassportVisibilityBodySchema as unknown as JsonSchema, input =>
     SetPassportVisibilityCommandEvent.set({ shown: input.shown as Record<string, boolean> }),
   ),
+  {
+    name: 'SetPassportPhotoFromUrl',
+    kind: 'command',
+    context: 'Accounts',
+    anonymous: false,
+    idempotent: true,
+    input: PHOTO_INPUT,
+    output: MINE,
+    command: input => SetPassportPhotoFromUrlCommandEvent.set({ url: photoAddressOf(input) }),
+    // An address Akoste may not fetch or cannot read is answered with an upload link, opened then: the traveller sets the photo
+    // from their device, without signing in. Should the link be refused too, the refusal stays as it was.
+    async run(input, context, application) {
+      const set = await outcomeOf(this.command!(input), context);
+      if (set.isSuccess()) return readMine(context, application);
+      const type = (set.error as { type?: string }).type;
+      if (type !== 'PassportPhotoUrlNotAllowed' && type !== 'PassportPhotoUnreachable') return set;
+      const link = await outcomeOf(OpenPassportPhotoUploadLinkCommandEvent.set({}), context);
+      return link.isSuccess()
+        ? Result.fail(withPassportUploadPage(set.error, (link.data as { url: string }).url))
+        : set;
+    },
+  },
+  {
+    name: 'OpenPassportPhotoUploadLink',
+    kind: 'command',
+    context: 'Accounts',
+    anonymous: false,
+    idempotent: false,
+    input: NOTHING,
+    output: OpenPassportPhotoUploadLinkResultSchema as unknown as JsonSchema,
+    command: () => OpenPassportPhotoUploadLinkCommandEvent.set({}),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
+    },
+  },
+  change('RemovePassportPhoto', NOTHING, () => RemovePassportPhotoCommandEvent.set({})),
   change('SetTravelPreferences', SetTravelPreferencesBodySchema as unknown as JsonSchema, input =>
     SetTravelPreferencesCommandEvent.set({
       adults: input.adults as number,
