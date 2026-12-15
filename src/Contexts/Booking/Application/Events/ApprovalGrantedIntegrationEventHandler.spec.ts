@@ -97,6 +97,13 @@ describe('Booking: ApprovalGrantedIntegrationEventHandler', () => {
       { idempotencyKey: 'k-1' },
       { quoteId: 'quote-1', idempotencyKey: 'k-1' },
     ],
+    [
+      BookStayCommandEvent,
+      'BookStay',
+      'quote-1',
+      { introduction: 'Bonjour, je traverse la région à vélo.', eventType: 'birthday' },
+      { quoteId: 'quote-1', introduction: 'Bonjour, je traverse la région à vélo.', eventType: 'birthday' },
+    ],
     [CancelBookingCommandEvent, 'CancelBooking', 'booking-1', {}, { bookingId: 'booking-1' }],
     [
       ChangeBookingDatesCommandEvent,

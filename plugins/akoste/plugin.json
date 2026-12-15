@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "akoste",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Find, book and pay for a stay with a host, or run your listings and bookings as a host, on Akoste: the platform takes no commission.",
   "author": {
     "name": "Exostic",
@@ -46,12 +46,12 @@
         "privacyPolicyURL": "https://akoste.exostic.com/privacy/",
         "termsOfServiceURL": "https://akoste.exostic.com/terms/",
         "defaultPrompt": [
-          "Find a place for two in La Rochelle from 12 to 16 April under 120 euros a night.",
-          "Show me my upcoming bookings and what cancelling each would refund.",
-          "Which of my listings have booking requests waiting for an answer?"
+          "What can you do for me on Akoste, as a traveller or as a host?",
+          "Find a seaside home for 4 in Brittany next July and show me the full price, fees included.",
+          "Show my host dashboard for this week: requests to answer, arrivals, departures and payments due."
         ],
-        "brandColor": "#0f766e",
-        "brandColorDark": "#2dd4bf",
+        "brandColor": "#1B4A61",
+        "brandColorDark": "#B5D6DB",
         "composerIcon": "./assets/icon.svg",
         "logo": "./assets/logo.svg"
       },
@@ -110,7 +110,7 @@
         "commerce_description": "A traveller books a stay with a host through the plugin, on their own approval granted on Akoste's page. Payment is never taken in the conversation: the plugin hands the traveller the payment provider's hosted page, where they pay themselves; Akoste takes no commission on the stay."
       },
       "publication": {
-        "release_notes": "First version: the public search and prices, the traveller's journey (quote, hold, book, pay, move, cancel, review, claim) and the host's journey (listings, calendar, prices, booking requests, messages, payments, payouts, bank details), every engaging operation on the person's approval.",
+        "release_notes": "First version: the public search and prices, the traveller's journey (quote, hold, book, pay, move, cancel, review, claim) and the host's journey (listings, calendar, prices, booking requests, messages, payments, payouts, bank details), every engaging operation on the person's approval. 0.2.0: skills to create, complete and publish a listing from its checklist (from what the host says or from the text of a listing they have elsewhere), to set prices, discounts and stay rules and keep stays let elsewhere in the calendar, to complete the traveller's passport, to go through a stay and after it, to run a hotel, its channel manager and the host's own page, to book a venue for an event, hotel rooms for a group or a free stay, to write to a host, and for the administrators, moderation.",
         "translations": {
           "fr-FR": {
             "subtitle": "Séjours chez l'habitant",

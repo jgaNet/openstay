@@ -45,4 +45,12 @@ The IBAN is read in clear by the host on Akoste's page before it is set; you nev
 3. Once granted, `set_bank_details` with the `proposalId` and the `approvalId`. `get_bank_details_proposal`
    reads a proposal by its id.
 
+## Invoices and the tourist tax
+
+A traveller may ask for the invoice of a paid stay; it is issued in the host's name, under the details the host
+declared. `get_invoicing_details` reads them and `declare_invoicing_details` declares or changes them (a name, an
+address, and optionally a registration number, a VAT number and the VAT mention): invoices that waited for them are
+then issued. `get_issued_invoices` lists what was issued in the host's name. `declare_tourist_tax` sets what a listing
+collects per guest and night where the city has no rule of its own.
+
 Never ask for, repeat or store a card number, a password or a code: Akoste never needs one through you.

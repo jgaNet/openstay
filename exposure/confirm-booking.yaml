@@ -9,8 +9,9 @@ mcp:
     the booking as the traveller reads it. Refused by name when the approval is not granted yet (ApprovalNotGranted), spent,
     expired, or for another quote (ApprovalMismatch: the price or the conditions changed, so quote and ask again), and when
     the quote expired or its nights were taken since. A listing hosted for free (`free`) costs nothing and is always a
-    request: send the traveller's own introduction to the host (their words, at most 2000 characters), or it is refused with
-    IntroductionMissing. Send the same idempotencyKey to retry safely: it books once.
+    request: the traveller's own introduction to the host (their words, at most 2000 characters) goes in the approval's
+    arguments (introduction), or it is refused with IntroductionMissing; an event venue's event (eventType) goes there too,
+    or it is refused with EventTypeNotTaken. Send the same idempotencyKey to retry safely: it books once.
   read_only: false
   risk: L3
   approval: required
