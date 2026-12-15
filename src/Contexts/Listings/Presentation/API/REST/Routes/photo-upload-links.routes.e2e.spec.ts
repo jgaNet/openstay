@@ -1,3 +1,5 @@
+import sharp from 'sharp';
+
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
@@ -5,7 +7,16 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  * An upload link (ADR 130): the host opens it for a listing and is answered the page at once; whoever holds it reads the link and
  * adds photos without signing in, until it is closed, replaced or expired; nothing else is done through it.
  */
-const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
+/** A real image, with a phone's GPS position: a photo sent through the link is written again with no metadata (ADR 157). */
+let JPEG: Uint8Array<ArrayBuffer>;
+beforeAll(async () => {
+  JPEG = new Uint8Array(
+    await sharp({ create: { width: 24, height: 16, channels: 3, background: { r: 30, g: 140, b: 120 } } })
+      .jpeg()
+      .withExif({ IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '48/1 51/1 24/1' } })
+      .toBuffer(),
+  );
+});
 const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]);
 
 let app: FastifyApplication;
@@ -116,7 +127,9 @@ describe('an upload link (ADR 130)', () => {
     });
 
     const added = await send(secret, 'river.jpg', JPEG);
-    expect(added).toMatchObject({ status: 'SUCCESS', result: { type: 'image/jpeg', size: JPEG.length } });
+    expect(added).toMatchObject({ status: 'SUCCESS', result: { type: 'image/jpeg', size: expect.any(Number) } });
+    const served = Buffer.from(await (await fetch((added.result as { url: string }).url)).arrayBuffer());
+    expect((await sharp(served).metadata()).exif).toBeUndefined();
     const refused = await send(secret, 'notes.pdf', PDF);
     expect(refused).toMatchObject({ status: 'ERROR', error: 'UnsupportedPhotoType' });
 

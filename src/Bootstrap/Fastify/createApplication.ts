@@ -87,6 +87,7 @@ import { BookingStayFacts } from '@Contexts/Booking/Infrastructure/BookingStayFa
 import { BookingStays } from '@Contexts/Reviews/Infrastructure/BookingStays';
 import { akosteClock } from '@SharedKernel/Application/Clock';
 import { systemClock } from '@Architecture/Infrastructure/Clock/SystemClock';
+import { HostResolver } from '@Architecture/Infrastructure/Http/GuardedFetch';
 import { flagRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/flags.routes';
 import { reportRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/reports.routes';
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
@@ -234,7 +235,8 @@ import { AccountsTermsAcceptances as ListingsAccountsTermsAcceptances } from '@C
 import { IListingPhotoFiles } from '@Contexts/Listings/Application/Ports/IListingPhotoFiles';
 import { IPhotoFetcher } from '@Contexts/Listings/Application/Ports/IPhotoFetcher';
 import { GoogleCloudStoragePhotoFiles } from '@Contexts/Listings/Infrastructure/GoogleCloudStoragePhotoFiles';
-import { HostResolver, HttpPhotoFetcher } from '@Contexts/Listings/Infrastructure/HttpPhotoFetcher';
+import { HttpPhotoFetcher } from '@Contexts/Listings/Infrastructure/HttpPhotoFetcher';
+import { HttpOutsideCalendars } from '@Contexts/Booking/Infrastructure/HttpOutsideCalendars';
 import { BanAddressGeocoder } from '@Contexts/Listings/Infrastructure/BanAddressGeocoder';
 import { IAddressGeocoder } from '@Contexts/Listings/Application/Ports/IAddressGeocoder';
 import { NoListingPhotoFiles } from '@Contexts/Listings/Infrastructure/NoListingPhotoFiles';
@@ -371,6 +373,7 @@ export async function createApplication({
   mcpPhotoOrigins = [],
   photoNetwork = {},
   photoFetcher = new HttpPhotoFetcher(photoNetwork),
+  calendarNetwork = {},
   geocoder = new BanAddressGeocoder(),
   authorizationServerDomain = process.env.AUTH0_DOMAIN || undefined,
   mcpResource = process.env.MCP_RESOURCE || undefined,
@@ -453,6 +456,8 @@ export async function createApplication({
   photoNetwork?: { fetch?: typeof fetch; resolve?: HostResolver };
   /** What an address holds, for a suite that gives its own: the guarded HTTP fetcher over `photoNetwork` otherwise. */
   photoFetcher?: IPhotoFetcher;
+  /** The network the guarded fetch of the outside calendars uses (ADR 157): the suites give their own `fetch` and resolver, the machine's otherwise. */
+  calendarNetwork?: { fetch?: typeof fetch; resolve?: HostResolver };
   /** Where an address is, for a listing placed from its address: the Base Adresse Nationale when not given; a test gives a fake. */
   geocoder?: IAddressGeocoder;
   /** The authorization server's domain (`<tenant>.eu.auth0.com`), with `mcpResource` (ADR 103); none: no delegated token is accepted. */
@@ -763,6 +768,8 @@ export async function createApplication({
     // The tax a host has to declare for the stays taken elsewhere is read at the city's rate, which Booking asks Regulations for, from
     // Regulations' read model (the outside-stays storm).
     new CityTouristTaxesOfRegulations(regulations.queries),
+    // The outside calendars a host links are fetched through the guarded fetch of an address a person gave (ADR 157).
+    new HttpOutsideCalendars(calendarNetwork),
   );
   // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
   // it is wired all the same: what needs the provider is refused, and the rest runs as before.

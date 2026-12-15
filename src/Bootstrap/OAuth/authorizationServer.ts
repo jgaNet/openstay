@@ -7,6 +7,7 @@ import type { Configuration, KoaContextWithOIDC } from 'oidc-provider';
 
 import { awaitOperation, Logger } from '@Architecture/Application';
 import { Exception } from '@Architecture/Domain';
+import { GuardedFetch } from '@Architecture/Infrastructure/Http/GuardedFetch';
 import { Role } from '@SharedKernel/Domain';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
@@ -55,7 +56,11 @@ export interface AuthorizationServerOptions {
   store: PostgresOAuthStore;
   accounts: IAccountQueries;
   logger: Logger;
-  /** What fetches a client's metadata document: the platform's, behind the library's own guards; a suite gives its own. */
+  /**
+   * What fetches a client's metadata document, its `jwks_uri` and its `sector_identifier_uri`, addresses an anonymous caller gives:
+   * the building blocks' guarded fetch when not given (ADR 157) — https, a public host checked before connecting and at the
+   * connection, each redirect checked — never the platform's own; a suite gives its own.
+   */
   fetch?: typeof fetch;
   attempts?: SignInAttempts;
   /** The site's origin: the pages' mark links to it, and a forgotten password is reset there. */
@@ -456,7 +461,13 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
           },
         },
       } as Configuration['features'],
-      ...(fetchImpl ? { fetch: fetchImpl } : {}),
+      fetch: fetchImpl ?? new GuardedFetch({ timeoutMs: 2500 }).asFetch(),
+      // The library reads a client's metadata document to 5 KB; its keys and its sector identifier are bounded too (ADR 157).
+      fetchResponseBodyLimits: {
+        'client_id metadata document': 5 * 1024,
+        jwks_uri: 64 * 1024,
+        sector_identifier_uri: 64 * 1024,
+      },
       renderError: async (ctx, out) => {
         ctx.type = 'html';
         ctx.body = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Akoste</title></head><body><h1>Akoste</h1><p>${String(
