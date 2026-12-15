@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "akoste",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Find, book and pay for a stay with a host, or run your listings and bookings as a host, on Akoste: the platform takes no commission.",
   "author": {
     "name": "Exostic",
@@ -110,7 +110,7 @@
         "commerce_description": "A traveller books a stay with a host through the plugin, on their own approval granted on Akoste's page. Payment is never taken in the conversation: the plugin hands the traveller the payment provider's hosted page, where they pay themselves; Akoste takes no commission on the stay."
       },
       "publication": {
-        "release_notes": "First version: the public search and prices, the traveller's journey (quote, hold, book, pay, move, cancel, review, claim) and the host's journey (listings, calendar, prices, booking requests, messages, payments, payouts, bank details), every engaging operation on the person's approval.",
+        "release_notes": "First version: the public search and prices, the traveller's journey (quote, hold, book, pay, move, cancel, review, claim) and the host's journey (listings, calendar, prices, booking requests, messages, payments, payouts, bank details), every engaging operation on the person's approval. 0.2.0: a skill that creates, completes and publishes a listing from its checklist, one question at a time, from what the host says or from the text of a listing they have elsewhere.",
         "translations": {
           "fr-FR": {
             "subtitle": "Séjours chez l'habitant",
