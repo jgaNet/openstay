@@ -34,3 +34,9 @@ export class PassportPhotoReportedEvent extends DomainEvent<{
 
 /** A passport was erased with the account that closed (ADR 52, ADR 145). */
 export class PassportErasedEvent extends DomainEvent<{ accountId: string }> {}
+
+/** An upload link was opened for the passport's photo, until `expiresAt`; its secret is never in the event. */
+export class PassportPhotoUploadLinkOpenedEvent extends DomainEvent<{ accountId: string; expiresAt: string }> {}
+
+/** The upload link of the passport's photo was closed: replaced by a new one, or used. */
+export class PassportPhotoUploadLinkClosedEvent extends DomainEvent<{ accountId: string }> {}

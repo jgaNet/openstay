@@ -2,6 +2,7 @@ import { CommandEvent, IResult, Result } from '@Architecture/Domain';
 import { Application, awaitOperation, ExecutionContext, OperationStatus } from '@Architecture/Application';
 
 import { DescribePassportCommandEvent } from '@Contexts/Accounts/Application/Commands/DescribePassport/DescribePassportCommandEvent';
+import { OpenPassportPhotoUploadLinkCommandEvent } from '@Contexts/Accounts/Application/Commands/OpenPassportPhotoUploadLink/OpenPassportPhotoUploadLinkCommandEvent';
 import { RemovePassportPhotoCommandEvent } from '@Contexts/Accounts/Application/Commands/RemovePassportPhoto/RemovePassportPhotoCommandEvent';
 import { ReportPassportPhotoCommandEvent } from '@Contexts/Accounts/Application/Commands/ReportPassportPhoto/ReportPassportPhotoCommandEvent';
 import { SetPassportPhotoFromUrlCommandEvent } from '@Contexts/Accounts/Application/Commands/SetPassportPhotoFromUrl/SetPassportPhotoFromUrlCommandEvent';
@@ -10,17 +11,19 @@ import { SetTravelPreferencesCommandEvent } from '@Contexts/Accounts/Application
 import { GetMyPassportQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyPassport/GetMyPassportQueryHandler';
 import { GetPassportPhotoQueryHandler } from '@Contexts/Accounts/Application/Queries/GetPassportPhoto/GetPassportPhotoQueryHandler';
 import { GetTravellerPassportQueryHandler } from '@Contexts/Accounts/Application/Queries/GetTravellerPassport/GetTravellerPassportQueryHandler';
+import { withPassportUploadPage } from '@Contexts/Accounts/Application/PassportPhotoExceptions';
 import {
   DescribePassportBodySchema,
   GetMyPassportResSchema,
   GetTravellerPassportResSchema,
+  OpenPassportPhotoUploadLinkResultSchema,
   ReportPassportPhotoBodySchema,
   SetPassportVisibilityBodySchema,
   SetTravelPreferencesBodySchema,
 } from '@Contexts/Accounts/Presentation/API/REST/Routes/passport.routes.schema';
 
 import { OPENAI_FILE } from './listingOperations';
-import { PendingOperation, withId, type JsonSchema, type Operation } from './table';
+import { outcomeOf, PendingOperation, withId, type JsonSchema, type Operation } from './table';
 
 /**
  * The traveller's passport (ADR 145) on the MCP channel: the traveller reads it, as data or as a card where the client renders
@@ -156,9 +159,41 @@ export const passportOperations: Operation[] = [
   change('SetPassportVisibility', SetPassportVisibilityBodySchema as unknown as JsonSchema, input =>
     SetPassportVisibilityCommandEvent.set({ shown: input.shown as Record<string, boolean> }),
   ),
-  change('SetPassportPhotoFromUrl', PHOTO_INPUT, input =>
-    SetPassportPhotoFromUrlCommandEvent.set({ url: photoAddressOf(input) }),
-  ),
+  {
+    name: 'SetPassportPhotoFromUrl',
+    kind: 'command',
+    context: 'Accounts',
+    anonymous: false,
+    idempotent: true,
+    input: PHOTO_INPUT,
+    output: MINE,
+    command: input => SetPassportPhotoFromUrlCommandEvent.set({ url: photoAddressOf(input) }),
+    // An address Akoste may not fetch or cannot read is answered with an upload link, opened then: the traveller sets the photo
+    // from their device, without signing in. Should the link be refused too, the refusal stays as it was.
+    async run(input, context, application) {
+      const set = await outcomeOf(this.command!(input), context);
+      if (set.isSuccess()) return readMine(context, application);
+      const type = (set.error as { type?: string }).type;
+      if (type !== 'PassportPhotoUrlNotAllowed' && type !== 'PassportPhotoUnreachable') return set;
+      const link = await outcomeOf(OpenPassportPhotoUploadLinkCommandEvent.set({}), context);
+      return link.isSuccess()
+        ? Result.fail(withPassportUploadPage(set.error, (link.data as { url: string }).url))
+        : set;
+    },
+  },
+  {
+    name: 'OpenPassportPhotoUploadLink',
+    kind: 'command',
+    context: 'Accounts',
+    anonymous: false,
+    idempotent: false,
+    input: NOTHING,
+    output: OpenPassportPhotoUploadLinkResultSchema as unknown as JsonSchema,
+    command: () => OpenPassportPhotoUploadLinkCommandEvent.set({}),
+    async run(input, context) {
+      return outcomeOf(this.command!(input), context);
+    },
+  },
   change('RemovePassportPhoto', NOTHING, () => RemovePassportPhotoCommandEvent.set({})),
   change('SetTravelPreferences', SetTravelPreferencesBodySchema as unknown as JsonSchema, input =>
     SetTravelPreferencesCommandEvent.set({

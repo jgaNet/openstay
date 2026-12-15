@@ -8,6 +8,8 @@ import {
   AcceptedResSchema,
   DescribePassportBodySchema,
   GetMyPassportResSchema,
+  GetPassportPhotoUploadLinkResSchema,
+  OpenPassportPhotoUploadLinkResSchema,
   GetTravellerPassportResSchema,
   ReportPassportPhotoBodySchema,
   SetPassportPhotoFromUrlBodySchema,
@@ -57,6 +59,23 @@ export const passportRoutes = function (
     '/accounts/me/passport/photo/from-url',
     { schema: { tags, body: SetPassportPhotoFromUrlBodySchema, response: AcceptedResSchema } },
     controller.setPhotoFromUrl.bind(controller),
+  );
+  // An upload link for the photo (as a listing's, ADR 130): opened by the traveller and answered at once, since the assistant hands
+  // it on; read and sent through by whoever holds it, without signing in — the secret in the path is the proof.
+  fastify.post(
+    '/accounts/me/passport/photo-upload-link/open',
+    { schema: { tags, response: OpenPassportPhotoUploadLinkResSchema } },
+    controller.openPhotoUploadLink.bind(controller),
+  );
+  fastify.get(
+    '/passport-photo-upload-links/:secret',
+    { schema: { tags, response: GetPassportPhotoUploadLinkResSchema } },
+    controller.photoUploadLink.bind(controller),
+  );
+  fastify.put(
+    '/passport-photo-upload-links/:secret/photo',
+    { bodyLimit: PassportPhotoFile.MAX_BYTES, schema: { tags, response: AcceptedResSchema } },
+    controller.setPhotoByLink.bind(controller),
   );
   fastify.post(
     '/accounts/me/passport/photo/remove',
