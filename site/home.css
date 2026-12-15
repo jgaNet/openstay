@@ -501,42 +501,6 @@ input:focus-visible {
   font-weight: 700;
 }
 
-/* categories */
-.cats {
-  display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  padding-block: 4px;
-  margin-bottom: 22px;
-  scrollbar-width: none;
-}
-.cats::-webkit-scrollbar {
-  display: none;
-}
-.cat {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 16px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  font-weight: 600;
-  font-size: 0.95rem;
-  cursor: pointer;
-  color: var(--ink);
-}
-.cat[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--bg);
-  border-color: var(--ink);
-}
-.cat svg {
-  width: 20px;
-  height: 20px;
-}
-
 /* Horizon: the hero is a dusk over the hills, the host band the same hills smaller, the foot of the page the dawn.
    The colours are the charter's whatever the theme: the hero is a night sky in light and dark alike. */
 .hero.horizon {
@@ -806,8 +770,7 @@ input:focus-visible {
   border-color: rgba(243, 239, 230, 0.3);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
 }
-.horizon .chip,
-.horizon .cat {
+.horizon .chip {
   background: rgba(11, 36, 51, 0.35);
   border-color: rgba(243, 239, 230, 0.3);
   color: #f3efe6;
@@ -816,11 +779,6 @@ input:focus-visible {
 .horizon .chip:hover {
   color: #fff;
   border-color: rgba(243, 239, 230, 0.7);
-}
-.horizon .cat[aria-pressed='true'] {
-  background: #f3efe6;
-  border-color: #f3efe6;
-  color: #0b2433;
 }
 /* A section's label, above its title: one or two words in the logo's capitals. */
 .leg {
