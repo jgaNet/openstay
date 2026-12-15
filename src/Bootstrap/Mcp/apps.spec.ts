@@ -21,7 +21,7 @@ describe('the MCP Apps views', () => {
 
   it('are served under ui:// at a versioned address, each with an HTML file that is there', () => {
     for (const view of VIEWS) {
-      expect(view.uri).toMatch(/^ui:\/\/openstay\/[a-z-]+-v\d+\.html$/);
+      expect(view.uri).toMatch(/^ui:\/\/akoste\/[a-z-]+-v\d+\.html$/);
       expect(loadViewHtml(view)).toMatch(/^<!doctype html>/i);
     }
     expect(new Set(VIEWS.map(view => view.uri)).size).toBe(VIEWS.length);
@@ -62,14 +62,10 @@ describe('the MCP Apps views', () => {
   });
 
   it('take the photos’ origins from where they are stored: the bucket, its CDN, or the stand-in on a loopback host', () => {
-    expect(photoOriginsOf(photoAddresses({ gcsBucket: 'openstay-photos' }))).toEqual([
-      'https://storage.googleapis.com',
-    ]);
+    expect(photoOriginsOf(photoAddresses({ gcsBucket: 'akoste-photos' }))).toEqual(['https://storage.googleapis.com']);
     expect(
-      photoOriginsOf(
-        photoAddresses({ gcsBucket: 'openstay-photos', gcsPublicUrl: 'https://photos.openstay.example/p' }),
-      ),
-    ).toEqual(['https://photos.openstay.example']);
+      photoOriginsOf(photoAddresses({ gcsBucket: 'akoste-photos', gcsPublicUrl: 'https://photos.akoste.example/p' })),
+    ).toEqual(['https://photos.akoste.example']);
     expect(photoOriginsOf(photoAddresses({ localBaseUrl: 'http://127.0.0.1:4000' }))).toEqual([
       'http://127.0.0.1:4000',
     ]);
@@ -82,7 +78,7 @@ describe('the MCP Apps views', () => {
     for (const view of VIEWS) {
       const html = loadViewHtml(view);
       expect(html).not.toMatch(/data-include/);
-      expect(html).toContain('globalThis.openstayView = function openstayView(');
+      expect(html).toContain('globalThis.akosteView = function akosteView(');
       expect(html).toContain('--os-accent');
       expect(html).not.toMatch(/<script[^>]+src=|<link[^>]+href=|@import|https?:\/\/(?!www\.w3\.org)/);
     }

@@ -44,7 +44,7 @@ function handler(listing: Listing | null, holds: Record<string, Uint8Array>) {
           : Result.fail(new PhotoUrlNotAllowed(url, 'not https')),
     },
     () => NOW,
-    'https://openstay.example',
+    'https://akoste.example',
   );
   return { instance, kept };
 }
@@ -78,8 +78,8 @@ describe('AddListingPhotoFromUrlCommandHandler (feature listing-photos)', () => 
 
     const error = result.error as { type: string; message: string; context: Record<string, string> };
     expect(error.type).toBe('PhotoUrlNotAllowed');
-    expect(error.context.uploadPage).toBe('https://openstay.example/host/#listing-1');
-    expect(error.message).toContain('upload the photo from their device on https://openstay.example/host/#listing-1');
+    expect(error.context.uploadPage).toBe('https://akoste.example/host/#listing-1');
+    expect(error.message).toContain('upload the photo from their device on https://akoste.example/host/#listing-1');
     expect(kept).toEqual([]);
   });
 });

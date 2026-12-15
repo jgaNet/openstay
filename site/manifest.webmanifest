@@ -12,21 +12,21 @@
   "theme_color": "#123447",
   "categories": ["travel"],
   "icons": [
-    { "src": "brand/openstay-icon-150.png", "sizes": "150x150", "type": "image/png", "purpose": "any" },
-    { "src": "brand/openstay-icon-256.png", "sizes": "256x256", "type": "image/png", "purpose": "any" },
-    { "src": "brand/openstay-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "brand/openstay-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    { "src": "brand/akoste-icon-150.png", "sizes": "150x150", "type": "image/png", "purpose": "any" },
+    { "src": "brand/akoste-icon-256.png", "sizes": "256x256", "type": "image/png", "purpose": "any" },
+    { "src": "brand/akoste-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "brand/akoste-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ],
   "shortcuts": [
     {
       "name": "Mes messages",
       "url": "messages/",
-      "icons": [{ "src": "brand/openstay-icon-150.png", "sizes": "150x150" }]
+      "icons": [{ "src": "brand/akoste-icon-150.png", "sizes": "150x150" }]
     },
     {
       "name": "Mes réservations",
       "url": "bookings/",
-      "icons": [{ "src": "brand/openstay-icon-150.png", "sizes": "150x150" }]
+      "icons": [{ "src": "brand/akoste-icon-150.png", "sizes": "150x150" }]
     }
   ]
 }

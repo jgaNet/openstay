@@ -31,7 +31,7 @@ the same at every start.
 - **A tool says who may call it as data** (ADR 113): its `_meta` is read from its fragment — `securitySchemes` (`noauth`
   for a tool anyone may call, `oauth2` with the scopes for a signed-in caller's), `openai/profile` on the one read of the
   account (`profile: true` in its fragment), the short texts a client shows while it runs and once it ran, and the
-  operation, context, risk and approval under `openstay/…`. The description is the fragment's alone, in the person's
+  operation, context, risk and approval under `akoste/…`. The description is the fragment's alone, in the person's
   words; `exposure.spec.ts` refuses one that names a decision, a level or a scope. A refusal for want of a caller or a
   scope also carries `_meta["mcp/www_authenticate"]`, the challenge (metadata URL, `insufficient_scope`, the scopes
   wanted) a directory's client opens its sign-in or its step-up on; none over STDIO, which names no metadata.
@@ -84,7 +84,7 @@ the same at every start.
   the command prices it (the same rehearsal, run without saving), what it costs now, and the digest an approval binds to. Paying
   itself runs on the person's approval too (`pay_booking`, L4, bound to the payment's digest, ADR 112): the tool starts the payment
   and answers the provider's page, where the person pays; a transfer to the host stays the person's, at their bank.
-- **The package a directory installs** is [`plugins/openstay`](../../../plugins/openstay/README.md) (ADR 114): the manifest,
+- **The package a directory installs** is [`plugins/akoste`](../../../plugins/akoste/README.md) (ADR 114): the manifest,
   the skills, the MCP configuration; [`plugin.spec.ts`](plugin.spec.ts) holds it to the catalogue (every tool a skill or a review
   case names exists, the engaging ones with `request_approval`, the scopes at the link those of ADR 113), and the published
   contract `tools.json` equal to the catalogue ([`catalogue.ts`](catalogue.ts), `yarn plugin:catalogue --write`).

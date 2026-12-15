@@ -6,7 +6,7 @@ coverage
 # local state
 *.sqlite
 *.sqlite-*
-plugins/openstay.zip
+plugins/akoste.zip
 
 # environment and secrets, never committed
 .env

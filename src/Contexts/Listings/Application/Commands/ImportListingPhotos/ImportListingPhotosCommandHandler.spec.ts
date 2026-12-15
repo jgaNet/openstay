@@ -105,7 +105,7 @@ function setup(
     network,
     new FakeNormaliser(),
     () => NOW,
-    'https://openstay.example',
+    'https://akoste.example',
   );
   const context = (id: string) =>
     ({
@@ -158,7 +158,7 @@ describe('ImportListingPhotosCommandHandler (feature import-listing-photos)', ()
     expect(answer.photos.map(each => each.id)).toEqual(
       answer.results.map(each => (each as { photoId: string }).photoId),
     );
-    expect(answer.uploadPage).toBe(`https://openstay.example/host/#${listing._id.value}`);
+    expect(answer.uploadPage).toBe(`https://akoste.example/host/#${listing._id.value}`);
     expect(store.kept.size).toBe(3);
     expect(saved).toHaveLength(1);
     expect(listing.photos.map(each => each.source)).toEqual(['openai:a', 'openai:b', 'openai:c']);

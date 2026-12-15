@@ -38,7 +38,7 @@ export function calendarFileOf(source: CalendarSource, at: Date): CalendarFile {
   for (const [bookingId, nights] of nightsOf) {
     const sorted = [...nights].sort();
     events.push({
-      uid: `booking-${bookingId}@openstay`,
+      uid: `booking-${bookingId}@akoste`,
       start: sorted[0],
       end: dayAfter(sorted[sorted.length - 1]),
       summary: 'Booked',
@@ -48,7 +48,7 @@ export function calendarFileOf(source: CalendarSource, at: Date): CalendarFile {
   for (const run of runsOf([...source.blockedNights].sort())) {
     if (run.last < today) continue;
     events.push({
-      uid: `blocked-${source.listingId}-${run.first}@openstay`,
+      uid: `blocked-${source.listingId}-${run.first}@akoste`,
       start: run.first,
       end: dayAfter(run.last),
       summary: 'Blocked',

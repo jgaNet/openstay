@@ -273,8 +273,8 @@ describe('Monthly donations (ADR 139)', () => {
     expect(response.status).toBe(200);
     const { mismatches } = (await response.json()) as { mismatches: { type: string; reference: string }[] };
     expect(mismatches.filter(mismatch => mismatch.reference === `monthly-donation:${id}`)).toEqual([
-      { type: 'charge', reference: `monthly-donation:${id}`, currency: 'EUR', provider: null, openstay: 1000 },
-      { type: 'fee', reference: `monthly-donation:${id}`, currency: 'EUR', provider: null, openstay: -40 },
+      { type: 'charge', reference: `monthly-donation:${id}`, currency: 'EUR', provider: null, akoste: 1000 },
+      { type: 'fee', reference: `monthly-donation:${id}`, currency: 'EUR', provider: null, akoste: -40 },
     ]);
   });
 

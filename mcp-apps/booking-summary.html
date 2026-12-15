@@ -406,8 +406,8 @@
           if (refreshed) status(t.refreshed);
         }
 
-        openstayView({
-          appName: 'openstay-booking-summary',
+        akosteView({
+          appName: 'akoste-booking-summary',
           // One view, two tools: a refresh asks the one that answered.
           tool: (summary, input) => ((summary ? isBooking(summary) : Boolean(input.bookingId)) ? 'show_booking' : 'show_quote'),
           texts: TEXTS,

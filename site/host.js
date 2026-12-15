@@ -5,8 +5,8 @@
 // nothing: every state and refusal is the API's, in the page's words. The documents are read by an administrator
 // only and discarded at the decision (ADR 106); the page says so.
 (() => {
-  const T = window.OPENSTAY_UI;
-  const S = window.OpenStay;
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
   const alertBox = document.getElementById('alert');
   const { show, hide, command, busy } = S.page({ T, alertBox, loginHref: '../login/' });
   const esc = S.esc;
@@ -132,14 +132,10 @@
     details.addEventListener('toggle', () => {
       if (!details.open || details.dataset.ready) return;
       details.dataset.ready = '1';
-      window.OpenStayMap.picker(
-        box.querySelector('.picker'),
-        { ...(located || {}), query: located ? '' : l.city },
-        p => {
-          point = p;
-          save.disabled = false;
-        },
-      );
+      window.AkosteMap.picker(box.querySelector('.picker'), { ...(located || {}), query: located ? '' : l.city }, p => {
+        point = p;
+        save.disabled = false;
+      });
     });
     save.addEventListener('click', () =>
       busy(save, async () => {

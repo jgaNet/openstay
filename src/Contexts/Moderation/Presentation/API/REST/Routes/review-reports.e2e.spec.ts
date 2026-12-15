@@ -29,7 +29,7 @@ async function createDatabase(): Promise<{ url: string; name: string }> {
   const url = new URL(
     process.env.TEST_DATABASE_URL || process.env.DATABASE_URL || 'postgresql://postgres@127.0.0.1:55432/postgres',
   );
-  const name = `openstay_test_${randomUUID().replaceAll('-', '')}`;
+  const name = `akoste_test_${randomUUID().replaceAll('-', '')}`;
   const admin = new Client({ connectionString: url.toString() });
   await admin.connect();
   try {

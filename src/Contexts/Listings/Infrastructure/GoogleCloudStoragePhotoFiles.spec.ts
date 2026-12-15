@@ -33,7 +33,7 @@ function store(
 ) {
   let now = new Date('2026-11-30T10:00:00.000Z');
   const files = new GoogleCloudStoragePhotoFiles({
-    bucket: 'openstay-photos',
+    bucket: 'akoste-photos',
     serviceAccountEmail: 'photos@project.iam.gserviceaccount.com',
     serviceAccountKey: PEM.replace(/\n/g, '\\n'),
     fetch: fake,
@@ -50,7 +50,7 @@ describe('GoogleCloudStoragePhotoFiles (feature listing-photos, ADR 108)', () =>
 
     const put = await files.put('listings/l-1/o-1', { type: 'image/jpeg', bytes: JPEG });
     expect(put.isSuccess()).toBe(true);
-    expect(put.data).toEqual({ url: 'https://storage.googleapis.com/openstay-photos/listings/l-1/o-1' });
+    expect(put.data).toEqual({ url: 'https://storage.googleapis.com/akoste-photos/listings/l-1/o-1' });
 
     const [token, upload] = calls;
     expect(token.url).toBe('https://oauth2.googleapis.com/token');
@@ -66,7 +66,7 @@ describe('GoogleCloudStoragePhotoFiles (feature listing-photos, ADR 108)', () =>
     expect(payload.exp! - payload.iat!).toBe(3600);
 
     expect(upload.url).toBe(
-      'https://storage.googleapis.com/upload/storage/v1/b/openstay-photos/o?uploadType=media&name=listings%2Fl-1%2Fo-1',
+      'https://storage.googleapis.com/upload/storage/v1/b/akoste-photos/o?uploadType=media&name=listings%2Fl-1%2Fo-1',
     );
     expect(upload.init.method).toBe('POST');
     expect(upload.init.headers).toEqual({ authorization: 'Bearer tok-1', 'content-type': 'image/jpeg' });
@@ -91,14 +91,14 @@ describe('GoogleCloudStoragePhotoFiles (feature listing-photos, ADR 108)', () =>
     const { files } = store(fake);
 
     expect((await files.remove('listings/l-1/o-1')).isSuccess()).toBe(true);
-    expect(calls[1].url).toBe('https://storage.googleapis.com/storage/v1/b/openstay-photos/o/listings%2Fl-1%2Fo-1');
+    expect(calls[1].url).toBe('https://storage.googleapis.com/storage/v1/b/akoste-photos/o/listings%2Fl-1%2Fo-1');
     expect(calls[1].init.method).toBe('DELETE');
 
-    answers['https://storage.googleapis.com/storage/v1/b/openstay-photos/o/listings%2Fl-1%2Fo-1'] = () =>
+    answers['https://storage.googleapis.com/storage/v1/b/akoste-photos/o/listings%2Fl-1%2Fo-1'] = () =>
       new Response('', { status: 404 });
     expect((await files.remove('listings/l-1/o-1')).isSuccess()).toBe(true);
 
-    answers['https://storage.googleapis.com/storage/v1/b/openstay-photos/o/listings%2Fl-1%2Fo-1'] = () =>
+    answers['https://storage.googleapis.com/storage/v1/b/akoste-photos/o/listings%2Fl-1%2Fo-1'] = () =>
       new Response('', { status: 403 });
     const refused = await files.remove('listings/l-1/o-1');
     expect((refused.error as { type: string }).type).toBe('PhotoStoreUnavailable');
@@ -106,7 +106,7 @@ describe('GoogleCloudStoragePhotoFiles (feature listing-photos, ADR 108)', () =>
 
   it('refuses PhotoStoreUnavailable when the upload or the token fails, and never throws', async () => {
     const { fake } = network({
-      'https://storage.googleapis.com/upload/storage/v1/b/openstay-photos/o': () => new Response('', { status: 500 }),
+      'https://storage.googleapis.com/upload/storage/v1/b/akoste-photos/o': () => new Response('', { status: 500 }),
     });
     const { files } = store(fake);
     expect(((await files.put('k', { type: 'image/jpeg', bytes: JPEG })).error as { type: string }).type).toBe(
@@ -127,9 +127,9 @@ describe('GoogleCloudStoragePhotoFiles (feature listing-photos, ADR 108)', () =>
   });
 
   it('serves the objects from another public address when one is given', async () => {
-    const { files } = store(network().fake, { publicBaseUrl: 'https://photos.openstay.example/' });
+    const { files } = store(network().fake, { publicBaseUrl: 'https://photos.akoste.example/' });
     expect((await files.put('listings/l/o', { type: 'image/webp', bytes: JPEG })).data).toEqual({
-      url: 'https://photos.openstay.example/listings/l/o',
+      url: 'https://photos.akoste.example/listings/l/o',
     });
   });
 });

@@ -188,5 +188,5 @@
     },
   };
 
-  root.OpenStayConnectI18n = { fr, en };
+  root.AkosteConnectI18n = { fr, en };
 })(typeof window !== 'undefined' ? window : globalThis);

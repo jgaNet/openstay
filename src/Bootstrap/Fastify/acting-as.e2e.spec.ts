@@ -20,7 +20,7 @@ type OutgoingEmail = { from: string; to: string; subject: string; text: string; 
 const ADMIN = 'acting-admin@example.com';
 const OTHER_ADMIN = 'acting-other-admin@example.com';
 const HOST = 'acting-host@example.com';
-const FROM = 'Akoste <openstay@exostic.test>';
+const FROM = 'Akoste <akoste@exostic.test>';
 const REASON = 'The owner asked us to add the settings to the example listings';
 const sent: OutgoingEmail[] = [];
 

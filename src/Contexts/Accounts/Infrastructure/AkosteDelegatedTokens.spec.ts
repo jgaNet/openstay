@@ -1,24 +1,19 @@
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 
-import {
-  EachDelegatedTokens,
-  GRANT_CLAIM,
-  OpenStayDelegatedTokens,
-  SESSION_EPOCH_CLAIM,
-} from './OpenStayDelegatedTokens';
+import { EachDelegatedTokens, GRANT_CLAIM, AkosteDelegatedTokens, SESSION_EPOCH_CLAIM } from './AkosteDelegatedTokens';
 
 /** Akoste's own access tokens (ADR 137): signed by its key, for its resource, of type `at+jwt`, with the session epoch. */
-const ISSUER = 'https://api.openstay.example';
-const RESOURCE = 'https://api.openstay.example/mcp';
+const ISSUER = 'https://api.akoste.example';
+const RESOURCE = 'https://api.akoste.example/mcp';
 
-describe('OpenStayDelegatedTokens', () => {
-  let tokens: OpenStayDelegatedTokens;
+describe('AkosteDelegatedTokens', () => {
+  let tokens: AkosteDelegatedTokens;
   let keys: { keys: Record<string, unknown>[] };
   let sign: (claims: Record<string, unknown>, header?: Record<string, unknown>, audience?: string) => Promise<string>;
   beforeAll(async () => {
     const { privateKey, publicKey } = await generateKeyPair('ES256', { extractable: true });
     keys = { keys: [{ ...(await exportJWK(publicKey)), kid: 'k1', alg: 'ES256' }] };
-    tokens = new OpenStayDelegatedTokens(() => ISSUER, RESOURCE, keys as never);
+    tokens = new AkosteDelegatedTokens(() => ISSUER, RESOURCE, keys as never);
     sign = (claims, header = {}, audience = RESOURCE) =>
       new SignJWT({ client_id: 'client-1', scope: 'profile:read booking:read', [SESSION_EPOCH_CLAIM]: 3, ...claims })
         .setProtectedHeader({ alg: 'ES256', kid: 'k1', typ: 'at+jwt', ...header })
@@ -52,7 +47,7 @@ describe('OpenStayDelegatedTokens', () => {
 
   it('holds a token that names its grant to that grant: once forgotten on a revocation, the token proves nothing', async () => {
     const standing = new Set(['grant-1']);
-    const held = new OpenStayDelegatedTokens(
+    const held = new AkosteDelegatedTokens(
       () => ISSUER,
       RESOURCE,
       keys as never,

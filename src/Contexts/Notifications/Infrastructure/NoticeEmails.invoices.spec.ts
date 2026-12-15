@@ -1,6 +1,6 @@
 import { noticeEmail, recipientOf } from './NoticeEmails';
 
-const site = 'https://openstay.test';
+const site = 'https://akoste.test';
 
 describe('The emails of an invoice (ADR 149)', () => {
   it('asks the host in French for their invoicing details, on their host page', () => {
@@ -15,7 +15,7 @@ describe('The emails of an invoice (ADR 149)', () => {
 
     expect(email.subject).toBe('Un voyageur attend sa facture');
     expect(email.text).toContain('attend vos coordonnées de facturation');
-    expect(email.text).toContain('https://openstay.test/host/#invoicing');
+    expect(email.text).toContain('https://akoste.test/host/#invoicing');
     expect(recipientOf(notice)).toEqual({ accountId: 'host-1' });
   });
 
@@ -32,7 +32,7 @@ describe('The emails of an invoice (ADR 149)', () => {
 
     expect(email.subject).toBe('Your invoice 2026-0001 is ready');
     expect(email.text).toContain('Invoice 2026-0001 for your stay was issued by your host');
-    expect(email.text).toContain('https://openstay.test/en/invoice/?booking=bk-1');
+    expect(email.text).toContain('https://akoste.test/en/invoice/?booking=bk-1');
     expect(recipientOf(notice)).toEqual({ accountId: 'traveller-1' });
   });
 });

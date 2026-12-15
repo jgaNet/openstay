@@ -4,8 +4,8 @@
 // where it is answered (request/#<id>). The page decides nothing: what is listed, and the refusal of a range, are the API's; the range
 // first shown (this month and the next two) is a display default, not a decision.
 (() => {
-  const T = window.OPENSTAY_UI;
-  const S = window.OpenStay;
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
   const alertBox = document.getElementById('alert');
   const { show, hide } = S.page({ T, alertBox, loginHref: '../login/' });
   const esc = S.esc;
@@ -76,7 +76,7 @@
 
   const nightsOf = e =>
     typeof e.nights === 'number' ? e.nights : Math.round((new Date(e.checkOut) - new Date(e.checkIn)) / 86400000);
-  const origin = e => (e.elsewhere ? (e.channel ? T.channels[e.channel] || esc(e.channel) : T.elsewhere) : T.openstay);
+  const origin = e => (e.elsewhere ? (e.channel ? T.channels[e.channel] || esc(e.channel) : T.elsewhere) : T.akoste);
   const status = e => (e.elsewhere ? T.elsewhereStatus[e.status] : T.status[e.status]) || esc(e.status);
   const guest = e => {
     if (!e.elsewhere) {
@@ -110,7 +110,7 @@
     const summary = T.summary.replace('{here}', here).replace('{away}', away).replace('{nights}', nights);
     const period = T.period.replace('{range}', esc(range(long, form.elements.from.value, form.elements.to.value)));
     body.innerHTML = `<p class="muted" id="summary"><strong id="period">${period}</strong><br />${summary}</p>
-      <p class="origin-legend"><span><span class="origin-badge">${T.openstay}</span> ${T.legend.here}</span><span><span class="origin-badge away">${T.elsewhere}</span> ${T.legend.away}</span></p>
+      <p class="origin-legend"><span><span class="origin-badge">${T.akoste}</span> ${T.legend.here}</span><span><span class="origin-badge away">${T.elsewhere}</span> ${T.legend.away}</span></p>
       <div class="table-scroll"><table class="ledger-table host-bookings">
         <caption class="sr-only">${T.caption}</caption>
         <thead><tr><th scope="col">${T.columns.dates}</th><th scope="col">${T.columns.listing}</th><th scope="col">${T.columns.origin}</th><th scope="col">${T.columns.guest}</th><th scope="col">${T.columns.status}</th><th scope="col">${T.columns.amount}</th><th scope="col"><span class="sr-only">${T.columns.action}</span></th></tr></thead>

@@ -309,5 +309,5 @@
     return { svg: element, label, kind: 'welcome', ink: 'welcome', tilt: (h % 13) - 6 };
   }
 
-  root.OpenStayInkStamp = { inkStamp, welcomeStamp, markup, SIGNS };
+  root.AkosteInkStamp = { inkStamp, welcomeStamp, markup, SIGNS };
 })(typeof window === 'undefined' ? globalThis : window);

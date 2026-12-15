@@ -4,7 +4,7 @@ import { isAppreciation } from './Appreciation';
 import { isInReviewWindow, isPublished } from './ReviewWindow';
 import {
   GuestReviewInput,
-  OpenStayReviews,
+  AkosteReviews,
   ReplyInput,
   ReviewReportInput,
   StayReviewSnapshot,
@@ -68,7 +68,7 @@ export class StayReviews extends AggregateRoot {
   }
 
   /** The reviews of a stay that has none yet: nothing is written and nothing is recorded; the first review is written on it. */
-  static open(stay: OpenStayReviews): StayReviews {
+  static open(stay: AkosteReviews): StayReviews {
     return new StayReviews(Id.generate(), { ...stay, traveller: null, guest: null, reports: [] }, 0);
   }
 

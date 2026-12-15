@@ -4,7 +4,7 @@ import { DELEGATION_SCOPES } from '@Contexts/Accounts/Domain/AgentAccess/Scopes'
 
 /** What Akoste says of itself as a resource server (ADR 103): which resource it is, and who issues its tokens. */
 export interface ProtectedResource {
-  /** The resource's identifier, the audience its tokens carry: `https://api.openstay.example/mcp`. */
+  /** The resource's identifier, the audience its tokens carry: `https://api.akoste.example/mcp`. */
   resource: string;
   /** The authorization servers' issuers: the tenant's, `https://<tenant>/` (ADR 103), or Akoste's own (ADR 137). */
   authorizationServers: string[];

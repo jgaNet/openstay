@@ -224,7 +224,7 @@ function page({ language, path, alternate, title, description, body, data, image
     <meta name="theme-color" content="#1b4a61" />
     <link rel="icon" href="${root}favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="${root}manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="${root}brand/openstay-icon-256.png" />
+    <link rel="apple-touch-icon" href="${root}brand/akoste-icon-256.png" />
     <link rel="stylesheet" href="${root}fonts/fonts.css" />
     <link rel="stylesheet" href="${root}home.css" />
     <link rel="stylesheet" href="${root}account.css" />

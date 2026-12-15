@@ -192,7 +192,7 @@
           };
           // The welcome stamp (ADR 145): the oldest, so the last; dated the day it was stamped, in a shape and an ink of its own.
           const welcomeStamp = (on, order) => {
-            const inked = OpenStayInkStamp.welcomeStamp({ key: passport.accountId, words: t.welcome, day: day(on), locale: lang });
+            const inked = AkosteInkStamp.welcomeStamp({ key: passport.accountId, words: t.welcome, day: day(on), locale: lang });
             return el('li', { class: 'stamp ink-welcome', 'data-shape': inked.kind, style: `--tilt:${inked.tilt}deg;--order:${order}` }, inked.svg);
           };
           const country = code => {
@@ -251,7 +251,7 @@
 
           // A stamp is inked by site/ink-stamp.js (ADR 146): its shape, ink and tilt come from its stay.
           const stamp = (s, order, withCountry) => {
-            const inked = OpenStayInkStamp.inkStamp({
+            const inked = AkosteInkStamp.inkStamp({
               key: s.bookingId,
               city: s.city,
               country: withCountry ? country(s.country) : '',
@@ -356,8 +356,8 @@
           if (refreshed) status(t.refreshed);
         }
 
-        openstayView({
-          appName: 'openstay-traveller-passport',
+        akosteView({
+          appName: 'akoste-traveller-passport',
           tool: 'show_my_passport',
           texts: TEXTS,
           argsOf: () => ({}),

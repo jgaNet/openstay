@@ -5,8 +5,8 @@
 // (POST /admin/listings/{id}/verification/refuse). Both are decided at once by the API; the documents are
 // discarded with the decision (ADR 106), so the request leaves the queue.
 (() => {
-  const T = window.OPENSTAY_UI;
-  const S = window.OpenStay;
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
   const alertBox = document.getElementById('alert');
   const { show, hide, command, busy } = S.page({ T, alertBox, loginHref: '../../login/' });
   const esc = S.esc;

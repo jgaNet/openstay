@@ -169,7 +169,7 @@ for (const [path, empty, town, filled, search] of [
       assert.equal(await said(), empty);
       // With no place, Akoste asks where before searching.
       await page.click('#ask-go');
-      await page.click('[data-dest="openstay"]');
+      await page.click('[data-dest="akoste"]');
       assert.ok(await page.locator('#ask-edit input[name="place"]').isVisible(), 'the place is asked first');
       await page.fill('#ask-edit input[name="place"]', town);
       await page.press('#ask-edit input[name="place"]', 'Enter');
@@ -185,7 +185,7 @@ for (const [path, empty, town, filled, search] of [
       await page.press('#ask-edit input[name="budget"]', 'Enter');
       assert.equal(await said(), filled);
       await page.click('#ask-go');
-      await page.click('[data-dest="openstay"]');
+      await page.click('[data-dest="akoste"]');
       await page.waitForURL(/\/search\/\?/);
       const asked = new URL(page.url()).searchParams;
       for (const [k, v] of Object.entries(search)) assert.equal(asked.get(k), v, k);

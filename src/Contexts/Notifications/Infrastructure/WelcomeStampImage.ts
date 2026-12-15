@@ -57,10 +57,10 @@ let loaded: InkStamp | null = null;
  */
 function inkStamp(root: string): InkStamp {
   if (!loaded) {
-    const context: { OpenStayInkStamp?: InkStamp } = {};
+    const context: { AkosteInkStamp?: InkStamp } = {};
     runInNewContext(readFileSync(join(root, 'site/ink-stamp.js'), 'utf8'), context);
-    if (!context.OpenStayInkStamp) throw new Error('site/ink-stamp.js did not define OpenStayInkStamp');
-    loaded = context.OpenStayInkStamp;
+    if (!context.AkosteInkStamp) throw new Error('site/ink-stamp.js did not define AkosteInkStamp');
+    loaded = context.AkosteInkStamp;
   }
   return loaded;
 }

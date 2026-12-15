@@ -6,13 +6,13 @@ import { ProtectedResource, protectedResourceMetadataUrl, wwwAuthenticate } from
 
 import { Exposure } from './exposure';
 import { Operation } from './operations';
-import { McpSession, OpenStayMcpServer, OpenStayMcpServerOptions } from './OpenStayMcpServer';
+import { McpSession, AkosteMcpServer, AkosteMcpServerOptions } from './AkosteMcpServer';
 
 /** The one endpoint the remote transport is served at, outside the API's prefix: it is not a REST resource (ADR 105). */
 export const MCP_PATH = '/mcp';
 
 export interface McpOverHttpOptions {
-  application: OpenStayMcpServerOptions['application'];
+  application: AkosteMcpServerOptions['application'];
   exposures: Exposure[];
   operations: Operation[];
   logger: Logger;
@@ -22,7 +22,7 @@ export interface McpOverHttpOptions {
   /** What this server is as a resource server (ADR 103), when it is one: its metadata URL is named on every refusal of a token. */
   protectedResource?: ProtectedResource;
   /** What the views need (ADR 135): the photos' origins, the only ones their frames may load images from. */
-  apps?: OpenStayMcpServerOptions['apps'];
+  apps?: AkosteMcpServerOptions['apps'];
 }
 
 /**
@@ -41,7 +41,7 @@ export interface McpOverHttpOptions {
 export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpOptions): void {
   const { application, exposures, operations, logger, info, webOrigins, protectedResource, apps } = options;
   // The fragments are held to the table once, at start: a catalogue that contradicts the code is never served (ADR 101).
-  new OpenStayMcpServer({ application, exposures, operations, logger, info, apps });
+  new AkosteMcpServer({ application, exposures, operations, logger, info, apps });
 
   const metadataUrl = (): string | undefined =>
     protectedResource ? protectedResourceMetadataUrl(protectedResource.resource) : undefined;
@@ -74,7 +74,7 @@ export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpO
       agent: request.agent ? { clientId: request.agent.clientId, scopes: request.agent.scopes } : undefined,
       traceId: typeof request.headers['x-trace-id'] === 'string' ? request.headers['x-trace-id'] : undefined,
     };
-    const server = new OpenStayMcpServer({
+    const server = new AkosteMcpServer({
       application,
       exposures,
       operations,

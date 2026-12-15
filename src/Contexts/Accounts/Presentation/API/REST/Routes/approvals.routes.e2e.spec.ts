@@ -9,7 +9,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  * approval for a digest that is not the quote's fails as a mismatch; the person may refuse one instead, for good; an approval for
  * an intention expired already is refused at once; another account's approval is not found.
  */
-const PAGE = 'https://app.openstay.example/approvals/{id}';
+const PAGE = 'https://app.akoste.example/approvals/{id}';
 
 let app: FastifyApplication;
 let api: string;
@@ -121,7 +121,7 @@ describe('Accounts → Booking (Approvals)', () => {
     expect(q.digest).toMatch(/^[0-9a-f]{64}$/);
 
     const approval = await approvalFor(traveller.token, q, q.digest, { idempotencyKey: 'approvals-key-1' });
-    expect(approval.approveUrl).toBe(`https://app.openstay.example/approvals/${approval.id}`);
+    expect(approval.approveUrl).toBe(`https://app.akoste.example/approvals/${approval.id}`);
     expect(approval.expiresAt).toBe(new Date(q.validUntil).toISOString());
     expect(approval.status).toBe('pending');
     expect(await approvalsOf(traveller.token)).toEqual([

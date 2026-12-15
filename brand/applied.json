@@ -2,7 +2,7 @@
   "name": "Akoste",
   "signature": "BY EXOSTIC",
   "site": "akoste.exostic.com",
-  "api": "api.openstay.exostic.com",
+  "api": "api.akoste.exostic.com",
   "lockup": {
     "nameAt": 38.1,
     "baseline": 28.2,
@@ -32,6 +32,7 @@
   },
   "mark": "d8d294f8d1b5192a",
   "former": [
+    "OpenStay",
     "Port Ouvert",
     "Escale"
   ]

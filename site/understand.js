@@ -2,7 +2,7 @@
 // the guests, the budget and the settings a person writes the way they would to a friend, read with rules written here —
 // no model, nothing sent anywhere — into the criteria the search page takes (site/search/). What was read is shown as
 // chips the person corrects before searching, so a sentence the rules misread is fixed in one click instead of trusted.
-// A plain script with no module system: the page reads window.OpenStayUnderstand, the tests run it in a sandbox.
+// A plain script with no module system: the page reads window.AkosteUnderstand, the tests run it in a sandbox.
 // Today is given, never read here: the same sentence on the same day always reads the same.
 (root => {
   'use strict';
@@ -659,7 +659,7 @@
     return `${out}.`.replace(/[  ]/g, ' ');
   }
 
-  root.OpenStayUnderstand = {
+  root.AkosteUnderstand = {
     understand,
     chips,
     searchQuery,

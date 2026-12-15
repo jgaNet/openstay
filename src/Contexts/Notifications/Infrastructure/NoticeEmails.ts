@@ -925,7 +925,7 @@ function htmlOf(
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">` +
     `<tr><td style="padding:0 4px 20px;">` +
     `<a href="${escape(home)}" style="text-decoration:none;">` +
-    `<img src="${escape(root)}/brand/openstay-icon-150.png" width="32" height="32" alt="" style="vertical-align:middle;border:0;border-radius:7px;">` +
+    `<img src="${escape(root)}/brand/akoste-icon-150.png" width="32" height="32" alt="" style="vertical-align:middle;border:0;border-radius:7px;">` +
     `<span style="vertical-align:middle;padding-left:10px;font-family:${DISPLAY_FONT};font-size:20px;font-weight:800;color:${c.ink};">Akoste</span>` +
     `</a></td></tr>` +
     `<tr><td style="background:${c.surface};border:1px solid ${c.line};border-radius:18px;padding:32px 28px 16px;">` +

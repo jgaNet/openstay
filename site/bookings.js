@@ -3,8 +3,8 @@
 // there; a direct transfer reads the host's instructions and sends the proof as bytes. The page decides nothing:
 // every status and refusal is the API's, shown in the page's words.
 (() => {
-  const T = window.OPENSTAY_UI;
-  const S = window.OpenStay;
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
   const alertBox = document.getElementById('alert');
   const { show, hide, command, busy } = S.page({ T, alertBox, loginHref: '../login/' });
   const listView = document.getElementById('list');

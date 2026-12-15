@@ -12,7 +12,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 /** An email as the stand-in mailer is given it. */
 type OutgoingEmail = { from: string; to: string; subject: string; text: string; messageId: string };
 
-const FROM = 'Akoste <openstay@exostic.test>';
+const FROM = 'Akoste <akoste@exostic.test>';
 const sent: OutgoingEmail[] = [];
 let refusedOnce = false;
 let app: FastifyApplication;

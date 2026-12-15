@@ -224,8 +224,8 @@
           if (refreshed) status(t.refreshed);
         }
 
-        openstayView({
-          appName: 'openstay-photo-manager',
+        akosteView({
+          appName: 'akoste-photo-manager',
           tool: 'manage_listing_photos',
           texts: TEXTS,
           argsOf: (listing, input) => (listing ? { listingId: listing.id } : input.listingId ? { listingId: input.listingId } : null),

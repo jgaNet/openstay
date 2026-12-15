@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);
 const SITE = join(process.cwd(), 'site');
 const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
 const SHOTS = process.env.SCREENSHOTS || '';
-const API = 'https://api.openstay.exostic.com/v1';
+const API = 'https://api.akoste.exostic.com/v1';
 
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.xml': 'application/xml', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json' }; // prettier-ignore
 

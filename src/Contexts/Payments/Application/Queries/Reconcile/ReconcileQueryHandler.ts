@@ -37,8 +37,8 @@ export class ReconcileQueryHandler extends QueryHandler<ILedgerMovements, Reconc
     const transactions = await this.provider.transactions({ date: day.data.date });
     if (transactions.isFailure()) return Result.fail(transactions.error);
 
-    const openstay = await this.queries.findMovements(day.data.range);
-    return Result.ok(reconcile(day.data.date, transactions.data.map(toMovement), openstay));
+    const akoste = await this.queries.findMovements(day.data.range);
+    return Result.ok(reconcile(day.data.date, transactions.data.map(toMovement), akoste));
   }
 }
 

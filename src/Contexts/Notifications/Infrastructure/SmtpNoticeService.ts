@@ -72,7 +72,7 @@ export class SmtpNoticeService implements INoticeService {
       this.from
         .split('@')
         .pop()
-        ?.replace(/[<>\s]/g, '') || 'openstay';
+        ?.replace(/[<>\s]/g, '') || 'akoste';
     // The welcome stamp as the passport draws it, carried inside the email; drawn in HTML when it cannot be drawn.
     const stamp = welcomeStampOf(notice);
     const image = stamp ? await this.stampImage(stamp) : null;

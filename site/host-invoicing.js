@@ -2,9 +2,9 @@
 // invoices and credit notes issued in their name (GET /hosts/me/invoices). An invoice a traveller asked for waits for the details,
 // and is issued once they are given. The page decides nothing: every value and refusal is the API's, in the page's words.
 (() => {
-  const T = window.OPENSTAY_UI;
+  const T = window.AKOSTE_UI;
   const I = T.invoicing;
-  const S = window.OpenStay;
+  const S = window.Akoste;
   const box = document.getElementById('invoicing');
   const auth = S.token.get();
   if (!box || !S.api || !auth) return;

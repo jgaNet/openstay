@@ -116,7 +116,7 @@ async function controlled(page, path) {
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
 }
 
-const signIn = page => page.evaluate(() => localStorage.setItem('openstay.token', 'token-1'));
+const signIn = page => page.evaluate(() => localStorage.setItem('akoste.token', 'token-1'));
 
 test('my bookings read online are shown offline, with the arrival instructions, and what acts is hidden', async () => {
   const { context, page, errors, offline } = await phone();
@@ -202,10 +202,10 @@ test('signing out, or another account signing in, takes the copy away', async ()
   await signIn(page);
   await page.goto(origin + '/bookings/');
   await page.waitForSelector('.booking-row');
-  const kept = () => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('openstay.offline.')));
-  assert.ok((await kept()).includes('openstay.offline./bookings/mine'));
+  const kept = () => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('akoste.offline.')));
+  assert.ok((await kept()).includes('akoste.offline./bookings/mine'));
 
-  await page.evaluate(() => window.OpenStay.token.set('token-of-another-account'));
+  await page.evaluate(() => window.Akoste.token.set('token-of-another-account'));
   assert.deepEqual(await kept(), []);
 
   await page.goto(origin + '/bookings/');

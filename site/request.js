@@ -3,8 +3,8 @@
 // request expires, and lets the host accept it (POST /bookings/{id}/accept) or decline it (POST /bookings/{id}/decline),
 // signed in on Akoste's own page. The page decides nothing: who may answer, and until when, is the API's to refuse.
 (() => {
-  const T = window.OPENSTAY_UI;
-  const S = window.OpenStay;
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
   const alertBox = document.getElementById('alert');
   const { show, hide, command, busy } = S.page({ T, alertBox, loginHref: '../login/' });
   const esc = S.esc;

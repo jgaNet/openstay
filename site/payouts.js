@@ -6,8 +6,8 @@
 // every state and refusal is the API's, in the page's words. Stripe's components ask the host to sign in to Stripe where they
 // need it, in a window of Stripe's own.
 (() => {
-  const T = window.OPENSTAY_UI;
-  const S = window.OpenStay;
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
   const alertBox = document.getElementById('alert');
   const { show, hide, command, busy, reason } = S.page({ T, alertBox, loginHref: T.loginHref });
   const esc = S.esc;

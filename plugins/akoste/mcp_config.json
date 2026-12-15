@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "akoste": {
+      "serverUrl": "https://api.akoste.exostic.com/mcp"
+    }
+  }
+}

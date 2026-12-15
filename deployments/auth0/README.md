@@ -1,6 +1,6 @@
 # The Auth0 tenant, as code
 
-Akoste is an OAuth 2.1 resource server and Auth0 is its authorization server ([ADR 103](../../docs/adr/0103-openstay-is-an-oauth-resource-server-and-the-authorization-server-is-external.md), addendum of 28 November 2026). This directory holds what the tenant must be, so that a test tenant and the production tenant are the same thing, made by one script and re-made by running it again.
+Akoste is an OAuth 2.1 resource server and Auth0 is its authorization server ([ADR 103](../../docs/adr/0103-akoste-is-an-oauth-resource-server-and-the-authorization-server-is-external.md), addendum of 28 November 2026). This directory holds what the tenant must be, so that a test tenant and the production tenant are the same thing, made by one script and re-made by running it again.
 
 - `configure-tenant.mjs` brings a tenant to the configuration the addendum describes; idempotent, deletes nothing.
 - `post-login-add-email-claims.js` is the Action it deploys: the email and its verification, as namespaced claims, in a token minted for Akoste's MCP resource and no other.
@@ -14,7 +14,7 @@ The script needs credentials it cannot make for itself: an application of type *
 ```bash
 AUTH0_DOMAIN=<tenant>.eu.auth0.com \
 AUTH0_MGMT_CLIENT_ID=… AUTH0_MGMT_CLIENT_SECRET=… \
-MCP_RESOURCE=https://api.openstay.example/mcp \
+MCP_RESOURCE=https://api.akoste.example/mcp \
 node deployments/auth0/configure-tenant.mjs --dry-run
 ```
 
@@ -35,7 +35,7 @@ Options:
 | tenant | `flags.enable_dynamic_client_registration`, `dynamic_client_registration_security_mode: strict` | the fallback the specification keeps for clients that cannot use a metadata document |
 | API | identifier = the MCP resource's URI, `RS256`, `token_dialect: rfc9068_profile`, `enforce_policies: false`, consent never skipped, refresh allowed, one hour | an RFC 9068 token the adapter verifies by JWKS; the scopes are the person's consent, not a role assigned in Auth0, so RBAC stays off and every account may hold every scope — the aggregate decides what the person may do |
 | grant | a default grant for third-party clients on the ten scopes | a CIMD or DCR client may ask the person for them; the person consents on each |
-| Action | `openstay-mcp-email-claims`, bound after the existing post-login bindings | `AccountLink` is made on an email the provider marks verified; Auth0 puts no email in an access token by itself |
+| Action | `akoste-mcp-email-claims`, bound after the existing post-login bindings | `AccountLink` is made on an email the provider marks verified; Auth0 puts no email in an access token by itself |
 
 The scopes are those of ADR 104 and ADR 110, in `SCOPES`; the exposure fragments name the same words.
 
@@ -75,7 +75,7 @@ read from its documentation on 30 November 2026:
 - **The `iss` parameter** in every authorization response, which the tenant setting of step 1 turns on: the client then
   uses one stable redirect URI, published in its document, for every connection.
 
-The scopes the link asks for are the package's (`defaultScopes` in `plugins/openstay/mcp.json`: the five `:read`, ADR 116);
+The scopes the link asks for are the package's (`defaultScopes` in `plugins/akoste/mcp.json`: the five `:read`, ADR 116);
 a `:write` is asked when a tool first refuses for want of it, by re-authorizing with the scope added,
 and the tenant's consent lists only the new one when it honours the `id_token_hint` the client sends (Auth0 does).
 Each `:write` the person grants joins the delegation Akoste keeps (ADR 104).

@@ -1,6 +1,6 @@
 import { noticeEmail, recipientOf } from './NoticeEmails';
 
-const site = 'https://openstay.test';
+const site = 'https://akoste.test';
 const notice = (lang: string) => ({
   id: 'stamping-1',
   kind: 'welcome' as const,
@@ -19,12 +19,12 @@ describe('The welcome email, once the email is verified and the passport stamped
     expect(email.text).toContain('Demandez un devis');
     expect(email.text).toContain('Pour héberger');
     expect(email.text).toContain('ne réserve ni ne publie jamais sans votre accord');
-    expect(email.text).toContain('https://openstay.test/passport/');
-    expect(email.html).toContain('href="https://openstay.test/passport/"');
+    expect(email.text).toContain('https://akoste.test/passport/');
+    expect(email.html).toContain('href="https://akoste.test/passport/"');
     // The stamp itself, drawn without an image a mailbox would block, and said in the text.
     expect(email.html).toContain('aria-label="Bienvenue, Akoste, 11 décembre 2026"');
     expect(email.html).toContain('11 DÉCEMBRE 2026');
-    expect(email.html).not.toContain('<img src="https://openstay.test/stamp');
+    expect(email.html).not.toContain('<img src="https://akoste.test/stamp');
     expect(email.text).toContain('✦ BIENVENUE · AKOSTE · 11 DÉCEMBRE 2026 ✦');
     expect(recipientOf(notice('fr'))).toEqual({ accountId: 'traveller-1' });
   });
@@ -35,7 +35,7 @@ describe('The welcome email, once the email is verified and the passport stamped
     expect(email.subject).toBe('Welcome to Akoste');
     expect(email.text).toContain('your Akoste passport has its welcome stamp, dated 11 December 2026');
     expect(email.text).toContain('no commission');
-    expect(email.text).toContain('https://openstay.test/en/passport/');
+    expect(email.text).toContain('https://akoste.test/en/passport/');
     expect(email.html).toContain('aria-label="Welcome, Akoste, 11 December 2026"');
     expect(email.text).toContain('✦ WELCOME · AKOSTE · 11 DECEMBER 2026 ✦');
   });

@@ -1,18 +1,18 @@
 # The account .github/workflows/deploy.yml deploys as: allowed what kubectl apply -k deployments/k8s/production and its
-# rollout status need in the namespace openstay, and nothing else. Applied once, by an administrator of the cluster:
+# rollout status need in the namespace akoste, and nothing else. Applied once, by an administrator of the cluster:
 #   kubectl apply -f deployments/k8s/access/github-deployer.yaml
 # Its token (the Secret github-deployer-token) goes into the kubeconfig GitHub holds as OVH_KUBECONFIG; see README.md.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: github-deployer
-  namespace: openstay
+  namespace: akoste
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: github-deployer
-  namespace: openstay
+  namespace: akoste
 rules:
   - apiGroups: ['']
     resources: [configmaps, services]
@@ -34,7 +34,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: github-deployer
-  namespace: openstay
+  namespace: akoste
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
@@ -42,13 +42,13 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: github-deployer
-    namespace: openstay
+    namespace: akoste
 ---
 apiVersion: v1
 kind: Secret
 metadata:
   name: github-deployer-token
-  namespace: openstay
+  namespace: akoste
   annotations:
     kubernetes.io/service-account.name: github-deployer
 type: kubernetes.io/service-account-token

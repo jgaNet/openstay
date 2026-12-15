@@ -16,7 +16,7 @@ export interface Mismatch {
   reference: string;
   currency: string;
   provider: number | null;
-  openstay: number | null;
+  akoste: number | null;
 }
 
 /** A day compared: how many pairs agree, and every pair that does not. */
@@ -31,30 +31,30 @@ export interface Reconciliation {
  * its reference and its currency (ADR 86): the amounts of each pair are added up on each side, and a pair agrees when the two sums are the same. A pair one
  * side does not have, or whose sums differ, is a mismatch. The mismatches come in order of type, then of reference, then of currency.
  */
-export function reconcile(date: string, provider: Movement[], openstay: Movement[]): Reconciliation {
+export function reconcile(date: string, provider: Movement[], akoste: Movement[]): Reconciliation {
   const pairs = new Map<
     string,
-    { type: string; reference: string; currency: string; provider: number | null; openstay: number | null }
+    { type: string; reference: string; currency: string; provider: number | null; akoste: number | null }
   >();
-  const add = (side: 'provider' | 'openstay', movement: Movement) => {
+  const add = (side: 'provider' | 'akoste', movement: Movement) => {
     const key = JSON.stringify([movement.type, movement.reference, movement.currency]);
     const pair = pairs.get(key) ?? {
       type: movement.type,
       reference: movement.reference,
       currency: movement.currency,
       provider: null,
-      openstay: null,
+      akoste: null,
     };
     pair[side] = (pair[side] ?? 0) + movement.amount;
     pairs.set(key, pair);
   };
   provider.forEach(movement => add('provider', movement));
-  openstay.forEach(movement => add('openstay', movement));
+  akoste.forEach(movement => add('akoste', movement));
 
   let matched = 0;
   const mismatches: Mismatch[] = [];
   for (const pair of pairs.values()) {
-    if (pair.provider !== null && pair.provider === pair.openstay) matched += 1;
+    if (pair.provider !== null && pair.provider === pair.akoste) matched += 1;
     else mismatches.push(pair);
   }
   mismatches.sort(

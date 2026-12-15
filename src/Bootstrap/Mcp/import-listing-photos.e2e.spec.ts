@@ -8,7 +8,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 import { loadExposures } from './exposure';
 import { operations } from './operations';
-import { OpenStayMcpServer, refusalOf, type McpSession } from './OpenStayMcpServer';
+import { AkosteMcpServer, refusalOf, type McpSession } from './AkosteMcpServer';
 
 /**
  * The photos a host sends in ChatGPT, imported into a listing (feature import-listing-photos), end to end: the tool as `tools/list`
@@ -145,13 +145,13 @@ async function draft(host: { token: string }): Promise<string> {
 }
 
 async function mcp(session: McpSession) {
-  const server = new OpenStayMcpServer({
+  const server = new AkosteMcpServer({
     application: app,
     exposures,
     operations,
     logger: new ConsoleLogger({ debug: false }),
     session,
-    info: { name: 'openstay', version: 'test' },
+    info: { name: 'akoste', version: 'test' },
   });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);

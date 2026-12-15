@@ -123,26 +123,26 @@ describe('the outside calendar notices, worded (the calendar-sync-health storm)'
   it('say what failed in words the host can act on, in French and in English, with the calendar and the host’s page', () => {
     const fr = noticeEmail(
       { ...body, kind: 'outside-calendar-stopped', reason: 'unreachable', lang: 'fr' },
-      'https://openstay.test',
+      'https://akoste.test',
     );
     expect(fr.subject).toBe('Un calendrier lié à votre logement ne répond plus');
     expect(fr.text).toContain('ne répond pas, ou répond par une erreur');
     expect(fr.text).toContain('réservation sur demande');
     expect(fr.text).toContain(URL);
-    expect(fr.text).toContain('https://openstay.test/host/#listing-1');
+    expect(fr.text).toContain('https://akoste.test/host/#listing-1');
 
     const en = noticeEmail(
       { ...body, kind: 'outside-calendar-stopped', reason: 'notACalendar', lang: 'en', lastAnsweredAt: null },
-      'https://openstay.test',
+      'https://akoste.test',
     );
     expect(en.subject).toBe('A calendar linked to your place stopped answering');
     expect(en.text).toContain('has never answered since you linked it');
     expect(en.text).toContain('not with a calendar file (iCalendar)');
-    expect(en.text).toContain('https://openstay.test/en/host/#listing-1');
+    expect(en.text).toContain('https://akoste.test/en/host/#listing-1');
 
     const back = noticeEmail(
       { ...body, kind: 'outside-calendar-answering', reason: 'unreachable', lang: 'en' },
-      'https://openstay.test',
+      'https://akoste.test',
     );
     expect(back.subject).toBe('A calendar linked to your place answers again');
   });
@@ -150,13 +150,13 @@ describe('the outside calendar notices, worded (the calendar-sync-health storm)'
   it('are pushed, the end of an outage in place of its start', () => {
     const start = pushMessageOf(
       { ...body, kind: 'outside-calendar-stopped', reason: 'unreachable', lang: 'fr' },
-      'https://openstay.test',
+      'https://akoste.test',
     );
     const end = pushMessageOf(
       { ...body, id: 'again-1', kind: 'outside-calendar-answering', reason: 'unreachable', lang: 'fr' },
-      'https://openstay.test',
+      'https://akoste.test',
     );
-    expect(start).toMatchObject({ title: 'Calendrier lié injoignable', url: 'https://openstay.test/host/#listing-1' });
+    expect(start).toMatchObject({ title: 'Calendrier lié injoignable', url: 'https://akoste.test/host/#listing-1' });
     expect(end?.tag).toBe(start?.tag);
   });
 });

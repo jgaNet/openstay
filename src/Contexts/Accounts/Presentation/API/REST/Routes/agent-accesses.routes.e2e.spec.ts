@@ -8,7 +8,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  * the tokens `delegated:<subject>:<email>[:<client>]` are the ones it "signed", for the client named (assistant-1 otherwise).
  */
 const ISSUER = 'https://tenant.example.auth0.com/';
-const RESOURCE = 'https://api.openstay.example/mcp';
+const RESOURCE = 'https://api.akoste.example/mcp';
 
 const authorizationServer = {
   async verify(token: string) {
@@ -153,7 +153,7 @@ describe('Accounts and the agents that act for them: POST /v1/accounts/me/agents
     expect(refused.status).toBe(401);
     expect(await refused.json()).toMatchObject({ error: 'AccessRevoked' });
     expect(refused.headers.get('www-authenticate')).toBe(
-      `Bearer resource_metadata="https://api.openstay.example/.well-known/oauth-protected-resource/mcp"`,
+      `Bearer resource_metadata="https://api.akoste.example/.well-known/oauth-protected-resource/mcp"`,
     );
     expect((await request('GET', '/accounts/me', undefined, bob.token)).status).toBe(200);
     const noted = await command('POST', '/accounts/me/agents', call, bob.token);

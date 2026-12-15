@@ -38,7 +38,7 @@ export class AgentAccessRevokedHandler extends EventHandler<AgentAccessRevokedEv
     }
     // Akoste's own authorization server knows the account by its id, with no link (ADR 137).
     if (this.grants.forgetAccount) {
-      await forget('openstay', () => this.grants.forgetAccount!(accountId, clientId));
+      await forget('akoste', () => this.grants.forgetAccount!(accountId, clientId));
     }
     return Result.ok();
   }

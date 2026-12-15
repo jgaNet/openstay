@@ -13,7 +13,7 @@ import { chromium } from 'playwright';
 const require = createRequire(import.meta.url);
 const SITE = join(process.cwd(), 'site');
 const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
-const API = 'https://api.openstay.exostic.com/v1';
+const API = 'https://api.akoste.exostic.com/v1';
 
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.xml': 'application/xml', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json' }; // prettier-ignore
 
@@ -145,7 +145,7 @@ async function open(path, { w = world(), colorScheme = 'light', viewport = { wid
     return route.fulfill({ status: 200, contentType: 'text/html', body: '<title>mocked</title>' });
   });
   await context.addInitScript(() => {
-    if (location.protocol === 'http:') localStorage.setItem('openstay.token', 'a-token');
+    if (location.protocol === 'http:') localStorage.setItem('akoste.token', 'a-token');
   });
   const page = await context.newPage();
   const errors = [];
@@ -292,7 +292,7 @@ for (const { prefix, lang, words } of [
       await page.waitForSelector('table.host-bookings');
       await page.selectOption('#origin', 'elsewhere');
       assert.deepEqual(await rows(page), ['s1', 's2']);
-      await page.selectOption('#origin', 'openstay');
+      await page.selectOption('#origin', 'akoste');
       assert.deepEqual(await rows(page), ['b1', 'b2']);
 
       await page.fill('#from', '2027-05-01');

@@ -380,10 +380,10 @@ describe('Booking → Payments: the booking made from a quote with the line is p
 
     // The cost of payments: this fee is the traveller's.
     const costs = (await (await request('GET', `/admin/payment-costs?month=${MONTH}`, undefined, admin)).json()) as {
-      provider: { fees: number; boreByHost: number; boreByOpenStay: number; boreByTraveller: number };
+      provider: { fees: number; boreByHost: number; boreByAkoste: number; boreByTraveller: number };
     };
     expect(costs.provider.boreByTraveller).toBeGreaterThanOrEqual(167);
-    expect(costs.provider.boreByHost + costs.provider.boreByOpenStay + costs.provider.boreByTraveller).toBe(
+    expect(costs.provider.boreByHost + costs.provider.boreByAkoste + costs.provider.boreByTraveller).toBe(
       costs.provider.fees,
     );
 

@@ -7,7 +7,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 import { loadExposures } from './exposure';
 import { operations } from './operations';
-import { OpenStayMcpServer, refusalOf, type McpSession } from './OpenStayMcpServer';
+import { AkosteMcpServer, refusalOf, type McpSession } from './AkosteMcpServer';
 
 /**
  * An administrator's message to accounts through an assistant (ADR 133): the audience counted with the digest it binds, the message
@@ -66,17 +66,17 @@ async function account(email: string, roles: string[]): Promise<{ token: string;
 }
 
 async function mcp(session: McpSession): Promise<{ client: Client; close(): Promise<void> }> {
-  const server = new OpenStayMcpServer({
+  const server = new AkosteMcpServer({
     application: app,
     exposures,
     operations,
     logger: new ConsoleLogger({ debug: false }),
     session,
-    info: { name: 'openstay', version: 'test' },
+    info: { name: 'akoste', version: 'test' },
   });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
-  const client = new Client({ name: 'openstay-suite', version: 'test' });
+  const client = new Client({ name: 'akoste-suite', version: 'test' });
   await client.connect(clientTransport);
   return {
     client,

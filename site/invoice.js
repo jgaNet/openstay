@@ -1,8 +1,8 @@
 // The invoice of a stay (ADR 149): the host's invoice to the traveller and its credit notes (GET /bookings/{id}/invoice), each as a
 // printed sheet the browser saves as a PDF. The page decides nothing: what it shows is what the API answers, in the page's words.
 (() => {
-  const T = window.OPENSTAY_UI;
-  const S = window.OpenStay;
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
   const alertBox = document.getElementById('alert');
   const { show } = S.page({ T: { ...T, errors: { unknown: '{name}' } }, alertBox, loginHref: '../login/' });
   const box = document.getElementById('documents');

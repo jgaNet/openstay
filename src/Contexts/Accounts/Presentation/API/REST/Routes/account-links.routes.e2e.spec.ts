@@ -10,7 +10,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  * stood in for: the tokens `delegated:<subject>:<email>[:unverified]` are the ones it "signed".
  */
 const ISSUER = 'https://tenant.example.auth0.com/';
-const RESOURCE = 'https://api.openstay.example/mcp';
+const RESOURCE = 'https://api.akoste.example/mcp';
 
 /** Stands in for the authorization server, through the port the composition root takes: what its tokens prove (ADR 103). */
 const authorizationServer = {
@@ -155,7 +155,7 @@ describe('Accounts as a resource server: POST /v1/accounts/links, GET /v1/accoun
     const refused = await request('GET', '/accounts/me', undefined, 'delegated:auth0|ghost:links-ghost@example.com');
     expect(refused.status).toBe(401);
     expect(refused.headers.get('www-authenticate')).toBe(
-      `Bearer resource_metadata="https://api.openstay.example/.well-known/oauth-protected-resource/mcp"`,
+      `Bearer resource_metadata="https://api.akoste.example/.well-known/oauth-protected-resource/mcp"`,
     );
   });
 

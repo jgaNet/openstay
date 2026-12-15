@@ -5,7 +5,7 @@ import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { textsFor } from './ChecklistTexts';
 import { previewOf } from './ListingPreview';
 
-const URL = 'https://openstay.example/listing/#listing-1';
+const URL = 'https://akoste.example/listing/#listing-1';
 const listing: ListingView = {
   id: 'listing-1',
   hostId: 'host-1',

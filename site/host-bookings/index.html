@@ -14,10 +14,10 @@
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#123447" />
     <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="../manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="../brand/openstay-icon-256.png" />
+    <link rel="apple-touch-icon" href="../brand/akoste-icon-256.png" />
     <meta name="apple-mobile-web-app-title" content="Akoste" />
     <!-- The API this page talks to; empty, the page says pre-launch and sends nothing. -->
-    <meta name="openstay-api" content="https://api.openstay.exostic.com/v1" />
+    <meta name="akoste-api" content="https://api.akoste.exostic.com/v1" />
     <link rel="stylesheet" href="../fonts/fonts.css" />
     <link rel="stylesheet" href="../home.css" />
     <link rel="stylesheet" href="../account.css" />
@@ -119,7 +119,7 @@
           <form id="range" class="range-form" novalidate>
             <div class="field"><label for="from">Du</label><input id="from" name="from" type="date" required /></div>
             <div class="field"><label for="to">Au</label><input id="to" name="to" type="date" required /></div>
-            <div class="field"><label for="origin">Origine</label><select id="origin" name="origin"><option value="all">Toutes</option><option value="openstay">Akoste</option><option value="elsewhere">Ailleurs</option></select></div>
+            <div class="field"><label for="origin">Origine</label><select id="origin" name="origin"><option value="all">Toutes</option><option value="akoste">Akoste</option><option value="elsewhere">Ailleurs</option></select></div>
             <button class="pill-btn primary" type="submit">Afficher</button>
           </form>
           <div id="list-body"></div>
@@ -127,7 +127,7 @@
       </div>
     </main>
     <script>
-      window.OPENSTAY_UI = {"passport": "Passeport", "locale":"fr-FR","prelaunch":"Akoste est en pré-lancement : les réservations ouvriront avec les premières annonces.","working":"Un instant…","loading":"Chargement…","network":"Impossible de joindre Akoste. Vérifiez votre connexion et réessayez.","badShape":"La demande est mal formée.","stillPending":"Toujours en cours ; actualisez dans un instant.","errors":{"unknown":"Refusé : {name}."},"notAHost":"Votre compte n'a pas le rôle hôte.","becomeHost":"Devenir hôte","badRange":"Cette période n'est pas acceptée : le départ suit l'arrivée, sur 365 nuits au plus.","none":"Aucune réservation sur cette période.","summary":"{here} réservation(s) Akoste, {away} séjour(s) pris ailleurs, {nights} nuit(s).","caption":"Les réservations reçues sur la période","columns":{"dates":"Séjour","listing":"Logement","origin":"Origine","guest":"Voyageurs","status":"Statut","amount":"Montant","action":"Action"},"nights":"{n} nuit(s)","guests":"{n} voyageur(s)","aListing":"Une annonce","erased":"Nom effacé","answer":"Répondre","openstay":"Akoste","elsewhere":"Ailleurs","channels":{"airbnb":"Airbnb","bookingCom":"Booking.com","vrbo":"Vrbo","phone":"Téléphone","direct":"Direct","other":"Autre"},"status":{"requested":"Demande en attente","confirmed":"Confirmée","declined":"Refusée","expired":"Expirée","cancelled":"Annulée","lapsed":"Non payée à temps"},"elsewhereStatus":{"active":"Prévu","ended":"Retiré de son calendrier","cancelled":"Annulé"},"period":"Période : {range}","legend":{"here":"réservé sur Akoste","away":"pris sur un autre site ou noté à la main"}};
+      window.AKOSTE_UI = {"passport": "Passeport", "locale":"fr-FR","prelaunch":"Akoste est en pré-lancement : les réservations ouvriront avec les premières annonces.","working":"Un instant…","loading":"Chargement…","network":"Impossible de joindre Akoste. Vérifiez votre connexion et réessayez.","badShape":"La demande est mal formée.","stillPending":"Toujours en cours ; actualisez dans un instant.","errors":{"unknown":"Refusé : {name}."},"notAHost":"Votre compte n'a pas le rôle hôte.","becomeHost":"Devenir hôte","badRange":"Cette période n'est pas acceptée : le départ suit l'arrivée, sur 365 nuits au plus.","none":"Aucune réservation sur cette période.","summary":"{here} réservation(s) Akoste, {away} séjour(s) pris ailleurs, {nights} nuit(s).","caption":"Les réservations reçues sur la période","columns":{"dates":"Séjour","listing":"Logement","origin":"Origine","guest":"Voyageurs","status":"Statut","amount":"Montant","action":"Action"},"nights":"{n} nuit(s)","guests":"{n} voyageur(s)","aListing":"Une annonce","erased":"Nom effacé","answer":"Répondre","akoste":"Akoste","elsewhere":"Ailleurs","channels":{"airbnb":"Airbnb","bookingCom":"Booking.com","vrbo":"Vrbo","phone":"Téléphone","direct":"Direct","other":"Autre"},"status":{"requested":"Demande en attente","confirmed":"Confirmée","declined":"Refusée","expired":"Expirée","cancelled":"Annulée","lapsed":"Non payée à temps"},"elsewhereStatus":{"active":"Prévu","ended":"Retiré de son calendrier","cancelled":"Annulé"},"period":"Période : {range}","legend":{"here":"réservé sur Akoste","away":"pris sur un autre site ou noté à la main"}};
     </script>
     <script src="../api.js"></script>
     <script src="../host-bookings.js"></script>

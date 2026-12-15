@@ -5,8 +5,8 @@
 // night. A unit is an ordinary listing: its own page sets what the type does not (a registration number, photos). The
 // page decides nothing: every refusal is the API's rule, by its name, in the page's words.
 (() => {
-  const T = window.OPENSTAY_UI;
-  const S = window.OpenStay;
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
   const alertBox = document.getElementById('alert');
   const { show, hide, command, busy } = S.page({ T, alertBox, loginHref: '../login/' });
   const esc = S.esc;
@@ -204,7 +204,7 @@
     placing.addEventListener('toggle', () => {
       if (!placing.open || placing.dataset.ready) return;
       placing.dataset.ready = '1';
-      window.OpenStayMap.picker(
+      window.AkosteMap.picker(
         placing.querySelector('.picker'),
         { ...(e.location || {}), query: e.location ? '' : `${e.address}, ${e.city}` },
         p => {

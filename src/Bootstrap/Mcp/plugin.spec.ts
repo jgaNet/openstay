@@ -16,12 +16,12 @@ import { loadExposures } from './exposure';
 import { operations } from './operations';
 
 /**
- * The plugin package under `plugins/openstay` is held to the catalogue (ADR 114): a skill or a review case names tools
+ * The plugin package under `plugins/akoste` is held to the catalogue (ADR 114): a skill or a review case names tools
  * that exist, the manifest fits the directory's limits, the MCP configuration asks at the link for the scopes ADR 113
  * decided, the skills are provider-neutral and carry no secret. What only the directory can check (the URLs resolve, the
  * identity is verified) is the README's list.
  */
-const root = join(process.cwd(), 'plugins', 'openstay');
+const root = join(process.cwd(), 'plugins', 'akoste');
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
 const json = (path: string) => JSON.parse(read(path)) as Record<string, unknown>;
 const exposures = loadExposures(process.cwd());
@@ -38,7 +38,7 @@ describe('the plugin package', () => {
 
   it('is a portable package: a manifest, the MCP configuration, the skills and the icons it names', () => {
     expect(manifest.$schema).toBe('https://agent-plugins.org/schemas/1.0.0/plugin.schema.json');
-    expect(manifest.name).toBe('openstay');
+    expect(manifest.name).toBe('akoste');
     expect(manifest.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(skills).toEqual(['book-a-stay', 'find-a-stay', 'get-started', 'host-bookings', 'host-money']);
     expect(openai.onboardingSkill).toBe('./skills/get-started/SKILL.md');
@@ -94,8 +94,8 @@ describe('the plugin package', () => {
 
   it('points at the MCP endpoint over Streamable HTTP, mixed access, CIMD, and asks at the link for the reads and the asking (ADR 113)', () => {
     const servers = json('mcp.json').mcpServers as Record<string, Record<string, unknown>>;
-    expect(Object.keys(servers)).toEqual(['openstay']);
-    const server = servers.openstay;
+    expect(Object.keys(servers)).toEqual(['akoste']);
+    const server = servers.akoste;
     expect(server.type).toBe('streamable-http');
     expect(server.url).toMatch(/^https:\/\/[^@]+\/mcp$/);
     expect(server.headers).toBeUndefined();
@@ -109,11 +109,11 @@ describe('the plugin package', () => {
   });
 
   it('is an Antigravity plugin too: the same server in mcp_config.json, over Streamable HTTP, with no credential', () => {
-    const openai = (json('mcp.json').mcpServers as Record<string, { url: string }>).openstay;
+    const openai = (json('mcp.json').mcpServers as Record<string, { url: string }>).akoste;
     const servers = json('mcp_config.json').mcpServers as Record<string, Record<string, unknown>>;
-    expect(Object.keys(servers)).toEqual(['openstay']);
+    expect(Object.keys(servers)).toEqual(['akoste']);
     // Antigravity reads `serverUrl` (Streamable HTTP); `httpUrl` and `sseUrl` are Gemini CLI's and are refused.
-    expect(servers.openstay).toEqual({ serverUrl: openai.url });
+    expect(servers.akoste).toEqual({ serverUrl: openai.url });
     // The fields of Antigravity's manifest schema (additionalProperties: false) are the only ones plugin.json carries.
     const known = [
       '$schema',
@@ -191,8 +191,8 @@ describe('the plugin package', () => {
     };
     expect(marketplace.plugins).toEqual([
       expect.objectContaining({
-        name: 'openstay',
-        source: { source: 'local', path: './plugins/openstay' },
+        name: 'akoste',
+        source: { source: 'local', path: './plugins/akoste' },
         policy: { installation: 'AVAILABLE', authentication: 'ON_INSTALL' },
         category: ui.category,
       }),

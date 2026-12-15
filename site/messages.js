@@ -11,8 +11,8 @@
 // that one account).
 // The page decides nothing: what is masked, refused or unread is the API's, shown in the page's words.
 (() => {
-  const T = window.OPENSTAY_UI;
-  const S = window.OpenStay;
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
   const alertBox = document.getElementById('alert');
   const { show, hide, command, busy } = S.page({ T, alertBox, loginHref: '../login/' });
   const esc = S.esc;
@@ -240,7 +240,7 @@
     S.call('/team-conversations/' + encodeURIComponent(c.id) + '/read', { method: 'POST', body: {}, auth })
       .then(r => (r.status === 202 ? S.settled(r.data.operationId, auth) : null))
       .then(() => list(openId))
-      .then(() => window.dispatchEvent(new CustomEvent('openstay:unread-changed')))
+      .then(() => window.dispatchEvent(new CustomEvent('akoste:unread-changed')))
       .catch(() => null);
   }
 
@@ -331,7 +331,7 @@
     S.call('/team-conversations/' + encodeURIComponent(team.id) + '/read', { method: 'POST', body: {}, auth })
       .then(r => (r.status === 202 ? S.settled(r.data.operationId, auth) : null))
       .then(() => list('team'))
-      .then(() => window.dispatchEvent(new CustomEvent('openstay:unread-changed')))
+      .then(() => window.dispatchEvent(new CustomEvent('akoste:unread-changed')))
       .catch(() => null);
   }
 
@@ -370,7 +370,7 @@
     S.call('/conversations/' + encodeURIComponent(id) + '/read', { method: 'POST', body: {}, auth })
       .then(r => (r.status === 202 ? S.settled(r.data.operationId, auth) : null))
       .then(() => list(openId))
-      .then(() => window.dispatchEvent(new CustomEvent('openstay:unread-changed')))
+      .then(() => window.dispatchEvent(new CustomEvent('akoste:unread-changed')))
       .catch(() => null);
   }
 

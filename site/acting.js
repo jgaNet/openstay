@@ -2,8 +2,8 @@
 // and acts as it for an hour (POST /admin/acting), on every page of the site; the account is emailed, the audit log keeps it.
 // The administrator's own account needs two-factor authentication. While acting, every page says so, with a way to stop.
 (() => {
-  const T = window.OPENSTAY_UI;
-  const S = window.OpenStay;
+  const T = window.AKOSTE_UI;
+  const S = window.Akoste;
   const alertBox = document.getElementById('alert');
   const { show, hide, command, busy } = S.page({ T, alertBox, loginHref: '../../login/' });
   const esc = S.esc;

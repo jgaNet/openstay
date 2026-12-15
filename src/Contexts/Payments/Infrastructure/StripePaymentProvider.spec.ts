@@ -3,9 +3,9 @@ import { accountStatus, movementsOf, StripePaymentProvider } from './StripePayme
 import { fakeStripe, SentRequest, StripeRefusal } from './StripeTesting';
 
 const options = {
-  checkoutReturnUrl: 'https://openstay.test/bookings/{reference}',
-  onboardingReturnUrl: 'https://openstay.test/',
-  cardCheckReturnUrl: 'https://openstay.test{path}',
+  checkoutReturnUrl: 'https://akoste.test/bookings/{reference}',
+  onboardingReturnUrl: 'https://akoste.test/',
+  cardCheckReturnUrl: 'https://akoste.test{path}',
   feePercent: 1.5,
   feeFixed: 25,
 };
@@ -259,7 +259,7 @@ describe('StripePaymentProvider', () => {
     expect(params.get('line_items[0][price_data][currency]')).toBe('eur');
     expect(params.get('payment_intent_data[metadata][reference]')).toBe('bk_1');
     expect(params.get('payment_intent_data[transfer_group]')).toBe('bk_1');
-    expect(params.get('success_url')).toBe('https://openstay.test/bookings/bk_1');
+    expect(params.get('success_url')).toBe('https://akoste.test/bookings/bk_1');
     expect(sent[0].idempotencyKey).toBe('key-2');
   });
 
@@ -288,7 +288,7 @@ describe('StripePaymentProvider', () => {
     expect(params.get('payment_method_types[0]')).toBe('card');
     expect(params.has('line_items[0][price_data][unit_amount]')).toBe(false);
     expect(params.get('setup_intent_data[metadata][reference]')).toBe('card-check:acc_1');
-    expect(params.get('success_url')).toBe('https://openstay.test/listing/?id=l1');
+    expect(params.get('success_url')).toBe('https://akoste.test/listing/?id=l1');
     expect(sent[0].idempotencyKey).toBe('card-check:acc_1:1');
   });
 

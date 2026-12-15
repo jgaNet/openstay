@@ -7,7 +7,7 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 import { loadExposures } from './exposure';
 import { operations } from './operations';
-import { OpenStayMcpServer, refusalOf, type McpSession } from './OpenStayMcpServer';
+import { AkosteMcpServer, refusalOf, type McpSession } from './AkosteMcpServer';
 
 /**
  * The MCP channel, end to end (ADR 99): one application, booted as every suite boots it, served over HTTP and over
@@ -72,18 +72,18 @@ async function account(email: string, roles: string[]): Promise<{ token: string;
 /** An MCP client connected to a server over the application, as the session's caller. */
 async function mcp(
   session: McpSession = {},
-): Promise<{ client: Client; server: OpenStayMcpServer; close(): Promise<void> }> {
-  const server = new OpenStayMcpServer({
+): Promise<{ client: Client; server: AkosteMcpServer; close(): Promise<void> }> {
+  const server = new AkosteMcpServer({
     application: app,
     exposures,
     operations,
     logger: new ConsoleLogger({ debug: false }),
     session,
-    info: { name: 'openstay', version: 'test' },
+    info: { name: 'akoste', version: 'test' },
   });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
-  const client = new Client({ name: 'openstay-suite', version: 'test' });
+  const client = new Client({ name: 'akoste-suite', version: 'test' });
   await client.connect(clientTransport);
   return {
     client,
@@ -184,20 +184,20 @@ describe('the MCP channel', () => {
       securitySchemes: [{ type: 'noauth' }],
       'openai/toolInvocation/invoking': 'Search accommodations…',
       'openai/toolInvocation/invoked': 'Search accommodations: done',
-      'openstay/context': 'Booking',
-      'openstay/operation': 'SearchListings',
-      'openstay/risk': 'L0',
-      'openstay/approval': 'none',
+      'akoste/context': 'Booking',
+      'akoste/operation': 'SearchListings',
+      'akoste/risk': 'L0',
+      'akoste/approval': 'none',
     });
     const quote = tools.find(tool => tool.name === 'create_booking_quote')!;
     expect(quote._meta).toMatchObject({
       securitySchemes: [{ type: 'oauth2', scopes: ['booking:write'] }],
-      'openstay/risk': 'L2',
+      'akoste/risk': 'L2',
     });
     expect(tools.find(tool => tool.name === 'confirm_booking')!._meta).toMatchObject({
       securitySchemes: [{ type: 'oauth2', scopes: ['booking:write'] }],
-      'openstay/risk': 'L3',
-      'openstay/approval': 'required',
+      'akoste/risk': 'L3',
+      'akoste/approval': 'required',
     });
     // The one read of the account is the profile; no other tool is.
     expect(tools.filter(tool => tool._meta?.['openai/profile']).map(tool => tool.name)).toEqual(['get_my_account']);
@@ -247,17 +247,17 @@ describe('the MCP channel', () => {
     const rating = await client.callTool({ name: 'get_host_rating', arguments: { hostId } });
     expect(structured(rating)).toEqual(await (await request('GET', `/hosts/${hostId}/rating`)).json());
 
-    const resource = await client.readResource({ uri: `openstay://accommodations/${listingId}` });
+    const resource = await client.readResource({ uri: `akoste://accommodations/${listingId}` });
     expect(JSON.parse(textOf(resource))).toEqual(structured(details));
     const availability = await client.readResource({
-      uri: `openstay://accommodations/${listingId}/availability?from=2027-03-01&to=2027-03-04`,
+      uri: `akoste://accommodations/${listingId}/availability?from=2027-03-01&to=2027-03-04`,
     });
     expect(JSON.parse(textOf(availability))).toEqual(structured(nights));
     expect((await client.listResourceTemplates()).resourceTemplates.map(template => template.uriTemplate)).toEqual([
-      'openstay://accommodations/{id}',
-      'openstay://accommodations/{id}/availability{?from,to}',
-      'openstay://accommodations/{id}/price{?checkIn,checkOut,guests,children,code}',
-      'openstay://platform/fees/{month}',
+      'akoste://accommodations/{id}',
+      'akoste://accommodations/{id}/availability{?from,to}',
+      'akoste://accommodations/{id}/price{?checkIn,checkOut,guests,children,code}',
+      'akoste://platform/fees/{month}',
     ]);
     await close();
   });
@@ -268,7 +268,7 @@ describe('the MCP channel', () => {
     expect(structured(fees)).toEqual(await (await request('GET', '/transparency?month=2027-01')).json());
     const rates = await client.callTool({ name: 'get_exchange_rates', arguments: {} });
     expect(structured(rates)).toEqual(await (await request('GET', '/rates')).json());
-    expect(JSON.parse(textOf(await client.readResource({ uri: 'openstay://platform/rates' })))).toEqual(
+    expect(JSON.parse(textOf(await client.readResource({ uri: 'akoste://platform/rates' })))).toEqual(
       structured(rates),
     );
     await close();
@@ -341,7 +341,7 @@ describe('the MCP channel', () => {
     expect({ ...price, at: 'read' }).toEqual({ ...((await rest.json()) as object), at: 'read' });
     expect(price).toMatchObject({ listingId, nights: 3, currency: 'EUR', total: 3 * 12000 + 1500 });
     const resource = await client.readResource({
-      uri: `openstay://accommodations/${listingId}/price?checkIn=2027-03-01&checkOut=2027-03-04&guests=2`,
+      uri: `akoste://accommodations/${listingId}/price?checkIn=2027-03-01&checkOut=2027-03-04&guests=2`,
     });
     expect(JSON.parse(textOf(resource))).toMatchObject({ total: price.total, lines: price.lines });
     const refused = await client.callTool({

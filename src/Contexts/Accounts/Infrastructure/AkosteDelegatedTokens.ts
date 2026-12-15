@@ -3,13 +3,13 @@ import { createLocalJWKSet, JSONWebKeySet, jwtVerify, JWTVerifyGetKey } from 'jo
 import { DelegatedClaims, IDelegatedTokens } from '@Contexts/Accounts/Application/Ports/IDelegatedTokens';
 
 /** The claim Akoste's authorization server writes the account's session epoch under, in each access token (ADR 137). */
-export const SESSION_EPOCH_CLAIM = 'https://openstay.app/session_epoch';
+export const SESSION_EPOCH_CLAIM = 'https://akoste.app/session_epoch';
 
 /**
  * The claim Akoste's authorization server writes the grant under, in each access token (ADR 138): a token whose grant was
  * forgotten (the person revoked the client) proves nothing, even once the person consents to the client again.
  */
-export const GRANT_CLAIM = 'https://openstay.app/grant';
+export const GRANT_CLAIM = 'https://akoste.app/grant';
 
 /**
  * The access tokens Akoste's own authorization server issues for its MCP resource (ADR 137), verified by the public half of
@@ -21,7 +21,7 @@ export const GRANT_CLAIM = 'https://openstay.app/grant';
  * tokens proving nothing, though they have not expired and the person has consented again since (ADR 138). Whatever fails
  * answers null.
  */
-export class OpenStayDelegatedTokens implements IDelegatedTokens {
+export class AkosteDelegatedTokens implements IDelegatedTokens {
   readonly #keys: JWTVerifyGetKey;
 
   /** `issuer` is a function when the issuer is known only once the server listens (a suite's). */

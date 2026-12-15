@@ -36,7 +36,7 @@ keeps the list) still written as a word.
    - `nameAt`: where the name's ink starts; `baseline`: the name's baseline; `signatureAt`: the signature's baseline;
    - `quay`: the line the name stands on, from `from` to the name's end, at `y`, `width` thick; `null` for none.
 3. Run `yarn brand:apply`. It redraws the lockup in every header, the icons (`site/favicon.svg`,
-   `site/brand/openstay-icon.svg` and its PNG in 150, 256 and 512, the plugin's `icon.svg` and `logo.svg`), the logo in
+   `site/brand/akoste-icon.svg` and its PNG in 150, 256 and 512, the plugin's `icon.svg` and `logo.svg`), the logo in
    the passport's stamps (the code between the `brand:mark` comments of `site/ink-stamp.js`) and `og.png`.
 
 Still by hand after a new logo: the illustrations drawn around it (the right half of `og.png`, the home page), the `∩`
@@ -44,8 +44,8 @@ that stands for it in the plain-text emails, and the charter in the design canva
 
 ## What it does not touch
 
-- Identifiers: `window.OpenStay`, `OpenStayMcpServer`, `OPENSTAY_*`, the `openstay-icon-*.png` files, the
-  `openstay-site-v1` cache. The name is replaced only where it stands as a word, never inside an identifier or after a
+- Identifiers: `window.Akoste`, `AkosteMcpServer`, `AKOSTE_*`, the `akoste-icon-*.png` files, the
+  `akoste-site-v1` cache. The name is replaced only where it stands as a word, never inside an identifier or after a
   `.`.
 - The records: `docs/` (the decisions, the legal texts already accepted), `conventions/`, the `CLAUDE.md` guides. They
   say what was true when they were written.

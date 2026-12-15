@@ -3,7 +3,7 @@ import { createRemoteJWKSet, jwtVerify, JWTVerifyGetKey } from 'jose';
 import { DelegatedClaims, IDelegatedTokens } from '@Contexts/Accounts/Application/Ports/IDelegatedTokens';
 
 /** The claims namespace Akoste's post-login Action writes the email under (deployments/auth0, ADR 103's addendum). */
-export const DEFAULT_CLAIMS_NAMESPACE = 'https://openstay.app/';
+export const DEFAULT_CLAIMS_NAMESPACE = 'https://akoste.app/';
 
 /**
  * The authorization server's tokens, verified by the keys it publishes (ADR 103): the signature against the JWKS, the issuer,

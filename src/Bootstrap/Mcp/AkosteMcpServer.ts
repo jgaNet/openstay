@@ -81,7 +81,7 @@ export interface McpSession {
   traceId?: string;
 }
 
-export interface OpenStayMcpServerOptions {
+export interface AkosteMcpServerOptions {
   application: Application & {
     executionContext(traceId: string, auth?: ExecutionContextOptions['auth']): ExecutionContext;
   };
@@ -137,7 +137,7 @@ const QUERY_REFUSAL_STATUS: Record<string, number> = { NotAHost: 403 };
 const refusalStatus = (type: string, kind: 'query' | 'command'): number =>
   REFUSAL_STATUS[type] ?? (kind === 'query' ? (QUERY_REFUSAL_STATUS[type] ?? 400) : 422);
 
-export const RESOURCE_SCHEME = 'openstay://';
+export const RESOURCE_SCHEME = 'akoste://';
 
 /** What the server says of itself at initialisation; a client reads it beside the tools, and a directory stores it (ADR 113). */
 export const INSTRUCTIONS =
@@ -202,9 +202,9 @@ export const INSTRUCTIONS =
   "edit_listing lets the host edit a listing's description and price, length of stay, house rules and amenities in a " +
   'view, each saved by its tool on their gesture; call get_listing_checklist afterwards, and publishing stays yours.';
 
-export class OpenStayMcpServer {
+export class AkosteMcpServer {
   readonly server: Server;
-  readonly #application: OpenStayMcpServerOptions['application'];
+  readonly #application: AkosteMcpServerOptions['application'];
   readonly #logger: Logger;
   readonly #session: McpSession;
   readonly #resourceMetadataUrl?: string;
@@ -236,7 +236,7 @@ export class OpenStayMcpServer {
     info,
     resourceMetadataUrl,
     apps,
-  }: OpenStayMcpServerOptions) {
+  }: AkosteMcpServerOptions) {
     const problems = validateExposures(exposures, operations);
     if (problems.length)
       throw new Error(`The exposure fragments contradict the transport's table:\n${problems.join('\n')}`);
@@ -271,7 +271,7 @@ export class OpenStayMcpServer {
         .map(view => [view.uri, { view, html: loadViewHtml(view, apps?.root) }]),
     );
 
-    this.server = new Server(info ?? { name: 'openstay', title: 'Akoste', version: '0.1.0' }, {
+    this.server = new Server(info ?? { name: 'akoste', title: 'Akoste', version: '0.1.0' }, {
       capabilities: { tools: {}, resources: {}, prompts: {} },
       instructions: INSTRUCTIONS,
     });
@@ -666,10 +666,10 @@ export function toolMeta(exposure: Exposure): Record<string, unknown> {
     ...(exposure.mcp.file_params.length > 0 && { 'openai/fileParams': [...exposure.mcp.file_params] }),
     'openai/toolInvocation/invoking': `${sentence}…`,
     'openai/toolInvocation/invoked': `${sentence}: done`,
-    'openstay/context': exposure.context,
-    'openstay/operation': exposure.operation,
-    'openstay/risk': exposure.mcp.risk,
-    'openstay/approval': exposure.mcp.approval,
+    'akoste/context': exposure.context,
+    'akoste/operation': exposure.operation,
+    'akoste/risk': exposure.mcp.risk,
+    'akoste/approval': exposure.mcp.approval,
     ...(exposure.mcp.ui && viewNamed(exposure.mcp.ui) && viewMeta(viewNamed(exposure.mcp.ui)!)),
   };
 }
