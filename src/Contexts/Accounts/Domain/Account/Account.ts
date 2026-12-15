@@ -29,6 +29,7 @@ import {
   PendingPasswordReset,
   RESET_REQUEST_INTERVAL_SECONDS,
   RESET_TOKEN_FORMAT,
+  resetTokenHash,
   sameToken,
 } from './PasswordReset';
 import {
@@ -75,6 +76,24 @@ import {
   TraderInformationValue,
 } from './TraderInformation';
 import { NotAHost } from './TraderInformationExceptions';
+import {
+  dayOf,
+  EMAIL_CODE_INTERVAL_SECONDS,
+  EMAIL_CODES_A_DAY,
+  EmailCodeAskedTooSoon,
+  EmailCodeTally,
+  EmailVerificationLocked,
+  isStoredProofs,
+  isStoredTally,
+  recentProofs,
+  tallyOn,
+  TooManyEmailCodes,
+  TooManyWrongProofs,
+  WRONG_EMAIL_CODES_A_DAY,
+  WRONG_PROOFS_LIMIT,
+  WrongPassword,
+} from './ProofAttempts';
+import { SessionsEndedEvent } from './SessionsEnded';
 
 export interface AccountSnapshot {
   id: string;
@@ -108,6 +127,10 @@ export interface AccountSnapshot {
   passwordReset?: PendingPasswordReset | null;
   /** The day its welcome stamp was stamped (ADR 145), `YYYY-MM-DD`; null (or absent) for an account made before the stamp, until it is stamped. */
   welcomedOn?: string | null;
+  /** The codes sent to its email and the wrong codes given, today (ADR 155); null (or absent) until a code is first asked for. */
+  emailCodeTally?: EmailCodeTally | null;
+  /** When the wrong passwords and codes given to prove it again were given, the last five at most (ADR 155); absent before. */
+  wrongProofs?: string[];
   version: number;
 }
 
@@ -144,6 +167,8 @@ export class Account extends AggregateRoot {
   #demo = false;
   #passwordReset: PendingPasswordReset | null = null;
   #welcomedOn: string | null = null;
+  #emailCodeTally: EmailCodeTally | null = null;
+  #wrongProofs: string[] = [];
 
   private constructor(
     id: Id,
@@ -265,6 +290,12 @@ export class Account extends AggregateRoot {
     const welcomedOn = snapshot.welcomedOn ?? null;
     if (welcomedOn !== null && !isDay(welcomedOn))
       throw new Error(`Account ${snapshot.id} holds an invalid welcome stamp`);
+    const emailCodeTally = snapshot.emailCodeTally ?? null;
+    if (emailCodeTally !== null && !isStoredTally(emailCodeTally)) {
+      throw new Error(`Account ${snapshot.id} holds an invalid count of email codes`);
+    }
+    const wrongProofs = snapshot.wrongProofs ?? [];
+    if (!isStoredProofs(wrongProofs)) throw new Error(`Account ${snapshot.id} holds invalid wrong proofs`);
 
     const account = new Account(
       new Id(snapshot.id),
@@ -285,6 +316,8 @@ export class Account extends AggregateRoot {
     account.#demo = snapshot.demo;
     account.#passwordReset = passwordReset;
     account.#welcomedOn = welcomedOn;
+    account.#emailCodeTally = emailCodeTally === null ? null : { ...emailCodeTally };
+    account.#wrongProofs = [...wrongProofs];
     return account;
   }
 
@@ -350,7 +383,7 @@ export class Account extends AggregateRoot {
   }
 
   /**
-   * The account closes itself: its email and password go, and it records AccountClosed. Refused when it is closed already,
+   * The account closes itself: its email and password go, every session it held ends, and it records AccountClosed. Refused when it is closed already,
    * and while a stay is to come, as traveller or as host: `staysToCome` is what Booking answered for it when the command ran.
    */
   close({ staysToCome }: { staysToCome: boolean }): IResult<undefined> {
@@ -364,6 +397,10 @@ export class Account extends AggregateRoot {
     this.#passwordReset = null;
     this.#pendingTwoFactorSecret = null;
     this.#twoFactor = null;
+    this.#emailCodeTally = null;
+    this.#wrongProofs = [];
+    // Every token it held is refused from now on (ADR 155), as a suspension's are.
+    this.#sessionEpoch += 1;
     this.record(AccountClosedEvent.set({ accountId: this._id.value }));
     return Result.ok();
   }
@@ -432,6 +469,9 @@ export class Account extends AggregateRoot {
    * it with the request's id, and the instant `validForSeconds` after `at` at which it stops being valid, and records the request
    * for Accounts to announce. A code asked for before is replaced, so it no longer works. Refused when the account is closed, its
    * email is verified already, or the code is not six digits. The id is made here: identity is the domain's, the code is not.
+   *
+   * Codes are counted by account, not by code (ADR 155): a new code is sent a minute after the last one at the soonest, ten a day at
+   * most, and none once twenty wrong codes were given that day (a day of UTC), each refusal by its name.
    */
   requestEmailVerification({
     code,
@@ -445,6 +485,19 @@ export class Account extends AggregateRoot {
     if (this.#email === null) return Result.fail(new AccountIsClosed());
     if (this.#emailVerified) return Result.fail(new EmailAlreadyVerified());
     if (!EMAIL_CODE_FORMAT.test(code)) return Result.fail(new MalformedEmailCode());
+
+    const tally = tallyOn(this.#emailCodeTally, at);
+    if (tally !== null && tally.wrong >= WRONG_EMAIL_CODES_A_DAY) return Result.fail(new EmailVerificationLocked());
+    if (tally !== null && at.getTime() - Date.parse(tally.lastAt) < EMAIL_CODE_INTERVAL_SECONDS * 1000) {
+      return Result.fail(new EmailCodeAskedTooSoon());
+    }
+    if (tally !== null && tally.sent >= EMAIL_CODES_A_DAY) return Result.fail(new TooManyEmailCodes());
+    this.#emailCodeTally = {
+      day: dayOf(at),
+      sent: (tally?.sent ?? 0) + 1,
+      lastAt: at.toISOString(),
+      wrong: tally?.wrong ?? 0,
+    };
 
     const id = Id.generate().value;
     this.#emailCode = {
@@ -461,10 +514,13 @@ export class Account extends AggregateRoot {
    * The account gives back the code it was sent (request 76). The right code, while it is still valid, verifies the email and spends
    * the code. A wrong code is refused and counts: the fifth spends the code, and from then on even the right one is refused (no
    * valid code). An expired code, or none, is refused. A wrong code moves the count on, and the caller saves the account
-   * whatever the answer, so the count is kept; the refusal is what the caller reports.
+   * whatever the answer, so the count is kept; the refusal is what the caller reports. The wrong codes are counted for the account
+   * too, whatever the code (ADR 155): from the twentieth of a day, even the right code is refused until the next day.
    */
   verifyEmail({ code, at }: { code: string; at: Date }): IResult<undefined> {
     if (this.#email === null) return Result.fail(new AccountIsClosed());
+    const tally = tallyOn(this.#emailCodeTally, at);
+    if (tally !== null && tally.wrong >= WRONG_EMAIL_CODES_A_DAY) return Result.fail(new EmailVerificationLocked());
 
     const pending = this.#emailCode;
     if (pending === null) return Result.fail(new NoValidEmailCode());
@@ -473,6 +529,12 @@ export class Account extends AggregateRoot {
     if (code !== pending.code) {
       const wrongCodes = pending.wrongCodes + 1;
       this.#emailCode = wrongCodes >= WRONG_CODE_LIMIT ? null : { ...pending, wrongCodes };
+      this.#emailCodeTally = {
+        day: dayOf(at),
+        sent: tally?.sent ?? 0,
+        lastAt: tally?.lastAt ?? new Date(0).toISOString(),
+        wrong: (tally?.wrong ?? 0) + 1,
+      };
       return Result.fail(new WrongEmailCode());
     }
 
@@ -486,8 +548,8 @@ export class Account extends AggregateRoot {
 
   /**
    * Someone asks for a new password for the account (ADR 128). The port proposed `token`; the aggregate checks its shape and keeps
-   * it with the request's id, the instant it was asked for and the one `validForSeconds` after `at` at which it stops being
-   * valid, and records the request for Accounts to announce. A link asked for before is replaced, so it no longer works. A
+   * its hash (ADR 155: the token goes out in the link, and only its hash is kept) with the request's id, the instant it was asked
+   * for and the one `validForSeconds` after `at` at which it stops being valid, and records the request for Accounts to announce. A link asked for before is replaced, so it no longer works. A
    * request within a minute of the last one changes nothing and answers null: the inbox is not flooded. Refused when the account
    * is closed or suspended, which the caller answers as it answers an unknown email, and when the token is malformed.
    */
@@ -511,7 +573,7 @@ export class Account extends AggregateRoot {
 
     const id = Id.generate().value;
     const expiresAt = new Date(at.getTime() + validForSeconds * 1000).toISOString();
-    this.#passwordReset = { id, token, requestedAt: at.toISOString(), expiresAt };
+    this.#passwordReset = { id, tokenHash: resetTokenHash(token), requestedAt: at.toISOString(), expiresAt };
     this.record(PasswordResetRequestedEvent.set({ id, accountId: this._id.value, token, expiresAt }));
     return Result.ok(id);
   }
@@ -524,7 +586,7 @@ export class Account extends AggregateRoot {
    */
   resetPassword({ token, passwordHash, at }: { token: string; passwordHash: string; at: Date }): IResult<undefined> {
     const pending = this.#passwordReset;
-    if (this.#email === null || pending === null || !sameToken(token, pending.token)) {
+    if (this.#email === null || pending === null || !sameToken(resetTokenHash(token), pending.tokenHash)) {
       return Result.fail(new InvalidPasswordResetLink());
     }
     if (at.getTime() >= Date.parse(pending.expiresAt)) return Result.fail(new PasswordResetLinkExpired());
@@ -538,19 +600,122 @@ export class Account extends AggregateRoot {
 
   /**
    * The account changes its email (request 76). The address is the value object's, already checked; the one another account
-   * uses is the handler's to refuse. A new address is not verified, and a code asked for before no longer works. The same address
-   * again changes nothing, so a verified email stays verified.
+   * uses, or an administrator's, is the handler's to refuse. The person proves it is them first (ADR 155): `passwordMatches` is what
+   * the caller found checking the password given against the hash, and with two-factor sign-in on a code of a step later than the
+   * last one used, or an unused recovery code, is given too (none is `TwoFactorRequired`). A wrong password or code is counted,
+   * and five within a quarter of an hour refuse every proof (`TooManyWrongProofs`) until the first is a quarter of an hour old.
+   * A new address is not verified, a code asked for before no longer works, and every session ends; the old address is told, as
+   * EmailChanged carries it. The same address again changes nothing, so a verified email stays verified.
    */
-  changeEmail({ email }: { email: Email }): IResult<undefined> {
-    if (this.#email === null) return Result.fail(new AccountIsClosed());
-    if (this.#email.value === email.value) return Result.ok();
+  changeEmail({
+    email,
+    passwordMatches,
+    code,
+    recoveryCode,
+    at,
+    currentStep,
+    codeAt,
+  }: {
+    email: Email;
+    passwordMatches: boolean;
+    code?: string;
+    recoveryCode?: string;
+    at: Date;
+    currentStep: number;
+    codeAt: TwoFactorCodeAt;
+  }): IResult<undefined> {
+    const previous = this.#email;
+    if (previous === null) return Result.fail(new AccountIsClosed());
+    const proved = this.#proveAgain({ passwordMatches, code, recoveryCode, at, currentStep, codeAt });
+    if (proved.isFailure()) return proved;
+    if (previous.value === email.value) return Result.ok();
 
     this.#email = email;
     this.#emailVerified = false;
     this.#emailCode = null;
     this.#passwordReset = null;
-    this.record(EmailChangedEvent.set({ accountId: this._id.value, email: email.value }));
+    this.#sessionEpoch += 1;
+    this.record(
+      EmailChangedEvent.set({
+        id: Id.generate().value,
+        accountId: this._id.value,
+        email: email.value,
+        previousEmail: previous.value,
+        at: at.toISOString(),
+      }),
+    );
     return Result.ok();
+  }
+
+  /**
+   * The person ends every session of the account (ADR 155): every token issued before is refused from now on, this one's too. An
+   * acting session ends with them, since it holds the same epoch. Refused when the account is closed.
+   */
+  endSessions({ at }: { at: Date }): IResult<undefined> {
+    if (this.#email === null) return Result.fail(new AccountIsClosed());
+    this.#sessionEpoch += 1;
+    this.record(SessionsEndedEvent.set({ accountId: this._id.value, at: at.toISOString() }));
+    return Result.ok();
+  }
+
+  /** Whether a wrong password or code is the last one counted: such a refusal changed the account, which must be saved (ADR 155). */
+  static isCountedProof(refusal: unknown): boolean {
+    return refusal instanceof WrongPassword || refusal instanceof WrongTwoFactorCode;
+  }
+
+  /**
+   * The person proves it is them again (ADR 155): the password, then, with two-factor sign-in on, a code of a step later than the
+   * last one used (it becomes the last one) or an unused recovery code (it is spent). Refused while five wrong proofs were given
+   * within a quarter of an hour; a wrong password or a wrong code is counted; no code at all is `TwoFactorRequired`, not counted.
+   */
+  #proveAgain({
+    passwordMatches,
+    code,
+    recoveryCode,
+    at,
+    currentStep,
+    codeAt,
+  }: {
+    passwordMatches: boolean;
+    code?: string;
+    recoveryCode?: string;
+    at: Date;
+    currentStep: number;
+    codeAt: TwoFactorCodeAt;
+  }): IResult<undefined> {
+    if (this.#proofsLocked(at)) return Result.fail(new TooManyWrongProofs());
+    if (!passwordMatches) return this.#wrongProof(at, new WrongPassword());
+
+    const twoFactor = this.#twoFactor;
+    if (twoFactor !== null) {
+      if (code === undefined && recoveryCode === undefined) return Result.fail(new TwoFactorRequired());
+      const step =
+        code === undefined
+          ? null
+          : stepOfCode({ code, secret: twoFactor.secret, currentStep, lastStep: twoFactor.lastStep, codeAt });
+      const index =
+        step !== null || recoveryCode === undefined
+          ? -1
+          : twoFactor.recoveryCodes.indexOf(recoveryCodeHash(twoFactor.secret, recoveryCode));
+      if (step === null && index < 0) return this.#wrongProof(at, new WrongTwoFactorCode());
+      this.#twoFactor =
+        step !== null
+          ? { ...twoFactor, lastStep: step }
+          : { ...twoFactor, recoveryCodes: twoFactor.recoveryCodes.filter((_, i) => i !== index) };
+    }
+    this.#wrongProofs = [];
+    return Result.ok();
+  }
+
+  /** Whether five wrong proofs were given within the last quarter of an hour: every proof is refused until the first of them is older. */
+  #proofsLocked(at: Date): boolean {
+    return recentProofs(this.#wrongProofs, at).length >= WRONG_PROOFS_LIMIT;
+  }
+
+  /** Counts a wrong proof given at `at`, and answers its refusal. */
+  #wrongProof<T>(at: Date, refusal: WrongPassword | WrongTwoFactorCode): IResult<T> {
+    this.#wrongProofs = [...recentProofs(this.#wrongProofs, at), at.toISOString()].slice(-WRONG_PROOFS_LIMIT);
+    return Result.fail(refusal);
   }
 
   /**
@@ -571,7 +736,9 @@ export class Account extends AggregateRoot {
   /**
    * The account confirms the pending secret with a code made from it (request 77): the code of the step at `at`, or of a step around
    * it. Two-factor sign-in is then on, the code's step is the last one used, and the account answers the ten recovery codes the
-   * port proposed. Refused when the account is closed, is on already, asked for no secret, or the code is wrong.
+   * port proposed. Refused when the account is closed, is on already, asked for no secret, or the code is wrong. A wrong code is
+   * counted with the other wrong proofs, and five within a quarter of an hour refuse it even right (ADR 155); once on, every other
+   * session ends.
    */
   confirmTwoFactor({
     code,
@@ -592,12 +759,15 @@ export class Account extends AggregateRoot {
     if (this.#twoFactor !== null) return Result.fail(new TwoFactorAlreadyOn());
     const secret = this.#pendingTwoFactorSecret;
     if (secret === null) return Result.fail(new TwoFactorNotStarted());
+    if (this.#proofsLocked(at)) return Result.fail(new TooManyWrongProofs());
 
     const step = stepOfCode({ code, secret, currentStep, lastStep: null, codeAt });
-    if (step === null) return Result.fail(new WrongTwoFactorCode());
+    if (step === null) return this.#wrongProof(at, new WrongTwoFactorCode());
     if (!areRecoveryCodes(recoveryCodes)) return Result.fail(new MalformedRecoveryCodes());
 
     this.#pendingTwoFactorSecret = null;
+    this.#wrongProofs = [];
+    this.#sessionEpoch += 1;
     this.#twoFactor = { secret, lastStep: step, recoveryCodes: recoveryCodes.map(c => recoveryCodeHash(secret, c)) };
     const accountId = this._id.value;
     const when = at.toISOString();
@@ -607,17 +777,20 @@ export class Account extends AggregateRoot {
   }
 
   /**
-   * The account turns two-factor sign-in off (request 77) with a code of a step later than the last one used, or with an unused
-   * recovery code. Its recovery codes go with it: turning it on again gives new ones. Refused when the account is closed, two-factor
-   * sign-in is not on, or neither proof is valid.
+   * The account turns two-factor sign-in off (request 77). The person proves it is them (ADR 155): the password (`passwordMatches`,
+   * what the caller found checking it) and a code of a step later than the last one used, or an unused recovery code. Its recovery
+   * codes go with it: turning it on again gives new ones, and every session ends. Refused when the account is closed, two-factor
+   * sign-in is not on, five wrong proofs were given within a quarter of an hour, or a proof is wrong (counted).
    */
   disableTwoFactor({
+    passwordMatches,
     code,
     recoveryCode,
     at,
     currentStep,
     codeAt,
   }: {
+    passwordMatches: boolean;
     code?: string;
     recoveryCode?: string;
     at: Date;
@@ -627,6 +800,8 @@ export class Account extends AggregateRoot {
     if (this.#email === null) return Result.fail(new AccountIsClosed());
     const twoFactor = this.#twoFactor;
     if (twoFactor === null) return Result.fail(new TwoFactorNotOn());
+    if (this.#proofsLocked(at)) return Result.fail(new TooManyWrongProofs());
+    if (!passwordMatches) return this.#wrongProof(at, new WrongPassword());
 
     const step =
       code === undefined
@@ -634,9 +809,11 @@ export class Account extends AggregateRoot {
         : stepOfCode({ code, secret: twoFactor.secret, currentStep, lastStep: twoFactor.lastStep, codeAt });
     const recovered =
       recoveryCode !== undefined && twoFactor.recoveryCodes.includes(recoveryCodeHash(twoFactor.secret, recoveryCode));
-    if (step === null && !recovered) return Result.fail(new WrongTwoFactorCode());
+    if (step === null && !recovered) return this.#wrongProof(at, new WrongTwoFactorCode());
 
     this.#twoFactor = null;
+    this.#wrongProofs = [];
+    this.#sessionEpoch += 1;
     const accountId = this._id.value;
     const when = at.toISOString();
     if (step !== null) this.record(TwoFactorCodeUsedEvent.set({ accountId, purpose: 'disable', at: when }));
@@ -773,6 +950,8 @@ export class Account extends AggregateRoot {
       demo: this.#demo,
       passwordReset: this.#passwordReset === null ? null : { ...this.#passwordReset },
       welcomedOn: this.#welcomedOn,
+      emailCodeTally: this.#emailCodeTally === null ? null : { ...this.#emailCodeTally },
+      wrongProofs: [...this.#wrongProofs],
       version: this.version,
     };
   }

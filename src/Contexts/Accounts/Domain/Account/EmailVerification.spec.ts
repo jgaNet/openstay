@@ -23,6 +23,19 @@ function registered(email = 'alice@example.com'): Account {
   });
 }
 
+/** `minutes` minutes after `at`: a new code is sent a minute after the last one at the soonest (ADR 155). */
+const minutesLater = (minutes: number) => new Date(at.getTime() + minutes * 60_000);
+
+/** The account changes its email, the person proved with the right password (ADR 155). */
+const changeTo = (account: Account, email: string) =>
+  account.changeEmail({
+    email: Email.create(email).data!,
+    passwordMatches: true,
+    at,
+    currentStep: 0,
+    codeAt: () => '',
+  });
+
 function requested(account: Account, code = '123456', now = at): void {
   expect(account.requestEmailVerification({ code, at: now, validForSeconds: TTL }).isSuccess()).toBe(true);
 }
@@ -60,7 +73,7 @@ describe('Account email verification', () => {
     const account = registered();
     requested(account, '111111');
     const first = account.toSnapshot().emailCode!.id;
-    requested(account, '222222');
+    requested(account, '222222', minutesLater(1));
 
     expect(account.toSnapshot().emailCode!.id).not.toBe(first);
     expect(account.toSnapshot().emailCode!.code).toBe('222222');
@@ -123,9 +136,9 @@ describe('Account email verification', () => {
     requested(account, '777777');
     for (let wrong = 0; wrong < 5; wrong++) account.verifyEmail({ code: '000000', at });
 
-    requested(account, '888888');
+    requested(account, '888888', minutesLater(1));
     expect(account.toSnapshot().emailCode!.wrongCodes).toBe(0);
-    expect(account.verifyEmail({ code: '888888', at }).isSuccess()).toBe(true);
+    expect(account.verifyEmail({ code: '888888', at: minutesLater(1) }).isSuccess()).toBe(true);
   });
 
   it('refuses a request once the email is verified', () => {
@@ -142,21 +155,27 @@ describe('Account email verification', () => {
     const account = registered();
     requested(account, '123456');
     account.verifyEmail({ code: '123456', at });
-    expect(account.changeEmail({ email: Email.create('new@example.com').data! }).isSuccess()).toBe(true);
+    expect(changeTo(account, 'new@example.com').isSuccess()).toBe(true);
     expect(account.emailVerified).toBe(false);
   });
 
   it('changes the email, and a code asked for before the change no longer works', () => {
     const account = registered();
     requested(account, '123456');
-    requested(account, '424242');
+    requested(account, '424242', minutesLater(1));
     account.pullDomainEvents();
 
-    expect(account.changeEmail({ email: Email.create('New@Example.com').data! }).isSuccess()).toBe(true);
+    expect(changeTo(account, 'New@Example.com').isSuccess()).toBe(true);
     const [event] = account.pullDomainEvents() as EmailChangedEvent[];
 
     expect(event).toBeInstanceOf(EmailChangedEvent);
-    expect(event.payload).toEqual({ accountId: account._id.value, email: 'new@example.com' });
+    expect(event.payload).toEqual({
+      id: expect.any(String),
+      accountId: account._id.value,
+      email: 'new@example.com',
+      previousEmail: 'alice@example.com',
+      at: at.toISOString(),
+    });
     expect(account.emailVerified).toBe(false);
     expect(account.toSnapshot().emailCode).toBeNull();
     expect(account.verifyEmail({ code: '424242', at }).error).toBeInstanceOf(NoValidEmailCode);
@@ -168,7 +187,7 @@ describe('Account email verification', () => {
     account.verifyEmail({ code: '123456', at });
     account.pullDomainEvents();
 
-    expect(account.changeEmail({ email: Email.create('ALICE@example.com').data! }).isSuccess()).toBe(true);
+    expect(changeTo(account, 'ALICE@example.com').isSuccess()).toBe(true);
     expect(account.emailVerified).toBe(true);
     expect(account.pullDomainEvents()).toEqual([]);
   });
@@ -181,7 +200,7 @@ describe('Account email verification', () => {
     expect(account.pullDomainEvents()[0]).toBeInstanceOf(AccountClosedEvent);
 
     expect(account.toSnapshot()).toMatchObject({ emailVerified: false, emailCode: null });
-    expect(account.changeEmail({ email: Email.create('x@example.com').data! }).isFailure()).toBe(true);
+    expect(changeTo(account, 'x@example.com').isFailure()).toBe(true);
     expect(account.requestEmailVerification({ code: '123456', at, validForSeconds: TTL }).isFailure()).toBe(true);
   });
 });

@@ -201,6 +201,20 @@ export interface PasswordChangedNoticeBody {
 }
 
 /**
+ * The account's email changed, at `at`, an ISO instant, from `previousEmail` to `email`, and every session before was signed out
+ * (ADR 155). Told to the address it left, which is where its owner still reads if the change was not theirs; its id is the change's,
+ * which Accounts announced. It cannot be turned off.
+ */
+export interface EmailChangedNoticeBody {
+  kind: 'email-changed';
+  accountId: string;
+  previousEmail: string;
+  email: string;
+  at: string;
+  lang: string;
+}
+
+/**
  * A monthly donation that lapsed, told to its donor (ADR 139): the provider could not take a month of `amount` (cents of euro) and gave
  * up, so no month is taken any more. Its id is the monthly donation's, which Sustainability announced: a pledge owes one notice ever.
  * It cannot be turned off: the donor did not ask for it to end.
@@ -281,6 +295,7 @@ export type NoticeBody =
   | SettingProposalNoticeBody
   | PasswordResetNoticeBody
   | PasswordChangedNoticeBody
+  | EmailChangedNoticeBody
   | MonthlyDonationInterruptedNoticeBody
   | InvoiceAwaitingHostNoticeBody
   | InvoiceIssuedNoticeBody

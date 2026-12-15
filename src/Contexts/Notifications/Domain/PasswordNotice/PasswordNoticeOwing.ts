@@ -1,6 +1,7 @@
 import { IResult, Result } from '@Architecture/Domain';
 
 import {
+  EmailChangedNoticeBody,
   PasswordChangedNoticeBody,
   PasswordResetNoticeBody,
   WithoutLanguage,
@@ -9,13 +10,18 @@ import { Notice } from '@Contexts/Notifications/Domain/Notice/Notice';
 import { INoticeRepository } from '@Contexts/Notifications/Domain/Notice/Ports/INoticeRepository';
 import { IRecipientLanguages } from '@Contexts/Notifications/Domain/Notice/Ports/IRecipientLanguages';
 
-/** A password notice, as Notifications reads Accounts' fact: the fact's id and the notice's body, before its language. */
+/**
+ * A password notice, or the notice of a changed email (ADR 155), as Notifications reads Accounts' fact: the fact's id and the notice's
+ * body, before its language.
+ */
 export type PasswordNoticeFact = (
-  WithoutLanguage<PasswordResetNoticeBody> | WithoutLanguage<PasswordChangedNoticeBody>
+  | WithoutLanguage<PasswordResetNoticeBody>
+  | WithoutLanguage<PasswordChangedNoticeBody>
+  | WithoutLanguage<EmailChangedNoticeBody>
 ) & { id: string };
 
 /**
- * The rule of the password notices (ADR 128): a link asked for, and a password changed through one, each owe the account one
+ * The rule of the password notices (ADR 128): a link asked for, a password changed through one, and an email changed (ADR 155), each owe the account one
  * notice, sent at once whatever its preferences say, because they are security notices (request 75 does not reach them). The
  * notice takes the fact's id, so a redelivered fact, after a crash, finds its notice already made and owes nothing new.
  *
