@@ -131,7 +131,7 @@
       if (p.status === 'due')
         payBlock = `${due}<div class="actions"><button class="pill-btn primary" id="pay">${T.payOnline}</button><button class="pill-btn" id="refresh">${T.iPaid}</button></div><div id="transfer"></div>`;
       else if (p.status === 'requires_action')
-        payBlock = `${due}<p>${T.requiresAction}</p><div class="actions"><a class="pill-btn primary" href="${esc(p.actionUrl || '#')}">${T.resume}</a><button class="pill-btn" id="refresh">${T.iPaid}</button></div>`;
+        payBlock = `${due}<p>${T.requiresAction}</p><div class="actions"><a class="pill-btn primary" href="${esc(S.followable(p.actionUrl) || '#')}">${T.resume}</a><button class="pill-btn" id="refresh">${T.iPaid}</button></div>`;
       else if (p.status === 'pending')
         payBlock = `${due}<p>${T.pending}</p><div class="actions"><button class="pill-btn" id="refresh">${T.refresh}</button></div>`;
       else if (p.status === 'paid')
@@ -176,7 +176,7 @@
         const made = await command('/bookings/' + encodeURIComponent(id) + '/pay', { body: {}, auth });
         if (!made) return;
         const offer = made.result || {};
-        const url = offer.actionUrl || offer.payUrl;
+        const url = S.followable(offer.actionUrl || offer.payUrl);
         if (url) {
           show('ok', T.goingToPay);
           location.href = url;
@@ -211,7 +211,9 @@
         const returnTo = location.pathname + location.search + location.hash;
         const started = await command('/travellers/me/card-check', { body: { returnTo, another: true }, auth });
         if (!started) return;
-        if (started.result.checkUrl) location.href = started.result.checkUrl;
+        const checkUrl = S.followable(started.result.checkUrl);
+        if (checkUrl) location.href = checkUrl;
+        else show('error', T.network);
       }),
     );
     document.getElementById('retry-hold')?.addEventListener('click', e =>

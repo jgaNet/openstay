@@ -61,11 +61,10 @@
     };
   }
 
-  /** The address of a search: only what differs from the defaults, the API's own parameter kept. */
+  /** The address of a search: only what differs from the defaults, the API's own parameter kept (where it is heard). */
   function addressOf(q) {
     const p = new URLSearchParams();
-    const api = S.params && S.params.get('api');
-    if (api) p.set('api', api);
+    if (S.override) p.set('api', S.override);
     if (q.area) for (const k of AREA) p.set(k, q.area[k]);
     else if (q.city) p.set('city', q.city);
     if (q.checkIn) p.set('checkIn', q.checkIn);

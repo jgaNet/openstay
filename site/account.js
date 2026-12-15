@@ -96,9 +96,7 @@
           signed.querySelector('.roles-line').textContent = T.rolesLine(me.data.roles || []);
         } else S.token.clear();
       });
-    document
-      .querySelectorAll('.switch a')
-      .forEach(a => a.setAttribute('href', a.getAttribute('href') + location.search));
+    document.querySelectorAll('.switch a').forEach(a => a.setAttribute('href', a.getAttribute('href') + S.search));
     const role = S.params.get('role');
     if (role) form.querySelectorAll('input[name=roles]').forEach(c => c.value === role && (c.checked = true));
 

@@ -161,7 +161,16 @@
           out.appendChild(p);
         };
         const meta = document.querySelector('meta[name="akoste-api"]');
-        const api = (params.get('api') || (meta && meta.content) || '').replace(/\/$/, '');
+        // ?api= is heard only on a page served from this machine, and only for an http(s) address (as api.js hears it).
+        const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+        const override = (() => {
+          try {
+            return local && ['http:', 'https:'].includes(new URL(params.get('api')).protocol) ? params.get('api') : '';
+          } catch {
+            return '';
+          }
+        })();
+        const api = (override || (meta && meta.content) || '').replace(/\/$/, '');
         const id = params.get('id') || '';
         if (!api) return say(T.prelaunch, 'muted');
         if (!id) return say(T.noId, 'muted');
@@ -174,7 +183,7 @@
         // The page the button opens: the listing's, with the stay and where the traveller came from.
         const target = () => {
           const q = new URLSearchParams();
-          if (params.get('api')) q.set('api', params.get('api'));
+          if (override) q.set('api', override);
           if (F.checkIn.value) q.set('checkIn', F.checkIn.value);
           if (F.checkOut.value) q.set('checkOut', F.checkOut.value);
           q.set('guests', F.guests.value || '1');
