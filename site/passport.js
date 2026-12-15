@@ -27,6 +27,11 @@
   const auth = S.token.get();
   if (!auth) return void (location.href = loginHref());
 
+  // Opened with a traveller's id (passport/#<id>, from the bookings a host received), the page is that traveller's passport as
+  // the host reads it (GET /accounts/:id/passport), and nothing else: the API refuses anyone the traveller did not ask.
+  const traveller = decodeURIComponent(location.hash.slice(1));
+  window.addEventListener('hashchange', () => location.reload());
+
   let passport = null;
   let photoUrl = null;
   let rating = null;
@@ -129,10 +134,26 @@
   // The card as a host sees it: the name and the visas always, each other element only when it is shown.
   function card() {
     const p = passport;
-    const shown = new Set(p.shown);
+    // The traveller's own passport says what it shows; the one a host reads holds only what is shown, its name already made.
+    const shown = new Set(
+      p.shown || ['photo', 'presentation', 'languages', 'city', 'since', 'stamps'].filter(e => p[e] !== undefined),
+    );
     const initial = [...(p.lastName || '')][0];
-    const name = p.firstName ? p.firstName + (initial ? ' ' + initial.toUpperCase() + '.' : '') : T.noName;
-    const letters = ((p.firstName || '?')[0] + (initial || '')).toUpperCase();
+    const name =
+      'name' in p
+        ? p.name || T.noName
+        : p.firstName
+          ? p.firstName + (initial ? ' ' + initial.toUpperCase() + '.' : '')
+          : T.noName;
+    const letters = (
+      'name' in p
+        ? (p.name || '?')
+            .split(' ')
+            .map(w => w[0])
+            .join('')
+            .slice(0, 2)
+        : (p.firstName || '?')[0] + (initial || '')
+    ).toUpperCase();
     const face =
       shown.has('photo') && photoUrl
         ? `<img class="face" src="${photoUrl}" alt="${esc(T.photoAlt)}" />`
@@ -343,7 +364,19 @@
     });
   });
 
-  settings()
-    .then(refresh)
-    .catch(() => show('error', T.network));
+  async function readTraveller() {
+    document.querySelector('main h1').textContent = T.travellerTitle;
+    document.querySelector('main > .lede').textContent = T.travellerLede;
+    document.querySelector('.passport-side').hidden = true;
+    const r = await S.call('/accounts/' + encodeURIComponent(traveller) + '/passport', { auth });
+    if (r.status === 401) return void (S.token.clear(), (location.href = loginHref()));
+    if (r.status === 403) return void show('error', T.notShared);
+    if (r.status === 404) return void show('error', T.travellerNotFound);
+    if (r.status !== 200) return void show('error', T.network);
+    passport = r.data;
+    await Promise.all([loadPhoto(), loadRating()]);
+    card();
+  }
+
+  (traveller ? readTraveller() : settings().then(refresh)).catch(() => show('error', T.network));
 })();

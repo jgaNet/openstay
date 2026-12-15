@@ -127,6 +127,11 @@ test('my bookings read online are shown offline, with the arrival instructions, 
   await page.goto(origin + '/bookings/#b1');
   await page.waitForSelector('#arrival:not([hidden]) .instructions');
   assert.equal(await page.isVisible('#confirm-arrival'), true);
+  // The booking links to its listing's page, beside the conversation with the host.
+  assert.deepEqual(await page.$$eval('#one .actions a', as => as.map(a => [a.textContent, a.getAttribute('href')])), [
+    ["Voir l'annonce", '../listing/#l1'],
+    ["Écrire à l'hôte", '../messages/?listing=l1&booking=b1'],
+  ]);
 
   await offline(true);
   await page.goto(origin + '/bookings/');

@@ -363,6 +363,49 @@ test('on a phone, where the bookings came from scrolls within its card, the page
   }
 });
 
+test('a listing opens on a page of its own, and the host comes back to all of them by the link or the back button', async () => {
+  const { page, context, errors } = await open('/host/', { wait: '#list .listing-card' });
+  try {
+    const visible = () => page.$$eval('#list .listing-card', cards => cards.filter(c => c.offsetParent).map(c => c.id));
+    // The list: every listing, folded, under the page's title and beside the host's other tools.
+    assert.deepEqual(await visible(), ['l-l1', 'l-l2']);
+    assert.equal(await page.isVisible('#l-l1 .listing-more'), false);
+    assert.equal(await page.isVisible('#all-listings'), false);
+
+    // A click opens the listing's page: it alone, open, named in the address bar; the list's title and tools wait.
+    await page.click('#l-l2 .listing-summary');
+    await page.waitForSelector('#l-l2 .listing-more', { state: 'visible' });
+    assert.equal(new URL(page.url()).hash, '#l2');
+    assert.deepEqual(await visible(), ['l-l2']);
+    assert.equal(await page.isVisible('main h1'), false);
+    assert.equal(await page.isVisible('#sources-tool'), false);
+    assert.equal(await page.textContent('#all-listings'), '← Toutes mes annonces');
+    await shot(page, 'host-listing-page');
+
+    // The link back: the list again, every listing folded.
+    await page.click('#all-listings');
+    await page.waitForSelector('#all-listings', { state: 'hidden' });
+    assert.equal(new URL(page.url()).hash, '');
+    assert.deepEqual(await visible(), ['l-l1', 'l-l2']);
+    assert.equal(await page.isVisible('main h1'), true);
+
+    // The browser's back button, from a listing's page, comes back to the list too.
+    await page.click('#l-l1 .listing-summary');
+    await page.waitForSelector('#l-l1 .listing-more', { state: 'visible' });
+    await page.goBack();
+    await page.waitForSelector('#all-listings', { state: 'hidden' });
+    assert.deepEqual(await visible(), ['l-l1', 'l-l2']);
+
+    // A link to a listing (#<id>, as the assistant gives for the photos) opens its page at once.
+    await page.goto(page.url().split('#')[0] + '#l1');
+    await page.waitForSelector('#l-l1 .listing-more', { state: 'visible' });
+    assert.deepEqual(await visible(), ['l-l1']);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 test('the widget says which nights are taken', async () => {
   const { page, context, errors } = await open('/embed/listing.html?id=l1&lang=en', {
     wait: '#title:has-text("Casa")',

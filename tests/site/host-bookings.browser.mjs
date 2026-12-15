@@ -235,8 +235,18 @@ for (const { prefix, lang, words } of [
 
         // A request waiting for its host links to the page where it is answered.
         assert.match(await page.textContent('tr[data-id="b2"]'), new RegExp(words.waiting));
-        assert.equal(await page.getAttribute('tr[data-id="b2"] a', 'href'), '../request/#b2');
-        assert.equal(await page.$('tr[data-id="b1"] a'), null);
+        assert.equal(await page.getAttribute('tr[data-id="b2"] .action a', 'href'), '../request/#b2');
+        assert.equal(await page.$('tr[data-id="b1"] .action a'), null);
+        // A booking made on Akoste links to its traveller's passport; a stay taken elsewhere has none.
+        assert.equal(await page.getAttribute('tr[data-id="b1"] td:nth-child(4) a', 'href'), '../passport/#t1');
+        assert.equal(await page.$('tr[data-id="s1"] td:nth-child(4) a'), null);
+        // Each booking, here or elsewhere, links to its listing's page.
+        assert.deepEqual(
+          await page.$$eval('table.host-bookings tbody tr', trs =>
+            trs.map(tr => tr.querySelector('td:nth-child(2) a')?.getAttribute('href')),
+          ),
+          ['../listing/#l1', '../listing/#l2', '../listing/#l2', '../listing/#l1'],
+        );
 
         assert.deepEqual(await axe(page), []);
         assert.deepEqual(errors, []);

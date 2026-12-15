@@ -1799,3 +1799,24 @@
     padding: 8px 10px;
   }
 }
+
+/* A listing's page (host/#<listing id>): that listing alone, open; the list's title and the host's other tools wait on the list. */
+.one-listing .account-col > h1,
+.one-listing .account-col > .lede,
+.one-listing #host-page-tool,
+.one-listing #sources-tool,
+.one-listing #elsewhere-tool,
+.one-listing #invoicing,
+.one-listing .listing-card:not(.named) {
+  display: none;
+}
+.one-listing .listing-card.named .listing-summary {
+  cursor: default;
+}
+/* In the list, a listing's arrow points to its page; on its page there is nothing left to open. */
+.listing-summary::after {
+  transform: rotate(-90deg);
+}
+.one-listing .listing-card.named .listing-summary::after {
+  content: none;
+}

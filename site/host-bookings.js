@@ -79,7 +79,14 @@
   const origin = e => (e.elsewhere ? (e.channel ? T.channels[e.channel] || esc(e.channel) : T.elsewhere) : T.openstay);
   const status = e => (e.elsewhere ? T.elsewhereStatus[e.status] : T.status[e.status]) || esc(e.status);
   const guest = e => {
-    if (!e.elsewhere) return e.guests ? T.guests.replace('{n}', e.guests) : '';
+    if (!e.elsewhere) {
+      // A booking made on Akoste: its traveller's passport, as the host reads it.
+      const guests = e.guests ? T.guests.replace('{n}', e.guests) : '';
+      const passport = e.travellerId
+        ? `<a href="../passport/${S.keep}#${encodeURIComponent(e.travellerId)}">${T.passport}</a>`
+        : '';
+      return [guests, passport].filter(Boolean).join(' · ');
+    }
     const name = e.guestErased ? T.erased : e.guestName ? esc(e.guestName) : '';
     const guests = e.guests ? T.guests.replace('{n}', e.guests) : '';
     return [name, guests].filter(Boolean).join(' · ');
@@ -111,7 +118,7 @@
           .map(
             e => `<tr data-id="${esc(e.id)}" class="${e.elsewhere ? 'elsewhere' : 'here'}">
               <td data-label="${T.columns.dates}"><span class="stay-dates">${esc(range(short, e.checkIn, e.checkOut))}</span><br /><span class="muted small">${T.nights.replace('{n}', nightsOf(e))}</span></td>
-              <td data-label="${T.columns.listing}">${esc((titles && titles.get(e.listingId)) || T.aListing)}</td>
+              <td data-label="${T.columns.listing}"><a href="../listing/${S.keep}#${encodeURIComponent(e.listingId)}">${esc((titles && titles.get(e.listingId)) || T.aListing)}</a></td>
               <td class="origin"><span class="origin-badge${e.elsewhere ? ' away' : ''}">${origin(e)}</span></td>
               <td data-label="${T.columns.guest}">${guest(e)}</td>
               <td data-label="${T.columns.status}">${status(e)}</td>

@@ -87,6 +87,12 @@ function answer(w, method, url, body, request) {
   const done = () => ({ status: 202, data: { operationId: 'ok' } });
   if (method === 'GET' && path === '/conversations/unread') return json(200, { total: 0 });
   if (method === 'GET' && path === '/accounts/me/passport') return json(200, w.passport);
+  // The passport a host reads: what the traveller shows (the photo, the presentation, the stamps), the name already made.
+  if (method === 'GET' && path === '/accounts/t1/passport') {
+    const { accountId, visas, welcome, photo, presentation, stamps } = w.passport;
+    return json(200, { accountId, name: 'Camille D.', visas, welcome, photo, presentation, stamps });
+  }
+  if (method === 'GET' && path === '/accounts/x9/passport') return json(403, { error: 'PassportNotShared' });
   if (method === 'GET' && path === '/accounts/t1/guest-reviews') return json(200, [{ rating: 5 }, { rating: 4 }]);
   if (method === 'GET' && path === '/accounts/passport-photos/p1') return { status: 200, image: PNG };
   if (method === 'GET' && path === '/listing-settings')
@@ -263,6 +269,37 @@ test('the welcome stamp is on the card whatever the traveller hides, and the onl
     );
     assert.equal(await page.locator('#carnet .stamp').count(), 1);
     assert.match(await page.textContent('#carnet'), /Pas encore de tampon de séjour/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a host opens the passport of a traveller who booked with them: the card alone, as the traveller shows it', async () => {
+  const { page, context, w, errors } = await open('/passport/#t1', { wait: '#card-body h2' });
+  try {
+    assert.equal(await page.textContent('main h1'), 'Passeport du voyageur');
+    assert.equal(await page.textContent('#card-body h2'), 'Camille D.');
+    const card = await page.textContent('#card-body');
+    assert.match(card, /Infirmière, j’aime les villes à pied\./);
+    assert.doesNotMatch(card, /Lyon|français/);
+    assert.equal(await page.isVisible('#card-body img.face'), true);
+    assert.equal(await page.$$eval('#card-body .stamp', s => s.length), 3);
+    // Nothing of the traveller's own settings: no form, no toggle, nothing sent.
+    assert.equal(await page.isVisible('.passport-side'), false);
+    assert.deepEqual(w.sent, []);
+    assert.deepEqual(await axe(page), []);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a passport the API does not show to this account is said so', async () => {
+  const { page, context, errors } = await open('/passport/#x9', { wait: '#alert:not([hidden])' });
+  try {
+    assert.match(await page.textContent('#alert'), /Ce passeport ne vous est pas montré/);
+    assert.equal(await page.textContent('#card-body'), '');
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
