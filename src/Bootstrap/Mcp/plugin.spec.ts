@@ -173,7 +173,11 @@ describe('the plugin package', () => {
   it('declares every file a tool takes as OpenAI’s scan requires: a top-level field, one file or an array of them, the four properties, download_url and file_id required and nothing else', () => {
     const contract = JSON.parse(readFileSync(join(process.cwd(), CATALOGUE_PATH), 'utf8')) as PublishedContract;
     const files = contract.tools.filter(tool => tool._meta?.['openai/fileParams']);
-    expect(files.map(tool => tool.name).sort()).toEqual(['add_listing_photo', 'upload_listing_photos']);
+    expect(files.map(tool => tool.name).sort()).toEqual([
+      'add_listing_photo',
+      'set_passport_photo',
+      'upload_listing_photos',
+    ]);
     expect(files.flatMap(fileParamProblems)).toEqual([]);
     // The rule refuses what the scan refuses: the file of add_listing_photo as ADR 130 first declared it, requiring nothing.
     const loose = JSON.parse(JSON.stringify(files.find(tool => tool.name === 'add_listing_photo'))) as Tool;

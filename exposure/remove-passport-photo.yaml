@@ -1,0 +1,15 @@
+operation: RemovePassportPhoto
+context: Accounts
+mcp:
+  name: remove_passport_photo
+  description: >-
+    Removes the photo of the signed-in traveller's passport, when the person asks for it; the passport keeps everything else.
+    Refused NoPassportPhoto when it has none. Answers the passport as it now stands.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [profile:write]
+execution:
+  idempotent: true

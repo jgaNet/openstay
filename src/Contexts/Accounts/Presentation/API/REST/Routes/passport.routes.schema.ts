@@ -39,6 +39,13 @@ export const SetTravelPreferencesBodySchema = {
   },
 } as const;
 
+/** The shape only (API-BODY-SHAPE): an address; whether Akoste may fetch it, and whether it holds a photo, is the operation's. */
+export const SetPassportPhotoFromUrlBodySchema = {
+  type: 'object',
+  required: ['url'],
+  properties: { url: { type: 'string' } },
+} as const;
+
 export const ReportPassportPhotoBodySchema = {
   type: 'object',
   required: ['reason'],

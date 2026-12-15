@@ -10,6 +10,7 @@ import {
   GetMyPassportResSchema,
   GetTravellerPassportResSchema,
   ReportPassportPhotoBodySchema,
+  SetPassportPhotoFromUrlBodySchema,
   SetPassportVisibilityBodySchema,
   SetTravelPreferencesBodySchema,
 } from '@Contexts/Accounts/Presentation/API/REST/Routes/passport.routes.schema';
@@ -51,6 +52,11 @@ export const passportRoutes = function (
     '/accounts/me/passport/photo',
     { bodyLimit: PassportPhotoFile.MAX_BYTES, schema: { tags, response: AcceptedResSchema } },
     controller.setPhoto.bind(controller),
+  );
+  fastify.post(
+    '/accounts/me/passport/photo/from-url',
+    { schema: { tags, body: SetPassportPhotoFromUrlBodySchema, response: AcceptedResSchema } },
+    controller.setPhotoFromUrl.bind(controller),
   );
   fastify.post(
     '/accounts/me/passport/photo/remove',
