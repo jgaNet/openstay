@@ -87,6 +87,7 @@ import { BookingStayFacts } from '@Contexts/Booking/Infrastructure/BookingStayFa
 import { BookingStays } from '@Contexts/Reviews/Infrastructure/BookingStays';
 import { akosteClock } from '@SharedKernel/Application/Clock';
 import { systemClock } from '@Architecture/Infrastructure/Clock/SystemClock';
+import { HostResolver } from '@Architecture/Infrastructure/Http/GuardedFetch';
 import { flagRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/flags.routes';
 import { reportRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/reports.routes';
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
@@ -234,7 +235,7 @@ import { AccountsTermsAcceptances as ListingsAccountsTermsAcceptances } from '@C
 import { IListingPhotoFiles } from '@Contexts/Listings/Application/Ports/IListingPhotoFiles';
 import { IPhotoFetcher } from '@Contexts/Listings/Application/Ports/IPhotoFetcher';
 import { GoogleCloudStoragePhotoFiles } from '@Contexts/Listings/Infrastructure/GoogleCloudStoragePhotoFiles';
-import { HostResolver, HttpPhotoFetcher } from '@Contexts/Listings/Infrastructure/HttpPhotoFetcher';
+import { HttpPhotoFetcher } from '@Contexts/Listings/Infrastructure/HttpPhotoFetcher';
 import { BanAddressGeocoder } from '@Contexts/Listings/Infrastructure/BanAddressGeocoder';
 import { IAddressGeocoder } from '@Contexts/Listings/Application/Ports/IAddressGeocoder';
 import { NoListingPhotoFiles } from '@Contexts/Listings/Infrastructure/NoListingPhotoFiles';
