@@ -252,9 +252,22 @@ import { RequestOwedPayoutsCommandEvent } from '@Contexts/Payments/Application/C
 import { RequestOwedRefundsCommandEvent } from '@Contexts/Payments/Application/Commands/RequestOwedRefunds/RequestOwedRefundsCommandEvent';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { akosteRateLimits } from '@Bootstrap/Fastify/rateLimits';
 
 /** How often the notices the outside service has not accepted are offered to it again (a retry comes within a second of a failure). */
 const NOTICE_DELIVERY_MS = 1_000;
+
+/**
+ * `TRUST_PROXY` as Fastify takes it (ADR 158): a whole number is a hop count, anything else the addresses and CIDRs believed,
+ * comma-separated; not set, or empty, believes none. `true` is refused: it would believe any address a client writes.
+ */
+export function trustProxyOf(value: string | undefined): number | string | undefined {
+  const given = value?.trim();
+  if (!given) return undefined;
+  if (/^\d+$/.test(given)) return Number(given);
+  if (given === 'true') throw new Error("TRUST_PROXY is a hop count or the proxies' addresses, never true");
+  return given;
+}
 
 /**
  * The composition root an application starts from (ADR 27): every context is wired here to the one
@@ -386,6 +399,8 @@ export async function createApplication({
   oauthFetch,
   signInAttempts = new SignInAttempts(),
   openaiAppsChallenge = process.env.OPENAI_APPS_CHALLENGE || undefined,
+  trustProxy = trustProxyOf(process.env.TRUST_PROXY),
+  rateLimits = process.env.RATE_LIMITS !== 'off',
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -480,6 +495,13 @@ export async function createApplication({
   oauthFetch?: typeof fetch;
   /** The failed sign-ins counted against guessing, the API's and the authorization server's page alike (ADR 137). */
   signInAttempts?: SignInAttempts;
+  /**
+   * The proxies believed about the client's address (`TRUST_PROXY`, ADR 158): a hop count (`1`, the ingress in front), or addresses
+   * and CIDRs, comma-separated. Not set: none is, and the limits count by the connection's address.
+   */
+  trustProxy?: number | string;
+  /** Whether the requests are held to Akoste's limits (ADR 158): always, unless `RATE_LIMITS=off` (the test run's). */
+  rateLimits?: boolean;
 } = {}): Promise<FastifyApplication> {
   // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
@@ -920,6 +942,8 @@ export async function createApplication({
     authenticate: accounts.authenticate,
     protectedResource,
     unitOfWork: () => new PostgresUnitOfWork(database),
+    ...(trustProxy !== undefined ? { trustProxy } : {}),
+    ...(rateLimits ? { rateLimits: akosteRateLimits(apiPrefix) } : {}),
   })
     .setEventBus(tracker.eventBus)
     .registerModule(tracker.module)
