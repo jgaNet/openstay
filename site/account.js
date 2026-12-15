@@ -195,14 +195,31 @@
 
   // ---- my account ------------------------------------------------------------------------------------------------
   async function accountPage() {
-    const auth = S.token.get();
-    if (!auth) {
+    if (!S.token.get()) {
       location.href = '../login/' + S.keep;
       return;
     }
     const L = T.labels;
     const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
     let me;
+    // Turning two-factor sign-in on or off, and changing the email, sign out every other session (ADR 155): the answer carries
+    // this one's new token, kept from then on.
+    let auth = S.token.get();
+    const renewed = done => {
+      const token = done && done.result && done.result.token;
+      if (token) {
+        S.token.set(token);
+        auth = token;
+      }
+    };
+    // Six digits are the authenticator app's code; anything else is a recovery code.
+    const secondProof = value => {
+      const v = String(value || '')
+        .trim()
+        .replace(/\s+/g, '');
+      if (!v) return {};
+      return /^[0-9]{6}$/.test(v) ? { code: v } : { recoveryCode: v };
+    };
     async function refresh() {
       const r = await S.call('/accounts/me', { auth });
       if (r.status !== 200) {
@@ -218,6 +235,7 @@
       if (me.language && [...select.options].some(o => o.value === me.language)) select.value = me.language;
       document.getElementById('ver-tag').hidden = !me.emailVerified;
       document.getElementById('ver-todo').hidden = !!me.emailVerified;
+      document.getElementById('email-code-field').hidden = !me.twoFactor;
       return true;
     }
     async function terms() {
@@ -309,15 +327,16 @@
       document.getElementById('tfa-tag').hidden = !me.twoFactor;
       if (me.twoFactor) {
         box.innerHTML = `<p class="lede">${F.on}</p>
-          <form id="tfa-off" class="inline" novalidate><div class="field"><label for="tfa-off-code">${F.codeOrRecovery}</label><input id="tfa-off-code" name="code" type="text" autocomplete="one-time-code" required /></div><button class="pill-btn" type="submit">${F.turnOff}</button></form>`;
+          <form id="tfa-off" class="inline" novalidate><div class="field"><label for="tfa-off-password">${F.password}</label><input id="tfa-off-password" name="password" type="password" autocomplete="current-password" required /></div><div class="field"><label for="tfa-off-code">${F.codeOrRecovery}</label><input id="tfa-off-code" name="code" type="text" autocomplete="one-time-code" required /></div><button class="pill-btn" type="submit">${F.turnOff}</button></form>`;
         document.getElementById('tfa-off').addEventListener('submit', e => {
           e.preventDefault();
           busy(e.target.querySelector('button'), async () => {
             hide();
-            const v = e.target.elements.code.value.trim().replace(/\s+/g, '');
-            const body = /^[0-9]{6}$/.test(v) ? { code: v } : { recoveryCode: v };
+            // The password and a code prove it is the person (ADR 155); every other session is signed out, this one renewed.
+            const body = { password: e.target.elements.password.value, ...secondProof(e.target.elements.code.value) };
             const done = await command('/accounts/me/2fa/disable', { body, auth });
             if (!done) return;
+            renewed(done);
             show('ok', F.turnedOff);
             await refresh();
             twoFactor();
@@ -351,6 +370,7 @@
               const confirmed = await command('/accounts/me/2fa/confirm', { body: { code }, auth });
               if (!confirmed) return;
               const codes = (confirmed.result && confirmed.result.recoveryCodes) || [];
+              renewed(confirmed);
               await refresh();
               box.innerHTML = `<p class="alert ok">${F.turnedOn}</p>
                 <p><b>${F.recovery}</b></p>
@@ -416,6 +436,39 @@
       });
     });
     document.querySelectorAll('a[data-keep]').forEach(a => a.setAttribute('href', a.getAttribute('href') + S.keep));
+
+    // Changing the email (ADR 155): the password, and with two-factor sign-in on a code, prove it is the person; the old address is
+    // told, the new one is to be verified, and every other session is signed out.
+    document.getElementById('form-email').addEventListener('submit', e => {
+      e.preventDefault();
+      hide();
+      busy(e.target.querySelector('button'), async () => {
+        const f = e.target.elements;
+        const body = {
+          email: f.email.value.trim(),
+          password: f.password.value,
+          ...(me && me.twoFactor ? secondProof(f.code.value) : {}),
+        };
+        const made = await command('/accounts/me/email', { method: 'PUT', body, auth });
+        if (!made) return;
+        renewed(made);
+        e.target.reset();
+        show('ok', L.emailChanged);
+        await refresh();
+      });
+    });
+    // Every session of the account ends, this one included (ADR 155): back to the sign-in.
+    document.getElementById('sessions-end').addEventListener('click', e => {
+      if (!confirm(L.sessionsConfirm)) return;
+      busy(e.currentTarget, async () => {
+        hide();
+        if (await command('/accounts/me/sessions/end', { body: {}, auth })) {
+          S.token.clear();
+          show('ok', L.sessionsEnded);
+          setTimeout(() => (location.href = '../login/' + S.keep), 2000);
+        }
+      });
+    });
 
     document.getElementById('form-language').addEventListener('submit', e => {
       e.preventDefault();

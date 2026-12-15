@@ -27,7 +27,8 @@ with that tag. What runs:
    kubectl create namespace akoste
    kubectl -n akoste create secret generic akoste-postgres \
      --from-literal=POSTGRES_PASSWORD="$(openssl rand -hex 24)"
-   # Auth0, payment provider, GCS, admins… — any variable createApplication.ts reads, one KEY=value per line
+   # Auth0, payment provider, GCS, admins, ACCOUNT_TOKEN_KEY (see "Sessions and administrators")… — any variable
+   # createApplication.ts reads, one KEY=value per line
    kubectl -n akoste create secret generic akoste-secrets --from-env-file=production.secrets.env
    # Pull access to the GHCR image (a token with read:packages), unless you make the package public
    kubectl -n akoste create secret docker-registry ghcr-pull \
@@ -125,6 +126,26 @@ with a log line.
 ```env
 DEMO_EMAILS=demo@exostic.com
 ```
+
+## Sessions and administrators
+
+The tokens the site and the API's clients hold are signed with `ACCOUNT_TOKEN_KEY` (ADR 155), a secret of 32 bytes or more in
+hexadecimal, in `akoste-secrets`; without it the key the database keeps is used, so that a copy of the database is enough to
+sign a token. Make one with `openssl rand -hex 32`:
+
+```env
+ACCOUNT_TOKEN_KEY=<64 hexadecimal characters>
+```
+
+A key that is not one stops the server as it starts. Changing it signs everyone out: every token signed with the old key is
+refused, and each person signs in again. A token lives thirty days from when it was issued; a new password, a new email, two-factor
+sign-in turned on or off, a closing, a suspension, and "sign out everywhere" on the account page end every session at once.
+
+`ADMIN_EMAILS` names the administrators, comma-separated, and an address there makes an administrator only once its account has
+verified it (and is open and not suspended). Nobody signs up, or changes their email, to an address of the list: a new
+administrator signs up and verifies their address first, and the address is added to the list after. Before deploying ADR 155,
+check that each listed address has an open account that verified it, or that administrator loses the administration until they
+verify.
 
 ## Day to day
 
