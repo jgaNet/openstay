@@ -6,6 +6,7 @@ import { Client as PgClient } from 'pg';
 import { CryptoKey, decodeJwt, decodeProtectedHeader, exportJWK, generateKeyPair, JWK, SignJWT } from 'jose';
 
 import { Logger } from '@Architecture/Application';
+import { GuardedFetch } from '@Architecture/Infrastructure/Http/GuardedFetch';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
@@ -34,7 +35,10 @@ let signedClientKey: { privateKey: CryptoKey; publicJwk: JWK };
 const json = (body: unknown) =>
   new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 
+/** Every address the server asked the network for, through the guarded fetch (ADR 157). */
+const asked: string[] = [];
 const documents = async (url: string | URL | Request) => {
+  asked.push(String(url));
   if (String(url) === SIGNED_CLIENT) {
     return json({
       client_id: SIGNED_CLIENT,
@@ -108,7 +112,11 @@ beforeAll(async () => {
     oauthSigningKeys: JSON.stringify({ keys: [jwk] }),
     mcpResource: RESOURCE,
     mcpAuthorizationServer: 'akoste',
-    oauthFetch: documents as typeof fetch,
+    // The suite's documents behind the guarded fetch the server uses (ADR 157): assistant.example is public, inside.example is not.
+    oauthFetch: new GuardedFetch({
+      fetch: documents as typeof fetch,
+      resolve: async hostname => (hostname === 'inside.example' ? ['10.0.0.7'] : ['93.184.216.34']),
+    }).asFetch(),
     logger,
     adminEmails: ADMIN,
   });
@@ -652,6 +660,18 @@ describe('Akoste as its own authorization server (ADR 137)', () => {
     const { status, body } = await tokenFor(DOCUMENT_CLIENT, redirect, flow.verifier);
     expect(status).toBe(200);
     expect(decodeJwt(body.access_token).client_id).toBe(DOCUMENT_CLIENT);
+  });
+
+  it('never fetches a metadata document at a private address, nor at an IP literal of one (ADR 157)', async () => {
+    for (const clientId of [
+      'https://inside.example/oauth/client.json',
+      'https://169.254.169.254/latest/meta-data/client.json',
+      'https://[::ffff:127.0.0.1]/oauth/client.json',
+    ]) {
+      const refused = await startAuthorization(clientId);
+      expect([clientId, 'status' in refused ? refused.status : 'a flow']).toEqual([clientId, 400]);
+      expect(asked).not.toContain(clientId);
+    }
   });
 
   it('takes a client that signs its assertions with the key its document publishes, as ChatGPT does', async () => {
