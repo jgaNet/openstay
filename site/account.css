@@ -1537,26 +1537,28 @@
   max-width: 100%;
   min-width: 0;
 }
-/* On a phone, Stripe's form keeps a width of its own (about 350px) that the card's padding leaves no room for: it would
-   overflow the card on the right. The form then takes the card's whole width, edge to edge (its background is the card's),
-   the title keeps the card's padding, and whatever a narrower phone still cannot hold is clipped by the card's corners. */
-@media (max-width: 480px) {
-  .provider-part {
-    padding-left: 0;
-    padding-right: 0;
-    overflow: hidden;
-  }
-  .provider-part > h2 {
-    padding-inline: 18px;
-  }
+/* Stripe's components sit on the page, not in a card: they draw blocks of their own, with a border, and a card around them
+   was a box in a box, its padding squeezing the form against its edges. The part keeps a title in the page's face, aligned
+   with the blocks under it (payouts.js gives them the page's background and the cards' corners). */
+.provider-part {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
 }
-/* A narrower phone leaves the card less than the form's width: the card then reaches the screen's edges. */
+.provider-part > h2 {
+  margin: 12px 0 14px;
+  font: 500 1.45rem/1.15 var(--display);
+}
+/* A narrower phone leaves less than the width Stripe's form keeps for itself (about 350px): the part then reaches the
+   screen's edges, its title kept in line with the page. */
 @media (max-width: 379px) {
   .provider-part {
     width: calc(100% + 32px);
     margin-inline: -16px;
-    border-radius: 0;
-    border-inline: 0;
+  }
+  .provider-part > h2 {
+    padding-inline: 16px;
   }
 }
 /* The invoice of a stay (ADR 149): whom the traveller addresses it to, and the host's invoicing details. */

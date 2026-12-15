@@ -217,15 +217,23 @@ for (const { path, lang, h1, paid } of PAGES) {
             'payouts',
           ]);
           assert.equal(await page.evaluate(() => window.__connect.options.publishableKey), 'pk_test_1');
-          // Stripe's components are drawn in the scheme's own colours: light text on the dark card, dark text on the light one.
-          const { variables, own } = await page.evaluate(() => {
+          // Stripe's components are drawn in the scheme's own colours, on the page's background and not in a card: light text
+          // on the dark page, dark text on the light one; in the site's typefaces, with the cards' corners.
+          const { variables, own, fonts, card } = await page.evaluate(() => {
             const css = getComputedStyle(document.documentElement);
             const read = name => css.getPropertyValue(name).trim();
+            const part = getComputedStyle(document.querySelector('.provider-part'));
             return {
               variables: window.__connect.options.appearance.variables,
-              own: [read('--surface'), read('--ink'), read('--muted')],
+              own: [read('--bg'), read('--ink'), read('--muted')],
+              fonts: window.__connect.options.fonts,
+              card: [part.borderTopWidth, part.backgroundColor, part.paddingLeft],
             };
           });
+          assert.deepEqual(fonts, [{ cssSrc: `${origin}/fonts/fonts.css` }]);
+          assert.deepEqual(card, ['0px', 'rgba(0, 0, 0, 0)', '0px']);
+          assert.match(variables.fontFamily, /^Inter,/);
+          assert.equal(variables.borderRadius, '14px');
           assert.deepEqual([variables.colorBackground, variables.colorText, variables.colorSecondaryText], own);
           const lightness = hex =>
             parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16);
