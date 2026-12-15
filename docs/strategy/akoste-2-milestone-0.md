@@ -401,7 +401,9 @@ Aucun LLM n'est autorité : le classement et l'optimiseur proposent, le domaine 
 
 ---
 
-## 14. Décisions à écrire en ADR (après validation)
+## 14. Décisions écrites en ADR
+
+*D0, D1 et D2 validées le 15 décembre 2026 ; les ADR 154 à 160 sont écrites dans `docs/adr`. D3 et D6 y restent ouvertes, à trancher dans les storms des milestones 6 et 5.*
 
 | ADR proposée | Décision |
 |---|---|
@@ -524,9 +526,9 @@ Pourquoi cet ordre : il livre la vision Discover → Plan sans toucher Payments 
 
 | # | Décision | Recommandation | Alternative |
 |---|---|---|---|
-| D0 | Le dépôt sert de cible au benchmark clean-ddd (`docs/brief.md` : un changement de produit passe par le *framing* et les *requests*). Ces évolutions entrent-elles dans le benchmark ou seulement dans le produit ? | Traiter Akoste 2.0 comme produit, hors benchmark, et le noter dans `docs/brief.md` | Écrire les milestones en *requests* numérotées du benchmark |
-| D1 | Quatre nouveaux contextes (Experiences, Trips, Tickets, Access) | Oui | Séparer Discovery de Trips (5 contextes) si la découverte doit vivre sans compte |
-| D2 | MVP = Explorer La Rochelle (M1–M3) | Oui | Commencer par Access (M5) si un partenaire festival attend |
+| D0 ✅ | Le dépôt sert de cible au benchmark clean-ddd (`docs/brief.md` : un changement de produit passe par le *framing* et les *requests*). Ces évolutions entrent-elles dans le benchmark ou seulement dans le produit ? | Traiter Akoste 2.0 comme produit, hors benchmark, et le noter dans `docs/brief.md` | Écrire les milestones en *requests* numérotées du benchmark |
+| D1 ✅ | Quatre nouveaux contextes (Experiences, Trips, Tickets, Access) | Oui | Séparer Discovery de Trips (5 contextes) si la découverte doit vivre sans compte |
+| D2 ✅ | MVP = Explorer La Rochelle (M1–M3) | Oui | Commencer par Access (M5) si un partenaire festival attend |
 | D3 | Généraliser `Payment` (aujourd'hui lié à une réservation de logement) à un objet payé | Oui, en M6, chemin logement inchangé | Un second agrégat `TicketPayment` dans Payments (duplication des webhooks) |
 | D4 | Fournisseur de vérification d'identité (payant) | Reporté à M9 ; aucun choix sans validation | — |
 | D5 | Source externe n°1 | DATAtourisme (Licence Ouverte Etalab, à vérifier) ; OpenStreetMap (ODbL, *share-alike* sur base dérivée) et OpenAgenda (licence par agenda) à analyser juridiquement | — |
