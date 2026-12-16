@@ -125,7 +125,8 @@ export class BookingLapsedEvent extends DomainEvent<{ bookingId: string; listing
 
 /**
  * The traveller sent a proof of transfer, as Payments says: the booking does not lapse while the host side checks it, and keeps its
- * deadline (feature 73). `proofId` is the proof's id as Payments made it; `at` when Booking heard it, an ISO instant.
+ * deadline (feature 73), or a payment is under way at the provider (ADR 76). `proofId` is what holds it, as Payments made it: the
+ * proof's id, or the payment's; `at` when Booking heard it, an ISO instant.
  */
 export class BookingLapseHeldEvent extends DomainEvent<{
   bookingId: string;
@@ -135,8 +136,8 @@ export class BookingLapseHeldEvent extends DomainEvent<{
 }> {}
 
 /**
- * The host side contested the proof that held the lapse, as Payments says: the booking lapses again under its original deadline, at
- * the next sweep once it has passed (feature 73).
+ * The host side contested the proof that held the lapse, or the payment that held it failed, as Payments says: the booking lapses
+ * again under its original deadline, at the next sweep once it has passed (feature 73, ADR 76).
  */
 export class BookingLapseResumedEvent extends DomainEvent<{
   bookingId: string;

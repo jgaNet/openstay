@@ -33,6 +33,8 @@ import { ContestTransferCommandEvent } from '@Contexts/Payments/Application/Comm
 import { ContestTransferCommandHandler } from '@Contexts/Payments/Application/Commands/ContestTransfer/ContestTransferCommandHandler';
 import { GetTransferProofQueryHandler } from '@Contexts/Payments/Application/Queries/GetTransferProof/GetTransferProofQueryHandler';
 import { TransferProofSentHandler } from '@Contexts/Payments/Application/Events/TransferProofSentHandler';
+import { PaymentStartedHandler } from '@Contexts/Payments/Application/Events/PaymentStartedHandler';
+import { PaymentFailedHandler } from '@Contexts/Payments/Application/Events/PaymentFailedHandler';
 import { TransferContestedHandler } from '@Contexts/Payments/Application/Events/TransferContestedHandler';
 import { PostgresTransferProofFiles } from '@Contexts/Payments/Infrastructure/PostgresTransferProofFiles';
 import { ApplyProviderEventEventCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyProviderEvent/ApplyProviderEventEventCommandEvent';
@@ -100,6 +102,8 @@ import {
   PaymentSucceededEvent,
   TransferContestedEvent,
   TransferProofSentEvent,
+  PaymentStartedEvent,
+  PaymentFailedEvent,
 } from '@Contexts/Payments/Domain/Payment/PaymentEvents';
 import { PostgresProviderEvents } from '@Contexts/Payments/Infrastructure/PostgresProviderEvents';
 import { PostgresPayoutAccountQueries } from '@Contexts/Payments/Infrastructure/PostgresPayoutAccountQueries';
@@ -482,6 +486,14 @@ export function paymentsWiring(
       {
         event: TransferProofSentEvent,
         handlers: [new TransferProofSentHandler()],
+      },
+      {
+        event: PaymentStartedEvent,
+        handlers: [new PaymentStartedHandler(clock)],
+      },
+      {
+        event: PaymentFailedEvent,
+        handlers: [new PaymentFailedHandler(clock)],
       },
       {
         event: InvoicingDetailsDeclaredEvent,

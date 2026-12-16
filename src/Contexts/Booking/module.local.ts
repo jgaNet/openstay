@@ -96,8 +96,12 @@ import {
   BookingPaidIntegrationEvent,
   TransferContestedIntegrationEvent,
   TransferProofSentIntegrationEvent,
+  BookingPaymentStartedIntegrationEvent,
+  BookingPaymentFailedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
 import { TransferProofSentIntegrationEventHandler } from '@Contexts/Booking/Application/Events/TransferProofSentIntegrationEventHandler';
+import { BookingPaymentStartedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingPaymentStartedIntegrationEventHandler';
+import { BookingPaymentFailedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingPaymentFailedIntegrationEventHandler';
 import { TransferContestedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/TransferContestedIntegrationEventHandler';
 import { BookingDeclaredPaidIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingDeclaredPaidIntegrationEventHandler';
 import { AccountClosedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountClosedIntegrationEventHandler';
@@ -558,6 +562,14 @@ export function bookingWiring(
       {
         event: TransferContestedIntegrationEvent,
         handlers: [new TransferContestedIntegrationEventHandler(bookings, clock)],
+      },
+      {
+        event: BookingPaymentStartedIntegrationEvent,
+        handlers: [new BookingPaymentStartedIntegrationEventHandler(bookings, clock)],
+      },
+      {
+        event: BookingPaymentFailedIntegrationEvent,
+        handlers: [new BookingPaymentFailedIntegrationEventHandler(bookings, clock)],
       },
       {
         event: AccountClosedIntegrationEvent,
