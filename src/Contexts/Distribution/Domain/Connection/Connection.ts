@@ -389,7 +389,16 @@ export class Connection extends AggregateRoot {
         this.note(at, { kind: 'ignored', subject: 'update', reason: 'codeExpired', nights: 0 });
         return 0;
       }
-      this.prove(at);
+      // The channel manager sent the code in time: the property is the host's, and the connection connected.
+      this.#status = 'connected';
+      this.#connectedAt = at.toISOString();
+      this.record(
+        ConnectionProvenEvent.set({
+          connectionId: this._id.value,
+          establishmentId: this.#establishmentId,
+          at: this.#connectedAt,
+        }),
+      );
     }
     if (this.#status !== 'connected') {
       this.note(at, { kind: 'ignored', subject: 'update', reason: this.#status, nights: 0 });
@@ -637,19 +646,6 @@ export class Connection extends AggregateRoot {
       reservations: this.reservations,
       activity: this.#activity.map(each => ({ ...each })),
     };
-  }
-
-  /** The channel manager sent the pending connection's hotel code in time: the property is the host's, and the connection connected. */
-  private prove(at: Date): void {
-    this.#status = 'connected';
-    this.#connectedAt = at.toISOString();
-    this.record(
-      ConnectionProvenEvent.set({
-        connectionId: this._id.value,
-        establishmentId: this.#establishmentId,
-        at: this.#connectedAt,
-      }),
-    );
   }
 
   /** Whether an update sent at `instant` is newer than the one last applied to the night. */
