@@ -5,7 +5,8 @@
 # Apps views it serves (process.cwd()/mcp-apps, read when the server starts: without them it does not start), with the one file of
 # the site a view inlines (site/ink-stamp.js, the passport's stamps), which also draws the welcome stamp of the welcome email,
 # in the type the image installs (Inter, and DejaVu Sans for the signs Inter lacks: WelcomeStampImage.ts).
-FROM node:24-slim
+# Docker Hub's official image, through Google's mirror of it: Docker Hub refuses the runners' anonymous pulls at times.
+FROM mirror.gcr.io/library/node:24-slim
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends fonts-inter fonts-dejavu-core \
