@@ -3820,6 +3820,48 @@
       }
     },
     {
+      "name": "clear_trader_information",
+      "title": "clear trader information",
+      "description": "Removes the signed-in host's trader information, when the host no longer lets as a professional: its listings then show none. Call it only when the host says so. Refused as NotAHost for an account that is not a host.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "done"
+        ],
+        "properties": {
+          "done": {
+            "type": "boolean"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "profile:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Clear trader information…",
+        "openai/toolInvocation/invoked": "Clear trader information: done",
+        "akoste/context": "Accounts",
+        "akoste/operation": "ClearTraderInformation",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
+      }
+    },
+    {
       "name": "complete_outside_stay",
       "title": "complete outside stay",
       "description": "Completes a stay taken elsewhere (stayId), imported from an outside calendar or recorded by hand: its channel, the guest's name, the guests, the amount with its currency, the notes; a field left out keeps its value, null clears it. Its nights never change here. Refused by name for a value not allowed (InvalidOutsideChannel, InvalidOutsideGuestName, InvalidOutsideGuests, InvalidOutsideAmount, OutsideAmountWithoutCurrency, InvalidCurrency, InvalidOutsideNotes), a cancelled stay (OutsideStayCancelled), or a caller who is not its host (NotTheStayHost).",
@@ -8775,6 +8817,108 @@
         "openai/toolInvocation/invoked": "Declare tourist tax: done",
         "akoste/context": "Listings",
         "akoste/operation": "DeclareTouristTax",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
+      }
+    },
+    {
+      "name": "declare_trader_information",
+      "title": "declare trader information",
+      "description": "Declares, or changes, the trader information of a signed-in host who lets as a professional: legalName (1 to 200 characters), registrationNumber (SIRET, RCS…, 1 to 50), address (the registered office, 1 to 500), and the consumer mediator it adheres to, mediator {name, website} (an https address), or null for none. Travellers see it on the host's listings. Write only what the host gave, and ask for the mediator rather than guess it; a private host declares nothing. Answers the information as it now stands. Refusals: TraderLegalNameLength, TraderRegistrationNumberLength, TraderAddressLength, TraderMediatorNameLength, TraderMediatorWebsite, NotAHost.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "legalName",
+          "registrationNumber",
+          "address"
+        ],
+        "properties": {
+          "legalName": {
+            "type": "string"
+          },
+          "registrationNumber": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "mediator": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "name",
+              "website"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "website": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "legalName",
+          "registrationNumber",
+          "address",
+          "mediator"
+        ],
+        "properties": {
+          "legalName": {
+            "type": "string"
+          },
+          "registrationNumber": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "mediator": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "name",
+              "website"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "website": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "profile:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Declare trader information…",
+        "openai/toolInvocation/invoked": "Declare trader information: done",
+        "akoste/context": "Accounts",
+        "akoste/operation": "DeclareTraderInformation",
         "akoste/risk": "L2",
         "akoste/approval": "none"
       }
@@ -21363,7 +21507,7 @@
     {
       "name": "get_trader_information",
       "title": "get trader information",
-      "description": "The trader information the host declared (legal name, registration number, address, and the consumer mediator it adheres to, or null when it named none), or none while private. Declaring it stays on Akoste's web.",
+      "description": "The trader information the host declared (legal name, registration number, address, and the consumer mediator it adheres to, or null when it named none), or none while private. declare_trader_information declares or changes it.",
       "inputSchema": {
         "type": "object",
         "properties": {}

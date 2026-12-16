@@ -10,7 +10,12 @@ import {
   GetMyOrganisationsResSchema,
   GetOrganisationResSchema,
 } from '@Contexts/Accounts/Presentation/API/REST/Routes/organisations.routes.schema';
-import { GetTraderResSchema } from '@Contexts/Accounts/Presentation/API/REST/Routes/trader.routes.schema';
+import { ClearTraderInformationCommandEvent } from '@Contexts/Accounts/Application/Commands/ClearTraderInformation/ClearTraderInformationCommandEvent';
+import { DeclareTraderInformationCommandEvent } from '@Contexts/Accounts/Application/Commands/DeclareTraderInformation/DeclareTraderInformationCommandEvent';
+import {
+  DeclareTraderBodySchema,
+  GetTraderResSchema,
+} from '@Contexts/Accounts/Presentation/API/REST/Routes/trader.routes.schema';
 import { GetNoticePreferencesQueryHandler } from '@Contexts/Notifications/Application/Queries/GetNoticePreferences/GetNoticePreferencesQueryHandler';
 import { GetNoticePreferencesResSchema } from '@Contexts/Notifications/Presentation/API/REST/Routes/notice-preferences.routes.schema';
 import { ConfirmTransferCommandEvent } from '@Contexts/Payments/Application/Commands/ConfirmTransfer/ConfirmTransferCommandEvent';
@@ -573,6 +578,44 @@ export const moneyOperations: Operation[] = [
     (_input, context, application) =>
       application.getModule('Accounts').getQuery(GetTraderInformationQueryHandler).handle(undefined, context),
   ),
+  // A professional host's trader information (request 78), with the consumer mediator it adheres to (terms, article 6.9): declared,
+  // or declared again to change it, it is read back as travellers see it on the host's listings; cleared, the host is private again.
+  {
+    name: 'DeclareTraderInformation',
+    kind: 'command',
+    context: 'Accounts',
+    anonymous: false,
+    idempotent: true,
+    input: DeclareTraderBodySchema as unknown as JsonSchema,
+    output: answer(GetTraderResSchema as unknown as Answers),
+    command: input => {
+      const mediator = input.mediator as { name?: unknown; website?: unknown } | null | undefined;
+      return DeclareTraderInformationCommandEvent.set({
+        legalName: String(input.legalName),
+        registrationNumber: String(input.registrationNumber),
+        address: String(input.address),
+        mediator: mediator ? { name: String(mediator.name), website: String(mediator.website) } : null,
+      });
+    },
+    async run(input, context, application) {
+      return publishThen(this.command!, input, context, () =>
+        application.getModule('Accounts').getQuery(GetTraderInformationQueryHandler).handle(undefined, context),
+      );
+    },
+  },
+  {
+    name: 'ClearTraderInformation',
+    kind: 'command',
+    context: 'Accounts',
+    anonymous: false,
+    idempotent: true,
+    input: NOTHING,
+    output: { type: 'object', required: ['done'], properties: { done: { type: 'boolean' } } },
+    command: () => ClearTraderInformationCommandEvent.set({}),
+    async run(input, context) {
+      return publishThen(this.command!, input, context, done({}));
+    },
+  },
   query(
     'GetMyOrganisations',
     'Accounts',
