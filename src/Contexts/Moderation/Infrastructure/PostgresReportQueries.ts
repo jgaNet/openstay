@@ -1,7 +1,12 @@
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
-import { ReportKind, ReportStatus } from '@Contexts/Moderation/Domain/ModerationCase/DTOs';
-import { ReportQueueItem, ReportReadModel } from '@Contexts/Moderation/Domain/ModerationCase/ReadModels';
+import { AppealStatus, ReportKind, ReportStatus } from '@Contexts/Moderation/Domain/ModerationCase/DTOs';
+import {
+  AppealQueueItem,
+  AppealReadModel,
+  ReportQueueItem,
+  ReportReadModel,
+} from '@Contexts/Moderation/Domain/ModerationCase/ReadModels';
 import { IReportQueries } from '@Contexts/Moderation/Domain/ModerationCase/Ports/IReportQueries';
 
 import { MODERATION_SCHEMA } from './ModerationSchema';
@@ -18,6 +23,20 @@ type Row = {
   note: string | null;
   closed_by: string | null;
   closed_at: string | null;
+  appeal_reason: string | null;
+  appeal_made_at: string | null;
+  appeal_status: AppealStatus | null;
+  appeal_note: string | null;
+  appeal_answered_by: string | null;
+  appeal_answered_at: string | null;
+};
+
+type AppealRow = Row & { owner_id: string };
+
+const APPEAL_STATUS: Record<AppealStatus, AppealReadModel['status']> = {
+  OPEN: 'open',
+  CONFIRMED: 'confirmed',
+  REVERSED: 'reversed',
 };
 
 const STATUS: Record<ReportStatus, ReportReadModel['status']> = {
@@ -41,7 +60,37 @@ export class PostgresReportQueries implements IReportQueries {
       note: row.note,
       closedBy: row.closed_by,
       closedAt: row.closed_at,
+      appeal:
+        row.appeal_status === null
+          ? null
+          : {
+              status: APPEAL_STATUS[row.appeal_status],
+              reason: row.appeal_reason!,
+              madeAt: row.appeal_made_at!,
+              note: row.appeal_note,
+              answeredBy: row.appeal_answered_by,
+              answeredAt: row.appeal_answered_at,
+            },
     };
+  }
+
+  async listOpenAppeals(): Promise<AppealQueueItem[]> {
+    const rows = await this.database.all<AppealRow>(
+      `SELECT r.*, c.owner_id FROM moderation_case_reports AS r
+       JOIN moderation_subject_cases AS c ON c.id = r.case_id
+       WHERE r.appeal_status = 'OPEN' ORDER BY r.appeal_made_at, r.seq`,
+    );
+    return rows.map(row => ({
+      reportId: row.id,
+      kind: row.subject_kind,
+      subjectId: row.subject_id,
+      ownerId: row.owner_id,
+      reason: row.appeal_reason!,
+      madeAt: row.appeal_made_at!,
+      decisionNote: row.note!,
+      decidedBy: row.closed_by!,
+      decidedAt: row.closed_at!,
+    }));
   }
 
   async countOpen(): Promise<number> {

@@ -1,0 +1,18 @@
+operation: AppealReport
+context: Moderation
+mcp:
+  name: appeal_report
+  description: >-
+    Appeals a moderation decision that concerns the caller (their message hidden, review removed, listing suspended or passport
+    photo deleted), on the report named in the notice they received, with the reason they give (1 to 2,000 characters), once and
+    within six months of the decision. Another administrator than the one who decided reviews it, and the caller is told the
+    answer. Answers the report's id and that the appeal is open. Refused NotTheOwner to anyone the decision does not concern,
+    DecisionNotUpheld for a decision that took nothing away, AlreadyAppealed, AppealPeriodOver, InvalidAppealReason.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [profile:write]
+execution:
+  idempotent: false

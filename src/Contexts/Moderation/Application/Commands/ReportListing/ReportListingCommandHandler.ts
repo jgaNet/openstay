@@ -35,6 +35,7 @@ export class ReportListingCommandHandler extends CommandHandler<ReportListingCom
     const moderationCase = (await this.cases.findBySubject(subject)) ?? ModerationCase.open(subject);
     const reported = moderationCase.reportListing({
       reporterId,
+      ownerId: listing.hostId,
       reason: payload.reason,
       details: payload.details,
       at: this.clock(),

@@ -640,7 +640,6 @@ relationships:
     downstream: Notifications
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
-    planned: true
     why: >-
       A decision on a report must be told to the people it concerns: each reporter learns its outcome, and the account the
       subject belongs to learns what was removed and why, and until when it can appeal (Digital Services Act, art. 16, 17 and 20).

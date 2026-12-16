@@ -2,6 +2,7 @@ import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Dom
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import {
+  AccountSuspensionNoticeBody,
   NoticeBody,
   NoticeKind,
   NoticeSnapshot,
@@ -263,6 +264,28 @@ function columnsOf(body: NoticeBody) {
     const rest = { accountId: body.accountId, termsVersion: body.termsVersion, effectiveAt: body.effectiveAt };
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
   }
+  // A decision of Moderation's, a suspension and a reinstatement keep their fields as JSON, as the newer kinds do (ADR 154).
+  if (body.kind === 'moderation-decided') {
+    const rest = {
+      accountId: body.accountId,
+      role: body.role,
+      reportId: body.reportId,
+      subject: body.subject,
+      subjectId: body.subjectId,
+      outcome: body.outcome,
+      note: body.note,
+      appealUntil: body.appealUntil,
+    };
+    return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
+  }
+  if (isAccountSuspensionNotice(body)) {
+    const rest = { accountId: body.accountId, reason: body.reason, at: body.at };
+    return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
+  }
+  if (body.kind === 'listing-reinstated') {
+    const rest = { hostId: body.hostId, listingId: body.listingId, title: body.title, note: body.note, at: body.at };
+    return { ...none, hostId: body.hostId, listingId: body.listingId, bodyJson: JSON.stringify(rest) };
+  }
   if (body.kind === 'password-changed') {
     const rest = { accountId: body.accountId, at: body.at };
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
@@ -351,6 +374,11 @@ function columnsOf(body: NoticeBody) {
   return { ...none, hostId: body.hostId, bookingId: body.bookingId };
 }
 
+/** A suspension's notice or a reinstatement's: a guard, since a kind of two values does not narrow the body by itself. */
+function isAccountSuspensionNotice(body: NoticeBody): body is AccountSuspensionNoticeBody {
+  return body.kind === 'account-suspended' || body.kind === 'account-reinstated';
+}
+
 /** An outside calendar's notice, of either kind: a guard, since a kind of two values does not narrow the body by itself. */
 function isOutsideCalendarNotice(body: NoticeBody): body is OutsideCalendarNoticeBody {
   return body.kind === 'outside-calendar-stopped' || body.kind === 'outside-calendar-answering';
@@ -368,6 +396,10 @@ export function toSnapshot(row: NoticeRow): NoticeSnapshot {
     row.kind === 'deposit-hold-failed' ||
     row.kind === 'welcome' ||
     row.kind === 'terms-announced' ||
+    row.kind === 'moderation-decided' ||
+    row.kind === 'account-suspended' ||
+    row.kind === 'account-reinstated' ||
+    row.kind === 'listing-reinstated' ||
     row.kind === 'outside-calendar-stopped' ||
     row.kind === 'outside-calendar-answering'
   ) {

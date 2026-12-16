@@ -1,5 +1,10 @@
 import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
 import { WelcomeStamp } from '@Contexts/Notifications/Infrastructure/WelcomeStampImage';
+import {
+  accountSuspensionWords,
+  listingReinstatedWords,
+  moderationDecidedWords,
+} from '@Contexts/Notifications/Infrastructure/ModerationNoticeWords';
 
 /** A notice as an email reads it: its subject, its plain text, and the same text laid out in the site's design. */
 export interface NoticeEmail {
@@ -632,6 +637,29 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
           };
     }
 
+    // A moderation decision, a suspension or a reinstatement (ADR 154): the words are ModerationNoticeWords', the administrator's
+    // note quoted as the statement of reasons.
+    case 'moderation-decided':
+    case 'account-suspended':
+    case 'account-reinstated':
+    case 'listing-reinstated': {
+      const words =
+        notice.kind === 'moderation-decided'
+          ? moderationDecidedWords(notice, lang)
+          : notice.kind === 'listing-reinstated'
+            ? listingReinstatedWords(notice, lang)
+            : accountSuspensionWords(notice, lang);
+      return {
+        subject: words.title,
+        blocks: [
+          ...words.paragraphs.map(paragraph),
+          ...(words.quote !== null ? [{ kind: 'quote', text: words.quote, indented: true } as Block] : []),
+          ...words.after.map(paragraph),
+          action(words.action.label, page(words.action.path)),
+        ],
+      };
+    }
+
     case 'terms-announced': {
       // A new version announced before it takes effect (terms, article 4.2): which one, from when, and where to read it.
       const day = new Date(notice.effectiveAt).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', {
@@ -1009,6 +1037,9 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'monthly-donation-interrupted':
     case 'welcome':
     case 'terms-announced':
+    case 'moderation-decided':
+    case 'account-suspended':
+    case 'account-reinstated':
     case 'invoice-issued':
     case 'deposit-hold-failed':
       return { accountId: notice.accountId };
@@ -1020,6 +1051,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'stay-paid':
     case 'setting-proposal-decided':
     case 'invoice-awaiting-host':
+    case 'listing-reinstated':
       return { accountId: notice.hostId };
     case 'arrival-instructions':
     case 'administrator-acting':

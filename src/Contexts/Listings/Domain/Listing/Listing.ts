@@ -89,6 +89,7 @@ import {
   ArrivalDaysSetEvent,
   BookingWindowSetEvent,
   ListingReinstatedEvent,
+  ListingModerationSuspensionLiftedEvent,
   ListingVerifiedEvent,
   ListingVerificationRequestedEvent,
   ListingVerificationRefusedEvent,
@@ -1305,9 +1306,25 @@ export class Listing extends AggregateRoot {
         note: note.value,
         adminId: by.value,
         at: at.toISOString(),
+        hostId: this.#hostId.value,
+        title: this.#description.value.title,
       }),
     );
     return Result.ok();
+  }
+
+  /**
+   * The upheld decision that suspended the listing by moderation was reversed on appeal (ADR 154): it is published again, as a
+   * reinstatement makes it, with no administrator's note of its own. A listing not suspended by moderation (reinstated already, or
+   * archived since) is left as it is; says whether it changed, so that a reaction saves only what it changed.
+   */
+  liftModerationSuspension(): boolean {
+    if (this.#status !== ListingStatus.SUSPENDED || this.#suspendedBy !== SuspendedBy.MODERATION) return false;
+
+    this.#status = ListingStatus.PUBLISHED;
+    this.#suspendedBy = null;
+    this.record(ListingModerationSuspensionLiftedEvent.set({ listingId: this._id.value }));
+    return true;
   }
 
   /**

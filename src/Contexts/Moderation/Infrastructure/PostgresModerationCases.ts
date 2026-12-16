@@ -2,6 +2,7 @@ import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Dom
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import {
+  AppealStatus,
   CaseSubject,
   ModerationCaseSnapshot,
   ReportEntrySnapshot,
@@ -13,7 +14,7 @@ import { IModerationCaseRepository } from '@Contexts/Moderation/Domain/Moderatio
 
 import { MODERATION_SCHEMA } from './ModerationSchema';
 
-type CaseRow = { id: string; subject_kind: ReportKind; subject_id: string; version: number };
+type CaseRow = { id: string; subject_kind: ReportKind; subject_id: string; owner_id: string | null; version: number };
 type ReportRow = {
   id: string;
   reporter_id: string;
@@ -24,6 +25,12 @@ type ReportRow = {
   note: string | null;
   closed_by: string | null;
   closed_at: string | null;
+  appeal_reason: string | null;
+  appeal_made_at: string | null;
+  appeal_status: AppealStatus | null;
+  appeal_note: string | null;
+  appeal_answered_by: string | null;
+  appeal_answered_at: string | null;
 };
 
 /**
@@ -60,14 +67,16 @@ export class PostgresModerationCases implements IModerationCaseRepository {
       const changes =
         s.version === 0
           ? await this.database.run(
-              'INSERT INTO moderation_subject_cases (id, subject_kind, subject_id, version) VALUES (?, ?, ?, 1) ON CONFLICT (subject_kind, subject_id) DO NOTHING',
+              'INSERT INTO moderation_subject_cases (id, subject_kind, subject_id, owner_id, version) VALUES (?, ?, ?, ?, 1) ON CONFLICT (subject_kind, subject_id) DO NOTHING',
               s.id,
               s.kind,
               s.subjectId,
+              s.ownerId,
             )
           : await this.database.run(
-              'UPDATE moderation_subject_cases SET version = ? WHERE id = ? AND version = ?',
+              'UPDATE moderation_subject_cases SET version = ?, owner_id = ? WHERE id = ? AND version = ?',
               s.version + 1,
+              s.ownerId,
               s.id,
               s.version,
             );
@@ -82,10 +91,14 @@ export class PostgresModerationCases implements IModerationCaseRepository {
       for (const each of s.reports) {
         await this.database.run(
           `INSERT INTO moderation_case_reports
-             (id, case_id, subject_kind, subject_id, reporter_id, reason, details, reported_at, status, note, closed_by, closed_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             (id, case_id, subject_kind, subject_id, reporter_id, reason, details, reported_at, status, note, closed_by, closed_at,
+              appeal_reason, appeal_made_at, appeal_status, appeal_note, appeal_answered_by, appeal_answered_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT (id) DO UPDATE SET
-             status = EXCLUDED.status, note = EXCLUDED.note, closed_by = EXCLUDED.closed_by, closed_at = EXCLUDED.closed_at`,
+             status = EXCLUDED.status, note = EXCLUDED.note, closed_by = EXCLUDED.closed_by, closed_at = EXCLUDED.closed_at,
+             appeal_reason = EXCLUDED.appeal_reason, appeal_made_at = EXCLUDED.appeal_made_at,
+             appeal_status = EXCLUDED.appeal_status, appeal_note = EXCLUDED.appeal_note,
+             appeal_answered_by = EXCLUDED.appeal_answered_by, appeal_answered_at = EXCLUDED.appeal_answered_at`,
           each.id,
           s.id,
           s.kind,
@@ -98,6 +111,12 @@ export class PostgresModerationCases implements IModerationCaseRepository {
           each.note,
           each.closedBy,
           each.closedAt,
+          each.appeal?.reason ?? null,
+          each.appeal?.madeAt ?? null,
+          each.appeal?.status ?? null,
+          each.appeal?.note ?? null,
+          each.appeal?.answeredBy ?? null,
+          each.appeal?.answeredAt ?? null,
         );
       }
       return Result.ok();
@@ -108,7 +127,8 @@ export class PostgresModerationCases implements IModerationCaseRepository {
 
   private async load(row: CaseRow): Promise<ModerationCase> {
     const reports = await this.database.all<ReportRow>(
-      `SELECT id, reporter_id, reason, details, reported_at, status, note, closed_by, closed_at
+      `SELECT id, reporter_id, reason, details, reported_at, status, note, closed_by, closed_at,
+              appeal_reason, appeal_made_at, appeal_status, appeal_note, appeal_answered_by, appeal_answered_at
        FROM moderation_case_reports WHERE case_id = ? ORDER BY seq`,
       row.id,
     );
@@ -117,6 +137,7 @@ export class PostgresModerationCases implements IModerationCaseRepository {
       version: row.version,
       kind: row.subject_kind,
       subjectId: row.subject_id,
+      ownerId: row.owner_id,
       reports: reports.map((each): ReportEntrySnapshot => ({
         id: each.id,
         reporterId: each.reporter_id,
@@ -127,6 +148,17 @@ export class PostgresModerationCases implements IModerationCaseRepository {
         note: each.note,
         closedBy: each.closed_by,
         closedAt: each.closed_at,
+        appeal:
+          each.appeal_status === null
+            ? null
+            : {
+                reason: each.appeal_reason!,
+                madeAt: each.appeal_made_at!,
+                status: each.appeal_status,
+                note: each.appeal_note,
+                answeredBy: each.appeal_answered_by,
+                answeredAt: each.appeal_answered_at,
+              },
       })),
     });
   }

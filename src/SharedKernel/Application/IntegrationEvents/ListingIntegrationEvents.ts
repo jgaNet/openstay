@@ -19,3 +19,18 @@ export interface SettingProposalDecidedPayload {
 }
 
 export class SettingProposalDecidedIntegrationEvent extends IntegrationEvent<SettingProposalDecidedPayload> {}
+
+/**
+ * An administrator reinstated a listing that moderation suspended (ADR 154): its host is told, with the administrator's note.
+ * `listingId` is the listing, the thing it announces, `hostId` its host, `title` its title as the host wrote it, `note` the
+ * administrator's and `at` when it was decided, in ISO 8601. A consumer must tolerate the same fact twice.
+ */
+export interface ListingReinstatedPayload {
+  listingId: string;
+  hostId: string;
+  title: string;
+  note: string;
+  at: string;
+}
+
+export class ListingReinstatedIntegrationEvent extends IntegrationEvent<ListingReinstatedPayload> {}

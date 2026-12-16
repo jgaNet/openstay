@@ -97,3 +97,87 @@ export class ReportNotFound extends Exception {
     super({ service: 'Moderation', type: 'ReportNotFound', message: 'No report has this id', context: { id } });
   }
 }
+
+/** Only the account the subject of a decision belongs to appeals it (ADR 154). */
+export class NotTheOwner extends Exception {
+  constructor(reportId: string) {
+    super({
+      service: 'Moderation',
+      type: 'NotTheOwner',
+      message: 'Only the person the decision concerns appeals it',
+      context: { reportId },
+    });
+  }
+}
+
+/** Only an upheld decision is appealed: a dismissed one, or a report not yet decided, is not (ADR 154). */
+export class DecisionNotUpheld extends Exception {
+  constructor(reportId: string, status: string) {
+    super({
+      service: 'Moderation',
+      type: 'DecisionNotUpheld',
+      message: 'Only an upheld decision can be appealed',
+      context: { reportId, status },
+    });
+  }
+}
+
+/** A decision is appealed once (ADR 154). */
+export class AlreadyAppealed extends Exception {
+  constructor(reportId: string) {
+    super({
+      service: 'Moderation',
+      type: 'AlreadyAppealed',
+      message: 'This decision was appealed already',
+      context: { reportId },
+    });
+  }
+}
+
+/** A decision is appealed within six months of it, and no later (ADR 154). */
+export class AppealPeriodOver extends Exception {
+  constructor(reportId: string, appealUntil: string) {
+    super({
+      service: 'Moderation',
+      type: 'AppealPeriodOver',
+      message: 'The six months to appeal this decision are over',
+      context: { reportId, appealUntil },
+    });
+  }
+}
+
+/** The reason of an appeal is 1 to 2,000 characters. */
+export class InvalidAppealReason extends Exception {
+  constructor(length: number | null) {
+    super({
+      service: 'Moderation',
+      type: 'InvalidAppealReason',
+      message: 'A reason is 1 to 2,000 characters',
+      context: { length },
+    });
+  }
+}
+
+/** No appeal of this decision waits for an answer (ADR 154). */
+export class NoOpenAppeal extends Exception {
+  constructor(reportId: string) {
+    super({
+      service: 'Moderation',
+      type: 'NoOpenAppeal',
+      message: 'No appeal of this decision waits for an answer',
+      context: { reportId },
+    });
+  }
+}
+
+/** An appeal is answered by another administrator than the one who took the decision (ADR 154, DSA art. 20). */
+export class CannotAnswerOwnDecision extends Exception {
+  constructor(reportId: string) {
+    super({
+      service: 'Moderation',
+      type: 'CannotAnswerOwnDecision',
+      message: 'Another administrator than the one who decided answers the appeal',
+      context: { reportId },
+    });
+  }
+}

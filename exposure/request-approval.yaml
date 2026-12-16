@@ -18,8 +18,8 @@ mcp:
     checkOut (YYYY-MM-DD) as previewed. For a refund: "RefundBooking", intentionId the booking's id, the digest
     preview_refund answers, and arguments amount (in cents) and reason. For bank details: "ApplyBankDetailsProposal",
     intentionId the proposal's id and its digest; no arguments. For an administrator's decision: "VerifyListing" or
-    "ReinstateListing" with arguments note, "RefuseListingVerification" with arguments reason, "DismissReport" or
-    "UpholdReport" with arguments note; intentionId the listing's or the report's id, and the digest the read answers. For a
+    "ReinstateListing" with arguments note, "RefuseListingVerification" with arguments reason, "DismissReport",
+    "UpholdReport", "ConfirmAppeal" or "ReverseAppeal" with arguments note; intentionId the listing's or the report's id, and the digest the read answers. For a
     message to accounts: "MessageAccounts", intentionId the audience's kind, the digest count_audience answers, and arguments
     text and, for chosen accounts, accountIds.
     Hand the person the URL, then call wait_for_approval: nothing here grants, and no tool can — the person grants or

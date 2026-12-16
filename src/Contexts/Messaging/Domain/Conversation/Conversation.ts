@@ -17,6 +17,7 @@ import {
   ConversationReadEvent,
   ConversationStartedEvent,
   MessageHiddenEvent,
+  MessageShownAgainEvent,
   MessageReportedEvent,
   MessageSentEvent,
 } from './ConversationEvents';
@@ -385,6 +386,20 @@ export class Conversation extends AggregateRoot {
     if (this.#hidden.has(messageId)) return Result.ok();
     this.#hidden.add(messageId);
     this.record(MessageHiddenEvent.set({ conversationId: this._id.value, messageId }));
+    return Result.ok();
+  }
+
+  /**
+   * The decision that hid the message was reversed on appeal (ADR 154): it is shown again to both parties. A message not hidden changes
+   * nothing and records nothing, so a reversal delivered twice is no second fact; one that is not in the conversation is refused.
+   */
+  showAgain(messageId: string): IResult<undefined> {
+    if (!this.#messages.some(each => each.id.value === messageId)) {
+      return Result.fail(new NotFoundException('Messaging', 'Message not found'));
+    }
+    if (!this.#hidden.has(messageId)) return Result.ok();
+    this.#hidden.delete(messageId);
+    this.record(MessageShownAgainEvent.set({ conversationId: this._id.value, messageId }));
     return Result.ok();
   }
 

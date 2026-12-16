@@ -12,13 +12,25 @@ export class AccountClosedIntegrationEvent extends IntegrationEvent<{ accountId:
  * Accounts for Booking, which keeps the host's listings out of search and cancels its stays to come by the platform. `accountId`
  * is the id of the suspended account.
  */
-export class AccountSuspendedIntegrationEvent extends IntegrationEvent<{ accountId: string }> {}
+export class AccountSuspendedIntegrationEvent extends IntegrationEvent<{
+  accountId: string;
+  /** The reason the administrator gave, told to the account's holder (ADR 154); absent from a fact published before. */
+  reason?: string;
+  /** When it was decided, in ISO 8601 (ADR 154); absent from a fact published before. */
+  at?: string;
+}> {}
 
 /**
  * An administrator reinstated a suspended account: it signs in again and its published listings are found and booked again
  * (request 66). Published by Accounts for Booking. `accountId` is the id of the reinstated account.
  */
-export class AccountReinstatedIntegrationEvent extends IntegrationEvent<{ accountId: string }> {}
+export class AccountReinstatedIntegrationEvent extends IntegrationEvent<{
+  accountId: string;
+  /** The administrator's note, told to the account's holder (ADR 154); absent from a fact published before. */
+  note?: string;
+  /** When it was decided, in ISO 8601 (ADR 154); absent from a fact published before. */
+  at?: string;
+}> {}
 
 /**
  * An account asked for a code to verify its email (request 76): Notifications sends the code to `email`, as a security notice

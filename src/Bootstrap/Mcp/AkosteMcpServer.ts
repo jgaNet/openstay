@@ -180,8 +180,9 @@ export const INSTRUCTIONS =
   'the preview is shown again; call request_approval only after their yes. ' +
   'For an administrator (moderation:read, moderation:write): a verification document is never read, opened or ' +
   'summarised here; send the administrator to documentsPage and decide only on what they say they read there; each ' +
-  'decision (verify_listing, refuse_listing_verification, reinstate_listing, dismiss_report, uphold_report) runs on ' +
-  'their approval, asked with the digest the read answers, after showing them the decision and its note. ' +
+  'decision (verify_listing, refuse_listing_verification, reinstate_listing, dismiss_report, uphold_report, ' +
+  'confirm_appeal, reverse_appeal) runs on their approval, asked with the digest the read answers, after showing them ' +
+  'the decision and its note; a note on a report or an appeal is sent to the person the decision concerns. ' +
   'A message to accounts as the Akoste team (message_accounts) runs on their approval too: show them the text and how ' +
   'many accounts count_audience says it reaches, and ask with the digest count_audience answers for that audience and text. ' +
   'An administrator who starts acting as an account (start_acting_as, on their explicit request, with their reason) is that ' +

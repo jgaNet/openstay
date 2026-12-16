@@ -198,8 +198,15 @@ export class PostgresConversations implements IConversationRepository {
         each.reportedAt,
       );
     }
-    // A message hidden by an upheld report is stored once: the primary key on the message refuses a second hiding.
-    for (const messageId of s.hiddenMessageIds ?? []) {
+    // A message hidden by an upheld report is stored once: the primary key on the message refuses a second hiding. One shown again,
+    // its decision reversed on appeal (ADR 154), is hidden no more.
+    const hiddenIds = s.hiddenMessageIds ?? [];
+    await this.database.run(
+      `DELETE FROM conversation_hidden_messages WHERE conversation_id = ?${hiddenIds.length ? ` AND message_id NOT IN (${hiddenIds.map(() => '?').join(', ')})` : ''}`,
+      s.id,
+      ...hiddenIds,
+    );
+    for (const messageId of hiddenIds) {
       await this.database.run(
         'INSERT INTO conversation_hidden_messages (message_id, conversation_id) VALUES (?, ?) ON CONFLICT DO NOTHING',
         messageId,

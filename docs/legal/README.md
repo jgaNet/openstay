@@ -17,6 +17,18 @@ them before publishing.**
   unforeseen danger is not modelled: such a version still waits 15 days.
 - **Minimum age of eighteen** (art. 3.1). Accepting the terms is the declaration: the sign-up form asks for a ticked box « J'ai 18 ans
   ou plus et j'accepte les conditions d'utilisation », and the account page's acceptance button says the same. No age is stored.
+- **A moderation decision is explained to the people it concerns, and can be appealed** (art. 18.2, 18.4, 18.5; DSA art. 16,
+  17 and 20; ADR 154). The administrator's note is the statement of reasons. When a report is upheld, the owner of the
+  content (the author of a message or a review, the host of a listing, the account of a passport photo) is told in the app and by
+  email that it was taken down, why, and until when (six months) it can be appealed, with a link to `/appeal/?report=<id>`; upheld
+  or dismissed, those who reported it are told what was decided, without the note (a reporter who owns the content is told as
+  its owner only). These notices are owed: no preference turns them off. The
+  owner appeals once, with a reason (`POST /v1/reports/{id}/appeal`, refused `NotTheOwner`, `DecisionNotUpheld`,
+  `AlreadyAppealed`, `AppealPeriodOver`, `InvalidAppealReason`); another administrator than the one who decided confirms or
+  reverses it with a note (`/admin/reports/`, `POST /v1/admin/reports/{id}/appeal/confirm|reverse`, refused
+  `CannotAnswerOwnDecision`), and a reversal gives the content back (the message shown again, the review restored, the listing
+  reinstated). The owner and the reporters are told the answer. A suspended or reinstated account, and a reinstated listing, are told why too; a
+  suspended account, which can no longer sign in, contests by writing to support.
 
 ## To fill in before publishing
 
@@ -34,12 +46,9 @@ The terms commit Akoste to the following. Until the code holds them, they are do
 
 | Commitment | Article | What is missing |
 | --- | --- | --- |
-| Tell the person affected by a moderation decision, with its reasons (DSA art. 17) | 18.4 | No notice is sent for a hidden message, a removed review, or a suspended listing or account |
-| Internal appeal within six months, reviewed by another administrator (DSA art. 20) | 18.5 | No appeal flow |
-| Tell the author of a report what was decided (DSA art. 16) | 18.2 | The decision is recorded, but the author is not told |
 | Thirty days' notice before closing a professional host's account (P2B regulation 2019/1150) | 18.4, 25 | No delayed closure |
+| Appeal of an account suspension (DSA art. 20) | 18.5 | The suspended account is told why and to write to support; the review by another administrator is done by hand |
 | Send DAC7 data to the tax authority (directive 2021/514) | 6.4 | The yearly report exists (ADR 93); the sending is done by hand |
 | Tax and social information to the host (CGI art. 242 bis) | 6.4 | To show on each payout or on the yearly statement |
 | Keep accounting records for ten years, then delete them; the administration log five years | privacy policy | No purge exists |
-| A decision that affects someone is explained to them and can be appealed (pages `/terms/`, "Signaler un contenu") | site | Same as articles 18.4 and 18.5 above |
 | Transfers outside the EU: check that each provider is certified under the Data Privacy Framework, or sign its standard contractual clauses | privacy policy | Check each provider's data processing agreement (DPA) |

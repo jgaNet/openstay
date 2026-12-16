@@ -275,6 +275,54 @@ export interface TermsAnnouncedNoticeBody {
   lang: string;
 }
 
+/** What a decision of Moderation's was about: a message, a review, a listing or a passport photo (ADR 154). */
+export type ModerationSubject = 'message' | 'review' | 'listing' | 'passport-photo';
+
+/**
+ * A decision on a report told to a person it concerns (ADR 154, DSA art. 16, 17 and 20). `role` says who they are: a `reporter` reads
+ * the `outcome` only, and its `note` is null; the `owner` of the subject reads what was removed or suspended, the administrator's note
+ * as the statement of reasons, and, for an upheld decision, until when (`appealUntil`) and how to appeal it, on the report `reportId`.
+ * Owed once per decision and person. It is not a preference: the law owes it.
+ */
+export interface ModerationDecidedNoticeBody {
+  kind: 'moderation-decided';
+  accountId: string;
+  role: 'reporter' | 'owner';
+  reportId: string;
+  subject: ModerationSubject;
+  subjectId: string;
+  outcome: 'upheld' | 'dismissed' | 'appeal-confirmed' | 'appeal-reversed';
+  note: string | null;
+  appealUntil: string | null;
+  lang: string;
+}
+
+/**
+ * An administrator suspended the account, with the reason given (`reason`), or reinstated it with a note (`reason` holds the note), at
+ * `at` (ADR 154, P2B art. 4). Owed once per decision. It is not a preference.
+ */
+export interface AccountSuspensionNoticeBody {
+  kind: 'account-suspended' | 'account-reinstated';
+  accountId: string;
+  reason: string;
+  at: string;
+  lang: string;
+}
+
+/**
+ * An administrator reinstated a listing that moderation suspended, with a note, told to its host (ADR 154): the listing and its title,
+ * the note, and when. Owed once per decision. It is not a preference.
+ */
+export interface ListingReinstatedNoticeBody {
+  kind: 'listing-reinstated';
+  hostId: string;
+  listingId: string;
+  title: string;
+  note: string;
+  at: string;
+  lang: string;
+}
+
 /**
  * What a notice says, fixed when it is made: every attempt to deliver it sends this body under the notice's own id, so the
  * service recognises a repeat. The kind names which fields the body has.
@@ -299,7 +347,10 @@ export type NoticeBody =
   | InvoiceIssuedNoticeBody
   | DepositHoldFailedNoticeBody
   | WelcomeNoticeBody
-  | TermsAnnouncedNoticeBody;
+  | TermsAnnouncedNoticeBody
+  | ModerationDecidedNoticeBody
+  | AccountSuspensionNoticeBody
+  | ListingReinstatedNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */
 export type WithoutLanguage<T> = T extends unknown ? Omit<T, 'lang'> : never;

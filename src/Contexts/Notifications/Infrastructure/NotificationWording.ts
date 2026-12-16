@@ -1,5 +1,10 @@
 import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
 import { pushMessageOf } from '@Contexts/Notifications/Infrastructure/WebPushNoticePush';
+import {
+  accountSuspensionWords,
+  listingReinstatedWords,
+  moderationDecidedWords,
+} from '@Contexts/Notifications/Infrastructure/ModerationNoticeWords';
 
 /** A notification as the inbox words it: a title, a line, and the page of the site where the account acts on it. */
 export interface NotificationWords {
@@ -34,6 +39,10 @@ export const LISTED_KINDS = [
   'deposit-hold-failed',
   'welcome',
   'terms-announced',
+  'moderation-decided',
+  'account-suspended',
+  'account-reinstated',
+  'listing-reinstated',
 ] as const;
 
 /**
@@ -173,6 +182,20 @@ export function notificationWordsOf(notice: NoticeToSend): NotificationWords | n
         ],
         page('terms/'),
       );
+    }
+    case 'moderation-decided':
+    case 'account-suspended':
+    case 'account-reinstated':
+    case 'listing-reinstated': {
+      // A decision told to the person it concerns (ADR 154): the same words as its email, the line the inbox shows.
+      const lang = fr ? 'fr' : 'en';
+      const words =
+        notice.kind === 'moderation-decided'
+          ? moderationDecidedWords(notice, lang)
+          : notice.kind === 'listing-reinstated'
+            ? listingReinstatedWords(notice, lang)
+            : accountSuspensionWords(notice, lang);
+      return { title: words.title, body: words.line, url: page(words.action.path) };
     }
     default:
       return null;
