@@ -54,10 +54,11 @@ const TRADER = {
 };
 
 /** The fake API's state: the listing, its host's trader information, what was sent, and the refusal the next command meets. */
-function world({ mediator = MEDIATOR, trader = true, refuse = null } = {}) {
+function world({ mediator = MEDIATOR, trader = true, refuse = null, roles = ['host'] } = {}) {
   const declared = trader ? { ...TRADER, mediator } : null;
   return {
     refuse,
+    roles,
     sent: [],
     trader: declared,
     listing: {
@@ -107,6 +108,13 @@ function answer(w, method, url, body) {
   const [path] = url.slice(API.length).split('?');
   const json = (status, data) => ({ status, data });
   if (method === 'GET' && path === '/conversations/unread') return json(200, { total: 0 });
+  if (method === 'GET' && path === '/accounts/me')
+    return json(200, { id: 'h1', email: 'host@example.com', roles: w.roles, emailVerified: true, twoFactor: false, language: 'fr' }); // prettier-ignore
+  if (method === 'POST' && path === '/hosts/me/trader/clear') {
+    w.sent.push({ method, path, body });
+    w.trader = null;
+    return json(200, null);
+  }
   if (method === 'GET' && path === '/listings/l1') return json(200, w.listing);
   if (method === 'GET' && path === '/listings/l1/reviews') return json(200, []);
   if (method === 'GET' && path === '/listing-settings') return json(200, []);
@@ -274,6 +282,84 @@ test('a refusal of the mediator is told in the page’s words', async () => {
     await page.fill('.trader-form input[name=mediatorWebsite]', 'http://www.mtv.travel');
     await page.click('.trader-form button[type=submit]');
     await page.waitForSelector('#alert:has-text("adresse https://")');
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+for (const { prefix, lang, declared, cleared, update, hint } of [
+  { prefix: '', lang: 'fr', declared: 'Vos informations de professionnel sont déclarées', cleared: 'Vos informations de professionnel sont retirées.', update: 'Mettre à jour', hint: 'article 6.9' }, // prettier-ignore
+  { prefix: '/en', lang: 'en', declared: 'Your professional information is declared', cleared: 'Your professional information is removed.', update: 'Update', hint: 'article 6.9' }, // prettier-ignore
+]) {
+  test(`${lang}: a host declares its trader information, with its mediator, from the account page, and removes it`, async () => {
+    const { page, context, w, errors } = await open(`${prefix}/account/`, {
+      w: world({ trader: false }),
+      wait: 'html.is-host #form-trader',
+    });
+    try {
+      const section = page.locator('section[aria-labelledby=trader-title]');
+      assert.ok(await section.isVisible());
+      assert.match(await section.textContent(), new RegExp(hint));
+      assert.equal(await page.isHidden('#trader-clear'), true);
+      await page.fill('#trader-legalName', TRADER.legalName);
+      await page.fill('#trader-registrationNumber', TRADER.registrationNumber);
+      await page.fill('#trader-address', TRADER.address);
+      await page.fill('#trader-mediatorName', ' Médiateur du tourisme et du voyage ');
+      await page.fill('#trader-mediatorWebsite', 'https://www.mtv.travel');
+      assert.deepEqual(await axe(page, 'section[aria-labelledby=trader-title]'), []);
+      await page.click('#trader-submit');
+      await page.waitForSelector(`#alert:has-text("${declared}")`);
+      assert.deepEqual(w.sent.at(-1).body, {
+        ...TRADER,
+        mediator: { name: 'Médiateur du tourisme et du voyage', website: 'https://www.mtv.travel' },
+      });
+      // Declared, the form says so, keeps what was declared, and offers to change it or to remove it.
+      await page.waitForSelector('#trader-tag:not([hidden])');
+      assert.equal((await page.textContent('#trader-submit')).trim(), update);
+      assert.equal(await page.inputValue('#trader-mediatorWebsite'), 'https://www.mtv.travel');
+      await shot(page, `trader-account-${lang}`);
+      await page.click('#trader-clear');
+      await page.waitForSelector(`#alert:has-text("${cleared}")`);
+      assert.deepEqual(w.sent.at(-1), { method: 'POST', path: '/hosts/me/trader/clear', body: undefined });
+      await page.waitForSelector('#trader-clear[hidden]', { state: 'attached' });
+      assert.equal(await page.inputValue('#trader-legalName'), '');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+test('a traveller who is not a host sees no trader form on the account page, and none is asked for', async () => {
+  const { page, context, errors } = await open('/account/', { w: world({ roles: ['traveller'] }), wait: '#me-email' });
+  const asked = [];
+  page.on('request', r => r.url().includes('/hosts/me/trader') && asked.push(r.url()));
+  try {
+    await page.waitForFunction(() => document.getElementById('me-email').textContent.length > 0);
+    await page.waitForTimeout(300);
+    assert.equal(await page.isVisible('#form-trader'), false);
+    assert.deepEqual(asked, []);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a refusal of the trader information on the account page is told in the page’s words', async () => {
+  const { page, context, errors } = await open('/account/', {
+    w: world({ trader: false, refuse: 'TraderMediatorWebsite' }),
+    wait: 'html.is-host #form-trader',
+  });
+  try {
+    await page.fill('#trader-legalName', TRADER.legalName);
+    await page.fill('#trader-registrationNumber', TRADER.registrationNumber);
+    await page.fill('#trader-address', TRADER.address);
+    await page.fill('#trader-mediatorName', 'MTV');
+    await page.fill('#trader-mediatorWebsite', 'http://www.mtv.travel');
+    await page.click('#trader-submit');
+    await page.waitForSelector('#alert:has-text("https://")');
+    assert.equal((await page.textContent('#trader-submit')).trim(), 'Déclarer');
     assert.deepEqual(errors, []);
   } finally {
     await context.close();

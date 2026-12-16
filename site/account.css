@@ -263,7 +263,7 @@
   padding: 12px 14px;
 }
 .terms-text {
-  max-height: 260px;
+  max-height: 360px;
   overflow: auto;
   white-space: pre-wrap;
   background: var(--bg);
@@ -1912,4 +1912,20 @@
 .notice-empty {
   padding: 18px 0;
   color: var(--muted);
+}
+
+/* The terms read as they are written in the account's card (terms-text.js): paragraphs, not a block of preformatted text. */
+div.terms-text {
+  white-space: normal;
+  line-height: 1.55;
+}
+div.terms-text h3 {
+  margin: 1.2rem 0 0.4rem;
+  font-size: 1rem;
+}
+div.terms-text .terms-title {
+  margin-top: 0;
+}
+div.terms-text p {
+  margin: 0 0 0.6rem;
 }

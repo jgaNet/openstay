@@ -261,7 +261,8 @@
       const day = iso => new Date(iso).toLocaleDateString(T.locale, { dateStyle: 'long' });
       metaLine.textContent =
         fill(L.termsPub, { date: day(current.effectiveAt || current.publishedAt) }) + ' · ' + current.version;
-      text.textContent = current.text;
+      // The text read as it is written: its articles listed, its paragraphs and tables (terms-text.js).
+      window.renderTerms(text, current.text, { prefix: 'account-article', contents: L.termsContents });
       text.hidden = false;
       // The next version, announced before it takes effect (terms, article 4.2): it may be accepted in advance, which stands for
       // the version in force until then.
@@ -293,6 +294,58 @@
         acceptNext.textContent = fill(L.termsAccept, { version: next.version });
         acceptNext.onclick = () => acceptVersion(next.version);
       }
+    }
+    // A professional host's trader information (ADR 80), shown to travellers on the host's listings, with the consumer mediator the
+    // host adheres to (terms, article 6.9): declared again to change it, removed for a host who no longer lets as a professional.
+    async function trader() {
+      if (!(me.roles || []).includes('host')) return;
+      const form = document.getElementById('form-trader');
+      const submit = document.getElementById('trader-submit');
+      const clear = document.getElementById('trader-clear');
+      const r = await S.call('/hosts/me/trader', { auth });
+      const declared = r.status === 200 && r.data && r.data.legalName ? r.data : null;
+      const F = form.elements;
+      F.legalName.value = (declared && declared.legalName) || '';
+      F.registrationNumber.value = (declared && declared.registrationNumber) || '';
+      F.address.value = (declared && declared.address) || '';
+      F.mediatorName.value = (declared && declared.mediator && declared.mediator.name) || '';
+      F.mediatorWebsite.value = (declared && declared.mediator && declared.mediator.website) || '';
+      document.getElementById('trader-tag').hidden = !declared;
+      submit.textContent = declared ? L.traderUpdate : L.traderDeclare;
+      clear.hidden = !declared;
+      // `busy` gives the button back its label when the work ends: the form is read again after it, with its new label.
+      form.onsubmit = async e => {
+        e.preventDefault();
+        hide();
+        let made = null;
+        await busy(submit, async () => {
+          const mediatorName = F.mediatorName.value.trim();
+          const mediatorWebsite = F.mediatorWebsite.value.trim();
+          made = await command('/hosts/me/trader', {
+            method: 'PUT',
+            body: {
+              legalName: F.legalName.value.trim(),
+              registrationNumber: F.registrationNumber.value.trim(),
+              address: F.address.value.trim(),
+              mediator: mediatorName || mediatorWebsite ? { name: mediatorName, website: mediatorWebsite } : null,
+            },
+            auth,
+          });
+        });
+        if (!made) return;
+        show('ok', L.traderDeclared);
+        await trader();
+      };
+      clear.onclick = async () => {
+        hide();
+        let made = null;
+        await busy(clear, async () => {
+          made = await command('/hosts/me/trader/clear', { auth });
+        });
+        if (!made) return;
+        show('ok', L.traderCleared);
+        await trader();
+      };
     }
     // The assistants acting for the account (ADR 104): what each was allowed, and a way to take it back.
     async function agents() {
@@ -344,6 +397,7 @@
     }
     if (!(await refresh())) return;
     await terms();
+    await trader();
     await agents();
     twoFactor();
 
