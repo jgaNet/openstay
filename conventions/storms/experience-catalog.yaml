@@ -66,6 +66,11 @@ hot_spots:
     In Experiences, public (anyone): published, unsuspended experiences within an area around a point, optionally on dates and
     within a category and a price ceiling, by distance, with a cursor. It reads the experiences only; the travel time and the
     ranking of discovery are milestone 2's.
+- question: Which categories does an experience have?
+  decision: >-
+    One to three of a closed list (the owner, 16 December 2026): nature, culture, heritage, gastronomy, sport, relaxation, family,
+    nightlife, workshops, shows and concerts; none or more than three, or one off the list, is refused by name
+    (InvalidCategories). A search may name one. Free tags come later.
 contexts:
 - id: Experiences
   commands:
