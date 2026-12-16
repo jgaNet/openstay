@@ -1,3 +1,4 @@
+import { FastifyRateLimitStoreCtor } from '@fastify/rate-limit';
 import { FastifyRequest } from 'fastify';
 
 import { RateLimit, RateLimits } from '@Bootstrap/Fastify/FastifyApplication';
@@ -23,7 +24,8 @@ export const RATE_LIMIT_WINDOW_MS = 60_000;
 
 const DEFAULT: RateLimit = { bucket: 'default', max: 600, byAccount: true };
 
-export function akosteRateLimits(apiPrefix: string): RateLimits {
+/** `store`: where the requests are counted, the database's rows in production (ADR 159); none, this process's memory. */
+export function akosteRateLimits(apiPrefix: string, store?: FastifyRateLimitStoreCtor): RateLimits {
   const api = `/${apiPrefix}`;
   const exact: Record<string, RateLimit | null> = {
     [`POST ${api}/accounts/login`]: { bucket: 'sign-in', max: 10 },
@@ -41,6 +43,7 @@ export function akosteRateLimits(apiPrefix: string): RateLimits {
   };
   return {
     windowMs: RATE_LIMIT_WINDOW_MS,
+    ...(store ? { store } : {}),
     limitOf(request: FastifyRequest): RateLimit | undefined {
       const path = pathOf(request);
       const asked = exact[`${request.method} ${path}`];

@@ -194,6 +194,7 @@ import { PostgresPromotionCodeUses } from '@Contexts/Pricing/Infrastructure/Post
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes';
 import { SignInAttempts } from '@Contexts/Accounts/Presentation/SignInAttempts';
+import { PostgresSignInFailures } from '@Contexts/Accounts/Infrastructure/PostgresSignInFailures';
 import { actingRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/acting.routes';
 import { traderRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/trader.routes';
 import { passportRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/passport.routes';
@@ -260,6 +261,7 @@ import { RequestOwedRefundsCommandEvent } from '@Contexts/Payments/Application/C
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { akosteRateLimits } from '@Bootstrap/Fastify/rateLimits';
+import { PostgresRateLimits } from '@Bootstrap/Fastify/PostgresRateLimits';
 
 /** How often the notices the outside service has not accepted are offered to it again (a retry comes within a second of a failure). */
 const NOTICE_DELIVERY_MS = 1_000;
@@ -330,7 +332,8 @@ export function trustProxyOf(value: string | undefined): number | string | undef
  * `APPROVAL_PAGE_URL`, with `{id}` for the approval's id (`<first web origin>/approvals/{id}` when not set), answered to the asker.
  * Every request is held to Akoste's limits (ADR 158, `rateLimits.ts`), counted by account or by the client's address, which is
  * read from `X-Forwarded-For` only behind the proxies `TRUST_PROXY` names (a hop count, or addresses and CIDRs; none when not set);
- * `RATE_LIMITS=off` turns them off, for the test run alone.
+ * `RATE_LIMITS=off` turns them off, for the test run alone. The requests are counted in the database, as the failed sign-ins and the
+ * wrong promotion codes are: every instance counts in the same rows, and a restart forgets nothing (ADR 159).
  * A new context is wired here as those are: its module after the others, its routes as full paths from the root, as
  * Booking's and Listings' are (docs/adr/0016-listings-mounts-its-routes-from-the-root.md).
  */
@@ -409,7 +412,7 @@ export async function createApplication({
   oauthSigningKeys = process.env.OAUTH_SIGNING_KEYS || undefined,
   mcpAuthorizationServer = process.env.MCP_AUTHORIZATION_SERVER || undefined,
   oauthFetch,
-  signInAttempts = new SignInAttempts(),
+  signInAttempts: givenSignInAttempts,
   openaiAppsChallenge = process.env.OPENAI_APPS_CHALLENGE || undefined,
   trustProxy = trustProxyOf(process.env.TRUST_PROXY),
   rateLimits = process.env.RATE_LIMITS !== 'off',
@@ -513,7 +516,10 @@ export async function createApplication({
   mcpAuthorizationServer?: string;
   /** What fetches a client's metadata document, for a suite that gives its own network. */
   oauthFetch?: typeof fetch;
-  /** The failed sign-ins counted against guessing, the API's and the authorization server's page alike (ADR 137). */
+  /**
+   * The failed sign-ins counted against guessing, the API's and the authorization server's page alike (ADR 137); when not given,
+   * counted in the database, for every instance and across a restart (ADR 159).
+   */
   signInAttempts?: SignInAttempts;
   /**
    * The proxies believed about the client's address (`TRUST_PROXY`, ADR 158): a hop count (`1`, the ingress in front), or addresses
@@ -535,6 +541,10 @@ export async function createApplication({
   // Akoste's date is the machine's time plus CLOCK_OFFSET_DAYS days, a whole number, 0 when not set (ADR 59).
   if (!Number.isInteger(clockOffsetDays)) throw new Error('CLOCK_OFFSET_DAYS is a whole number of days');
   const clock = akosteClock(clockOffsetDays, systemClock);
+  // The counters held against guessing and the requests' limits are kept in the database, written outside any request's transaction,
+  // so that every instance counts in the same rows and a restart or a deploy forgets nothing (ADR 159).
+  const signInAttempts = givenSignInAttempts ?? new SignInAttempts(new PostgresSignInFailures(database), clock);
+  const rateLimitCounts = new PostgresRateLimits(database, clock);
   // Who follows every operation is an administrator, whom Accounts decides (ADR 155): Accounts is wired below, on the Tracker's bus.
   const tracker = trackerWiring(database, clock, new TrackerAccountsAdministrators(() => accounts.accountQueries));
   // A proof of transfer nobody answered reads unconfirmed TRANSFER_CONFIRM_DAYS days after it was sent, 7 when not set (feature 73).
@@ -986,7 +996,7 @@ export async function createApplication({
     protectedResource,
     unitOfWork: () => new PostgresUnitOfWork(database),
     ...(trustProxy !== undefined ? { trustProxy } : {}),
-    ...(rateLimits ? { rateLimits: akosteRateLimits(apiPrefix) } : {}),
+    ...(rateLimits ? { rateLimits: akosteRateLimits(apiPrefix, rateLimitCounts.store()) } : {}),
   })
     .setEventBus(tracker.eventBus)
     .registerModule(tracker.module)
@@ -1157,6 +1167,10 @@ export async function createApplication({
     ]) {
       app.getEventBus().publish(command, app.executionContext('jobs'));
     }
+    // The limits' windows that have passed are forgotten (ADR 159): a key counted again opens a new one anyway.
+    rateLimitCounts
+      .forgetPast()
+      .catch(error => logger.error('The passed rate-limit windows could not be forgotten', error));
   }, jobsIntervalSeconds * 1000);
   jobs.unref();
   app.fastify.addHook('onClose', async () => clearInterval(jobs));
