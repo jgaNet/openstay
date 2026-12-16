@@ -115,3 +115,23 @@ export interface BankDetailsChangedPayload {
 
 /** Published by Payments when a host's IBAN changed: Notifications tells the host, by email and push. */
 export class BankDetailsChangedIntegrationEvent extends IntegrationEvent<BankDetailsChangedPayload> {}
+
+/**
+ * A refund made after a booking's payout was opened is owed back by the host (ADR 161): the traveller was refunded from Akoste's balance,
+ * and the host's next payouts in `currency` are reduced by `amount`, in its minor unit. `movementId` is the debt's movement, born in
+ * Payments: the thing this event announces, told once. `owed` is what the host owes in the currency once it is counted; `incurredAt` is
+ * when, ISO 8601. Delivery is at least once.
+ */
+export interface HostDebtIncurredPayload {
+  movementId: string;
+  /** The host who owes it, who is told. */
+  hostId: string;
+  bookingId: string;
+  amount: number;
+  currency: string;
+  owed: number;
+  incurredAt: string;
+}
+
+/** Published by Payments when a host owes a refund made after their payout: Notifications tells the host, by email. */
+export class HostDebtIncurredIntegrationEvent extends IntegrationEvent<HostDebtIncurredPayload> {}

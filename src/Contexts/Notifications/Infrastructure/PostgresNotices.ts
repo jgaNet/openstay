@@ -267,6 +267,17 @@ function columnsOf(body: NoticeBody) {
     const rest = { accountId: body.accountId, ibanEnding: body.ibanEnding, at: body.at };
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
   }
+  if (body.kind === 'host-debt-incurred') {
+    const rest = {
+      accountId: body.accountId,
+      bookingId: body.bookingId,
+      amount: body.amount,
+      currency: body.currency,
+      owed: body.owed,
+    };
+    // Its booking stays in the JSON alone: a booking may owe one per refund, not one per kind.
+    return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
+  }
   if (body.kind === 'email-changed') {
     const rest = { accountId: body.accountId, previousEmail: body.previousEmail, email: body.email, at: body.at };
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
@@ -367,6 +378,7 @@ export function toSnapshot(row: NoticeRow): NoticeSnapshot {
     row.kind === 'password-reset' ||
     row.kind === 'password-changed' ||
     row.kind === 'bank-details-changed' ||
+    row.kind === 'host-debt-incurred' ||
     row.kind === 'email-changed' ||
     row.kind === 'monthly-donation-interrupted' ||
     row.kind === 'invoice-awaiting-host' ||

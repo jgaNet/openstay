@@ -201,6 +201,8 @@ type MyPayouts = {
 const readPayouts = async (token: string) =>
   (await (await request('GET', '/hosts/me/payouts', undefined, token)).json()) as MyPayouts;
 
+const emailsTo = (address: string) => sent.filter(email => email.to === address);
+
 const INSTRUCTIONS = 'The key box is left of the door, code 2468.';
 
 /** A published listing of the host's, in UTC, with its arrival instructions. */
@@ -279,7 +281,7 @@ async function confirmArrival(bookingId: string, traveller: string): Promise<voi
 
 describe('A refund made after the payout is owed by the host, and deducted from their next payout (ADR 161)', () => {
   it('records what the host owes, deducts it from the next payout, and shows both on the payouts read', async () => {
-    const { host, traveller, listingId, providerAccount } = await hostAndListing('claimed');
+    const { host, hostEmail, traveller, listingId, providerAccount } = await hostAndListing('claimed');
     const admin = await account(ADMIN, ['traveller']);
 
     // A first stay is paid, the arrival confirmed, and the host is paid out for it.
@@ -337,6 +339,13 @@ describe('A refund made after the payout is owed by the host, and deducted from 
         ],
       },
     ]);
+
+    // The host is told, once, why their next payouts are lower.
+    await waitFor(
+      async () =>
+        emailsTo(hostEmail).filter(email => /retenu sur vos prochains|deducted from your next/.test(email.subject)),
+      emails => emails.length === 1,
+    );
 
     // The next stay's payout is reduced by what the host owes: the provider is asked for the rest.
     const second = await paidStay('second', await listing(host), traveller, dayFromNow(0));

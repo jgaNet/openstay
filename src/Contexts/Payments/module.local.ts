@@ -124,6 +124,8 @@ import { InvoiceAwaitingHostHandler } from '@Contexts/Payments/Application/Event
 import { InvoiceIssuedHandler } from '@Contexts/Payments/Application/Events/InvoiceIssuedHandler';
 import { IPasswordConfirmations } from '@Contexts/Payments/Application/Ports/IPasswordConfirmations';
 import { BankDetailsSetHandler } from '@Contexts/Payments/Application/Events/BankDetailsSetHandler';
+import { HostDebtIncurredHandler } from '@Contexts/Payments/Application/Events/HostDebtIncurredHandler';
+import { HostDebtIncurredEvent } from '@Contexts/Payments/Domain/HostDebt/HostDebtEvents';
 import { BankDetailsSetEvent } from '@Contexts/Payments/Domain/BankDetails/BankDetailsEvents';
 import { InvoicingDetailsDeclaredHandler } from '@Contexts/Payments/Application/Events/InvoicingDetailsDeclaredHandler';
 import { RefundSucceededHandler } from '@Contexts/Payments/Application/Events/RefundSucceededHandler';
@@ -506,6 +508,10 @@ export function paymentsWiring(
       {
         event: BankDetailsSetEvent,
         handlers: [new BankDetailsSetHandler()],
+      },
+      {
+        event: HostDebtIncurredEvent,
+        handlers: [new HostDebtIncurredHandler()],
       },
       {
         event: TransferContestedEvent,
