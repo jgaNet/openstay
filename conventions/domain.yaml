@@ -148,6 +148,14 @@ subdomains:
     contexts:
       - Distribution
 
+  - id: experiences
+    name: Experiences
+    kind: core
+    why: >-
+      What a traveller can do around a stay, or without one — an activity, an event, a place to see — published by anyone who
+      organises it, found near a place and on dates: the first step of Akoste beyond stays (ADR 154), and where it means to differ.
+    contexts:
+      - Experiences
 contexts:
   - id: Tracker
     purpose: >-
@@ -467,6 +475,34 @@ contexts:
           a booking of a unit, made on OpenStay and paid there, told to the channel manager as a reservation of its type, prepaid
           through OpenStay; its changes of dates and its cancellation are told the same way.
 
+  - id: Experiences
+    purpose: >-
+      What can be done somewhere: an experience an account or an organisation it manages publishes — its description in a
+      language and its translations, its photos, its place and time zone, its indicative price, its access mode — and when it
+      takes place: dated occurrences, or weekly opening hours with exceptional closures. Anyone finds the published ones near a
+      place and on dates. Nothing is booked here: an experience is free to attend or booked elsewhere until Tickets exists
+      (ADR 154, ADR 155).
+    language:
+      - term: Experience
+        meaning: >-
+          an activity, an event or a place to see, drafted by its organiser, published once its checklist is complete, then
+          unpublished, published again, or archived for good; suspended by moderation, apart from its organiser's choices.
+      - term: Organiser
+        meaning: the account that drafted an experience, or an organisation that account owns or manages and drafted it for.
+      - term: Access mode
+        meaning: >-
+          how a person attends: free (no booking), or external (booked at the organiser's own address, which the experience
+          carries). Booked on Akoste and by invitation come with Tickets and Access.
+      - term: Occurrence
+        meaning: >-
+          one dated time an experience takes place, a start and an end in the time zone of its place, with the capacity its
+          organiser declares, scheduled or cancelled; a weekly repetition is expanded into occurrences when it is scheduled.
+      - term: Opening hours
+        meaning: the hours of each day of the week a permanent experience is open, in the time zone of its place, with the dates it is closed.
+      - term: Indicative price
+        meaning: >-
+          free, or a price per adult and optionally per child, in the minor unit of a known currency, shown as indicative: the
+          price is paid at the organiser's, never on Akoste.
 relationships:
   - upstream: Booking
     downstream: Reviews
@@ -1250,3 +1286,45 @@ relationships:
     why: >-
       Only the owners and managers of an establishment's organisation connect it to a channel manager and map it: Distribution asks
       Accounts, through a port it owns, what the caller may do in that organisation, as Hotels does (ADR 151).
+  - upstream: Accounts
+    downstream: Experiences
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      Whether the caller owns or manages the organisation an experience is drafted for, whether they accepted the terms in force,
+      and who is an administrator are Accounts' facts: Experiences asks in its own words, through ports it owns, answered from
+      Accounts' read model, as Listings does (ADR 26, ADR 96, ADR 154).
+  - upstream: Accounts
+    downstream: Experiences
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A closed account's experiences are archived, as its listings are; those of an organisation it drafted for stay. Accounts
+      says the account closed, in its public words (feature 50).
+  - upstream: Experiences
+    downstream: Moderation
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    planned: true
+    why: >-
+      Anyone signed in may report a published experience, as a listing is reported; whether it is published and who organises it
+      are Experiences' facts, which Moderation asks through a port it owns, answered from Experiences' read model (ADR 65).
+  - upstream: Moderation
+    downstream: Experiences
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      An upheld report of an experience must stop it being shown, and only Experiences knows what is shown. Moderation says the
+      report was upheld, once per subject; Experiences suspends the experience by moderation, apart from its organiser's own
+      choices (ADR 67). Carried by ReportUpheld.
+  - upstream: Experiences
+    downstream: Backoffice
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      An administrator who reinstates a suspended experience takes a decision the audit log keeps: Experiences says it with
+      AdministratorDecided, as every context does (V5).

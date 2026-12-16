@@ -1,0 +1,270 @@
+# The experience catalogue, as the session of 16 December 2026 decided it (milestone 1 of Akoste 2.0, ADR 154, ADR 155): anyone
+# signed in drafts an experience — an activity, an event, a place to see — for themselves or an organisation they manage, describes
+# and illustrates it, says when it takes place, and publishes it; anyone finds the published ones near a place and on dates.
+# Nothing is booked on Akoste yet: an experience is free to attend or booked at its organiser's.
+schemaVersion: 1
+feature: experience-catalog
+intent: >-
+  An organiser drafts an experience, describes it in a language and translates it, adds photos, places it, gives it an
+  indicative price and an access mode (free, or booked at an address of their own), says when it takes place (dated
+  occurrences, or weekly opening hours with closures) and publishes it once its checklist is complete; they may unpublish it,
+  publish it again, cancel an occurrence or archive it. Anyone finds the published experiences near a place and on dates and
+  reads one. Anyone signed in may report one; an upheld report suspends it until an administrator reinstates it.
+done: false
+hot_spots:
+- question: Who may publish an experience, and when is it shown?
+  decision: >-
+    Any signed-in account (the owner, 16 December 2026), shown as soon as it is published, as a listing is: publishing follows a
+    checklist and needs the terms in force accepted; no administrator validates it first. Moderation comes after, by report.
+- question: Which access modes does the catalogue offer before Tickets and Access exist?
+  decision: >-
+    Free and external only (the owner, 16 December 2026): free needs no booking; external carries the https address where the
+    organiser takes bookings. Booked on Akoste and by invitation come with Tickets (milestone 6) and Access (milestone 5); any
+    other mode is refused by name (UnknownAccessMode), and external without an address too (BookingAddressMissing).
+- question: How does an organiser say when an experience takes place?
+  decision: >-
+    Dated occurrences, or weekly opening hours (the owner, 16 December 2026). An event is scheduled as occurrences, one by one or
+    repeated every week until a date, expanded at once and never more than six months ahead (ScheduleTooFar); each has a start and
+    an end in the time zone of the place (EndBeforeStart) and an optional declared capacity. A permanent experience gives opening
+    hours by day of the week and the dates it is closed. A search on dates finds both. Recurrence rules evaluated at reading are
+    not kept (ADR 155).
+- question: Who is the organiser?
+  decision: >-
+    The account that drafts it, or an organisation that account owns or manages (the owner, 16 December 2026), asked of Accounts
+    through a port Experiences owns, as Listings asks of collaborators; a manager acts on it as its organiser. The roles scoped to an
+    experience (ADR 160) come later.
+- question: How is an experience moderated?
+  decision: >-
+    By report and suspension (the owner, 16 December 2026): any signed-in account other than its organiser reports a published
+    experience in Moderation (ReportExperience), as a listing is reported; an administrator who upholds it suspends it by
+    moderation (ReportUpheld, kind experience), apart from its organiser's own choices, and it leaves the search; an administrator
+    reinstates it (ReinstateExperience), which the audit log keeps (AdministratorDecided).
+- question: What does the price say?
+  decision: >-
+    Free, or an indicative price per adult and optionally per child (the owner, 16 December 2026), in the minor unit of a known
+    currency (UnknownCurrency), shown as indicative and paid at the organiser's, never on Akoste. Tickets will set the real prices.
+- question: What becomes of a closed account's experiences?
+  decision: >-
+    They are archived (the owner, 16 December 2026), as its listings are, on AccountClosed; those it drafted for an organisation
+    stay with the organisation.
+- question: In which language is an experience described?
+  decision: >-
+    One default language and optional translations of its title and description (the owner, 16 December 2026), read in the
+    reader's language when there is one, as a listing's are.
+- question: Where are the photos kept, and how do they come in?
+  decision: >-
+    As a listing's (the decisions of the listing-photos and import-listing-photos storms stand, recalled on 16 December 2026): the
+    same bucket behind a port of Experiences, the same file rules (a JPEG, a PNG or a WebP, 10 MB, normalised and stripped of
+    metadata), twenty per experience, the first the cover; added from the bytes, from a public https address, or imported from the
+    files an assistant passes, each answered on its own; refused by name when no bucket is configured (PhotosNotConfigured).
+- question: What becomes of an occurrence that is cancelled?
+  decision: >-
+    It stays, marked cancelled, and is no longer found by a search on its dates; one already over cannot be cancelled
+    (OccurrenceOver). Nobody is told in this milestone, since nobody is booked on Akoste: Tickets and Trips will react to it.
+- question: Where is the search, and what does it read?
+  decision: >-
+    In Experiences, public (anyone): published, unsuspended experiences within an area around a point, optionally on dates and
+    within a category and a price ceiling, by distance, with a cursor. It reads the experiences only; the travel time and the
+    ranking of discovery are milestone 2's.
+contexts:
+- id: Experiences
+  commands:
+  - name: DraftExperience
+    actor: a signed-in account
+    route: POST /experiences
+    aggregate: Experience
+    events:
+    - ExperienceDrafted
+  - name: DescribeExperience
+    actor: a signed-in account
+    route: PUT /experiences/{param}
+    aggregate: Experience
+    events:
+    - ExperienceDescribed
+  - name: TranslateExperience
+    actor: a signed-in account
+    route: PUT /experiences/{param}/translations/{param}
+    aggregate: Experience
+    events:
+    - ExperienceTranslated
+  - name: LocateExperience
+    actor: a signed-in account
+    route: PUT /experiences/{param}/location
+    aggregate: Experience
+    events:
+    - ExperienceLocated
+  - name: SetExperienceAccess
+    actor: a signed-in account
+    route: PUT /experiences/{param}/access
+    aggregate: Experience
+    events:
+    - ExperienceAccessSet
+  - name: PriceExperience
+    actor: a signed-in account
+    route: PUT /experiences/{param}/price
+    aggregate: Experience
+    events:
+    - ExperiencePriced
+  - name: SetOpeningHours
+    actor: a signed-in account
+    route: PUT /experiences/{param}/opening-hours
+    aggregate: Experience
+    events:
+    - OpeningHoursSet
+  - name: AddExperiencePhoto
+    actor: a signed-in account
+    route: POST /experiences/{param}/photos
+    aggregate: Experience
+    events:
+    - ExperiencePhotoAdded
+  - name: AddExperiencePhotoFromUrl
+    actor: a signed-in account
+    route: POST /experiences/{param}/photos/from-url
+    aggregate: Experience
+    events:
+    - ExperiencePhotoAdded
+  - name: ImportExperiencePhotos
+    actor: a signed-in account
+    route: POST /experiences/{param}/photos/import
+    aggregate: Experience
+    events:
+    - ExperiencePhotoAdded
+  - name: ReorderExperiencePhotos
+    actor: a signed-in account
+    route: PUT /experiences/{param}/photos/order
+    aggregate: Experience
+    events:
+    - ExperiencePhotosReordered
+  - name: RemoveExperiencePhoto
+    actor: a signed-in account
+    route: POST /experiences/{param}/photos/{param}/remove
+    aggregate: Experience
+    events:
+    - ExperiencePhotoRemoved
+  - name: ScheduleOccurrences
+    actor: a signed-in account
+    route: POST /experiences/{param}/occurrences
+    aggregate: ExperienceOccurrence
+    events:
+    - OccurrenceScheduled
+  - name: CancelOccurrence
+    actor: a signed-in account
+    route: POST /occurrences/{param}/cancel
+    aggregate: ExperienceOccurrence
+    events:
+    - OccurrenceCancelled
+  - name: PublishExperience
+    actor: a signed-in account
+    route: POST /experiences/{param}/publish
+    aggregate: Experience
+    events:
+    - ExperiencePublished
+  - name: UnpublishExperience
+    actor: a signed-in account
+    route: POST /experiences/{param}/unpublish
+    aggregate: Experience
+    events:
+    - ExperienceUnpublished
+  - name: ArchiveExperience
+    actor: a signed-in account
+    route: POST /experiences/{param}/archive
+    aggregate: Experience
+    events:
+    - ExperienceArchived
+  - name: ReinstateExperience
+    actor: an administrator
+    route: POST /admin/experiences/{param}/reinstate
+    aggregate: Experience
+    events:
+    - ExperienceReinstated
+  queries:
+  - name: SearchExperiences
+    actor: anyone
+    route: GET /experiences
+  - name: GetExperience
+    actor: anyone
+    route: GET /experiences/{param}
+  - name: GetExperienceOccurrences
+    actor: anyone
+    route: GET /experiences/{param}/occurrences
+  - name: GetMyExperiences
+    actor: a signed-in account
+    route: GET /my/experiences
+  - name: GetExperienceChecklist
+    actor: a signed-in account
+    route: GET /experiences/{param}/checklist
+  events:
+  - ExperienceDrafted
+  - ExperienceDescribed
+  - ExperienceTranslated
+  - ExperienceLocated
+  - ExperienceAccessSet
+  - ExperiencePriced
+  - OpeningHoursSet
+  - ExperiencePhotoAdded
+  - ExperiencePhotosReordered
+  - ExperiencePhotoRemoved
+  - OccurrenceScheduled
+  - OccurrenceCancelled
+  - ExperiencePublished
+  - ExperienceUnpublished
+  - ExperienceArchived
+  - ExperienceSuspended
+  - ExperienceReinstated
+  policies:
+  - 'on': ExperiencePhotoRemoved
+    kind: domain-event
+    publishes: []
+    events: []
+  - 'on': ExperienceReinstated
+    kind: domain-event
+    publishes:
+    - AdministratorDecided
+    events: []
+  - 'on': ReportUpheld
+    kind: integration-event
+    publishes: []
+    events:
+    - ExperienceSuspended
+  - 'on': AccountClosed
+    kind: integration-event
+    publishes: []
+    events:
+    - ExperienceArchived
+- id: Moderation
+  commands:
+  - name: ReportExperience
+    actor: a signed-in account
+    route: POST /experiences/{param}/report
+    aggregate: ModerationCase
+    events:
+    - ReportMade
+  queries: []
+  events: []
+  policies: []
+links:
+- mechanism: integration-event
+  upstream: Moderation
+  downstream: Experiences
+  contracts:
+  - ReportUpheld
+- mechanism: integration-event
+  upstream: Accounts
+  downstream: Experiences
+  contracts:
+  - AccountClosed
+- mechanism: integration-event
+  upstream: Experiences
+  downstream: Backoffice
+  contracts:
+  - AdministratorDecided
+- mechanism: owned-port
+  upstream: Accounts
+  downstream: Experiences
+  contracts:
+  - ExperienceOrganisers
+- mechanism: owned-port
+  upstream: Experiences
+  downstream: Moderation
+  contracts:
+  - ReportableExperiences
