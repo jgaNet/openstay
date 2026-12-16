@@ -11,7 +11,10 @@ export class NotAnEstablishmentManager extends Exception {
   }
 }
 
-/** An establishment has one connection: a second one is refused while the first is connected or paused. */
+/**
+ * An establishment has one connection: a second one is refused while the first is connected or paused (a pending one is given a new
+ * hotel code instead, ADR 162).
+ */
 export class ConnectionAlreadyThere extends Exception {
   constructor(establishmentId: string) {
     super({
@@ -73,14 +76,16 @@ export class ConnectionDisconnected extends Exception {
   }
 }
 
-/** A property of the channel manager is connected to one establishment at a time. */
-export class PropertyAlreadyConnected extends Exception {
-  constructor(propertyId: string) {
+/**
+ * A pending connection is neither paused nor resumed: it is connected once the channel manager sends the hotel code Akoste gave it
+ * (ADR 162), and until then nothing it sends is applied anyway.
+ */
+export class ConnectionPending extends Exception {
+  constructor() {
     super({
       service: 'Distribution',
-      type: 'PropertyAlreadyConnected',
-      message: "The channel manager's property is already connected to another establishment",
-      context: { propertyId },
+      type: 'ConnectionPending',
+      message: 'The connection waits for the channel manager to send the hotel code it was given',
     });
   }
 }

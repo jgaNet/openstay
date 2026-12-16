@@ -4573,7 +4573,7 @@
     {
       "name": "connect_establishment",
       "title": "connect establishment",
-      "description": "Connects a hotel or guest house to its property in its channel manager (Channex), by the property's id there (propertyId), so that the rooms free, the rates and the restrictions the channel manager sends close, price and restrict its units, and every booking of a unit is told back to it. An establishment has one connection; a disconnected one is connected again. Refused by name when it is connected already (ConnectionAlreadyThere), when another establishment has the property (PropertyAlreadyConnected), or to anyone but the owner or a manager of its organisation (NotAnEstablishmentManager). Answers the connection's id. Map its room types next, with map_room_types.",
+      "description": "Connects a hotel or guest house to its property in its channel manager (Channex), by the property's id there (propertyId), so that the rooms free, the rates and the restrictions the channel manager sends close, price and restrict its units, and every booking of a unit is told back to it. The connection is pending: it answers the connection's id and a hotelCode, a secret to give the host and no one else, which the host enters as the Hotel Code of Akoste's channel for that property in Channex before hotelCodeExpiresAt (48 hours); the connection is connected when Channex sends it, and until then nothing is applied or told. An establishment has one connection; a disconnected or pending one is connected again, with a new code. Refused by name when it is connected already (ConnectionAlreadyThere), or to anyone but the owner or a manager of its organisation (NotAnEstablishmentManager). Map its room types next, with map_room_types.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -4592,11 +4592,22 @@
       "outputSchema": {
         "type": "object",
         "required": [
-          "id"
+          "id",
+          "hotelCode",
+          "hotelCodeExpiresAt"
         ],
         "properties": {
           "id": {
             "type": "string"
+          },
+          "hotelCode": {
+            "type": "string"
+          },
+          "hotelCodeExpiresAt": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -13585,7 +13596,7 @@
     {
       "name": "get_channel_connection",
       "title": "get channel connection",
-      "description": "An establishment's connection to its channel manager, to a member of its organisation: the channel manager, the property's id there, whether it is connected, paused or disconnected, since when, and the mapping of each room type to the channel manager's room type and rate. Changes nothing. Refused NotFound when the establishment was never connected, NotAllowed to anyone who is not a member.",
+      "description": "An establishment's connection to its channel manager, to a member of its organisation: the channel manager, the property's id there, whether it is pending (waiting for Channex to send its hotel code), connected, paused or disconnected, since when, and the mapping of each room type to the channel manager's room type and rate. To the owner and the managers it also answers hotelCode, the secret they enter as the Hotel Code in Channex (null to other members), with hotelCodeExpiresAt and hotelCodeExpired while pending (an expired one is connected again for a new code). Changes nothing. Refused NotFound when the establishment was never connected, NotAllowed to anyone who is not a member.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -13607,7 +13618,10 @@
           "propertyId",
           "status",
           "connectedAt",
-          "mappings"
+          "mappings",
+          "hotelCode",
+          "hotelCodeExpiresAt",
+          "hotelCodeExpired"
         ],
         "properties": {
           "id": {
@@ -13628,6 +13642,7 @@
           "status": {
             "type": "string",
             "enum": [
+              "pending",
               "connected",
               "paused",
               "disconnected"
@@ -13657,6 +13672,21 @@
                 }
               }
             }
+          },
+          "hotelCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hotelCodeExpiresAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hotelCodeExpired": {
+            "type": "boolean"
           }
         }
       },
@@ -24273,7 +24303,7 @@
     {
       "name": "pause_channel_connection",
       "title": "pause channel connection",
-      "description": "Pauses an establishment's connection to its channel manager: what the channel manager sends is recorded on the connection's activity and applied to nothing until it is resumed; bookings are still told. Paused already, nothing changes. Refused by name for a disconnected connection (ConnectionDisconnected) or anyone but the owner or a manager (NotAnEstablishmentManager).",
+      "description": "Pauses an establishment's connection to its channel manager: what the channel manager sends is recorded on the connection's activity and applied to nothing until it is resumed; bookings are still told. Paused already, nothing changes. Refused by name for a disconnected connection (ConnectionDisconnected), a pending one (ConnectionPending: Channex has not sent its hotel code yet) or anyone but the owner or a manager (NotAnEstablishmentManager).",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -28050,7 +28080,7 @@
     {
       "name": "resume_channel_connection",
       "title": "resume channel connection",
-      "description": "Resumes a paused connection of an establishment to its channel manager: what it sends next is applied again. Connected already, nothing changes. Refused by name for a disconnected connection (ConnectionDisconnected) or anyone but the owner or a manager (NotAnEstablishmentManager).",
+      "description": "Resumes a paused connection of an establishment to its channel manager: what it sends next is applied again. Connected already, nothing changes. Refused by name for a disconnected connection (ConnectionDisconnected), a pending one (ConnectionPending: only Channex sending its hotel code connects it) or anyone but the owner or a manager (NotAnEstablishmentManager).",
       "inputSchema": {
         "type": "object",
         "required": [

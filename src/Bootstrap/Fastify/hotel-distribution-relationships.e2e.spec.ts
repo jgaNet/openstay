@@ -121,12 +121,21 @@ async function hotel(owner: { token: string }, units = 2) {
   return { establishmentId, roomTypeId, unitIds };
 }
 
-/** The establishment connected to a new property, its room type mapped to cm-room and cm-rate: the connection's id and the property. */
+/**
+ * The establishment connected to a new property, proven by Channex sending its hotel code (ADR 162), its room type mapped to cm-room and
+ * cm-rate: the connection's id, the property and the hotel code.
+ */
 async function connected(owner: { token: string }, h: Awaited<ReturnType<typeof hotel>>) {
   const propertyId = property();
-  const connectionId = idOf(
-    await command('POST', `/establishments/${h.establishmentId}/channel-connection`, { propertyId }, owner.token),
+  const made = await command(
+    'POST',
+    `/establishments/${h.establishmentId}/channel-connection`,
+    { propertyId },
+    owner.token,
   );
+  const connectionId = idOf(made);
+  const hotelCode = (made.result as { hotelCode: string }).hotelCode;
+  expect((await pushed(hotelCode, `proof-${connectionId}`, [])).status).toBe(200);
   const mapped = await command(
     'PUT',
     `/channel-connections/${connectionId}/mapping`,
@@ -134,7 +143,7 @@ async function connected(owner: { token: string }, h: Awaited<ReturnType<typeof 
     owner.token,
   );
   expect(mapped.status).toBe('SUCCESS');
-  return { connectionId, propertyId };
+  return { connectionId, propertyId, hotelCode };
 }
 
 /** A plain listing made through Listings' API, published: the id its creation answered. */
@@ -158,12 +167,12 @@ async function listing(token: string): Promise<string> {
   return id;
 }
 
-const pushed = (propertyId: string, requestId: string, changes: unknown[]) =>
+const pushed = (hotelCode: string, requestId: string, changes: unknown[]) =>
   request(
     'POST',
     '/channel-manager/webhook',
     {
-      data: [{ type: 'changes_notification', attributes: { request_id: requestId, hotel_code: propertyId, changes } }],
+      data: [{ type: 'changes_notification', attributes: { request_id: requestId, hotel_code: hotelCode, changes } }],
     },
     undefined,
     { 'api-key': KEY },
@@ -238,12 +247,12 @@ describe('Hotels → Pricing', () => {
   it('the units made through the API are priced by the channel’s rate, found by the unit ids AddUnits answered', async () => {
     const owner = await account(['host']);
     const h = await hotel(owner, 2);
-    const { propertyId } = await connected(owner, h);
+    const { hotelCode } = await connected(owner, h);
     const [night, next, after] = [day(60), day(61), day(62)];
 
     expect(
       (
-        await pushed(propertyId, 'rates-1', [
+        await pushed(hotelCode, 'rates-1', [
           {
             restriction_changes: {
               room_type_id: 'cm-room',
@@ -273,7 +282,7 @@ describe('Booking → Hotels', () => {
   it('a booking made through the API takes its unit’s nights, so the channel closes no other unit for them', async () => {
     const owner = await account(['host']);
     const h = await hotel(owner, 2);
-    const { propertyId } = await connected(owner, h);
+    const { hotelCode } = await connected(owner, h);
     const traveller = await account(['traveller']);
     const [checkIn, last, checkOut, later] = [day(70), day(71), day(72), day(73)];
 
@@ -291,7 +300,7 @@ describe('Booking → Hotels', () => {
     ]);
 
     // One room of two is free on the three nights: the booked unit is the one not free on the first two, the last unit on the third.
-    await pushed(propertyId, 'availability-1', [
+    await pushed(hotelCode, 'availability-1', [
       {
         availability_changes: {
           room_type_id: 'cm-room',

@@ -1,5 +1,6 @@
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
+import { hotelCodeExpiry } from '@Contexts/Distribution/Domain/Connection/Connection';
 import { ActivityEntry } from '@Contexts/Distribution/Domain/Connection/DTOs';
 import { IConnectionQueries } from '@Contexts/Distribution/Domain/Connection/Ports/IConnectionQueries';
 import { ConnectionView, NotToldView } from '@Contexts/Distribution/Domain/Connection/ReadModels';
@@ -59,5 +60,9 @@ function viewOf(row: ConnectionRow): ConnectionView {
     status: row.status,
     connectedAt: row.connected_at,
     mappings: JSON.parse(row.mappings_json),
+    hotelCode: row.hotel_code ?? row.property_id,
+    hotelCodeExpiresAt: row.status === 'pending' ? hotelCodeExpiry(row.connected_at).toISOString() : null,
+    // Whether it is past is the reader's to say, with Akoste's one now (GetChannelConnection).
+    hotelCodeExpired: false,
   };
 }

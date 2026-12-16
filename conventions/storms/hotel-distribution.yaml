@@ -64,6 +64,16 @@ hotSpots:
     by OpenStay, one room per booking with its nightly prices. Not yet tried on a Channex test property: what the documentation
     leaves open (whether a range's last day is included, where a change and a cancellation are sent) is to be checked there, in
     the adapter only.
+- question: >-
+    What proves the property a host connects is theirs? Any host could name another's property id (the December audit, ADR
+    156 left it open).
+  decision: >-
+    The hotel code Channex sends with every update (decided on 16 December 2026, ADR 162): Channex's Open Channel documentation
+    calls it the channel's own id for the property, and it is the one setting a hotel enters when it adds the channel. Akoste
+    draws it at random for each connection and answers it to its owners and managers only; the connection is pending until
+    Channex sends it (ConnectionProven), within 48 hours by Akoste's clock, else it proves nothing and the establishment is
+    connected again for a new one. A pending connection applies nothing and tells nothing; the property's id the host types
+    reserves nothing, and naming another's takes nothing from it.
 contexts:
 - id: Distribution
   commands:
@@ -102,6 +112,7 @@ contexts:
     route: POST /channel-manager/webhook
     aggregate: Connection
     events:
+    - ConnectionProven
     - ChannelAvailabilityReceived
     - ChannelRatesReceived
     - ChannelRestrictionsReceived
@@ -114,6 +125,7 @@ contexts:
     route: GET /channel-connections/{id}/activity
   events:
   - EstablishmentConnected
+  - ConnectionProven
   - RoomTypesMapped
   - ConnectionPaused
   - ConnectionResumed
