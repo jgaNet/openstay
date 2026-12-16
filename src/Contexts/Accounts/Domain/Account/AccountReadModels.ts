@@ -19,10 +19,15 @@ export interface MyAccountView extends AccountView {
   termsAccepted: string | null;
 }
 
-/** The terms as an account stands on them: the current version, and the one it accepted, each or null (request 98). */
+/**
+ * The terms as an account stands on them at an instant: the version in force, and the one it accepted last, each or null (request 98);
+ * `coversCurrent` when the one it accepted is the version in force or one that takes effect after it, accepted in advance (terms,
+ * article 4.2): who accepted the terms to come stands on the ones in force until then.
+ */
 export interface TermsAcceptanceView {
   current: string | null;
   accepted: string | null;
+  coversCurrent: boolean;
 }
 
 /** An account as an administrator reads it: `email` is null once it is closed, and `status` says which it is (request 66). */

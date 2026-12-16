@@ -144,14 +144,15 @@
                 <label class="role"><input type="checkbox" name="roles" value="host" /><span><b>Host</b><span>I let a room, a flat or a house.</span></span></label>
               </div>
             </fieldset>
+            <label class="field" style="display:flex;gap:10px;align-items:flex-start;font-size:.92rem"><input type="checkbox" name="adult" id="adult" required style="margin-top:3px" /><span>I am 18 or older and accept the <a href="../terms/">terms of use</a></span></label>
             <button class="submit" id="submit" type="submit">Create my account</button>
-            <p class="fine">By creating an account you agree to Akoste's terms, which you will read and accept in your account.</p>
+            <p class="fine">You will accept the version of the terms in force from your account, before booking or publishing a listing.</p>
           </form>
           <p class="switch">Already have an account? <a href="../login/">Sign in</a></p>
       </section>
     </main>
     <script>
-      window.AKOSTE_UI = {"prelaunch": "Akoste is in pre-launch: sign-up and sign-in open with the first listings. This page's code is ready; it lacks the API address.", "working": "One moment…", "show": "Show", "hide": "Hide", "mismatch": "The two passwords are not the same.", "badShape": "The form is incomplete or malformed.", "stillPending": "Your sign-up is still being processed; try signing in in a moment.", "created": "Account created. You are signed in.", "createdSignIn": "Account created. Sign in with your email and password.", "welcome": "Welcome.", "needCode": "Enter the code from your authenticator app, or a recovery code.", "badCredentials": "Wrong email or password.", "network": "Akoste cannot be reached. Check your connection and try again.", "errors": {"EmailAlreadyUsed": "An account already uses this email. <a href=\"../login/\">Sign in?</a>", "PasswordTooShort": "The password has at least 8 characters.", "InvalidRoles": "Choose at least one role: traveller, host, or both.", "InvalidEmailFormat": "This email is not well formed.", "unknown": "Refused: {name}."}, "rolesLine": roles => roles.length ? 'Roles: ' + roles.join(', ') : ''};
+      window.AKOSTE_UI = {"prelaunch": "Akoste is in pre-launch: sign-up and sign-in open with the first listings. This page's code is ready; it lacks the API address.", "working": "One moment…", "show": "Show", "hide": "Hide", "mismatch": "The two passwords are not the same.", "badShape": "The form is incomplete or malformed.", "stillPending": "Your sign-up is still being processed; try signing in in a moment.", "created": "Account created. You are signed in.", "createdSignIn": "Account created. Sign in with your email and password.", "welcome": "Welcome.", "needCode": "Enter the code from your authenticator app, or a recovery code.", "badCredentials": "Wrong email or password.", "network": "Akoste cannot be reached. Check your connection and try again.", "errors": {"EmailAlreadyUsed": "An account already uses this email. <a href=\"../login/\">Sign in?</a>", "PasswordTooShort": "The password has at least 8 characters.", "InvalidRoles": "Choose at least one role: traveller, host, or both.", "NotAdult": "Akoste is for people aged 18 or older: tick the box to declare your age and accept the terms.", "InvalidEmailFormat": "This email is not well formed.", "unknown": "Refused: {name}."}, "rolesLine": roles => roles.length ? 'Roles: ' + roles.join(', ') : ''};
     </script>
     <script src="../../api.js"></script>
     <script src="../../account.js"></script>

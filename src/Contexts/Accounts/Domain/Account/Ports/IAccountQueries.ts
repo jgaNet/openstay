@@ -31,10 +31,13 @@ export interface IAccountQueries {
    */
   findLanguage(id: string): Promise<string | null>;
   /**
-   * The current version of the terms and the one the account accepted, each or null (request 98). `accepted` is null when there is no
-   * such account. Booking and Listings read it through their own ports, and decide what it refuses.
+   * The version of the terms in force at `at` and the one the account accepted last, each or null (request 98), and whether that one
+   * covers the version in force: it is that version, or the next one announced, accepted in advance (terms, article 4.2). `accepted` is
+   * null when there is no such account. Booking and Listings read it through their own ports, and decide what it refuses.
    */
-  findTermsAcceptance(id: string): Promise<TermsAcceptanceView>;
+  findTermsAcceptance(id: string, at: Date): Promise<TermsAcceptanceView>;
+  /** The version of the terms the account accepted last, or null (request 98). */
+  findTermsAccepted(id: string): Promise<string | null>;
   /**
    * The trader information the account declared, or null while it is private or there is no such account (request 78). Whether
    * the account is a host is the caller's to read from its view: this answers the stored information only.

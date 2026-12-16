@@ -146,6 +146,8 @@
         if (kind === 'signup') {
           const roles = [...form.querySelectorAll('input[name=roles]:checked')].map(c => c.value);
           if (!roles.length) return show('error', T.errors.InvalidRoles);
+          // Accepting the terms is declaring one's age (terms, article 3.1): the box is ticked, or nothing is sent.
+          if (form.elements.adult && !form.elements.adult.checked) return show('error', T.errors.NotAdult);
           if (form.elements.confirm && form.elements.confirm.value !== password) return show('error', T.mismatch);
           const made = await command('/accounts', {
             body: { email, password, roles, language: document.documentElement.lang },
@@ -226,26 +228,45 @@
       const text = document.getElementById('terms-text');
       const accept = document.getElementById('terms-accept');
       const tag = document.getElementById('terms-tag');
+      const nextLine = document.getElementById('terms-next');
+      const acceptNext = document.getElementById('terms-accept-next');
       if (r.status !== 200) return void (metaLine.textContent = L.termsNone);
       const current = r.data;
-      const date = new Date(current.publishedAt).toLocaleDateString(T.locale, { dateStyle: 'long' });
-      metaLine.textContent = fill(L.termsPub, { date }) + ' · ' + current.version;
+      const day = iso => new Date(iso).toLocaleDateString(T.locale, { dateStyle: 'long' });
+      metaLine.textContent =
+        fill(L.termsPub, { date: day(current.effectiveAt || current.publishedAt) }) + ' · ' + current.version;
       text.textContent = current.text;
       text.hidden = false;
-      const done = me && me.termsAccepted === current.version;
-      tag.textContent = fill(L.termsDone, { version: current.version });
+      // The next version, announced before it takes effect (terms, article 4.2): it may be accepted in advance, which stands for
+      // the version in force until then.
+      const next = current.upcoming;
+      const nextDone = !!next && !!me && me.termsAccepted === next.version;
+      const done = !!me && (me.termsAccepted === current.version || nextDone);
+      tag.textContent = fill(L.termsDone, { version: nextDone ? next.version : current.version });
       tag.hidden = !done;
-      accept.hidden = done;
-      accept.textContent = fill(L.termsAccept, { version: current.version });
-      accept.onclick = () =>
-        busy(accept, async () => {
+      // Accepting the terms is the declaration of being eighteen or older (terms, article 3.1): the button says both.
+      const acceptVersion = version =>
+        busy(version === current.version ? accept : acceptNext, async () => {
           hide();
-          const made = await command('/accounts/me/terms/accept', { body: { version: current.version }, auth });
+          const made = await command('/accounts/me/terms/accept', { body: { version }, auth });
           if (!made) return;
           show('ok', T.termsAccepted);
           await refresh();
           await terms();
         });
+      accept.hidden = done;
+      accept.textContent = fill(L.termsAccept, { version: current.version });
+      accept.onclick = () => acceptVersion(current.version);
+      nextLine.hidden = !next;
+      acceptNext.hidden = !next || nextDone;
+      if (next) {
+        nextLine.textContent = fill(nextDone ? L.termsNextDone : L.termsNext, {
+          version: next.version,
+          date: day(next.effectiveAt),
+        });
+        acceptNext.textContent = fill(L.termsAccept, { version: next.version });
+        acceptNext.onclick = () => acceptVersion(next.version);
+      }
     }
     // The assistants acting for the account (ADR 104): what each was allowed, and a way to take it back.
     async function agents() {

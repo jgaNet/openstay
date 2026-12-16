@@ -632,6 +632,45 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
           };
     }
 
+    case 'terms-announced': {
+      // A new version announced before it takes effect (terms, article 4.2): which one, from when, and where to read it.
+      const day = new Date(notice.effectiveAt).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      });
+      return lang === 'fr'
+        ? {
+            subject: `Nouvelles conditions d’utilisation : version ${notice.termsVersion}`,
+            blocks: [
+              paragraph(
+                `Akoste publie une nouvelle version de ses conditions d’utilisation, la version ${notice.termsVersion}. ` +
+                  `Elle s’appliquera à partir du ${day} ; d’ici là, la version en vigueur continue de s’appliquer.`,
+              ),
+              paragraph(
+                'Pour réserver ou publier une annonce après cette date, vous l’accepterez depuis votre compte. ' +
+                  'Si vous la refusez, vous pouvez fermer votre compte avant cette date, sans frais.',
+              ),
+              action('Lire les conditions', page('terms/')),
+            ],
+          }
+        : {
+            subject: `New terms of use: version ${notice.termsVersion}`,
+            blocks: [
+              paragraph(
+                `Akoste is publishing a new version of its terms of use, version ${notice.termsVersion}. ` +
+                  `It takes effect on ${day}; until then, the version in force still applies.`,
+              ),
+              paragraph(
+                'To book or publish a listing after that date, you will accept it from your account. ' +
+                  'If you refuse it, you may close your account before that date, free of charge.',
+              ),
+              action('Read the terms', page('terms/')),
+            ],
+          };
+    }
+
     case 'password-changed': {
       const at = arrivalTime(notice.at, 'UTC', lang);
       return lang === 'fr'
@@ -969,6 +1008,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'password-changed':
     case 'monthly-donation-interrupted':
     case 'welcome':
+    case 'terms-announced':
     case 'invoice-issued':
     case 'deposit-hold-failed':
       return { accountId: notice.accountId };

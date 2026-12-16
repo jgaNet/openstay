@@ -33,6 +33,7 @@ export const LISTED_KINDS = [
   'invoice-issued',
   'deposit-hold-failed',
   'welcome',
+  'terms-announced',
 ] as const;
 
 /**
@@ -159,6 +160,20 @@ export function notificationWordsOf(notice: NoticeToSend): NotificationWords | n
         ['Votre passeport a reçu son premier tampon.', 'Your passport got its first stamp.'],
         page('passport/'),
       );
+    case 'terms-announced': {
+      const day = new Date(notice.effectiveAt).toLocaleDateString(fr ? 'fr-FR' : 'en-GB', {
+        dateStyle: 'long',
+        timeZone: 'UTC',
+      });
+      return say(
+        ['Nouvelles conditions d’utilisation', 'New terms of use'],
+        [
+          `La version ${notice.termsVersion} des conditions d’utilisation s’appliquera le ${day}.`,
+          `Version ${notice.termsVersion} of the terms of use takes effect on ${day}.`,
+        ],
+        page('terms/'),
+      );
+    }
     default:
       return null;
   }

@@ -259,6 +259,10 @@ function columnsOf(body: NoticeBody) {
     const rest = { accountId: body.accountId, on: body.on };
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
   }
+  if (body.kind === 'terms-announced') {
+    const rest = { accountId: body.accountId, termsVersion: body.termsVersion, effectiveAt: body.effectiveAt };
+    return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
+  }
   if (body.kind === 'password-changed') {
     const rest = { accountId: body.accountId, at: body.at };
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
@@ -363,6 +367,7 @@ export function toSnapshot(row: NoticeRow): NoticeSnapshot {
     row.kind === 'invoice-issued' ||
     row.kind === 'deposit-hold-failed' ||
     row.kind === 'welcome' ||
+    row.kind === 'terms-announced' ||
     row.kind === 'outside-calendar-stopped' ||
     row.kind === 'outside-calendar-answering'
   ) {

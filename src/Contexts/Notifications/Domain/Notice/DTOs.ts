@@ -263,6 +263,19 @@ export interface WelcomeNoticeBody {
 }
 
 /**
+ * A new version of the terms announced before it takes effect (terms, article 4.2), told to each open account: its version (`termsVersion`; `version` is the notice's own), and when
+ * it takes effect (`effectiveAt`, an ISO instant). Owed once per version and account. It is not a preference: the terms bind the
+ * account from that day.
+ */
+export interface TermsAnnouncedNoticeBody {
+  kind: 'terms-announced';
+  accountId: string;
+  termsVersion: string;
+  effectiveAt: string;
+  lang: string;
+}
+
+/**
  * What a notice says, fixed when it is made: every attempt to deliver it sends this body under the notice's own id, so the
  * service recognises a repeat. The kind names which fields the body has.
  */
@@ -285,7 +298,8 @@ export type NoticeBody =
   | InvoiceAwaitingHostNoticeBody
   | InvoiceIssuedNoticeBody
   | DepositHoldFailedNoticeBody
-  | WelcomeNoticeBody;
+  | WelcomeNoticeBody
+  | TermsAnnouncedNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */
 export type WithoutLanguage<T> = T extends unknown ? Omit<T, 'lang'> : never;

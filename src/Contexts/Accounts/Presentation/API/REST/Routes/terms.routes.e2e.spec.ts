@@ -1,23 +1,41 @@
+import { createServer, Server } from 'http';
+import { AddressInfo } from 'net';
+
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * The versions of the terms (request 98). An administrator publishes a version, once: a version never changes. Anyone reads the
- * current one and any one by its name, 404 while none exists. A signed-in account accepts only the current version, and shows the one
- * it accepted last. Each version published is one entry of the audit log.
+ * The versions of the terms (request 98). An administrator publishes a version, once: a version never changes. The first takes effect
+ * at once; any later one is announced at least fifteen days before it takes effect, and every open account is told (terms, article
+ * 4.2). Anyone reads the version in force with the next one announced, and any one by its name, 404 while none exists. A signed-in
+ * account accepts the version in force, or the next one in advance, and shows the one it accepted last. Each version published is one
+ * entry of the audit log. The day a version takes effect is reached in terms-gates.e2e.spec.ts, where the server is restarted on the
+ * same database with a later `CLOCK_OFFSET_DAYS`.
  */
+
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 const ADMIN = 'terms-admin@example.com';
 const TRAVELLER = 'terms-traveller@example.com';
+const DAY_MS = 86_400_000;
 
+let notifyUrl: string;
+let service: Server;
 let app: FastifyApplication;
 let api: string;
 let administrator: string;
 let traveller: string;
 
 beforeAll(async () => {
-  app = await createApplication({ adminEmails: ADMIN });
+  // The outside notice service, as a stand-in on this machine that accepts every notice: without one, no notice is owed.
+  service = createServer((request, response) => {
+    request.resume();
+    request.on('end', () => response.writeHead(202).end());
+  });
+  await new Promise<void>(resolve => service.listen(0, '127.0.0.1', resolve));
+  notifyUrl = `http://127.0.0.1:${(service.address() as AddressInfo).port}/notify`;
+  app = await createApplication({ adminEmails: ADMIN, notifyUrl });
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
   administrator = await signUpAndSignIn(ADMIN);
@@ -26,9 +44,34 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app.stop();
+  await new Promise(resolve => service.close(resolve));
 });
 
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+type CurrentTerms = {
+  version: string;
+  text: string;
+  publishedAt: string;
+  effectiveAt: string;
+  upcoming: { version: string; effectiveAt: string; publishedAt: string } | null;
+};
+
+const current = async () => (await (await request('GET', '/terms')).json()) as CurrentTerms;
+
+type Notification = { kind: string; title: string; body: string; url: string };
+
+/** The account's notifications, once one of `kind` is there or after a while; at once without a kind. */
+async function notifications(token: string, kind?: string): Promise<Notification[]> {
+  let listed: Notification[] = [];
+  for (let attempt = 0; attempt < (kind ? 200 : 1); attempt++) {
+    const answer = (await (await request('GET', '/accounts/me/notifications', undefined, token)).json()) as {
+      notifications: Notification[];
+    };
+    listed = answer.notifications;
+    if (listed.some(each => each.kind === kind)) return listed;
+    await sleep(10);
+  }
+  return listed;
+}
 
 const request = (method: string, path: string, body?: unknown, token?: string) =>
   fetch(`${api}${path}`, {
@@ -87,7 +130,7 @@ describe('The versions of the terms (request 98)', () => {
     expect((await request('GET', '/terms/2026.1')).status).toBe(404);
   });
 
-  it('publishes a version, which anyone reads as the current one and by its name', async () => {
+  it('publishes the first version, in force at once, which anyone reads as the one in force and by its name', async () => {
     const published = await command(
       'POST',
       '/admin/terms',
@@ -96,13 +139,10 @@ describe('The versions of the terms (request 98)', () => {
     );
     expect(published.status).toBe('SUCCESS');
 
-    const current = (await (await request('GET', '/terms')).json()) as {
-      version: string;
-      text: string;
-      publishedAt: string;
-    };
-    expect(current).toMatchObject({ version: '2026.1', text: 'The terms of 2026.' });
-    expect(typeof current.publishedAt).toBe('string');
+    const inForce = await current();
+    expect(inForce).toMatchObject({ version: '2026.1', text: 'The terms of 2026.', upcoming: null });
+    expect(typeof inForce.publishedAt).toBe('string');
+    expect(inForce.effectiveAt).toBe(inForce.publishedAt);
 
     const byName = await request('GET', '/terms/2026.1');
     expect(byName.status).toBe(200);
@@ -118,11 +158,33 @@ describe('The versions of the terms (request 98)', () => {
     const malformed = await command('POST', '/admin/terms', { version: 'bad version!', text: 'Text.' }, administrator);
     expect(malformed.status).toBe('ERROR');
 
-    const current = (await (await request('GET', '/terms')).json()) as { version: string; text: string };
-    expect(current).toMatchObject({ version: '2026.1', text: 'The terms of 2026.' });
+    const badDate = await command(
+      'POST',
+      '/admin/terms',
+      { version: '2026.9', text: 'Text.', effectiveAt: 'soon' },
+      administrator,
+    );
+    expect(badDate.error).toBe('MalformedEffectiveAt');
+
+    // The shape only at the transport: a date that is not a string answers 400, and publishes nothing.
+    const notAString = await request(
+      'POST',
+      '/admin/terms',
+      { version: '2026.9', text: 'Text.', effectiveAt: 12 },
+      administrator,
+    );
+    expect(notAString.status).toBe(400);
+
+    expect(await current()).toMatchObject({ version: '2026.1', text: 'The terms of 2026.', upcoming: null });
+    expect((await request('GET', '/terms/2026.9')).status).toBe(404);
   });
 
-  it('shows no accepted version until the account accepts one, and refuses a version that is not current', async () => {
+  it('tells no account of the first version: it took effect at once', async () => {
+    const listed = await notifications(traveller);
+    expect(listed.some(each => each.kind === 'terms-announced')).toBe(false);
+  });
+
+  it('shows no accepted version until the account accepts one, and refuses a version that is not in force', async () => {
     const before = (await (await request('GET', '/accounts/me', undefined, traveller)).json()) as {
       termsAccepted: unknown;
     };
@@ -141,7 +203,24 @@ describe('The versions of the terms (request 98)', () => {
     expect(after.termsAccepted).toBe('2026.1');
   });
 
-  it('keeps one audit entry per version published, which the administrator reads by the version', async () => {
+  it('refuses a later version taking effect less than fifteen days after its publication, and publishes nothing', async () => {
+    const tooSoon = await command(
+      'POST',
+      '/admin/terms',
+      {
+        version: '2026.2',
+        text: 'The terms of 2026, again.',
+        effectiveAt: new Date(Date.now() + 10 * DAY_MS).toISOString(),
+      },
+      administrator,
+    );
+    expect(tooSoon.status).toBe('ERROR');
+    expect(tooSoon.error).toBe('TermsNoticeTooShort');
+    expect((await request('GET', '/terms/2026.2')).status).toBe(404);
+  });
+
+  it('announces a later version fifteen days ahead when no date is given: the one in force stays, the next one is upcoming', async () => {
+    const before = Date.now();
     const published = await command(
       'POST',
       '/admin/terms',
@@ -150,6 +229,48 @@ describe('The versions of the terms (request 98)', () => {
     );
     expect(published.status).toBe('SUCCESS');
 
+    const terms = await current();
+    expect(terms).toMatchObject({ version: '2026.1', text: 'The terms of 2026.' });
+    expect(terms.upcoming).toMatchObject({ version: '2026.2' });
+    const notice = new Date(terms.upcoming!.effectiveAt).getTime() - new Date(terms.upcoming!.publishedAt).getTime();
+    expect(notice).toBe(15 * DAY_MS);
+    expect(new Date(terms.upcoming!.publishedAt).getTime()).toBeGreaterThanOrEqual(before - 1000);
+
+    const byName = (await (await request('GET', '/terms/2026.2')).json()) as { text: string; effectiveAt: string };
+    expect(byName).toMatchObject({ text: 'The terms of 2026, again.', effectiveAt: terms.upcoming!.effectiveAt });
+  });
+
+  it('tells every open account of the version announced, in the app, with the page of the terms', async () => {
+    const listed = await notifications(traveller, 'terms-announced');
+    const told = listed.filter(each => each.kind === 'terms-announced');
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({ title: 'New terms of use', url: '/en/terms/' });
+    expect(told[0].body).toContain('Version 2026.2 of the terms of use takes effect on');
+  });
+
+  it('accepts a version that takes effect at a later date given, the thirty days of an important change', async () => {
+    const published = await command(
+      'POST',
+      '/admin/terms',
+      { version: '2026.3', text: 'The terms of 2027.', effectiveAt: new Date(Date.now() + 30 * DAY_MS).toISOString() },
+      administrator,
+    );
+    expect(published.status).toBe('SUCCESS');
+    // The next one to take effect stays the upcoming one.
+    expect((await current()).upcoming).toMatchObject({ version: '2026.2' });
+  });
+
+  it('lets an account accept the upcoming version in advance, and no version after it', async () => {
+    const later = await command('POST', '/accounts/me/terms/accept', { version: '2026.3' }, traveller);
+    expect(later.error).toBe('NotTheCurrentTerms');
+
+    const inAdvance = await command('POST', '/accounts/me/terms/accept', { version: '2026.2' }, traveller);
+    expect(inAdvance.status).toBe('SUCCESS');
+    const me = (await (await request('GET', '/accounts/me', undefined, traveller)).json()) as { termsAccepted: string };
+    expect(me.termsAccepted).toBe('2026.2');
+  });
+
+  it('keeps one audit entry per version published, which the administrator reads by the version', async () => {
     const audit = await request('GET', '/admin/audit?subjectId=2026.2', undefined, administrator);
     expect(audit.status).toBe(200);
     const entries = (await audit.json()) as { action: string; subjectId: string; adminId: string; note: unknown }[];

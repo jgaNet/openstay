@@ -63,6 +63,19 @@ export class PasswordChangedIntegrationEvent extends IntegrationEvent<{ id: stri
 export class AccountWelcomedIntegrationEvent extends IntegrationEvent<{ id: string; accountId: string; on: string }> {}
 
 /**
+ * A new version of the terms was announced to an open account, before it takes effect (terms, article 4.2): Notifications tells the
+ * account, in the app and by email. Accounts says it once per account: `termsId` is the version's own id, born in Accounts, `version`
+ * its public name (the one GET /terms/{version} reads), `accountId` the account told and `effectiveAt` when the version takes effect, an
+ * ISO 8601 instant.
+ */
+export class TermsAnnouncedIntegrationEvent extends IntegrationEvent<{
+  termsId: string;
+  version: string;
+  accountId: string;
+  effectiveAt: string;
+}> {}
+
+/**
  * A host reported the photo of a traveller's passport (ADR 145). `reportId` is the report's id, born in Accounts and kept by
  * Moderation, which opens the report on it. `photoId` is the photo reported, the subject Moderation decides on and names again
  * in ReportUpheld; `accountId` is the traveller whose passport it is, `reporterId` the account that reported it, `reason` what

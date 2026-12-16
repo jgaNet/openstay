@@ -18,7 +18,10 @@ import {
   EmailVerificationRequestedIntegrationEvent,
   PasswordChangedIntegrationEvent,
   PasswordResetRequestedIntegrationEvent,
+  TermsAnnouncedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { TermsAnnouncedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/TermsAnnouncedIntegrationEventHandler';
+import { TermsNoticeOwing } from '@Contexts/Notifications/Domain/TermsNotice/TermsNoticeOwing';
 import { PasswordResetRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/PasswordResetRequestedIntegrationEventHandler';
 import { PasswordChangedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/PasswordChangedIntegrationEventHandler';
 import { PasswordNoticeOwing } from '@Contexts/Notifications/Domain/PasswordNotice/PasswordNoticeOwing';
@@ -119,6 +122,10 @@ import { DepositHoldFailedIntegrationEvent } from '@SharedKernel/Application/Int
  * A monthly donation that lapsed owes its donor one notice, under the monthly donation's id, from the fact Sustainability publishes,
  * whatever the account's preferences say: the donor did not ask for it to end (ADR 139). Without the service nothing is owed.
  *
+ * A version of the terms announced before it takes effect owes each account Accounts told one notice, in the app and by email, under
+ * an id derived from the version's and the account's, whatever its preferences say (terms, article 4.2). Without the service nothing
+ * is owed.
+ *
  * `reactions` is a module of its own because a module's name is its key in the application: it is named for the notices it owes.
  *
  * The devices an account subscribed to its push notices are kept whether or not there is a push channel, like the preferences (ADR
@@ -149,6 +156,7 @@ export function notificationsWiring(
   const actingOwing = new ActingNoticeOwing(notices, languages);
   const passwordOwing = new PasswordNoticeOwing(notices, languages);
   const welcomeOwing = new WelcomeNoticeOwing(notices, languages);
+  const termsOwing = new TermsNoticeOwing(notices, languages);
   const monthlyDonationOwing = new MonthlyDonationNoticeOwing(notices, languages);
   const depositOwing = new DepositNoticeOwing(notices, languages);
   const invoiceOwing = new InvoiceNoticeOwing(notices, languages);
@@ -242,6 +250,11 @@ export function notificationsWiring(
       {
         event: AccountWelcomedIntegrationEvent,
         handlers: [new AccountWelcomedIntegrationEventHandler(welcomeOwing)],
+      },
+      // A version of the terms announced before it takes effect owes each account told one notice (terms, article 4.2).
+      {
+        event: TermsAnnouncedIntegrationEvent,
+        handlers: [new TermsAnnouncedIntegrationEventHandler(termsOwing)],
       },
       {
         event: CalendarConflictFoundIntegrationEvent,

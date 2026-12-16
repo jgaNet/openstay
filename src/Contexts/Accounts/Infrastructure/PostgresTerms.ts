@@ -4,12 +4,14 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { ITermsQueries } from '@Contexts/Accounts/Domain/Terms/Ports/ITermsQueries';
 import { ITermsVersions } from '@Contexts/Accounts/Domain/Terms/Ports/ITermsVersions';
 import { TermsVersionExists } from '@Contexts/Accounts/Domain/Terms/TermsExceptions';
-import { TermsView } from '@Contexts/Accounts/Domain/Terms/TermsReadModels';
+import { TermsView, UpcomingTermsView } from '@Contexts/Accounts/Domain/Terms/TermsReadModels';
 import { TermsVersion } from '@Contexts/Accounts/Domain/Terms/TermsVersion';
 
 /**
- * The versions of the terms, in the order they were published: `seq` is that order, so the current version is the last one saved
- * (request 98). A version name is unique: a version is never published twice, and never changed.
+ * The versions of the terms, in the order they were published: `seq` is that order (request 98). Each takes effect at `effective_at`
+ * (terms, article 4.2), an ISO instant as `toISOString()` writes it, so that the text orders as the time does: the version in force at
+ * an instant is the one that took effect last, of two at the same instant the one saved last. A version stored before the date was kept
+ * took effect at its publication. A version name is unique: a version is never published twice, and never changed.
  */
 export const TERMS_SCHEMA = `
   CREATE TABLE IF NOT EXISTS terms_versions (
@@ -21,7 +23,15 @@ export const TERMS_SCHEMA = `
     published_at TEXT NOT NULL,
     version INTEGER NOT NULL
   );
+  ALTER TABLE terms_versions ADD COLUMN IF NOT EXISTS effective_at TEXT;
+  UPDATE terms_versions SET effective_at = published_at WHERE effective_at IS NULL;
+  ALTER TABLE terms_versions ALTER COLUMN effective_at SET NOT NULL;
 `;
+
+/** The version in force at an instant (the first parameter), and the next one announced after it. */
+const IN_FORCE = 'WHERE effective_at <= ? ORDER BY effective_at DESC, seq DESC LIMIT 1';
+const UPCOMING = 'WHERE effective_at > ? ORDER BY effective_at ASC, seq ASC LIMIT 1';
+const VIEW = 'SELECT version_name, text, published_at, effective_at FROM terms_versions';
 
 type TermsRow = {
   id: string;
@@ -29,6 +39,7 @@ type TermsRow = {
   text: string;
   published_by: string;
   published_at: string;
+  effective_at: string;
   version: number;
 };
 
@@ -39,6 +50,7 @@ function toAggregate(row: TermsRow): TermsVersion {
     text: row.text,
     publishedBy: row.published_by,
     publishedAt: row.published_at,
+    effectiveAt: row.effective_at,
     version: row.version,
   });
 }
@@ -54,8 +66,13 @@ export class PostgresTerms implements ITermsVersions {
     return row ? toAggregate(row) : null;
   }
 
-  async findCurrent(): Promise<TermsVersion | null> {
-    const row = await this.database.get<TermsRow>('SELECT * FROM terms_versions ORDER BY seq DESC LIMIT 1');
+  async findInForce(at: Date): Promise<TermsVersion | null> {
+    const row = await this.database.get<TermsRow>(`SELECT * FROM terms_versions ${IN_FORCE}`, at.toISOString());
+    return row ? toAggregate(row) : null;
+  }
+
+  async findUpcoming(at: Date): Promise<TermsVersion | null> {
+    const row = await this.database.get<TermsRow>(`SELECT * FROM terms_versions ${UPCOMING}`, at.toISOString());
     return row ? toAggregate(row) : null;
   }
 
@@ -63,12 +80,13 @@ export class PostgresTerms implements ITermsVersions {
     const snapshot = terms.toSnapshot();
     try {
       await this.database.run(
-        'INSERT INTO terms_versions (id, version_name, text, published_by, published_at, version) VALUES (?, ?, ?, ?, ?, ?)',
+        'INSERT INTO terms_versions (id, version_name, text, published_by, published_at, effective_at, version) VALUES (?, ?, ?, ?, ?, ?, ?)',
         snapshot.id,
         snapshot.versionName,
         snapshot.text,
         snapshot.publishedBy,
         snapshot.publishedAt,
+        snapshot.effectiveAt,
         1,
       );
     } catch (error) {
@@ -82,20 +100,35 @@ export class PostgresTerms implements ITermsVersions {
   }
 }
 
-/** The versions of the terms as readers read them: the current one, and any one by its name (request 98). */
+/** The versions of the terms as readers read them: the one in force, the next one announced, and any one by its name (request 98). */
 export class PostgresTermsQueries implements ITermsQueries {
   constructor(private readonly database: PostgresDatabase) {}
 
-  findCurrent(): Promise<TermsView | null> {
-    return this.view('SELECT version_name, text, published_at FROM terms_versions ORDER BY seq DESC LIMIT 1');
+  findInForce(at: Date): Promise<TermsView | null> {
+    return this.view(`${VIEW} ${IN_FORCE}`, at.toISOString());
+  }
+
+  async findUpcoming(at: Date): Promise<UpcomingTermsView | null> {
+    const row = await this.database.get<{ version_name: string; published_at: string; effective_at: string }>(
+      `SELECT version_name, published_at, effective_at FROM terms_versions ${UPCOMING}`,
+      at.toISOString(),
+    );
+    return row ? { version: row.version_name, effectiveAt: row.effective_at, publishedAt: row.published_at } : null;
   }
 
   findByVersion(version: string): Promise<TermsView | null> {
-    return this.view('SELECT version_name, text, published_at FROM terms_versions WHERE version_name = ?', version);
+    return this.view(`${VIEW} WHERE version_name = ?`, version);
   }
 
   private async view(sql: string, ...params: unknown[]): Promise<TermsView | null> {
-    const row = await this.database.get<{ version_name: string; text: string; published_at: string }>(sql, ...params);
-    return row ? { version: row.version_name, text: row.text, publishedAt: row.published_at } : null;
+    const row = await this.database.get<{
+      version_name: string;
+      text: string;
+      published_at: string;
+      effective_at: string;
+    }>(sql, ...params);
+    return row
+      ? { version: row.version_name, text: row.text, publishedAt: row.published_at, effectiveAt: row.effective_at }
+      : null;
   }
 }

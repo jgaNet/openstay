@@ -5,6 +5,7 @@ import { Module } from '@Architecture/Application';
 import { ITokens } from '@Contexts/Accounts/Application/Ports/ITokens';
 import {
   AcceptTermsBodySchema,
+  CurrentTermsResSchema,
   PublishTermsBodySchema,
   TermsParamsSchema,
   TermsResSchema,
@@ -181,6 +182,10 @@ export const accountRoutes = function (
     {
       schema: {
         tags: ['terms'],
+        description:
+          'An administrator publishes a version of the terms, taking effect at effectiveAt: at once for the first, at least 15 days ' +
+          'after its publication for any other, when every open account is told (terms, article 4.2). An important change for the ' +
+          'professional hosts is announced 30 days ahead: the administrator gives that date.',
         body: PublishTermsBodySchema,
         response: AdminCommandResSchema,
       },
@@ -190,7 +195,7 @@ export const accountRoutes = function (
 
   fastify.get(
     '/terms',
-    { schema: { tags: ['terms'], response: TermsResSchema } },
+    { schema: { tags: ['terms'], response: CurrentTermsResSchema } },
     controller.getCurrentTerms.bind(controller),
   );
 

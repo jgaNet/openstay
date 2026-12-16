@@ -49,6 +49,11 @@
           <h2>The version in force</h2>
           <p class="sub" id="terms-meta" style="max-width: 75ch">Loading…</p>
           <pre id="terms-text" style="white-space: pre-wrap; max-width: 75ch; font: inherit" hidden></pre>
+          <div id="terms-upcoming" hidden>
+            <h3>The next version</h3>
+            <p class="sub" id="terms-upcoming-meta" style="max-width: 75ch"></p>
+            <pre id="terms-upcoming-text" style="white-space: pre-wrap; max-width: 75ch; font: inherit" hidden></pre>
+          </div>
 
         </section>
 
@@ -104,10 +109,22 @@
           if (r.status === 404) return void (meta.textContent = 'No version is published yet. Akoste is in pre-launch; the first version will show here as soon as it is published.');
           if (!r.ok) return void (meta.textContent = 'The terms could not be loaded. Try again in a moment.');
           const current = await r.json();
-          const date = new Date(current.publishedAt).toLocaleDateString('en-GB', { dateStyle: 'long' });
-          meta.textContent = 'Published on {date} · version {version}'.replace('{date}', date).replace('{version}', current.version);
+          const day = iso => new Date(iso).toLocaleDateString('en-GB', { dateStyle: 'long' });
+          meta.textContent = 'In force since {date} · version {version}'.replace('{date}', day(current.effectiveAt || current.publishedAt)).replace('{version}', current.version);
           text.textContent = current.text;
           text.hidden = false;
+          // The next version, announced before it takes effect (article 4.2): when it applies, and its text, read by its name.
+          const next = current.upcoming;
+          if (next) {
+            document.getElementById('terms-upcoming-meta').textContent = 'A new version, {version}, takes effect on {date}. Published on {published}.'.replace('{version}', next.version).replace('{date}', day(next.effectiveAt)).replace('{published}', day(next.publishedAt));
+            document.getElementById('terms-upcoming').hidden = false;
+            const u = await fetch('https://api.akoste.exostic.com/v1/terms/' + encodeURIComponent(next.version), { headers: { accept: 'application/json' } });
+            if (u.ok) {
+              const upcomingText = document.getElementById('terms-upcoming-text');
+              upcomingText.textContent = (await u.json()).text;
+              upcomingText.hidden = false;
+            }
+          }
         } catch {
           meta.textContent = 'The terms could not be loaded. Try again in a moment.';
         }

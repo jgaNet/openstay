@@ -177,18 +177,43 @@ export class PostgresAccountQueries implements IAccountQueries {
     return row ? row.language : null;
   }
 
-  async findTermsAcceptance(id: string): Promise<TermsAcceptanceView> {
+  async findTermsAcceptance(id: string, at: Date): Promise<TermsAcceptanceView> {
     const account = await this.database.get<{ terms_accepted: string | null }>(
       'SELECT terms_accepted FROM accounts WHERE id = ?',
       id,
     );
-    const current = await this.database.get<{ version_name: string }>(
-      'SELECT version_name FROM terms_versions ORDER BY seq DESC LIMIT 1',
+    // The version in force at `at`: the one that took effect last, of two at the same instant the one published last.
+    const current = await this.database.get<{ version_name: string; effective_at: string; seq: string }>(
+      'SELECT version_name, effective_at, seq FROM terms_versions WHERE effective_at <= ? ORDER BY effective_at DESC, seq DESC LIMIT 1',
+      at.toISOString(),
     );
+    const accepted = account ? account.terms_accepted : null;
+    // The version accepted covers the one in force when it is that one or one ordered after it: accepted in advance.
+    const acceptedRow =
+      accepted !== null
+        ? await this.database.get<{ effective_at: string; seq: string }>(
+            'SELECT effective_at, seq FROM terms_versions WHERE version_name = ?',
+            accepted,
+          )
+        : undefined;
+    const coversCurrent =
+      !!current &&
+      !!acceptedRow &&
+      (acceptedRow.effective_at > current.effective_at ||
+        (acceptedRow.effective_at === current.effective_at && Number(acceptedRow.seq) >= Number(current.seq)));
     return {
       current: current ? current.version_name : null,
-      accepted: account ? account.terms_accepted : null,
+      accepted,
+      coversCurrent,
     };
+  }
+
+  async findTermsAccepted(id: string): Promise<string | null> {
+    const row = await this.database.get<{ terms_accepted: string | null }>(
+      'SELECT terms_accepted FROM accounts WHERE id = ?',
+      id,
+    );
+    return row ? row.terms_accepted : null;
   }
 
   async findCredentials(email: Email): Promise<AccountCredentials | null> {
