@@ -268,7 +268,7 @@ describe('Listings → Booking', () => {
       )
     ).result!.id;
 
-    const urls = ['https://outside.invalid/b.ics', 'http://outside.invalid/c.ics'];
+    const urls = ['https://outside.invalid/b.ics', 'https://outside.invalid/c.ics'];
     expect((await command('PUT', `/listings/${listingId}/imported-calendars`, { urls }, host.token)).status).toBe(
       'SUCCESS',
     );

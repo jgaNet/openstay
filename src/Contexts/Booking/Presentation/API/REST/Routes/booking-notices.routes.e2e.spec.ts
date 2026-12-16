@@ -3,6 +3,11 @@ import { AddressInfo } from 'node:net';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * Booking → Notifications, over HTTP (request 66): a stay the platform cancels because its host was suspended is told to its
@@ -32,7 +37,12 @@ beforeAll(async () => {
   await new Promise<void>(resolve => service.listen(0, '127.0.0.1', resolve));
   notifyUrl = `http://127.0.0.1:${(service.address() as AddressInfo).port}/notify`;
 
-  app = await createApplication({ notifyUrl, adminEmails: ADMIN });
+  app = await createApplication({
+    databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()),
+    notifyUrl,
+    adminEmails: ADMIN,
+  });
+  administrators = administratorSignUp(suiteDatabaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
   adminToken = (await account(ADMIN, ['host'])).token;
@@ -75,8 +85,13 @@ async function command(method: string, path: string, body: unknown, token: strin
 }
 
 async function account(email: string, roles: string[]): Promise<{ token: string; id: string }> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const token = ((await login.json()) as { token: string }).token;
   const id = ((await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string }).id;

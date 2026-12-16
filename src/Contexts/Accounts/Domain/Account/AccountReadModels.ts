@@ -50,6 +50,8 @@ export interface AccountFoundByEmailView {
   roles: AccountRole[];
   twoFactor: boolean;
   suspended: boolean;
+  /** What an approval to act as it is bound to (ADR 158): the account and its email, as found. */
+  digest: string;
 }
 
 /**

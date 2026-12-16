@@ -4,6 +4,11 @@ import { AddressInfo } from 'node:net';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * The transparency figures over HTTP (feature 82, ADR 83): an administrator enters a month's running costs and anyone reads a month's
@@ -45,6 +50,7 @@ beforeAll(async () => {
   providerUrl = `http://127.0.0.1:${(provider.address() as AddressInfo).port}`;
 
   app = await createApplication({
+    databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()),
     adminEmails: ADMIN,
     clockOffsetDays: 0,
     paymentTtlSeconds: YEAR_SECONDS,
@@ -52,6 +58,7 @@ beforeAll(async () => {
     paymentProviderKey: 'provider-key',
     paymentWebhookSecret: SECRET,
   });
+  administrators = administratorSignUp(suiteDatabaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
   donor = await account(DONOR);
@@ -73,8 +80,13 @@ const request = (method: string, path: string, body?: unknown, token?: string) =
   });
 
 async function account(email: string): Promise<string> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles: ['traveller'] });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles: ['traveller'],
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   return ((await login.json()) as { token: string }).token;
 }

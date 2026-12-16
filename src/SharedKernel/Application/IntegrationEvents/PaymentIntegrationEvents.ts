@@ -98,3 +98,20 @@ export interface MonthlyDonationLapsedPayload {
 
 /** Published by Payments once the provider ends a monthly donation's subscription that nobody stopped; Sustainability marks it lapsed. */
 export class MonthlyDonationLapsedIntegrationEvent extends IntegrationEvent<MonthlyDonationLapsedPayload> {}
+
+/**
+ * The IBAN a host is paid on directly changed, set for the first time included (ADR 156): travellers who pay by transfer now pay to it,
+ * so the host is told at once, whoever changed it — a stolen session would otherwise move the money unseen. `changeId` is the change's
+ * own id, born in Payments: the thing this event announces, told once. `ibanEnding` is the new IBAN's last four characters, never more;
+ * `changedAt` is when it changed, ISO 8601, on Akoste's clock. Delivery is at least once.
+ */
+export interface BankDetailsChangedPayload {
+  changeId: string;
+  /** The host whose IBAN changed, who is told. */
+  hostId: string;
+  ibanEnding: string;
+  changedAt: string;
+}
+
+/** Published by Payments when a host's IBAN changed: Notifications tells the host, by email and push. */
+export class BankDetailsChangedIntegrationEvent extends IntegrationEvent<BankDetailsChangedPayload> {}

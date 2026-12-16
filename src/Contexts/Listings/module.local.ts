@@ -219,6 +219,8 @@ export function listingsWiring(
   // A host's page, the direct channel (the direct-channel storm).
   const hostPages = new PostgresHostPages(database);
   const hostPageQueries = new PostgresHostPageQueries(database);
+  // Every photo kept, whichever way it came, is decoded, turned upright and written again with no metadata (ADR 157).
+  const photoNormaliser = new SharpPhotoNormaliser();
 
   const module = new Module({
     name: 'Listings',
@@ -357,7 +359,7 @@ export function listingsWiring(
       },
       {
         event: AddListingPhotoCommandEvent,
-        handlers: [new AddListingPhotoCommandHandler(listings, collaborators, photoFiles, clock)],
+        handlers: [new AddListingPhotoCommandHandler(listings, collaborators, photoFiles, photoNormaliser, clock)],
       },
       {
         event: OpenPhotoUploadLinkCommandEvent,
@@ -371,12 +373,20 @@ export function listingsWiring(
       },
       {
         event: AddListingPhotoByLinkCommandEvent,
-        handlers: [new AddListingPhotoByLinkCommandHandler(listings, photoFiles, clock)],
+        handlers: [new AddListingPhotoByLinkCommandHandler(listings, photoFiles, photoNormaliser, clock)],
       },
       {
         event: AddListingPhotoFromUrlCommandEvent,
         handlers: [
-          new AddListingPhotoFromUrlCommandHandler(listings, collaborators, photoFiles, photoFetcher, clock, site),
+          new AddListingPhotoFromUrlCommandHandler(
+            listings,
+            collaborators,
+            photoFiles,
+            photoFetcher,
+            photoNormaliser,
+            clock,
+            site,
+          ),
         ],
       },
       {
@@ -387,7 +397,7 @@ export function listingsWiring(
             collaborators,
             photoFiles,
             photoFetcher,
-            new SharpPhotoNormaliser(),
+            photoNormaliser,
             clock,
             site,
           ),

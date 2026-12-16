@@ -88,7 +88,7 @@ export function distributionWiring(
       },
       {
         event: ReceiveChannelUpdateCommandEvent,
-        handlers: [new ReceiveChannelUpdateCommandHandler(connections, clock)],
+        handlers: [new ReceiveChannelUpdateCommandHandler(connections, clock, roomTypes)],
       },
     ],
     queries: [

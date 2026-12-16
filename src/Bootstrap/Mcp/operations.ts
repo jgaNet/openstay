@@ -280,6 +280,8 @@ const coreOperations: Operation[] = [
     context: 'Accounts',
     anonymous: false,
     idempotent: false,
+    // An approval is always asked of the person behind the assistant, never of the account an administrator acts as (ADR 158).
+    asAdministrator: true,
     input: RequestApprovalBodySchema as unknown as JsonSchema,
     output: answer(RequestApprovalResSchema[201] as unknown as JsonSchema),
     command: input => RequestApprovalCommandEvent.set(input as unknown as RequestApprovalPayload),

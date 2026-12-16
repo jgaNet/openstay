@@ -4,7 +4,8 @@ import { ConnectionActor, mayChange } from '@Contexts/Distribution/Domain/Actor'
 import { DAY_MS, dayOf, nightsBetween, parseDay } from '@Contexts/Distribution/Domain/Night';
 
 import { ChannelChange, ChannelUpdate } from './ChannelUpdate';
-import { ActivityEntry, ConnectionSnapshot, ConnectionStatus, Mapping, Reservation } from './DTOs';
+import { ActivityEntry, ConnectionSnapshot, ConnectionStatus, Mapping, RequestReceived, Reservation } from './DTOs';
+import { ChannelPriceReference, withinChannelPriceBounds } from './ChannelPriceBounds';
 import {
   ChannelAvailabilityReceivedEvent,
   ChannelRatesReceivedEvent,
@@ -29,8 +30,14 @@ import {
 /** The activity keeps this many lines, the newest. */
 export const ACTIVITY_MAX = 200;
 
-/** The ids of this many updates received are kept, so that an update sent twice is applied once. */
-export const REQUEST_IDS_MAX = 200;
+/**
+ * The ids of the updates received in this many days are kept, so that an update sent twice in that time is applied once (ADR 156): a
+ * count of the last ones would forget a request a busy property pushed out of the list, and let it be applied again.
+ */
+export const REQUEST_IDS_DAYS = 7;
+
+/** Past this many ids kept, the oldest are forgotten all the same, so that a connection's row stays bounded. */
+export const REQUEST_IDS_MAX = 5_000;
 
 /** An update speaks of nights up to this many days from today; a night further is applied to nothing. */
 export const UPDATE_HORIZON_DAYS = 2 * 366;
@@ -74,7 +81,7 @@ export class Connection extends AggregateRoot {
   #connectedAt: string;
   #mappings: Mapping[];
   #applied: Map<string, string>;
-  #requestIds: string[];
+  #requestIds: RequestReceived[];
   #reservations: Map<string, Reservation>;
   #activity: ActivityEntry[];
 
@@ -88,7 +95,7 @@ export class Connection extends AggregateRoot {
     this.#connectedAt = s.connectedAt;
     this.#mappings = s.mappings.map(each => ({ ...each }));
     this.#applied = new Map(Object.entries(s.applied));
-    this.#requestIds = [...s.requestIds];
+    this.#requestIds = s.requestIds.map(each => ({ ...each }));
     this.#reservations = new Map(s.reservations.map(each => [each.bookingId, { ...each }]));
     this.#activity = s.activity.map(each => ({ ...each }));
   }
@@ -139,10 +146,19 @@ export class Connection extends AggregateRoot {
   static fromSnapshot(snapshot: ConnectionSnapshot): Connection {
     const { id, version, ...rest } = snapshot;
     if (!['connected', 'paused', 'disconnected'].includes(rest.status)) throw new Error(`Corrupted connection ${id}`);
-    if (!Array.isArray(rest.mappings) || !Array.isArray(rest.reservations) || !Array.isArray(rest.activity)) {
+    if (
+      !Array.isArray(rest.mappings) ||
+      !Array.isArray(rest.reservations) ||
+      !Array.isArray(rest.activity) ||
+      !Array.isArray(rest.requestIds)
+    ) {
       throw new Error(`Corrupted connection ${id}`);
     }
-    return new Connection(new Id(id), version, rest);
+    // A connection kept before the ids were dated holds bare ids: each is dated at its connection, the earliest it can have come.
+    const requestIds = (rest.requestIds as unknown[]).map(each =>
+      typeof each === 'string' ? { id: each, at: rest.connectedAt } : (each as RequestReceived),
+    );
+    return new Connection(new Id(id), version, { ...rest, requestIds });
   }
 
   get establishmentId(): string {
@@ -309,14 +325,18 @@ export class Connection extends AggregateRoot {
   /**
    * What the channel manager sent, received at `at`. An update already received (its request's id) changes nothing. While the
    * connection is paused or disconnected it is recorded on the activity and applied to nothing; so is a change of a room type not mapped,
-   * or of a rate other than the one followed. Otherwise each night from today, up to UPDATE_HORIZON_DAYS ahead, whose last update applied
+   * or of a rate other than the one followed, and a price out of the bounds of the room type's own nightly price (`prices`, by room
+   * type, ChannelPriceBounds, ADR 156): the price is flagged on the activity as priceOutOfBounds, never applied. An update's request id
+   * is kept REQUEST_IDS_DAYS days. Otherwise each night from today, up to UPDATE_HORIZON_DAYS ahead, whose last update applied
    * is not older than this one (`sentAt`, or `at` when the channel manager does not say when it sent it) changes nothing, and the others
    * are said by room type: ChannelAvailabilityReceived, ChannelRatesReceived, ChannelRestrictionsReceived. Answers how many nights were
    * said.
    */
-  receive(update: ChannelUpdate, at: Date): number {
-    if (this.#requestIds.includes(update.requestId)) return 0;
-    this.#requestIds = [update.requestId, ...this.#requestIds].slice(0, REQUEST_IDS_MAX);
+  receive(update: ChannelUpdate, at: Date, prices: ReadonlyMap<string, ChannelPriceReference>): number {
+    const since = at.getTime() - REQUEST_IDS_DAYS * DAY_MS;
+    this.#requestIds = this.#requestIds.filter(each => new Date(each.at).getTime() >= since);
+    if (this.#requestIds.some(each => each.id === update.requestId)) return 0;
+    this.#requestIds = [{ id: update.requestId, at: at.toISOString() }, ...this.#requestIds].slice(0, REQUEST_IDS_MAX);
 
     if (this.#status !== 'connected') {
       this.note(at, { kind: 'ignored', subject: 'update', reason: this.#status, nights: 0 });
@@ -356,6 +376,16 @@ export class Connection extends AggregateRoot {
           subject: change.kind,
           roomTypeId: mapping.roomTypeId,
           reason: 'invalid',
+          nights: 0,
+        });
+        continue;
+      }
+      if (change.kind === 'rates' && !withinChannelPriceBounds(change, prices.get(mapping.roomTypeId))) {
+        this.note(at, {
+          kind: 'ignored',
+          subject: change.kind,
+          roomTypeId: mapping.roomTypeId,
+          reason: 'priceOutOfBounds',
           nights: 0,
         });
         continue;
@@ -546,7 +576,7 @@ export class Connection extends AggregateRoot {
       connectedAt: this.#connectedAt,
       mappings: this.#mappings.map(each => ({ ...each })),
       applied: Object.fromEntries(this.#applied),
-      requestIds: [...this.#requestIds],
+      requestIds: this.#requestIds.map(each => ({ ...each })),
       reservations: this.reservations,
       activity: this.#activity.map(each => ({ ...each })),
     };

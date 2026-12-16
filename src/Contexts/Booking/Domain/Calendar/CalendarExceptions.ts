@@ -98,13 +98,13 @@ export class InvalidCalendarLink extends Exception {
   }
 }
 
-/** An outside calendar is given by an `http://` or `https://` address (feature 96). */
+/** An outside calendar is given by an `https://` address (feature 96, ADR 157). */
 export class InvalidOutsideCalendarUrl extends Exception {
   constructor(url: unknown) {
     super({
       service: 'Booking',
       type: 'InvalidOutsideCalendarUrl',
-      message: 'An outside calendar is an http:// or https:// address',
+      message: 'An outside calendar is an https:// address',
       context: { url },
     });
   }

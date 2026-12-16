@@ -201,6 +201,20 @@ export interface PasswordChangedNoticeBody {
 }
 
 /**
+ * The account's email changed, at `at`, an ISO instant, from `previousEmail` to `email`, and every session before was signed out
+ * (ADR 155). Told to the address it left, which is where its owner still reads if the change was not theirs; its id is the change's,
+ * which Accounts announced. It cannot be turned off.
+ */
+export interface EmailChangedNoticeBody {
+  kind: 'email-changed';
+  accountId: string;
+  previousEmail: string;
+  email: string;
+  at: string;
+  lang: string;
+}
+
+/**
  * A monthly donation that lapsed, told to its donor (ADR 139): the provider could not take a month of `amount` (cents of euro) and gave
  * up, so no month is taken any more. Its id is the monthly donation's, which Sustainability announced: a pledge owes one notice ever.
  * It cannot be turned off: the donor did not ask for it to end.
@@ -324,6 +338,19 @@ export interface ListingReinstatedNoticeBody {
 }
 
 /**
+ * The IBAN the account is paid on directly changed, at `at`, an ISO instant, to one that ends in `ibanEnding` (ADR 156): told to the host
+ * at every change, the first included. Its id is the change's, which Payments announced. It cannot be turned off: it is how a host sees
+ * a change they did not make, before travellers pay to it.
+ */
+export interface BankDetailsChangedNoticeBody {
+  kind: 'bank-details-changed';
+  accountId: string;
+  ibanEnding: string;
+  at: string;
+  lang: string;
+}
+
+/**
  * What a notice says, fixed when it is made: every attempt to deliver it sends this body under the notice's own id, so the
  * service recognises a repeat. The kind names which fields the body has.
  */
@@ -342,6 +369,7 @@ export type NoticeBody =
   | SettingProposalNoticeBody
   | PasswordResetNoticeBody
   | PasswordChangedNoticeBody
+  | EmailChangedNoticeBody
   | MonthlyDonationInterruptedNoticeBody
   | InvoiceAwaitingHostNoticeBody
   | InvoiceIssuedNoticeBody
@@ -350,7 +378,8 @@ export type NoticeBody =
   | TermsAnnouncedNoticeBody
   | ModerationDecidedNoticeBody
   | AccountSuspensionNoticeBody
-  | ListingReinstatedNoticeBody;
+  | ListingReinstatedNoticeBody
+  | BankDetailsChangedNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */
 export type WithoutLanguage<T> = T extends unknown ? Omit<T, 'lang'> : never;

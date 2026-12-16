@@ -1,5 +1,10 @@
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * The moderation queue (request 64, ADR 66): the open reports, oldest first, that the administrators named in ADMIN_EMAILS read and
@@ -11,7 +16,11 @@ const SECOND_ADMIN = 'queue-admin-2@example.com';
 let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
-  app = await createApplication({ adminEmails: `${FIRST_ADMIN},${SECOND_ADMIN}` });
+  app = await createApplication({
+    databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()),
+    adminEmails: `${FIRST_ADMIN},${SECOND_ADMIN}`,
+  });
+  administrators = administratorSignUp(suiteDatabaseUrl, `${FIRST_ADMIN},${SECOND_ADMIN}`);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -49,8 +58,13 @@ async function command(method: string, path: string, body: unknown, token: strin
 type Person = { token: string; id: string };
 
 async function account(email: string, roles: string[]): Promise<Person> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const token = ((await login.json()) as { token: string }).token;
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };

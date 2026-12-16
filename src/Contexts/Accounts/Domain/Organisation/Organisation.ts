@@ -70,6 +70,14 @@ export class Organisation extends AggregateRoot {
    * The owner brings an account in with a permission, or changes the permission of a member it already has. Adding a
    * member the same permission again records nothing. Records `MemberAdded` or `MemberPermissionChanged`.
    */
+  /**
+   * Whether `by` may bring members in: the owner alone (NotTheOwner). Asked before the account an email names is looked up, so that
+   * no one else learns from the refusal whether an address has an account (ADR 155).
+   */
+  mayAddMembers(by: Id): IResult<undefined> {
+    return this.#ownerId.equals(by) ? Result.ok() : Result.fail(new NotTheOwner());
+  }
+
   addMember({ by, accountId, permission }: { by: Id; accountId: Id; permission: Permission }): IResult<undefined> {
     if (!this.#ownerId.equals(by)) return Result.fail(new NotTheOwner());
     if (this.#ownerId.equals(accountId)) return Result.fail(new OwnerCannotBeMember());

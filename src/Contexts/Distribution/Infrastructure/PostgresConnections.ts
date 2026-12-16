@@ -4,8 +4,18 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { Connection } from '@Contexts/Distribution/Domain/Connection/Connection';
 import { ConnectionSnapshot, ConnectionStatus, Reservation } from '@Contexts/Distribution/Domain/Connection/DTOs';
 import { IConnectionRepository } from '@Contexts/Distribution/Domain/Connection/Ports/IConnectionRepository';
+import { PropertyAlreadyConnected } from '@Contexts/Distribution/Domain/Connection/ConnectionExceptions';
 
 import { DISTRIBUTION_SCHEMA } from './DistributionSchema';
+
+/** The index that holds one live connection per property (DistributionSchema). */
+const ONE_LIVE_PER_PROPERTY = 'channel_connections_one_live_per_property';
+
+/** Whether a failed statement broke the one live connection per property: another establishment took the property first. */
+function tookProperty(error: unknown): boolean {
+  const { code, constraint } = error as { code?: string; constraint?: string };
+  return code === '23505' && constraint === ONE_LIVE_PER_PROPERTY;
+}
 
 /** One connection row, as the database keeps it. */
 export type ConnectionRow = {
@@ -112,23 +122,31 @@ export class PostgresConnections implements IConnectionRepository {
           ...json,
         );
       } catch (error) {
-        // Two first connections of one establishment race on its one row: the second is a conflict, re-decided on the first's.
+        // Another establishment connected the property first: the refusal is named. Two first connections of one establishment race
+        // on its one row: the second is a conflict, re-decided on the first's.
+        if (tookProperty(error)) return Result.fail(new PropertyAlreadyConnected(s.propertyId));
         if ((error as { code?: string }).code === '23505') changes = 0;
         else throw error;
       }
     } else {
-      changes = await this.database.run(
-        `UPDATE channel_connections SET property_id = ?, status = ?, connected_at = ?, mappings_json = ?, applied_json = ?,
-           request_ids_json = ?, activity_json = ?, version = ?
-         WHERE id = ? AND version = ?`,
-        s.propertyId,
-        s.status,
-        s.connectedAt,
-        ...json,
-        s.version + 1,
-        s.id,
-        s.version,
-      );
+      try {
+        changes = await this.database.run(
+          `UPDATE channel_connections SET property_id = ?, status = ?, connected_at = ?, mappings_json = ?, applied_json = ?,
+             request_ids_json = ?, activity_json = ?, version = ?
+           WHERE id = ? AND version = ?`,
+          s.propertyId,
+          s.status,
+          s.connectedAt,
+          ...json,
+          s.version + 1,
+          s.id,
+          s.version,
+        );
+      } catch (error) {
+        // A connection reconnected, or resumed, to a property another establishment connected meanwhile.
+        if (tookProperty(error)) return Result.fail(new PropertyAlreadyConnected(s.propertyId));
+        throw error;
+      }
     }
     if (changes === 0) {
       return Result.fail(

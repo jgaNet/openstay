@@ -1,6 +1,8 @@
 // The front end's client of the Akoste API, shared by the account and booking pages: on another origin, with a
 // bearer token, never a cookie (FastifyApplication.ts, CORS for WEB_ORIGINS). The API's address comes from
-// <meta name="akoste-api">, or from ?api= for a local try; with neither the pages say pre-launch and send nothing.
+// <meta name="akoste-api">, or from ?api= for a local try (only on a page served from this machine, and only an http(s)
+// address: anywhere else the parameter is ignored, so that a link cannot send the token or a password elsewhere); with
+// neither the pages say pre-launch and send nothing.
 // A command is accepted at once (202) and followed at /operations/{id} by the account that made it; a refusal is
 // the name of the rule, which each page translates.
 window.Akoste = (() => {
@@ -19,9 +21,29 @@ window.Akoste = (() => {
     }
   }
   const params = new URLSearchParams(location.search);
+  // A page served from this machine (local development, the browser tests): the only place ?api= is heard.
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  /** The address `value` names, when the page may go to it: https, or http on a local page; null otherwise. */
+  const followable = value => {
+    if (typeof value !== 'string' || !value) return null;
+    try {
+      const url = new URL(value, location.href);
+      return url.protocol === 'https:' || (local && url.protocol === 'http:') ? url.href : null;
+    } catch {
+      return null;
+    }
+  };
+  const override = local && followable(params.get('api')) ? params.get('api') : '';
   const meta = document.querySelector('meta[name="akoste-api"]');
-  const api = (params.get('api') || (meta && meta.content) || '').replace(/\/$/, '');
-  const keep = params.get('api') ? '?api=' + encodeURIComponent(params.get('api')) : '';
+  const api = (override || (meta && meta.content) || '').replace(/\/$/, '');
+  const keep = override ? '?api=' + encodeURIComponent(override) : '';
+  /** The page's own query, as a link to another page carries it on: without an ?api= this page does not hear. */
+  const search = (() => {
+    if (override || !params.has('api')) return location.search;
+    const rest = new URLSearchParams(params);
+    rest.delete('api');
+    return rest.size ? '?' + rest : '';
+  })();
   // No API yet, but the examples: the reads are answered from them, so that the pages show the pre-launch site.
   const demo = !api && !!window.AKOSTE_EXAMPLES;
   const TOKEN = 'akoste.token';
@@ -56,6 +78,9 @@ window.Akoste = (() => {
 
   async function call(path, { method = 'GET', body, auth, raw, language } = {}) {
     if (demo) return window.AKOSTE_EXAMPLES.answer(path, method);
+    // A path of the API, never an address: what is appended to `api` cannot name another host (the token goes there only).
+    if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//'))
+      throw new Error('Not a path of the API');
     const headers = { accept: 'application/json' };
     if (raw) headers['content-type'] = 'application/octet-stream';
     else if (body !== undefined) headers['content-type'] = 'application/json';
@@ -336,6 +361,10 @@ window.Akoste = (() => {
     api,
     demo,
     keep,
+    search,
+    override,
+    local,
+    followable,
     token,
     call,
     callKept,

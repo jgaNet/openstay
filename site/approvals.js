@@ -155,7 +155,9 @@
   function done(a) {
     const r = a.result || {};
     if (a.operation === 'PayBooking' && (r.actionUrl || r.payUrl)) {
-      const url = r.actionUrl || r.payUrl;
+      // The provider's page, followed only at an https address (S.followable): anything else is not a page to go to.
+      const url = S.followable(r.actionUrl || r.payUrl);
+      if (!url) return `<p class="alert error">${T.network}</p>`;
       setTimeout(() => (location.href = url), 1500);
       return `<p class="alert ok">${T.toProvider}</p><div class="actions"><a class="pill-btn primary" href="${esc(url)}">${T.payAtProvider}</a></div>`;
     }
@@ -239,6 +241,14 @@
         if (r.status !== 200) throw new Error();
         el.innerHTML = `<h2>${esc(T.audiences[a.intentionId] || a.intentionId)}</h2>
           <p class="muted">${T.reach.replace('{n}', r.data.recipients)}</p>`;
+        return;
+      }
+      if (kind === 'account') {
+        const r = await S.call('/admin/accounts/' + id, { auth });
+        if (r.status !== 200) throw new Error();
+        const x = r.data;
+        el.innerHTML = `<h2>${esc(x.email || a.intentionId)}</h2>
+          <p class="muted">${esc((T.accountStatus && T.accountStatus[x.status]) || x.status)}</p>`;
         return;
       }
       if (kind === 'moderation') {

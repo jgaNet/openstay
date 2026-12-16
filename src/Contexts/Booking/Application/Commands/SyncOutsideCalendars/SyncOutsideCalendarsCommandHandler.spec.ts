@@ -14,7 +14,7 @@ import { OutsideCalendarUrls } from '@Contexts/Booking/Domain/Calendar/OutsideCa
 import { PostgresListingCalendars } from '@Contexts/Booking/Infrastructure/PostgresListingCalendars';
 
 import { SyncOutsideCalendarsCommandEvent } from './SyncOutsideCalendarsCommandEvent';
-import { SyncOutsideCalendarsCommandHandler } from './SyncOutsideCalendarsCommandHandler';
+import { PARALLEL_FETCHES, SyncOutsideCalendarsCommandHandler } from './SyncOutsideCalendarsCommandHandler';
 
 const at = new Date('2027-03-01T12:00:00Z');
 const host = { id: new Id('host-1'), managesOrganisation: false };
@@ -141,5 +141,34 @@ describe('The sweep that fetches the outside calendars', () => {
     );
     expect(result.isSuccess()).toBe(true);
     expect(outside.nightsHeldAt).not.toHaveBeenCalled();
+  });
+
+  it('fetches the calendars five at a time, never all at once, and fetches each of them (ADR 157)', async () => {
+    const urls = (listing: number) => Array.from({ length: 10 }, (_, i) => `https://cal.test/${listing}/${i}.ics`);
+    for (const listing of [1, 2]) {
+      const calendar = ListingCalendar.create({ listingId: `listing-${listing}`, hostId: host.id });
+      calendar.linkOutsideCalendars(host, OutsideCalendarUrls.create(urls(listing)).data as OutsideCalendarUrls, at);
+      await calendars.save(calendar);
+    }
+    let inFlight = 0;
+    let most = 0;
+    const asked: string[] = [];
+    const outside: IOutsideCalendars = {
+      nightsHeldAt: async url => {
+        asked.push(url);
+        most = Math.max(most, ++inFlight);
+        await new Promise(resolve => setTimeout(resolve, 5));
+        inFlight--;
+        return null;
+      },
+    };
+    const result = await new SyncOutsideCalendarsCommandHandler(calendars, outside, () => at).execute(
+      SyncOutsideCalendarsCommandEvent.set({}),
+      context(),
+    );
+    expect(result.isSuccess()).toBe(true);
+    expect(most).toBe(PARALLEL_FETCHES);
+    expect(PARALLEL_FETCHES).toBe(5);
+    expect(asked.sort()).toEqual([...urls(1), ...urls(2)].sort());
   });
 });

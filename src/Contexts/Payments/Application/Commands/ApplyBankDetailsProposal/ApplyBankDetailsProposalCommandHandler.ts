@@ -6,6 +6,8 @@ import { Clock } from '@SharedKernel/Application/Clock';
 import { IApprovals } from '@Contexts/Payments/Application/Ports/IApprovals';
 import { settleApproval } from '@SharedKernel/Application/Approvals';
 import { IHosts } from '@Contexts/Payments/Application/Ports/IHosts';
+import { IPasswordConfirmations } from '@Contexts/Payments/Application/Ports/IPasswordConfirmations';
+import { WrongPassword } from '@Contexts/Payments/Domain/BankDetails/BankDetailsExceptions';
 import { BankDetails } from '@Contexts/Payments/Domain/BankDetails/BankDetails';
 import { digestOfBankDetailsProposal } from '@Contexts/Payments/Domain/BankDetails/BankDetailsProposalDigest';
 import { BankDetailsView, toBankDetailsView } from '@Contexts/Payments/Domain/BankDetails/BankDetailsReadModels';
@@ -22,7 +24,8 @@ import { ApplyBankDetailsProposalCommandEvent } from './ApplyBankDetailsProposal
  *
  * An application asked for with an approval uses it before its transaction: the approval must be the caller's, granted, still valid,
  * never used, for this operation and for the proposal's digest — its id, its host, its IBAN and its holder. An application the
- * command then refuses gives the approval back.
+ * command then refuses gives the approval back. An application asked for without an approval needs the host's current password
+ * (ADR 156): the person granting on Akoste's page is the proof on one path, the password on the other.
  */
 export class ApplyBankDetailsProposalCommandHandler extends CommandHandler<ApplyBankDetailsProposalCommandEvent> {
   constructor(
@@ -31,6 +34,7 @@ export class ApplyBankDetailsProposalCommandHandler extends CommandHandler<Apply
     private readonly hosts: IHosts,
     private readonly approvals: IApprovals,
     private readonly clock: Clock,
+    private readonly passwords: IPasswordConfirmations,
   ) {
     super();
   }
@@ -75,6 +79,10 @@ export class ApplyBankDetailsProposalCommandHandler extends CommandHandler<Apply
     if (hostId.isFailure()) return hostId;
 
     if (!(await this.hosts.isHost(hostId.data.value))) return Result.fail(new NotAHost());
+    // The approval, used before this transaction, proved the person; without one, the password does.
+    if (payload.approvalId === undefined && !(await this.passwords.confirms(hostId.data.value, payload.password))) {
+      return Result.fail(new WrongPassword());
+    }
 
     const proposal = await this.proposals.findById(payload.proposalId);
     if (!proposal || proposal.hostId !== hostId.data.value) {

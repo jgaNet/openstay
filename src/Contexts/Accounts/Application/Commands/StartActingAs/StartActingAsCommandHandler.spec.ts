@@ -3,7 +3,7 @@ import { EventEmitter } from 'events';
 import { jest } from '@jest/globals';
 
 import { ExecutionContext, IOperation, OperationStatus } from '@Architecture/Application';
-import { Event, Id, Result } from '@Architecture/Domain';
+import { Event, Id, IResult, Result } from '@Architecture/Domain';
 import { InMemoryEventBus } from '@Architecture/Infrastructure/EventBus/InMemoryEventBus';
 import { Email } from '@SharedKernel/Domain';
 
@@ -16,6 +16,9 @@ import { AccountRoles } from '@Contexts/Accounts/Domain/Account/AccountRoles';
 import { IAccountQueries } from '@Contexts/Accounts/Domain/Account/Ports/IAccountQueries';
 import { ActingSession } from '@Contexts/Accounts/Domain/ActingSession/ActingSession';
 import { ActingEndedEvent, ActingStartedEvent } from '@Contexts/Accounts/Domain/ActingSession/ActingSessionEvents';
+import { digestOfActing } from '@Contexts/Accounts/Domain/ActingSession/ActingDigest';
+import { ApprovalMismatch } from '@Contexts/Accounts/Domain/Approval/ApprovalExceptions';
+import { IApprovalUses } from '@Contexts/Accounts/Domain/Approval/Ports/IApprovalUses';
 
 import { StartActingAsCommandEvent } from './StartActingAsCommandEvent';
 import { StartActingAsCommandHandler, StartedActing } from './StartActingAsCommandHandler';
@@ -50,6 +53,7 @@ function wired({
   target = account('host@example.com') as Account | null,
   open = null as ActingSession | null,
   administrators = [ADMIN, OTHER_ADMIN],
+  approvals = undefined as IApprovalUses | undefined,
 } = {}) {
   const saved: ActingSession[] = [];
   const byId = new Map<string, Account>([[ADMIN, admin]]);
@@ -65,7 +69,7 @@ function wired({
     save: async (session: ActingSession) => (saved.push(session), Result.ok()),
   } as unknown as IActingSessions;
   return {
-    start: new StartActingAsCommandHandler(sessions, accounts, queries, () => NOW),
+    start: new StartActingAsCommandHandler(sessions, accounts, queries, () => NOW, approvals),
     end: new EndActingAsCommandHandler(sessions, queries, () => new Date('2026-12-07T10:30:00.000Z')),
     saved,
   };
@@ -235,5 +239,66 @@ describe('EndActingAsCommandHandler', () => {
     );
 
     expect(typeOf(done.result?.error)).toBe('NotFound');
+  });
+});
+
+/** Asked by an assistant, a start runs on the administrator's approval (ADR 158): used before, settled after, refused by name. */
+describe('StartActingAsCommandHandler on an approval', () => {
+  function approvals(use: () => Promise<IResult<undefined>> = async () => Result.ok<undefined>(undefined)) {
+    const calls: { use: unknown[][]; settle: unknown[][] } = { use: [], settle: [] };
+    const port = {
+      use: async (...args: unknown[]) => (calls.use.push(args), use()),
+      giveBack: async () => Result.ok<undefined>(undefined),
+      settle: async (...args: unknown[]) => (calls.settle.push(args), Result.ok<undefined>(undefined)),
+    } as unknown as IApprovalUses;
+    return { port, calls };
+  }
+  const approved = (approvalId = 'approval-1') =>
+    StartActingAsCommandEvent.set({ accountId: 'host-1', reason: REASON, approvalId });
+
+  it('uses the approval for this account as found and this reason, starts the session, and settles it executed', async () => {
+    const { port, calls } = approvals();
+    const { start, saved } = wired({ approvals: port });
+
+    const done = await start.handle(operation(approved(), as({ subjectId: ADMIN }).context));
+
+    expect(done.status).toBe(OperationStatus.SUCCESS);
+    expect(calls.use).toEqual([
+      [
+        'approval-1',
+        ADMIN,
+        'StartActingAs',
+        { id: 'host-1', arguments: { reason: REASON } },
+        digestOfActing({ accountId: 'host-1', email: 'host@example.com' }),
+        NOW,
+      ],
+    ]);
+    expect(saved).toHaveLength(1);
+    expect(calls.settle).toEqual([
+      ['approval-1', ADMIN, { status: 'executed', result: expect.objectContaining({ id: saved[0]._id.value }) }, NOW],
+    ]);
+  });
+
+  it('starts nothing on an approval that does not match, and refuses it by name', async () => {
+    const { port, calls } = approvals(async () => Result.fail(new ApprovalMismatch()));
+    const { start, saved } = wired({ approvals: port });
+
+    const done = await start.handle(operation(approved(), as({ subjectId: ADMIN }).context));
+
+    expect(typeOf(done.result?.error)).toBe('ApprovalMismatch');
+    expect(saved).toEqual([]);
+    expect(calls.settle).toEqual([]);
+  });
+
+  it('gives the approval back failed with the rule that refused the start', async () => {
+    const { port, calls } = approvals();
+    const { start } = wired({ approvals: port, admin: account('admin@example.com', { twoFactor: false }) });
+
+    const done = await start.handle(operation(approved(), as({ subjectId: ADMIN }).context));
+
+    expect(typeOf(done.result?.error)).toBe('ActingNeedsTwoFactor');
+    expect(calls.settle).toEqual([
+      ['approval-1', ADMIN, { status: 'failed', error: { name: 'ActingNeedsTwoFactor', status: 422 } }, NOW],
+    ]);
   });
 });

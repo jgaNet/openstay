@@ -2,8 +2,8 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
- * Closing an account over HTTP (request 50): accepted at once, its outcome followed at the operation. A closed account can no
- * longer sign in, and its email is free for a new account.
+ * Closing an account over HTTP (request 50): answered at once, since the closed account's token is refused from then on
+ * (ADR 155). A closed account can no longer sign in, its token no longer reads anything, and its email is free for a new account.
  */
 let app: FastifyApplication;
 let api: string;
@@ -54,10 +54,12 @@ describe('POST /v1/accounts/me/close', () => {
   it('closes the caller: the account cannot sign in, and its email is free for a new account', async () => {
     const token = await signUpAndSignIn('leaving@example.com');
 
-    const accepted = await post('/accounts/me/close', {}, token);
-    expect(accepted.status).toBe(202);
-    const { operationId } = (await accepted.json()) as { operationId: string };
-    expect((await settled(operationId, token)).status).toBe('SUCCESS');
+    const closed = await post('/accounts/me/close', {}, token);
+    expect(closed.status).toBe(200);
+
+    // The token it held is refused at once: a closed account has no session left (ADR 155).
+    const me = await fetch(`${api}/accounts/me`, { headers: { authorization: `Bearer ${token}` } });
+    expect(me.status).toBe(401);
 
     const refused = await post('/accounts/login', { email: 'leaving@example.com', password: 'a-long-password' });
     expect(refused.status).toBe(401);

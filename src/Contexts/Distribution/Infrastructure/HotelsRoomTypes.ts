@@ -14,7 +14,12 @@ export class HotelsRoomTypes implements IRoomTypes {
     return {
       establishmentId: view.id,
       organisationId: view.organisationId,
-      roomTypes: view.roomTypes.map(each => ({ id: each.id, name: each.name })),
+      roomTypes: view.roomTypes.map(each => ({
+        id: each.id,
+        name: each.name,
+        nightlyPrice: each.nightlyPrice,
+        currency: each.currency,
+      })),
     };
   }
 

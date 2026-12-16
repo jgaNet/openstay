@@ -54,7 +54,8 @@ export interface ActingSignIn {
  *
  * A token of an acting session (ADR 125) is the account's token naming the administrator acting as it: the caller is the account,
  * and `request.auth.actingAdministratorId` the administrator. The session is asked at each request, through Accounts' read model
- * and at the one clock: one ended, or past its hour, is refused at once, by name, whatever the route (ActingSessionEnded, 401).
+ * and at the one clock: one ended, or past its hour, is refused at once, by name, whatever the route (ActingSessionEnded, 401); so
+ * is one whose administrator is no longer one, suspended, closed or taken off the list (ADR 155).
  */
 export function bearerAuthenticator(
   tokens: ITokens,
@@ -71,7 +72,12 @@ export function bearerAuthenticator(
     if (claims) {
       if (!(await accounts.isCurrentSession(claims.accountId, claims.sessionEpoch))) return;
       if (claims.acting) {
-        if (!acting || !(await acting.sessions.isOpen(claims.acting.sessionId, acting.clock()))) {
+        // The session ends with its administrator's standing too (ADR 155): one suspended, closed or no longer listed acts no more.
+        if (
+          !acting ||
+          !(await acting.sessions.isOpen(claims.acting.sessionId, acting.clock())) ||
+          !(await accounts.isAdministrator(claims.acting.administratorId))
+        ) {
           const refusal = new ActingSessionEnded();
           return { status: 401, error: refusal.type, message: refusal.message };
         }

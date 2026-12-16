@@ -31,3 +31,17 @@ export class EmailAlreadyUsed extends Exception {
     });
   }
 }
+
+/**
+ * The address is one of Akoste's administrators' (ADMIN_EMAILS): no account takes it by signing up or by changing its email (ADR 155).
+ * An administrator's account is made, and its address verified, before the address is put on the list.
+ */
+export class AdministratorEmailReserved extends Exception {
+  constructor() {
+    super({
+      service: 'Accounts',
+      type: 'AdministratorEmailReserved',
+      message: 'This address is reserved: no account takes it by signing up or by changing its email',
+    });
+  }
+}

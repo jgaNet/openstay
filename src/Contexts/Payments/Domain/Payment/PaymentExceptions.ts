@@ -219,6 +219,21 @@ export class InvalidContestReason extends Exception {
   }
 }
 
+/**
+ * The booking's total changed and its payment has not followed it yet (ADR 156, amends ADR 141): the provider is not asked for the
+ * old total. The payment follows the new one once Booking's move reaches it, in a moment, and is then paid at that total.
+ */
+export class PaymentTotalChanged extends Exception {
+  constructor(total: number, amount: number) {
+    super({
+      service: 'Payments',
+      type: 'PaymentTotalChanged',
+      message: "The booking's total changed: its payment follows it in a moment, then ask again",
+      context: { total, amount },
+    });
+  }
+}
+
 /** While the host side checks a proof of transfer, the booking is not paid through the provider (feature 73). */
 export class PaymentTransferAwaitingHost extends Exception {
   constructor() {

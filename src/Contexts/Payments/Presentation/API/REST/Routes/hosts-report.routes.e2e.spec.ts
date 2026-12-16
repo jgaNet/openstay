@@ -4,6 +4,11 @@ import { AddressInfo } from 'node:net';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * An administrator reads the yearly report on hosts (feature 94, ADR 93): one row per host, country and currency, for the bookings whose
@@ -55,6 +60,7 @@ let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
   app = await createApplication({
+    databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()),
     adminEmails: ADMIN,
     clockOffsetDays: 0,
     paymentTtlSeconds: YEAR_SECONDS,
@@ -62,6 +68,7 @@ beforeAll(async () => {
     paymentProviderKey: PROVIDER_KEY,
     paymentWebhookSecret: WEBHOOK_SECRET,
   });
+  administrators = administratorSignUp(suiteDatabaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -99,8 +106,13 @@ async function command(method: string, path: string, body: unknown, token: strin
 }
 
 async function account(email: string, roles: string[]): Promise<{ token: string; id: string }> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const token = ((await login.json()) as { token: string }).token;
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };
@@ -147,13 +159,14 @@ describe('Accounts → Payments: the administrator Accounts makes is the one the
   it('keeps the id the creation of the account answered, and reads the report as that same account', async () => {
     // Runs first: the administrator is created here, so the creation answers its id.
     const accepted = await request('POST', '/accounts', {
-      email: ADMIN,
+      email: administrators.address(ADMIN),
       password: 'a-long-password',
       roles: ['traveller'],
     });
     const created = await settled(((await accepted.json()) as { operationId: string }).operationId);
     const createdId = created.result as unknown as string;
 
+    await administrators.listed(ADMIN);
     const login = await request('POST', '/accounts/login', { email: ADMIN, password: 'a-long-password' });
     const token = ((await login.json()) as { token: string }).token;
     const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };

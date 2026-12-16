@@ -376,6 +376,8 @@ describe('the exposure fragments', () => {
       ['reinstate_listing', 'required'],
       ['reverse_appeal', 'required'],
       ['set_bank_details', 'required'],
+      // Acting as an account runs on the administrator's approval (ADR 158).
+      ['start_acting_as', 'required'],
       ['uphold_report', 'required'],
       ['verify_listing', 'required'],
     ]);

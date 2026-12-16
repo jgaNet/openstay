@@ -1,6 +1,10 @@
-import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * The terms in force gate a booking and a publication, and a booking keeps the version it was made under (request 98). Before any
@@ -26,7 +30,8 @@ async function start(clockOffsetDays: number) {
 }
 
 beforeAll(async () => {
-  databaseUrl = await createEphemeralUrl();
+  databaseUrl = suiteDatabaseUrl = await createEphemeralUrl();
+  administrators = administratorSignUp(suiteDatabaseUrl, ADMIN);
   await start(0);
 });
 
@@ -68,8 +73,14 @@ async function succeeded(method: string, path: string, body: unknown, token: str
 }
 
 async function account(email: string, roles: string[]): Promise<string> {
-  const made = await command('POST', '/accounts', { email, password: 'a-long-password', roles }, '');
+  const made = await command(
+    'POST',
+    '/accounts',
+    { email: administrators.address(email), password: 'a-long-password', roles },
+    '',
+  );
   expect(made.status).toBe('SUCCESS');
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   return ((await login.json()) as { token: string }).token;
 }

@@ -30,6 +30,7 @@ import {
 } from '@Architecture/Application';
 import { UseAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/UseAgentAccess/UseAgentAccessCommandEvent';
 import { GetActingSessionQueryHandler } from '@Contexts/Accounts/Application/Queries/GetActingSession/GetActingSessionQueryHandler';
+import { GetMyApprovalsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyApprovals/GetMyApprovalsQueryHandler';
 
 import {
   AppsOptions,
@@ -85,8 +86,13 @@ export interface AkosteMcpServerOptions {
   application: Application & {
     executionContext(traceId: string, auth?: ExecutionContextOptions['auth']): ExecutionContext;
   };
-  exposures: Exposure[];
-  operations: Operation[];
+  /**
+   * The catalogue the server serves, built once (H2): the remote transport builds one at start and a server per request over it,
+   * bound to that request's caller. Without one, the server builds its own from `exposures` and `operations`.
+   */
+  catalogue?: McpCatalogue;
+  exposures?: Exposure[];
+  operations?: Operation[];
   logger: Logger;
   session?: McpSession;
   /** What the server says it is; the catalogue's version is the application's. */
@@ -185,8 +191,9 @@ export const INSTRUCTIONS =
   'the decision and its note; a note on a report or an appeal is sent to the person the decision concerns. ' +
   'A message to accounts as the Akoste team (message_accounts) runs on their approval too: show them the text and how ' +
   'many accounts count_audience says it reaches, and ask with the digest count_audience answers for that audience and text. ' +
-  'An administrator who starts acting as an account (start_acting_as, on their explicit request, with their reason) is that ' +
-  'account in every other tool until stop_acting_as or the end of the hour: say so to them before acting, and stop when done. ' +
+  'An administrator who starts acting as an account (start_acting_as, on their explicit request, with their reason, and on ' +
+  'their approval, asked with the digest find_account_by_email answers) is that account in every other tool until ' +
+  'stop_acting_as or the end of the hour: say so to them before acting, and stop when done. ' +
   'A photo the person sends for their passport, their avatar, goes to set_passport_photo (a file where the client passes ' +
   'files, else a public https address); send only a photo they chose for it, and remove_passport_photo removes it on their ' +
   'request; a photo it cannot take goes through open_passport_photo_upload_link, whose url (valid thirty minutes, one ' +
@@ -207,33 +214,80 @@ export const INSTRUCTIONS =
   "edit_listing lets the host edit a listing's description and price, length of stay, house rules and amenities in a " +
   'view, each saved by its tool on their gesture; call get_listing_checklist afterwards, and publishing stays yours.';
 
+/** A tool of the catalogue: its fragment, its operation, its input's validator, its answer's projector and its view. */
+interface CatalogueTool {
+  exposure: Exposure;
+  operation: Operation;
+  validate: (input: unknown) => boolean;
+  project?: (data: unknown) => boolean;
+  view?: View;
+}
+
+/**
+ * What the server serves, whoever calls (H2): the fragments held to the table, each tool's validator and projector compiled,
+ * the views' HTML read. It is built once, at start, and shared by every server built over it: a server per request is then
+ * only what is bound to its caller. Nothing in it changes once built; a compiled validator keeps its last errors, read
+ * synchronously right after it ran, so two calls never see each other's.
+ */
+export class McpCatalogue {
+  readonly tools: ReadonlyMap<string, CatalogueTool>;
+  /** The views the catalogue's tools render in, with their HTML, read once at start (ADR 135). */
+  readonly views: ReadonlyMap<string, { view: View; html: string }>;
+  /** The tool that serves an operation's resource and its approvals, by the operation's name: the one without a view. */
+  readonly byOperation: ReadonlyMap<string, string>;
+  readonly apps?: AppsOptions;
+
+  constructor({ exposures, operations, apps }: { exposures: Exposure[]; operations: Operation[]; apps?: AppsOptions }) {
+    const problems = validateExposures(exposures, operations);
+    if (problems.length)
+      throw new Error(`The exposure fragments contradict the transport's table:\n${problems.join('\n')}`);
+    const ajv = new Ajv({ allErrors: true, coerceTypes: false, strict: false });
+    // The answer is projected through the route's schema, as Fastify serialises only the fields a response schema lists
+    // (CLAUDE.md, "Add the JSON schema"): the tool answers the same shape as the route, which is what API-ONE-SURFACE asks.
+    const projector = new Ajv({ removeAdditional: 'all', coerceTypes: false, strict: false, allErrors: true });
+    const table = new Map(operations.map(operation => [operation.name, operation]));
+    this.tools = new Map(
+      exposures.map(exposure => {
+        const operation = table.get(exposure.operation)!;
+        return [
+          exposure.mcp.name,
+          {
+            exposure,
+            operation,
+            validate: ajv.compile(operation.input),
+            ...(operation.output && { project: projector.compile(operation.output) }),
+            ...(exposure.mcp.ui && { view: viewNamed(exposure.mcp.ui) }),
+          },
+        ];
+      }),
+    );
+    // An operation's resource and its approvals are served by its tool without a view: the view's tool is a second way to read it.
+    this.byOperation = new Map(
+      exposures.filter(exposure => !exposure.mcp.ui).map(exposure => [exposure.operation, exposure.mcp.name]),
+    );
+    this.apps = apps;
+    this.views = new Map(
+      [...this.tools.values()]
+        .flatMap(tool => (tool.view ? [tool.view] : []))
+        .map(view => [view.uri, { view, html: loadViewHtml(view, apps?.root) }]),
+    );
+  }
+}
+
 export class AkosteMcpServer {
   readonly server: Server;
   readonly #application: AkosteMcpServerOptions['application'];
   readonly #logger: Logger;
   readonly #session: McpSession;
   readonly #resourceMetadataUrl?: string;
-  readonly #tools: Map<
-    string,
-    {
-      exposure: Exposure;
-      operation: Operation;
-      validate: (input: unknown) => boolean;
-      project?: (data: unknown) => boolean;
-      view?: View;
-    }
-  >;
-  /** The views the catalogue's tools render in, with their HTML, read once at start (ADR 135). */
-  readonly #views: Map<string, { view: View; html: string }>;
+  readonly #tools: ReadonlyMap<string, CatalogueTool>;
+  readonly #views: ReadonlyMap<string, { view: View; html: string }>;
   readonly #apps?: AppsOptions;
-  readonly #byOperation: Map<string, string>;
-  readonly #ajv = new Ajv({ allErrors: true, coerceTypes: false, strict: false });
-  // The answer is projected through the route's schema, as Fastify serialises only the fields a response schema lists
-  // (CLAUDE.md, "Add the JSON schema"): the tool answers the same shape as the route, which is what API-ONE-SURFACE asks.
-  readonly #projector = new Ajv({ removeAdditional: 'all', coerceTypes: false, strict: false, allErrors: true });
+  readonly #byOperation: ReadonlyMap<string, string>;
 
   constructor({
     application,
+    catalogue,
     exposures,
     operations,
     logger,
@@ -242,39 +296,21 @@ export class AkosteMcpServer {
     resourceMetadataUrl,
     apps,
   }: AkosteMcpServerOptions) {
-    const problems = validateExposures(exposures, operations);
-    if (problems.length)
-      throw new Error(`The exposure fragments contradict the transport's table:\n${problems.join('\n')}`);
+    const served =
+      catalogue ??
+      (exposures && operations
+        ? new McpCatalogue({ exposures, operations, apps })
+        : (() => {
+            throw new Error('An MCP server serves a catalogue, or the fragments and the table to build one from');
+          })());
     this.#application = application;
     this.#logger = logger;
     this.#session = session;
     this.#resourceMetadataUrl = resourceMetadataUrl;
-    const table = new Map(operations.map(operation => [operation.name, operation]));
-    this.#tools = new Map(
-      exposures.map(exposure => {
-        const operation = table.get(exposure.operation)!;
-        return [
-          exposure.mcp.name,
-          {
-            exposure,
-            operation,
-            validate: this.#ajv.compile(operation.input),
-            ...(operation.output && { project: this.#projector.compile(operation.output) }),
-            ...(exposure.mcp.ui && { view: viewNamed(exposure.mcp.ui) }),
-          },
-        ];
-      }),
-    );
-    // An operation's resource and its approvals are served by its tool without a view: the view's tool is a second way to read it.
-    this.#byOperation = new Map(
-      exposures.filter(exposure => !exposure.mcp.ui).map(exposure => [exposure.operation, exposure.mcp.name]),
-    );
-    this.#apps = apps;
-    this.#views = new Map(
-      [...this.#tools.values()]
-        .flatMap(tool => (tool.view ? [tool.view] : []))
-        .map(view => [view.uri, { view, html: loadViewHtml(view, apps?.root) }]),
-    );
+    this.#tools = served.tools;
+    this.#byOperation = served.byOperation;
+    this.#apps = served.apps;
+    this.#views = served.views;
 
     this.server = new Server(info ?? { name: 'akoste', title: 'Akoste', version: '0.1.0' }, {
       capabilities: { tools: {}, resources: {}, prompts: {} },
@@ -503,14 +539,30 @@ export class AkosteMcpServer {
   /**
    * The account the caller acts as, when they are an administrator with a session open now (ADR 125), asked of Accounts at each
    * call, as the caller: nothing for an anonymous session, for one whose token is a session's already (it is the account's), and
-   * for anyone Accounts does not answer a session for.
+   * for anyone Accounts does not answer a session for. An assistant acting for the administrator (a delegated token) acts through
+   * the session only when it was started on an approval that assistant asked for (ADR 158): a session the administrator opened
+   * elsewhere, or another assistant's, leaves its calls the administrator's own.
    */
   private async actingAs(caller: ExecutionContext): Promise<string | undefined> {
     if (!caller.auth.subjectId || caller.auth.actingAdministratorId) return undefined;
     // Asked without the logger: a caller who is no administrator, or acts as nobody, is the common case, not a refusal to log.
     const quiet = new ExecutionContext({ traceId: caller.traceId, auth: caller.auth, eventBus: caller.eventBus });
-    const open = await this.#application.getModule('Accounts').getQuery(GetActingSessionQueryHandler).handle({}, quiet);
-    return open.isSuccess() ? open.data.accountId : undefined;
+    const accounts = this.#application.getModule('Accounts');
+    const open = await accounts.getQuery(GetActingSessionQueryHandler).handle({}, quiet);
+    if (!open.isSuccess()) return undefined;
+    const agent = this.#session.agent;
+    if (!agent) return open.data.accountId;
+    const approvals = await accounts.getQuery(GetMyApprovalsQueryHandler).handle(undefined, quiet);
+    const startedForThisAgent =
+      approvals.isSuccess() &&
+      approvals.data.some(
+        approval =>
+          approval.operation === 'StartActingAs' &&
+          approval.status === 'executed' &&
+          approval.client?.id === agent.clientId &&
+          (approval.result as { id?: unknown } | null)?.id === open.data.id,
+      );
+    return startedForThisAgent ? open.data.accountId : undefined;
   }
 
   /** The contract's rule at the transport: a signed-in caller, or an operation its handler opens to anyone. */

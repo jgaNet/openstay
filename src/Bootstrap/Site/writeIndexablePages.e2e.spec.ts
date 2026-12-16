@@ -6,6 +6,7 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 import { writeIndexablePages } from './writeIndexablePages';
+import { INDEXABLE_POLICY } from './indexablePages';
 
 /**
  * The site's indexable pages (ADR 136, the indexable-pages storm), written from a running application's public reads into a copy of
@@ -102,6 +103,9 @@ describe('the indexable pages (ADR 136)', () => {
     const fr = await page(`logements/${shown}`);
     const en = await page(`en/homes/${shown}`);
     expect(fr).toContain('<html lang="fr">');
+    // A policy that runs no script and reaches nothing (the site is static files: a <meta>, as the site's own pages carry).
+    expect(fr).toContain(`<meta http-equiv="Content-Security-Policy" content="${INDEXABLE_POLICY}" />`);
+    expect(INDEXABLE_POLICY).toContain("script-src 'none'");
     expect(fr).toContain('A cabin by the lagoon');
     expect(fr).toContain('Jardin');
     expect(en).toContain('Garden');

@@ -26,6 +26,8 @@ import {
   DisableTwoFactorResSchema,
   StartTwoFactorResSchema,
   ChangeEmailBodySchema,
+  ChangeEmailResSchema,
+  EndSessionsResSchema,
   CloseAccountResSchema,
   EmailCommandResSchema,
   ExportMyDataResSchema,
@@ -129,8 +131,14 @@ export const accountRoutes = function (
 
   fastify.put(
     '/accounts/me/email',
-    { schema: { tags: ['accounts'], body: ChangeEmailBodySchema, response: EmailCommandResSchema } },
+    { schema: { tags: ['accounts'], body: ChangeEmailBodySchema, response: ChangeEmailResSchema } },
     controller.changeEmail.bind(controller),
+  );
+
+  fastify.post(
+    '/accounts/me/sessions/end',
+    { schema: { tags: ['accounts'], response: EndSessionsResSchema } },
+    controller.endSessions.bind(controller),
   );
 
   fastify.post(
