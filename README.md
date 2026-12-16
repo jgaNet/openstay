@@ -270,3 +270,16 @@ One canonical example per concept, rendered from `conventions/concepts.yaml` and
 
 Why the architecture is the way it is, in the reference: [docs/adr](https://github.com/jgaNet/clean-ddd/tree/main/docs/adr).
 Your own decisions go in [`docs/adr`](docs/adr/README.md), numbered from 1.
+
+## Licence
+
+- **The code** is free software under the GNU Affero General Public License, version 3 or any later version
+  ([`LICENSE`](LICENSE), `AGPL-3.0-or-later`). Whoever runs a modified version as a service offers its users the source
+  of that version.
+- **The texts**, the documentation under [`docs`](docs) and the words of the site's pages, are under
+  [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr) (`CC-BY-SA-4.0`):
+  they may be shared and adapted, for any use, crediting Akoste (EXOSTIC) and sharing the adaptation under the same licence.
+- **Not covered:** the name Akoste, its logos and the brand's drawings (`site/brand/`), which stay EXOSTIC's;
+  the fonts, under their own licence ([`site/fonts/OFL.txt`](site/fonts/OFL.txt)); the plugin under `plugins/akoste`,
+  under the MIT licence its manifest names; and what hosts and travellers publish (listings, photos, reviews, messages),
+  which stays theirs, under the terms of use.

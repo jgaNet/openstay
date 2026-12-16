@@ -331,7 +331,10 @@ connectés, aux seules fins de faire fonctionner et de faire connaître la Plate
 nécessaires, notamment sur les photos et sur l'image des personnes qui y figurent.
 
 21.2. La marque Akoste, ses logos et les éléments graphiques de la Plateforme appartiennent à EXOSTIC. Le code de la
-Plateforme est publié sous [licence à préciser] ; cette licence ne confère aucun droit sur la marque.
+Plateforme est un logiciel libre, publié sous la licence publique générale GNU Affero, version 3 ou toute version
+ultérieure (AGPL-3.0-or-later) ; les textes de la Plateforme et sa documentation sont publiés sous la licence Creative
+Commons Attribution - Partage dans les mêmes conditions 4.0 International (CC BY-SA 4.0). Ces licences ne confèrent aucun
+droit sur la marque, ni sur les contenus publiés par les Utilisateurs, qui restent régis par l'article 21.1.
 
 ## 22. Les dons
 

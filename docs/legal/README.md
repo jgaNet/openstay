@@ -35,8 +35,7 @@ them before publishing.**
 - **Consumer mediator** (terms, art. 26.2; Code de la consommation L. 612-1). Membership is compulsory for a platform open
   to consumers. EXOSTIC chooses a mediator listed by the CECMC (economie.gouv.fr/mediation-conso), signs up with them, and
   puts their name, postal address and website in the text.
-- **Code licence** (art. 21.2): the repository has no `LICENSE` file, yet the site says "Open source". Choose a licence
-  (MIT, AGPL-3.0…) and add the file.
+
 - **The Stripe entity** (art. 9.2) the platform account is held with: Stripe Payments Europe, Ltd. for an account opened in
   France. Check it in the Stripe dashboard.
 
@@ -52,3 +51,9 @@ The terms commit Akoste to the following. Until the code holds them, they are do
 | Tax and social information to the host (CGI art. 242 bis) | 6.4 | To show on each payout or on the yearly statement |
 | Keep accounting records for ten years, then delete them; the administration log five years | privacy policy | No purge exists |
 | Transfers outside the EU: check that each provider is certified under the Data Privacy Framework, or sign its standard contractual clauses | privacy policy | Check each provider's data processing agreement (DPA) |
+
+## Licences (decided on 16 December 2026)
+
+The code is under `AGPL-3.0-or-later` ([`LICENSE`](../../LICENSE)); the texts and the documentation under `CC-BY-SA-4.0`.
+The brand, the fonts, the plugin (MIT) and what users publish are left out: see the README's "Licence" section and
+article 21.2.
