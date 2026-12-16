@@ -77,6 +77,7 @@ import { supportWiring } from '@Contexts/Support/module.local';
 import { claimRoutes } from '@Contexts/Support/Presentation/API/REST/Routes/claims.routes';
 import { ticketRoutes } from '@Contexts/Support/Presentation/API/REST/Routes/tickets.routes';
 import { noticePreferenceRoutes } from '@Contexts/Notifications/Presentation/API/REST/Routes/notice-preferences.routes';
+import { notificationRoutes } from '@Contexts/Notifications/Presentation/API/REST/Routes/notifications.routes';
 import { pushSubscriptionRoutes } from '@Contexts/Notifications/Presentation/API/REST/Routes/push-subscriptions.routes';
 import { BookingStays as SupportBookingStays } from '@Contexts/Support/Infrastructure/BookingStays';
 import { AccountsAdministrators as SupportAccountsAdministrators } from '@Contexts/Support/Infrastructure/AccountsAdministrators';
@@ -617,6 +618,8 @@ export async function createApplication({
       places: new PlacesOfListings(new PostgresListingQueries(database)),
       appreciations: new AppreciationsOfStays(new PostgresStayReviewQueries(database)),
       settingNames: new SettingNamesOfListings(new PostgresListingQueries(database)),
+      // The page an upload link opens is the site's, at the first web origin, as a listing's (ADR 130).
+      uploadPage: secret => `${webOrigins[0] ?? publicUrl ?? `http://localhost:${port}`}/passport-photo/#${secret}`,
       // A photo an assistant sends by address is fetched with the guards of a listing photo's, its refusals said in Accounts' words.
       photos: {
         async fetch(url) {
@@ -1039,6 +1042,7 @@ export async function createApplication({
     .registerRoutes('/', transparencyRoutes, { sustainabilityModule: sustainability })
     .registerRoutes('/', noticePreferenceRoutes, { notificationsModule: notifications.module })
     .registerRoutes('/', pushSubscriptionRoutes, { notificationsModule: notifications.module })
+    .registerRoutes('/', notificationRoutes, { notificationsModule: notifications.module })
     .registerRoutes('/', searchRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarRoutes, { bookingModule: booking })
     .registerRoutes('/', calendarLinkRoutes, { bookingModule: booking })

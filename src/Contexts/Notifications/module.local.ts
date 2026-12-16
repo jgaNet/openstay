@@ -80,6 +80,11 @@ import { UnsubscribeFromPushCommandEvent } from '@Contexts/Notifications/Applica
 import { UnsubscribeFromPushCommandHandler } from '@Contexts/Notifications/Application/Commands/UnsubscribeFromPush/UnsubscribeFromPushCommandHandler';
 import { GetPushKeyQueryHandler } from '@Contexts/Notifications/Application/Queries/GetPushKey/GetPushKeyQueryHandler';
 import { Clock } from '@SharedKernel/Application/Clock';
+import { MarkNotificationsReadCommandEvent } from '@Contexts/Notifications/Application/Commands/MarkNotificationsRead/MarkNotificationsReadCommandEvent';
+import { MarkNotificationsReadCommandHandler } from '@Contexts/Notifications/Application/Commands/MarkNotificationsRead/MarkNotificationsReadCommandHandler';
+import { GetMyNotificationsQueryHandler } from '@Contexts/Notifications/Application/Queries/GetMyNotifications/GetMyNotificationsQueryHandler';
+import { PostgresNotificationInboxes } from '@Contexts/Notifications/Infrastructure/PostgresNotificationInboxes';
+import { PostgresNotificationQueries } from '@Contexts/Notifications/Infrastructure/PostgresNotificationQueries';
 import { MonthlyDonationInterruptedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/DonationIntegrationEvents';
 import { MonthlyDonationInterruptedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/MonthlyDonationInterruptedIntegrationEventHandler';
 import {
@@ -154,6 +159,8 @@ export function notificationsWiring(
   const invoiceOwing = new InvoiceNoticeOwing(notices, languages);
   const bankDetailsOwing = new BankDetailsNoticeOwing(notices, languages);
   const subscriptions = new PostgresPushSubscriptions(database);
+  const inboxes = new PostgresNotificationInboxes(database);
+  const notificationQueries = new PostgresNotificationQueries(database);
 
   const module = new Module({
     name: 'Notifications',
@@ -170,10 +177,15 @@ export function notificationsWiring(
         event: UnsubscribeFromPushCommandEvent,
         handlers: [new UnsubscribeFromPushCommandHandler(subscriptions, clock)],
       },
+      {
+        event: MarkNotificationsReadCommandEvent,
+        handlers: [new MarkNotificationsReadCommandHandler(inboxes, notificationQueries)],
+      },
     ],
     queries: [
       new GetNoticePreferencesQueryHandler(preferenceQueries),
       new GetPushKeyQueryHandler(push ?? new NoPushKey()),
+      new GetMyNotificationsQueryHandler(notificationQueries),
     ],
   });
 

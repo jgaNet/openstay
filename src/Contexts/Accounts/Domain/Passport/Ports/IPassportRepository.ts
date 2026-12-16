@@ -8,5 +8,7 @@ export interface IPassportRepository {
   findByAccount(accountId: string): Promise<TravellerPassport | null>;
   /** The passport whose photo, current or not, carries this id, or null. */
   findByPhoto(photoId: string): Promise<TravellerPassport | null>;
+  /** The passport whose photo upload link, open or not, carries this secret, or null. */
+  findByPhotoUploadLink(secret: string): Promise<TravellerPassport | null>;
   save(passport: TravellerPassport): Promise<IResult<undefined>>;
 }

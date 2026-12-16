@@ -96,8 +96,8 @@ const visible = (page, selector) =>
   page.$$eval(selector, els => els.filter(e => e.checkVisibility()).map(e => e.textContent.trim()));
 
 const MENU = {
-  fr: ['Mon compte', 'Mes réservations', 'Messages', 'Mon passeport', 'Mes annonces', 'Mes établissements', 'Mes reversements', 'Mes dons', 'Administration'], // prettier-ignore
-  en: ['My account', 'My bookings', 'Messages', 'My passport', 'My listings', 'My establishments', 'My payouts', 'My donations', 'Administration'], // prettier-ignore
+  fr: ['Mon compte', 'Mes réservations', 'Messages', 'Notifications', 'Mon passeport', 'Mes annonces', 'Mes établissements', 'Mes reversements', 'Mes dons', 'Administration'], // prettier-ignore
+  en: ['My account', 'My bookings', 'Messages', 'Notifications', 'My passport', 'My listings', 'My establishments', 'My payouts', 'My donations', 'Administration'], // prettier-ignore
 };
 
 for (const [path, lang] of [
@@ -154,7 +154,7 @@ test('a traveller who lets no home, and is no administrator, sees neither the ho
   try {
     await page.waitForFunction(() => localStorage.getItem('akoste.nav'));
     await page.locator('.account-btn').click();
-    assert.deepEqual(await visible(page, '#account-menu > a'), ['Mon compte', 'Mes réservations', 'Messages', 'Mon passeport', 'Mes dons']); // prettier-ignore
+    assert.deepEqual(await visible(page, '#account-menu > a'), ['Mon compte', 'Mes réservations', 'Messages', 'Notifications', 'Mon passeport', 'Mes dons']); // prettier-ignore
     // What was learnt is kept for the next page, which draws its header in its final state at once.
     const kept = JSON.parse(await page.evaluate(() => localStorage.getItem('akoste.nav')));
     assert.equal(kept.host, false);
@@ -244,6 +244,29 @@ test('signing out from the mobile menu forgets the session and goes home', async
     assert.equal(await page.evaluate(() => localStorage.getItem('akoste.token')), null);
     assert.equal(await page.evaluate(() => localStorage.getItem('akoste.nav')), null);
     assert.equal(await page.locator('.bar-actions > a.primary').isVisible(), true);
+  } finally {
+    await context.close();
+  }
+});
+
+test('on a small phone, an administrator who lets homes reaches the sign-out button at the end of the menu, above the shortcuts', async () => {
+  const { page, context } = await open('/search/', {
+    device: { ...PHONE, viewport: { width: 375, height: 667 } },
+    roles: ['host'],
+    admin: true,
+  });
+  try {
+    await page.locator('.menu-btn').click();
+    const signOut = page.locator('#nav-panel [data-signout]');
+    await signOut.evaluate(button => button.scrollIntoView({ block: 'end' }));
+    const box = await signOut.boundingBox();
+    const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-signout]') !== null, {
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+    });
+    assert.ok(hit, 'the shortcuts at the bottom cover the sign-out button');
+    const tabbarTop = await page.locator('.tabbar').evaluate(bar => bar.getBoundingClientRect().top);
+    assert.ok(box.y + box.height <= tabbarTop, 'the end of the menu is under the shortcuts');
   } finally {
     await context.close();
   }

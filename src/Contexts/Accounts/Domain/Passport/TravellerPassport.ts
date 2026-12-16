@@ -8,6 +8,8 @@ import {
   PassportPhotoRemovedEvent,
   PassportPhotoReportedEvent,
   PassportPhotoSetEvent,
+  PassportPhotoUploadLinkClosedEvent,
+  PassportPhotoUploadLinkOpenedEvent,
   PassportVisibilitySetEvent,
   TravelPreferencesSetEvent,
 } from './PassportEvents';
@@ -16,10 +18,13 @@ import {
   InvalidPassportCity,
   InvalidPassportLanguages,
   InvalidPassportName,
+  InvalidPassportPhotoUploadLink,
   InvalidReportReason,
   InvalidTravelGuests,
   NoPassportPhoto,
   OwnPassportPhoto,
+  PassportPhotoUploadLinkClosed,
+  PassportPhotoUploadLinkExpired,
   PassportPresentationTooLong,
   UnknownPassportElement,
   UnknownPreferredSetting,
@@ -65,6 +70,8 @@ export interface PassportSnapshot {
   photo: PassportPhotoSnapshot | null;
   shown: PassportElement[];
   preferences: TravelPreferences | null;
+  /** The upload link open for the photo, if any: its secret and when it expires. */
+  photoUploadLink?: { secret: string; expiresAt: string; used?: boolean } | null;
   /** As stored: validated by `fromSnapshot`, never trusted. */
   version: number;
 }
@@ -85,6 +92,8 @@ export const MAX_LANGUAGE = 30;
 export const MAX_CITY = 80;
 export const MAX_REASON = 500;
 export const MAX_GUESTS = 16;
+/** How long an upload link takes a photo: thirty minutes, as a listing's does (ADR 130). */
+export const PHOTO_UPLOAD_LINK_MINUTES = 30;
 
 const length = (text: string) => [...text].length;
 
@@ -100,6 +109,7 @@ export class TravellerPassport extends AggregateRoot {
   #photo: { id: string; setAt: Date; reporters: string[] } | null;
   #shown: Set<PassportElement>;
   #preferences: TravelPreferences | null;
+  #photoUploadLink: { secret: string; expiresAt: Date; used: boolean } | null = null;
 
   private constructor(
     id: Id,
@@ -139,7 +149,11 @@ export class TravellerPassport extends AggregateRoot {
     const setAt = s.photo ? new Date(s.photo.setAt) : null;
     if (setAt && Number.isNaN(setAt.getTime()))
       throw new Error(`Passport ${s.id} holds a photo time that is not a time`);
-    return new TravellerPassport(
+    const link = s.photoUploadLink ?? null;
+    const expiresAt = link ? new Date(link.expiresAt) : null;
+    if (expiresAt && Number.isNaN(expiresAt.getTime()))
+      throw new Error(`Passport ${s.id} holds an upload link time that is not a time`);
+    const passport = new TravellerPassport(
       new Id(s.id),
       new Id(s.accountId),
       {
@@ -154,6 +168,8 @@ export class TravellerPassport extends AggregateRoot {
       s.preferences ? { ...s.preferences, settings: [...s.preferences.settings] } : null,
       s.version,
     );
+    if (link && expiresAt) passport.#photoUploadLink = { secret: link.secret, expiresAt, used: Boolean(link.used) };
+    return passport;
   }
 
   get accountId(): Id {
@@ -238,6 +254,48 @@ export class TravellerPassport extends AggregateRoot {
     return replaced;
   }
 
+  /**
+   * Opens an upload link for the photo (as a listing's, ADR 130): whoever holds its secret sets the photo from their device, without
+   * signing in, for thirty minutes and once. The secret is a plain value the source of randomness proposed: at least 32 letters and
+   * digits, or it is refused. A link already open is closed by it. Records `PassportPhotoUploadLinkOpened`, never the secret.
+   */
+  openPhotoUploadLink(secret: string, at: Date): IResult<{ secret: string; expiresAt: Date }> {
+    if (!/^[A-Za-z0-9]{32,}$/.test(secret)) return Result.fail(new InvalidPassportPhotoUploadLink());
+    if (this.#photoUploadLink && !this.#photoUploadLink.used)
+      this.record(PassportPhotoUploadLinkClosedEvent.set({ accountId: this.#accountId.value }));
+    const expiresAt = new Date(at.getTime() + PHOTO_UPLOAD_LINK_MINUTES * 60_000);
+    this.#photoUploadLink = { secret, expiresAt, used: false };
+    this.record(
+      PassportPhotoUploadLinkOpenedEvent.set({ accountId: this.#accountId.value, expiresAt: expiresAt.toISOString() }),
+    );
+    return Result.ok({ secret, expiresAt });
+  }
+
+  /**
+   * Whether the link of `secret` still takes a photo at `at`: one closed, used or replaced is `PassportPhotoUploadLinkClosed`; one
+   * past its thirty minutes, `PassportPhotoUploadLinkExpired`.
+   */
+  photoUploadLinkOpen(secret: string, at: Date): IResult<{ expiresAt: Date }> {
+    const link = this.#photoUploadLink;
+    if (!link || link.secret !== secret || link.used) return Result.fail(new PassportPhotoUploadLinkClosed());
+    if (at.getTime() >= link.expiresAt.getTime())
+      return Result.fail(new PassportPhotoUploadLinkExpired(link.expiresAt.toISOString()));
+    return Result.ok({ expiresAt: link.expiresAt });
+  }
+
+  /**
+   * Sets the photo through the upload link of `secret`, a file already normalised and kept under `photoId`: the link must still be
+   * open, and it is closed by the photo it took, so a link sets one photo. Answers the id of the photo replaced, or null.
+   */
+  setPhotoByLink(secret: string, photoId: string, at: Date): IResult<string | null> {
+    const open = this.photoUploadLinkOpen(secret, at);
+    if (open.isFailure()) return open;
+    // Kept, marked used: the link's page then says it was used, not that it never was.
+    this.#photoUploadLink = { ...this.#photoUploadLink!, used: true };
+    this.record(PassportPhotoUploadLinkClosedEvent.set({ accountId: this.#accountId.value }));
+    return Result.ok(this.setPhoto(photoId, at));
+  }
+
   /** The traveller removes their photo; a passport with none is refused. It answers the id of the photo removed. */
   removePhoto(): IResult<string> {
     if (!this.#photo) return Result.fail(new NoPassportPhoto());
@@ -320,6 +378,7 @@ export class TravellerPassport extends AggregateRoot {
     this.#photo = null;
     this.#shown = new Set();
     this.#preferences = null;
+    this.#photoUploadLink = null;
     this.record(PassportErasedEvent.set({ accountId: this.#accountId.value }));
     return photoId;
   }
@@ -335,6 +394,13 @@ export class TravellerPassport extends AggregateRoot {
         : null,
       shown: PASSPORT_ELEMENTS.filter(each => this.#shown.has(each)),
       preferences: this.#preferences ? { ...this.#preferences, settings: [...this.#preferences.settings] } : null,
+      photoUploadLink: this.#photoUploadLink
+        ? {
+            secret: this.#photoUploadLink.secret,
+            expiresAt: this.#photoUploadLink.expiresAt.toISOString(),
+            used: this.#photoUploadLink.used,
+          }
+        : null,
       version: this.version,
     };
   }

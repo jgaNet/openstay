@@ -66,6 +66,8 @@ window.Akoste = (() => {
     },
     clear: () => {
       offline.clear();
+      // Signed out, the app's icon no longer counts what is new for the account.
+      appBadge(0);
       try {
         localStorage.removeItem(TOKEN);
       } catch {
@@ -294,21 +296,11 @@ window.Akoste = (() => {
     String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
   // The messages link of a page's bar carries how many messages are unread (GET /conversations/unread), and for an
-  // administrator what no administrator has read of the team's conversations (GET /team-conversations), read again when the
-  // messages page marks a conversation read.
-  async function unreadBadge() {
-    const links = document.querySelectorAll('a[data-unread]');
-    const auth = token.get();
-    if (!links.length || !auth || !api) return;
-    const { status, data } = await call('/conversations/unread', { auth }).catch(() => ({ status: 0 }));
-    let total = status === 200 && data ? data.total : 0;
-    // An administrator's badge also counts what accounts wrote to the team that no administrator has read (ADR 153).
-    if (document.documentElement.classList.contains('is-admin')) {
-      const team = await call('/team-conversations', { auth }).catch(() => ({ status: 0 }));
-      if (team.status === 200 && Array.isArray(team.data))
-        total += team.data.reduce((sum, each) => sum + (each.unread || 0), 0);
-    }
-    const en = (document.documentElement.lang || 'fr').startsWith('en');
+  // administrator what no administrator has read of the team's conversations (GET /team-conversations); the notifications
+  // link (the bell) how many notifications are new (GET /accounts/me/notifications). Both are read again when a page marks
+  // something read. The installed app's icon carries the two together (the Badging API), and the service worker is told the
+  // number, so that a push received later adds to it.
+  const countBadge = (links, total, en) =>
     links.forEach(link => {
       link.querySelector('.count-badge')?.remove();
       if (!total) return;
@@ -318,6 +310,34 @@ window.Akoste = (() => {
       badge.setAttribute('aria-label', en ? `${total} unread` : `${total} non lus`);
       link.appendChild(badge);
     });
+
+  async function unreadBadge() {
+    const auth = token.get();
+    if (!auth || !api) return;
+    const [conversations, notifications] = await Promise.all([
+      call('/conversations/unread', { auth }).catch(() => ({ status: 0 })),
+      call('/accounts/me/notifications', { auth }).catch(() => ({ status: 0 })),
+    ]);
+    let messages = conversations.status === 200 && conversations.data ? conversations.data.total : 0;
+    // An administrator's badge also counts what accounts wrote to the team that no administrator has read (ADR 153).
+    if (document.documentElement.classList.contains('is-admin')) {
+      const team = await call('/team-conversations', { auth }).catch(() => ({ status: 0 }));
+      if (team.status === 200 && Array.isArray(team.data))
+        messages += team.data.reduce((sum, each) => sum + (each.unread || 0), 0);
+    }
+    const notices = notifications.status === 200 && notifications.data ? notifications.data.unread || 0 : 0;
+    const en = (document.documentElement.lang || 'fr').startsWith('en');
+    countBadge(document.querySelectorAll('a[data-unread]'), messages, en);
+    countBadge(document.querySelectorAll('a[data-notices]'), notices, en);
+    if (conversations.status === 200 || notifications.status === 200) appBadge(messages + notices);
+  }
+
+  /** The number on the installed app's icon, where the browser shows one, and the service worker's copy of it. */
+  function appBadge(total) {
+    if ('setAppBadge' in navigator)
+      (total > 0 ? navigator.setAppBadge(total) : navigator.clearAppBadge()).catch(() => null);
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller)
+      navigator.serviceWorker.controller.postMessage({ badge: total });
   }
   window.addEventListener('akoste:unread-changed', unreadBadge);
 

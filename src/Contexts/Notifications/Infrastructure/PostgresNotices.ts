@@ -71,7 +71,7 @@ export const NOTICES_SCHEMA = `
   CREATE UNIQUE INDEX IF NOT EXISTS notices_once_per_booking ON notices (kind, booking_id) WHERE kind <> 'calendar-conflict';
 `;
 
-type NoticeRow = {
+export type NoticeRow = {
   id: string;
   kind: NoticeKind;
   host_id: string | null;
@@ -361,7 +361,7 @@ function isOutsideCalendarNotice(body: NoticeBody): body is OutsideCalendarNotic
 }
 
 /** The body is rebuilt in the field order it is sent in, so the service receives the same JSON every time. */
-function toSnapshot(row: NoticeRow): NoticeSnapshot {
+export function toSnapshot(row: NoticeRow): NoticeSnapshot {
   const lang = row.lang;
   if (
     row.kind === 'password-reset' ||

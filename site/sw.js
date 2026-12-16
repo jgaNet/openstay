@@ -75,15 +75,48 @@ self.addEventListener('push', event => {
   }
   const title = typeof notice.title === 'string' && notice.title ? notice.title : 'Akoste';
   event.waitUntil(
-    self.registration.showNotification(title, {
-      body: typeof notice.body === 'string' ? notice.body : '',
-      icon: ICON,
-      badge: ICON,
-      tag: typeof notice.tag === 'string' ? notice.tag : undefined,
-      renotify: typeof notice.tag === 'string',
-      data: { url: pageOf(notice.url || SITE.href) },
-    }),
+    Promise.all([
+      bump(),
+      self.registration.showNotification(title, {
+        body: typeof notice.body === 'string' ? notice.body : '',
+        icon: ICON,
+        badge: ICON,
+        tag: typeof notice.tag === 'string' ? notice.tag : undefined,
+        renotify: typeof notice.tag === 'string',
+        data: { url: pageOf(notice.url || SITE.href) },
+      }),
+    ]),
   );
+});
+
+// ---- the app's badge ------------------------------------------------------------------------------------------------------
+// The installed app's icon carries how many notifications and messages are new. A page that reads them sets the number
+// (api.js posts it here); a push received while no page is open adds one, until a page reads the true number again. The
+// number is kept in the cache, since the worker may be stopped between two pushes.
+const BADGE = new URL('__badge__', SITE).href;
+
+async function badgeCount() {
+  const kept = await (await caches.open(CACHE)).match(BADGE);
+  const n = kept ? Number(await kept.text()) : 0;
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** Keeps the number; with `show`, also puts it on the app's icon (a page that sends the number has already put it there). */
+async function keepBadge(n, show) {
+  await (await caches.open(CACHE)).put(BADGE, new Response(String(n)));
+  const nav = self.navigator;
+  if (!show || !nav || !('setAppBadge' in nav)) return;
+  await (n > 0 ? nav.setAppBadge(n) : nav.clearAppBadge()).catch(() => null);
+}
+
+const bump = () =>
+  badgeCount()
+    .then(n => keepBadge(n + 1, true))
+    .catch(() => null);
+
+self.addEventListener('message', event => {
+  const n = event.data && event.data.badge;
+  if (Number.isInteger(n) && n >= 0) event.waitUntil(keepBadge(n, false).catch(() => null));
 });
 
 self.addEventListener('notificationclick', event => {
