@@ -167,6 +167,9 @@ import { ListingsUnitListings } from '@Contexts/Hotels/Infrastructure/ListingsUn
 import { AccountsExampleHosts } from '@Contexts/Hotels/Infrastructure/AccountsExampleHosts';
 import { BookingUnitNights } from '@Contexts/Hotels/Infrastructure/BookingUnitNights';
 import { hotelRoutes } from '@Contexts/Hotels/Presentation/API/REST/Routes/hotels.routes';
+import { experiencesWiring } from '@Contexts/Experiences/module.local';
+import { AccountsExperienceOrganisers } from '@Contexts/Experiences/Infrastructure/AccountsExperienceOrganisers';
+import { experienceRoutes } from '@Contexts/Experiences/Presentation/API/REST/Routes/experiences.routes';
 import { CalendarNightsOfListings } from '@Contexts/Booking/Infrastructure/CalendarNightsOfListings';
 import { PostgresListingCalendars } from '@Contexts/Booking/Infrastructure/PostgresListingCalendars';
 import { ListingsHosts as MessagingListingsHosts } from '@Contexts/Messaging/Infrastructure/ListingsHosts';
@@ -694,6 +697,13 @@ export async function createApplication({
     clock,
     new AccountsExampleHosts(accounts.accountQueries),
   );
+  // Experiences (ADR 154, ADR 155, the experience-catalog storm) asks Accounts what an account is to an organisation and whether it
+  // accepted the terms in force, through the port it owns (ExperienceOrganisers), answered over Accounts' read models.
+  const experiences = experiencesWiring(
+    database,
+    new AccountsExperienceOrganisers(accounts.organisationQueries, accounts.accountQueries),
+    clock,
+  );
   // Distribution (ADR 151) asks Accounts who may connect an establishment and Hotels its room types and the type of a unit, each through
   // a port it owns over their read models; Channex's updates are held by CHANNEX_WEBHOOK_KEY, and its reservations told with
   // CHANNEX_API_KEY at CHANNEX_BASE_URL, or noted as not told without them.
@@ -933,6 +943,7 @@ export async function createApplication({
     .registerModule(pricing)
     .registerModule(messaging)
     .registerModule(hotels.module)
+    .registerModule(experiences.module)
     .registerModule(distribution.module)
     .registerModule(moderation.module)
     .registerModule(backoffice.module)
@@ -969,6 +980,7 @@ export async function createApplication({
     .registerRoutes('/', feePassThroughRoutes, { regulationsModule: regulations.module })
     .registerRoutes('/', reviewRoutes, { reviewsModule: reviews })
     .registerRoutes('/', hotelRoutes, { hotelsModule: hotels.module })
+    .registerRoutes('/', experienceRoutes, { experiencesModule: experiences.module })
     .registerRoutes('/', distributionRoutes, { distributionModule: distribution.module })
     .registerRoutes('/', channelWebhookRoutes, { updates: distribution.updates })
     .registerRoutes('/', claimRoutes, { supportModule: support })
