@@ -109,6 +109,7 @@ import { PostgresPayoutQueries } from '@Contexts/Payments/Infrastructure/Postgre
 import { PostgresPaymentQueries } from '@Contexts/Payments/Infrastructure/PostgresPaymentQueries';
 import { PostgresPayoutAccounts } from '@Contexts/Payments/Infrastructure/PostgresPayoutAccounts';
 import { PostgresPayouts } from '@Contexts/Payments/Infrastructure/PostgresPayouts';
+import { PostgresHostDebts } from '@Contexts/Payments/Infrastructure/PostgresHostDebts';
 import { PostgresPayments } from '@Contexts/Payments/Infrastructure/PostgresPayments';
 import { GetMyReceiptsQueryHandler } from '@Contexts/Payments/Application/Queries/GetMyReceipts/GetMyReceiptsQueryHandler';
 import { PostgresReceipts } from '@Contexts/Payments/Infrastructure/PostgresReceipts';
@@ -123,6 +124,8 @@ import { InvoiceAwaitingHostHandler } from '@Contexts/Payments/Application/Event
 import { InvoiceIssuedHandler } from '@Contexts/Payments/Application/Events/InvoiceIssuedHandler';
 import { IPasswordConfirmations } from '@Contexts/Payments/Application/Ports/IPasswordConfirmations';
 import { BankDetailsSetHandler } from '@Contexts/Payments/Application/Events/BankDetailsSetHandler';
+import { HostDebtIncurredHandler } from '@Contexts/Payments/Application/Events/HostDebtIncurredHandler';
+import { HostDebtIncurredEvent } from '@Contexts/Payments/Domain/HostDebt/HostDebtEvents';
 import { BankDetailsSetEvent } from '@Contexts/Payments/Domain/BankDetails/BankDetailsEvents';
 import { InvoicingDetailsDeclaredHandler } from '@Contexts/Payments/Application/Events/InvoicingDetailsDeclaredHandler';
 import { RefundSucceededHandler } from '@Contexts/Payments/Application/Events/RefundSucceededHandler';
@@ -253,6 +256,7 @@ export function paymentsWiring(
   const accountQueries = new PostgresPayoutAccountQueries(database);
   const payments = new PostgresPayments(database);
   const payouts = new PostgresPayouts(database);
+  const hostDebts = new PostgresHostDebts(database);
   // Whether payouts are paused is one fact in the store every server shares, read by the sweep in its own transaction (feature 100, ADR 98).
   const pauses = new PostgresPayoutPause(database);
   const payoutQueries = new PostgresPayoutQueries(database);
@@ -368,7 +372,7 @@ export function paymentsWiring(
       },
       {
         event: ApplyPayoutEventEventCommandEvent,
-        handlers: [new ApplyPayoutEventEventCommandHandler(payouts, providerEvents, ledger, clock)],
+        handlers: [new ApplyPayoutEventEventCommandHandler(payouts, providerEvents, ledger, clock, hostDebts)],
       },
       {
         event: ApplyPaymentEventEventCommandEvent,
@@ -431,7 +435,9 @@ export function paymentsWiring(
       },
       {
         event: RequestOwedPayoutsCommandEvent,
-        handlers: [new RequestOwedPayoutsCommandHandler(payments, payouts, accounts, provider, clock, pauses)],
+        handlers: [
+          new RequestOwedPayoutsCommandHandler(payments, payouts, accounts, provider, clock, pauses, hostDebts),
+        ],
       },
       {
         event: PausePayoutsCommandEvent,
@@ -504,6 +510,10 @@ export function paymentsWiring(
         handlers: [new BankDetailsSetHandler()],
       },
       {
+        event: HostDebtIncurredEvent,
+        handlers: [new HostDebtIncurredHandler()],
+      },
+      {
         event: TransferContestedEvent,
         handlers: [new TransferContestedHandler()],
       },
@@ -557,7 +567,7 @@ export function paymentsWiring(
       },
       {
         event: ClaimRefundDecidedIntegrationEvent,
-        handlers: [new ClaimRefundDecidedIntegrationEventHandler(payments)],
+        handlers: [new ClaimRefundDecidedIntegrationEventHandler(payments, payouts, hostDebts)],
       },
       {
         event: ArrivalConfirmedIntegrationEvent,

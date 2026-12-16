@@ -18,5 +18,7 @@ export interface IPayoutRepository {
   findByHostOn(hostId: string, owedOn: string): Promise<Payout[]>;
   /** Whether the booking has a payout that is not failed: owed, asked of the provider or paid (ADR 140). */
   hasLivePayout(bookingId: string): Promise<boolean>;
+  /** The booking's payout that is not failed, owed, asked of the provider or paid, or null: what it pays the booking is fixed (ADR 161). */
+  findLiveByBooking(bookingId: string): Promise<Payout | null>;
   save(payout: Payout): Promise<IResult<undefined>>;
 }

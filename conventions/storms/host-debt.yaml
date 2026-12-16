@@ -1,0 +1,67 @@
+# A refund made after the host was paid out, as decided on 16 December 2026 (ADR 161), closing what ADR 156 left open.
+schemaVersion: 1
+feature: host-debt
+intent: A refund made after a booking's payout is owed back by its host and deducted from their next payouts, which they see.
+done: true
+hotSpots:
+- question: A claim decided for the traveller after the payout is refunded from Akoste's balance. Who bears it?
+  decision: The host, as a debt kept by Payments per host and currency (a HostDebt aggregate), up to what the payout paid for the
+    booking; a transfer reversal at the provider was not chosen, since the payment provider port has none and a debt works with
+    every provider (ADR 161).
+- question: How is the debt repaid?
+  decision: It is deducted from the next payouts in its currency when the sweep opens them, never below zero, the rest carried
+    over; a payout the debt takes whole moves no money and reads paid at once. What was owed and what was deducted are kept apart,
+    as movements.
+- question: A payout fails after a deduction, or after a refund made the host owe?
+  decision: What the failed payout deducted is owed again, and what a refund after it made the host owe is no longer owed, since
+    the payout that gives way to it pays the booking less every refund already.
+- question: Does a host refund after the payout too?
+  decision: No, unchanged (ADR 140, RefundAfterPayout); the debt carries a claim's refund, and reopening the host's own refund after
+    the payout is a decision of its own.
+- question: Does the host hear of it?
+  decision: Yes, once per refund, by email and in the inbox, in their language (HostDebtIncurred to Notifications); the payouts read
+    and page show what is owed and what each payout deducted.
+contexts:
+- id: Payments
+  commands: []
+  queries:
+  - name: GetMyPayouts
+    actor: a signed-in account
+    route: GET /hosts/me/payouts
+  events:
+  - HostDebtIncurred
+  - HostDebtDeducted
+  - HostDebtRestored
+  policies:
+  - 'on': ClaimRefundDecided
+    kind: integration-event
+    publishes: []
+    events:
+    - RefundOwed
+    - HostDebtIncurred
+  - 'on': HostDebtIncurred
+    kind: domain-event
+    publishes:
+    - HostDebtIncurred
+    events: []
+- id: Notifications
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': HostDebtIncurred
+    kind: integration-event
+    publishes: []
+    events:
+    - NoticeOwed
+links:
+- mechanism: integration-event
+  upstream: Support
+  downstream: Payments
+  contracts:
+  - ClaimRefundDecided
+- mechanism: integration-event
+  upstream: Payments
+  downstream: Notifications
+  contracts:
+  - HostDebtIncurred

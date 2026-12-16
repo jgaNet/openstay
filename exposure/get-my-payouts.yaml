@@ -3,7 +3,8 @@ context: Payments
 mcp:
   name: get_my_payouts
   description: >-
-    The host's payouts, the most recent first, each with its amount, its bookings and where it stands.
+    The host's payouts, the most recent first, each with its amount, what it deducted of what the host owed, its bookings and where
+    it stands; and what the host owes Akoste per currency (a refund made after a booking was paid out), with each movement of it.
   read_only: true
   risk: L1
   approval: none

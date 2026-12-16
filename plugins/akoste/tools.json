@@ -19042,7 +19042,7 @@
     {
       "name": "get_my_payouts",
       "title": "get my payouts",
-      "description": "The host's payouts, the most recent first, each with its amount, its bookings and where it stands.",
+      "description": "The host's payouts, the most recent first, each with its amount, what it deducted of what the host owed, its bookings and where it stands; and what the host owes Akoste per currency (a refund made after a booking was paid out), with each movement of it.",
       "inputSchema": {
         "type": "object",
         "properties": {}
@@ -19050,7 +19050,8 @@
       "outputSchema": {
         "type": "object",
         "required": [
-          "items"
+          "items",
+          "debts"
         ],
         "properties": {
           "items": {
@@ -19061,6 +19062,7 @@
                 "id",
                 "bookingIds",
                 "amount",
+                "deducted",
                 "currency",
                 "status",
                 "at"
@@ -19078,6 +19080,9 @@
                 "amount": {
                   "type": "number"
                 },
+                "deducted": {
+                  "type": "number"
+                },
                 "currency": {
                   "type": "string"
                 },
@@ -19091,6 +19096,64 @@
                 },
                 "at": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "debts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "currency",
+                "owed",
+                "movements"
+              ],
+              "properties": {
+                "currency": {
+                  "type": "string"
+                },
+                "owed": {
+                  "type": "number"
+                },
+                "movements": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "amount",
+                      "bookingId",
+                      "payoutId",
+                      "at"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "incurred",
+                          "deducted",
+                          "restored",
+                          "cancelled"
+                        ]
+                      },
+                      "amount": {
+                        "type": "number"
+                      },
+                      "bookingId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "payoutId": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
