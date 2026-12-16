@@ -19,7 +19,7 @@ third-party actions by mutable tag.
   `/oauth/interaction/*` and `POST /mcp`; the payment and channel-manager webhooks are not limited. A limit answers 429 with
   `Retry-After`. Contexts' route files declare nothing: the limits are a property of the edge. The client address is trusted from
   `X-Forwarded-For` only as far as `TRUST_PROXY` says (unset: not trusted; `1` in production behind ingress-nginx);
-  `RATE_LIMITS=off` turns them off, for the tests only. The counters are in memory, per process.
+  `RATE_LIMITS=off` turns them off, for the tests only. The counters are in the database, shared by every instance (ADR 159).
 - **Every answer is hardened.** `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY` and
   `Content-Security-Policy: frame-ancestors 'none'` are set on the raw response, so hijacked replies (MCP, OIDC) carry them.
   HSTS is left to the ingress, which sets it.
@@ -44,7 +44,8 @@ third-party actions by mutable tag.
 ## Consequences
 
 - Brute force on sign-in, codes and reset is slowed per address and per account; assistants behind one address share the
-  anonymous MCP and `/oauth/token` buckets. Limits are per process: more than one replica multiplies them.
+  anonymous MCP and `/oauth/token` buckets. Limits are counted in the database (ADR 159): a restart forgets nothing and more than
+  one replica counts in the same rows.
 - Behind a load balancer that hides the client's address, every request counts against one address: ingress-nginx must see the
   client (`externalTrafficPolicy: Local` or the PROXY protocol).
 - What the deployer may no longer create (a network policy, a new object) is applied once by an administrator.

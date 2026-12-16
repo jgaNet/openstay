@@ -30,7 +30,8 @@ The audit found, in Payments, Booking, Pricing and Distribution:
 - **A provider webhook dated more than five minutes from now, either way, is refused.**
 - **A new promotion code is 8 to 20 letters and digits**; existing ones are still read. **Wrong codes are bounded** in Booking's
   domain: 10 a day per traveller and listing, 30 a day for anonymous price reads of a listing, then `TooManyPromotionCodeTries`. The
-  count is kept in memory, as the sign-in attempts are, since a refused command rolls back its transaction.
+  count is kept outside the command's transaction, as the sign-in attempts are, since a refused command rolls back its transaction
+  (in the database since ADR 159).
 - **Distribution:** a partial unique index holds one live connection per (channel, property), a lost race is refused
   `PropertyAlreadyConnected`; a rate outside a tenth to ten times the room type's own nightly price is flagged `priceOutOfBounds` on the
   activity and applied to nothing; `fraction_size` is read for 0 to 3 only; update ids are dated and kept seven days.
@@ -41,7 +42,8 @@ The audit found, in Payments, Booking, Pricing and Distribution:
 ## Consequences
 
 - One integration event in the published language, one notice kind, two named refusals in Payments (`WrongPassword`, `PaymentTotalChanged`), one in Booking (`TooManyPromotionCodeTries`).
-- The promotion-code counts and the bank-details password attempts live per process and reset on restart.
+- The promotion-code counts and the bank-details password attempts are kept in the database, for every instance and across a restart
+  (ADR 159; they lived per process before).
 - Duplicate live connections already stored make the index fail to build: they are to be found and disconnected before deploying.
 - Proving that a host controls the Channex property they connect is not done: it needs a per-connection secret Channex sends back,
   which is to be confirmed with Channex before it is built.
