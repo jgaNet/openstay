@@ -175,7 +175,7 @@
     const kind = T.kinds[a.operation];
     const id = encodeURIComponent(a.intentionId);
     const ledger = (lines, total, cur) =>
-      `<table class="ledger-table tabular"><tbody>${(lines || []).map(l => `<tr class="${l.for === 'platform' ? 'zero' : ''}"><td>${esc(l.label)}</td><td>${money(l.amount, cur)}</td></tr>`).join('')}<tr class="total"><td>${T.total}</td><td>${money(total, cur)}</td></tr></tbody></table>`;
+      `<table class="ledger-table tabular"><tbody>${(lines || []).map(l => `<tr class="${l.for === 'platform' ? 'zero' : ''}"><td>${esc(S.lineLabel(l.label, T.locale))}</td><td>${money(l.amount, cur)}</td></tr>`).join('')}<tr class="total"><td>${T.total}</td><td>${money(total, cur)}</td></tr></tbody></table>`;
     const titleOf = async listingId => {
       const l = await S.call('/listings/' + encodeURIComponent(listingId), { auth });
       return l.status === 200 ? l.data : null;

@@ -289,6 +289,21 @@ window.Akoste = (() => {
 
   const money = (cents, currency, locale) =>
     new Intl.NumberFormat(locale, { style: 'currency', currency: currency || 'EUR' }).format((cents || 0) / 100);
+  // A price line's label, as the API answers it (in English), in the reader's language; a label it does not know is shown as is.
+  const LINE_LABELS = {
+    fr: {
+      Nights: 'Nuits',
+      'Cleaning fee': 'Frais de ménage',
+      'Tourist tax': 'Taxe de séjour',
+      'Platform share': 'Part de la plateforme',
+      'Extra guests': 'Voyageurs supplémentaires',
+      'Weekly discount': 'Réduction à la semaine',
+      'Monthly discount': 'Réduction au mois',
+      'Last-minute discount': 'Réduction de dernière minute',
+      'Promotion code': 'Code promotionnel',
+    },
+  };
+  const lineLabel = (label, locale) => (LINE_LABELS[String(locale || '').slice(0, 2)] || {})[label] || label;
   const day = (iso, locale) =>
     new Date(iso + (iso.length === 10 ? 'T00:00:00' : '')).toLocaleDateString(locale, { dateStyle: 'long' });
   const when = (iso, locale) => new Date(iso).toLocaleString(locale, { dateStyle: 'long', timeStyle: 'short' });
@@ -372,6 +387,7 @@ window.Akoste = (() => {
     settled,
     page,
     money,
+    lineLabel,
     day,
     when,
     esc,

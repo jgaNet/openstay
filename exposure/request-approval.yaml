@@ -12,8 +12,10 @@ mcp:
     traveller's own introduction (introduction) for a listing hosted for free and the event (eventType, from
     get_event_types) for an event venue. For a publication or
     an archiving: "PublishListing" or "ArchiveListing", intentionId the listing's id and its digest; no arguments. For a
-    booking of the person's: "CancelBooking", "AcceptBookingRequest", "PayBooking", "DeclarePaidDirectly" or
-    "ConfirmTransfer", intentionId the booking's id and the digest its read answers; no arguments. For a change of dates:
+    booking of the person's: "CancelBooking" or "AcceptBookingRequest", intentionId the booking's id and the digest
+    get_booking answers; no arguments. For its payment: "PayBooking", "DeclarePaidDirectly" or "ConfirmTransfer",
+    intentionId the booking's id and the digest get_booking_payment answers, never get_booking's; no arguments. For a
+    change of dates:
     "ChangeBookingDates", intentionId the booking's id, the digest preview_date_change answers, and arguments checkIn and
     checkOut (YYYY-MM-DD) as previewed. For a refund: "RefundBooking", intentionId the booking's id, the digest
     preview_refund answers, and arguments amount (in cents) and reason. For bank details: "ApplyBankDetailsProposal",
