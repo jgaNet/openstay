@@ -230,6 +230,18 @@
       if (!v) return {};
       return /^[0-9]{6}$/.test(v) ? { code: v } : { recoveryCode: v };
     };
+    // Each card of the page folds under its title (Identité open); a card is opened by the address's fragment (#terms,
+    // #professional…), and by what is left to do in it.
+    const unfold = (key, scroll = false) => {
+      const card = document.querySelector(`details.fold[data-fold="${CSS.escape(key)}"]`);
+      if (!card || card.closest('[hidden]')) return false;
+      card.open = true;
+      if (scroll) card.scrollIntoView({ block: 'start' });
+      return true;
+    };
+    const unfoldFromAddress = () =>
+      location.hash.length > 1 && unfold(decodeURIComponent(location.hash.slice(1)), true);
+    window.addEventListener('hashchange', unfoldFromAddress);
     async function refresh() {
       const r = await S.call('/accounts/me', { auth });
       if (r.status !== 200) {
@@ -282,6 +294,8 @@
           await terms();
         });
       accept.hidden = done;
+      // Terms still to accept are what is left to do: their card opens by itself.
+      if (!done) unfold('terms');
       accept.textContent = fill(L.termsAccept, { version: current.version });
       accept.onclick = () => acceptVersion(current.version);
       nextLine.hidden = !next;
@@ -396,6 +410,9 @@
       }
     }
     if (!(await refresh())) return;
+    // An email still to verify is what is left to do: its card opens by itself.
+    if (!me.emailVerified) unfold('verification');
+    unfoldFromAddress();
     await terms();
     await trader();
     await agents();

@@ -126,6 +126,9 @@ async function open(path, w) {
   page.on('pageerror', e => errors.push(e.message));
   page.on('dialog', dialog => dialog.accept());
   await page.goto(`${origin}${path}`);
+  // Changing the email folds under the identity: the person opens it.
+  await page.waitForFunction(() => document.getElementById('me-email').textContent !== '…');
+  await page.click('details[data-fold=email] > summary');
   await page.waitForSelector('#form-email');
   return { page, context, errors };
 }
@@ -179,6 +182,7 @@ test('with two-factor sign-in on, changing the email and turning it off send a c
     await page.waitForSelector('#alert.ok:not([hidden])');
     assert.deepEqual(w.sent.at(-1).body, { email: 'other@example.com', password: 'the-password', code: '123456' });
 
+    await page.click('details[data-fold=security] > summary');
     await page.waitForSelector('#tfa-off');
     await page.fill('#tfa-off-password', 'the-password');
     await page.fill('#tfa-off-code', 'ABCDEFGHIJ');
@@ -201,6 +205,7 @@ test('"sign out everywhere" ends every session, forgets the token and goes to th
   const { page, context, errors } = await open('/account/', w);
   try {
     assert.deepEqual(await axe(page), []);
+    await page.click('details[data-fold=sessions] > summary');
     await page.click('#sessions-end');
     await page.waitForURL(/\/login\//, { timeout: 5000 });
     assert.equal(w.sessionsEnded, true);

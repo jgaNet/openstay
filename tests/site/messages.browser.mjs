@@ -406,7 +406,7 @@ test('the bar of the account pages counts the unread messages', async () => {
 });
 
 test('the account page sets the notices the email and the push follow, the always-on ones shown as such', async () => {
-  const { page, context, w, errors } = await open('/account/', { wait: '#form-notices' });
+  const { page, context, w, errors } = await open('/account/#notifications', { wait: '#form-notices' });
   try {
     const kinds = await page.$$eval('#form-notices input', inputs => inputs.map(i => [i.name, i.checked, i.disabled]));
     assert.deepEqual(kinds, [
@@ -436,7 +436,11 @@ test('with a push key, this device is offered to turn notifications on', async (
   const w = world({
     pushKey: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM',
   });
-  const { page, context, errors } = await open('/en/account/', { w, wait: '#form-notices', notifications: 'default' });
+  const { page, context, errors } = await open('/en/account/#notifications', {
+    w,
+    wait: '#form-notices',
+    notifications: 'default',
+  });
   try {
     await page.waitForSelector('#push-actions button');
     assert.equal(await page.textContent('#push-actions button'), 'Turn on notifications');
@@ -452,7 +456,7 @@ test('notifications this browser blocks are said to be blocked, with no button t
   const w = world({
     pushKey: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM',
   });
-  const { page, context } = await open('/account/', { w, wait: '#form-notices' });
+  const { page, context } = await open('/account/#notifications', { w, wait: '#form-notices' });
   try {
     await page.waitForFunction(() => /bloquées/.test(document.getElementById('push-state').textContent));
     assert.equal(await page.locator('#push-actions button').count(), 0);

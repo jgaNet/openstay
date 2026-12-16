@@ -133,115 +133,157 @@
         <!-- nav:account:end -->
         <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
 
-        <section class="auth-card" aria-labelledby="id-title">
-          <h2 id="id-title">Identité</h2>
-          <dl class="kv">
-            <dt>E-mail</dt><dd id="me-email">…</dd>
-            <dt>Rôles</dt><dd id="me-roles">…</dd>
-          </dl>
-          <form id="form-language" class="inline">
-            <div class="field">
-              <label for="language">Langue des notifications</label>
-              <select id="language" name="language">
-                <option value="fr">Français</option>
-                <option value="en">English</option>
-                <option value="de">Deutsch</option>
-                <option value="es">Español</option>
-                <option value="it">Italiano</option>
-                <option value="nl">Nederlands</option>
-                <option value="pt">Português</option>
-              </select>
-            </div>
-            <button class="pill-btn" type="submit">Enregistrer</button>
-          </form>
-          <h3 style="margin-top:22px">Changer d'e-mail</h3>
-          <p class="lede">Votre mot de passe (et, si la double authentification est activée, un code) confirme que c'est bien vous. La nouvelle adresse sera à vérifier, l'ancienne est prévenue par e-mail, et vos autres sessions sont déconnectées.</p>
-          <form id="form-email" novalidate>
-            <div class="field"><label for="email-new">Nouvel e-mail</label><input id="email-new" name="email" type="email" autocomplete="email" required /></div>
-            <div class="field"><label for="email-password">Mot de passe actuel</label><input id="email-password" name="password" type="password" autocomplete="current-password" required /></div>
-            <div class="field" id="email-code-field" hidden><label for="email-code">Code de l'application d'authentification, ou code de secours</label><input id="email-code" name="code" type="text" autocomplete="one-time-code" /></div>
-            <button class="pill-btn" type="submit">Changer d'e-mail</button>
-          </form>
-        </section>
-
-        <section class="auth-card" aria-labelledby="ver-title">
-          <h2 id="ver-title">Vérification de l'e-mail <span class="tag" id="ver-tag" hidden>E-mail vérifié</span></h2>
-          <div id="ver-todo">
-            <p class="lede">Un e-mail vérifié est nécessaire pour réserver et pour publier. Nous vous envoyons un code à six chiffres.</p>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-              <button class="pill-btn" id="ver-send" type="button">Recevoir un code</button>
-            </div>
-            <form id="form-verify" class="inline" style="margin-top:14px">
+        <section class="auth-card fold-card" aria-labelledby="id-title">
+          <details class="fold" data-fold="identity" open>
+            <summary><h2 id="id-title">Identité</h2></summary>
+            <div class="fold-body">
+            <dl class="kv">
+              <dt>E-mail</dt><dd id="me-email">…</dd>
+              <dt>Rôles</dt><dd id="me-roles">…</dd>
+            </dl>
+            <form id="form-language" class="inline">
               <div class="field">
-                <label for="code">Code reçu</label>
-                <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+                <label for="language">Langue des notifications</label>
+                <select id="language" name="language">
+                  <option value="fr">Français</option>
+                  <option value="en">English</option>
+                  <option value="de">Deutsch</option>
+                  <option value="es">Español</option>
+                  <option value="it">Italiano</option>
+                  <option value="nl">Nederlands</option>
+                  <option value="pt">Português</option>
+                </select>
               </div>
-              <button class="pill-btn primary" type="submit">Vérifier</button>
+              <button class="pill-btn" type="submit">Enregistrer</button>
             </form>
-          </div>
-        </section>
-
-        <section class="auth-card" aria-labelledby="terms-title">
-          <h2 id="terms-title">Conditions d'Akoste <span class="tag" id="terms-tag" hidden></span></h2>
-          <p class="lede">Vous lisez la version en vigueur et vous l'acceptez une fois ; une nouvelle version vous est annoncée au moins quinze jours avant de s'appliquer.</p>
-          <p class="muted" id="terms-meta"></p>
-          <div class="terms-text" id="terms-text" hidden></div>
-          <button class="pill-btn primary" id="terms-accept" type="button" hidden></button>
-          <p class="muted" id="terms-next" hidden></p>
-          <button class="pill-btn" id="terms-accept-next" type="button" hidden></button>
-        </section>
-
-        <section class="auth-card" aria-labelledby="trader-title" data-when="host">
-          <h2 id="trader-title">Informations de professionnel <span class="tag" id="trader-tag" hidden>Déclarées</span></h2>
-          <p class="lede">Si vous louez à titre professionnel, ces informations sont montrées aux voyageurs sur vos annonces (article 6 des conditions). Un particulier n'a rien à déclarer.</p>
-          <form id="form-trader" novalidate>
-            <div class="field"><label for="trader-legalName">Raison sociale</label><input id="trader-legalName" name="legalName" type="text" maxlength="200" autocomplete="organization" required /></div>
-            <div class="field"><label for="trader-registrationNumber">Numéro d'immatriculation (SIRET, RCS…)</label><input id="trader-registrationNumber" name="registrationNumber" type="text" maxlength="50" required /></div>
-            <div class="field"><label for="trader-address">Adresse du siège</label><input id="trader-address" name="address" type="text" maxlength="500" autocomplete="street-address" required /></div>
-            <div class="field"><label for="trader-mediatorName">Médiateur de la consommation</label><input id="trader-mediatorName" name="mediatorName" type="text" maxlength="200" /></div>
-            <div class="field"><label for="trader-mediatorWebsite">Site du médiateur</label><input id="trader-mediatorWebsite" name="mediatorWebsite" type="url" placeholder="https://" maxlength="300" /></div>
-            <p class="muted small">Obligatoire si vous louez à titre professionnel à des particuliers : le médiateur auquel vous adhérez (article 6.9 des conditions).</p>
-            <div class="inline">
-              <button class="pill-btn primary" id="trader-submit" type="submit">Déclarer</button>
-              <button class="pill-btn" id="trader-clear" type="button" hidden>Retirer mes informations</button>
+            <details class="subfold" data-fold="email">
+              <summary><h3>Changer d'e-mail</h3></summary>
+              <p class="lede">Votre mot de passe (et, si la double authentification est activée, un code) confirme que c'est bien vous. La nouvelle adresse sera à vérifier, l'ancienne est prévenue par e-mail, et vos autres sessions sont déconnectées.</p>
+              <form id="form-email" novalidate>
+                <div class="field"><label for="email-new">Nouvel e-mail</label><input id="email-new" name="email" type="email" autocomplete="email" required /></div>
+                <div class="field"><label for="email-password">Mot de passe actuel</label><input id="email-password" name="password" type="password" autocomplete="current-password" required /></div>
+                <div class="field" id="email-code-field" hidden><label for="email-code">Code de l'application d'authentification, ou code de secours</label><input id="email-code" name="code" type="text" autocomplete="one-time-code" /></div>
+                <button class="pill-btn" type="submit">Changer d'e-mail</button>
+              </form>
+            </details>
             </div>
-          </form>
+          </details>
         </section>
 
-        <section class="auth-card" aria-labelledby="tfa-title">
-          <h2 id="tfa-title">Double authentification <span class="tag" id="tfa-tag" hidden>Activée</span></h2>
-          <div id="tfa"></div>
+        <section class="auth-card fold-card" aria-labelledby="ver-title">
+          <details class="fold" data-fold="verification">
+            <summary><h2 id="ver-title">Vérification de l'e-mail <span class="tag" id="ver-tag" hidden>E-mail vérifié</span></h2></summary>
+            <div class="fold-body">
+            <div id="ver-todo">
+              <p class="lede">Un e-mail vérifié est nécessaire pour réserver et pour publier. Nous vous envoyons un code à six chiffres.</p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+                <button class="pill-btn" id="ver-send" type="button">Recevoir un code</button>
+              </div>
+              <form id="form-verify" class="inline" style="margin-top:14px">
+                <div class="field">
+                  <label for="code">Code reçu</label>
+                  <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+                </div>
+                <button class="pill-btn primary" type="submit">Vérifier</button>
+              </form>
+            </div>
+            </div>
+          </details>
         </section>
 
-        <section class="auth-card" aria-labelledby="sessions-title">
-          <h2 id="sessions-title">Sessions</h2>
-          <p class="lede">Une session reste ouverte trente jours sur chaque appareil où vous vous connectez. Si vous avez perdu un appareil ou un doute, déconnectez-les toutes : il faudra vous reconnecter partout.</p>
-          <button class="pill-btn" id="sessions-end" type="button">Déconnecter toutes mes sessions</button>
+        <section class="auth-card fold-card" aria-labelledby="terms-title">
+          <details class="fold" data-fold="terms">
+            <summary><h2 id="terms-title">Conditions d'Akoste <span class="tag" id="terms-tag" hidden></span></h2></summary>
+            <div class="fold-body">
+            <p class="lede">Vous lisez la version en vigueur et vous l'acceptez une fois ; une nouvelle version vous est annoncée au moins quinze jours avant de s'appliquer.</p>
+            <p class="muted" id="terms-meta"></p>
+            <div class="terms-text" id="terms-text" hidden></div>
+            <button class="pill-btn primary" id="terms-accept" type="button" hidden></button>
+            <p class="muted" id="terms-next" hidden></p>
+            <button class="pill-btn" id="terms-accept-next" type="button" hidden></button>
+            </div>
+          </details>
         </section>
 
-        <section class="auth-card" aria-labelledby="agents-title">
-          <h2 id="agents-title">Assistants connectés</h2>
-          <p class="lede">Les assistants IA (ChatGPT, Claude…) qui agissent pour votre compte, et ce que vous leur avez permis. Rien qui vous engage ne se fait sans votre accord sur Akoste.</p>
-          <div id="agents"></div>
+        <section class="auth-card fold-card" aria-labelledby="trader-title" data-when="host">
+          <details class="fold" data-fold="professional">
+            <summary><h2 id="trader-title">Informations de professionnel <span class="tag" id="trader-tag" hidden>Déclarées</span></h2></summary>
+            <div class="fold-body">
+            <p class="lede">Si vous louez à titre professionnel, ces informations sont montrées aux voyageurs sur vos annonces (article 6 des conditions). Un particulier n'a rien à déclarer.</p>
+            <form id="form-trader" novalidate>
+              <div class="field"><label for="trader-legalName">Raison sociale</label><input id="trader-legalName" name="legalName" type="text" maxlength="200" autocomplete="organization" required /></div>
+              <div class="field"><label for="trader-registrationNumber">Numéro d'immatriculation (SIRET, RCS…)</label><input id="trader-registrationNumber" name="registrationNumber" type="text" maxlength="50" required /></div>
+              <div class="field"><label for="trader-address">Adresse du siège</label><input id="trader-address" name="address" type="text" maxlength="500" autocomplete="street-address" required /></div>
+              <div class="field"><label for="trader-mediatorName">Médiateur de la consommation</label><input id="trader-mediatorName" name="mediatorName" type="text" maxlength="200" /></div>
+              <div class="field"><label for="trader-mediatorWebsite">Site du médiateur</label><input id="trader-mediatorWebsite" name="mediatorWebsite" type="url" placeholder="https://" maxlength="300" /></div>
+              <p class="muted small">Obligatoire si vous louez à titre professionnel à des particuliers : le médiateur auquel vous adhérez (article 6.9 des conditions).</p>
+              <div class="inline">
+                <button class="pill-btn primary" id="trader-submit" type="submit">Déclarer</button>
+                <button class="pill-btn" id="trader-clear" type="button" hidden>Retirer mes informations</button>
+              </div>
+            </form>
+            </div>
+          </details>
         </section>
 
-        <section class="auth-card" aria-labelledby="notices-title">
-          <h2 id="notices-title">Notifications</h2>
-          <p class="lede">Ce qu'Akoste vous envoie par e-mail, et en notification sur les appareils où vous l'activez. Les mêmes réglages valent pour les deux.</p>
-          <div id="notices-alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
-          <div id="notices"></div>
+        <section class="auth-card fold-card" aria-labelledby="tfa-title">
+          <details class="fold" data-fold="security">
+            <summary><h2 id="tfa-title">Double authentification <span class="tag" id="tfa-tag" hidden>Activée</span></h2></summary>
+            <div class="fold-body">
+            <div id="tfa"></div>
+            </div>
+          </details>
         </section>
 
-        <section class="auth-card" aria-labelledby="data-title">
-          <h2 id="data-title">Vos données</h2>
-          <p class="lede">Tout ce qu'Akoste garde sur vous, dans un fichier JSON : compte, réservations, paiements, messages, avis. Voir la <a href="../privacy/">politique de confidentialité</a>.</p>
-          <button class="pill-btn" id="export" type="button">Télécharger mes données</button>
+        <section class="auth-card fold-card" aria-labelledby="sessions-title">
+          <details class="fold" data-fold="sessions">
+            <summary><h2 id="sessions-title">Sessions</h2></summary>
+            <div class="fold-body">
+            <p class="lede">Une session reste ouverte trente jours sur chaque appareil où vous vous connectez. Si vous avez perdu un appareil ou un doute, déconnectez-les toutes : il faudra vous reconnecter partout.</p>
+            <button class="pill-btn" id="sessions-end" type="button">Déconnecter toutes mes sessions</button>
+            </div>
+          </details>
         </section>
 
-        <section class="auth-card" aria-labelledby="close-title">
-          <h2 id="close-title">Fermer le compte</h2>
-          <p class="lede">Votre e-mail et votre mot de passe sont effacés et vous ne pourrez plus vous connecter ; vos annonces sont archivées. Vos réservations et paiements passés restent, sans votre e-mail, pour la comptabilité. Impossible tant qu'un séjour est à venir.</p>
-          <button class="pill-btn" id="close" type="button">Fermer mon compte</button>
+        <section class="auth-card fold-card" aria-labelledby="agents-title">
+          <details class="fold" data-fold="assistants">
+            <summary><h2 id="agents-title">Assistants connectés</h2></summary>
+            <div class="fold-body">
+            <p class="lede">Les assistants IA (ChatGPT, Claude…) qui agissent pour votre compte, et ce que vous leur avez permis. Rien qui vous engage ne se fait sans votre accord sur Akoste.</p>
+            <div id="agents"></div>
+            </div>
+          </details>
+        </section>
+
+        <section class="auth-card fold-card" aria-labelledby="notices-title">
+          <details class="fold" data-fold="notifications">
+            <summary><h2 id="notices-title">Notifications</h2></summary>
+            <div class="fold-body">
+            <p class="lede">Ce qu'Akoste vous envoie par e-mail, et en notification sur les appareils où vous l'activez. Les mêmes réglages valent pour les deux.</p>
+            <div id="notices-alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+            <div id="notices"></div>
+            </div>
+          </details>
+        </section>
+
+        <section class="auth-card fold-card" aria-labelledby="data-title">
+          <details class="fold" data-fold="data">
+            <summary><h2 id="data-title">Vos données</h2></summary>
+            <div class="fold-body">
+            <p class="lede">Tout ce qu'Akoste garde sur vous, dans un fichier JSON : compte, réservations, paiements, messages, avis. Voir la <a href="../privacy/">politique de confidentialité</a>.</p>
+            <button class="pill-btn" id="export" type="button">Télécharger mes données</button>
+            </div>
+          </details>
+        </section>
+
+        <section class="auth-card fold-card" aria-labelledby="close-title">
+          <details class="fold" data-fold="closing">
+            <summary><h2 id="close-title">Fermer le compte</h2></summary>
+            <div class="fold-body">
+            <p class="lede">Votre e-mail et votre mot de passe sont effacés et vous ne pourrez plus vous connecter ; vos annonces sont archivées. Vos réservations et paiements passés restent, sans votre e-mail, pour la comptabilité. Impossible tant qu'un séjour est à venir.</p>
+            <button class="pill-btn" id="close" type="button">Fermer mon compte</button>
+            </div>
+          </details>
         </section>
 
       </div>

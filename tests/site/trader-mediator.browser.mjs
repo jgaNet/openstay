@@ -295,9 +295,11 @@ for (const { prefix, lang, declared, cleared, update, hint } of [
   test(`${lang}: a host declares its trader information, with its mediator, from the account page, and removes it`, async () => {
     const { page, context, w, errors } = await open(`${prefix}/account/`, {
       w: world({ trader: false }),
-      wait: 'html.is-host #form-trader',
+      wait: 'html.is-host details[data-fold=professional] > summary',
     });
     try {
+      // The card is folded under its title, as every card of the account page but the identity: the host opens it.
+      await page.click('details[data-fold=professional] > summary');
       const section = page.locator('section[aria-labelledby=trader-title]');
       assert.ok(await section.isVisible());
       assert.match(await section.textContent(), new RegExp(hint));
@@ -349,9 +351,10 @@ test('a traveller who is not a host sees no trader form on the account page, and
 test('a refusal of the trader information on the account page is told in the page’s words', async () => {
   const { page, context, errors } = await open('/account/', {
     w: world({ trader: false, refuse: 'TraderMediatorWebsite' }),
-    wait: 'html.is-host #form-trader',
+    wait: 'html.is-host details[data-fold=professional] > summary',
   });
   try {
+    await page.click('details[data-fold=professional] > summary');
     await page.fill('#trader-legalName', TRADER.legalName);
     await page.fill('#trader-registrationNumber', TRADER.registrationNumber);
     await page.fill('#trader-address', TRADER.address);
@@ -360,6 +363,38 @@ test('a refusal of the trader information on the account page is told in the pag
     await page.click('#trader-submit');
     await page.waitForSelector('#alert:has-text("https://")');
     assert.equal((await page.textContent('#trader-submit')).trim(), 'Déclarer');
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('the account page folds each card under its title, and opens one from the address', async () => {
+  const { page, context, errors } = await open('/account/#professional', {
+    w: world({ trader: true }),
+    wait: 'html.is-host #trader-tag:not([hidden])',
+  });
+  try {
+    const folds = await page.$$eval('details.fold', all => Object.fromEntries(all.map(d => [d.dataset.fold, d.open])));
+    assert.deepEqual(folds, {
+      identity: true,
+      verification: false,
+      terms: false, // no version is published here: nothing is left to do in it
+      professional: true, // the address names it
+      security: false,
+      sessions: false,
+      assistants: false,
+      notifications: false,
+      data: false,
+      closing: false,
+    });
+    assert.equal(await page.isVisible('#trader-legalName'), true);
+    assert.equal(await page.isVisible('#sessions-end'), false);
+    await page.click('details[data-fold=professional] > summary');
+    assert.equal(await page.isVisible('#trader-legalName'), false);
+    await page.evaluate(() => (location.hash = '#sessions'));
+    await page.waitForSelector('#sessions-end', { state: 'visible' });
+    assert.deepEqual(await axe(page, 'main'), []);
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
