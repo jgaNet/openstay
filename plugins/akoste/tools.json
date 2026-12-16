@@ -1606,7 +1606,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -1617,6 +1618,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -3702,7 +3722,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -3713,6 +3734,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -6481,7 +6521,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -6492,6 +6533,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -7096,7 +7156,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -7107,6 +7168,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -7983,7 +8063,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -7994,6 +8075,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -8582,7 +8682,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -8593,6 +8694,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -9654,7 +9774,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -9665,6 +9786,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -10656,7 +10796,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -10667,6 +10808,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -11593,7 +11753,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -11604,6 +11765,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -21183,7 +21363,7 @@
     {
       "name": "get_trader_information",
       "title": "get trader information",
-      "description": "The trader information the host declared (legal name, registration number, address), or none while private. Declaring it stays on Akoste's web.",
+      "description": "The trader information the host declared (legal name, registration number, address, and the consumer mediator it adheres to, or null when it named none), or none while private. Declaring it stays on Akoste's web.",
       "inputSchema": {
         "type": "object",
         "properties": {}
@@ -21193,7 +21373,8 @@
         "required": [
           "legalName",
           "registrationNumber",
-          "address"
+          "address",
+          "mediator"
         ],
         "properties": {
           "legalName": {
@@ -21204,6 +21385,24 @@
           },
           "address": {
             "type": "string"
+          },
+          "mediator": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "name",
+              "website"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "website": {
+                "type": "string"
+              }
+            }
           }
         }
       },
@@ -22703,7 +22902,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -22714,6 +22914,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -23769,7 +23988,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -23780,6 +24000,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -25602,7 +25841,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -25613,6 +25853,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -26202,7 +26461,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -26213,6 +26473,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -29876,7 +30155,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -29887,6 +30167,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -30476,7 +30775,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -30487,6 +30787,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -31152,7 +31471,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -31163,6 +31483,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -31755,7 +32094,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -31766,6 +32106,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -32436,7 +32795,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -32447,6 +32807,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -33055,7 +33434,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -33066,6 +33446,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -33658,7 +34057,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -33669,6 +34069,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -34267,7 +34686,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -34278,6 +34698,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -34870,7 +35309,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -34881,6 +35321,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -35469,7 +35928,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -35480,6 +35940,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -36068,7 +36547,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -36079,6 +36559,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -36663,7 +37162,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -36674,6 +37174,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -37263,7 +37782,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -37274,6 +37794,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -37862,7 +38401,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -37873,6 +38413,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -38595,7 +39154,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -38606,6 +39166,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -39749,7 +40328,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -39760,6 +40340,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -40484,7 +41083,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -40495,6 +41095,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -41087,7 +41706,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -41098,6 +41718,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -43036,7 +43675,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -43047,6 +43687,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -44890,7 +45549,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -44901,6 +45561,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -45550,7 +46229,8 @@
             "required": [
               "legalName",
               "registrationNumber",
-              "address"
+              "address",
+              "mediator"
             ],
             "properties": {
               "legalName": {
@@ -45561,6 +46241,25 @@
               },
               "address": {
                 "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },

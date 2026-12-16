@@ -63,6 +63,12 @@ const GIVEN = {
   address: '1 Rue de la Paix, 75002 Paris',
 };
 
+/** What is read back of GIVEN: no consumer mediator was named. */
+const DECLARED = { ...GIVEN, mediator: null };
+
+/** A consumer mediator, as a professional host names it (terms, article 6.9). */
+const MEDIATOR = { name: 'Médiateur du tourisme et du voyage', website: 'https://www.mtv.travel' };
+
 const flat = {
   title: 'A flat by the harbour',
   city: 'Lisbon',
@@ -82,7 +88,7 @@ describe('PUT /v1/hosts/me/trader', () => {
 
     const read = await readTrader(host);
     expect(read.status).toBe(200);
-    expect(await read.json()).toEqual(GIVEN);
+    expect(await read.json()).toEqual(DECLARED);
   });
 
   it('giving it again replaces what was declared before', async () => {
@@ -90,7 +96,7 @@ describe('PUT /v1/hosts/me/trader', () => {
     await command('PUT', '/hosts/me/trader', GIVEN, host);
 
     await command('PUT', '/hosts/me/trader', { ...GIVEN, legalName: 'Acme Hotels SAS' }, host);
-    expect(await (await readTrader(host)).json()).toEqual({ ...GIVEN, legalName: 'Acme Hotels SAS' });
+    expect(await (await readTrader(host)).json()).toEqual({ ...DECLARED, legalName: 'Acme Hotels SAS' });
   });
 
   it('refuses a text that is blank or too long as the operation error, and keeps what was there', async () => {
@@ -108,7 +114,58 @@ describe('PUT /v1/hosts/me/trader', () => {
       status: 'ERROR',
       error: 'TraderAddressLength',
     });
-    expect(await (await readTrader(host)).json()).toEqual(GIVEN);
+    expect(await (await readTrader(host)).json()).toEqual(DECLARED);
+  });
+
+  it('a host names its consumer mediator with it, trimmed, and giving it again without one removes it', async () => {
+    const host = await accountWith('host.trader.mediator@example.com', ['host']);
+
+    const named = { ...GIVEN, mediator: { name: `  ${MEDIATOR.name} `, website: `${MEDIATOR.website} ` } };
+    expect(await command('PUT', '/hosts/me/trader', named, host)).toMatchObject({ status: 'SUCCESS' });
+    expect(await (await readTrader(host)).json()).toEqual({ ...GIVEN, mediator: MEDIATOR });
+
+    expect(await command('PUT', '/hosts/me/trader', { ...GIVEN, mediator: null }, host)).toMatchObject({
+      status: 'SUCCESS',
+    });
+    expect(await (await readTrader(host)).json()).toEqual(DECLARED);
+  });
+
+  it('refuses a mediator whose name is blank or too long, or whose website is not an https address, as the operation error', async () => {
+    const host = await accountWith('host.trader.mediator.values@example.com', ['host']);
+    await command('PUT', '/hosts/me/trader', { ...GIVEN, mediator: MEDIATOR }, host);
+
+    expect(
+      await command('PUT', '/hosts/me/trader', { ...GIVEN, mediator: { ...MEDIATOR, name: ' ' } }, host),
+    ).toMatchObject({ status: 'ERROR', error: 'TraderMediatorNameLength' });
+    expect(
+      await command('PUT', '/hosts/me/trader', { ...GIVEN, mediator: { ...MEDIATOR, name: 'n'.repeat(201) } }, host),
+    ).toMatchObject({ status: 'ERROR', error: 'TraderMediatorNameLength' });
+    expect(
+      await command(
+        'PUT',
+        '/hosts/me/trader',
+        { ...GIVEN, mediator: { ...MEDIATOR, website: 'http://mtv.travel' } },
+        host,
+      ),
+    ).toMatchObject({ status: 'ERROR', error: 'TraderMediatorWebsite' });
+    expect(
+      await command(
+        'PUT',
+        '/hosts/me/trader',
+        { ...GIVEN, mediator: { ...MEDIATOR, website: `https://mtv.travel/${'p'.repeat(300)}` } },
+        host,
+      ),
+    ).toMatchObject({ status: 'ERROR', error: 'TraderMediatorWebsite' });
+    expect(await (await readTrader(host)).json()).toEqual({ ...GIVEN, mediator: MEDIATOR });
+  });
+
+  it('answers 400 to a mediator missing its website or of the wrong type', async () => {
+    const host = await accountWith('host.trader.mediator.shape@example.com', ['host']);
+
+    expect(
+      (await request('PUT', '/hosts/me/trader', { ...GIVEN, mediator: { name: MEDIATOR.name } }, host)).status,
+    ).toBe(400);
+    expect((await request('PUT', '/hosts/me/trader', { ...GIVEN, mediator: 'MTV' }, host)).status).toBe(400);
   });
 
   it('refuses an account that is not a host as the operation error, and reads it as 403', async () => {
@@ -162,7 +219,18 @@ describe('GET /v1/listings/{id} shows the host trader information', () => {
     expect(await (await request('GET', `/listings/${id}`, undefined, host)).json()).toMatchObject({ trader: null });
 
     await command('PUT', '/hosts/me/trader', GIVEN, host);
-    expect(await (await request('GET', `/listings/${id}`, undefined, host)).json()).toMatchObject({ trader: GIVEN });
+    expect(await (await request('GET', `/listings/${id}`, undefined, host)).json()).toMatchObject({ trader: DECLARED });
+  });
+
+  it('shows the consumer mediator the host named to anyone who can see the listing', async () => {
+    const host = await accountWith('host.trader.listing.mediator@example.com', ['host']);
+    await command('PUT', '/hosts/me/trader', { ...GIVEN, mediator: MEDIATOR }, host);
+    const id = ((await command('POST', '/listings', flat, host)).result as { id: string }).id;
+    await command('POST', `/listings/${id}/publish`, undefined, host);
+
+    expect(await (await request('GET', `/listings/${id}`)).json()).toMatchObject({
+      trader: { ...GIVEN, mediator: MEDIATOR },
+    });
   });
 
   it('shows every listing of the host to anyone who can see it, and the change shows at once', async () => {
@@ -172,7 +240,7 @@ describe('GET /v1/listings/{id} shows the host trader information', () => {
     await command('POST', `/listings/${id}/publish`, undefined, host);
 
     const traveller = await accountWith('traveller.trader.listing@example.com', ['traveller']);
-    expect(await (await request('GET', `/listings/${id}`)).json()).toMatchObject({ id, trader: GIVEN });
+    expect(await (await request('GET', `/listings/${id}`)).json()).toMatchObject({ id, trader: DECLARED });
     expect(await (await request('GET', `/listings/${id}`, undefined, traveller)).json()).toMatchObject({
       trader: GIVEN,
     });

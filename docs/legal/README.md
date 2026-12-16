@@ -29,6 +29,10 @@ them before publishing.**
   `CannotAnswerOwnDecision`), and a reversal gives the content back (the message shown again, the review restored, the listing
   reinstated). The owner and the reporters are told the answer. A suspended or reinstated account, and a reinstated listing, are told why too; a
   suspended account, which can no longer sign in, contests by writing to support.
+- **A professional host names its consumer mediator** (art. 6.9; Code de la consommation L. 612-1). The trader information
+  (`PUT /v1/hosts/me/trader`) takes an optional `mediator: { name, website }`, refused `TraderMediatorNameLength` or
+  `TraderMediatorWebsite` (an https address); the listing and room pages show it to travellers with a link to its site. It is
+  not required: the host stays responsible for adhering to one, and the form says it is compulsory for letting to consumers.
 
 ## To fill in before publishing
 

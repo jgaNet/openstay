@@ -61,6 +61,8 @@ export interface TraderInformationView {
   legalName: string;
   registrationNumber: string;
   address: string;
+  /** The consumer mediator the host adheres to (terms, article 6.9), or null while it named none. */
+  mediator: { name: string; website: string } | null;
 }
 
 /** What signing in needs to know about an account: who it is, the hash to check a password against, and whether it may sign in. */

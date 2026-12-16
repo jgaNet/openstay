@@ -1,0 +1,281 @@
+// A professional host's consumer mediator (terms, article 6.9), in a real browser (Chromium, through Playwright): a traveller reads
+// it on a listing, as a link to its site opened in a new tab, with every text escaped; a host names it in the trader information
+// form of the hotels page, and leaves it out for none — in both languages, with axe's WCAG 2.2 AA rules. The API is a fake answered
+// here: nothing outside is reached. `yarn test:site`; SCREENSHOTS=<dir> also writes a screenshot of each page.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile, mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { extname, join, normalize } from 'node:path';
+import { chromium } from 'playwright';
+
+const require = createRequire(import.meta.url);
+const SITE = join(process.cwd(), 'site');
+const AXE = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8');
+const SHOTS = process.env.SCREENSHOTS || '';
+const API = 'https://api.akoste.exostic.com/v1';
+
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.xml': 'application/xml', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json' }; // prettier-ignore
+
+let server;
+let origin;
+let browser;
+
+before(async () => {
+  server = createServer(async (req, res) => {
+    let path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
+    if (path.endsWith('/')) path += 'index.html';
+    try {
+      const body = await readFile(join(SITE, path));
+      res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' });
+      res.end(body);
+    } catch {
+      res.writeHead(404, { 'content-type': 'text/html' });
+      res.end(await readFile(join(SITE, '404.html')));
+    }
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  origin = `http://127.0.0.1:${server.address().port}`;
+  browser = await chromium.launch();
+});
+
+after(async () => {
+  await browser?.close();
+  await new Promise(r => server?.close(r));
+});
+
+const RULES = { pets: false, smoking: false, events: false, checkInFrom: '15:00', checkOutBefore: '11:00' };
+const MEDIATOR = { name: 'Médiateur <b>du</b> tourisme & du voyage', website: 'https://www.mtv.travel/?a=1&b="2"' };
+const TRADER = {
+  legalName: 'Acme Lodging SARL',
+  registrationNumber: 'RCS 812 345 678',
+  address: '1 quai de la Fosse, Nantes',
+};
+
+/** The fake API's state: the listing, its host's trader information, what was sent, and the refusal the next command meets. */
+function world({ mediator = MEDIATOR, trader = true, refuse = null } = {}) {
+  const declared = trader ? { ...TRADER, mediator } : null;
+  return {
+    refuse,
+    sent: [],
+    trader: declared,
+    listing: {
+      id: 'l1',
+      hostId: 'h1',
+      organisationId: null,
+      title: 'A room by the harbour',
+      description: 'A room, a window, and the harbour.',
+      language: 'fr',
+      defaultLanguage: 'fr',
+      city: 'Nantes',
+      country: 'FR',
+      capacity: 2,
+      bedrooms: null,
+      beds: null,
+      bathrooms: null,
+      nightlyPrice: 8000,
+      free: false,
+      freeMaxNights: null,
+      freeCardRequired: false,
+      cleaningFee: 0,
+      currency: 'EUR',
+      cancellationPolicy: 'flexible',
+      status: 'published',
+      suspendedBy: null,
+      minNights: 1,
+      maxNights: 30,
+      touristTax: 0,
+      bookingMode: 'instant',
+      amenities: [],
+      settings: [],
+      houseRules: RULES,
+      photos: [],
+      visibility: 'listed',
+      verified: false,
+      verifiedAt: null,
+      location: null,
+      rating: null,
+      trader: declared,
+      cityTouristTax: null,
+      example: false,
+    },
+  };
+}
+
+function answer(w, method, url, body) {
+  const [path] = url.slice(API.length).split('?');
+  const json = (status, data) => ({ status, data });
+  if (method === 'GET' && path === '/conversations/unread') return json(200, { total: 0 });
+  if (method === 'GET' && path === '/listings/l1') return json(200, w.listing);
+  if (method === 'GET' && path === '/listings/l1/reviews') return json(200, []);
+  if (method === 'GET' && path === '/listing-settings') return json(200, []);
+  if (method === 'GET' && path === '/hosts/h1/rating') return json(200, null);
+  if (method === 'GET' && path === '/listings/l1/calendar') return json(200, []);
+  if (method === 'GET' && path === '/organisations/mine') return json(200, [{ id: 'o1', name: 'Acme', role: 'owner' }]);
+  if (method === 'GET' && path === '/establishments/mine') return json(200, []);
+  if (method === 'GET' && path === '/hosts/me/trader')
+    return w.trader ? json(200, w.trader) : json(404, { message: 'Trader information not found' });
+  if (method === 'PUT' && path === '/hosts/me/trader') {
+    w.sent.push({ method, path, body });
+    if (w.refuse) return json(422, { message: 'Refused', error: w.refuse });
+    w.trader = { ...body, mediator: body.mediator ?? null };
+    return json(200, null);
+  }
+  return json(404, { message: 'Not found' });
+}
+
+/** A page of a new context, signed in, with every outside request answered by the fake API or mocked. */
+async function open(path, { w = world(), wait } = {}) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async route => {
+    const request = route.request();
+    const url = request.url();
+    if (url.startsWith(API)) {
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204 });
+      let body;
+      try {
+        body = request.postData() ? JSON.parse(request.postData()) : undefined;
+      } catch {
+        body = undefined;
+      }
+      const { status, data } = answer(w, request.method(), url, body);
+      return route.fulfill({
+        status,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: data === undefined || data === null ? 'null' : JSON.stringify(data),
+      });
+    }
+    if (/fonts\.(googleapis|gstatic)\.com/.test(url))
+      return route.fulfill({ status: 200, contentType: 'text/css', body: '' });
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '<title>mocked</title>' });
+  });
+  await context.addInitScript(() => localStorage.setItem('akoste.token', 'a-token'));
+  const page = await context.newPage();
+  page.on('dialog', dialog => dialog.accept());
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(`${origin}${path}`);
+  if (wait) await page.waitForSelector(wait);
+  return { page, context, errors, w };
+}
+
+/** axe's findings on the page, or on the part of it `scope` names (the host page's other tools are held elsewhere). */
+async function axe(page, scope = null) {
+  await page.addScriptTag({ content: AXE });
+  return page.evaluate(async scope => {
+    const result = await window.axe.run(scope ? document.querySelector(scope) : document, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] },
+    });
+    return result.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`);
+  }, scope);
+}
+
+async function shot(page, name) {
+  if (!SHOTS) return;
+  await mkdir(SHOTS, { recursive: true });
+  await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
+}
+
+for (const { prefix, lang, label } of [
+  { prefix: '', lang: 'fr', label: 'Médiateur de la consommation : ' },
+  { prefix: '/en', lang: 'en', label: 'Consumer mediator: ' },
+]) {
+  test(`${lang}: a traveller reads the host's consumer mediator on the listing, as a link opened in a new tab`, async () => {
+    const { page, context, errors } = await open(`${prefix}/listing/#l1`, {
+      wait: '#trust .trust-list a[rel=noopener]',
+    });
+    try {
+      const item = page.locator('#trust li', { hasText: label });
+      assert.equal(await item.count(), 1);
+      assert.equal(await item.textContent(), `${label}${MEDIATOR.name} (${MEDIATOR.website}).`);
+      assert.equal(await item.locator('b').count(), 0, 'the name is text, never markup');
+      const link = item.locator('a');
+      assert.equal(await link.getAttribute('href'), MEDIATOR.website);
+      assert.equal(await link.getAttribute('target'), '_blank');
+      assert.equal(await link.getAttribute('rel'), 'noopener');
+      assert.deepEqual(await axe(page, '#trust'), []);
+      await shot(page, `mediator-listing-${lang}`);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+test('a listing whose host named no mediator shows none', async () => {
+  const { page, context, errors } = await open('/listing/#l1', {
+    w: world({ mediator: null }),
+    wait: '#trust .trust-list',
+  });
+  try {
+    assert.equal(await page.locator('#trust li', { hasText: 'Médiateur' }).count(), 0);
+    assert.match(await page.textContent('#trust'), /Acme Lodging SARL/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+for (const { prefix, lang, hint, done, update } of [
+  { prefix: '', lang: 'fr', hint: 'article 6.9 des conditions', done: 'Vos informations de professionnel sont déclarées.', update: 'Modifier mes informations de professionnel' }, // prettier-ignore
+  { prefix: '/en', lang: 'en', hint: 'article 6.9 of the terms', done: 'Your trader information is declared.', update: 'Change my trader information' }, // prettier-ignore
+]) {
+  test(`${lang}: a host names its consumer mediator with its trader information, and leaves it out for none`, async () => {
+    const { page, context, w, errors } = await open(`${prefix}/hotels/`, {
+      w: world({ trader: false }),
+      wait: '#setup details summary',
+    });
+    try {
+      await page.click('#setup details summary');
+      assert.match(await page.textContent('#setup .trader-form'), new RegExp(hint));
+      await page.fill('.trader-form input[name=legalName]', TRADER.legalName);
+      await page.fill('.trader-form input[name=registrationNumber]', TRADER.registrationNumber);
+      await page.fill('.trader-form input[name=address]', TRADER.address);
+      await page.fill('.trader-form input[name=mediatorName]', ' Médiateur du tourisme et du voyage ');
+      await page.fill('.trader-form input[name=mediatorWebsite]', 'https://www.mtv.travel');
+      assert.deepEqual(await axe(page, '#setup'), []);
+      await shot(page, `mediator-form-${lang}`);
+      await page.click('.trader-form button[type=submit]');
+      await page.waitForSelector(`#alert:has-text("${done}")`);
+      assert.deepEqual(w.sent.at(-1).body, {
+        ...TRADER,
+        mediator: { name: 'Médiateur du tourisme et du voyage', website: 'https://www.mtv.travel' },
+      });
+
+      // Declared, the form is there again, filled with what was declared: emptying the mediator's two fields sends none.
+      await page.click(`#setup details summary:has-text("${update}")`);
+      assert.equal(await page.inputValue('.trader-form input[name=mediatorWebsite]'), 'https://www.mtv.travel');
+      await page.fill('.trader-form input[name=mediatorName]', '');
+      await page.fill('.trader-form input[name=mediatorWebsite]', '');
+      await page.click('.trader-form button[type=submit]');
+      await page.waitForSelector(`#alert:has-text("${done}")`);
+      assert.equal(w.sent.length, 2);
+      assert.deepEqual(w.sent.at(-1).body, { ...TRADER, mediator: null });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+test('a refusal of the mediator is told in the page’s words', async () => {
+  const { page, context, errors } = await open('/hotels/', {
+    w: world({ trader: false, refuse: 'TraderMediatorWebsite' }),
+    wait: '#setup details summary',
+  });
+  try {
+    await page.click('#setup details summary');
+    await page.fill('.trader-form input[name=legalName]', TRADER.legalName);
+    await page.fill('.trader-form input[name=registrationNumber]', TRADER.registrationNumber);
+    await page.fill('.trader-form input[name=address]', TRADER.address);
+    await page.fill('.trader-form input[name=mediatorName]', 'MTV');
+    await page.fill('.trader-form input[name=mediatorWebsite]', 'http://www.mtv.travel');
+    await page.click('.trader-form button[type=submit]');
+    await page.waitForSelector('#alert:has-text("adresse https://")');
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});

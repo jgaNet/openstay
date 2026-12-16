@@ -167,7 +167,12 @@ export class PostgresAccountQueries implements IAccountQueries {
       trader_legal_name: string | null;
       trader_registration_number: string | null;
       trader_address: string | null;
-    }>('SELECT trader_legal_name, trader_registration_number, trader_address FROM accounts WHERE id = ?', id);
+      trader_mediator_name: string | null;
+      trader_mediator_website: string | null;
+    }>(
+      'SELECT trader_legal_name, trader_registration_number, trader_address, trader_mediator_name, trader_mediator_website FROM accounts WHERE id = ?',
+      id,
+    );
     if (
       !row ||
       row.trader_legal_name === null ||
@@ -180,6 +185,10 @@ export class PostgresAccountQueries implements IAccountQueries {
       legalName: row.trader_legal_name,
       registrationNumber: row.trader_registration_number,
       address: row.trader_address,
+      mediator:
+        row.trader_mediator_name === null || row.trader_mediator_website === null
+          ? null
+          : { name: row.trader_mediator_name, website: row.trader_mediator_website },
     };
   }
 

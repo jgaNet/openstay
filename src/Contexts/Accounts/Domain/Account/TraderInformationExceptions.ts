@@ -33,6 +33,28 @@ export class TraderAddressLength extends Exception {
   }
 }
 
+/** The consumer mediator's name is 1 to 200 characters, and not only spaces (terms, article 6.9). */
+export class TraderMediatorNameLength extends Exception {
+  constructor() {
+    super({
+      service: 'Accounts',
+      type: 'TraderMediatorNameLength',
+      message: "The consumer mediator's name has 1 to 200 characters",
+    });
+  }
+}
+
+/** The consumer mediator's website is an https address of at most 300 characters (terms, article 6.9). */
+export class TraderMediatorWebsite extends Exception {
+  constructor() {
+    super({
+      service: 'Accounts',
+      type: 'TraderMediatorWebsite',
+      message: "The consumer mediator's website is an https address of at most 300 characters",
+    });
+  }
+}
+
 /** Only a host has trader information: an account that is not a host cannot declare or clear it (request 78). */
 export class NotAHost extends Exception {
   constructor() {

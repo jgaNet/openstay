@@ -6,6 +6,8 @@ import { AccountRoles } from './AccountRoles';
 import {
   ADDRESS_MAX,
   LEGAL_NAME_MAX,
+  MEDIATOR_NAME_MAX,
+  MEDIATOR_WEBSITE_MAX,
   REGISTRATION_NUMBER_MAX,
   TraderInformation,
   TraderInformationClearedEvent,
@@ -16,6 +18,8 @@ import {
   NotAHost,
   TraderAddressLength,
   TraderLegalNameLength,
+  TraderMediatorNameLength,
+  TraderMediatorWebsite,
   TraderRegistrationNumberLength,
 } from './TraderInformationExceptions';
 
@@ -23,7 +27,10 @@ const GIVEN: TraderInformationValue = {
   legalName: 'Acme Lodging Ltd',
   registrationNumber: 'RC-123456',
   address: '1 Rue de la Paix, 75002 Paris',
+  mediator: null,
 };
+
+const MEDIATOR = { name: 'Médiateur du tourisme et du voyage', website: 'https://www.mtv.travel' };
 
 const traderOf = (value: TraderInformationValue) => TraderInformation.create(value).data as TraderInformation;
 
@@ -67,6 +74,57 @@ describe('TraderInformation', () => {
     expect(TraderInformation.create({ ...GIVEN, address: 'a'.repeat(ADDRESS_MAX + 1) }).error).toBeInstanceOf(
       TraderAddressLength,
     );
+  });
+});
+
+describe('TraderInformation and its consumer mediator (terms, article 6.9)', () => {
+  it('has none when it is left out or null, and keeps one given, trimmed', () => {
+    const without = {
+      legalName: GIVEN.legalName,
+      registrationNumber: GIVEN.registrationNumber,
+      address: GIVEN.address,
+    };
+    expect(TraderInformation.create(without).data?.value.mediator).toBeNull();
+    expect(TraderInformation.create({ ...GIVEN, mediator: null }).data?.value.mediator).toBeNull();
+
+    const given = TraderInformation.create({
+      ...GIVEN,
+      mediator: { name: `  ${MEDIATOR.name} `, website: ` ${MEDIATOR.website}  ` },
+    });
+    expect(given.data?.value.mediator).toEqual(MEDIATOR);
+  });
+
+  it('accepts a name and a website at their longest', () => {
+    const website = 'https://m.example/' + 'p'.repeat(MEDIATOR_WEBSITE_MAX - 'https://m.example/'.length);
+    const longest = TraderInformation.create({ ...GIVEN, mediator: { name: 'n'.repeat(MEDIATOR_NAME_MAX), website } });
+    expect(longest.isSuccess()).toBe(true);
+  });
+
+  it('refuses a blank or too long name by TraderMediatorNameLength', () => {
+    expect(TraderInformation.create({ ...GIVEN, mediator: { ...MEDIATOR, name: '  ' } }).error).toBeInstanceOf(
+      TraderMediatorNameLength,
+    );
+    expect(
+      TraderInformation.create({ ...GIVEN, mediator: { ...MEDIATOR, name: 'n'.repeat(MEDIATOR_NAME_MAX + 1) } }).error,
+    ).toBeInstanceOf(TraderMediatorNameLength);
+  });
+
+  it('refuses a website that is not an https address of at most 300 characters by TraderMediatorWebsite', () => {
+    const tooLong = 'https://m.example/' + 'p'.repeat(MEDIATOR_WEBSITE_MAX + 1 - 'https://m.example/'.length);
+    for (const website of [
+      '',
+      'www.mtv.travel',
+      'http://www.mtv.travel',
+      'javascript:alert(1)',
+      'https://',
+      'https://user:pass@mtv.travel',
+      'https://mtv .travel',
+      tooLong,
+    ]) {
+      expect(TraderInformation.create({ ...GIVEN, mediator: { ...MEDIATOR, website } }).error).toBeInstanceOf(
+        TraderMediatorWebsite,
+      );
+    }
   });
 });
 
@@ -116,6 +174,11 @@ describe('Account and trader information', () => {
     const snapshot: AccountSnapshot = { ...host.toSnapshot(), version: 1 };
 
     expect(Account.fromSnapshot(snapshot).traderInformation?.value).toEqual(GIVEN);
+    const mediated = { ...snapshot, trader: { ...GIVEN, mediator: MEDIATOR } };
+    expect(Account.fromSnapshot(mediated).traderInformation?.value.mediator).toEqual(MEDIATOR);
+    expect(() =>
+      Account.fromSnapshot({ ...snapshot, trader: { ...GIVEN, mediator: { ...MEDIATOR, website: 'http://x' } } }),
+    ).toThrow('holds invalid trader information');
     expect(() => Account.fromSnapshot({ ...snapshot, trader: { ...GIVEN, legalName: ' ' } })).toThrow(
       'holds invalid trader information',
     );
