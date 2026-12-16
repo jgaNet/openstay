@@ -11,6 +11,7 @@ import {
   ChannelRatesReceivedEvent,
   ChannelRestrictionsReceivedEvent,
   ConnectionPausedEvent,
+  ConnectionProvenEvent,
   ConnectionResumedEvent,
   EstablishmentConnectedEvent,
   EstablishmentDisconnectedEvent,
@@ -20,12 +21,23 @@ import {
   RoomTypesMappedEvent,
 } from './ConnectionEvents';
 import {
+  ConnectionAlreadyThere,
   ConnectionDisconnected,
+  ConnectionPending,
   InvalidMapping,
   InvalidPropertyId,
   NotAnEstablishmentManager,
   RoomTypeNotOfEstablishment,
 } from './ConnectionExceptions';
+
+/**
+ * A pending connection's hotel code is proven within this many hours of being given (ADR 162); past them, what the channel manager
+ * sends with it is applied to nothing, and the establishment is connected again for a new code.
+ */
+export const HOTEL_CODE_HOURS = 48;
+
+/** A hotel code Akoste gives: 32 to 100 lowercase letters and digits, drawn at random (IHotelCodes). */
+const HOTEL_CODE = /^[a-z0-9]{32,100}$/;
 
 /** The activity keeps this many lines, the newest. */
 export const ACTIVITY_MAX = 200;
@@ -63,13 +75,14 @@ export interface BookingToTell {
 }
 
 /**
- * The connection of an establishment to its property in a channel manager (ADR 151): the property's id there, whether it is connected,
- * paused or disconnected, the mapping of each room type to the channel manager's room type and to the one rate followed, what was last
+ * The connection of an establishment to its property in a channel manager (ADR 151): the property's id there as the host gives it, the
+ * hotel code Akoste drew for it, which the channel manager sends (ADR 162), whether it is pending, connected, paused or disconnected,
+ * the mapping of each room type to the channel manager's room type and to the one rate followed, what was last
  * applied to each night, the bookings told, and the activity. It translates and keeps; it decides no night, no price and no booking.
  *
  * What the channel manager sends is said, by room type and night, as ChannelAvailabilityReceived, ChannelRatesReceived and
  * ChannelRestrictionsReceived, for Hotels to apply. Late, twice or out of order, an update for a night older than the one already
- * applied changes nothing; an update for a connection paused or disconnected, or a type not mapped, is recorded on the activity and
+ * applied changes nothing; an update for a connection paused or disconnected, a pending one whose code expired, or a type not mapped, is recorded on the activity and
  * applied to nothing. Each booking of a unit is told once, its change of dates and its cancellation after it.
  */
 export class Connection extends AggregateRoot {
@@ -77,6 +90,7 @@ export class Connection extends AggregateRoot {
   readonly #organisationId: string;
   readonly #channel: string;
   #propertyId: string;
+  #hotelCode: string;
   #status: ConnectionStatus;
   #connectedAt: string;
   #mappings: Mapping[];
@@ -91,6 +105,7 @@ export class Connection extends AggregateRoot {
     this.#organisationId = s.organisationId;
     this.#channel = s.channel;
     this.#propertyId = s.propertyId;
+    this.#hotelCode = s.hotelCode;
     this.#status = s.status;
     this.#connectedAt = s.connectedAt;
     this.#mappings = s.mappings.map(each => ({ ...each }));
@@ -102,18 +117,22 @@ export class Connection extends AggregateRoot {
 
   /**
    * Connects the establishment to its property in the channel manager, by the property's id there: the actor is the owner or a manager
-   * of the establishment's organisation. A connection has no mapping yet.
+   * of the establishment's organisation. A connection has no mapping yet. It is pending (ADR 162): nothing proves the property is the
+   * host's until the channel manager sends `hotelCode`, the code Akoste drew for it, which the host enters in the channel manager for
+   * that property; the property's id is the host's word, and holds nothing.
    */
   static connect(input: {
     establishment: { id: string; organisationId: string };
     by: ConnectionActor;
     channel: string;
     propertyId: unknown;
+    hotelCode: string;
     at: Date;
   }): IResult<Connection> {
     if (!mayChange(input.by)) return Result.fail(new NotAnEstablishmentManager());
     const propertyId = channelId(input.propertyId);
     if (propertyId === null) return Result.fail(new InvalidPropertyId(input.propertyId));
+    const hotelCode = drawn(input.hotelCode);
 
     const at = input.at.toISOString();
     const connection = new Connection(Id.generate(), 0, {
@@ -121,7 +140,8 @@ export class Connection extends AggregateRoot {
       organisationId: input.establishment.organisationId,
       channel: input.channel,
       propertyId,
-      status: 'connected',
+      hotelCode,
+      status: 'pending',
       connectedAt: at,
       mappings: [],
       applied: {},
@@ -145,7 +165,11 @@ export class Connection extends AggregateRoot {
   /** Rebuilds a connection from storage. It records nothing; corrupted data is a programming error. */
   static fromSnapshot(snapshot: ConnectionSnapshot): Connection {
     const { id, version, ...rest } = snapshot;
-    if (!['connected', 'paused', 'disconnected'].includes(rest.status)) throw new Error(`Corrupted connection ${id}`);
+    if (!['pending', 'connected', 'paused', 'disconnected'].includes(rest.status)) {
+      throw new Error(`Corrupted connection ${id}`);
+    }
+    if (typeof rest.hotelCode !== 'string' || rest.hotelCode.length === 0)
+      throw new Error(`Corrupted connection ${id}`);
     if (
       !Array.isArray(rest.mappings) ||
       !Array.isArray(rest.reservations) ||
@@ -181,6 +205,16 @@ export class Connection extends AggregateRoot {
     return this.#status;
   }
 
+  /** The code the channel manager sends for the property (ADR 162): a secret, read by the connection's owner and managers only. */
+  get hotelCode(): string {
+    return this.#hotelCode;
+  }
+
+  /** When a pending connection's hotel code stops proving anything; null once it is proven or disconnected. */
+  get hotelCodeExpiresAt(): Date | null {
+    return this.#status === 'pending' ? hotelCodeExpiry(this.#connectedAt) : null;
+  }
+
   /** The mapping of a room type, or null when it is not mapped. */
   mappingOf(roomTypeId: string): Mapping | null {
     const mapping = this.#mappings.find(each => each.roomTypeId === roomTypeId);
@@ -199,16 +233,21 @@ export class Connection extends AggregateRoot {
   }
 
   /**
-   * Its owner or a manager connects a disconnected establishment again, to the property named: the mapping and what was applied are
-   * kept; a connection connected or paused is refused, as a second one would be (the handler names it).
+   * Its owner or a manager connects a disconnected or pending establishment again, to the property named, with a new hotel code: pending
+   * until the channel manager sends it (ADR 162), the code given before proving nothing any more. The mapping and what was applied are
+   * kept; a connection connected or paused is refused, as a second one would be.
    */
-  reconnect(by: ConnectionActor, propertyId: unknown, at: Date): IResult<string> {
+  reconnect(by: ConnectionActor, propertyId: unknown, hotelCode: string, at: Date): IResult<string> {
     if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
+    if (this.#status === 'connected' || this.#status === 'paused') {
+      return Result.fail(new ConnectionAlreadyThere(this.#establishmentId));
+    }
     const id = channelId(propertyId);
     if (id === null) return Result.fail(new InvalidPropertyId(propertyId));
 
     this.#propertyId = id;
-    this.#status = 'connected';
+    this.#hotelCode = drawn(hotelCode);
+    this.#status = 'pending';
     this.#connectedAt = at.toISOString();
     this.record(
       EstablishmentConnectedEvent.set({
@@ -265,10 +304,11 @@ export class Connection extends AggregateRoot {
     return Result.ok(this._id.value);
   }
 
-  /** Its owner or a manager pauses the connection; paused already, nothing changes. A disconnected one is refused. */
+  /** Its owner or a manager pauses the connection; paused already, nothing changes. A disconnected or pending one is refused. */
   pause(by: ConnectionActor, at: Date): IResult<string> {
     if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
     if (this.#status === 'disconnected') return Result.fail(new ConnectionDisconnected());
+    if (this.#status === 'pending') return Result.fail(new ConnectionPending());
     if (this.#status === 'paused') return Result.ok(this._id.value);
 
     this.#status = 'paused';
@@ -283,10 +323,14 @@ export class Connection extends AggregateRoot {
     return Result.ok(this._id.value);
   }
 
-  /** Its owner or a manager resumes a paused connection; connected already, nothing changes. A disconnected one is refused. */
+  /**
+   * Its owner or a manager resumes a paused connection; connected already, nothing changes. A disconnected or pending one is refused: a
+   * pending connection is connected by the channel manager's hotel code only (ADR 162).
+   */
   resume(by: ConnectionActor, at: Date): IResult<string> {
     if (!mayChange(by)) return Result.fail(new NotAnEstablishmentManager());
     if (this.#status === 'disconnected') return Result.fail(new ConnectionDisconnected());
+    if (this.#status === 'pending') return Result.fail(new ConnectionPending());
     if (this.#status === 'connected') return Result.ok(this._id.value);
 
     this.#status = 'connected';
@@ -323,7 +367,9 @@ export class Connection extends AggregateRoot {
   }
 
   /**
-   * What the channel manager sent, received at `at`. An update already received (its request's id) changes nothing. While the
+   * What the channel manager sent with the connection's hotel code, received at `at`. A pending connection is proven by it (ADR 162):
+   * within HOTEL_CODE_HOURS of the code being given, the connection is connected (ConnectionProven) and the update is received as on any
+   * connected one; past them, it is recorded on the activity as codeExpired and applied to nothing. An update already received (its request's id) changes nothing. While the
    * connection is paused or disconnected it is recorded on the activity and applied to nothing; so is a change of a room type not mapped,
    * or of a rate other than the one followed, and a price out of the bounds of the room type's own nightly price (`prices`, by room
    * type, ChannelPriceBounds, ADR 156): the price is flagged on the activity as priceOutOfBounds, never applied. An update's request id
@@ -338,6 +384,13 @@ export class Connection extends AggregateRoot {
     if (this.#requestIds.some(each => each.id === update.requestId)) return 0;
     this.#requestIds = [{ id: update.requestId, at: at.toISOString() }, ...this.#requestIds].slice(0, REQUEST_IDS_MAX);
 
+    if (this.#status === 'pending') {
+      if (at.getTime() >= hotelCodeExpiry(this.#connectedAt).getTime()) {
+        this.note(at, { kind: 'ignored', subject: 'update', reason: 'codeExpired', nights: 0 });
+        return 0;
+      }
+      this.prove(at);
+    }
     if (this.#status !== 'connected') {
       this.note(at, { kind: 'ignored', subject: 'update', reason: this.#status, nights: 0 });
       return 0;
@@ -470,7 +523,10 @@ export class Connection extends AggregateRoot {
     return said;
   }
 
-  /** Whether a booking is one to tell: the connection is not disconnected, and the booking was never told nor noted. */
+  /**
+   * Whether a booking is one to tell: the connection is not disconnected, and the booking was never told nor noted. A booking of a
+   * pending connection is one, and is noted as not told (notProven, Telling): the channel manager knows no property by its code yet.
+   */
   awaits(bookingId: string): boolean {
     return this.#status !== 'disconnected' && !this.#reservations.has(bookingId);
   }
@@ -572,6 +628,7 @@ export class Connection extends AggregateRoot {
       organisationId: this.#organisationId,
       channel: this.#channel,
       propertyId: this.#propertyId,
+      hotelCode: this.#hotelCode,
       status: this.#status,
       connectedAt: this.#connectedAt,
       mappings: this.#mappings.map(each => ({ ...each })),
@@ -580,6 +637,19 @@ export class Connection extends AggregateRoot {
       reservations: this.reservations,
       activity: this.#activity.map(each => ({ ...each })),
     };
+  }
+
+  /** The channel manager sent the pending connection's hotel code in time: the property is the host's, and the connection connected. */
+  private prove(at: Date): void {
+    this.#status = 'connected';
+    this.#connectedAt = at.toISOString();
+    this.record(
+      ConnectionProvenEvent.set({
+        connectionId: this._id.value,
+        establishmentId: this.#establishmentId,
+        at: this.#connectedAt,
+      }),
+    );
   }
 
   /** Whether an update sent at `instant` is newer than the one last applied to the night. */
@@ -635,6 +705,17 @@ interface RestrictionNight {
   minNightsFromArrival: number | null;
   closedToArrival: boolean | null;
   closedToDeparture: boolean | null;
+}
+
+/** When a hotel code given at `givenAt` (ISO 8601) stops proving anything. */
+export function hotelCodeExpiry(givenAt: string): Date {
+  return new Date(new Date(givenAt).getTime() + HOTEL_CODE_HOURS * 60 * 60 * 1000);
+}
+
+/** A hotel code as IHotelCodes draws it; any other is a programming error, never a refusal: the host does not choose it. */
+function drawn(hotelCode: string): string {
+  if (typeof hotelCode !== 'string' || !HOTEL_CODE.test(hotelCode)) throw new Error('A hotel code is drawn at random');
+  return hotelCode;
 }
 
 function key(kind: ChannelChange['kind'], roomTypeId: string, night: string): string {

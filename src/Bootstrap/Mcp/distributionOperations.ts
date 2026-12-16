@@ -9,6 +9,7 @@ import {
   ConnectEstablishmentBodySchema,
   GetChannelActivityResSchema,
   GetChannelConnectionResSchema,
+  ConnectResultSchema,
   IdResultSchema,
   MapRoomTypesBodySchema,
 } from '@Contexts/Distribution/Presentation/API/REST/Routes/distribution.routes.schema';
@@ -47,7 +48,7 @@ export const distributionOperations: Operation[] = [
     anonymous: false,
     idempotent: false,
     input: withId('establishmentId', ConnectEstablishmentBodySchema as unknown as JsonSchema),
-    output: IdResultSchema as unknown as JsonSchema,
+    output: ConnectResultSchema as unknown as JsonSchema,
     command: input =>
       ConnectEstablishmentCommandEvent.set({
         establishmentId: String(input.establishmentId),

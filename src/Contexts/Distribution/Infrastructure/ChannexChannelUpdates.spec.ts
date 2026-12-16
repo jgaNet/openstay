@@ -51,7 +51,7 @@ describe('ChannexChannelUpdates (the hotel-distribution storm)', () => {
       updates: [
         {
           requestId: 'req-1',
-          propertyId: 'prop-1',
+          hotelCode: 'prop-1',
           sentAt: null,
           changes: [
             { kind: 'availability', channelRoomTypeId: 'cm-room', from: '2027-03-02', to: '2027-03-04', rooms: 0 },
