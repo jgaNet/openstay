@@ -39,8 +39,13 @@ export interface PayoutSnapshot {
   /** The day the sweep owed the payout, YYYY-MM-DD in UTC. */
   owedOn: string;
   bookings: PayoutBooking[];
-  /** What the provider is asked to pay: the sum of the bookings, in the minor unit of `currency`. */
+  /** What the provider is asked to pay: the sum of the bookings less `deducted`, in the minor unit of `currency`. */
   amount: number;
+  /**
+   * What the host owed Akoste and this payout deducted, in the minor unit of `currency` (ADR 161): 0 when nothing was owed. The bookings
+   * keep what each earned; the provider is asked for their sum less this.
+   */
+  deducted: number;
   /** The one currency of the payout, ISO 4217: its bookings' (ADR 86). A payout never mixes two. */
   currency: string;
   status: PayoutStatus;
@@ -74,6 +79,7 @@ export class Payout extends AggregateRoot {
   readonly #owedOn: string;
   readonly #bookings: PayoutBooking[];
   readonly #currency: string;
+  #deducted: number;
   #status: PayoutStatus;
   readonly #attempt: number;
   #providerPayoutId: string | null;
@@ -88,6 +94,7 @@ export class Payout extends AggregateRoot {
     this.#owedOn = fields.owedOn;
     this.#bookings = fields.bookings.map(booking => ({ ...booking }));
     this.#currency = fields.currency;
+    this.#deducted = fields.deducted;
     this.#status = fields.status;
     this.#attempt = fields.attempt;
     this.#providerPayoutId = fields.providerPayoutId;
@@ -153,6 +160,7 @@ export class Payout extends AggregateRoot {
           owedOn,
           bookings: bookings.map(booking => ({ bookingId: booking.bookingId, amount: booking.amount })),
           amount: bookings.reduce((sum, booking) => sum + booking.amount, 0),
+          deducted: 0,
           currency,
           status: 'owed',
           attempt,
@@ -169,6 +177,38 @@ export class Payout extends AggregateRoot {
   static fromSnapshot(snapshot: PayoutSnapshot): Payout {
     const { id, version, ...fields } = snapshot;
     return new Payout(new Id(id), fields, version);
+  }
+
+  /**
+   * What the host owed Akoste is deducted from the payout as it is opened, once (ADR 161): `amount` cents, a whole number from 0 to what
+   * the bookings earned. The provider is then asked for the rest. A payout whose debt takes all it earned moves no money, and is not asked
+   * of the provider: it reads paid at once, and records `PayoutPaid` for no amount. Only a payout owed, with nothing deducted yet, takes
+   * a deduction; the payout is the same otherwise.
+   */
+  deductDebt(amount: unknown, at: Date): IResult<undefined> {
+    if (this.#status !== 'owed' || this.#deducted !== 0) return Result.ok();
+    const gross = this.grossAmount;
+    if (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 0 || amount > gross) {
+      return Result.fail(new InvalidPayoutAmount(amount));
+    }
+    if (amount === 0) return Result.ok();
+
+    this.#deducted = amount;
+    if (amount === gross) {
+      this.#status = 'paid';
+      this.#requestedAt = at.toISOString();
+      this.#paidAt = at.toISOString();
+      this.record(
+        PayoutPaidEvent.set({
+          payoutId: this._id.value,
+          reference: this.#reference,
+          bookingIds: this.bookingIds,
+          hostId: this.#hostId,
+          amount: 0,
+        }),
+      );
+    }
+    return Result.ok();
   }
 
   /**
@@ -299,9 +339,23 @@ export class Payout extends AggregateRoot {
     return this.#currency;
   }
 
-  /** What the provider is asked to pay: the sum of the bookings, in the minor unit of the payout's currency. */
+  get id(): string {
+    return this._id.value;
+  }
+
+  /** What the provider is asked to pay: the sum of the bookings less what the host owed (ADR 161), in the payout's currency's minor unit. */
   get amount(): number {
+    return this.grossAmount - this.#deducted;
+  }
+
+  /** What the bookings earned the host, before what they owed is deducted: the sum of the bookings. */
+  get grossAmount(): number {
     return this.#bookings.reduce((sum, booking) => sum + booking.amount, 0);
+  }
+
+  /** What the host owed Akoste and this payout deducted (ADR 161): 0 when nothing was owed. */
+  get deducted(): number {
+    return this.#deducted;
   }
 
   get status(): PayoutStatus {
@@ -321,6 +375,7 @@ export class Payout extends AggregateRoot {
       owedOn: this.#owedOn,
       bookings: this.bookings,
       amount: this.amount,
+      deducted: this.#deducted,
       currency: this.#currency,
       status: this.#status,
       attempt: this.#attempt,

@@ -924,7 +924,10 @@ describe('the MCP channel', () => {
       arguments: { schedule: 'weekly', weekday: 'friday' },
     });
     expect(refusal(schedule)).toMatchObject({ error: 'NotFound' });
-    expect(structured(await client.callTool({ name: 'get_my_payouts', arguments: {} }))).toEqual({ items: [] });
+    expect(structured(await client.callTool({ name: 'get_my_payouts', arguments: {} }))).toEqual({
+      items: [],
+      debts: [],
+    });
     const earnings = await client.callTool({ name: 'get_my_earnings', arguments: { year: '2027' } });
     expect(earnings.isError).toBeFalsy();
     // A read of another scope is refused before anything runs.

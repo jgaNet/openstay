@@ -360,7 +360,7 @@ export const moneyOperations: Operation[] = [
     NOTHING,
     GetMyPayoutsResSchema as unknown as Answers,
     (_input, context, application) =>
-      application.getModule('Payments').getQuery(GetMyPayoutsQueryHandler).handle(undefined, context).then(items),
+      application.getModule('Payments').getQuery(GetMyPayoutsQueryHandler).handle(undefined, context),
   ),
   query(
     'GetBankDetails',

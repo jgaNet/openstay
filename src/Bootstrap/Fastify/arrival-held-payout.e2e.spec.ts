@@ -179,10 +179,11 @@ async function act(method: string, path: string, body: unknown, token: string): 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const dayFromNow = (days: number) => new Date(Date.now() + days * 86400_000).toISOString().slice(0, 10);
 const readPayouts = async (token: string) =>
-  (await (await request('GET', '/hosts/me/payouts', undefined, token)).json()) as {
-    status: string;
-    bookingIds: string[];
-  }[];
+  (
+    (await (await request('GET', '/hosts/me/payouts', undefined, token)).json()) as {
+      items: { status: string; bookingIds: string[] }[];
+    }
+  ).items;
 const emailsTo = (address: string) => sent.filter(email => email.to === address);
 
 const INSTRUCTIONS = 'The key box is left of the door, code 2468.';

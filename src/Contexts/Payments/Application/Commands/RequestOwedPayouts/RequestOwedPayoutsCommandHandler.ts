@@ -3,6 +3,7 @@ import { IResult, Result } from '@Architecture/Domain';
 import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IPaymentProvider } from '@Contexts/Payments/Application/Ports/IPaymentProvider';
+import { IHostDebtRepository } from '@Contexts/Payments/Domain/HostDebt/Ports/IHostDebtRepository';
 import { Payment } from '@Contexts/Payments/Domain/Payment/Payment';
 import { IPaymentRepository } from '@Contexts/Payments/Domain/Payment/Ports/IPaymentRepository';
 import { Payout } from '@Contexts/Payments/Domain/Payout/Payout';
@@ -23,6 +24,8 @@ export const PAYOUT_BATCH = 20;
  * payout is held (ADR 43). Then each payout owed is asked of the provider, to the host's account, under its key for this asking, with its
  * reference (the booking's id for a payout of one booking): the provider's answer is checked by the payout, and recorded in the same
  * transaction. A refusal or a silence leaves the payout owed, and the next run asks again; one payout's failure does not stop the others.
+ * What the host owes Akoste in the payout's currency, for a refund made after an earlier payout, is deducted from the payout as it is
+ * opened, never below zero, the rest carried over; a payout it takes whole moves no money and is not asked of the provider (ADR 161).
  * While payouts are paused (feature 100, ADR 98) it does nothing. The day and the moment of a request are Akoste's clock's, passed in from the wiring.
  */
 export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwedPayoutsCommandEvent> {
@@ -33,6 +36,7 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
     private readonly provider: IPaymentProvider,
     private readonly clock: Clock,
     private readonly pauses: IPayoutPauseRepository,
+    private readonly debts: IHostDebtRepository,
   ) {
     super();
   }
@@ -45,7 +49,8 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
 
     const now = this.clock();
     const day = now.toISOString().slice(0, 10);
-    await this.open(day);
+    const opened = await this.open(day, now, context);
+    if (opened.isFailure()) return opened;
 
     let requested = 0;
     for (const payout of await this.payouts.findOwed(PAYOUT_BATCH)) {
@@ -79,7 +84,7 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
    * that currency is live on the day: what becomes payable later waits for the next weekday rather than making a second payout the same
    * day (ADR 49). Another currency's live payout holds nothing back (ADR 88).
    */
-  private async open(day: string): Promise<void> {
+  private async open(day: string, now: Date, context: ExecutionContext): Promise<IResult<undefined>> {
     const byHost = new Map<string, Payment[]>();
     for (const payment of await this.payments.findPayableToHosts(day, weekdayOf(day))) {
       if (payment.hostId === null) continue;
@@ -99,7 +104,7 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
       // A weekly payout pays the host's bookings of one currency: one payout per currency, never two mixed (ADR 86).
       const groups = weekly ? byCurrency(payments) : payments.map(payment => [payment]);
       for (const group of groups) {
-        if (opened >= PAYOUT_BATCH) return;
+        if (opened >= PAYOUT_BATCH) return Result.ok();
 
         const currency = group[0]?.currency ?? 'EUR';
         // A weekly host has one payout per currency on its weekday: while one is live that day, what became payable waits for the next.
@@ -129,12 +134,29 @@ export class RequestOwedPayoutsCommandHandler extends CommandHandler<RequestOwed
           currency,
         });
         if (owed.isFailure()) continue;
+        const payout = owed.data;
+
+        // What the host owes in the currency is deducted from the payout, never below zero; the rest waits for the next (ADR 161).
+        const debt = await this.debts.findByHost(hostId, currency);
+        const taken = debt ? debt.deduct(payout.id, payout.grossAmount, now) : Result.ok(0);
+        if (taken.isFailure()) continue;
+        if (payout.deductDebt(taken.data, now).isFailure()) continue;
 
         // A booking that has a live payout already is refused by storage: at most one payout is live for it, whatever the sweep finds.
-        const saved = await this.payouts.save(owed.data);
-        if (saved.isSuccess()) opened += 1;
+        const saved = await this.payouts.save(payout);
+        if (saved.isFailure()) continue;
+        opened += 1;
+        publishDomainEvents(payout, context);
+
+        // The debt is saved with the payout that deducted it, or the whole run is decided again: never one without the other.
+        if (debt && taken.data > 0) {
+          const kept = await this.debts.save(debt);
+          if (kept.isFailure()) return kept;
+          publishDomainEvents(debt, context);
+        }
       }
     }
+    return Result.ok();
   }
 }
 
