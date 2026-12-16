@@ -133,6 +133,13 @@ entre en conflit avec un calendrier extérieur, et l'Hôte en est prévenu.
 6.8. **Les établissements.** Un hôtel ou un autre établissement est publié par une organisation qui a déclaré son identité
 commerciale ; chacune de ses chambres est soumise aux présentes Conditions comme une annonce.
 
+6.9. **Le médiateur de l'Hôte professionnel.** L'Hôte qui loue à titre professionnel est lui-même tenu, envers les
+Voyageurs consommateurs, de garantir un recours effectif à un dispositif de médiation de la consommation (articles L612-1
+et suivants du Code de la consommation) : il adhère à un médiateur référencé par la Commission d'évaluation et de contrôle
+de la médiation de la consommation et en communique les coordonnées au Voyageur, notamment dans ses conditions de vente et dans son
+annonce. Le médiateur d'Akoste traite les litiges entre un consommateur et Akoste (article 26) ; il ne remplace pas celui
+de l'Hôte pour les litiges qui portent sur le séjour lui-même.
+
 ## 7. Les obligations du Voyageur
 
 Le Voyageur réserve pour le nombre réel de personnes, respecte les règles de l'annonce et de la maison, les horaires, le
@@ -387,7 +394,8 @@ moment de la conclusion du contrat ou de la survenance du fait dommageable. Pour
 tribunal de commerce de La Rochelle est seul compétent.
 
 26.4. **Entre Hôte et Voyageur.** Un litige entre un Hôte et un Voyageur relève de leur contrat ; la réclamation de
-l'article 15 leur est offerte avant tout recours, sans y faire obstacle.
+l'article 15 leur est offerte avant tout recours, sans y faire obstacle. Le Voyageur consommateur d'un Hôte professionnel
+peut aussi saisir le médiateur de cet Hôte (article 6.9).
 
 ## 27. Dispositions générales
 
