@@ -49,11 +49,11 @@
         <section id="in-force">
           <h2>The version in force</h2>
           <p class="sub" id="terms-meta" style="max-width: 75ch">Loading…</p>
-          <pre id="terms-text" style="white-space: pre-wrap; max-width: 75ch; font: inherit" hidden></pre>
+          <div id="terms-text" class="terms-doc" hidden></div>
           <div id="terms-upcoming" hidden>
             <h3>The next version</h3>
             <p class="sub" id="terms-upcoming-meta" style="max-width: 75ch"></p>
-            <pre id="terms-upcoming-text" style="white-space: pre-wrap; max-width: 75ch; font: inherit" hidden></pre>
+            <div id="terms-upcoming-text" class="terms-doc" hidden></div>
           </div>
 
         </section>
@@ -100,6 +100,7 @@
         </span>
       </div>
     </footer>
+    <script src="../../terms-text.js"></script>
     <script>
       // The terms in force, as Akoste publishes them (GET /terms): the one text every account accepts, never a copy here.
       (async () => {
@@ -112,7 +113,7 @@
           const current = await r.json();
           const day = iso => new Date(iso).toLocaleDateString('en-GB', { dateStyle: 'long' });
           meta.textContent = 'In force since {date} · version {version}'.replace('{date}', day(current.effectiveAt || current.publishedAt)).replace('{version}', current.version);
-          text.textContent = current.text;
+          renderTerms(text, current.text, { prefix: 'article', contents: 'Contents' });
           text.hidden = false;
           // The next version, announced before it takes effect (article 4.2): when it applies, and its text, read by its name.
           const next = current.upcoming;
@@ -122,7 +123,7 @@
             const u = await fetch('https://api.akoste.exostic.com/v1/terms/' + encodeURIComponent(next.version), { headers: { accept: 'application/json' } });
             if (u.ok) {
               const upcomingText = document.getElementById('terms-upcoming-text');
-              upcomingText.textContent = (await u.json()).text;
+              renderTerms(upcomingText, (await u.json()).text, { prefix: 'next-article', contents: 'Contents' });
               upcomingText.hidden = false;
             }
           }

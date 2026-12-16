@@ -1,5 +1,6 @@
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
 
 /**
  * A suspension is explained (ADR 154): the holder of an account an administrator suspends is told the reason, and told again with the
@@ -8,14 +9,19 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  */
 const ADMIN = 'suspension-notices-admin@example.com';
 
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
   app = await createApplication({
+    databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()),
     adminEmails: ADMIN,
     mailFrom: 'Akoste <akoste@exostic.test>',
     mailer: async () => {},
   });
+  administrators = administratorSignUp(suiteDatabaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -62,8 +68,13 @@ const signIn = async (email: string) =>
 type Person = { token: string; id: string };
 
 async function account(email: string, roles: string[]): Promise<Person> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const token = await signIn(email);
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };
   return { token, id: me.id };

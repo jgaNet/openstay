@@ -45,6 +45,22 @@ after(async () => {
   await new Promise(r => server?.close(r));
 });
 
+/** The next version's text, written as an administrator publishes it: a title, articles, wrapped lines, bold words, a table. */
+const NEXT_TEXT = [
+  '# Conditions de 2027',
+  '',
+  '## 1. Qui édite Akoste',
+  '',
+  '1.1. Akoste est édité par **EXOSTIC**, dont le siège',
+  'est en France. <script>alert(1)</script>',
+  '',
+  '## 2. Annulation',
+  '',
+  '| Politique | Remboursement |',
+  '| --- | --- |',
+  '| Flexible | en entier |',
+].join('\n');
+
 /** The version in force, and the next one announced: it takes effect on 1 January 2027. */
 const TERMS = {
   version: '2026.1',
@@ -59,7 +75,7 @@ function answer(w, method, url, body) {
   const path = url.slice(API.length);
   if (method === 'GET' && path === '/terms') return { status: 200, data: TERMS };
   if (method === 'GET' && path === '/terms/2027.1')
-    return { status: 200, data: { ...TERMS.upcoming, text: 'Les conditions de 2027.' } };
+    return { status: 200, data: { ...TERMS.upcoming, text: NEXT_TEXT } };
   if (method === 'GET' && path === '/accounts/me')
     return {
       status: 200,
@@ -156,7 +172,23 @@ for (const t of PAGES) {
       assert.equal(await page.locator('#terms-meta').textContent(), t.inForce);
       assert.equal(await page.locator('#terms-text').textContent(), 'Les conditions de 2026.');
       assert.equal(await page.locator('#terms-upcoming-meta').textContent(), t.next);
-      assert.equal(await page.locator('#terms-upcoming-text').textContent(), 'Les conditions de 2027.');
+      // The text is read as it is written: its articles listed, its lines joined, its bold words bold, its table a table, and markup
+      // in it only words.
+      const next = page.locator('#terms-upcoming-text');
+      assert.equal(await next.locator('h3.terms-title').textContent(), 'Conditions de 2027');
+      assert.deepEqual(await next.locator('.terms-contents a').allTextContents(), [
+        '1. Qui édite Akoste',
+        '2. Annulation',
+      ]);
+      assert.equal(await next.locator('.terms-contents a').first().getAttribute('href'), '#next-article-1');
+      assert.equal(
+        await next.locator('p').first().textContent(),
+        '1.1. Akoste est édité par EXOSTIC, dont le siège est en France. <script>alert(1)</script>',
+      );
+      assert.equal(await next.locator('strong').textContent(), 'EXOSTIC');
+      assert.deepEqual(await next.locator('td').allTextContents(), ['Flexible', 'en entier']);
+      assert.equal(await next.locator('script').count(), 0);
+      assert.doesNotMatch(await next.textContent(), /\*\*|#|\| ---/);
       assert.deepEqual(await axe(page), []);
       assert.deepEqual(errors, []);
     } finally {

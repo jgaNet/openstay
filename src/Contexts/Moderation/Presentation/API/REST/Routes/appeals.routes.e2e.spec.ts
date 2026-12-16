@@ -1,5 +1,6 @@
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
 
 /**
  * A decision on a report is told to the people it concerns, and the owner of an upheld subject appeals it; another administrator
@@ -9,14 +10,19 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 const FIRST_ADMIN = 'appeal-admin-1@example.com';
 const SECOND_ADMIN = 'appeal-admin-2@example.com';
 
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
   app = await createApplication({
+    databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()),
     adminEmails: `${FIRST_ADMIN},${SECOND_ADMIN}`,
     mailFrom: 'Akoste <akoste@exostic.test>',
     mailer: async () => {},
   });
+  administrators = administratorSignUp(suiteDatabaseUrl, `${FIRST_ADMIN},${SECOND_ADMIN}`);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -62,8 +68,13 @@ async function answered(method: string, path: string, body: unknown, token?: str
 type Person = { token: string; id: string };
 
 async function account(email: string, roles: string[]): Promise<Person> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const token = ((await login.json()) as { token: string }).token;
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };
