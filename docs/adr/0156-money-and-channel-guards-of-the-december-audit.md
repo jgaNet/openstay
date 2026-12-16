@@ -45,5 +45,5 @@ The audit found, in Payments, Booking, Pricing and Distribution:
 - Duplicate live connections already stored make the index fail to build: they are to be found and disconnected before deploying.
 - Proving that a host controls the Channex property they connect is not done: it needs a per-connection secret Channex sends back,
   which is to be confirmed with Channex before it is built.
-- A claim refunded after the host's payout is still paid from the platform's balance: recovering it needs a transfer reversal at the
-  provider or a ledger of what a host owes, decided apart.
+- A claim refunded after the host's payout was still paid from the platform's balance: it is now owed by the host and deducted from
+  their next payouts ([ADR 161](0161-a-refund-made-after-the-payout-is-owed-by-the-host-and-deducted-from-their-next-payouts.md)).
