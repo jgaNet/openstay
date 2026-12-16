@@ -164,7 +164,9 @@ The API counts requests per minute and answers `429` with `Retry-After` past its
 address from `X-Forwarded-For` as ingress-nginx writes it, because `TRUST_PROXY=1` in [`production/config.env`](production/config.env)
 believes the one proxy in front of it. For the address to be the client's and not a node's, the ingress controller must see
 it: ingress-nginx's Service with `externalTrafficPolicy: Local`, or the load balancer's PROXY protocol with `use-proxy-protocol`
-in its ConfigMap. Without it every client counts as the same few addresses. HSTS is ingress-nginx's: it sends
+in its ConfigMap. Without it every client counts as the same few addresses. The requests are counted in PostgreSQL, as the failed
+sign-ins and the wrong promotion codes are (ADR 159): a restart or a deploy forgets no count, and a second replica would count in
+the same rows. Each API process opens a second connection to PostgreSQL for these counts. HSTS is ingress-nginx's: it sends
 `Strict-Transport-Security` on every TLS host unless its ConfigMap says `hsts: "false"`.
 
 Both containers run as a user that is not root, with no capability and no privilege escalation; the API's root filesystem is

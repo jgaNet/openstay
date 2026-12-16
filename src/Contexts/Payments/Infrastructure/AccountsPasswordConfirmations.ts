@@ -6,11 +6,11 @@ import { IPasswordConfirmations } from '@Contexts/Payments/Application/Ports/IPa
 /** Checks a password against what Accounts stored for it; the hash is Accounts' own, and so is how it is checked. */
 export type PasswordCheck = (password: string, hash: string | null) => Promise<boolean>;
 
-/** The sign-in attempts of an email, which a wrong password here counts in (the same instance the sign-in counts in). */
+/** The sign-in attempts of an email, which a wrong password here counts in (the same failures the sign-in counts in, ADR 159). */
 export interface PasswordAttempts {
-  allowed(email: string): boolean;
-  failed(email: string): void;
-  succeeded(email: string): void;
+  allowed(email: string): Promise<boolean>;
+  failed(email: string): Promise<void>;
+  succeeded(email: string): Promise<void>;
 }
 
 /**
@@ -34,14 +34,14 @@ export class AccountsPasswordConfirmations implements IPasswordConfirmations {
       await this.check(password, null);
       return false;
     }
-    if (this.attempts && !this.attempts.allowed(view.email)) return false;
+    if (this.attempts && !(await this.attempts.allowed(view.email))) return false;
 
     const matches = await this.check(password, credentials.passwordHash);
     if (!matches) {
-      this.attempts?.failed(view.email);
+      await this.attempts?.failed(view.email);
       return false;
     }
-    this.attempts?.succeeded(view.email);
+    await this.attempts?.succeeded(view.email);
     return true;
   }
 }

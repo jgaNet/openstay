@@ -51,7 +51,7 @@ failures was held for a quarter of an hour, which a stranger's five guesses impo
   account asks for a new one. An approval expires a day after it is asked for at the latest, whatever the asker says. Adding a
   member asks the organisation whether the caller is its owner before the address is looked up. Past five failed sign-ins in a
   quarter of an hour, a sign-in waits a delay that doubles with each failure (thirty seconds, then a minute, …, never more than
-  the window), instead of a quarter of an hour at once; it is still counted in each instance's memory.
+  the window), instead of a quarter of an hour at once; it is counted in the database, for every instance (ADR 159).
 
 ## Consequences
 
@@ -61,6 +61,6 @@ failures was held for a quarter of an hour, which a stranger's five guesses impo
   in again. The site's account page does so, and offers "sign out everywhere".
 - The reset link's token still travels in the event and the notice that send it, as it must reach the person; it is no longer kept.
 - The tokens' key is set in the deployment's secrets (`deployments/k8s/README.md`); changing it signs everyone out.
-- The sign-in delay is still per instance, not a promise across instances (ADR 137).
+- The sign-in delay holds across instances and restarts: the failures are kept in the database (ADR 159).
 - Amends ADR 41 (who is an administrator), ADR 68 (when the epoch moves on), request 76 (the codes sent to an email), ADR 104 (what only the
   person may do), ADR 125 (acting sessions) and ADR 128 (the reset link).

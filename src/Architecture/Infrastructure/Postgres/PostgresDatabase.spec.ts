@@ -32,6 +32,17 @@ describe('PostgresUnitOfWork', () => {
     expect(await count()).toBe(1);
   });
 
+  it('keeps what an autonomous statement wrote when the transaction around it rolls back, without waiting for its turn (ADR 159)', async () => {
+    const refused = new PostgresUnitOfWork(database);
+    await refused.beginTransaction();
+    await database.run("INSERT INTO things VALUES ('undone')");
+    const [row] = await database.autonomous<{ id: string }>("INSERT INTO things VALUES ('counted') RETURNING id");
+    expect(row).toEqual({ id: 'counted' });
+    await refused.rollbackTransaction();
+
+    expect(await database.all<{ id: string }>('SELECT id FROM things')).toEqual([{ id: 'counted' }]);
+  });
+
   it('gives one transaction at a time: a second waits for the first to end', async () => {
     const first = new PostgresUnitOfWork(database);
     const second = new PostgresUnitOfWork(database);
