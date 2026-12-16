@@ -25,6 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - name: Commit to deploy
         id: sha
@@ -45,6 +46,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push
+        id: build
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
@@ -111,8 +113,12 @@ jobs:
         if: steps.latest.outputs.current == 'true'
         working-directory: deployments/k8s/production
         run: |
-          sed -i "s|newTag: .*|newTag: ${{ needs.image.outputs.sha }}|" kustomization.yaml
-          grep -n newTag kustomization.yaml
+          # The image is run by the digest the build pushed, not by a tag that could be pushed again (ADR 158): the tag
+          # names the commit for a person reading the cluster, the digest is what the nodes pull.
+          digest='${{ needs.image.outputs.digest }}'
+          case "$digest" in sha256:*) ;; *) echo "::error::The build answered no digest: '$digest'"; exit 1 ;; esac
+          sed -i "s|newTag: .*|newTag: ${{ needs.image.outputs.sha }}\n    digest: $digest|" kustomization.yaml
+          grep -n 'newTag\|digest' kustomization.yaml
 
       - name: Apply
         if: steps.latest.outputs.current == 'true'

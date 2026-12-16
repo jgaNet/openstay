@@ -5,7 +5,7 @@
 # Apps views it serves (process.cwd()/mcp-apps, read when the server starts: without them it does not start), with the one file of
 # the site a view inlines (site/ink-stamp.js, the passport's stamps), which also draws the welcome stamp of the welcome email,
 # in the type the image installs (Inter, and DejaVu Sans for the signs Inter lacks: WelcomeStampImage.ts).
-FROM node:24-slim
+FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends fonts-inter fonts-dejavu-core \
