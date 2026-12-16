@@ -11,8 +11,11 @@ import { SyncOutsideCalendarsCommandEvent } from './SyncOutsideCalendarsCommandE
 /** What each address answered: the body, or null when the fetch failed. */
 type Answers = Map<string, string | null>;
 
+/** How many outside calendars are fetched at the same time (ADR 157): the sweep reads them a few at a time, never all at once. */
+export const PARALLEL_FETCHES = 5;
+
 /**
- * Fetches every outside calendar the listings follow, all at once, and hands each answer to its listing's calendar, which
+ * Fetches every outside calendar the listings follow, five at a time (ADR 157), and hands each answer to its listing's calendar, which
  * reads it and makes its nights follow it; a fetch that failed changes nothing but the time of the last fetch (feature 96).
  *
  * The addresses are fetched before the transaction opens, when the command is handled: a fetch may take 10 seconds, and
@@ -75,10 +78,18 @@ export class SyncOutsideCalendarsCommandHandler extends CommandHandler<SyncOutsi
     return calendars;
   }
 
-  /** Every address some listing follows, fetched once each, all at once. */
+  /** Every address some listing follows, fetched once each, `PARALLEL_FETCHES` at a time. */
   private async fetchAll(): Promise<Answers> {
     const urls = [...new Set((await this.following()).flatMap(calendar => calendar.outsideCalendarUrls))];
-    const bodies = await Promise.all(urls.map(url => this.outside.nightsHeldAt(url)));
+    const bodies: (string | null)[] = new Array(urls.length).fill(null);
+    let next = 0;
+    const worker = async () => {
+      while (next < urls.length) {
+        const index = next++;
+        bodies[index] = await this.outside.nightsHeldAt(urls[index]);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(PARALLEL_FETCHES, urls.length) }, worker));
     return new Map(urls.map((url, i) => [url, bodies[i]]));
   }
 }

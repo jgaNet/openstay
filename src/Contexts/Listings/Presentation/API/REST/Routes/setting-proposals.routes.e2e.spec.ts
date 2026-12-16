@@ -3,6 +3,11 @@ import { AddressInfo } from 'node:net';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * A host proposes a setting the list lacks (ADR 124): it shows on their listing at once, waits in the administrators' queue once for
@@ -32,7 +37,12 @@ beforeAll(async () => {
   });
   await new Promise<void>(resolve => service.listen(0, '127.0.0.1', resolve));
   const notifyUrl = `http://127.0.0.1:${(service.address() as AddressInfo).port}/notify`;
-  app = await createApplication({ adminEmails: ADMIN, notifyUrl });
+  app = await createApplication({
+    databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()),
+    adminEmails: ADMIN,
+    notifyUrl,
+  });
+  administrators = administratorSignUp(suiteDatabaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -73,8 +83,13 @@ async function command(method: string, path: string, body: unknown, token: strin
 type Person = { token: string; id: string };
 
 async function account(email: string, roles: string[]): Promise<Person> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const token = ((await login.json()) as { token: string }).token;
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };

@@ -2,7 +2,10 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 
 import { IWebhookSignatures } from '@Contexts/Payments/Application/Ports/IWebhookSignatures';
 
-/** A webhook older than this is refused, whatever its signature (`Provider-Signature`'s `t`, in seconds). */
+/**
+ * A webhook older than this, or dated further than this in the future, is refused, whatever its signature
+ * (`Provider-Signature`'s `t`, in seconds): a signed body is replayable only inside this window around now.
+ */
 export const WEBHOOK_TOLERANCE_SECONDS = 300;
 
 /**
@@ -23,7 +26,7 @@ export class HmacWebhookSignatures implements IWebhookSignatures {
     const timestamp = Number(fields.get('t'));
     const signature = fields.get('v1');
     if (!Number.isInteger(timestamp) || !signature) return false;
-    if (now.getTime() / 1000 - timestamp > WEBHOOK_TOLERANCE_SECONDS) return false;
+    if (Math.abs(now.getTime() / 1000 - timestamp) > WEBHOOK_TOLERANCE_SECONDS) return false;
 
     const expected = createHmac('sha256', this.secret).update(`${timestamp}.${rawBody}`).digest('hex');
     const given = Buffer.from(signature);

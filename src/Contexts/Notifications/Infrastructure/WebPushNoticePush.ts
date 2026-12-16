@@ -38,6 +38,7 @@ const PUSHED = new Set([
   'booking-cancelled',
   'outside-calendar-stopped',
   'outside-calendar-answering',
+  'bank-details-changed',
 ]);
 
 /** A day: a push the device has not fetched by then is dropped by the push service; the email still says it. */
@@ -113,6 +114,16 @@ export function pushMessageOf(notice: NoticeToSend, site: string): PushMessage |
           : 'The calendar your place follows answers again.',
         url: page(`host/#${encodeURIComponent(notice.listingId)}`),
         tag: `outside-calendar-${notice.listingId}`,
+      };
+    // A change of IBAN (ADR 156): a host who did not make it must hear it before travellers pay to it.
+    case 'bank-details-changed':
+      return {
+        title: fr ? 'IBAN changé' : 'IBAN changed',
+        body: fr
+          ? `L'IBAN sur lequel les voyageurs vous paient se termine maintenant par ${notice.ibanEnding}. Si ce n'est pas vous, écrivez au support.`
+          : `The IBAN travellers pay you on now ends in ${notice.ibanEnding}. If it was not you, write to support.`,
+        url: page('support/'),
+        tag,
       };
     default:
       return null;

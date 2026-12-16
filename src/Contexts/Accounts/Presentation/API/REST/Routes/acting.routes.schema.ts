@@ -85,13 +85,17 @@ export const FindAccountByEmailQuerySchema = {
 export const FindAccountByEmailResSchema = {
   200: {
     type: 'object',
-    required: ['id', 'email', 'roles', 'twoFactor', 'suspended'],
+    required: ['id', 'email', 'roles', 'twoFactor', 'suspended', 'digest'],
     properties: {
       id: { type: 'string' },
       email: { type: 'string' },
       roles: { type: 'array', items: { type: 'string', enum: ['traveller', 'host'] } },
       twoFactor: { type: 'boolean', description: 'Whether two-factor authentication is on' },
       suspended: { type: 'boolean' },
+      digest: {
+        type: 'string',
+        description: 'What an approval to act as the account is bound to (ADR 158): asked with request_approval',
+      },
     },
   },
   401: RefusedSchema,

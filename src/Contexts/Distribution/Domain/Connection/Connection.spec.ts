@@ -7,6 +7,8 @@ import { Connection } from './Connection';
 
 const AT = new Date('2027-03-01T10:00:00.000Z');
 const LATER = new Date('2027-03-01T11:00:00.000Z');
+/** No room type's own price to hold a channel's price to. */
+const NO_PRICES = new Map<string, never>();
 const as = (permission: Permission | null): ConnectionActor => ({ id: new Id('acc-1'), permission });
 const typeOf = (error: unknown) => (error as { type?: string }).type;
 const names = (connection: Connection) => connection.pullDomainEvents().map(each => each.name);
@@ -115,7 +117,7 @@ describe('Connection (the hotel-distribution storm)', () => {
 
   it('says the rooms free by room type and night, from today on', () => {
     const connection = connected();
-    expect(connection.receive(update('r-1', [rooms(2, '2027-02-27')]), AT)).toBe(3);
+    expect(connection.receive(update('r-1', [rooms(2, '2027-02-27')]), AT, NO_PRICES)).toBe(3);
     const events = connection.pullDomainEvents();
     expect(events.map(each => [each.name, each.payload])).toEqual([
       [
@@ -137,17 +139,21 @@ describe('Connection (the hotel-distribution storm)', () => {
 
   it('applies an update sent twice once, and one older than the one applied to a night not at all', () => {
     const connection = connected();
-    connection.receive(update('r-1', [rooms(1)], '2027-03-01T09:30:00.000Z'), AT);
+    connection.receive(update('r-1', [rooms(1)], '2027-03-01T09:30:00.000Z'), AT, NO_PRICES);
     connection.pullDomainEvents();
 
-    expect(connection.receive(update('r-1', [rooms(1)], '2027-03-01T09:30:00.000Z'), LATER)).toBe(0);
-    expect(connection.receive(update('r-0', [rooms(3)], '2027-03-01T09:00:00.000Z'), LATER)).toBe(0);
+    expect(connection.receive(update('r-1', [rooms(1)], '2027-03-01T09:30:00.000Z'), LATER, NO_PRICES)).toBe(0);
+    expect(connection.receive(update('r-0', [rooms(3)], '2027-03-01T09:00:00.000Z'), LATER, NO_PRICES)).toBe(0);
     expect(connection.pullDomainEvents()).toEqual([]);
     expect(connection.toSnapshot().activity[0]).toMatchObject({ kind: 'ignored', reason: 'stale' });
 
     // Only the night not yet applied is said by an older update.
     expect(
-      connection.receive(update('r-2', [rooms(3, '2027-03-02', '2027-03-05')], '2027-03-01T09:00:00.000Z'), LATER),
+      connection.receive(
+        update('r-2', [rooms(3, '2027-03-02', '2027-03-05')], '2027-03-01T09:00:00.000Z'),
+        LATER,
+        NO_PRICES,
+      ),
     ).toBe(1);
     expect(connection.pullDomainEvents()[0].payload).toMatchObject({ nights: [{ date: '2027-03-04', rooms: 3 }] });
   });
@@ -168,10 +174,11 @@ describe('Connection (the hotel-distribution storm)', () => {
         },
       ]),
       AT,
+      NO_PRICES,
     );
     connection.pause(as('owner'), AT);
     connection.pullDomainEvents();
-    expect(connection.receive(update('r-2', [rooms(1)]), AT)).toBe(0);
+    expect(connection.receive(update('r-2', [rooms(1)]), AT, NO_PRICES)).toBe(0);
     expect(connection.pullDomainEvents()).toEqual([]);
     expect(connection.toSnapshot().activity.map(each => [each.kind, each.reason])).toEqual([
       ['ignored', 'paused'],
@@ -205,6 +212,7 @@ describe('Connection (the hotel-distribution storm)', () => {
         },
       ]),
       AT,
+      NO_PRICES,
     );
     expect(
       connection.pullDomainEvents().map(each => [each.name, (each.payload as { nights: unknown }).nights]),
@@ -250,10 +258,51 @@ describe('Connection (the hotel-distribution storm)', () => {
 
   it('is rebuilt from its snapshot, recording nothing', () => {
     const connection = connected();
-    connection.receive(update('r-1', [rooms(1)]), AT);
+    connection.receive(update('r-1', [rooms(1)]), AT, NO_PRICES);
     const rebuilt = Connection.fromSnapshot(connection.toSnapshot());
     expect(rebuilt.pullDomainEvents()).toEqual([]);
-    expect(rebuilt.receive(update('r-1', [rooms(1)]), AT)).toBe(0);
+    expect(rebuilt.receive(update('r-1', [rooms(1)]), AT, NO_PRICES)).toBe(0);
     expect(() => Connection.fromSnapshot({ ...connection.toSnapshot(), status: 'lost' as never })).toThrow();
+  });
+  it('keeps the ids of the updates received for seven days: one sent again within them changes nothing, after them it is new (ADR 156)', () => {
+    const connection = connected();
+    expect(connection.receive(update('r-1', [rooms(1)]), AT, NO_PRICES)).toBe(2);
+    const sixDays = new Date(AT.getTime() + 6 * 24 * 3600 * 1000);
+    expect(connection.receive(update('r-1', [rooms(2, '2027-03-08', '2027-03-09')]), sixDays, NO_PRICES)).toBe(0);
+    const eightDays = new Date(AT.getTime() + 8 * 24 * 3600 * 1000);
+    expect(connection.receive(update('r-1', [rooms(2, '2027-03-10', '2027-03-11')]), eightDays, NO_PRICES)).toBe(1);
+    expect(connection.toSnapshot().requestIds).toEqual([{ id: 'r-1', at: eightDays.toISOString() }]);
+  });
+
+  it('reads the request ids stored before they were dated as received when it was connected', () => {
+    const snapshot = { ...connected().toSnapshot(), requestIds: ['r-old'] as never };
+    const rebuilt = Connection.fromSnapshot(snapshot);
+    expect(rebuilt.toSnapshot().requestIds).toEqual([{ id: 'r-old', at: AT.toISOString() }]);
+    expect(rebuilt.receive(update('r-old', [rooms(1)]), AT, NO_PRICES)).toBe(0);
+  });
+
+  it("flags a price outside a tenth to ten times the room type's own, and applies the ones within (ADR 156)", () => {
+    const connection = connected();
+    const prices = new Map([['type-1', { nightlyPrice: 10000, currency: 'EUR' }]]);
+    const rate = (price: number, from: string): ChannelChange => ({
+      kind: 'rates',
+      channelRoomTypeId: 'cm-room',
+      channelRateId: 'cm-rate',
+      from,
+      to: from === '2027-03-02' ? '2027-03-03' : from === '2027-03-03' ? '2027-03-04' : '2027-03-05',
+      price,
+      currency: 'EUR',
+    });
+    connection.receive(
+      update('r-1', [rate(1, '2027-03-02'), rate(100001, '2027-03-03'), rate(1000, '2027-03-04')]),
+      AT,
+      prices,
+    );
+    const events = connection.pullDomainEvents();
+    expect(events.map(each => each.name)).toEqual(['ChannelRatesReceivedEvent']);
+    expect(JSON.stringify(events[0].payload)).toContain('2027-03-04');
+    expect(JSON.stringify(events[0].payload)).not.toContain('2027-03-02');
+    const flagged = connection.toSnapshot().activity.filter(each => each.reason === 'priceOutOfBounds');
+    expect(flagged).toHaveLength(2);
   });
 });

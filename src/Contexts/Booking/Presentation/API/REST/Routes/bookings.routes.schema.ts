@@ -125,7 +125,8 @@ const ContactSchema = {
   type: 'object',
   required: ['email'],
   properties: { email: { type: 'string', description: "The other party's email" } },
-  description: "Only a booking confirmed, or cancelled once confirmed, has one: the other party's email",
+  description:
+    "Only a booking confirmed, or cancelled once confirmed, and settled (its payment paid or declared, or a stay that owes nothing) has one: the other party's email",
 } as const;
 
 export const BookingSchema = {

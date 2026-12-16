@@ -41,8 +41,8 @@ export interface IAccountQueries {
    */
   findTraderInformation(id: string): Promise<TraderInformationView | null>;
   /**
-   * Whether a token issued at `sessionEpoch` to the account still proves it: the account is not suspended, and nothing
-   * moved its session epoch on since (request 66, ADR 68).
+   * Whether a token issued at `sessionEpoch` to the account still proves it: the account is open and not suspended, and nothing
+   * moved its session epoch on since (request 66, ADR 68, ADR 155).
    */
   isCurrentSession(id: string, sessionEpoch: number): Promise<boolean>;
   /**
@@ -56,8 +56,11 @@ export interface IAccountQueries {
   findOpenAmong(ids: string[]): Promise<string[]>;
   /** The email of each open account among the ids given, by id (ADR 133). */
   findEmails(ids: string[]): Promise<Map<string, string>>;
-  /** Whether the account is one of Akoste's administrators: Accounts decides it, from ADMIN_EMAILS (ADR 41). */
+  /**
+   * Whether the account is one of Akoste's administrators: Accounts decides it, from ADMIN_EMAILS (ADR 41), for an open account, not
+   * suspended, whose address is verified (ADR 155).
+   */
   isAdministrator(id: string): Promise<boolean>;
-  /** The ids of the open accounts of Akoste's administrators, whom Accounts decides from ADMIN_EMAILS (ADR 41). */
+  /** The ids of the accounts of Akoste's administrators, whom Accounts decides from ADMIN_EMAILS, as `isAdministrator` does (ADR 155). */
   findAdministratorIds(): Promise<string[]>;
 }

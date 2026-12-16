@@ -31,5 +31,14 @@ export class EmailVerificationRequestedEvent extends DomainEvent<{
 /** An account verified its email with the code it was sent (request 76). */
 export class EmailVerifiedEvent extends DomainEvent<{ accountId: string; email: string; at: string }> {}
 
-/** An account changed its email; the new address is not verified (request 76). */
-export class EmailChangedEvent extends DomainEvent<{ accountId: string; email: string }> {}
+/**
+ * An account changed its email; the new address is not verified (request 76). It carries the address it left, which is told of the
+ * change, with the moment it happened and the id of the fact (ADR 155).
+ */
+export class EmailChangedEvent extends DomainEvent<{
+  id: string;
+  accountId: string;
+  email: string;
+  previousEmail: string;
+  at: string;
+}> {}

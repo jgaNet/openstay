@@ -1,5 +1,10 @@
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * Suspicious accounts (feature 68, ADR 71): a traveller cancelling more than 3 bookings in 24 hours, or sending the same first message
@@ -14,7 +19,12 @@ let app: FastifyApplication;
 let api: string;
 let admin: Person;
 beforeAll(async () => {
-  app = await createApplication({ adminEmails: ADMIN, clockOffsetDays: OFFSET_DAYS });
+  app = await createApplication({
+    databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()),
+    adminEmails: ADMIN,
+    clockOffsetDays: OFFSET_DAYS,
+  });
+  administrators = administratorSignUp(suiteDatabaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
   admin = await account(ADMIN, ['traveller']);
@@ -53,8 +63,13 @@ async function command(method: string, path: string, body: unknown, token: strin
 type Person = { token: string; id: string };
 
 async function account(email: string, roles: string[]): Promise<Person> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const token = ((await login.json()) as { token: string }).token;
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };

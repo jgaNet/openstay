@@ -121,13 +121,20 @@ describe('A booking', () => {
     });
     expect(seen.body).toHaveProperty('travellerId');
     expect(seen.body).toHaveProperty('hostId');
-    // The host reads the same booking, with the traveller's contact; what cancelling now would refund is theirs as the party cancelling (ADR 100).
+    // The host reads the same booking; what cancelling now would refund is theirs as the party cancelling (ADR 100). Neither party
+    // reads the other's email while the booking is not paid.
+    expect(seen.body).not.toHaveProperty('contact');
     expect((await read(`/bookings/${bookingId}`, host)).body).toEqual({
       ...(seen.body as object),
-      contact: { email: 'traveller-book-1@example.com' },
       cancellationNow: { by: 'host', refundable: 32000 },
       digest: expect.any(String),
     });
+    // Once it is paid (here declared paid by the host), each reads the other's.
+    expect((await command('POST', `/bookings/${bookingId}/declare-paid`, undefined, host)).status).toBe('SUCCESS');
+    expect((await read(`/bookings/${bookingId}`, host)).body).toMatchObject({
+      contact: { email: 'traveller-book-1@example.com' },
+    });
+    expect((await read(`/bookings/${bookingId}`, traveller)).body).toHaveProperty('contact.email');
     expect((await read(`/bookings/${bookingId}`, someoneElse)).status).toBe(404);
     expect((await read(`/bookings/${bookingId}`)).status).toBe(401);
   });

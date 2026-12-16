@@ -1,8 +1,11 @@
-/** An establishment as Distribution needs it: its organisation and the ids of its room types, in the order they were added. */
+/**
+ * An establishment as Distribution needs it: its organisation and its room types, in the order they were added, each with its own
+ * nightly price in the minor unit of its currency, which a channel manager's price is held to (ADR 156).
+ */
 export interface EstablishmentRoomTypes {
   establishmentId: string;
   organisationId: string;
-  roomTypes: { id: string; name: string }[];
+  roomTypes: { id: string; name: string; nightlyPrice: number; currency: string }[];
 }
 
 /** The room type a unit is of, and that type's establishment. */

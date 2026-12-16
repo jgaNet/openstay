@@ -15,12 +15,14 @@ import { ArrivalInstructionsDueIntegrationEventHandler } from '@Contexts/Notific
 import { ArrivalNoticeOwing } from '@Contexts/Notifications/Domain/ArrivalNotice/ArrivalNoticeOwing';
 import {
   AccountWelcomedIntegrationEvent,
+  EmailChangedIntegrationEvent,
   EmailVerificationRequestedIntegrationEvent,
   PasswordChangedIntegrationEvent,
   PasswordResetRequestedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
 import { PasswordResetRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/PasswordResetRequestedIntegrationEventHandler';
 import { PasswordChangedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/PasswordChangedIntegrationEventHandler';
+import { EmailChangedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/EmailChangedIntegrationEventHandler';
 import { PasswordNoticeOwing } from '@Contexts/Notifications/Domain/PasswordNotice/PasswordNoticeOwing';
 import { AccountWelcomedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/AccountWelcomedIntegrationEventHandler';
 import { WelcomeNoticeOwing } from '@Contexts/Notifications/Domain/WelcomeNotice/WelcomeNoticeOwing';
@@ -92,6 +94,9 @@ import {
 import { InvoiceAwaitingHostIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/InvoiceAwaitingHostIntegrationEventHandler';
 import { InvoiceIssuedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/InvoiceIssuedIntegrationEventHandler';
 import { InvoiceNoticeOwing } from '@Contexts/Notifications/Domain/InvoiceNotice/InvoiceNoticeOwing';
+import { BankDetailsChangedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
+import { BankDetailsChangedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BankDetailsChangedIntegrationEventHandler';
+import { BankDetailsNoticeOwing } from '@Contexts/Notifications/Domain/BankDetailsNotice/BankDetailsNoticeOwing';
 import { MonthlyDonationNoticeOwing } from '@Contexts/Notifications/Domain/MonthlyDonationNotice/MonthlyDonationNoticeOwing';
 import { DepositNoticeOwing } from '@Contexts/Notifications/Domain/DepositNotice/DepositNoticeOwing';
 import { DepositHoldFailedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/DepositHoldFailedIntegrationEventHandler';
@@ -152,6 +157,7 @@ export function notificationsWiring(
   const monthlyDonationOwing = new MonthlyDonationNoticeOwing(notices, languages);
   const depositOwing = new DepositNoticeOwing(notices, languages);
   const invoiceOwing = new InvoiceNoticeOwing(notices, languages);
+  const bankDetailsOwing = new BankDetailsNoticeOwing(notices, languages);
   const subscriptions = new PostgresPushSubscriptions(database);
   const inboxes = new PostgresNotificationInboxes(database);
   const notificationQueries = new PostgresNotificationQueries(database);
@@ -238,6 +244,11 @@ export function notificationsWiring(
         event: PasswordChangedIntegrationEvent,
         handlers: [new PasswordChangedIntegrationEventHandler(passwordOwing)],
       },
+      // A changed email owes the address it left the notice that tells it (ADR 155).
+      {
+        event: EmailChangedIntegrationEvent,
+        handlers: [new EmailChangedIntegrationEventHandler(passwordOwing)],
+      },
       // The welcome stamp owes the account the welcome email (ADR 145).
       {
         event: AccountWelcomedIntegrationEvent,
@@ -279,6 +290,10 @@ export function notificationsWiring(
       {
         event: InvoiceIssuedIntegrationEvent,
         handlers: [new InvoiceIssuedIntegrationEventHandler(invoiceOwing)],
+      },
+      {
+        event: BankDetailsChangedIntegrationEvent,
+        handlers: [new BankDetailsChangedIntegrationEventHandler(bankDetailsOwing)],
       },
     ],
   });

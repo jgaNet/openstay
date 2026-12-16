@@ -18,9 +18,25 @@ export class PersonRequired extends Exception {
 }
 
 /**
- * Refuses a call made by a client under a delegation. Asked after `requireSignedIn`, which still says who the caller is: this only
- * says that the caller is the person themselves.
+ * An administrator acting as the account (ADR 125) does what the account does, to help, but never what only the person may do: take
+ * the account (its email, its two-factor sign-in, its sessions), close it, or grant an approval in its name (ADR 155).
+ */
+export class NotWhileActingAs extends Exception {
+  constructor() {
+    super({
+      service: 'Accounts',
+      type: 'NotWhileActingAs',
+      message: 'An administrator acting as the account may not do this: only the person may',
+    });
+  }
+}
+
+/**
+ * Refuses a call made by a client under a delegation, and one made by an administrator acting as the account (ADR 155). Asked after
+ * `requireSignedIn`, which still says who the caller is: this only says that the caller is the person themselves.
  */
 export function refuseDelegated({ auth }: ExecutionContext): IResult<undefined> {
-  return auth.clientId ? Result.fail(new PersonRequired()) : Result.ok();
+  if (auth.clientId) return Result.fail(new PersonRequired());
+  if (auth.actingAdministratorId) return Result.fail(new NotWhileActingAs());
+  return Result.ok();
 }

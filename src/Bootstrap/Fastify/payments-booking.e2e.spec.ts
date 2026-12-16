@@ -1,5 +1,10 @@
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * Payments → Booking (feature 73, ADR 76): a traveller sends a proof of a direct transfer for a booking whose payment is due. Payments
@@ -13,7 +18,13 @@ let app: FastifyApplication;
 let api: string;
 
 beforeAll(async () => {
-  app = await createApplication({ clockOffsetDays: 0, paymentTtlSeconds: YEAR_SECONDS, adminEmails: ADMIN });
+  app = await createApplication({
+    databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()),
+    clockOffsetDays: 0,
+    paymentTtlSeconds: YEAR_SECONDS,
+    adminEmails: ADMIN,
+  });
+  administrators = administratorSignUp(suiteDatabaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -33,9 +44,14 @@ const request = (method: string, path: string, body?: unknown, token?: string, r
 type Person = { token: string };
 
 async function account(email: string, roles: string[]): Promise<Person> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   const { operationId } = (await accepted.json()) as { operationId: string };
   await settle(operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   return { token: ((await login.json()) as { token: string }).token };
 }
@@ -75,7 +91,7 @@ describe('Payments → Booking', () => {
     await commandAccepted(
       'PUT',
       '/hosts/me/bank-details',
-      { iban: 'PT50000201231234567890154', holder: 'Host' },
+      { iban: 'PT50000201231234567890154', holder: 'Host', password: 'a-long-password' },
       host.token,
     );
 

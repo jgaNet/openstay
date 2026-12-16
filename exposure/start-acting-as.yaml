@@ -3,16 +3,21 @@ context: Accounts
 mcp:
   name: start_acting_as
   description: >-
-    For an administrator: acts as an account for an hour, with a reason of 10 to 500 characters the account will read. From then on
-    every other tool runs as that account, exactly as if it called it, until stop_acting_as or the end of the hour; the account is
-    emailed that an administrator of Akoste acts on it, until when and why, and the audit log keeps it. Only on the
-    administrator's explicit request, with their reason. Answers the session's id, the account and when it ends. Refused NotAllowed
-    to anyone who is not an administrator, ActingNeedsTwoFactor when the administrator's own account has no two-factor
-    authentication, InvalidActingReason, AlreadyActing while another session is open, CannotActAsAnAdministrator, NotFound for an
-    unknown account.
+    For an administrator: acts as an account for an hour, with a reason of 10 to 500 characters the account will read, on the
+    administrator's approval. Find the account first with find_account_by_email (its digest binds the approval), ask the
+    administrator's approval with request_approval (operation "StartActingAs", intentionId the account's id, its digest, arguments
+    { reason }, an expiresAt soon), and call with the approvalId once they granted on Akoste's page: granting starts the session,
+    and the call answers it. From then on every other tool of this assistant runs as that account, exactly as if it called it,
+    until stop_acting_as or the end of the hour; a session the administrator started elsewhere is not this assistant's, and its
+    tools stay the administrator's. The account is emailed that an administrator of Akoste acts on it, until when and why, and the
+    audit log keeps it. Only on the administrator's explicit request, with their reason. Answers the session's id, the account and
+    when it ends. Refused ApprovalRequired without an approval, ApprovalMismatch when the account, its email or the reason changed
+    since, NotAllowed to anyone who is not an administrator, ActingNeedsTwoFactor when the administrator's own account has no
+    two-factor authentication, InvalidActingReason, AlreadyActing while another session is open, CannotActAsAnAdministrator,
+    NotFound for an unknown account.
   read_only: false
-  risk: L2
-  approval: none
+  risk: L3
+  approval: required
 security:
   caller: signed-in
   scopes: [moderation:write]

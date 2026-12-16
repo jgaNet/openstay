@@ -73,10 +73,28 @@
 
   const params = new URLSearchParams(location.search);
   const meta = () => document.querySelector('meta[name="akoste-api"]');
-  const keep = params.get('api') ? '?api=' + encodeURIComponent(params.get('api')) : '';
+  // ?api= is heard as api.js hears it: on a page served from this machine, an http(s) address; anywhere else, ignored.
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  const override = (() => {
+    const asked = params.get('api');
+    if (!local || !asked) return '';
+    try {
+      return ['http:', 'https:'].includes(new URL(asked).protocol) ? asked : '';
+    } catch {
+      return '';
+    }
+  })();
+  const keep = override ? '?api=' + encodeURIComponent(override) : '';
+  // The page's own query, as the page in the other language carries it on: without an ?api= this page does not hear.
+  const search = (() => {
+    if (override || !params.has('api')) return location.search;
+    const rest = new URLSearchParams(params);
+    rest.delete('api');
+    return rest.size ? '?' + rest : '';
+  })();
 
   async function learn() {
-    const api = (params.get('api') || meta()?.content || '').replace(/\/$/, '');
+    const api = (override || meta()?.content || '').replace(/\/$/, '');
     if (!token || !api) return;
     if (seen && Date.now() - seen.at < 10 * 60 * 1000) return;
     const ask = path =>
@@ -110,7 +128,7 @@
       const photo = (await passport.json()).photo;
       if (!photo) return null;
       let source = photo.dataUrl;
-      if (!source && photo.url) {
+      if (!source && typeof photo.url === 'string' && photo.url.startsWith('/') && !photo.url.startsWith('//')) {
         const bytes = await ask(photo.url);
         if (!bytes || !bytes.ok) return null;
         source = URL.createObjectURL(await bytes.blob());
@@ -173,7 +191,7 @@
     // the page opens on), but for the home page, whose sections are named in each language.
     const onHome = header.querySelector('.brand')?.getAttribute('href') === '#top';
     for (const link of document.querySelectorAll('#other-lang, [data-other-lang]')) {
-      link.setAttribute('href', link.getAttribute('href') + location.search + (onHome ? '' : location.hash));
+      link.setAttribute('href', link.getAttribute('href') + search + (onHome ? '' : location.hash));
     }
     if (keep) {
       for (const link of document.querySelectorAll('[data-nav-keep]')) {

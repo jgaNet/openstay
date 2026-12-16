@@ -8,6 +8,11 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 import { loadExposures } from './exposure';
 import { operations } from './operations';
 import { AkosteMcpServer, refusalOf, type McpSession } from './AkosteMcpServer';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * An administrator's decisions through an assistant (ADR 117): the queues read under moderation:read, a verification request named
@@ -22,7 +27,12 @@ const SITE = 'https://site.example';
 const exposures = loadExposures(process.cwd());
 
 beforeAll(async () => {
-  app = await createApplication({ adminEmails: ADMIN, webOrigins: [SITE] });
+  app = await createApplication({
+    databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()),
+    adminEmails: ADMIN,
+    webOrigins: [SITE],
+  });
+  administrators = administratorSignUp(suiteDatabaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -58,8 +68,13 @@ async function command(method: string, path: string, body: unknown, token: strin
 }
 
 async function account(email: string, roles: string[]): Promise<{ token: string; id: string }> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const { token } = (await login.json()) as { token: string };
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };

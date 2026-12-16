@@ -24,6 +24,13 @@ let notifyServer: Server;
 const outside = new Map<string, { status: number; body: string }>();
 let outsideServer: Server;
 let outsideUrl: string;
+/** Where the outside calendars really answer: this machine, behind the public name the guarded fetch is shown (ADR 157). */
+let localCalendars: string;
+const calendarNetwork = {
+  resolve: async () => ['93.184.216.34'],
+  fetch: ((input: string | URL | Request, init?: RequestInit) =>
+    fetch(String(input).replace('https://calendars.example', localCalendars), init)) as typeof fetch,
+};
 
 let app: FastifyApplication;
 let api: string;
@@ -48,9 +55,10 @@ beforeAll(async () => {
     res.writeHead(answer.status, { 'content-type': 'text/calendar' }).end(answer.body);
   });
   await new Promise<void>(resolve => outsideServer.listen(0, '127.0.0.1', resolve));
-  outsideUrl = `http://127.0.0.1:${(outsideServer.address() as AddressInfo).port}`;
+  localCalendars = `http://127.0.0.1:${(outsideServer.address() as AddressInfo).port}`;
+  outsideUrl = 'https://calendars.example';
 
-  app = await createApplication({ notifyUrl, jobsIntervalSeconds: 1 });
+  app = await createApplication({ calendarNetwork, notifyUrl, jobsIntervalSeconds: 1 });
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });

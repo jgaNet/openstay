@@ -6,7 +6,7 @@ import { ProtectedResource, protectedResourceMetadataUrl, wwwAuthenticate } from
 
 import { Exposure } from './exposure';
 import { Operation } from './operations';
-import { McpSession, AkosteMcpServer, AkosteMcpServerOptions } from './AkosteMcpServer';
+import { McpSession, AkosteMcpServer, AkosteMcpServerOptions, McpCatalogue } from './AkosteMcpServer';
 
 /** The one endpoint the remote transport is served at, outside the API's prefix: it is not a REST resource (ADR 105). */
 export const MCP_PATH = '/mcp';
@@ -40,8 +40,9 @@ export interface McpOverHttpOptions {
  */
 export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpOptions): void {
   const { application, exposures, operations, logger, info, webOrigins, protectedResource, apps } = options;
-  // The fragments are held to the table once, at start: a catalogue that contradicts the code is never served (ADR 101).
-  new AkosteMcpServer({ application, exposures, operations, logger, info, apps });
+  // The fragments are held to the table once, at start: a catalogue that contradicts the code is never served (ADR 101). The
+  // validators, the projectors and the views' HTML are built here, once (H2): a request builds only what is bound to its caller.
+  const catalogue = new McpCatalogue({ exposures, operations, apps });
 
   const metadataUrl = (): string | undefined =>
     protectedResource ? protectedResourceMetadataUrl(protectedResource.resource) : undefined;
@@ -72,17 +73,16 @@ export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpO
           }
         : undefined,
       agent: request.agent ? { clientId: request.agent.clientId, scopes: request.agent.scopes } : undefined,
-      traceId: typeof request.headers['x-trace-id'] === 'string' ? request.headers['x-trace-id'] : undefined,
+      // The request's trace (ADR 158): the one it came with when the transport keeps it, a new one otherwise.
+      traceId: request.id,
     };
     const server = new AkosteMcpServer({
       application,
-      exposures,
-      operations,
+      catalogue,
       logger,
       info,
       session,
       resourceMetadataUrl: metadataUrl(),
-      apps,
     });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     await server.connect(transport);

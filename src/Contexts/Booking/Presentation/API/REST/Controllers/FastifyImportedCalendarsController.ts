@@ -12,7 +12,7 @@ export class FastifyImportedCalendarsController {
     this.#module = module;
   }
 
-  /** Accepted at once: too many addresses, one that is not http(s), or a caller who does not act for the host is the operation's error. */
+  /** Accepted at once: too many addresses, one that is not https, or a caller who does not act for the host is the operation's error. */
   async link(req: FastifyRequest<{ Params: { id: string }; Body: { urls: string[] } }>, reply: FastifyReply) {
     return reply.acceptCommand(LinkOutsideCalendarsCommandEvent.set({ listingId: req.params.id, urls: req.body.urls }));
   }

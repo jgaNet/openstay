@@ -1,5 +1,10 @@
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * An upheld report suspends a listing by moderation, and an administrator reinstates it (feature 65). The relationship
@@ -13,7 +18,11 @@ const ADMIN_MADE_HERE = 'upholding-listings-accounts-admin@example.com';
 let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
-  app = await createApplication({ adminEmails: `${ADMIN},${ADMIN_MADE_HERE}` });
+  app = await createApplication({
+    databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()),
+    adminEmails: `${ADMIN},${ADMIN_MADE_HERE}`,
+  });
+  administrators = administratorSignUp(suiteDatabaseUrl, `${ADMIN},${ADMIN_MADE_HERE}`);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -51,8 +60,13 @@ async function command(method: string, path: string, body: unknown, token: strin
 type Person = { token: string; id: string };
 
 async function account(email: string, roles: string[]): Promise<Person> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const token = ((await login.json()) as { token: string }).token;
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };
@@ -203,11 +217,12 @@ describe('suspendedBy', () => {
 describe('Accounts → Listings: an administrator is an account Accounts made, and Listings finds it by that id', () => {
   it('reinstates for the administrator Accounts made, and refuses a host who is not one', async () => {
     const signedUp = await request('POST', '/accounts', {
-      email: ADMIN_MADE_HERE,
+      email: administrators.address(ADMIN_MADE_HERE),
       password: 'a-long-password',
       roles: ['traveller'],
     });
     await settled(((await signedUp.json()) as { operationId: string }).operationId);
+    await administrators.listed(ADMIN_MADE_HERE);
     const login = await request('POST', '/accounts/login', { email: ADMIN_MADE_HERE, password: 'a-long-password' });
     const adminToken = ((await login.json()) as { token: string }).token;
     const administrator = (await (await request('GET', '/accounts/me', undefined, adminToken)).json()) as {

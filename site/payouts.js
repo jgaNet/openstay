@@ -71,10 +71,13 @@
     const r = await S.call('/hosts/me/payout-account/session', { auth });
     if (r.status !== 200) return void (provider.innerHTML = `<p class="alert error">${esc(failure(r))}</p>`);
     if (r.data.kind === 'link') {
+      const url = S.followable(r.data.url);
       provider.innerHTML =
-        view.status === 'pending'
-          ? `<p>${T.linkNote}</p><a class="pill-btn primary" href="${esc(r.data.url)}">${T.complete}</a>`
-          : '';
+        view.status !== 'pending'
+          ? ''
+          : url
+            ? `<p>${T.linkNote}</p><a class="pill-btn primary" href="${esc(url)}">${T.complete}</a>`
+            : `<p class="alert error">${esc(T.network)}</p>`;
       return;
     }
     embedded(r.data, view);

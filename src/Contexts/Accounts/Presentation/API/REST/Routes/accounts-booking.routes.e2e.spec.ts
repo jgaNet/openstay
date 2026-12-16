@@ -88,7 +88,7 @@ describe('Accounts → Booking', () => {
     expect((await command('POST', '/holds', stay, closing.token)).status).toBe('SUCCESS');
     expect((await command('POST', '/holds', stay, another.token)).status).not.toBe('SUCCESS');
 
-    expect((await command('POST', '/accounts/me/close', undefined, closing.token)).status).toBe('SUCCESS');
+    expect((await request('POST', '/accounts/me/close', {}, closing.token)).status).toBe(200);
 
     let taken = await command('POST', '/holds', stay, another.token);
     for (let attempt = 0; attempt < 200 && taken.status !== 'SUCCESS'; attempt++) {
@@ -119,10 +119,9 @@ describe('Accounts → Booking', () => {
     expect(booked.status).toBe('SUCCESS');
     const bookingId = (booked.result as { id: string }).id;
 
-    expect(await command('POST', '/accounts/me/close', undefined, traveller.token)).toMatchObject({
-      status: 'ERROR',
-      error: 'StayToCome',
-    });
+    const refused = await request('POST', '/accounts/me/close', {}, traveller.token);
+    expect(refused.status).toBe(422);
+    expect(await refused.json()).toMatchObject({ error: 'StayToCome' });
     expect(await (await request('GET', `/bookings/${bookingId}`, undefined, traveller.token)).json()).toMatchObject({
       id: bookingId,
       status: 'confirmed',
