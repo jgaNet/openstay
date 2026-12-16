@@ -5,6 +5,7 @@ import { HostPageListingRead, HostPageRead } from '@Contexts/Listings/Domain/Hos
 import { IHostPageQueries } from '@Contexts/Listings/Domain/HostPage/Ports/IHostPageQueries';
 
 import { HostPageRow } from './PostgresHostPages';
+import { NOT_REFUSED } from './PostgresListingPhotoRewrites';
 
 type ListingRow = {
   id: string;
@@ -56,7 +57,7 @@ export class PostgresHostPageQueries implements IHostPageQueries {
     const listings = await this.database.all<ListingRow>(
       `SELECT l.id, l.host_id, l.organisation_id, l.status, l.visibility, l.unlisted, l.title, l.city, l.nightly_price,
               l.currency, l.free_max_nights,
-              (SELECT p.url FROM listing_photos p WHERE p.listing_id = l.id ORDER BY p.seq LIMIT 1) AS cover_photo
+              (SELECT p.url FROM listing_photos p WHERE p.listing_id = l.id AND ${NOT_REFUSED} ORDER BY p.seq LIMIT 1) AS cover_photo
          FROM listings l
         WHERE ${ownClause} OR l.id IN (SELECT value FROM json_array_elements_text(?::json))
         ORDER BY l.seq DESC`,

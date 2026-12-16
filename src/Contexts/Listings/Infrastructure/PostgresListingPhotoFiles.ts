@@ -43,6 +43,10 @@ export class PostgresListingPhotoFiles implements IListingPhotoFiles {
     return Result.ok();
   }
 
+  async read(key: string): Promise<IResult<{ type: string; bytes: Uint8Array } | null>> {
+    return Result.ok(await this.get(key));
+  }
+
   /** The bytes under `key` with their type, for the route that serves them; null when there is no such object. */
   async get(key: string): Promise<{ type: string; bytes: Uint8Array } | null> {
     const row = await this.database.get<{ type: string; bytes: Buffer }>(
