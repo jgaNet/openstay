@@ -50,8 +50,9 @@ by a hundred metres. The normaliser itself kept an image whose header showed no 
   error (`ECONNREFUSED 10.…`). Whether a name resolves at all stays visible (`unreachable` against `notAllowed`), as it is to anyone
   with a resolver.
 - **Outside calendars** (amends ADR 94): a new link is `https://` only (`InvalidOutsideCalendarUrl`); a link kept from before as
-  `http://` is kept as it was, never fetched, and read as `unreachable` — its host is told it stopped answering after six hours, as for
-  any link that does not answer, and replaces it with its `https` address (every calendar the hosts use serves one). A calendar is read to
+  `http://` is never fetched, and read as `unreachable` — its host is told it stopped answering after six hours, as for any link that
+  does not answer, and replaces it with its `https` address (every calendar the hosts use serves one). ADR 160 then rewrote the links
+  kept as `http://` to their `https://` address. A calendar is read to
   2 MB in 10 seconds, and the sweep fetches five at a time.
 - **The authorization server** (amends ADR 137) gives oidc-provider the guarded fetch as its `fetch`, so a client's metadata document,
   its `jwks_uri` and its `sector_identifier_uri` are fetched only from public https addresses, whoever asks; the library's own
@@ -69,7 +70,11 @@ by a hundred metres. The normaliser itself kept an image whose header showed no 
   says what is behind one.
 - A JPEG is compressed again at quality 90 and a PNG written again: a photo's bytes differ from the file sent, and a file at the limit
   may come out a little larger and be refused by the size rule.
-- A host whose outside calendar is still `http://` sees it `unreachable` until they give its `https` address.
+- A host whose outside calendar is still `http://` sees it `unreachable` until they give its `https` address; ADR 160 rewrites the links
+  kept as `http://` to `https://` on the next start, so only one whose https twin the listing already follows stays so.
+- The listing photos kept before this decision are not written again by it: ADR 160's backfill writes them again, a few at a time,
+  through the same normaliser.
 - The suites give the guarded fetch a fake network (`photoNetwork`, `calendarNetwork`, `oauthFetch`) and the real guard runs over it;
   only the pinned connection is tested against the machine's sockets.
-- Attachments of a conversation and a transfer proof are still kept as sent: they are private to their parties, not published.
+- Attachments of a conversation and a transfer proof are still kept as sent: they are private to their parties, not published; ADR 160 keeps
+  that decision.

@@ -229,6 +229,7 @@ import { importedCalendarsRoutes } from '@Contexts/Booking/Presentation/API/REST
 import { outsideStaysRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/outside-stays.routes';
 import { calendarConflictsRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar-conflicts.routes';
 import { SyncOutsideCalendarsCommandEvent } from '@Contexts/Booking/Application/Commands/SyncOutsideCalendars/SyncOutsideCalendarsCommandEvent';
+import { RewriteListingPhotosCommandEvent } from '@Contexts/Listings/Application/Commands/RewriteListingPhotos/RewriteListingPhotosCommandEvent';
 import { EraseOutsideGuestsCommandEvent } from '@Contexts/Booking/Application/Commands/EraseOutsideGuests/EraseOutsideGuestsCommandEvent';
 import { holdRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/holds.routes';
 import { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes';
@@ -1139,7 +1140,8 @@ export async function createApplication({
   // The jobs send their commands on a timer, as nobody, every `jobsIntervalSeconds`: the requests whose time has passed expire, the
   // bookings not paid by their deadline lapse, the refunds owed are asked of the provider again, and the payouts owed to hosts are asked
   // of the provider (ADR 37), and the outside calendars the listings follow are fetched (feature 96); the event venues' deposits are held the
-  // day before their event and let go of after it (the event-venues storm). The Tracker records each run
+  // day before their event and let go of after it (the event-venues storm); the listing photos kept before ADR 157 are written again
+  // without their metadata, a few each time, until none is owed (ADR 160). The Tracker records each run
   // like any operation. The timer does not keep the process alive, and it is stopped before the file is closed (ADR 34).
   // Each command gets a context of its own: a context runs one transaction at a time, and the commands run concurrently.
   const jobs = setInterval(() => {
@@ -1154,6 +1156,7 @@ export async function createApplication({
       EraseOutsideGuestsCommandEvent.set({}),
       HoldDepositsCommandEvent.set({}),
       ReleaseDepositsCommandEvent.set({}),
+      RewriteListingPhotosCommandEvent.set({}),
     ]) {
       app.getEventBus().publish(command, app.executionContext('jobs'));
     }

@@ -26,6 +26,8 @@ import { CancellationPolicy } from '@Contexts/Listings/Domain/Listing/ListingDes
 import { ListingStatus } from '@Contexts/Listings/Domain/Listing/ListingStatus';
 import { SuspendedBy } from '@Contexts/Listings/Domain/Listing/SuspendedBy';
 
+import { NOT_REFUSED } from './PostgresListingPhotoRewrites';
+
 type Row = {
   id: string;
   host_id: string;
@@ -126,8 +128,12 @@ export class PostgresListingQueries implements IListingQueries {
       'SELECT listing_id, language, title, description FROM listing_translations WHERE listing_id IN (SELECT value FROM json_array_elements_text(?::json))',
       ids,
     );
+    // A photo kept before ADR 157 that the normaliser refused to write again is shown to the listing's people only (ADR 160).
     const photos = await this.database.all<PhotoRow>(
-      'SELECT listing_id, id, url, type, size, added_at FROM listing_photos WHERE listing_id IN (SELECT value FROM json_array_elements_text(?::json)) ORDER BY seq',
+      `SELECT listing_id, id, url, type, size, added_at FROM listing_photos p
+        WHERE listing_id IN (SELECT value FROM json_array_elements_text(?::json))
+          ${reader === 'host' ? '' : `AND ${NOT_REFUSED}`}
+        ORDER BY seq`,
       ids,
     );
     return rows.map(row =>

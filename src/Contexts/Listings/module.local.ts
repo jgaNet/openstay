@@ -139,6 +139,7 @@ import { GetPhotoUploadLinkQueryHandler } from '@Contexts/Listings/Application/Q
 import { ImportListingPhotosCommandEvent } from '@Contexts/Listings/Application/Commands/ImportListingPhotos/ImportListingPhotosCommandEvent';
 import { ImportListingPhotosCommandHandler } from '@Contexts/Listings/Application/Commands/ImportListingPhotos/ImportListingPhotosCommandHandler';
 import { SharpPhotoNormaliser } from '@Contexts/Listings/Infrastructure/SharpPhotoNormaliser';
+import { PostgresListingPhotoRewrites } from '@Contexts/Listings/Infrastructure/PostgresListingPhotoRewrites';
 import { RandomPhotoUploadSecrets } from '@Contexts/Listings/Infrastructure/RandomPhotoUploadSecrets';
 import { AddListingPhotoFromUrlCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandEvent';
 import { AddListingPhotoFromUrlCommandHandler } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandHandler';
@@ -146,6 +147,8 @@ import { ReorderListingPhotosCommandEvent } from '@Contexts/Listings/Application
 import { ReorderListingPhotosCommandHandler } from '@Contexts/Listings/Application/Commands/ReorderListingPhotos/ReorderListingPhotosCommandHandler';
 import { RemoveListingPhotoCommandEvent } from '@Contexts/Listings/Application/Commands/RemoveListingPhoto/RemoveListingPhotoCommandEvent';
 import { RemoveListingPhotoCommandHandler } from '@Contexts/Listings/Application/Commands/RemoveListingPhoto/RemoveListingPhotoCommandHandler';
+import { RewriteListingPhotosCommandEvent } from '@Contexts/Listings/Application/Commands/RewriteListingPhotos/RewriteListingPhotosCommandEvent';
+import { RewriteListingPhotosCommandHandler } from '@Contexts/Listings/Application/Commands/RewriteListingPhotos/RewriteListingPhotosCommandHandler';
 import { ListingPhotoRemovedHandler } from '@Contexts/Listings/Application/Events/ListingPhotoRemovedHandler';
 import { IListingPhotoFiles } from '@Contexts/Listings/Application/Ports/IListingPhotoFiles';
 import { IPhotoFetcher } from '@Contexts/Listings/Application/Ports/IPhotoFetcher';
@@ -216,6 +219,8 @@ export function listingsWiring(
   const hostPageQueries = new PostgresHostPageQueries(database);
   // Every photo kept, whichever way it came, is decoded, turned upright and written again with no metadata (ADR 157).
   const photoNormaliser = new SharpPhotoNormaliser();
+  // The photos kept before that, written again once each by the jobs, a few at a time (ADR 160).
+  const photoRewrites = new PostgresListingPhotoRewrites(database);
 
   const module = new Module({
     name: 'Listings',
@@ -405,6 +410,10 @@ export function listingsWiring(
       {
         event: RemoveListingPhotoCommandEvent,
         handlers: [new RemoveListingPhotoCommandHandler(listings, collaborators)],
+      },
+      {
+        event: RewriteListingPhotosCommandEvent,
+        handlers: [new RewriteListingPhotosCommandHandler(photoRewrites, photoFiles, photoNormaliser, clock)],
       },
       { event: OpenHostPageCommandEvent, handlers: [new OpenHostPageCommandHandler(hostPages, collaborators)] },
       { event: RenameHostPageCommandEvent, handlers: [new RenameHostPageCommandHandler(hostPages, collaborators)] },

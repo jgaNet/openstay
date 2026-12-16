@@ -41,6 +41,7 @@ function handler(listing: Listing | null, holds: Record<string, Uint8Array>) {
     { permissionIn: async () => null } as never,
     {
       put: async (key: string) => (kept.push(key), Result.ok({ url: `https://photos.example/${key}` })),
+      read: async () => Result.ok(null),
       remove: async () => Result.ok(),
     },
     {
