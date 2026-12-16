@@ -637,6 +637,17 @@ relationships:
       adapter (ADR 65). An administrator's approval of a dismissal or an upholding an assistant asks for is Accounts' to keep: Moderation
       uses it and gives it back through the port IApprovals it owns, answered by Accounts' approval uses (ADR 100, ADR 117).
   - upstream: Moderation
+    downstream: Notifications
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    planned: true
+    why: >-
+      A decision on a report must be told to the people it concerns: each reporter learns its outcome, and the account the
+      subject belongs to learns what was removed and why, and until when it can appeal (Digital Services Act, art. 16, 17 and 20).
+      Moderation says the decision once, in its own words, with the owner, the reporters and the administrator's note;
+      Notifications owes each of them the notice and delivers it (ADR 154). Carried by the integration event ModerationDecided
+      (SharedKernel), read by Notifications through an anti-corruption handler.
+  - upstream: Moderation
     downstream: Listings
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event
