@@ -110,7 +110,7 @@
     const lines = (b.lines || [])
       .map(
         l =>
-          `<tr class="${l.for === 'platform' ? 'zero' : ''}"><td>${esc(l.label)}${l.for === 'external' ? ` <span class="muted small">${T.external}</span>` : ''}</td><td>${money(l.amount, b.currency)}</td></tr>`,
+          `<tr class="${l.for === 'platform' ? 'zero' : ''}"><td>${esc(S.lineLabel(l.label, T.locale))}${l.for === 'external' ? ` <span class="muted small">${T.external}</span>` : ''}</td><td>${money(l.amount, b.currency)}</td></tr>`,
       )
       .join('');
     let payBlock = '';
