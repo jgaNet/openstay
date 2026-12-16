@@ -102,6 +102,8 @@ export interface ArrivalInstructionsView {
   instructions: string | null;
   arrival: { how: 'confirmed' | 'presumed'; at: string } | null;
   confirmable: boolean;
+  /** What binds an approval to confirming this arrival (ADR 100): request_approval is asked with it. */
+  digest: string;
 }
 
 /** One change of a booking's state as its history shows it: where it became, who made it (null for nobody), and when. */

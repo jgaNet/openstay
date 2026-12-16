@@ -12,6 +12,7 @@ const DepositSchema = {
     'claimed',
     'claimId',
     'captured',
+    'digest',
   ],
   properties: {
     bookingId: { type: 'string' },
@@ -24,6 +25,11 @@ const DepositSchema = {
     claimed: { type: 'boolean' },
     claimId: { type: ['string', 'null'] },
     captured: { type: ['integer', 'null'] },
+    digest: {
+      type: 'string',
+      description:
+        'What binds an approval to waiving this deposit as it stands (ADR 100): request_approval is asked with it',
+    },
   },
 } as const;
 

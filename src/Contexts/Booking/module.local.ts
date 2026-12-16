@@ -435,7 +435,7 @@ export function bookingWiring(
       },
       {
         event: ConfirmArrivalCommandEvent,
-        handlers: [new ConfirmArrivalCommandHandler(bookings, listingTerms, clock)],
+        handlers: [new ConfirmArrivalCommandHandler(bookings, listingTerms, clock, approvals)],
       },
       {
         event: SendArrivalInstructionsCommandEvent,

@@ -328,4 +328,65 @@ describe('A card payment waits for the arrival (ADR 118)', () => {
     );
     expect(payouts[0]).toMatchObject({ bookingIds: [bookingId] });
   });
+
+  it('confirms the arrival on the traveller’s approval, bound to the arrival as it stands, and only once granted', async () => {
+    const { host, traveller, listingId } = await hostAndListing('approved');
+    const bookingId = await paidStay('approved', listingId, traveller, dayFromNow(0));
+    type Arrival = { confirmable: boolean; digest: string; arrival: { how: string } | null };
+    const readArrival = async () =>
+      (await (
+        await request('GET', `/bookings/${bookingId}/arrival-instructions`, undefined, traveller)
+      ).json()) as Arrival;
+    const before = await waitFor(readArrival, arrival => arrival.confirmable);
+    expect(before.digest).toMatch(/^[0-9a-f]{64}$/);
+
+    const ask = async (digest: string) => {
+      const asked = await act(
+        'POST',
+        '/accounts/me/approvals',
+        {
+          operation: 'ConfirmArrival',
+          intentionId: bookingId,
+          digest,
+          expiresAt: new Date(Date.now() + 1800_000).toISOString(),
+        },
+        traveller,
+      );
+      expect(asked.status).toBe('SUCCESS');
+      return asked.result!.id as string;
+    };
+    const approval = async (id: string) =>
+      (await (await request('GET', `/accounts/me/approvals/${id}`, undefined, traveller)).json()) as {
+        status: string;
+        error: { name: string } | string | null;
+      };
+
+    // An approval asked with another digest than the arrival's is refused once granted, and nothing is settled.
+    const stale = await ask('0'.repeat(64));
+    expect((await command('POST', `/accounts/me/approvals/${stale}/grant`, undefined, traveller)).status).toBe(
+      'SUCCESS',
+    );
+    const refused = await waitFor(
+      () => approval(stale),
+      view => view.status === 'failed',
+    );
+    expect(JSON.stringify(refused.error)).toContain('ApprovalMismatch');
+    expect((await readArrival()).arrival).toBeNull();
+
+    // Granted on the page with the arrival's digest, the confirmation runs: the arrival is settled, and the host is paid.
+    const granted = await ask(before.digest);
+    expect((await command('POST', `/accounts/me/approvals/${granted}/grant`, undefined, traveller)).status).toBe(
+      'SUCCESS',
+    );
+    await waitFor(
+      () => approval(granted),
+      view => view.status === 'executed',
+    );
+    expect((await readArrival()).arrival).toMatchObject({ how: 'confirmed' });
+    const payouts = await waitFor(
+      () => readPayouts(host),
+      listed => listed.length === 1,
+    );
+    expect(payouts[0]).toMatchObject({ bookingIds: [bookingId] });
+  });
 });

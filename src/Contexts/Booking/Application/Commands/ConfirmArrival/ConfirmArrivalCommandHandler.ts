@@ -1,10 +1,13 @@
-import { CommandHandler, ExecutionContext } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { Clock } from '@SharedKernel/Application/Clock';
+import { settleApproval } from '@SharedKernel/Application/Approvals';
 
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
+import { IApprovals } from '@Contexts/Booking/Application/Ports/IApprovals';
 import { IBookingRepository } from '@Contexts/Booking/Domain/Booking/Ports/IBookingRepository';
+import { digestOfArrival } from '@Contexts/Booking/Domain/Booking/ArrivalDigest';
 
 import { ConfirmArrivalCommandEvent } from './ConfirmArrivalCommandEvent';
 
@@ -17,8 +20,44 @@ export class ConfirmArrivalCommandHandler extends CommandHandler<ConfirmArrivalC
     private readonly bookings: IBookingRepository,
     private readonly listings: IListingTerms,
     private readonly clock: Clock,
+    private readonly approvals: IApprovals,
   ) {
     super();
+  }
+
+  /**
+   * Asked for with an approval (ADR 100), the decision uses it before its transaction, for this operation and the arrival's digest as
+   * it stands now — a booking that moved in between is a mismatch — and gives it back when the decision is then refused.
+   */
+  override async handle(
+    operation: IOperation<ConfirmArrivalCommandEvent>,
+  ): Promise<IOperation<ConfirmArrivalCommandEvent>> {
+    const { payload } = operation.event;
+    const accountId = operation.context.auth.subjectId;
+    if (payload.approvalId === undefined || !accountId) return super.handle(operation);
+
+    const booking = await this.bookings.findById(payload.bookingId);
+    const digest = booking
+      ? digestOfArrival({
+          bookingId: payload.bookingId,
+          status: booking.toSnapshot().status,
+          paid: booking.paid,
+          arrival: booking.arrival?.how ?? null,
+        })
+      : '';
+    const used = await this.approvals.use(
+      payload.approvalId,
+      accountId,
+      'ConfirmArrival',
+      { id: payload.bookingId, arguments: {} },
+      digest,
+      this.clock(),
+    );
+    if (used.isFailure()) return operation.failed(used.error);
+
+    const decided = await super.handle(operation);
+    await settleApproval(this.approvals, payload.approvalId, accountId, decided, this.clock());
+    return decided;
   }
 
   async execute({ payload }: ConfirmArrivalCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {

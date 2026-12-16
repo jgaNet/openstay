@@ -306,7 +306,7 @@ export function paymentsWiring(
       },
       {
         event: WaiveDepositCommandEvent,
-        handlers: [new WaiveDepositCommandHandler(deposits, listingActors, clock)],
+        handlers: [new WaiveDepositCommandHandler(deposits, listingActors, clock, approvals)],
       },
       {
         event: ApplyCardCheckEventEventCommandEvent,
