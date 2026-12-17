@@ -95,9 +95,9 @@ export interface PaymentReminderDuePayload {
  * A confirmed booking was cancelled: what the cancellation owes back is `refundable`, in cents, never more than was paid. Payments owes
  * that back to the traveller, once the booking's payment is made or at once if it is made (ADR 35). `travellerId` is the traveller
  * the booking is theirs, the account a notice of it is for. `by` is who cancelled: the traveller, the host of the listing, or the
- * platform, when the host's account was suspended and its stays to come are cancelled (request 66). Notifications tells the traveller
- * of a cancellation by the platform. `cancelledAt` is when it was cancelled, as an ISO 8601 instant: Moderation counts a traveller's
- * cancellations in the 24 hours up to it (feature 68, ADR 71).
+ * platform, when the host's account was suspended and its stays to come are cancelled (request 66). Notifications tells the party
+ * that did not cancel (the cancellation-notices storm). `cancelledAt` is when it was cancelled, as an ISO 8601 instant: Moderation
+ * counts a traveller's cancellations in the 24 hours up to it (feature 68, ADR 71).
  */
 export interface BookingCancelledPayload {
   bookingId: string;
@@ -105,6 +105,14 @@ export interface BookingCancelledPayload {
   by: 'traveller' | 'host' | 'platform';
   refundable: number;
   cancelledAt: string;
+  /**
+   * The host of the listing and the stay's first night and day of departure (YYYY-MM-DD), added as optional fields (the
+   * cancellation-notices storm), so that the host is told of a cancellation they did not make; a fact published before them has
+   * none, and its host is not told.
+   */
+  hostId?: string;
+  checkIn?: string;
+  checkOut?: string;
 }
 
 export class BookingConfirmedIntegrationEvent extends IntegrationEvent<BookingConfirmedPayload> {}

@@ -279,7 +279,7 @@ describe('A confirmed booking is cancelled by the platform when its host is susp
     expect(booking.changes().at(-1)).toEqual({ status: 'cancelled', by: null, at: at.toISOString() });
   });
 
-  it('records one cancellation that says who was cancelled, for the traveller to be told of it', () => {
+  it('records one cancellation that says who was cancelled and when, for both parties to be told of it', () => {
     const booking = confirmed();
     booking.pullDomainEvents();
     booking.cancelByPlatform(at);
@@ -289,6 +289,9 @@ describe('A confirmed booking is cancelled by the platform when its host is susp
       bookingId: booking.id,
       listingId: listing.id,
       travellerId: traveller.value,
+      hostId: 'host-1',
+      checkIn: '2027-03-02',
+      checkOut: '2027-03-05',
       by: 'platform',
       refundable: 35000,
       cancelledAt: at.toISOString(),

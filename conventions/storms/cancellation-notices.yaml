@@ -1,0 +1,45 @@
+# A cancelled stay told to the party that did not cancel it, as the owner decided it on 17 December 2026.
+schemaVersion: 1
+feature: cancellation-notices
+intent: >-
+  A confirmed stay that is cancelled is told to the party that did not cancel it: the host hears that the traveller cancelled and that
+  its nights are free again, the traveller hears that the host cancelled and that what they paid is refunded, and both hear a
+  cancellation by the platform; nobody is told of a cancellation they made themselves.
+done: true
+hotSpots:
+- question: Why did a host hear nothing when a traveller cancelled?
+  decision: >-
+    A cancellation was told only when the platform made it, and only to the traveller (the suspending-accounts storm): the host was
+    told the stay was booked and never that it was cancelled. The owner asked, on 17 December 2026, that the other party be told of
+    every cancellation; the decision of the suspending-accounts storm, the traveller told of a cancellation by the platform, stands.
+- question: Who is told of which cancellation?
+  decision: >-
+    The traveller is told of a cancellation by the host or by the platform, the host of one by the traveller or by the platform; the
+    party that cancelled is not told, since the page answered them. Each is told once per booking, by email, push and in the inbox,
+    and neither can be turned off: the notice of the booking it undoes could not be relied on without it.
+- question: What does the notice say?
+  decision: >-
+    Who cancelled and the stay's days. The traveller hears what is refunded in words (in full when the host cancelled); the amount
+    and its currency are the booking's to show. The host hears that the nights are free again and that the traveller is refunded
+    under the booking's policy.
+- question: What does the host's notice need that the fact did not carry?
+  decision: >-
+    The host and the stay's days: BookingCancelled gains them as optional fields. A cancellation published before them tells its
+    host nothing, as a lapse published before its host was named does (the payment-deadline storm).
+contexts:
+- id: Notifications
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': BookingCancelled
+    kind: integration-event
+    publishes: []
+    events:
+    - NoticeOwed
+links:
+- mechanism: integration-event
+  upstream: Booking
+  downstream: Notifications
+  contracts:
+  - BookingCancelled

@@ -15,7 +15,7 @@ import { INoticeRepository } from '@Contexts/Notifications/Domain/Notice/Ports/I
 
 /**
  * One row a notice. A booking notice has `host_id` and `booking_id`; a cancellation notice has `account_id` (the traveller)
- * and `booking_id`; a message notice has `account_id` and `conversation_id`; an email verification has `account_id`, `email`
+ * and `booking_id`, or `host_id` and `booking_id` when it is told to the host, with who cancelled and the stay's days as JSON; a message notice has `account_id` and `conversation_id`; an email verification has `account_id`, `email`
  * and `code`. The columns a kind does not have are null.
  *
  * A booking owes one notice per kind (a confirmed stay's host notice and its cancellation's traveller notice are two notices
@@ -334,6 +334,27 @@ function columnsOf(body: NoticeBody) {
     };
     return { ...none, hostId: body.hostId, listingId: body.listingId, bodyJson: JSON.stringify(rest) };
   }
+  // Who cancelled a stay and its days, told to the party that did not cancel, are kept as JSON (the cancellation-notices storm).
+  if (body.kind === 'booking-cancelled' && body.by) {
+    const rest = {
+      accountId: body.accountId,
+      bookingId: body.bookingId,
+      by: body.by,
+      checkIn: body.checkIn,
+      checkOut: body.checkOut,
+    };
+    return { ...none, accountId: body.accountId, bookingId: body.bookingId, bodyJson: JSON.stringify(rest) };
+  }
+  if (body.kind === 'host-booking-cancelled') {
+    const rest = {
+      hostId: body.hostId,
+      bookingId: body.bookingId,
+      by: body.by,
+      checkIn: body.checkIn,
+      checkOut: body.checkOut,
+    };
+    return { ...none, hostId: body.hostId, bookingId: body.bookingId, bodyJson: JSON.stringify(rest) };
+  }
   // The reminder to pay, and the time left to pay of a stay confirmed at once, are kept as JSON (the payment-deadline storm).
   if (body.kind === 'payment-reminder') {
     const rest = { accountId: body.accountId, bookingId: body.bookingId, payWithinMinutes: body.payWithinMinutes };
@@ -436,6 +457,8 @@ export function toSnapshot(row: NoticeRow): NoticeSnapshot {
     row.kind === 'invoice-issued' ||
     row.kind === 'payment-reminder' ||
     (row.kind === 'booking-confirmed' && row.body_json !== null) ||
+    (row.kind === 'booking-cancelled' && row.body_json !== null) ||
+    row.kind === 'host-booking-cancelled' ||
     row.kind === 'deposit-hold-failed' ||
     row.kind === 'welcome' ||
     row.kind === 'terms-announced' ||
