@@ -5,6 +5,12 @@
   place-items: start center;
   padding-block: 40px 60px;
 }
+/* On a phone the header is already near the top: the page starts closer under it. */
+@media (max-width: 560px) {
+  .auth {
+    padding-block-start: 24px;
+  }
+}
 .auth-card {
   width: 100%;
   max-width: 440px;
@@ -203,6 +209,12 @@
   max-width: 640px;
   display: grid;
   gap: 16px;
+}
+/* A block of the column (a list, a booking's details) is part of the page, not one of the site's landing sections: the page's
+   own top margin is its only one, so a sub-tab or a title starts right under it. */
+.account-col > section:not(.auth-card) {
+  padding-top: 0;
+  border-top: 0;
 }
 .account-col h1 {
   font-size: 1.8rem;
