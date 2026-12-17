@@ -6,6 +6,7 @@ import { INoticePush } from '@Contexts/Notifications/Application/Ports/INoticePu
 import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
 import { PushKeyView } from '@Contexts/Notifications/Domain/PushSubscription/ReadModels';
 import { IPushKeyQueries } from '@Contexts/Notifications/Domain/PushSubscription/Ports/IPushKeyQueries';
+import { frenchTypography } from '@Contexts/Notifications/Infrastructure/FrenchTypography';
 import { awaitsPayment } from '@Contexts/Notifications/Domain/Notice/DTOs';
 import { deadline, payWithin, recipientOf } from '@Contexts/Notifications/Infrastructure/NoticeEmails';
 
@@ -53,6 +54,13 @@ const TTL_SECONDS = 86_400;
  * that is not pushed.
  */
 export function pushMessageOf(notice: NoticeToSend, site: string): PushMessage | null {
+  const message = pushWordsOf(notice, site);
+  if (!message || !notice.lang.toLowerCase().startsWith('fr')) return message;
+  return { ...message, title: frenchTypography(message.title), body: frenchTypography(message.body) };
+}
+
+/** The push's words as they are written, before French typography holds their signs to their words. */
+function pushWordsOf(notice: NoticeToSend, site: string): PushMessage | null {
   if (!PUSHED.has(notice.kind)) return null;
   const fr = notice.lang.toLowerCase().startsWith('fr');
   const root = site.replace(/\/+$/, '');

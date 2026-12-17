@@ -318,6 +318,13 @@
   text-decoration: none;
   color: inherit;
 }
+/* A part of the list, not one of the site's landing sections: none of their 40px above and below. */
+.bookings-section {
+  padding-block: 0;
+}
+.bookings-section:first-child {
+  margin-top: 20px;
+}
 .bookings-section + .bookings-section {
   margin-top: 28px;
 }

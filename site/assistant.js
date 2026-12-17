@@ -33,7 +33,7 @@
   live.setAttribute('role', 'status');
   live.setAttribute('aria-live', 'polite');
   document.body.appendChild(live);
-  const copied = document.documentElement.lang === 'en' ? 'Copied: ' : 'Copié : ';
+  const copied = document.documentElement.lang === 'en' ? 'Copied: ' : 'Copié : ';
 
   document.addEventListener('click', async event => {
     const button = event.target instanceof Element ? event.target.closest('button[data-copy]') : null;

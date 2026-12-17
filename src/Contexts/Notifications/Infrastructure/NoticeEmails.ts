@@ -1,4 +1,5 @@
 import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
+import { frenchTypography } from '@Contexts/Notifications/Infrastructure/FrenchTypography';
 import { awaitsPayment } from '@Contexts/Notifications/Domain/Notice/DTOs';
 import { WelcomeStamp } from '@Contexts/Notifications/Infrastructure/WelcomeStampImage';
 import {
@@ -18,6 +19,31 @@ type Lang = 'fr' | 'en';
 
 /** The language a notice is written in: French when the account reads French, English otherwise (feature 86). */
 const languageOf = (lang: string): Lang => (lang.toLowerCase().startsWith('fr') ? 'fr' : 'en');
+
+/** An email's own words set as French sets them (`frenchTypography`); a quote of what someone wrote, a code and a link stay as they are. */
+function typeset({ subject, blocks }: NoticeContent): NoticeContent {
+  const t = frenchTypography;
+  return {
+    subject: t(subject),
+    blocks: blocks.map(block => {
+      switch (block.kind) {
+        case 'paragraph':
+          return { ...block, text: t(block.text) };
+        case 'action':
+          return {
+            ...block,
+            label: t(block.label),
+            ...(block.sentence ? { sentence: t(block.sentence) } : {}),
+            ...(block.reference ? { reference: { ...block.reference, label: t(block.reference.label) } } : {}),
+          };
+        case 'stamp':
+          return { ...block, words: t(block.words) };
+        default:
+          return block;
+      }
+    }),
+  };
+}
 
 /**
  * What an email says, once, as blocks both of its forms are rendered from, so that the text and the HTML never say two
@@ -54,7 +80,8 @@ export function noticeEmail(notice: NoticeToSend, site: string, stampImage?: str
   const lang = languageOf(notice.lang);
   const root = site.replace(/\/+$/, '');
   const page = (path: string) => `${root}${lang === 'en' ? '/en' : ''}/${path}`;
-  const content = contentOf(notice, lang, page);
+  const written = contentOf(notice, lang, page);
+  const content = lang === 'fr' ? typeset(written) : written;
   return {
     subject: content.subject,
     text: textOf(content, lang),
@@ -1044,7 +1071,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
 
 /** The plain text: a greeting, each block a paragraph, a link as its label and its address, and the signature. */
 function textOf({ blocks }: NoticeContent, lang: Lang): string {
-  const colon = lang === 'fr' ? ' : ' : ': ';
+  const colon = lang === 'fr' ? '\u00A0: ' : ': ';
   const said = blocks.map(block => {
     switch (block.kind) {
       case 'paragraph':
@@ -1160,7 +1187,7 @@ function htmlOf(
             `</td></tr></table>` +
             (block.reference
               ? `<p style="margin:0 0 16px;font-family:${BODY_FONT};font-size:13px;line-height:1.5;color:${c.muted};">` +
-                `${escape(block.reference.label)}${lang === 'fr' ? ' : ' : ': '}` +
+                `${escape(block.reference.label)}${lang === 'fr' ? '\u00A0: ' : ': '}` +
                 `<a href="${escape(block.reference.url)}" style="color:${c.teal};word-break:break-all;">${escape(block.reference.url)}</a></p>`
               : '')
           );

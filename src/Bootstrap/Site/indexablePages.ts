@@ -77,7 +77,7 @@ const TEXT = {
     beds: (n: number) => `${n} lit${n > 1 ? 's' : ''}`,
     bathrooms: (n: number) => `${n} salle${n > 1 ? 's' : ''} de bain`,
     from: (price: string) => `À partir de ${price} la nuit`,
-    cleaning: (price: string) => `Ménage : ${price}`,
+    cleaning: (price: string) => `Ménage\u00A0: ${price}`,
     noCleaning: 'Pas de frais de ménage',
     rated: (overall: number, count: number) => `Noté ${overall} sur 5 (${count} avis)`,
     unrated: 'Pas encore d’avis',
@@ -85,7 +85,7 @@ const TEXT = {
     amenities: 'Équipements',
     settings: 'Cadre',
     priceNote:
-      'Le prix de la nuit peut varier selon les dates ; le prix complet du séjour (nuits, ménage, taxe de séjour) est donné par un devis. Akoste ne prend aucune commission.',
+      'Le prix de la nuit peut varier selon les dates\u202F; le prix complet du séjour (nuits, ménage, taxe de séjour) est donné par un devis. Akoste ne prend aucune commission.',
     book: 'Voir les disponibilités et réserver',
     cityTitle: (city: string) => `Locations à ${city} sans commission — Akoste`,
     cityHeading: (city: string) => `Logements à ${city}`,
