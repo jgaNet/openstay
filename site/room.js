@@ -56,6 +56,11 @@
     const first = units.length ? await S.call('/listings/' + encodeURIComponent(units[0])) : null;
     const unit = first && first.status === 200 ? first.data : null;
     const photos = (unit && unit.photos) || [];
+    // The consumer mediator the unit's professional host names (terms, article 6.9), shown only as an https link.
+    const mediator =
+      unit && unit.trader && unit.trader.mediator && /^https:\/\//.test(unit.trader.mediator.website)
+        ? unit.trader.mediator
+        : null;
     document.title = `${type.name} — ${establishment.name} — Akoste`;
     // A hotel's address is public: its exact point, the establishment's, or its first room's when the API has only that.
     const place = type.location || establishment.location || (unit && unit.location) || null;
@@ -109,6 +114,7 @@
           <li class="ok">${T.trust.held}</li>
           <li class="ok">${T.trust.hidden}</li>
           <li class="${unit && unit.trader ? 'ok' : 'no'}">${unit && unit.trader ? T.trust.trader.replace('{name}', esc(unit.trader.legalName)).replace('{number}', esc(unit.trader.registrationNumber)) : T.trust.traderUnknown}</li>
+          ${mediator ? `<li class="ok">${T.trust.mediator.replace('{name}', () => esc(mediator.name)).replace('{website}', () => `<a href="${esc(mediator.website)}" target="_blank" rel="noopener">${esc(mediator.website)}</a>`)}</li>` : ''}
           <li class="ok">${T.trust.claim}</li>
         </ul>
         <p class="alert notice trust-rule">${T.trust.never}</p>

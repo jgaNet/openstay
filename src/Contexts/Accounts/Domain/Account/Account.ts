@@ -944,7 +944,13 @@ export class Account extends AggregateRoot {
       twoFactorPendingSecret: this.#pendingTwoFactorSecret,
       twoFactor:
         this.#twoFactor === null ? null : { ...this.#twoFactor, recoveryCodes: [...this.#twoFactor.recoveryCodes] },
-      trader: this.#trader === null ? null : { ...this.#trader.value },
+      trader:
+        this.#trader === null
+          ? null
+          : {
+              ...this.#trader.value,
+              mediator: this.#trader.value.mediator === null ? null : { ...this.#trader.value.mediator },
+            },
       language: this.#language.value,
       termsAccepted: this.#termsAccepted,
       demo: this.#demo,

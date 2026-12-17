@@ -133,105 +133,167 @@
         <!-- nav:account:end -->
         <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
 
-        <section class="auth-card" aria-labelledby="id-title">
-          <h2 id="id-title">Identity</h2>
-          <dl class="kv">
-            <dt>Email</dt><dd id="me-email">…</dd>
-            <dt>Roles</dt><dd id="me-roles">…</dd>
-          </dl>
-          <form id="form-language" class="inline">
-            <div class="field">
-              <label for="language">Language of notices</label>
-              <select id="language" name="language">
-                <option value="fr">Français</option>
-                <option value="en">English</option>
-                <option value="de">Deutsch</option>
-                <option value="es">Español</option>
-                <option value="it">Italiano</option>
-                <option value="nl">Nederlands</option>
-                <option value="pt">Português</option>
-              </select>
-            </div>
-            <button class="pill-btn" type="submit">Save</button>
-          </form>
-          <h3 style="margin-top:22px">Change email</h3>
-          <p class="lede">Your password (and, with two-factor authentication on, a code) confirms it is you. The new address is to be verified, the old one is told by email, and your other sessions are signed out.</p>
-          <form id="form-email" novalidate>
-            <div class="field"><label for="email-new">New email</label><input id="email-new" name="email" type="email" autocomplete="email" required /></div>
-            <div class="field"><label for="email-password">Current password</label><input id="email-password" name="password" type="password" autocomplete="current-password" required /></div>
-            <div class="field" id="email-code-field" hidden><label for="email-code">Authenticator app code, or recovery code</label><input id="email-code" name="code" type="text" autocomplete="one-time-code" /></div>
-            <button class="pill-btn" type="submit">Change email</button>
-          </form>
-        </section>
-
-        <section class="auth-card" aria-labelledby="ver-title">
-          <h2 id="ver-title">Email verification <span class="tag" id="ver-tag" hidden>Email verified</span></h2>
-          <div id="ver-todo">
-            <p class="lede">A verified email is needed to book and to publish. We send you a six-digit code.</p>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-              <button class="pill-btn" id="ver-send" type="button">Send me a code</button>
-            </div>
-            <form id="form-verify" class="inline" style="margin-top:14px">
+        <section class="auth-card fold-card" aria-labelledby="id-title">
+          <details class="fold" data-fold="identity" open>
+            <summary><h2 id="id-title">Identity</h2></summary>
+            <div class="fold-body">
+            <dl class="kv">
+              <dt>Email</dt><dd id="me-email">…</dd>
+              <dt>Roles</dt><dd id="me-roles">…</dd>
+            </dl>
+            <form id="form-language" class="inline">
               <div class="field">
-                <label for="code">Code received</label>
-                <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+                <label for="language">Language of notices</label>
+                <select id="language" name="language">
+                  <option value="fr">Français</option>
+                  <option value="en">English</option>
+                  <option value="de">Deutsch</option>
+                  <option value="es">Español</option>
+                  <option value="it">Italiano</option>
+                  <option value="nl">Nederlands</option>
+                  <option value="pt">Português</option>
+                </select>
               </div>
-              <button class="pill-btn primary" type="submit">Verify</button>
+              <button class="pill-btn" type="submit">Save</button>
             </form>
-          </div>
+            <details class="subfold" data-fold="email">
+              <summary><h3>Change email</h3></summary>
+              <p class="lede">Your password (and, with two-factor authentication on, a code) confirms it is you. The new address is to be verified, the old one is told by email, and your other sessions are signed out.</p>
+              <form id="form-email" novalidate>
+                <div class="field"><label for="email-new">New email</label><input id="email-new" name="email" type="email" autocomplete="email" required /></div>
+                <div class="field"><label for="email-password">Current password</label><input id="email-password" name="password" type="password" autocomplete="current-password" required /></div>
+                <div class="field" id="email-code-field" hidden><label for="email-code">Authenticator app code, or recovery code</label><input id="email-code" name="code" type="text" autocomplete="one-time-code" /></div>
+                <button class="pill-btn" type="submit">Change email</button>
+              </form>
+            </details>
+            </div>
+          </details>
         </section>
 
-        <section class="auth-card" aria-labelledby="terms-title">
-          <h2 id="terms-title">Akoste's terms <span class="tag" id="terms-tag" hidden></span></h2>
-          <p class="lede">You read the version in force and accept it once; a new version will be offered to you when it is published.</p>
-          <p class="muted" id="terms-meta"></p>
-          <pre class="terms-text" id="terms-text" hidden></pre>
-          <button class="pill-btn primary" id="terms-accept" type="button" hidden></button>
+        <section class="auth-card fold-card" aria-labelledby="ver-title">
+          <details class="fold" data-fold="verification">
+            <summary><h2 id="ver-title">Email verification <span class="tag" id="ver-tag" hidden>Email verified</span></h2></summary>
+            <div class="fold-body">
+            <div id="ver-todo">
+              <p class="lede">A verified email is needed to book and to publish. We send you a six-digit code.</p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+                <button class="pill-btn" id="ver-send" type="button">Send me a code</button>
+              </div>
+              <form id="form-verify" class="inline" style="margin-top:14px">
+                <div class="field">
+                  <label for="code">Code received</label>
+                  <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+                </div>
+                <button class="pill-btn primary" type="submit">Verify</button>
+              </form>
+            </div>
+            </div>
+          </details>
         </section>
 
-        <section class="auth-card" aria-labelledby="tfa-title">
-          <h2 id="tfa-title">Two-factor authentication <span class="tag" id="tfa-tag" hidden>On</span></h2>
-          <div id="tfa"></div>
+        <section class="auth-card fold-card" aria-labelledby="terms-title">
+          <details class="fold" data-fold="terms">
+            <summary><h2 id="terms-title">Akoste's terms <span class="tag" id="terms-tag" hidden></span></h2></summary>
+            <div class="fold-body">
+            <p class="lede">You read the version in force and accept it once; a new version is announced to you at least fifteen days before it takes effect.</p>
+            <p class="muted" id="terms-meta"></p>
+            <div class="terms-text" id="terms-text" hidden></div>
+            <button class="pill-btn primary" id="terms-accept" type="button" hidden></button>
+            <p class="muted" id="terms-next" hidden></p>
+            <button class="pill-btn" id="terms-accept-next" type="button" hidden></button>
+            </div>
+          </details>
         </section>
 
-        <section class="auth-card" aria-labelledby="sessions-title">
-          <h2 id="sessions-title">Sessions</h2>
-          <p class="lede">A session stays open thirty days on each device you sign in on. If you lost a device or have a doubt, sign them all out: you will sign in again everywhere.</p>
-          <button class="pill-btn" id="sessions-end" type="button">Sign out all my sessions</button>
+        <section class="auth-card fold-card" aria-labelledby="trader-title" data-when="host">
+          <details class="fold" data-fold="professional">
+            <summary><h2 id="trader-title">Professional information <span class="tag" id="trader-tag" hidden>Declared</span></h2></summary>
+            <div class="fold-body">
+            <p class="lede">If you let as a professional, this information is shown to travellers on your listings (article 6 of the terms). A private host has nothing to declare.</p>
+            <form id="form-trader" novalidate>
+              <div class="field"><label for="trader-legalName">Company name</label><input id="trader-legalName" name="legalName" type="text" maxlength="200" autocomplete="organization" required /></div>
+              <div class="field"><label for="trader-registrationNumber">Registration number (SIRET, RCS…)</label><input id="trader-registrationNumber" name="registrationNumber" type="text" maxlength="50" required /></div>
+              <div class="field"><label for="trader-address">Registered address</label><input id="trader-address" name="address" type="text" maxlength="500" autocomplete="street-address" required /></div>
+              <div class="field"><label for="trader-mediatorName">Consumer mediator</label><input id="trader-mediatorName" name="mediatorName" type="text" maxlength="200" /></div>
+              <div class="field"><label for="trader-mediatorWebsite">Mediator's website</label><input id="trader-mediatorWebsite" name="mediatorWebsite" type="url" placeholder="https://" maxlength="300" /></div>
+              <p class="muted small">Required if you let as a professional to consumers: the mediator you adhere to (article 6.9 of the terms).</p>
+              <div class="inline">
+                <button class="pill-btn primary" id="trader-submit" type="submit">Declare</button>
+                <button class="pill-btn" id="trader-clear" type="button" hidden>Remove my information</button>
+              </div>
+            </form>
+            </div>
+          </details>
         </section>
 
-        <section class="auth-card" aria-labelledby="agents-title">
-          <h2 id="agents-title">Connected assistants</h2>
-          <p class="lede">The AI assistants (ChatGPT, Claude…) that act for your account, and what you allowed them. Nothing that engages you happens without your approval on Akoste.</p>
-          <div id="agents"></div>
+        <section class="auth-card fold-card" aria-labelledby="tfa-title">
+          <details class="fold" data-fold="security">
+            <summary><h2 id="tfa-title">Two-factor authentication <span class="tag" id="tfa-tag" hidden>On</span></h2></summary>
+            <div class="fold-body">
+            <div id="tfa"></div>
+            </div>
+          </details>
         </section>
 
-        <section class="auth-card" aria-labelledby="notices-title">
-          <h2 id="notices-title">Notifications</h2>
-          <p class="lede">What Akoste sends you by email, and as a notification on the devices where you turn it on. The same settings hold for both.</p>
-          <div id="notices-alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
-          <div id="notices"></div>
+        <section class="auth-card fold-card" aria-labelledby="sessions-title">
+          <details class="fold" data-fold="sessions">
+            <summary><h2 id="sessions-title">Sessions</h2></summary>
+            <div class="fold-body">
+            <p class="lede">A session stays open thirty days on each device you sign in on. If you lost a device or have a doubt, sign them all out: you will sign in again everywhere.</p>
+            <button class="pill-btn" id="sessions-end" type="button">Sign out all my sessions</button>
+            </div>
+          </details>
         </section>
 
-        <section class="auth-card" aria-labelledby="data-title">
-          <h2 id="data-title">Your data</h2>
-          <p class="lede">Everything Akoste keeps about you, in a JSON file: account, bookings, payments, messages, reviews. See the <a href="../privacy/">privacy policy</a>.</p>
-          <button class="pill-btn" id="export" type="button">Download my data</button>
+        <section class="auth-card fold-card" aria-labelledby="agents-title">
+          <details class="fold" data-fold="assistants">
+            <summary><h2 id="agents-title">Connected assistants</h2></summary>
+            <div class="fold-body">
+            <p class="lede">The AI assistants (ChatGPT, Claude…) that act for your account, and what you allowed them. Nothing that engages you happens without your approval on Akoste.</p>
+            <div id="agents"></div>
+            </div>
+          </details>
         </section>
 
-        <section class="auth-card" aria-labelledby="close-title">
-          <h2 id="close-title">Close the account</h2>
-          <p class="lede">Your email and password are erased and you can no longer sign in; your listings are archived. Your past bookings and payments stay, without your email, for accounting. Not possible while a stay is to come.</p>
-          <button class="pill-btn" id="close" type="button">Close my account</button>
+        <section class="auth-card fold-card" aria-labelledby="notices-title">
+          <details class="fold" data-fold="notifications">
+            <summary><h2 id="notices-title">Notifications</h2></summary>
+            <div class="fold-body">
+            <p class="lede">What Akoste sends you by email, and as a notification on the devices where you turn it on. The same settings hold for both.</p>
+            <div id="notices-alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
+            <div id="notices"></div>
+            </div>
+          </details>
+        </section>
+
+        <section class="auth-card fold-card" aria-labelledby="data-title">
+          <details class="fold" data-fold="data">
+            <summary><h2 id="data-title">Your data</h2></summary>
+            <div class="fold-body">
+            <p class="lede">Everything Akoste keeps about you, in a JSON file: account, bookings, payments, messages, reviews. See the <a href="../privacy/">privacy policy</a>.</p>
+            <button class="pill-btn" id="export" type="button">Download my data</button>
+            </div>
+          </details>
+        </section>
+
+        <section class="auth-card fold-card" aria-labelledby="close-title">
+          <details class="fold" data-fold="closing">
+            <summary><h2 id="close-title">Close the account</h2></summary>
+            <div class="fold-body">
+            <p class="lede">Your email and password are erased and you can no longer sign in; your listings are archived. Your past bookings and payments stay, without your email, for accounting. Not possible while a stay is to come.</p>
+            <button class="pill-btn" id="close" type="button">Close my account</button>
+            </div>
+          </details>
         </section>
 
       </div>
     </main>
     <script>
-      window.AKOSTE_UI = {"prelaunch": "Akoste is in pre-launch: accounts open with the first listings.", "working": "One moment…", "show": "Show", "hide": "Hide", "badShape": "The request is malformed.", "network": "Akoste cannot be reached. Check your connection and try again.", "stillPending": "Still in progress; reload the page in a moment.", "saved": "Saved.", "codeSent": "Code sent. Check your inbox.", "verified": "Email verified.", "termsAccepted": "Terms accepted.", "errors": {"EmailAlreadyVerified": "This email is already verified.", "MalformedEmailCode": "The code has six digits.", "WrongEmailCode": "That is not the right code.", "EmailCodeExpired": "This code has expired; ask for a new one.", "NoValidEmailCode": "No code in progress; ask for a new one.", "NotTheCurrentTerms": "This version is no longer in force; reload the page.", "MalformedTermsVersion": "Malformed version.", "MalformedLanguage": "A language is a code such as en, fr or en-GB.", "AccountIsSuspended": "This account is suspended.", "AccountIsClosed": "This account is closed.", "unknown": "Refused: {name}.", "StayToCome": "A stay is to come on this account, as traveller or as host: the account closes once the stay is past or cancelled.", "WrongTwoFactorCode": "This code is not the right one. Check your phone's time, and enter the code it shows now.", "TwoFactorAlreadyOn": "Two-factor authentication is on already.", "TwoFactorNotOn": "Two-factor authentication is not on.", "TwoFactorNotStarted": "Start again.", "WrongPassword": "That is not the right password.", "TooManyWrongProofs": "Too many wrong passwords or codes: try again in a quarter of an hour.", "TwoFactorRequired": "Also enter the code from your authenticator app, or a recovery code.", "EmailCodeAskedTooSoon": "A new code is sent a minute after the last one: wait a moment.", "TooManyEmailCodes": "Ten codes were sent today: ask for another tomorrow.", "EmailVerificationLocked": "Too many wrong codes today: verify your email tomorrow.", "EmailAlreadyUsed": "An account already uses this email.", "InvalidEmailFormat": "This email does not look like an address.", "AdministratorEmailReserved": "This address is reserved.", "NotWhileActingAs": "An administrator acting as this account cannot do this: only the person can."}, "roleNames": {"traveller": "traveller", "host": "host"}, "locale": "en-GB", "tfa": {"on": "Two-factor authentication is on: at each sign-in, Akoste asks for the code from your authenticator app.", "off": "Protect your account: at each sign-in, Akoste will also ask for a 6-digit code from an authenticator app (Google Authenticator, 1Password, Authy…). An administrator needs it to act as an account.", "turnOn": "Turn on two-factor authentication", "step1": "Scan this QR code with your authenticator app.", "qr": "QR code of the secret", "manual": "Or type this secret:", "step2": "Enter the 6-digit code it shows.", "code": "Code", "confirm": "Confirm", "turnedOn": "Two-factor authentication is on.", "recovery": "Your recovery codes: keep them somewhere safe. Each works once, if you lose your phone.", "copy": "Copy the codes", "copied": "Codes copied.", "copyByHand": "Copy them by hand: the browser does not let them be copied.", "kept": "I have kept them", "codeOrRecovery": "App code, or recovery code", "turnOff": "Turn off", "turnedOff": "Two-factor authentication is off.", "password": "Current password"}};
-      window.AKOSTE_UI.labels = {"termsAccept": "I accept version {version}", "termsDone": "Version {version} accepted", "termsNone": "No version of the terms is published yet.", "termsPub": "Published on {date}", "agentsNone": "No assistant is connected to your account.", "agentGranted": "Granted on {granted} · last used on {used}", "agentRevoked": "Access revoked", "revoke": "Revoke access", "revoked": "Access revoked.", "scopeNames": {"accommodation:read": "read listings", "accommodation:write": "manage your listings", "booking:read": "read your bookings", "booking:write": "book and cancel", "payment:read": "read your payments", "payment:write": "pay", "message:read": "read your messages", "message:write": "write messages", "profile:read": "read your profile", "profile:write": "change your profile", "moderation:read": "read moderation", "moderation:write": "decide in moderation"}, "exportName": "akoste-my-data.json", "closeConfirm": "Close your account? You will no longer be able to sign in, and it cannot be undone.", "closed": "Your account is closed.", "emailNew": "New email", "emailPassword": "Current password", "emailCode": "Authenticator app code, or recovery code", "emailChange": "Change email", "emailChanged": "Email changed: verify the new address. Every other session of yours is signed out, and the old address is told.", "sessionsConfirm": "Sign out every session, on all your devices, this one included?", "sessionsEnded": "Every session is signed out. Sign in again."};
+      window.AKOSTE_UI = {"prelaunch": "Akoste is in pre-launch: accounts open with the first listings.", "working": "One moment…", "show": "Show", "hide": "Hide", "badShape": "The request is malformed.", "network": "Akoste cannot be reached. Check your connection and try again.", "stillPending": "Still in progress; reload the page in a moment.", "saved": "Saved.", "codeSent": "Code sent. Check your inbox.", "verified": "Email verified.", "termsAccepted": "Terms accepted.", "errors": {"EmailAlreadyVerified": "This email is already verified.", "MalformedEmailCode": "The code has six digits.", "WrongEmailCode": "That is not the right code.", "EmailCodeExpired": "This code has expired; ask for a new one.", "NoValidEmailCode": "No code in progress; ask for a new one.", "NotTheCurrentTerms": "This version is no longer in force; reload the page.", "MalformedTermsVersion": "Malformed version.", "MalformedLanguage": "A language is a code such as en, fr or en-GB.", "AccountIsSuspended": "This account is suspended.", "AccountIsClosed": "This account is closed.", "unknown": "Refused: {name}.", "StayToCome": "A stay is to come on this account, as traveller or as host: the account closes once the stay is past or cancelled.", "WrongTwoFactorCode": "This code is not the right one. Check your phone's time, and enter the code it shows now.", "TwoFactorAlreadyOn": "Two-factor authentication is on already.", "TwoFactorNotOn": "Two-factor authentication is not on.", "TwoFactorNotStarted": "Start again.", "WrongPassword": "That is not the right password.", "TooManyWrongProofs": "Too many wrong passwords or codes: try again in a quarter of an hour.", "TwoFactorRequired": "Also enter the code from your authenticator app, or a recovery code.", "EmailCodeAskedTooSoon": "A new code is sent a minute after the last one: wait a moment.", "TooManyEmailCodes": "Ten codes were sent today: ask for another tomorrow.", "EmailVerificationLocked": "Too many wrong codes today: verify your email tomorrow.", "EmailAlreadyUsed": "An account already uses this email.", "InvalidEmailFormat": "This email does not look like an address.", "AdministratorEmailReserved": "This address is reserved.", "NotWhileActingAs": "An administrator acting as this account cannot do this: only the person can.", "TraderLegalNameLength": "The company name has 1 to 200 characters.", "TraderRegistrationNumberLength": "The registration number has 1 to 50 characters.", "TraderAddressLength": "The address has 1 to 500 characters.", "TraderMediatorNameLength": "The mediator's name has 1 to 200 characters.", "TraderMediatorWebsite": "The mediator's website is an https:// address of at most 300 characters."}, "roleNames": {"traveller": "traveller", "host": "host"}, "locale": "en-GB", "tfa": {"on": "Two-factor authentication is on: at each sign-in, Akoste asks for the code from your authenticator app.", "off": "Protect your account: at each sign-in, Akoste will also ask for a 6-digit code from an authenticator app (Google Authenticator, 1Password, Authy…). An administrator needs it to act as an account.", "turnOn": "Turn on two-factor authentication", "step1": "Scan this QR code with your authenticator app.", "qr": "QR code of the secret", "manual": "Or type this secret:", "step2": "Enter the 6-digit code it shows.", "code": "Code", "confirm": "Confirm", "turnedOn": "Two-factor authentication is on.", "recovery": "Your recovery codes: keep them somewhere safe. Each works once, if you lose your phone.", "copy": "Copy the codes", "copied": "Codes copied.", "copyByHand": "Copy them by hand: the browser does not let them be copied.", "kept": "I have kept them", "codeOrRecovery": "App code, or recovery code", "turnOff": "Turn off", "turnedOff": "Two-factor authentication is off.", "password": "Current password"}};
+      window.AKOSTE_UI.labels = {"termsAccept": "I am 18 or older and accept the terms of use (version {version})", "termsDone": "Version {version} accepted", "termsNone": "No version of the terms is published yet.", "termsPub": "In force since {date}", "agentsNone": "No assistant is connected to your account.", "agentGranted": "Granted on {granted} · last used on {used}", "agentRevoked": "Access revoked", "revoke": "Revoke access", "revoked": "Access revoked.", "scopeNames": {"accommodation:read": "read listings", "accommodation:write": "manage your listings", "booking:read": "read your bookings", "booking:write": "book and cancel", "payment:read": "read your payments", "payment:write": "pay", "message:read": "read your messages", "message:write": "write messages", "profile:read": "read your profile", "profile:write": "change your profile", "moderation:read": "read moderation", "moderation:write": "decide in moderation"}, "exportName": "akoste-my-data.json", "closeConfirm": "Close your account? You will no longer be able to sign in, and it cannot be undone.", "closed": "Your account is closed.", "emailNew": "New email", "emailPassword": "Current password", "emailCode": "Authenticator app code, or recovery code", "emailChange": "Change email", "emailChanged": "Email changed: verify the new address. Every other session of yours is signed out, and the old address is told.", "sessionsConfirm": "Sign out every session, on all your devices, this one included?", "sessionsEnded": "Every session is signed out. Sign in again.", "termsNext": "A new version, {version}, takes effect on {date}. You can read it on the terms page and accept it now.", "termsNextDone": "A new version, {version}, takes effect on {date}. You have already accepted it.", "traderDeclared": "Your professional information is declared: travellers see it on your listings.", "traderCleared": "Your professional information is removed.", "traderUpdate": "Update", "traderDeclare": "Declare", "termsContents": "Contents"};
     </script>
     <script src="../../api.js"></script>
+    <script src="../../terms-text.js"></script>
     <script src="../../account.js"></script>
     <script>
       window.AKOSTE_NOTICES_UI = {"working": "One moment…", "network": "Akoste cannot be reached. Check your connection and try again.", "badShape": "The request is malformed.", "stillPending": "Still in progress; reload the page in a moment.", "legend": "The notices you receive", "kinds": {"message": "A new message", "booking-requested": "A booking request on your place", "booking-confirmed": "A booking confirmed on your place", "booking-cancelled": "A stay cancelled by Akoste", "email-verification": "The codes to verify your email"}, "alwaysOn": ["booking-cancelled", "email-verification"], "always": "(always sent)", "save": "Save", "saved": "Your settings are saved.", "deviceTitle": "On this device", "checking": "Checking…", "on": "Notifications are on for this device: a new message, a request, a booking confirmed or cancelled shows here, as well as by email.", "off": "Also get a notification on this device for a new message, a request, a booking confirmed or cancelled, following the settings above.", "turnOn": "Turn on notifications", "turnOff": "Turn off on this device", "turnedOn": "Notifications are on for this device.", "turnedOff": "Notifications are off for this device.", "denied": "Akoste's notifications are blocked in this browser: allow them in the site's settings, then reload the page.", "unsupported": "This browser does not receive notifications: your notices come by email.", "notOffered": "Notifications on devices are not open yet: your notices come by email.", "iosHomeScreen": "On iPhone and iPad, first add Akoste to your home screen (Share button, then “Add to Home Screen”), open it from there, then come back here to turn on notifications (iOS 16.4 or later).", "iosNote": "On iPhone and iPad, this works from Akoste added to the home screen.", "errors": {"InvalidPushSubscription": "The browser gave no valid subscription; try again.", "NotYourPushSubscription": "This device was turned on by another account.", "UnknownNoticeKind": "Unknown kind of notice.", "NoticeKindAlwaysOn": "This notice is always sent.", "unknown": "Refused: {name}."}};

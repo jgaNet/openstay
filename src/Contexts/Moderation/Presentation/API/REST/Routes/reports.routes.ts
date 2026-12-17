@@ -4,6 +4,10 @@ import { Module } from '@Architecture/Application';
 
 import { FastifyReportsController } from '@Contexts/Moderation/Presentation/API/REST/Controllers/FastifyReportsController';
 import {
+  AnswerAppealResSchema,
+  AppealReportBodySchema,
+  AppealReportResSchema,
+  ListOpenAppealsResSchema,
   CloseReportBodySchema,
   CloseReportResSchema,
   GetReportResSchema,
@@ -13,7 +17,10 @@ import {
   ReportParamsSchema,
 } from '@Contexts/Moderation/Presentation/API/REST/Routes/reports.routes.schema';
 
-/** Mounted at the root, with the full path: the administrators' queue and reports, and a signed-in account's report of a listing (ADR 65, 66). */
+/**
+ * Mounted at the root, with the full path: the administrators' queue and reports, and a signed-in account's report of a listing (ADR 65,
+ * 66); the appeal of an upheld decision by the person it concerns, and the administrators' appeals and answers to them (ADR 154).
+ */
 export const reportRoutes = function (
   fastify: FastifyInstance,
   { moderationModule }: { moderationModule: Module },
@@ -57,6 +64,51 @@ export const reportRoutes = function (
       },
     },
     reports.uphold.bind(reports),
+  );
+
+  fastify.get(
+    '/admin/appeals',
+    { schema: { tags: ['moderation'], response: ListOpenAppealsResSchema } },
+    reports.listAppeals.bind(reports),
+  );
+
+  fastify.post(
+    '/admin/reports/:id/appeal/confirm',
+    {
+      schema: {
+        tags: ['moderation'],
+        params: ReportParamsSchema,
+        body: CloseReportBodySchema,
+        response: AnswerAppealResSchema,
+      },
+    },
+    reports.confirmAppeal.bind(reports),
+  );
+
+  fastify.post(
+    '/admin/reports/:id/appeal/reverse',
+    {
+      schema: {
+        tags: ['moderation'],
+        params: ReportParamsSchema,
+        body: CloseReportBodySchema,
+        response: AnswerAppealResSchema,
+      },
+    },
+    reports.reverseAppeal.bind(reports),
+  );
+
+  fastify.post(
+    '/reports/:id/appeal',
+    {
+      schema: {
+        tags: ['moderation'],
+        params: ReportParamsSchema,
+        body: AppealReportBodySchema,
+        response: AppealReportResSchema,
+      },
+    },
+    reports.appeal.bind(reports),
   );
 
   fastify.post(

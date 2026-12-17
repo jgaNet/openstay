@@ -1,5 +1,10 @@
 import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
 import { WelcomeStamp } from '@Contexts/Notifications/Infrastructure/WelcomeStampImage';
+import {
+  accountSuspensionWords,
+  listingReinstatedWords,
+  moderationDecidedWords,
+} from '@Contexts/Notifications/Infrastructure/ModerationNoticeWords';
 
 /** A notice as an email reads it: its subject, its plain text, and the same text laid out in the site's design. */
 export interface NoticeEmail {
@@ -632,6 +637,68 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
           };
     }
 
+    // A moderation decision, a suspension or a reinstatement (ADR 154): the words are ModerationNoticeWords', the administrator's
+    // note quoted as the statement of reasons.
+    case 'moderation-decided':
+    case 'account-suspended':
+    case 'account-reinstated':
+    case 'listing-reinstated': {
+      const words =
+        notice.kind === 'moderation-decided'
+          ? moderationDecidedWords(notice, lang)
+          : notice.kind === 'listing-reinstated'
+            ? listingReinstatedWords(notice, lang)
+            : accountSuspensionWords(notice, lang);
+      return {
+        subject: words.title,
+        blocks: [
+          ...words.paragraphs.map(paragraph),
+          ...(words.quote !== null ? [{ kind: 'quote', text: words.quote, indented: true } as Block] : []),
+          ...words.after.map(paragraph),
+          action(words.action.label, page(words.action.path)),
+        ],
+      };
+    }
+
+    case 'terms-announced': {
+      // A new version announced before it takes effect (terms, article 4.2): which one, from when, and where to read it.
+      const day = new Date(notice.effectiveAt).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      });
+      return lang === 'fr'
+        ? {
+            subject: `Nouvelles conditions d’utilisation : version ${notice.termsVersion}`,
+            blocks: [
+              paragraph(
+                `Akoste publie une nouvelle version de ses conditions d’utilisation, la version ${notice.termsVersion}. ` +
+                  `Elle s’appliquera à partir du ${day} ; d’ici là, la version en vigueur continue de s’appliquer.`,
+              ),
+              paragraph(
+                'Pour réserver ou publier une annonce après cette date, vous l’accepterez depuis votre compte. ' +
+                  'Si vous la refusez, vous pouvez fermer votre compte avant cette date, sans frais.',
+              ),
+              action('Lire les conditions', page('terms/')),
+            ],
+          }
+        : {
+            subject: `New terms of use: version ${notice.termsVersion}`,
+            blocks: [
+              paragraph(
+                `Akoste is publishing a new version of its terms of use, version ${notice.termsVersion}. ` +
+                  `It takes effect on ${day}; until then, the version in force still applies.`,
+              ),
+              paragraph(
+                'To book or publish a listing after that date, you will accept it from your account. ' +
+                  'If you refuse it, you may close your account before that date, free of charge.',
+              ),
+              action('Read the terms', page('terms/')),
+            ],
+          };
+    }
+
     case 'email-changed': {
       const at = arrivalTime(notice.at, 'UTC', lang);
       const to = masked(notice.email);
@@ -1076,6 +1143,10 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'host-debt-incurred':
     case 'monthly-donation-interrupted':
     case 'welcome':
+    case 'terms-announced':
+    case 'moderation-decided':
+    case 'account-suspended':
+    case 'account-reinstated':
     case 'invoice-issued':
     case 'deposit-hold-failed':
       return { accountId: notice.accountId };
@@ -1087,6 +1158,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'stay-paid':
     case 'setting-proposal-decided':
     case 'invoice-awaiting-host':
+    case 'listing-reinstated':
       return { accountId: notice.hostId };
     case 'arrival-instructions':
     case 'administrator-acting':

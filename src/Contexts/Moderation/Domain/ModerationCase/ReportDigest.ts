@@ -26,3 +26,28 @@ export function digestOfReport(content: ReportBindingContent): string {
   ].join('\n');
   return createHash('sha256').update(text, 'utf8').digest('hex');
 }
+
+/**
+ * What binds an administrator's approval of an answer to an appeal (ADR 117, ADR 154): the report the appeal was made on, what it
+ * is about, the appeal's reason and where it stands. An appeal answered between the approval and the answer is another digest.
+ */
+export interface AppealBindingContent {
+  reportId: string;
+  kind: string;
+  subjectId: string;
+  reason: string;
+  status: string;
+}
+
+/** The digest of an appeal: a SHA-256, in hex, of its binding content in a fixed order. */
+export function digestOfAppeal(content: AppealBindingContent): string {
+  const text = [
+    'appeal',
+    content.reportId,
+    content.kind,
+    content.subjectId,
+    content.reason,
+    content.status.toUpperCase(),
+  ].join('\n');
+  return createHash('sha256').update(text, 'utf8').digest('hex');
+}

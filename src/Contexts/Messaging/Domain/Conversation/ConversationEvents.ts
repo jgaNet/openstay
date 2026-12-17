@@ -41,6 +41,12 @@ export class MessageHiddenEvent extends DomainEvent<{
   messageId: string;
 }> {}
 
+/** A message hidden by an upheld report is shown again to both parties: the decision was reversed on appeal (ADR 154). */
+export class MessageShownAgainEvent extends DomainEvent<{
+  conversationId: string;
+  messageId: string;
+}> {}
+
 /** Someone reported a message of a conversation; the report has its own id, born here (ADR 58). */
 export class MessageReportedEvent extends DomainEvent<{
   reportId: string;

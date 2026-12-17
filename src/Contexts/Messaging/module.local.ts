@@ -23,12 +23,16 @@ import { ConversationStartedHandler } from '@Contexts/Messaging/Application/Even
 import { MessageReportedHandler } from '@Contexts/Messaging/Application/Events/MessageReportedHandler';
 import { MessageSentHandler } from '@Contexts/Messaging/Application/Events/MessageSentHandler';
 import { ReportUpheldIntegrationEventHandler } from '@Contexts/Messaging/Application/Events/ReportUpheldIntegrationEventHandler';
+import { ReportReversedIntegrationEventHandler } from '@Contexts/Messaging/Application/Events/ReportReversedIntegrationEventHandler';
 import {
   ConversationStartedEvent,
   MessageReportedEvent,
   MessageSentEvent,
 } from '@Contexts/Messaging/Domain/Conversation/ConversationEvents';
-import { ReportUpheldIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ModerationIntegrationEvents';
+import {
+  ReportReversedIntegrationEvent,
+  ReportUpheldIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/ModerationIntegrationEvents';
 import { PostgresAttachmentFiles } from '@Contexts/Messaging/Infrastructure/PostgresAttachmentFiles';
 import { PostgresConversationQueries } from '@Contexts/Messaging/Infrastructure/PostgresConversationQueries';
 import { PostgresConversations } from '@Contexts/Messaging/Infrastructure/PostgresConversations';
@@ -131,6 +135,10 @@ export function messagingWiring(
       {
         event: ReportUpheldIntegrationEvent,
         handlers: [new ReportUpheldIntegrationEventHandler(conversations)],
+      },
+      {
+        event: ReportReversedIntegrationEvent,
+        handlers: [new ReportReversedIntegrationEventHandler(conversations)],
       },
       {
         event: ApprovalGrantedIntegrationEvent,

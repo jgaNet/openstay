@@ -1,0 +1,15 @@
+operation: ClearTraderInformation
+context: Accounts
+mcp:
+  name: clear_trader_information
+  description: >-
+    Removes the signed-in host's trader information, when the host no longer lets as a professional: its listings then show
+    none. Call it only when the host says so. Refused as NotAHost for an account that is not a host.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [profile:write]
+execution:
+  idempotent: true

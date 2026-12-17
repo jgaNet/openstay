@@ -36,6 +36,8 @@ export const ACCOUNTS_SCHEMA = `
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS trader_legal_name TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS trader_registration_number TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS trader_address TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS trader_mediator_name TEXT;
+  ALTER TABLE accounts ADD COLUMN IF NOT EXISTS trader_mediator_website TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS language TEXT NOT NULL DEFAULT 'en';
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS terms_accepted TEXT;
   ALTER TABLE accounts ADD COLUMN IF NOT EXISTS demo INTEGER NOT NULL DEFAULT 0;
@@ -45,7 +47,7 @@ export const ACCOUNTS_SCHEMA = `
 `;
 
 const COLUMNS =
-  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, terms_accepted, demo, password_reset_json, welcomed_on, proof_attempts_json, version';
+  'id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, trader_mediator_name, trader_mediator_website, language, terms_accepted, demo, password_reset_json, welcomed_on, proof_attempts_json, version';
 
 type Row = {
   id: string;
@@ -67,6 +69,8 @@ type Row = {
   trader_legal_name: string | null;
   trader_registration_number: string | null;
   trader_address: string | null;
+  trader_mediator_name: string | null;
+  trader_mediator_website: string | null;
   language: string;
   terms_accepted: string | null;
   password_reset_json: string | null;
@@ -107,7 +111,7 @@ export class PostgresAccounts implements IAccounts {
 
     if (account.version === 0) {
       await this.database.run(
-        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, language, terms_accepted, demo, password_reset_json, welcomed_on, proof_attempts_json, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO accounts (id, email, password_hash, roles, suspended, session_epoch, email_verified, email_code_id, email_code, email_code_expires_at, email_code_wrong, two_factor_pending_secret, two_factor_secret, two_factor_last_step, two_factor_recovery, trader_legal_name, trader_registration_number, trader_address, trader_mediator_name, trader_mediator_website, language, terms_accepted, demo, password_reset_json, welcomed_on, proof_attempts_json, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         snapshot.id,
         snapshot.email,
         snapshot.passwordHash,
@@ -130,7 +134,7 @@ export class PostgresAccounts implements IAccounts {
     }
 
     const changes = await this.database.run(
-      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, trader_legal_name = ?, trader_registration_number = ?, trader_address = ?, language = ?, terms_accepted = ?, demo = ?, password_reset_json = ?, welcomed_on = ?, proof_attempts_json = ?, version = ? WHERE id = ? AND version = ?',
+      'UPDATE accounts SET email = ?, password_hash = ?, roles = ?, suspended = ?, session_epoch = ?, email_verified = ?, email_code_id = ?, email_code = ?, email_code_expires_at = ?, email_code_wrong = ?, two_factor_pending_secret = ?, two_factor_secret = ?, two_factor_last_step = ?, two_factor_recovery = ?, trader_legal_name = ?, trader_registration_number = ?, trader_address = ?, trader_mediator_name = ?, trader_mediator_website = ?, language = ?, terms_accepted = ?, demo = ?, password_reset_json = ?, welcomed_on = ?, proof_attempts_json = ?, version = ? WHERE id = ? AND version = ?',
       snapshot.email,
       snapshot.passwordHash,
       JSON.stringify(snapshot.roles),
@@ -207,10 +211,23 @@ function twoFactorColumns(snapshot: AccountSnapshot): [string | null, string | n
   ];
 }
 
-/** The trader columns, in the order the statements name them: all null while the host is private. */
-function traderColumns(snapshot: AccountSnapshot): [string | null, string | null, string | null] {
+/**
+ * The trader columns, in the order the statements name them: all null while the host is private, and the mediator's two null while
+ * it named none.
+ */
+function traderColumns(
+  snapshot: AccountSnapshot,
+): [string | null, string | null, string | null, string | null, string | null] {
   const trader = snapshot.trader;
-  return trader ? [trader.legalName, trader.registrationNumber, trader.address] : [null, null, null];
+  return trader
+    ? [
+        trader.legalName,
+        trader.registrationNumber,
+        trader.address,
+        trader.mediator?.name ?? null,
+        trader.mediator?.website ?? null,
+      ]
+    : [null, null, null, null, null];
 }
 
 /**
@@ -260,6 +277,10 @@ function toSnapshot(row: Row): AccountSnapshot {
             legalName: row.trader_legal_name,
             registrationNumber: row.trader_registration_number as string,
             address: row.trader_address as string,
+            mediator:
+              row.trader_mediator_name === null
+                ? null
+                : { name: row.trader_mediator_name, website: row.trader_mediator_website as string },
           },
     language: row.language,
     termsAccepted: row.terms_accepted,

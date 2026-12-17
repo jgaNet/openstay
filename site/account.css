@@ -5,6 +5,12 @@
   place-items: start center;
   padding-block: 40px 60px;
 }
+/* On a phone the header is already near the top: the page starts closer under it. */
+@media (max-width: 560px) {
+  .auth {
+    padding-block-start: 24px;
+  }
+}
 .auth-card {
   width: 100%;
   max-width: 440px;
@@ -36,6 +42,7 @@
 .field input[type='password'],
 .field input[type='text'],
 .field input[type='number'],
+.field input[type='url'],
 .field textarea {
   width: 100%;
   border: 1px solid var(--line);
@@ -203,6 +210,12 @@
   display: grid;
   gap: 16px;
 }
+/* A block of the column (a list, a booking's details) is part of the page, not one of the site's landing sections: the page's
+   own top margin is its only one, so a sub-tab or a title starts right under it. */
+.account-col > section:not(.auth-card) {
+  padding-top: 0;
+  border-top: 0;
+}
 .account-col h1 {
   font-size: 1.8rem;
   margin: 0;
@@ -262,7 +275,7 @@
   padding: 12px 14px;
 }
 .terms-text {
-  max-height: 260px;
+  max-height: 360px;
   overflow: auto;
   white-space: pre-wrap;
   background: var(--bg);
@@ -1911,4 +1924,136 @@
 .notice-empty {
   padding: 18px 0;
   color: var(--muted);
+}
+
+/* The terms read as they are written in the account's card (terms-text.js): paragraphs, not a block of preformatted text. */
+div.terms-text {
+  white-space: normal;
+  line-height: 1.55;
+}
+div.terms-text h3 {
+  margin: 1.2rem 0 0.4rem;
+  font-size: 1rem;
+}
+div.terms-text .terms-title {
+  margin-top: 0;
+}
+div.terms-text p {
+  margin: 0 0 0.6rem;
+}
+
+/* The account page's cards fold under their title (details/summary): the page reads as a list of what an account has, and a card
+   opens on a click, on the address's fragment, or by itself when something is left to do in it. */
+.fold-card {
+  padding: 0;
+}
+/* The site frames a details element as a box of its own and greys its paragraphs (styles.css): a fold is the card itself, and
+   its paragraphs keep their own colour. At the specificity of `details p`, so that every class still wins over it. */
+.fold,
+.subfold {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+}
+html :where(.fold, .subfold) p {
+  color: inherit;
+  margin: 1em 0;
+}
+.fold > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 24px;
+  border-radius: 24px;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary h2 {
+  margin: 0;
+  flex: 1;
+}
+.fold > summary::after {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: translateY(-3px) rotate(45deg);
+  transition: transform 0.2s ease;
+}
+.fold[open] > summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+.fold > summary:hover h2 {
+  color: var(--accent);
+}
+.fold > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+.fold-body {
+  padding: 2px 24px 22px;
+}
+/* The account's cards sit closer than the page's other blocks: folded, they read as one list. */
+.account-col > .fold-card + .fold-card {
+  margin-top: -6px;
+}
+/* A part of an open card that folds too (changing the email, in the identity). */
+.fold .subfold {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.subfold > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.subfold > summary::-webkit-details-marker {
+  display: none;
+}
+.subfold > summary h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.subfold > summary::after {
+  content: '+';
+  font-size: 1.2rem;
+  line-height: 1;
+  color: var(--muted);
+}
+.subfold[open] > summary::after {
+  content: '−';
+}
+.subfold[open] > summary {
+  margin-bottom: 8px;
+}
+.subfold > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fold > summary::after {
+    transition: none;
+  }
+}
+@media (max-width: 560px) {
+  .fold > summary {
+    padding: 14px 18px;
+    border-radius: 18px;
+  }
+  .fold-body {
+    padding: 2px 18px 18px;
+  }
 }

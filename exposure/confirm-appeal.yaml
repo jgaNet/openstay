@@ -1,0 +1,19 @@
+operation: ConfirmAppeal
+context: Moderation
+mcp:
+  name: confirm_appeal
+  description: >-
+    For an administrator other than the one who took the decision: Confirms the decision an appeal contests: it stands, with a note of 1 to 500 characters that is sent to
+    the person concerned, on the administrator's approval. Read the appeal with list_appeals, ask the approval with
+    request_approval (operation "ConfirmAppeal", intentionId the report's id, digest its digest), and call with the approvalId once
+    they granted on Akoste's page. Answers the report's id and how the appeal was answered. Refused NotAllowed to anyone who is
+    not an administrator, CannotAnswerOwnDecision to the administrator who decided, NoOpenAppeal when none waits, ApprovalMismatch
+    when the appeal changed since.
+  read_only: false
+  risk: L3
+  approval: required
+security:
+  caller: signed-in
+  scopes: [moderation:write]
+execution:
+  idempotent: false

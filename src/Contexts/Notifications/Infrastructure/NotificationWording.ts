@@ -1,5 +1,10 @@
 import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
 import { pushMessageOf } from '@Contexts/Notifications/Infrastructure/WebPushNoticePush';
+import {
+  accountSuspensionWords,
+  listingReinstatedWords,
+  moderationDecidedWords,
+} from '@Contexts/Notifications/Infrastructure/ModerationNoticeWords';
 
 /** A notification as the inbox words it: a title, a line, and the page of the site where the account acts on it. */
 export interface NotificationWords {
@@ -34,6 +39,11 @@ export const LISTED_KINDS = [
   'deposit-hold-failed',
   'host-debt-incurred',
   'welcome',
+  'terms-announced',
+  'moderation-decided',
+  'account-suspended',
+  'account-reinstated',
+  'listing-reinstated',
 ] as const;
 
 /**
@@ -169,6 +179,34 @@ export function notificationWordsOf(notice: NoticeToSend): NotificationWords | n
         ['Votre passeport a reçu son premier tampon.', 'Your passport got its first stamp.'],
         page('passport/'),
       );
+    case 'terms-announced': {
+      const day = new Date(notice.effectiveAt).toLocaleDateString(fr ? 'fr-FR' : 'en-GB', {
+        dateStyle: 'long',
+        timeZone: 'UTC',
+      });
+      return say(
+        ['Nouvelles conditions d’utilisation', 'New terms of use'],
+        [
+          `La version ${notice.termsVersion} des conditions d’utilisation s’appliquera le ${day}.`,
+          `Version ${notice.termsVersion} of the terms of use takes effect on ${day}.`,
+        ],
+        page('terms/'),
+      );
+    }
+    case 'moderation-decided':
+    case 'account-suspended':
+    case 'account-reinstated':
+    case 'listing-reinstated': {
+      // A decision told to the person it concerns (ADR 154): the same words as its email, the line the inbox shows.
+      const lang = fr ? 'fr' : 'en';
+      const words =
+        notice.kind === 'moderation-decided'
+          ? moderationDecidedWords(notice, lang)
+          : notice.kind === 'listing-reinstated'
+            ? listingReinstatedWords(notice, lang)
+            : accountSuspensionWords(notice, lang);
+      return { title: words.title, body: words.line, url: page(words.action.path) };
+    }
     default:
       return null;
   }

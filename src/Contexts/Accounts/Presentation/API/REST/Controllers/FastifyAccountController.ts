@@ -243,19 +243,31 @@ export class FastifyAccountController {
     return reply.acceptCommand(UnmarkAccountAsDemoCommandEvent.set({ accountId: req.params.id }));
   }
 
-  /** Accepted at once: an administrator publishes a version of the terms; anyone else is refused at once, as a 403 (request 98). */
-  async publishTerms(req: FastifyRequest<{ Body: { version: string; text: string } }>, reply: FastifyReply) {
+  /**
+   * Accepted at once: an administrator publishes a version of the terms, taking effect at `effectiveAt` or as early as the notice
+   * allows (terms, article 4.2); anyone else is refused at once, as a 403 (request 98).
+   */
+  async publishTerms(
+    req: FastifyRequest<{ Body: { version: string; text: string; effectiveAt?: string } }>,
+    reply: FastifyReply,
+  ) {
     const refused = await this.#refusedAtOnce(req, req.auth.subjectId ?? '');
     if (refused) return reply.code(refused.status).send({ message: refused.message });
-    return reply.acceptCommand(PublishTermsCommandEvent.set({ version: req.body.version, text: req.body.text }));
+    const { version, text, effectiveAt } = req.body;
+    return reply.acceptCommand(
+      PublishTermsCommandEvent.set({ version, text, ...(effectiveAt !== undefined ? { effectiveAt } : {}) }),
+    );
   }
 
-  /** Accepted at once: the signed-in account accepts a version of the terms; only the current one is accepted (request 98). */
+  /**
+   * Accepted at once: the signed-in account accepts a version of the terms; only the one in force, or the next one announced, is
+   * accepted (request 98).
+   */
   async acceptTerms(req: FastifyRequest<{ Body: { version: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(AcceptTermsCommandEvent.set({ version: req.body.version }));
   }
 
-  /** Anyone reads the current version of the terms; 404 while none is published (request 98). */
+  /** Anyone reads the version of the terms in force and the next one announced; 404 while none is in force (request 98). */
   async getCurrentTerms(req: FastifyRequest, reply: FastifyReply) {
     const result = await this.#module.getQuery(GetCurrentTermsQueryHandler).handle(undefined, req.executionContext);
     return result.isSuccess() ? result.data : reply.code(404).send({ message: result.error.message });

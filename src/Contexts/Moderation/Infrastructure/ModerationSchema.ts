@@ -7,6 +7,9 @@
  *
  * An account's watch (ADR 71) is one row per account, with the cancellations and first messages that can still count, and a flag one row
  * per flag raised; one flag of a kind per account and day is also what the database holds to.
+ *
+ * A case keeps the account its subject belongs to (`owner_id`, ADR 154): null for a case kept before, until a new report of it. A report
+ * keeps the appeal made on it, if any: its reason, when, and how and by whom it was answered (`appeal_*`, all null without one).
  */
 export const MODERATION_SCHEMA = `
   CREATE TABLE IF NOT EXISTS reports (
@@ -74,6 +77,14 @@ export const MODERATION_SCHEMA = `
   CREATE UNIQUE INDEX IF NOT EXISTS moderation_case_reports_one_open_listing
     ON moderation_case_reports (subject_id, reporter_id) WHERE status = 'OPEN' AND subject_kind = 'listing';
   CREATE INDEX IF NOT EXISTS moderation_case_reports_queue ON moderation_case_reports (status, reported_at, seq);
+  ALTER TABLE moderation_subject_cases ADD COLUMN IF NOT EXISTS owner_id TEXT;
+  ALTER TABLE moderation_case_reports ADD COLUMN IF NOT EXISTS appeal_reason TEXT;
+  ALTER TABLE moderation_case_reports ADD COLUMN IF NOT EXISTS appeal_made_at TEXT;
+  ALTER TABLE moderation_case_reports ADD COLUMN IF NOT EXISTS appeal_status TEXT;
+  ALTER TABLE moderation_case_reports ADD COLUMN IF NOT EXISTS appeal_note TEXT;
+  ALTER TABLE moderation_case_reports ADD COLUMN IF NOT EXISTS appeal_answered_by TEXT;
+  ALTER TABLE moderation_case_reports ADD COLUMN IF NOT EXISTS appeal_answered_at TEXT;
+  CREATE INDEX IF NOT EXISTS moderation_case_reports_appeals ON moderation_case_reports (appeal_status, appeal_made_at);
   INSERT INTO moderation_subject_cases (id, subject_kind, subject_id, version)
     SELECT id, 'listing', listing_id, version FROM moderation_cases
     ON CONFLICT DO NOTHING;

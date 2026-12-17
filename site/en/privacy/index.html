@@ -55,17 +55,24 @@
         <section id="data">
           <h2>The data, why, and for how long</h2>
           <div style="overflow-x:auto"><table class="legal-table">
-            <thead><tr><th scope="col">Data</th><th scope="col">Why</th><th scope="col">How long</th></tr></thead>
+            <thead><tr><th scope="col">Data</th><th scope="col">Why</th><th scope="col">Legal basis</th><th scope="col">How long</th></tr></thead>
             <tbody>
-              <tr><td>Your account: email address, language, roles (traveller, host), the terms you accepted, a hash of your password (never the password)</td><td>To identify you, write to you, apply the terms you accepted</td><td>While the account is open; on closing, the email and password are erased</td></tr>
-              <tr><td>Your bookings: listing, dates, guests, amounts, conditions, history</td><td>To carry out the booking, the payment, the cancellation and the refund</td><td>Kept after the account is closed, without your email, for accounting obligations</td></tr>
-              <tr><td>Your payments: amounts, state, the provider’s reference. Akoste never receives the card number</td><td>To collect for the host, refund, pay out</td><td>As the bookings</td></tr>
-              <tr><td>Hosts: bank details (IBAN) for payouts, town registration number, listings, photos (public), arrival instructions (private)</td><td>To pay out your stays, publish your listings, welcome your guests</td><td>While the listing or the account exists; listings are archived on closing</td></tr>
-              <tr><td>A listing’s verification documents (identity document, proof of the home)</td><td>To verify a listing at its host’s request</td><td>Deleted as soon as the administrator decides, accepted or refused</td></tr>
-              <tr><td>Messages between traveller and host, attachments, reports, reviews, claims</td><td>To let you talk, to moderate, to settle a dispute</td><td>While the booking or the conversation exists</td></tr>
-              <tr><td>Connected AI assistants: the assistant, the permissions granted (read, write), the approvals given to engaging operations</td><td>To know who acts for you and do only what you granted</td><td>Until you revoke the access</td></tr>
+              <tr><td>Your account: email address, language, roles (traveller, host), the terms you accepted, a hash of your password (never the password)</td><td>To identify you, write to you, apply the terms you accepted</td><td>Contract</td><td>While the account is open; on closing, the email and password are erased</td></tr>
+              <tr><td>Your passport: first name, last name, presentation, languages, city, photo, stamps (your completed stays), visas (verified email, two-factor authentication)</td><td>To introduce you to hosts; you choose what a host sees of it</td><td>Contract</td><td>While the account is open; the photo is deleted when you remove it</td></tr>
+              <tr><td>Your bookings: listing, dates, guests, amounts, conditions, history</td><td>To carry out the booking, the payment, the cancellation and the refund</td><td>Contract, then legal obligation</td><td>Ten years after the financial year, without your email once the account is closed (French Commercial Code, article L123-22)</td></tr>
+              <tr><td>Your payments: amounts, state, the provider’s reference. Akoste never receives the card number</td><td>To collect for the host, refund, pay out</td><td>Contract, then legal obligation</td><td>As the bookings</td></tr>
+              <tr><td>Event venues: card check and security deposit (amount held at Stripe, released or kept, damage claim)</td><td>To protect the host against damage</td><td>Contract</td><td>As the bookings</td></tr>
+              <tr><td>Hosts: bank details (IBAN) for payouts, town registration number, listings, photos (public), arrival instructions (private)</td><td>To pay out your stays, publish your listings, welcome your guests</td><td>Contract; legal obligation for the registration number</td><td>While the listing or the account exists; listings are archived on closing</td></tr>
+              <tr><td>Professional hosts and income: name or company name, address, company number, VAT number, invoices issued, income received through Akoste</td><td>To tell travellers who lets to them, to report hosts’ income to the tax authority (DAC7 directive, French Tax Code article 242 bis)</td><td>Legal obligation</td><td>Ten years</td></tr>
+              <tr><td>A listing’s verification documents (identity document, proof of the home)</td><td>To verify a listing at its host’s request</td><td>Contract (your request)</td><td>Deleted as soon as the administrator decides, accepted or refused</td></tr>
+              <tr><td>Messages between traveller and host, attachments, reports, reviews, claims, messages to Akoste’s team</td><td>To let you talk, to moderate, to settle a dispute</td><td>Contract; legal obligation for moderation (Digital Services Act)</td><td>While the booking or the conversation exists</td></tr>
+              <tr><td>Notifications: your devices’ notification subscriptions, preferences, notifications received and read</td><td>To tell you what happens to your stays and listings</td><td>Contract; your consent for device notifications, given in the browser</td><td>Until you unsubscribe, or while the account is open</td></tr>
+              <tr><td>Donations: amount, date, and your name only if you choose to make it public</td><td>To receive the donation, show it in the project’s transparency if you wish</td><td>Contract, then legal obligation</td><td>Ten years</td></tr>
+              <tr><td>Administration log: moderation decisions, an administrator’s access to an account (who, when, why; the account holder is told by email)</td><td>To prove what was decided and by whom, to keep accounts secure</td><td>Legitimate interest; legal obligation for moderation</td><td>Five years (French Civil Code, article 2224)</td></tr>
+              <tr><td>Connected AI assistants: the assistant, the permissions granted (read, write), the approvals given to engaging operations</td><td>To know who acts for you and do only what you granted</td><td>Contract</td><td>Until you revoke the access</td></tr>
             </tbody>
           </table></div>
+          <p class="sub" style="max-width: 75ch; margin-top: 1rem">The legal basis is one of article 6 of the GDPR: the <strong>contract</strong> the terms of use make, a <strong>legal obligation</strong> (accounting, tax, moderation), EXOSTIC’s <strong>legitimate interest</strong> in keeping the service secure and keeping proof of its decisions, or your <strong>consent</strong>, which you can withdraw at any time. Data whose period has passed is erased or made anonymous.</p>
 
         </section>
 
@@ -83,15 +90,31 @@
             <li><strong>Stripe</strong>: card payments and payouts to hosts. Card data is entered at Stripe.</li>
             <li><strong>Auth0 (Okta)</strong>: AI assistants’ sign-in, over OAuth.</li>
             <li><strong>OVHcloud</strong>: hosting of the application and the database, in France (Gravelines), and sending emails.</li>
-            <li><strong>Google Cloud Storage</strong>: storage of the listings’ photos, which are public.</li>
+            <li><strong>Google Cloud Storage</strong>: storage of the listings’ and passports’ photos.</li>
+            <li><strong>GitHub (Microsoft)</strong>: hosting of the site’s pages, which receives its visitors’ IP addresses.</li>
+            <li><strong>The tax authority</strong>: hosts’ income, as the law requires (DAC7); and any authority that asks for it in the cases the law provides.</li>
             <li>No data is sold, nor used for advertising.</li>
           </ul>
 
         </section>
 
+        <section id="transfers">
+          <h2>Outside the European Union</h2>
+          <p class="sub" style="max-width: 75ch">The database and the application are in France. Stripe, Auth0 (Okta), Google and GitHub may process some data in the United States. These transfers rely on the European Commission’s adequacy decision for companies certified under the EU–US Data Privacy Framework, and otherwise on the Commission’s standard contractual clauses. A copy of these safeguards can be asked for at <a href="mailto:akoste@exostic.com">akoste@exostic.com</a>.</p>
+
+        </section>
+
+        <section id="security">
+          <h2>Security, age and automated decisions</h2>
+          <p class="sub" style="max-width: 75ch">Exchanges are encrypted (HTTPS), passwords are kept only as a hash, two-factor authentication is offered, and an administrator reaches an account only for one hour, telling its holder by email. A data breach that presents a risk is notified to the CNIL within seventy-two hours, and to you when the risk is high.</p>
+          <p class="sub" style="max-width: 75ch">Akoste is for adults only. If you learn that a minor opened an account, write to us: the account will be closed and its data erased.</p>
+          <p class="sub" style="max-width: 75ch">No decision with legal effects on you is taken on automated processing alone, and no advertising profile is built. The automatic rules (a payment deadline, a review window) are those of the terms of use, which also describe how search results are ranked.</p>
+
+        </section>
+
         <section id="rights">
           <h2>Your rights</h2>
-          <p class="sub" style="max-width: 75ch">You can ask for access to your data, its correction, its erasure, its portability, or object to a processing. Exporting your data and closing your account exist in the API (<code>GET /v1/accounts/me/export</code>, <code>POST /v1/accounts/me/close</code>) and are coming to your account page; until then, write to <a href="mailto:akoste@exostic.com">akoste@exostic.com</a>. Closing is refused while a stay is to come. You can also complain to your data protection authority (in France, the CNIL, cnil.fr).</p>
+          <p class="sub" style="max-width: 75ch">You can ask for access to your data, its correction, its erasure, its portability, or object to a processing. Exporting your data and closing your account exist in the API (<code>GET /v1/accounts/me/export</code>, <code>POST /v1/accounts/me/close</code>) and are coming to your account page; until then, write to <a href="mailto:akoste@exostic.com">akoste@exostic.com</a>. Closing is refused while a stay is to come. You can also complain to your data protection authority (in France, the CNIL, 3 place de Fontenoy, TSA 80715, 75334 Paris Cedex 07, cnil.fr). You are answered within one month, which can be extended by two months for a complex request; an identity document may be asked for if your identity is in doubt. You can also set instructions on what becomes of your data after your death (French Data Protection Act, article 85). EXOSTIC has not appointed a data protection officer: the address above stands in for one.</p>
 
         </section>
 
@@ -103,7 +126,7 @@
 
         <section id="changes">
           <h2>Changes</h2>
-          <p class="sub" style="max-width: 75ch">This page says what the code published on GitHub does; it changes with it. Last updated: 6 December 2026.</p>
+          <p class="sub" style="max-width: 75ch">This page says what the code published on GitHub does; it changes with it. Last updated: 16 December 2026.</p>
 
         </section>
 

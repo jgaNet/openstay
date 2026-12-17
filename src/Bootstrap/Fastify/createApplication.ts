@@ -700,7 +700,7 @@ export async function createApplication({
     // Changing a listing's currency asks Booking whether it has a booking or a quote still valid (feature 87, ADR 86).
     new BookingCommitments(new PostgresBookingQueries(database, clock), new PostgresQuoteQueries(database)),
     // Publishing a listing needs the caller to have accepted the terms in force, which Accounts keeps (request 98, ADR 96).
-    new ListingsAccountsTermsAcceptances(accounts.accountQueries),
+    new ListingsAccountsTermsAcceptances(accounts.accountQueries, clock),
     photoFiles,
     photoFetcher,
     // Publishing a listing an agent asks for runs on the person's approval, used once in a transaction of Accounts' own (ADR 100).
@@ -819,7 +819,7 @@ export async function createApplication({
     // Regulations for the cap, from Regulations' read model (feature 93, ADR 92).
     new CityNightCapsOfRegulations(regulations.queries),
     // Booking needs the traveller to have accepted the terms in force, and keeps the version a booking is made under (request 98, ADR 96).
-    new BookingAccountsTermsAcceptances(accounts.accountQueries),
+    new BookingAccountsTermsAcceptances(accounts.accountQueries, clock),
     // A booking an agent asks for runs on the person's approval, used once in a transaction of Accounts' own (ADR 100, after ADR 47).
     new BookingAccountsApprovals(new PostgresApprovalUses(database)),
     // A free stay is asked for by a traveller whose card Payments verified, never charged; Booking asks from Payments' read model

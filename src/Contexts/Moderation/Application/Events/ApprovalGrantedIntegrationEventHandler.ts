@@ -6,6 +6,8 @@ import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/Integ
 
 import { DismissReportCommandEvent } from '@Contexts/Moderation/Application/Commands/DismissReport/DismissReportCommandEvent';
 import { UpholdReportCommandEvent } from '@Contexts/Moderation/Application/Commands/UpholdReport/UpholdReportCommandEvent';
+import { ConfirmAppealCommandEvent } from '@Contexts/Moderation/Application/Commands/ConfirmAppeal/ConfirmAppealCommandEvent';
+import { ReverseAppealCommandEvent } from '@Contexts/Moderation/Application/Commands/ReverseAppeal/ReverseAppealCommandEvent';
 import { IApprovals } from '@Contexts/Moderation/Application/Ports/IApprovals';
 import { refusalOf } from '@SharedKernel/Application/Approvals';
 import { ApprovalArgumentsMissing } from '@Contexts/Moderation/Domain/ModerationCase/ApprovalExceptions';
@@ -37,6 +39,14 @@ const COMMANDS: Record<string, Build> = {
   UpholdReport: (reportId, args, approvalId) =>
     needs(args, { note: 'string' }, () =>
       UpholdReportCommandEvent.set({ reportId, note: String(args.note), approvalId }),
+    ),
+  ConfirmAppeal: (reportId, args, approvalId) =>
+    needs(args, { note: 'string' }, () =>
+      ConfirmAppealCommandEvent.set({ reportId, note: String(args.note), approvalId }),
+    ),
+  ReverseAppeal: (reportId, args, approvalId) =>
+    needs(args, { note: 'string' }, () =>
+      ReverseAppealCommandEvent.set({ reportId, note: String(args.note), approvalId }),
     ),
 };
 

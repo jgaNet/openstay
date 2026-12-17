@@ -17,7 +17,7 @@ export class GetMyAccountQueryHandler extends QueryHandler<IAccountQueries, void
     const language = await this.queries.findLanguage(account.id);
     if (language === null) return Result.fail(new NotFoundException('Accounts', 'Account not found'));
 
-    const terms = await this.queries.findTermsAcceptance(account.id);
-    return Result.ok({ ...account, language, termsAccepted: terms.accepted });
+    const termsAccepted = await this.queries.findTermsAccepted(account.id);
+    return Result.ok({ ...account, language, termsAccepted });
   }
 }

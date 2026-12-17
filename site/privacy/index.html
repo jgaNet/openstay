@@ -55,17 +55,24 @@
         <section id="donnees">
           <h2>Les données, pourquoi, et combien de temps</h2>
           <div style="overflow-x:auto"><table class="legal-table">
-            <thead><tr><th scope="col">Données</th><th scope="col">Pourquoi</th><th scope="col">Durée</th></tr></thead>
+            <thead><tr><th scope="col">Données</th><th scope="col">Pourquoi</th><th scope="col">Fondement</th><th scope="col">Durée</th></tr></thead>
             <tbody>
-              <tr><td>Votre compte : adresse e-mail, langue, rôles (voyageur, hôte), date d’acceptation des conditions, empreinte du mot de passe (jamais le mot de passe)</td><td>Vous identifier, vous écrire, appliquer les conditions acceptées</td><td>Tant que le compte est ouvert ; à la fermeture, l’e-mail et le mot de passe sont effacés</td></tr>
-              <tr><td>Vos réservations : logement, dates, voyageurs, montants, conditions, historique</td><td>Exécuter la réservation, le paiement, l’annulation et le remboursement</td><td>Gardées après la fermeture du compte, sans votre e-mail, pour les obligations comptables</td></tr>
-              <tr><td>Vos paiements : montants, état, référence du prestataire. Le numéro de carte n’est jamais reçu par Akoste</td><td>Encaisser pour l’hôte, rembourser, verser</td><td>Comme les réservations</td></tr>
-              <tr><td>Hôtes : coordonnées bancaires (IBAN) pour les versements, numéro d’enregistrement en mairie, annonces, photos (publiques), instructions d’arrivée (privées)</td><td>Verser l’argent de vos séjours, publier vos annonces, accueillir vos voyageurs</td><td>Tant que l’annonce ou le compte existe ; les annonces sont archivées à la fermeture</td></tr>
-              <tr><td>Documents de vérification d’une annonce (pièce d’identité, justificatif du logement)</td><td>Vérifier une annonce à la demande de son hôte</td><td>Supprimés dès la décision de l’administrateur, acceptée ou refusée</td></tr>
-              <tr><td>Messages entre voyageur et hôte, pièces jointes, signalements, avis, réclamations</td><td>Permettre l’échange, modérer, régler un litige</td><td>Tant que la réservation ou la conversation existe</td></tr>
-              <tr><td>Assistants IA connectés : l’assistant, les permissions accordées (lecture, écriture), les accords donnés aux opérations engageantes</td><td>Savoir qui agit pour vous et ne faire que ce que vous avez accordé</td><td>Jusqu’à ce que vous retiriez l’accès</td></tr>
+              <tr><td>Votre compte : adresse e-mail, langue, rôles (voyageur, hôte), date d’acceptation des conditions, empreinte du mot de passe (jamais le mot de passe)</td><td>Vous identifier, vous écrire, appliquer les conditions acceptées</td><td>Contrat</td><td>Tant que le compte est ouvert ; à la fermeture, l’e-mail et le mot de passe sont effacés</td></tr>
+              <tr><td>Votre passeport : prénom, nom, présentation, langues, ville, photo, tampons (vos séjours terminés), visas (e-mail vérifié, double authentification)</td><td>Vous présenter aux hôtes ; vous choisissez ce qu’un hôte en voit</td><td>Contrat</td><td>Tant que le compte est ouvert ; la photo est supprimée quand vous la retirez</td></tr>
+              <tr><td>Vos réservations : logement, dates, voyageurs, montants, conditions, historique</td><td>Exécuter la réservation, le paiement, l’annulation et le remboursement</td><td>Contrat, puis obligation légale</td><td>Dix ans après l’exercice comptable, sans votre e-mail une fois le compte fermé (article L123-22 du Code de commerce)</td></tr>
+              <tr><td>Vos paiements : montants, état, référence du prestataire. Le numéro de carte n’est jamais reçu par Akoste</td><td>Encaisser pour l’hôte, rembourser, verser</td><td>Contrat, puis obligation légale</td><td>Comme les réservations</td></tr>
+              <tr><td>Lieux d’événement : vérification de la carte et dépôt de garantie (montant bloqué chez Stripe, levée ou retenue, réclamation pour dégâts)</td><td>Garantir l’hôte contre les dégâts</td><td>Contrat</td><td>Comme les réservations</td></tr>
+              <tr><td>Hôtes : coordonnées bancaires (IBAN) pour les versements, numéro d’enregistrement en mairie, annonces, photos (publiques), instructions d’arrivée (privées)</td><td>Verser l’argent de vos séjours, publier vos annonces, accueillir vos voyageurs</td><td>Contrat ; obligation légale pour le numéro d’enregistrement</td><td>Tant que l’annonce ou le compte existe ; les annonces sont archivées à la fermeture</td></tr>
+              <tr><td>Hôtes professionnels et revenus : nom ou raison sociale, adresse, SIREN, numéro de TVA, factures émises, revenus perçus par l’intermédiaire d’Akoste</td><td>Informer les voyageurs de qui leur loue, déclarer les revenus des hôtes à l’administration fiscale (directive DAC7, article 242 bis du Code général des impôts)</td><td>Obligation légale</td><td>Dix ans</td></tr>
+              <tr><td>Documents de vérification d’une annonce (pièce d’identité, justificatif du logement)</td><td>Vérifier une annonce à la demande de son hôte</td><td>Contrat (votre demande)</td><td>Supprimés dès la décision de l’administrateur, acceptée ou refusée</td></tr>
+              <tr><td>Messages entre voyageur et hôte, pièces jointes, signalements, avis, réclamations, messages à l’équipe d’Akoste</td><td>Permettre l’échange, modérer, régler un litige</td><td>Contrat ; obligation légale pour la modération (règlement sur les services numériques)</td><td>Tant que la réservation ou la conversation existe</td></tr>
+              <tr><td>Notifications : abonnements aux notifications de vos appareils, préférences, notifications reçues et lues</td><td>Vous prévenir de ce qui arrive à vos séjours et annonces</td><td>Contrat ; votre accord pour les notifications de l’appareil, donné dans le navigateur</td><td>Jusqu’à ce que vous vous désabonniez, ou tant que le compte est ouvert</td></tr>
+              <tr><td>Dons : montant, date, et votre nom seulement si vous choisissez de le rendre public</td><td>Recevoir le don, l’afficher dans la transparence du projet si vous le voulez</td><td>Contrat, puis obligation légale</td><td>Dix ans</td></tr>
+              <tr><td>Journal d’administration : décisions de modération, accès d’un administrateur à un compte (qui, quand, pourquoi ; le titulaire en est prévenu par e-mail)</td><td>Prouver ce qui a été décidé et par qui, sécuriser les comptes</td><td>Intérêt légitime ; obligation légale pour la modération</td><td>Cinq ans (article 2224 du Code civil)</td></tr>
+              <tr><td>Assistants IA connectés : l’assistant, les permissions accordées (lecture, écriture), les accords donnés aux opérations engageantes</td><td>Savoir qui agit pour vous et ne faire que ce que vous avez accordé</td><td>Contrat</td><td>Jusqu’à ce que vous retiriez l’accès</td></tr>
             </tbody>
           </table></div>
+          <p class="sub" style="max-width: 75ch; margin-top: 1rem">Le fondement est celui de l’article 6 du RGPD : le <strong>contrat</strong> que sont les conditions d’utilisation, une <strong>obligation légale</strong> (comptable, fiscale, de modération), l’<strong>intérêt légitime</strong> d’EXOSTIC à sécuriser le service et à garder la preuve de ses décisions, ou votre <strong>consentement</strong>, que vous pouvez retirer à tout moment. Une donnée dont la durée est passée est effacée ou rendue anonyme.</p>
 
         </section>
 
@@ -83,15 +90,31 @@
             <li><strong>Stripe</strong> : le paiement par carte et les versements aux hôtes. Les données de carte sont saisies chez Stripe.</li>
             <li><strong>Auth0 (Okta)</strong> : la connexion des assistants IA par OAuth.</li>
             <li><strong>OVHcloud</strong> : l'hébergement de l'application et de la base de données, en France (Gravelines), et l'envoi des e-mails.</li>
-            <li><strong>Google Cloud Storage</strong> : le stockage des photos des annonces, qui sont publiques.</li>
+            <li><strong>Google Cloud Storage</strong> : le stockage des photos des annonces et des passeports.</li>
+            <li><strong>GitHub (Microsoft)</strong> : l’hébergement des pages du site, qui reçoit l’adresse IP de ses visiteurs.</li>
+            <li><strong>L’administration fiscale</strong> : les revenus des hôtes, comme la loi l’impose (DAC7) ; et toute autorité qui le demande dans les cas prévus par la loi.</li>
             <li>Aucune donnée n'est vendue, ni utilisée pour de la publicité.</li>
           </ul>
 
         </section>
 
+        <section id="transferts">
+          <h2>Hors de l’Union européenne</h2>
+          <p class="sub" style="max-width: 75ch">La base de données et l’application sont en France. Stripe, Auth0 (Okta), Google et GitHub peuvent traiter certaines données aux États-Unis. Ces transferts reposent sur la décision d’adéquation de la Commission européenne pour les entreprises certifiées au cadre de protection des données UE–États-Unis (Data Privacy Framework), et sinon sur les clauses contractuelles types de la Commission. Une copie de ces garanties peut être demandée à <a href="mailto:akoste@exostic.com">akoste@exostic.com</a>.</p>
+
+        </section>
+
+        <section id="securite">
+          <h2>Sécurité, âge et décisions automatiques</h2>
+          <p class="sub" style="max-width: 75ch">Les échanges sont chiffrés (HTTPS), les mots de passe ne sont gardés que sous forme d’empreinte, la double authentification est proposée, et un administrateur n’accède à un compte que pour une heure, en prévenant son titulaire par e-mail. Une violation de données qui présente un risque est notifiée à la CNIL dans les soixante-douze heures, et à vous lorsque le risque est élevé.</p>
+          <p class="sub" style="max-width: 75ch">Akoste est réservé aux personnes majeures. Si vous apprenez qu’un mineur a ouvert un compte, écrivez-nous : le compte sera fermé et ses données effacées.</p>
+          <p class="sub" style="max-width: 75ch">Aucune décision produisant des effets juridiques à votre égard n’est prise sur le seul fondement d’un traitement automatisé, et aucun profil publicitaire n’est établi. Les règles automatiques (une échéance de paiement, une fenêtre d’avis) sont celles des conditions d’utilisation ; le classement des résultats de recherche y est décrit.</p>
+
+        </section>
+
         <section id="droits">
           <h2>Vos droits</h2>
-          <p class="sub" style="max-width: 75ch">Vous pouvez demander l'accès à vos données, leur rectification, leur effacement, leur portabilité, ou vous opposer à un traitement. L'export de vos données et la fermeture du compte existent dans l'API (<code>GET /v1/accounts/me/export</code>, <code>POST /v1/accounts/me/close</code>) et arrivent sur la page de votre compte ; en attendant, écrivez à <a href="mailto:akoste@exostic.com">akoste@exostic.com</a>. La fermeture est refusée tant qu'un séjour est à venir. Vous pouvez aussi saisir la CNIL (cnil.fr).</p>
+          <p class="sub" style="max-width: 75ch">Vous pouvez demander l'accès à vos données, leur rectification, leur effacement, leur portabilité, ou vous opposer à un traitement. L'export de vos données et la fermeture du compte existent dans l'API (<code>GET /v1/accounts/me/export</code>, <code>POST /v1/accounts/me/close</code>) et arrivent sur la page de votre compte ; en attendant, écrivez à <a href="mailto:akoste@exostic.com">akoste@exostic.com</a>. La fermeture est refusée tant qu'un séjour est à venir. Une réponse vous est donnée dans un mois, prolongeable de deux mois pour une demande complexe ; une pièce d’identité peut être demandée en cas de doute sur votre identité. Vous pouvez aussi définir des directives sur le sort de vos données après votre décès (article 85 de la loi Informatique et Libertés). EXOSTIC n’a pas désigné de délégué à la protection des données : l’adresse ci-dessus en tient lieu. Vous pouvez à tout moment adresser une réclamation à la CNIL (3 place de Fontenoy, TSA 80715, 75334 Paris Cedex 07, cnil.fr).</p>
 
         </section>
 
@@ -103,7 +126,7 @@
 
         <section id="changements">
           <h2>Changements</h2>
-          <p class="sub" style="max-width: 75ch">Cette page dit ce que fait le code publié sur GitHub ; elle change avec lui. Dernière mise à jour : 6 décembre 2026.</p>
+          <p class="sub" style="max-width: 75ch">Cette page dit ce que fait le code publié sur GitHub ; elle change avec lui. Dernière mise à jour : 16 décembre 2026.</p>
 
         </section>
 

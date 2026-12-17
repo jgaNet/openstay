@@ -144,7 +144,8 @@ import { PublishTermsCommandHandler } from '@Contexts/Accounts/Application/Comma
 import { AcceptTermsCommandEvent } from '@Contexts/Accounts/Application/Commands/AcceptTerms/AcceptTermsCommandEvent';
 import { AcceptTermsCommandHandler } from '@Contexts/Accounts/Application/Commands/AcceptTerms/AcceptTermsCommandHandler';
 import { TermsPublishedHandler } from '@Contexts/Accounts/Application/Events/TermsPublishedHandler';
-import { TermsPublishedEvent } from '@Contexts/Accounts/Domain/Terms/TermsVersion';
+import { TermsAnnouncedEvent, TermsPublishedEvent } from '@Contexts/Accounts/Domain/Terms/TermsVersion';
+import { TermsAnnouncedHandler } from '@Contexts/Accounts/Application/Events/TermsAnnouncedHandler';
 import { GetCurrentTermsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetCurrentTerms/GetCurrentTermsQueryHandler';
 import { GetTermsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetTerms/GetTermsQueryHandler';
 import { PostgresTerms, PostgresTermsQueries } from '@Contexts/Accounts/Infrastructure/PostgresTerms';
@@ -392,7 +393,7 @@ export function accountsWiring(
         event: PublishTermsCommandEvent,
         handlers: [new PublishTermsCommandHandler(terms, accountQueries, clock)],
       },
-      { event: AcceptTermsCommandEvent, handlers: [new AcceptTermsCommandHandler(accounts, terms)] },
+      { event: AcceptTermsCommandEvent, handlers: [new AcceptTermsCommandHandler(accounts, terms, clock)] },
       {
         event: LinkSubjectCommandEvent,
         handlers: [new LinkSubjectCommandHandler(delegatedTokens, links, accounts, clock)],
@@ -486,6 +487,7 @@ export function accountsWiring(
       },
       { event: PassportPhotoReportedEvent, handlers: [new PassportPhotoReportedHandler()] },
       { event: TermsPublishedEvent, handlers: [new TermsPublishedHandler()] },
+      { event: TermsAnnouncedEvent, handlers: [new TermsAnnouncedHandler(accountQueries)] },
       { event: EmailVerificationRequestedEvent, handlers: [new EmailVerificationRequestedHandler()] },
       { event: PasswordResetRequestedEvent, handlers: [new PasswordResetRequestedHandler()] },
       { event: PasswordResetEvent, handlers: [new PasswordResetHandler()] },
@@ -554,7 +556,7 @@ export function accountsWiring(
       new GetOrganisationQueryHandler(organisationQueries, organisationListings),
       new GetMyOrganisationsQueryHandler(organisationQueries, organisationListings),
       new GetTraderInformationQueryHandler(accountQueries),
-      new GetCurrentTermsQueryHandler(termsQueries),
+      new GetCurrentTermsQueryHandler(termsQueries, clock),
       new GetTermsQueryHandler(termsQueries),
       new GetMyLinksQueryHandler(linkQueries),
       new GetMyAgentsQueryHandler(agentAccessQueries),

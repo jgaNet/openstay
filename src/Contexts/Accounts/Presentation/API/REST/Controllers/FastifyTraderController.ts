@@ -17,7 +17,14 @@ export class FastifyTraderController {
 
   /** Accepted at once; whether the caller is a host and the texts are allowed is the operation's to say. */
   async declare(
-    req: FastifyRequest<{ Body: { legalName: string; registrationNumber: string; address: string } }>,
+    req: FastifyRequest<{
+      Body: {
+        legalName: string;
+        registrationNumber: string;
+        address: string;
+        mediator?: { name: string; website: string } | null;
+      };
+    }>,
     reply: FastifyReply,
   ) {
     return reply.acceptCommand(
@@ -25,6 +32,7 @@ export class FastifyTraderController {
         legalName: req.body.legalName,
         registrationNumber: req.body.registrationNumber,
         address: req.body.address,
+        mediator: req.body.mediator ?? null,
       }),
     );
   }

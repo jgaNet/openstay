@@ -27,6 +27,7 @@ export class MessageReportedIntegrationEventHandler extends EventHandler<Message
       const received = moderationCase.receive({
         id: p.reportId,
         reporterId: p.reporterId,
+        ownerId: p.senderId,
         reason: p.reason,
         reportedAt: p.reportedAt,
       });

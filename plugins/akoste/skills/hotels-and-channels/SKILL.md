@@ -12,8 +12,9 @@ in the minor unit of the currency. Read before you change, and say back what you
   listings.
 - `move_listing_to_organisation` moves one of the host's listings into an organisation they own; its managers then
   act on it.
-- `get_trader_information` reads the trader information the business declared, which a hotel needs; declaring it
-  stays on Akoste's site.
+- `get_trader_information` reads the trader information the business declared, which a hotel needs;
+  `declare_trader_information` declares or changes it (legal name, registration number, address, and the consumer mediator
+  the business adheres to), and `clear_trader_information` removes it when the host no longer lets as a professional.
 
 ## A hotel or a guest house
 

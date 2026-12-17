@@ -195,6 +195,21 @@
               .replace('{number}', esc(l.trader.registrationNumber))
           : T.trust.privateHost,
       },
+      // The consumer mediator a professional host names (terms, article 6.9): a link to its own site, in a new tab.
+      ...(l.trader && l.trader.mediator && /^https:\/\//.test(l.trader.mediator.website)
+        ? [
+            {
+              ok: true,
+              text: T.trust.mediator
+                .replace('{name}', () => esc(l.trader.mediator.name))
+                .replace(
+                  '{website}',
+                  () =>
+                    `<a href="${esc(l.trader.mediator.website)}" target="_blank" rel="noopener">${esc(l.trader.mediator.website)}</a>`,
+                ),
+            },
+          ]
+        : []),
       ...(l.registrationNumber
         ? [{ ok: true, text: T.trust.registered.replace('{number}', esc(l.registrationNumber)) }]
         : []),

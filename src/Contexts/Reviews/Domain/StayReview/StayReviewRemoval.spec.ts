@@ -118,3 +118,21 @@ describe('StayReviews: an upheld report removes the review', () => {
     expect(reviews.removeUpheld('no-such-review').isFailure()).toBe(true);
   });
 });
+
+describe('StayReviews: a decision reversed on appeal shows the review again (ADR 154)', () => {
+  it('restores a removed review once, records ReviewRestored, and leaves a review shown as it is', () => {
+    const { reviews, travellerReviewId } = bothWritten();
+    expect(reviews.restoreUpheld(travellerReviewId).data).toBe(false);
+
+    reviews.removeUpheld(travellerReviewId);
+    reviews.pullDomainEvents();
+    expect(reviews.restoreUpheld(travellerReviewId).data).toBe(true);
+    const events = reviews.pullDomainEvents();
+    expect(events.map(each => each.constructor.name)).toEqual(['ReviewRestoredEvent']);
+    expect(events[0].payload).toEqual({ reviewId: travellerReviewId, bookingId: 'booking-1', authorId: 'traveller-1' });
+    expect(reviews.toSnapshot().traveller?.removed).toBe(false);
+
+    expect(reviews.restoreUpheld(travellerReviewId).data).toBe(false);
+    expect(reviews.restoreUpheld('nope').isFailure()).toBe(true);
+  });
+});

@@ -154,6 +154,8 @@
         if (kind === 'signup') {
           const roles = [...form.querySelectorAll('input[name=roles]:checked')].map(c => c.value);
           if (!roles.length) return show('error', T.errors.InvalidRoles);
+          // Accepting the terms is declaring one's age (terms, article 3.1): the box is ticked, or nothing is sent.
+          if (form.elements.adult && !form.elements.adult.checked) return show('error', T.errors.NotAdult);
           if (form.elements.confirm && form.elements.confirm.value !== password) return show('error', T.mismatch);
           const made = await command('/accounts', {
             body: { email, password, roles, language: document.documentElement.lang },
@@ -228,6 +230,18 @@
       if (!v) return {};
       return /^[0-9]{6}$/.test(v) ? { code: v } : { recoveryCode: v };
     };
+    // Each card of the page folds under its title (Identité open); a card is opened by the address's fragment (#terms,
+    // #professional…), and by what is left to do in it.
+    const unfold = (key, scroll = false) => {
+      const card = document.querySelector(`details.fold[data-fold="${CSS.escape(key)}"]`);
+      if (!card || card.closest('[hidden]')) return false;
+      card.open = true;
+      if (scroll) card.scrollIntoView({ block: 'start' });
+      return true;
+    };
+    const unfoldFromAddress = () =>
+      location.hash.length > 1 && unfold(decodeURIComponent(location.hash.slice(1)), true);
+    window.addEventListener('hashchange', unfoldFromAddress);
     async function refresh() {
       const r = await S.call('/accounts/me', { auth });
       if (r.status !== 200) {
@@ -252,26 +266,100 @@
       const text = document.getElementById('terms-text');
       const accept = document.getElementById('terms-accept');
       const tag = document.getElementById('terms-tag');
+      const nextLine = document.getElementById('terms-next');
+      const acceptNext = document.getElementById('terms-accept-next');
       if (r.status !== 200) return void (metaLine.textContent = L.termsNone);
       const current = r.data;
-      const date = new Date(current.publishedAt).toLocaleDateString(T.locale, { dateStyle: 'long' });
-      metaLine.textContent = fill(L.termsPub, { date }) + ' · ' + current.version;
-      text.textContent = current.text;
+      const day = iso => new Date(iso).toLocaleDateString(T.locale, { dateStyle: 'long' });
+      metaLine.textContent =
+        fill(L.termsPub, { date: day(current.effectiveAt || current.publishedAt) }) + ' · ' + current.version;
+      // The text read as it is written: its articles listed, its paragraphs and tables (terms-text.js).
+      window.renderTerms(text, current.text, { prefix: 'account-article', contents: L.termsContents });
       text.hidden = false;
-      const done = me && me.termsAccepted === current.version;
-      tag.textContent = fill(L.termsDone, { version: current.version });
+      // The next version, announced before it takes effect (terms, article 4.2): it may be accepted in advance, which stands for
+      // the version in force until then.
+      const next = current.upcoming;
+      const nextDone = !!next && !!me && me.termsAccepted === next.version;
+      const done = !!me && (me.termsAccepted === current.version || nextDone);
+      tag.textContent = fill(L.termsDone, { version: nextDone ? next.version : current.version });
       tag.hidden = !done;
-      accept.hidden = done;
-      accept.textContent = fill(L.termsAccept, { version: current.version });
-      accept.onclick = () =>
-        busy(accept, async () => {
+      // Accepting the terms is the declaration of being eighteen or older (terms, article 3.1): the button says both.
+      const acceptVersion = version =>
+        busy(version === current.version ? accept : acceptNext, async () => {
           hide();
-          const made = await command('/accounts/me/terms/accept', { body: { version: current.version }, auth });
+          const made = await command('/accounts/me/terms/accept', { body: { version }, auth });
           if (!made) return;
           show('ok', T.termsAccepted);
           await refresh();
           await terms();
         });
+      accept.hidden = done;
+      // Terms still to accept are what is left to do: their card opens by itself.
+      if (!done) unfold('terms');
+      accept.textContent = fill(L.termsAccept, { version: current.version });
+      accept.onclick = () => acceptVersion(current.version);
+      nextLine.hidden = !next;
+      acceptNext.hidden = !next || nextDone;
+      if (next) {
+        nextLine.textContent = fill(nextDone ? L.termsNextDone : L.termsNext, {
+          version: next.version,
+          date: day(next.effectiveAt),
+        });
+        acceptNext.textContent = fill(L.termsAccept, { version: next.version });
+        acceptNext.onclick = () => acceptVersion(next.version);
+      }
+    }
+    // A professional host's trader information (ADR 80), shown to travellers on the host's listings, with the consumer mediator the
+    // host adheres to (terms, article 6.9): declared again to change it, removed for a host who no longer lets as a professional.
+    async function trader() {
+      if (!(me.roles || []).includes('host')) return;
+      const form = document.getElementById('form-trader');
+      const submit = document.getElementById('trader-submit');
+      const clear = document.getElementById('trader-clear');
+      const r = await S.call('/hosts/me/trader', { auth });
+      const declared = r.status === 200 && r.data && r.data.legalName ? r.data : null;
+      const F = form.elements;
+      F.legalName.value = (declared && declared.legalName) || '';
+      F.registrationNumber.value = (declared && declared.registrationNumber) || '';
+      F.address.value = (declared && declared.address) || '';
+      F.mediatorName.value = (declared && declared.mediator && declared.mediator.name) || '';
+      F.mediatorWebsite.value = (declared && declared.mediator && declared.mediator.website) || '';
+      document.getElementById('trader-tag').hidden = !declared;
+      submit.textContent = declared ? L.traderUpdate : L.traderDeclare;
+      clear.hidden = !declared;
+      // `busy` gives the button back its label when the work ends: the form is read again after it, with its new label.
+      form.onsubmit = async e => {
+        e.preventDefault();
+        hide();
+        let made = null;
+        await busy(submit, async () => {
+          const mediatorName = F.mediatorName.value.trim();
+          const mediatorWebsite = F.mediatorWebsite.value.trim();
+          made = await command('/hosts/me/trader', {
+            method: 'PUT',
+            body: {
+              legalName: F.legalName.value.trim(),
+              registrationNumber: F.registrationNumber.value.trim(),
+              address: F.address.value.trim(),
+              mediator: mediatorName || mediatorWebsite ? { name: mediatorName, website: mediatorWebsite } : null,
+            },
+            auth,
+          });
+        });
+        if (!made) return;
+        show('ok', L.traderDeclared);
+        await trader();
+      };
+      clear.onclick = async () => {
+        hide();
+        let made = null;
+        await busy(clear, async () => {
+          made = await command('/hosts/me/trader/clear', { auth });
+        });
+        if (!made) return;
+        show('ok', L.traderCleared);
+        await trader();
+      };
     }
     // The assistants acting for the account (ADR 104): what each was allowed, and a way to take it back.
     async function agents() {
@@ -322,7 +410,11 @@
       }
     }
     if (!(await refresh())) return;
+    // An email still to verify is what is left to do: its card opens by itself.
+    if (!me.emailVerified) unfold('verification');
+    unfoldFromAddress();
     await terms();
+    await trader();
     await agents();
     twoFactor();
 

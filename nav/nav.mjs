@@ -51,6 +51,8 @@ const PAGES = [
   'admin/acting/',
   'admin/messages/',
   'admin/settings/',
+  'admin/reports/',
+  'appeal/',
 ];
 
 const WORDS = {
@@ -168,7 +170,14 @@ const ACCOUNT = [
     key: 'admin',
     path: 'admin/verifications/',
     when: 'admin',
-    current: ['admin/verifications/', 'admin/acting/', 'admin/messages/', 'admin/settings/', 'approvals/'],
+    current: [
+      'admin/verifications/',
+      'admin/acting/',
+      'admin/messages/',
+      'admin/settings/',
+      'admin/reports/',
+      'approvals/',
+    ],
   },
 ];
 const entry = key => ACCOUNT.find(e => e.key === key);

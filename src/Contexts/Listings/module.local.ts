@@ -96,13 +96,18 @@ import { BoundariesTimeZoneLocator } from '@Contexts/Listings/Infrastructure/Bou
 import { PostgresListings } from '@Contexts/Listings/Infrastructure/PostgresListings';
 import { AccountClosedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/AccountClosedIntegrationEventHandler';
 import { AccountClosedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
-import { ReportUpheldIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ModerationIntegrationEvents';
+import {
+  ReportReversedIntegrationEvent,
+  ReportUpheldIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/ModerationIntegrationEvents';
 import { ReinstateListingCommandEvent } from '@Contexts/Listings/Application/Commands/ReinstateListing/ReinstateListingCommandEvent';
 import { VerifyListingCommandEvent } from '@Contexts/Listings/Application/Commands/VerifyListing/VerifyListingCommandEvent';
 import { VerifyListingCommandHandler } from '@Contexts/Listings/Application/Commands/VerifyListing/VerifyListingCommandHandler';
 import { ListingVerifiedHandler } from '@Contexts/Listings/Application/Events/ListingVerifiedHandler';
 import { ReinstateListingCommandHandler } from '@Contexts/Listings/Application/Commands/ReinstateListing/ReinstateListingCommandHandler';
 import { ReportUpheldIntegrationEventHandler } from '@Contexts/Listings/Application/Events/ReportUpheldIntegrationEventHandler';
+import { ReportReversedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/ReportReversedIntegrationEventHandler';
+import { ListingReinstatedToldHandler } from '@Contexts/Listings/Application/Events/ListingReinstatedToldHandler';
 import { IAdministrators } from '@Contexts/Listings/Application/Ports/IAdministrators';
 import { ICityRegistrations } from '@Contexts/Listings/Application/Ports/ICityRegistrations';
 import { ICityTouristTaxes } from '@Contexts/Listings/Application/Ports/ICityTouristTaxes';
@@ -464,6 +469,10 @@ export function listingsWiring(
         handlers: [new ReportUpheldIntegrationEventHandler(listings)],
       },
       {
+        event: ReportReversedIntegrationEvent,
+        handlers: [new ReportReversedIntegrationEventHandler(listings)],
+      },
+      {
         event: UnitsAddedIntegrationEvent,
         handlers: [
           new UnitsAddedIntegrationEventHandler(listings, cityRegistrations, termsAcceptances, clock, zones, hosts),
@@ -485,7 +494,7 @@ export function listingsWiring(
       },
     ],
     domainEvents: [
-      { event: ListingReinstatedEvent, handlers: [new ListingReinstatedHandler()] },
+      { event: ListingReinstatedEvent, handlers: [new ListingReinstatedHandler(), new ListingReinstatedToldHandler()] },
       { event: ListingVerifiedEvent, handlers: [new ListingVerifiedHandler()] },
       { event: ListingVerificationRefusedEvent, handlers: [new ListingVerificationRefusedHandler()] },
       { event: SettingProposedEvent, handlers: [new SettingProposedHandler(settingProposals, listings)] },

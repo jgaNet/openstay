@@ -13,6 +13,7 @@ import {
 import {
   GuestReviewedEvent,
   ReviewRemovedEvent,
+  ReviewRestoredEvent,
   ReviewRepliedEvent,
   ReviewReportedEvent,
   StayReviewedEvent,
@@ -234,6 +235,27 @@ export class StayReviews extends AggregateRoot {
       guest: guest && guest.id === reviewId ? { ...guest, removed: true } : guest,
     };
     this.record(ReviewRemovedEvent.set({ reviewId, bookingId: this.#data.bookingId, authorId: review.authorId }));
+    return Result.ok(true);
+  }
+
+  /**
+   * The decision that removed the review was reversed on appeal (ADR 154): it is shown again, with its reply, and counts in the ratings
+   * again. A review not removed is left as it is, and the result is `false`; the first restoring gives `true`. A review the stay does
+   * not have is a not-found.
+   */
+  restoreUpheld(reviewId: string): IResult<boolean> {
+    const review = this.#reviewOf(reviewId);
+    if (!review) return Result.fail(new NotFoundException('Reviews', 'Review not found'));
+    if (!review.removed) return Result.ok(false);
+
+    const traveller = this.#data.traveller;
+    const guest = this.#data.guest;
+    this.#data = {
+      ...this.#data,
+      traveller: traveller && traveller.id === reviewId ? { ...traveller, removed: false } : traveller,
+      guest: guest && guest.id === reviewId ? { ...guest, removed: false } : guest,
+    };
+    this.record(ReviewRestoredEvent.set({ reviewId, bookingId: this.#data.bookingId, authorId: review.authorId }));
     return Result.ok(true);
   }
 

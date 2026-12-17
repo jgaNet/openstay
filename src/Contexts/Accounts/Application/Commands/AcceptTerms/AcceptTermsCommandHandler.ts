@@ -1,6 +1,7 @@
 import { CommandHandler, ExecutionContext } from '@Architecture/Application';
 import { IResult, NotFoundException, Result } from '@Architecture/Domain';
 import { requireSignedIn } from '@SharedKernel/Application/Guards';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IAccounts } from '@Contexts/Accounts/Application/Ports/IAccounts';
 import { NotTheCurrentTerms } from '@Contexts/Accounts/Domain/Terms/TermsExceptions';
@@ -9,13 +10,15 @@ import { ITermsVersions } from '@Contexts/Accounts/Domain/Terms/Ports/ITermsVers
 import { AcceptTermsCommandEvent } from './AcceptTermsCommandEvent';
 
 /**
- * The signed-in account accepts the current version of the terms (request 98). A version that is not the current one, or one that
- * does not exist, is refused here; the aggregate refuses a closed account. The account is saved at the version it was read at.
+ * The signed-in account accepts the version of the terms in force now, on the one clock, or the next one announced, in advance (request
+ * 98, terms article 4.2). Any other version, or one that does not exist, is refused here; the aggregate refuses a closed account. The
+ * account is saved at the version it was read at.
  */
 export class AcceptTermsCommandHandler extends CommandHandler<AcceptTermsCommandEvent> {
   constructor(
     private readonly accounts: IAccounts,
     private readonly terms: ITermsVersions,
+    private readonly clock: Clock,
   ) {
     super();
   }
@@ -24,8 +27,9 @@ export class AcceptTermsCommandHandler extends CommandHandler<AcceptTermsCommand
     const by = requireSignedIn(context, 'Accounts');
     if (by.isFailure()) return by;
 
-    const current = await this.terms.findCurrent();
-    if (!current || current.versionName !== payload.version) {
+    const now = this.clock();
+    const acceptable = [await this.terms.findInForce(now), await this.terms.findUpcoming(now)];
+    if (!acceptable.some(terms => terms?.versionName === payload.version)) {
       return Result.fail(new NotTheCurrentTerms(payload.version));
     }
 
