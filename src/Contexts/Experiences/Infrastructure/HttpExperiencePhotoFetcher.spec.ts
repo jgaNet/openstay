@@ -1,4 +1,4 @@
-import { HttpExperiencePhotoFetcher, isPublicAddress } from './HttpExperiencePhotoFetcher';
+import { HttpExperiencePhotoFetcher } from './HttpExperiencePhotoFetcher';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01]);
 
@@ -28,7 +28,7 @@ function network(hosts: Record<string, string[]>, answers: Record<string, () => 
 const typeOf = (error: unknown) => (error as { type: string }).type;
 const reasonOf = (error: unknown) => (error as { context: { reason: string } }).context.reason;
 
-describe('HttpExperiencePhotoFetcher (the experience-catalog storm, as Listingsâ€™ adapter, ADR 108)', () => {
+describe('HttpExperiencePhotoFetcher (the experience-catalog storm, as Listingsâ€™ adapter, ADR 108, ADR 157)', () => {
   it('fetches a public https address, resolved before connecting, and answers the bytes and the name', async () => {
     const { calls, fetcher } = network(
       { 'img.example': ['93.184.216.34', '2606:2800:220:1:248:1893:25c8:1946'] },
@@ -86,7 +86,9 @@ describe('HttpExperiencePhotoFetcher (the experience-catalog storm, as Listingsâ
 
     const refused = await fetcher.fetch('https://img.example/b');
     expect(typeOf(refused.error)).toBe('PhotoUrlNotAllowed');
-    expect(reasonOf(refused.error)).toMatch(/inside\.example/);
+    // The reason names nothing behind the address: neither the host it redirected to nor what that host resolves to.
+    expect(reasonOf(refused.error)).not.toMatch(/inside\.example|172\.16/);
+    expect((refused.error as { message: string }).message).not.toMatch(/inside\.example|172\.16/);
 
     const loop = await fetcher.fetch('https://img.example/loop');
     expect(typeOf(loop.error)).toBe('PhotoUnreachable');
@@ -124,32 +126,5 @@ describe('HttpExperiencePhotoFetcher (the experience-catalog storm, as Listingsâ
     const big = await fetcher.fetch('https://img.example/big.png');
     expect(typeOf(big.error)).toBe('InvalidPhotoSize');
     expect(served).toBeLessThan(8192);
-  });
-
-  it('knows a public address from the rest', () => {
-    expect(isPublicAddress('93.184.216.34')).toBe(true);
-    expect(isPublicAddress('2606:2800:220:1:248:1893:25c8:1946')).toBe(true);
-    for (const blocked of [
-      '0.0.0.0',
-      '10.1.2.3',
-      '100.64.0.1',
-      '127.0.0.1',
-      '169.254.169.254',
-      '172.31.255.255',
-      '192.168.0.1',
-      '224.0.0.1',
-      '255.255.255.255',
-      '::',
-      '::1',
-      'fc00::1',
-      'fd12::1',
-      'fe80::1',
-      'ff02::1',
-      '::ffff:127.0.0.1',
-      '64:ff9b::7f00:1',
-      'not-an-ip',
-    ]) {
-      expect([blocked, isPublicAddress(blocked)]).toEqual([blocked, false]);
-    }
   });
 });

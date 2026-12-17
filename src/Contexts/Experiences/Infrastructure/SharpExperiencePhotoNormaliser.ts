@@ -1,4 +1,4 @@
-import sharp from 'sharp';
+import sharp, { type Metadata } from 'sharp';
 
 import { IResult, Result } from '@Architecture/Domain';
 
@@ -9,15 +9,17 @@ import {
   NormalisedExperiencePhoto,
 } from '@Contexts/Experiences/Application/Ports/IExperiencePhotoNormaliser';
 
-/** The quality a JPEG or a WebP is written at when it has to be written again: close to the original, for an experience's photos. */
+/** The quality a JPEG or a WebP is written at again: close to the original, for an experience's photos. */
 const QUALITY = 90;
 
 /**
  * The photos of the experiences normalised with sharp (libvips), as a listing's (ADR 132; copied from Listings' adapter: contexts stay
  * apart). The header is read first, without decoding (`metadata()`), and the limits of a photo are held there; the decoder is bounded too
  * (`limitInputPixels`), so that a header that lies cannot make it decode more. The whole image is then decoded once, to prove it is one (a
- * truncated or corrupted file fails here). Only an image that carries an orientation or metadata is written again — upright, in its own
- * type, with no metadata kept, since sharp drops it unless asked to keep it; any other is answered as it was sent.
+ * truncated or corrupted file fails here). Every image is then written again (ADR 157) — upright, in its own type, with no metadata
+ * kept, since sharp drops it unless asked to keep it: the bytes sent are never kept as they were, whatever the header seemed to say, so
+ * that no EXIF, GPS position, XMP, IPTC or comment the header reader missed, and nothing appended after the image, reaches the published
+ * photo.
  */
 export class SharpExperiencePhotoNormaliser implements IExperiencePhotoNormaliser {
   async normalise({
@@ -30,7 +32,7 @@ export class SharpExperiencePhotoNormaliser implements IExperiencePhotoNormalise
     const input = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const options = { limitInputPixels: ExperiencePhotoFile.MAX_PIXELS, failOn: 'error' as const };
 
-    let header: sharp.Metadata;
+    let header: Metadata;
     try {
       header = await sharp(input, options).metadata();
     } catch {
@@ -47,10 +49,6 @@ export class SharpExperiencePhotoNormaliser implements IExperiencePhotoNormalise
     } catch {
       return Result.fail(new InvalidPhotoContent());
     }
-
-    const oriented = header.orientation !== undefined && header.orientation !== 1;
-    const carriesMetadata = Boolean(header.exif || header.xmp || header.iptc || oriented);
-    if (!carriesMetadata) return Result.ok({ bytes, type, width, height });
 
     try {
       const image = sharp(input, options).rotate();

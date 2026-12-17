@@ -3,8 +3,8 @@ import sharp from 'sharp';
 import { SharpExperiencePhotoNormaliser } from './SharpExperiencePhotoNormaliser';
 
 /**
- * The photos as sharp normalises them (feature import-listing-photos, ADR 132), on real images made here: a photo taken sideways
- * with its position comes out upright and with no metadata; a photo with neither is kept byte for byte; a file that says it is a
+ * The photos as sharp normalises them (the experience-catalog storm, as a listing photo's, ADR 132), on real images made here: a photo taken sideways
+ * with its position comes out upright and with no metadata; a photo with neither is written again all the same (ADR 157); a file that says it is a
  * photo and does not decode, or whose size is past the limits, is refused by name before its pixels are decoded.
  */
 const normaliser = new SharpExperiencePhotoNormaliser();
@@ -37,14 +37,45 @@ describe('SharpExperiencePhotoNormaliser', () => {
     expect(after.orientation).toBeUndefined();
   });
 
-  it('keeps a PNG and a WebP with no metadata byte for byte: nothing is compressed again', async () => {
-    for (const [type, image] of [
-      ['image/png', await canvas(30, 10).png().toBuffer()],
-      ['image/webp', await canvas(30, 10).webp().toBuffer()],
+  it('writes again a JPEG with GPS EXIF and no orientation: the position does not come out (ADR 157)', async () => {
+    const located = await canvas(40, 20)
+      .jpeg()
+      .withExif({
+        IFD0: { Make: 'Phone', Model: 'Camera' },
+        IFD3: {
+          GPSLatitudeRef: 'N',
+          GPSLatitude: '48/1 51/1 24/1',
+          GPSLongitudeRef: 'E',
+          GPSLongitude: '2/1 21/1 3/1',
+        },
+      })
+      .toBuffer();
+    const before = await sharp(located).metadata();
+    expect([undefined, 1]).toContain(before.orientation);
+    expect(Boolean(before.exif)).toBe(true);
+
+    const normalised = await normaliser.normalise({ type: 'image/jpeg', bytes: bytes(located) });
+    expect(normalised.data).toMatchObject({ type: 'image/jpeg', width: 40, height: 20 });
+    const kept = Buffer.from(normalised.data!.bytes);
+    const after = await sharp(kept).metadata();
+    expect([after.exif, after.xmp, after.iptc]).toEqual([undefined, undefined, undefined]);
+    expect(kept.includes(Buffer.from('Exif\0\0', 'latin1'))).toBe(false);
+    expect(kept.includes(Buffer.from('Phone'))).toBe(false);
+  });
+
+  it('writes again a PNG and a WebP that seem to carry nothing, in their own type, dropping what follows the image', async () => {
+    for (const [type, format, image] of [
+      ['image/png', 'png', await canvas(30, 10).png().toBuffer()],
+      ['image/webp', 'webp', await canvas(30, 10).webp().toBuffer()],
+      ['image/jpeg', 'jpeg', await canvas(30, 10).jpeg().toBuffer()],
     ] as const) {
-      const normalised = await normaliser.normalise({ type, bytes: bytes(image) });
+      const trailing = Buffer.concat([image, Buffer.from('lat=48.8566;lon=2.3522')]);
+      const normalised = await normaliser.normalise({ type, bytes: bytes(trailing) });
       expect(normalised.data).toMatchObject({ type, width: 30, height: 10 });
-      expect(Buffer.from(normalised.data!.bytes).equals(image)).toBe(true);
+      const kept = Buffer.from(normalised.data!.bytes);
+      expect(kept.equals(trailing)).toBe(false);
+      expect(kept.includes(Buffer.from('lat=48.8566'))).toBe(false);
+      expect((await sharp(kept).metadata()).format).toBe(format);
     }
   });
 
