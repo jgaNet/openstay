@@ -287,6 +287,9 @@ test('a host opens the passport of a traveller who booked with them: the card al
     assert.equal(await page.$$eval('#card-body .stamp', s => s.length), 3);
     // Nothing of the traveller's own settings: no form, no toggle, nothing sent.
     assert.equal(await page.isVisible('.passport-side'), false);
+    // The cover's line speaks to the traveller about their own passport: the host does not read it.
+    assert.equal(await page.isVisible('.pp-cover p'), false);
+    assert.equal(await page.isVisible('.pp-cover .kicker'), true);
     assert.deepEqual(w.sent, []);
     assert.deepEqual(await axe(page), []);
     assert.deepEqual(errors, []);
@@ -309,6 +312,8 @@ test('a passport the API does not show to this account is said so', async () => 
 test('a traveller shows the city to a host, and the card shows it', async () => {
   const { page, context, w, errors } = await open('/passport/', { wait: '#card-body h2' });
   try {
+    // The traveller's own card says whose eyes it is seen through.
+    assert.equal(await page.isVisible('.pp-cover p'), true);
     await page.click('.switch[data-element=city]');
     await page.waitForFunction(() => document.querySelector('#card-body').textContent.includes('Lyon'));
     assert.deepEqual(w.sent, [

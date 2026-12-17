@@ -370,6 +370,8 @@
     document.querySelector('main h1').textContent = T.travellerTitle;
     document.querySelector('main > .lede').textContent = T.travellerLede;
     document.querySelector('.passport-side').hidden = true;
+    // The host reads the passport itself: the cover's line, which tells the traveller how hosts see theirs, is not theirs to read.
+    document.querySelector('.pp-cover p').hidden = true;
     const r = await S.call('/accounts/' + encodeURIComponent(traveller) + '/passport', { auth });
     if (r.status === 401) return void (S.token.clear(), (location.href = loginHref()));
     if (r.status === 403) return void show('error', T.notShared);
