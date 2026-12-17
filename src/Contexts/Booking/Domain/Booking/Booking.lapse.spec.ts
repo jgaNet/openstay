@@ -219,3 +219,42 @@ describe('A proof of transfer holds the lapse while the host side checks it (fea
     expect(read.toSnapshot().lapseHeldBy).toBe('proof-1');
   });
 });
+
+describe('A payment under way at the provider holds the lapse until it succeeds or fails (ADR 34)', () => {
+  const started = new Date(due.getTime() - 60_000);
+
+  it('does not lapse past its deadline while a payment started before it is under way', () => {
+    const booking = confirmed();
+    booking.pullDomainEvents();
+
+    booking.holdLapseWhilePaying('payment-1', started, started);
+    expect(booking.lapseHeld).toBe(true);
+    expect(booking.dueBy).toEqual(due);
+    expect(booking.pullDomainEvents().map(event => event.constructor.name)).toEqual(['BookingLapseHeldEvent']);
+
+    const lapsed = booking.lapse(later);
+    expect(lapsed.error).toBeInstanceOf(BookingLapseHeld);
+    expect(booking.toSnapshot().status).toBe('confirmed');
+  });
+
+  it('holds nothing for a payment started after the deadline', () => {
+    const booking = confirmed();
+    booking.pullDomainEvents();
+
+    booking.holdLapseWhilePaying('payment-1', new Date(due.getTime() + 1), later);
+    expect(booking.lapseHeld).toBe(false);
+    expect(booking.pullDomainEvents()).toEqual([]);
+    expect(booking.lapse(later).isSuccess()).toBe(true);
+  });
+
+  it('lapses under its original deadline once the payment failed', () => {
+    const booking = confirmed();
+    booking.holdLapseWhilePaying('payment-1', started, started);
+    booking.pullDomainEvents();
+
+    booking.resumeLapse('payment-1', later);
+    expect(booking.lapseHeld).toBe(false);
+    expect(booking.lapse(later).isSuccess()).toBe(true);
+    expect(booking.changes().at(-1)).toEqual({ status: 'lapsed', by: null, at: due.toISOString() });
+  });
+});

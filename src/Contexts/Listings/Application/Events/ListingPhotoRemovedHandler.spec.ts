@@ -18,6 +18,7 @@ describe('ListingPhotoRemovedHandler (feature listing-photos)', () => {
     const asked: string[] = [];
     const handler = new ListingPhotoRemovedHandler({
       put: async () => Result.fail(new PhotosNotConfigured()),
+      read: async () => Result.fail(new PhotosNotConfigured()),
       remove: async (key: string) => (asked.push(key), Result.ok()),
     });
 
@@ -28,6 +29,7 @@ describe('ListingPhotoRemovedHandler (feature listing-photos)', () => {
   it('fails the reaction when the store refuses, so that it is recorded and waits', async () => {
     const handler = new ListingPhotoRemovedHandler({
       put: async () => Result.fail(new PhotosNotConfigured()),
+      read: async () => Result.fail(new PhotosNotConfigured()),
       remove: async () => Result.fail(new PhotosNotConfigured()),
     });
 

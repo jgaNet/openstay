@@ -7,7 +7,8 @@ import { IResult } from '@Architecture/Domain';
  */
 export interface ReservationMessage {
   status: 'new' | 'modified' | 'cancelled';
-  propertyId: string;
+  /** The code the channel manager knows the property by on Akoste's side (ADR 162). */
+  hotelCode: string;
   bookingId: string;
   channelRoomTypeId: string;
   channelRateId: string;

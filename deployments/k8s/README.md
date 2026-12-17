@@ -64,7 +64,7 @@ with that tag. What runs:
 
    - **A ValidatingAdmissionPolicy** (Kubernetes 1.30 and later) bound to the namespace and to the user
      `system:serviceaccount:akoste:github-deployer`, which refuses a Deployment or StatefulSet whose containers use another
-     image than `ghcr.io/jganet/akoste@…`/`ghcr.io/jganet/akoste:<sha>` and `postgres:16`, or name a Secret other than
+     image than `ghcr.io/jganet/akoste@sha256:…` and `postgres:16@sha256:…`, or name a Secret other than
      `akoste-secrets`, `akoste-postgres` and `ghcr-pull`. It is not in this directory: it is a cluster's object, written and
      tested against the cluster's version by its administrator.
 
@@ -164,12 +164,16 @@ The API counts requests per minute and answers `429` with `Retry-After` past its
 address from `X-Forwarded-For` as ingress-nginx writes it, because `TRUST_PROXY=1` in [`production/config.env`](production/config.env)
 believes the one proxy in front of it. For the address to be the client's and not a node's, the ingress controller must see
 it: ingress-nginx's Service with `externalTrafficPolicy: Local`, or the load balancer's PROXY protocol with `use-proxy-protocol`
-in its ConfigMap. Without it every client counts as the same few addresses. HSTS is ingress-nginx's: it sends
+in its ConfigMap. Without it every client counts as the same few addresses. The requests are counted in PostgreSQL, as the failed
+sign-ins and the wrong promotion codes are (ADR 159): a restart or a deploy forgets no count, and a second replica would count in
+the same rows. Each API process opens a second connection to PostgreSQL for these counts. HSTS is ingress-nginx's: it sends
 `Strict-Transport-Security` on every TLS host unless its ConfigMap says `hsts: "false"`.
 
 Both containers run as a user that is not root, with no capability and no privilege escalation; the API's root filesystem is
-read-only, with an `emptyDir` at `/tmp`. The images are pinned by tag (`postgres:16`) and by the commit's sha (the API): pin
-`postgres` by digest (`postgres:16@sha256:…`) when you want its updates to be a change of this file.
+read-only, with an `emptyDir` at `/tmp`. Every image is pinned by its digest: `postgres:16@sha256:…` here and in CI, the
+Dockerfile's `node:24-slim@sha256:…`, and the API by the digest its build pushed (the deploy workflow writes it in the
+production overlay). An update of PostgreSQL or Node is then a change of these files: read the image's new digest
+(`docker buildx imagetools inspect postgres:16`) and replace it in `base/`, `.github/workflows/ci.yml` and the Dockerfile.
 
 ## Sessions and administrators
 

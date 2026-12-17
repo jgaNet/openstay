@@ -1,12 +1,25 @@
 import { DomainEvent } from '@Architecture/Domain';
 
-/** An establishment was connected to its property in the channel manager, by the property's id there (ADR 151). */
+/**
+ * An establishment was connected to its property in the channel manager, by the property's id there (ADR 151): pending, until the
+ * channel manager sends the hotel code it was given (ConnectionProven, ADR 162). The code is a secret and is not said here.
+ */
 export class EstablishmentConnectedEvent extends DomainEvent<{
   connectionId: string;
   establishmentId: string;
   channel: string;
   propertyId: string;
   by: string;
+  at: string;
+}> {}
+
+/**
+ * The channel manager sent the hotel code a pending connection was given (ADR 162): whoever entered it controls the property in the
+ * channel manager, and the connection is connected; what the channel manager sends is applied from now.
+ */
+export class ConnectionProvenEvent extends DomainEvent<{
+  connectionId: string;
+  establishmentId: string;
   at: string;
 }> {}
 

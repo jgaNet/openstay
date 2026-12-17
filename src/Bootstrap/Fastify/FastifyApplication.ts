@@ -10,7 +10,7 @@ import Fastify, {
   FastifyRequest,
 } from 'fastify';
 import fastifyCors from '@fastify/cors';
-import fastifyRateLimit from '@fastify/rate-limit';
+import fastifyRateLimit, { FastifyRateLimitStoreCtor } from '@fastify/rate-limit';
 
 import { Role } from '@SharedKernel/Domain';
 import { CommandEvent, Exception, IResult } from '@Architecture/Domain';
@@ -72,6 +72,8 @@ export interface RateLimit {
 export interface RateLimits {
   windowMs: number;
   limitOf(request: FastifyRequest): RateLimit | undefined;
+  /** Where the requests are counted (ADR 159): the database's rows in production; none, this process's memory. */
+  store?: FastifyRateLimitStoreCtor;
 }
 
 /** A request over its limit (ADR 158): `429` with `Retry-After`, named. */
@@ -259,7 +261,8 @@ export class FastifyApplication extends Application {
     });
 
     // The limits (ADR 158), once the caller is known: a signed-in caller counts by account where the limit says so, anyone else
-    // by address. Counted in this process (one replica, ADR 34); a request over its limit is answered 429 with Retry-After.
+    // by address. Counted in the store the limits name (the database, ADR 159), else in this process; a request over its limit is
+    // answered 429 with Retry-After.
     if (rateLimits) {
       const limitOf = new WeakMap<FastifyRequest, RateLimit | undefined>();
       const limit = (request: FastifyRequest) => {
@@ -269,6 +272,7 @@ export class FastifyApplication extends Application {
       this.fastify.register(fastifyRateLimit, {
         global: false,
         timeWindow: rateLimits.windowMs,
+        ...(rateLimits.store ? { store: rateLimits.store } : {}),
         keyGenerator: request => {
           const { bucket = 'none', byAccount = false } = limit(request) ?? {};
           const who = byAccount && request.auth?.subjectId ? `account:${request.auth.subjectId}` : `ip:${request.ip}`;

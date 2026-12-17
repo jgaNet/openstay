@@ -15,6 +15,7 @@ import { BookingCancelledIntegrationEventHandler } from '@Contexts/Distribution/
 import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Distribution/Application/Events/BookingConfirmedIntegrationEventHandler';
 import { BookingDatesChangedIntegrationEventHandler } from '@Contexts/Distribution/Application/Events/BookingDatesChangedIntegrationEventHandler';
 import { ChannelAvailabilityReceivedHandler } from '@Contexts/Distribution/Application/Events/ChannelAvailabilityReceivedHandler';
+import { GetChannelConnectionQueryHandler } from '@Contexts/Distribution/Application/Queries/GetChannelConnection/GetChannelConnectionQueryHandler';
 import { InMemoryChannelManager } from '@Contexts/Distribution/Infrastructure/InMemoryChannelManager';
 import { InMemoryTellingFailures } from '@Contexts/Distribution/Infrastructure/InMemoryTellingFailures';
 import { NoChannelManager } from '@Contexts/Distribution/Infrastructure/NoChannelManager';
@@ -23,9 +24,17 @@ import { IEstablishmentActors } from '@Contexts/Distribution/Application/Ports/I
 import { IRoomTypes } from '@Contexts/Distribution/Application/Ports/IRoomTypes';
 import { Permission } from '@Contexts/Distribution/Domain/Actor';
 import { Connection } from '@Contexts/Distribution/Domain/Connection/Connection';
+import { ConnectionView } from '@Contexts/Distribution/Domain/Connection/ReadModels';
 import { InMemoryConnections } from '@Contexts/Distribution/Infrastructure/InMemoryConnections';
 
 const NOW = new Date('2027-03-01T10:00:00.000Z');
+/** The hotel code Akoste drew for est-1's connection (ADR 162). */
+const CODE = 'c'.repeat(40);
+/** Hotel codes drawn one after the other, as RandomHotelCodes would. */
+const codes = () => {
+  let n = 0;
+  return { generate: () => `${++n}`.padStart(40, 'd') };
+};
 
 /** A context signed in as `id`, or nobody, that keeps what is published. */
 function contextOf(id?: string) {
@@ -60,7 +69,7 @@ const roomTypes: IRoomTypes = {
 /** Accounts' facts: the account is `permission` to every organisation. */
 const actors = (permission: Permission | null): IEstablishmentActors => ({ permissionIn: async () => permission });
 
-/** A connection of est-1 to Channex's prop-1, type-1 mapped to cm-room and cm-rate, stored. */
+/** A connection of est-1 to Channex's prop-1, proven by its hotel code, type-1 mapped to cm-room and cm-rate, stored. */
 async function connectedHotel(): Promise<{ connections: InMemoryConnections; connection: Connection }> {
   const connections = new InMemoryConnections();
   const owner = { id: new Id('owner-1'), permission: 'owner' as const };
@@ -69,8 +78,10 @@ async function connectedHotel(): Promise<{ connections: InMemoryConnections; con
     by: owner,
     channel: 'channex',
     propertyId: 'prop-1',
+    hotelCode: CODE,
     at: NOW,
   }).data as Connection;
+  connection.receive({ requestId: 'proof', hotelCode: CODE, sentAt: null, changes: [] }, NOW, NO_PRICES);
   connection.map(
     owner,
     [{ roomTypeId: 'type-1', channelRoomTypeId: 'cm-room', channelRateId: 'cm-rate' }],
@@ -93,12 +104,13 @@ const confirmed = (listingId = 'unit-1', bookingId = 'b-1') =>
   } as never);
 
 describe('ConnectEstablishment (the hotel-distribution storm)', () => {
-  it('connects an establishment as its owner or a manager, once, and refuses a property another establishment holds', async () => {
+  it('connects an establishment as its owner or a manager, once, pending, and answers its hotel code', async () => {
     const { connections } = await connectedHotel();
     const handler = new ConnectEstablishmentCommandHandler(
       connections,
       roomTypes,
       actors('manager'),
+      codes(),
       'channex',
       () => NOW,
     );
@@ -119,6 +131,7 @@ describe('ConnectEstablishment (the hotel-distribution storm)', () => {
       new InMemoryConnections(),
       roomTypes,
       actors('viewer'),
+      codes(),
       'channex',
       () => NOW,
     );
@@ -129,29 +142,105 @@ describe('ConnectEstablishment (the hotel-distribution storm)', () => {
     expect(typeOf(refused.error)).toBe('NotAnEstablishmentManager');
 
     const fresh = new InMemoryConnections();
-    const made = new ConnectEstablishmentCommandHandler(fresh, roomTypes, actors('owner'), 'channex', () => NOW);
+    const made = new ConnectEstablishmentCommandHandler(
+      fresh,
+      roomTypes,
+      actors('owner'),
+      codes(),
+      'channex',
+      () => NOW,
+    );
     const { context, published } = contextOf('acc-1');
     const result = await made.execute(
       ConnectEstablishmentCommandEvent.set({ establishmentId: 'est-1', propertyId: 'prop-9' }),
       context,
     );
-    expect(result.isSuccess()).toBe(true);
+    expect(result.data).toEqual({
+      id: expect.any(String),
+      hotelCode: '1'.padStart(40, 'd'),
+      hotelCodeExpiresAt: '2027-03-03T10:00:00.000Z',
+    });
     expect(published.map(each => each.name)).toEqual(['EstablishmentConnectedEvent']);
+    expect(JSON.stringify(published)).not.toContain('1'.padStart(40, 'd'));
+
+    // Pending, it is connected again with a new code, and the first proves nothing any more.
+    const again2 = await made.execute(
+      ConnectEstablishmentCommandEvent.set({ establishmentId: 'est-1', propertyId: 'prop-9' }),
+      contextOf('acc-1').context,
+    );
+    expect((again2.data as { hotelCode: string }).hotelCode).toBe('2'.padStart(40, 'd'));
+    expect(await fresh.findByHotelCode('channex', '1'.padStart(40, 'd'))).toBeNull();
   });
 });
 
-describe('One live connection per property (ADR 156)', () => {
-  it('refuses, at the store, a second establishment saved on a property another connected meanwhile', async () => {
-    const { connections } = await connectedHotel();
-    const owner = { id: new Id('owner-2'), permission: 'owner' as const };
-    const racing = Connection.connect({
-      establishment: { id: 'est-2', organisationId: 'org-2' },
+describe('A property is the host’s who was given its hotel code (ADR 162)', () => {
+  it("does not take another establishment's property by naming it: each connection is found by its own code", async () => {
+    const { connections, connection } = await connectedHotel();
+    const intruder = new ConnectEstablishmentCommandHandler(
+      connections,
+      {
+        ...roomTypes,
+        ofEstablishment: async id =>
+          id === 'est-2' ? { establishmentId: 'est-2', organisationId: 'org-2', roomTypes: [] } : null,
+      },
+      actors('owner'),
+      codes(),
+      'channex',
+      () => NOW,
+    );
+    const claimed = await intruder.execute(
+      ConnectEstablishmentCommandEvent.set({ establishmentId: 'est-2', propertyId: 'prop-1' }),
+      contextOf('intruder').context,
+    );
+    expect(claimed.isSuccess()).toBe(true);
+    expect((await connections.findByHotelCode('channex', CODE))?._id.value).toBe(connection._id.value);
+    expect((await connections.findByEstablishment('est-2'))?.status).toBe('pending');
+  });
+
+  it('tells nothing of a pending connection, and is proven by the first update that carries its code', async () => {
+    const connections = new InMemoryConnections();
+    const owner = { id: new Id('owner-1'), permission: 'owner' as const };
+    const pending = Connection.connect({
+      establishment: { id: 'est-1', organisationId: 'org-1' },
       by: owner,
       channel: 'channex',
       propertyId: 'prop-1',
+      hotelCode: CODE,
       at: NOW,
     }).data as Connection;
-    expect(typeOf((await connections.save(racing)).error)).toBe('PropertyAlreadyConnected');
+    pending.map(
+      owner,
+      [{ roomTypeId: 'type-1', channelRoomTypeId: 'cm-room', channelRateId: 'cm-rate' }],
+      ['type-1'],
+      NOW,
+    );
+    pending.pullDomainEvents();
+    await connections.save(pending);
+
+    const channelManager = new InMemoryChannelManager();
+    await new BookingConfirmedIntegrationEventHandler(
+      connections,
+      roomTypes,
+      channelManager,
+      new InMemoryTellingFailures(),
+      () => NOW,
+    ).execute(confirmed(), contextOf().context);
+    expect(channelManager.told).toEqual([]);
+    expect((await connections.findByEstablishment('est-1'))?.reservationOf('b-1')).toMatchObject({
+      status: 'notTold',
+      reason: 'notProven',
+    });
+
+    const received = contextOf();
+    await new ReceiveChannelUpdateCommandHandler(connections, () => NOW, roomTypes).execute(
+      ReceiveChannelUpdateCommandEvent.set({
+        channel: 'channex',
+        updates: [{ requestId: 'r-1', hotelCode: CODE, sentAt: null, changes: [] }],
+      }),
+      received.context,
+    );
+    expect((await connections.findByEstablishment('est-1'))?.status).toBe('connected');
+    expect(received.published.map(each => each.name)).toEqual(['ConnectionProvenEvent']);
   });
 });
 
@@ -165,13 +254,13 @@ describe('ReceiveChannelUpdate (the hotel-distribution storm)', () => {
       updates: [
         {
           requestId: 'r-1',
-          propertyId: 'prop-1',
+          hotelCode: CODE,
           sentAt: null,
           changes: [
             { kind: 'availability', channelRoomTypeId: 'cm-room', from: '2027-03-02', to: '2027-03-03', rooms: 0 },
           ],
         },
-        { requestId: 'r-2', propertyId: 'nobody', sentAt: null, changes: [] },
+        { requestId: 'r-2', hotelCode: 'nobody', sentAt: null, changes: [] },
       ],
     });
 
@@ -193,7 +282,7 @@ describe('ReceiveChannelUpdate (the hotel-distribution storm)', () => {
         updates: [
           {
             requestId,
-            propertyId: 'prop-1',
+            hotelCode: CODE,
             sentAt: null,
             changes: [
               {
@@ -223,7 +312,7 @@ describe('ReceiveChannelUpdate (the hotel-distribution storm)', () => {
     connection.receive(
       {
         requestId: 'r-1',
-        propertyId: 'prop-1',
+        hotelCode: CODE,
         sentAt: null,
         changes: [
           { kind: 'availability', channelRoomTypeId: 'cm-room', from: '2027-03-02', to: '2027-03-03', rooms: 0 },
@@ -259,7 +348,7 @@ describe('Telling the channel manager (the hotel-distribution storm)', () => {
     expect(channelManager.told).toEqual([
       {
         status: 'new',
-        propertyId: 'prop-1',
+        hotelCode: CODE,
         bookingId: 'b-1',
         channelRoomTypeId: 'cm-room',
         channelRateId: 'cm-rate',
@@ -361,5 +450,40 @@ describe('Telling the channel manager (the hotel-distribution storm)', () => {
       status: 'notTold',
       reason: 'channelManagerNotConfigured',
     });
+  });
+});
+
+describe('GetChannelConnection: the hotel code is the host’s (ADR 162)', () => {
+  const view: ConnectionView = {
+    id: 'conn-1',
+    establishmentId: 'est-1',
+    organisationId: 'org-1',
+    channel: 'channex',
+    propertyId: 'prop-1',
+    status: 'pending',
+    connectedAt: NOW.toISOString(),
+    mappings: [],
+    hotelCode: CODE,
+    hotelCodeExpiresAt: '2027-03-03T10:00:00.000Z',
+    hotelCodeExpired: false,
+  };
+  const queries = {
+    findByEstablishment: async () => view,
+    findById: async () => view,
+    activityOf: async () => [],
+    notToldOf: async () => [],
+  };
+  const reading = (permission: Permission, now: Date) =>
+    new GetChannelConnectionQueryHandler(queries, actors(permission), () => now).execute(
+      { establishmentId: 'est-1' },
+      contextOf('acc-1').context,
+    );
+
+  it('answers the code to the owner and the managers, never to a viewer, and says when it has expired', async () => {
+    expect((await reading('owner', NOW)).data).toMatchObject({ hotelCode: CODE, hotelCodeExpired: false });
+    expect((await reading('manager', NOW)).data).toMatchObject({ hotelCode: CODE });
+    expect((await reading('viewer', NOW)).data).toMatchObject({ hotelCode: null, status: 'pending' });
+    const late = new Date('2027-03-03T10:00:00.000Z');
+    expect((await reading('owner', late)).data).toMatchObject({ hotelCodeExpired: true });
   });
 });

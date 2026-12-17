@@ -2,7 +2,7 @@
 // (POST /hosts/me/payout-account) and read with its state (GET /hosts/me/payout-account); its onboarding and its management in
 // this page, with Stripe Connect's embedded components loaded from the session the API asks of Stripe at each visit
 // (GET /hosts/me/payout-account/session), or the provider's onboarding link when it has no components; the schedule
-// (GET and PUT /hosts/me/payout-schedule); and the payouts Akoste made (GET /hosts/me/payouts). The page decides nothing:
+// (GET and PUT /hosts/me/payout-schedule); and the payouts Akoste made, with what the host owes Akoste (GET /hosts/me/payouts). The page decides nothing:
 // every state and refusal is the API's, in the page's words. Stripe's components ask the host to sign in to Stripe where they
 // need it, in a window of Stripe's own.
 (() => {
@@ -233,17 +233,41 @@
     const r = await S.call('/hosts/me/payouts', { auth });
     if (r.status !== 200) return;
     payouts.hidden = false;
-    const rows = r.data
+    const { items, debts } = r.data;
+    const amount = p =>
+      esc(S.money(p.amount, p.currency, T.locale)) +
+      (p.deducted > 0
+        ? `<br /><span class="muted small">${esc(T.deducted.replace('{amount}', S.money(p.deducted, p.currency, T.locale)))}</span>`
+        : '');
+    const rows = items
       .map(
         p =>
-          `<tr><td>${esc(S.when(p.at, T.locale))}</td><td>${esc(S.money(p.amount, p.currency, T.locale))}</td><td><span class="pill ${tone[p.status] || ''}">${esc(T.payoutStatus[p.status] || p.status)}</span></td><td class="small">${p.bookingIds.map(id => `<a href="${T.bookingsHref}${S.keep}#${encodeURIComponent(id)}">${esc(id.slice(0, 8))}</a>`).join(', ')}</td></tr>`,
+          `<tr><td>${esc(S.when(p.at, T.locale))}</td><td>${amount(p)}</td><td><span class="pill ${tone[p.status] || ''}">${esc(T.payoutStatus[p.status] || p.status)}</span></td><td class="small">${p.bookingIds.map(id => `<a href="${T.bookingsHref}${S.keep}#${encodeURIComponent(id)}">${esc(id.slice(0, 8))}</a>`).join(', ')}</td></tr>`,
       )
       .join('');
-    payouts.innerHTML = `<h2>${T.payoutsTitle}</h2><p class="muted small">${T.payoutsNote}</p>${
-      r.data.length
+    payouts.innerHTML = `<h2>${T.payoutsTitle}</h2><p class="muted small">${T.payoutsNote}</p>${owing(debts)}${
+      items.length
         ? `<table class="table"><thead><tr><th>${T.columns.at}</th><th>${T.columns.amount}</th><th>${T.columns.status}</th><th>${T.columns.bookings}</th></tr></thead><tbody>${rows}</tbody></table>`
         : `<p class="muted">${T.noPayouts}</p>`
     }`;
+  }
+
+  // What the host owes Akoste (ADR 161), said only when something is owed: a refund granted after a payout, deducted from the next
+  // ones. Each currency is its own line, with the movements that made it.
+  function owing(debts) {
+    const owed = (debts || []).filter(debt => debt.owed > 0);
+    if (!owed.length) return '';
+    return `<div id="debts"><h3>${T.debtTitle}</h3><p class="muted small">${T.debtNote}</p>${owed
+      .map(
+        debt =>
+          `<p class="alert notice">${esc(T.debtOwed.replace('{amount}', S.money(debt.owed, debt.currency, T.locale)))}</p><ul class="small">${debt.movements
+            .map(
+              m =>
+                `<li>${esc(S.when(m.at, T.locale))} — ${esc(T.debtMovements[m.kind] || m.kind)}, ${esc(S.money(m.amount, debt.currency, T.locale))}${m.bookingId ? ` (<a href="${T.bookingsHref}${S.keep}#${encodeURIComponent(m.bookingId)}">${esc(m.bookingId.slice(0, 8))}</a>)` : ''}</li>`,
+            )
+            .join('')}</ul>`,
+      )
+      .join('')}</div>`;
   }
 
   // A refusal answered at once carries the rule's name; a page that cannot reach the API says so.

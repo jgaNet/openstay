@@ -42,23 +42,59 @@ export const GetPayoutSessionResSchema = {
 } as const;
 
 /**
- * A payout as a host lists it: the bookings it pays for, the amount in cents, its status and when the provider accepted it (ADR 37).
- * A payout the provider said failed reads `failed`; the payout that gives way to it is listed beside it (ADR 38).
+ * A payout as a host lists it: the bookings it pays for, the amount paid in cents, what it deducted of what the host owed (ADR 161), its
+ * status and when the provider accepted it (ADR 37). A payout the provider said failed reads `failed`; the payout that gives way to it is
+ * listed beside it (ADR 38).
  */
+const PayoutViewSchema = {
+  type: 'object',
+  required: ['id', 'bookingIds', 'amount', 'deducted', 'currency', 'status', 'at'],
+  properties: {
+    id: { type: 'string' },
+    bookingIds: { type: 'array', items: { type: 'string' } },
+    amount: { type: 'number' },
+    deducted: { type: 'number' },
+    currency: { type: 'string' },
+    status: { type: 'string', enum: ['pending', 'paid', 'failed'] },
+    at: { type: 'string' },
+  },
+} as const;
+
+/**
+ * What a host owes Akoste in a currency (ADR 161): what is still owed, deducted from the next payouts, and each movement of it, the most
+ * recent first: `incurred` by a refund after the booking's payout, `deducted` by a payout, `restored` or `cancelled` when a payout failed.
+ */
+const HostDebtViewSchema = {
+  type: 'object',
+  required: ['currency', 'owed', 'movements'],
+  properties: {
+    currency: { type: 'string' },
+    owed: { type: 'number' },
+    movements: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['kind', 'amount', 'bookingId', 'payoutId', 'at'],
+        properties: {
+          kind: { type: 'string', enum: ['incurred', 'deducted', 'restored', 'cancelled'] },
+          amount: { type: 'number' },
+          bookingId: { type: ['string', 'null'] },
+          payoutId: { type: 'string' },
+          at: { type: 'string' },
+        },
+      },
+    },
+  },
+} as const;
+
+/** The host's payouts, the most recent first, and what they owe Akoste per currency (ADR 161). */
 export const GetMyPayoutsResSchema = {
   200: {
-    type: 'array',
-    items: {
-      type: 'object',
-      required: ['id', 'bookingIds', 'amount', 'currency', 'status', 'at'],
-      properties: {
-        id: { type: 'string' },
-        bookingIds: { type: 'array', items: { type: 'string' } },
-        amount: { type: 'number' },
-        currency: { type: 'string' },
-        status: { type: 'string', enum: ['pending', 'paid', 'failed'] },
-        at: { type: 'string' },
-      },
+    type: 'object',
+    required: ['items', 'debts'],
+    properties: {
+      items: { type: 'array', items: PayoutViewSchema },
+      debts: { type: 'array', items: HostDebtViewSchema },
     },
   },
 } as const;

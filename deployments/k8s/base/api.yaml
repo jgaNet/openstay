@@ -47,7 +47,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: wait-for-postgres
-          image: postgres:16
+          image: postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
           command: ['sh', '-c', 'until pg_isready -h postgres -p 5432 -U akoste; do sleep 2; done']
           securityContext:
             allowPrivilegeEscalation: false

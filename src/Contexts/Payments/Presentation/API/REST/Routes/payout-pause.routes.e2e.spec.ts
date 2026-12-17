@@ -160,7 +160,8 @@ async function webhook(event: unknown): Promise<number> {
 type Payout = { id: string; bookingIds: string[]; amount: number; status: string; at: string };
 const readPayouts = async (token: string): Promise<{ status: number; body: Payout[] | { message: string } }> => {
   const response = await request('GET', '/hosts/me/payouts', undefined, token);
-  return { status: response.status, body: (await response.json()) as Payout[] };
+  const body = (await response.json()) as { items: Payout[] } | { message: string };
+  return { status: response.status, body: 'items' in body ? body.items : body };
 };
 
 /** Waits until `done` holds of the condition's reading, or fails once the time runs out. */

@@ -198,7 +198,7 @@ export const INSTRUCTIONS =
   'files, else a public https address); send only a photo they chose for it, and remove_passport_photo removes it on their ' +
   'request; a photo it cannot take goes through open_passport_photo_upload_link, whose url (valid thirty minutes, one ' +
   'photo) you give the person, as a refusal that carries uploadPage is answered. ' +
-  "At a paid stay's arrival, a traveller who says they are in confirms it with confirm_arrival, which pays the host; " +
+  "At a paid stay's arrival, a traveller who says they are in confirms it with confirm_arrival, on their approval, which pays the host; " +
   'one who reports a problem opens a claim with open_claim instead, which holds the payout; never confirm an arrival ' +
   "the traveller did not confirm. get_arrival_instructions gives the host's instructions to get in, private to that " +
   'traveller. show_listing_preview shows a listing as travellers will see it, and show_listing_photos its photos in a ' +

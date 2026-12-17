@@ -2,9 +2,8 @@ import { IPromotionCodeMisses } from '@Contexts/Booking/Domain/Quote/Ports/IProm
 import { PromotionCodeGuesser } from '@Contexts/Booking/Domain/Quote/PromotionCodeGuesses';
 
 /**
- * The wrong promotion codes of the day, kept in this process's memory (ADR 156), as sign-in attempts are: a refused quote rolls
- * its transaction back, and a miss must outlive it. Each instance counts its own, which slows guessing down without being a
- * promise across instances; the count of a day is dropped once another day is counted.
+ * The wrong promotion codes of the day, kept in this process's memory: for the unit tests, which have no database. The application
+ * keeps them in the database (`PostgresPromotionCodeMisses`, ADR 159). The count of a day is dropped once another day is counted.
  */
 export class InMemoryPromotionCodeMisses implements IPromotionCodeMisses {
   #day = '';

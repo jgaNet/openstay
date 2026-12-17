@@ -295,13 +295,20 @@ export const moneyOperations: Operation[] = [
     context: 'Payments',
     anonymous: false,
     idempotent: false,
-    input: ONE('bookingId'),
+    approvable: true,
+    input: APPROVED_ACTION_INPUT(
+      'bookingId',
+      'The booking whose deposit the host side keeps the event without',
+      'waiver',
+    ),
     output: answer(GetDepositResSchema as unknown as Answers),
-    command: input => WaiveDepositCommandEvent.set({ bookingId: String(input.bookingId) }),
+    command: input =>
+      WaiveDepositCommandEvent.set({ bookingId: String(input.bookingId), approvalId: str(input.approvalId) }),
     async run(input, context, application) {
-      return publishThen(this.command!, input, context, () =>
-        readDeposit(application, context, String(input.bookingId)),
-      );
+      return publishThen(this.command!, input, context, result => this.answer!(input, result, context, application));
+    },
+    async answer(input, _result, context, application) {
+      return readDeposit(application, context, String(input.bookingId));
     },
   },
   // How the host is paid.
@@ -358,7 +365,7 @@ export const moneyOperations: Operation[] = [
     NOTHING,
     GetMyPayoutsResSchema as unknown as Answers,
     (_input, context, application) =>
-      application.getModule('Payments').getQuery(GetMyPayoutsQueryHandler).handle(undefined, context).then(items),
+      application.getModule('Payments').getQuery(GetMyPayoutsQueryHandler).handle(undefined, context),
   ),
   query(
     'GetBankDetails',

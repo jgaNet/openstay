@@ -45,6 +45,7 @@ import {
 import { InMemoryTellingFailures } from '@Contexts/Distribution/Infrastructure/InMemoryTellingFailures';
 import { PostgresConnectionQueries } from '@Contexts/Distribution/Infrastructure/PostgresConnectionQueries';
 import { PostgresConnections } from '@Contexts/Distribution/Infrastructure/PostgresConnections';
+import { RandomHotelCodes } from '@Contexts/Distribution/Infrastructure/RandomHotelCodes';
 
 /**
  * Distribution (ADR 151, the hotel-distribution storm): the connection between an establishment and the channel manager it already uses,
@@ -65,13 +66,16 @@ export function distributionWiring(
   const connections = new PostgresConnections(database);
   const queries = new PostgresConnectionQueries(database);
   const failures = new InMemoryTellingFailures();
+  const hotelCodes = new RandomHotelCodes();
 
   const module = new Module({
     name: 'Distribution',
     commands: [
       {
         event: ConnectEstablishmentCommandEvent,
-        handlers: [new ConnectEstablishmentCommandHandler(connections, roomTypes, actors, updates.channel, clock)],
+        handlers: [
+          new ConnectEstablishmentCommandHandler(connections, roomTypes, actors, hotelCodes, updates.channel, clock),
+        ],
       },
       {
         event: MapRoomTypesCommandEvent,
@@ -92,7 +96,7 @@ export function distributionWiring(
       },
     ],
     queries: [
-      new GetChannelConnectionQueryHandler(queries, actors),
+      new GetChannelConnectionQueryHandler(queries, actors, clock),
       new GetChannelActivityQueryHandler(queries, actors, failures),
     ],
     domainEvents: [

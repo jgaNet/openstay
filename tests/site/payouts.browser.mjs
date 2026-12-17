@@ -72,9 +72,10 @@ const PHONE = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch:
 const DESKTOP = { viewport: { width: 1280, height: 900 } };
 
 /** The fake API's state: the host's account, the session the provider gives, the schedule, the payouts, and what was sent. */
-function world({ account = null, session = 'embedded', host = true, sessionError = null } = {}) {
+function world({ account = null, session = 'embedded', host = true, sessionError = null, debts = [] } = {}) {
   return {
     account,
+    debts,
     session,
     host,
     sessionError,
@@ -115,16 +116,20 @@ function answer(w, method, url, body) {
     return json(202, { operationId: 'op-schedule' });
   }
   if (method === 'GET' && path === '/hosts/me/payouts')
-    return json(200, [
-      {
-        id: 'po1',
-        bookingIds: ['21391337-188d-49ee'],
-        amount: 169,
-        currency: 'EUR',
-        status: 'paid',
-        at: '2026-12-18T16:00:00Z',
-      },
-    ]);
+    return json(200, {
+      items: [
+        {
+          id: 'po1',
+          bookingIds: ['21391337-188d-49ee'],
+          amount: 169,
+          deducted: w.debts.length ? 3000 : 0,
+          currency: 'EUR',
+          status: 'paid',
+          at: '2026-12-18T16:00:00Z',
+        },
+      ],
+      debts: w.debts,
+    });
   if (method === 'GET' && path.startsWith('/operations/')) return json(200, { status: 'SUCCESS', result: {} });
   return json(404, { message: 'Not found' });
 }
@@ -292,6 +297,50 @@ test('the schedule is saved weekly on a day, and the day is asked only for a wee
     });
     // The provider has no components: an enabled account has nothing to complete, and no link is shown.
     assert.equal(await page.locator('#provider a').count(), 0);
+  } finally {
+    await context.close();
+  }
+});
+
+test('what the host owes Akoste is said in a line, with its movements, and what each payout deducted (ADR 161)', async () => {
+  const debts = [
+    {
+      currency: 'EUR',
+      owed: 4500,
+      movements: [
+        { kind: 'deducted', amount: 3000, bookingId: null, payoutId: 'po1', at: '2026-12-18T16:00:00Z' },
+        {
+          kind: 'incurred',
+          amount: 7500,
+          bookingId: '9f1c2b3a-0000-4000',
+          payoutId: 'po0',
+          at: '2026-12-10T09:00:00Z',
+        },
+      ],
+    },
+  ];
+  const w = world({ account: { id: 'pa1', status: 'enabled', onboardingUrl: 'x' }, session: 'link', debts });
+  for (const [path, owed, deducted] of [
+    ['/host/payouts/', /Vous devez 45,00\s€/, /30,00\s€ retenus pour ce que vous devez/],
+    ['/en/host/payouts/', /You owe €45\.00/, /€30\.00 kept for what you owe/],
+  ]) {
+    const { page, context, errors } = await open(path, { w, wait: '#debts' });
+    try {
+      assert.match(await page.textContent('#debts'), owed);
+      assert.equal(await page.locator('#debts li').count(), 2);
+      assert.match(await page.textContent('#payouts tbody'), deducted);
+      await fits(page);
+      assert.deepEqual(await axe(page), []);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
+  // Nothing owed: no line.
+  const none = world({ account: { id: 'pa1', status: 'enabled', onboardingUrl: 'x' }, session: 'link' });
+  const { page, context } = await open('/en/host/payouts/', { w: none, wait: '#payouts tbody tr' });
+  try {
+    assert.equal(await page.locator('#debts').count(), 0);
   } finally {
     await context.close();
   }

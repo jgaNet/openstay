@@ -104,6 +104,26 @@ describe('GoogleCloudStoragePhotoFiles (feature listing-photos, ADR 108)', () =>
     expect((refused.error as { type: string }).type).toBe('PhotoStoreUnavailable');
   });
 
+  it('downloads an object by its encoded key with its type, answers null for a 404, and refuses any other refusal by name (ADR 160)', async () => {
+    const object = 'https://storage.googleapis.com/storage/v1/b/akoste-photos/o/listings%2Fl-1%2Fo-1';
+    const answers: Record<string, () => Response> = {
+      [object]: () => new Response(JPEG, { status: 200, headers: { 'content-type': 'image/jpeg' } }),
+    };
+    const { calls, fake } = network(answers);
+    const { files } = store(fake);
+
+    const read = await files.read('listings/l-1/o-1');
+    expect(read.data).toEqual({ type: 'image/jpeg', bytes: JPEG });
+    expect(calls[1].url).toBe(`${object}?alt=media`);
+    expect(calls[1].init.headers).toEqual({ authorization: 'Bearer tok-1' });
+
+    answers[object] = () => new Response('', { status: 404 });
+    expect((await files.read('listings/l-1/o-1')).data).toBeNull();
+
+    answers[object] = () => new Response('', { status: 503 });
+    expect(((await files.read('listings/l-1/o-1')).error as { type: string }).type).toBe('PhotoStoreUnavailable');
+  });
+
   it('refuses PhotoStoreUnavailable when the upload or the token fails, and never throws', async () => {
     const { fake } = network({
       'https://storage.googleapis.com/upload/storage/v1/b/akoste-photos/o': () => new Response('', { status: 500 }),

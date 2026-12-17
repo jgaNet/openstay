@@ -75,6 +75,8 @@ export function identifier(name: string): string {
  * Reads outside a transaction run on the same connection; they may see the writes of a transaction
  * still open, which is the honest limit of one connection. The outbox is built so that this never
  * publishes a fact (PostgresOutbox).
+ * A second connection, opened at its first use, takes the statements written outside the write turn and any transaction
+ * (`autonomous()`, ADR 159): the counters a refusal must not undo.
  *
  * Each context declares its tables in its own schema (`declare(schema, ddl)`); the building blocks'
  * own tables (the outbox, the inbox, the settings) are in the `architecture` schema. Adapters write
@@ -83,13 +85,19 @@ export function identifier(name: string): string {
  */
 export class PostgresDatabase {
   readonly #client: Client;
+  readonly #url: string;
+  /** The second connection `autonomous()` writes on, opened at its first statement (ADR 159). */
+  #autonomous: Promise<Client> | null = null;
+  /** The statements of the second connection, one after the other, as the driver asks. */
+  #autonomousQueue: Promise<unknown> = Promise.resolve();
   #turn: Promise<void> = Promise.resolve();
   #declared: { schema: string; ddl: string }[] = [];
   #inTransaction = false;
   #closed = false;
 
-  private constructor(client: Client) {
+  private constructor(client: Client, url: string) {
     this.#client = client;
+    this.#url = url;
     this.declare(ARCHITECTURE_SCHEMA, ARCHITECTURE_DDL);
   }
 
@@ -100,7 +108,7 @@ export class PostgresDatabase {
     // statements in flight and the next ones fail with the same error, and their callers report it.
     client.on('error', () => undefined);
     await client.connect();
-    return new PostgresDatabase(client);
+    return new PostgresDatabase(client, url);
   }
 
   /**
@@ -239,9 +247,49 @@ export class PostgresDatabase {
     return stored!.value;
   }
 
+  /**
+   * Runs `sql` on a connection of its own, outside the write turn and outside any transaction, and commits it at once (ADR 159):
+   * for a count that must outlive the transaction of the request that makes it — an attempt at a secret refused, whose command
+   * rolls back — and for a count made on every request, which must neither join another request's transaction on the shared
+   * connection nor wait for its write turn. One statement, atomic on its own (an `INSERT … ON CONFLICT … DO UPDATE … RETURNING`):
+   * the second connection takes no write lock, so its statements touch only tables nothing writes in a transaction. Its search path
+   * holds the declared schemas, as the main connection's does once migrated. Resolves to the rows the statement returns.
+   */
+  async autonomous<R>(sql: string, ...params: unknown[]): Promise<R[]> {
+    if (this.#closed) throw new Error('The database is closed');
+    const run = this.#autonomousQueue.then(async () => {
+      const client = await (this.#autonomous ??= this.#openAutonomous());
+      const { rows } = await client.query(toPositional(sql), params);
+      return rows as R[];
+    });
+    this.#autonomousQueue = run.catch(() => undefined);
+    return run;
+  }
+
+  async #openAutonomous(): Promise<Client> {
+    const client = new Client({ connectionString: this.#url });
+    // A connection lost is opened again at the next statement; the statements in flight fail and their callers report it.
+    client.on('error', () => {
+      this.#autonomous = null;
+    });
+    try {
+      await client.connect();
+      const schemas = [...new Set(this.#declared.map(each => each.schema))];
+      if (schemas.length) await client.query(`SET search_path TO ${schemas.map(identifier).join(', ')}`);
+      return client;
+    } catch (error) {
+      this.#autonomous = null;
+      await client.end().catch(() => undefined);
+      throw error;
+    }
+  }
+
   async close(): Promise<void> {
     if (this.#closed) return;
     this.#closed = true;
+    const autonomous = this.#autonomous;
+    this.#autonomous = null;
+    if (autonomous) await autonomous.then(client => client.end()).catch(() => undefined);
     await this.#client.end();
   }
 }

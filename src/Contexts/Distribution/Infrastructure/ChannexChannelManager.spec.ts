@@ -4,7 +4,7 @@ import { bookingOf } from './ChannexChannelManager';
 
 const reservation: ReservationMessage = {
   status: 'new',
-  propertyId: 'prop-1',
+  hotelCode: 'prop-1',
   bookingId: 'b-1',
   channelRoomTypeId: 'cm-room',
   channelRateId: 'cm-rate',
