@@ -95,6 +95,17 @@ export const VIEWS: View[] = [
     omitEach: ['contact'],
   },
   {
+    name: 'traveller-dashboard',
+    uri: 'ui://akoste/traveller-dashboard-v1.html',
+    title: 'Traveller dashboard',
+    description:
+      "A traveller's trips: the next stay, what is theirs to do (a payment due, an arrival to confirm, a request waiting), the stays to come, their favourites and their past trips",
+    file: join('mcp-apps', 'traveller-dashboard.html'),
+    // The digest binds an approval, read by get_booking, never shown; the host's contact is not a dashboard's to show.
+    omit: [],
+    omitEach: ['contact', 'digest'],
+  },
+  {
     name: 'photo-manager',
     uri: 'ui://akoste/photo-manager-v5.html',
     title: 'Photo manager',

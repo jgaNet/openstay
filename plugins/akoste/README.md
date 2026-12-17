@@ -99,7 +99,7 @@ ChatGPT keeps its own copy of the tools: a tool the server adds or changes is no
 
 ## The listing preview, a view (ADR 135)
 
-`show_listing_preview`, `show_listing_photos`, `show_search_results`, `show_quote`, `show_booking`, `show_availability`, `show_host_dashboard`, `manage_listing_photos` and `edit_listing` are rendered by a host that renders MCP Apps views (ChatGPT, and any host that implements the
+`show_listing_preview`, `show_listing_photos`, `show_search_results`, `show_quote`, `show_booking`, `show_availability`, `show_host_dashboard`, `show_traveller_dashboard`, `manage_listing_photos` and `edit_listing` are rendered by a host that renders MCP Apps views (ChatGPT, and any host that implements the
 extension) as a card with the listing's photos in a gallery; a host that renders none reads the same answer as text. The view
 is the resource `ui://akoste/listing-preview-v5.html` (`text/html;profile=mcp-app`), one HTML file in `mcp-apps/`, whose
 frame may load images from the photos' origin only and connect nowhere.
@@ -126,6 +126,9 @@ frame may load images from the photos' origin only and connect nowhere.
 6. Signed in as a host: « Où en sont mes réservations cette semaine ? » shows the dashboard (`show_host_dashboard`): the
    requests waiting, arrivals, departures, payments due, and each listing's occupancy. **Accepter** sends the request, and
    ChatGPT hands the approval page; **Période suivante** reads the next week.
+   Signed in as a traveller: « Où en sont mes voyages ? » shows the traveller's dashboard (`show_traveller_dashboard`): the
+   next stay, what is to do (a payment due, an arrival to confirm, a request waiting), the stays to come, the favourites and
+   the past trips. **Payer** or **Confirmer mon arrivée** sends the request, and ChatGPT hands the approval page.
 7. « Je veux réorganiser les photos de mon annonce » shows the photo manager (`manage_listing_photos`): **Après** on the
    cover moves it, and the order is saved at once (ChatGPT may ask to confirm the tool call); **Retirer** asks a second
    time before removing; **Ajouter des photos** asks ChatGPT, which takes the files or gives an upload link.

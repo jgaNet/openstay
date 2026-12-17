@@ -167,6 +167,12 @@ export const BookingSchema = {
     cancellationPolicy: { type: 'string' },
     houseRules: HouseRulesSchema,
     status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'lapsed'] },
+    stay: {
+      type: 'string',
+      enum: ['upcoming', 'ongoing', 'past'],
+      description:
+        "Only the traveller's list (GET /bookings/mine) has one: the stay before its check-in, from it to the day before its check-out, or from its check-out on, on Akoste's date",
+    },
     expiresAt: { type: 'string', description: 'Only a request waiting for its host has one' },
     payment: {
       type: ['object', 'null'],

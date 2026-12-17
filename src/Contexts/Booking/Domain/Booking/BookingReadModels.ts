@@ -66,6 +66,12 @@ export interface BookingView {
   refund?: { amount: number; status: RefundStatus };
   /** Only a booking confirmed, or cancelled once confirmed, has one: the other party's email, read from Accounts. */
   contact?: { email: string };
+  /**
+   * Only the traveller's list has one (GET /bookings/mine): where the stay stands on Akoste's date, the UTC day of the one clock —
+   * `upcoming` before its check-in, `ongoing` from its check-in to the day before its check-out, `past` from its check-out on.
+   * It says the dates against today, whatever the booking's status.
+   */
+  stay?: 'upcoming' | 'ongoing' | 'past';
   /** Read by one booking (GET): what the booking's payment is, or null for a booking Payments owes nothing for (ADR 32). */
   payment?: PaymentStatusView | null;
   /** Read by one booking (GET): what cancelling it now would refund the traveller, for the reader as the party cancelling (ADR 100). */

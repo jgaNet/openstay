@@ -153,7 +153,7 @@ export const INSTRUCTIONS =
   'status the same refusal has over the REST API. Where the client renders views, show the person what they ask ' +
   'to see with the show_ tool that answers the same thing as a view (show_search_results for a search, ' +
   'show_availability for nights, show_quote, show_booking, show_listing_preview, show_listing_photos, ' +
-  'show_host_dashboard), and keep the other tools for what you read and chain. An operation that engages the person (booking, cancelling, ' +
+  'show_host_dashboard, show_traveller_dashboard), and keep the other tools for what you read and chain. An operation that engages the person (booking, cancelling, ' +
   'publishing, paying) runs on their approval: request_approval, with the arguments the operation needs beside its ' +
   'intention, answers the page where they grant it; granting runs the operation, on Akoste, with those arguments. ' +
   'Hand the person the link first, then call wait_for_approval; while it answers pending, call it again, a few times; ' +
@@ -209,7 +209,9 @@ export const INSTRUCTIONS =
   'person asks for it from a view, read the digest with get_quote or get_booking and ask for their approval as usual. ' +
   'show_availability shows the nights of a listing as a calendar, with the range of check_availability (a month reads best). ' +
   "show_host_dashboard shows a host's requests, arrivals, departures, payments due and occupancy over a range: call it " +
-  'when the host asks how things stand, with a range that starts today. manage_listing_photos lets the host reorder, make ' +
+  'when the host asks how things stand, with a range that starts today. show_traveller_dashboard shows a traveller their ' +
+  'next stay, what is theirs to do, their stays to come, their favourites and their past trips: call it when the traveller ' +
+  'asks how their trips stand. manage_listing_photos lets the host reorder, make ' +
   'the cover and remove photos in a view, which runs the photo tools itself on their gesture; adding photos stays yours. ' +
   "edit_listing lets the host edit a listing's description and price, length of stay, house rules and amenities in a " +
   'view, each saved by its tool on their gesture; call get_listing_checklist afterwards, and publishing stays yours.';

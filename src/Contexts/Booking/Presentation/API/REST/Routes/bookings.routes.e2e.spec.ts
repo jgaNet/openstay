@@ -237,10 +237,13 @@ describe('A booking', () => {
     const first = (await book(traveller, await quote(traveller, id, '2027-08-02', '2027-08-04'))).result!.id;
     const second = (await book(traveller, await quote(traveller, id, '2027-08-10', '2027-08-12'))).result!.id;
 
-    const mine = (await read('/bookings/mine', traveller)).body as { id: string }[];
+    const mine = (await read('/bookings/mine', traveller)).body as { id: string; stay?: string }[];
     expect(mine.map(booking => booking.id)).toEqual([second, first]);
-    const ofListing = (await read(`/listings/${id}/bookings`, host)).body as { id: string }[];
+    // The traveller's list says where each stay stands on Akoste's date; the host's says nothing of it.
+    expect(mine.map(booking => booking.stay)).toEqual(['upcoming', 'upcoming']);
+    const ofListing = (await read(`/listings/${id}/bookings`, host)).body as { id: string; stay?: string }[];
     expect(ofListing.map(booking => booking.id)).toEqual([second, first]);
+    expect(ofListing.map(booking => booking.stay)).toEqual([undefined, undefined]);
 
     expect((await read(`/listings/${id}/bookings`, other)).status).toBe(404);
     expect((await read(`/listings/${id}/bookings`, traveller)).status).toBe(404);

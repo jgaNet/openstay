@@ -1,0 +1,347 @@
+<!doctype html>
+<!--
+  Akoste's traveller dashboard, an MCP Apps view (ADR 135): the bookings show_traveller_dashboard answers for a traveller, each with
+  where its stay stands on Akoste's date (stay) — the next stay, what is theirs to do (a payment due, an arrival to confirm, a
+  request waiting for its host), the other stays to come and the past trips — with their favourites beside. Presentation only: it
+  sorts what it was answered by the stay the server gave, reads no clock and decides nothing. To name the places, and to know what
+  is to do, it reads other tools through the host, with the traveller's own connection (get_accommodation_details, get_booking_payment,
+  get_arrival_instructions, get_my_favourites, get_unread_messages); without one, it shows what it has. Paying, confirming an arrival
+  and opening a booking are the person's request sent in the conversation (ui/message): the model reads the booking and asks for
+  their approval on Akoste's page (ADR 100). It never sees a token, fetches nothing itself and shows neither the host's contact nor
+  what binds an approval. What every view shares is inlined.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      main { max-width: 960px; }
+      .tiles { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+      .tiles li { background: var(--os-bg-2); border-radius: var(--os-radius); padding: 10px 12px; }
+      .tiles strong { display: block; font-size: 1.6rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+      .tiles span { color: var(--os-muted); font-size: 0.875rem; }
+      .cards { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+      .card { border: 1px solid var(--os-border); border-radius: var(--os-radius); padding: 10px 12px; }
+      .card h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+      .card p { margin: 4px 0 0; }
+      .card .row { margin-top: 8px; }
+      .next { border-color: var(--os-accent); border-width: 2px; }
+      .next h3 { font-size: 1.15rem; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 240px"></div>
+      <p class="muted">Chargement de vos voyages…</p>
+    </main>
+    <script data-include="shared/view.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const TEXTS = {
+          fr: {
+            loading: 'Chargement de vos voyages…',
+            refreshing: 'Actualisation…',
+            refresh: 'Actualiser',
+            refreshed: 'Tableau de bord actualisé.',
+            fullscreen: 'Plein écran',
+            exitFullscreen: 'Quitter le plein écran',
+            refused: 'Akoste a refusé cette lecture',
+            failed: 'La lecture n’a pas abouti.',
+            cancelled: 'La lecture a été annulée.',
+            colon: ' : ',
+            title: 'Mes voyages',
+            counts: 'En chiffres',
+            coming: 'Séjours à venir',
+            todo: 'À faire',
+            unread: 'Messages non lus',
+            favourites: 'Favoris',
+            next: 'Prochain séjour',
+            noNext: 'Aucun séjour à venir. Demandez à l’assistant de chercher un logement.',
+            ongoing: 'En cours',
+            upcoming: 'À venir',
+            requested: 'En attente de l’hôte',
+            stay: (from, to, guests) => `${from} → ${to} · ${guests} voyageur${guests > 1 ? 's' : ''}`,
+            nothingToDo: 'Rien à faire pour l’instant.',
+            payBy: when => `Paiement à faire avant le ${when}`,
+            payNow: 'Paiement à faire',
+            payAction: 'Le paiement demande une action de votre part',
+            waiting: when => `En attente de la réponse de l’hôte${when ? `, avant le ${when}` : ''}`,
+            arrival: 'Confirmez votre arrivée une fois sur place',
+            noOtherComing: 'Pas d’autre séjour à venir.',
+            noFavourite: 'Aucun favori pour l’instant.',
+            noFavourites: 'Les favoris n’ont pas pu être lus.',
+            perNight: price => `${price} la nuit`,
+            past: 'Voyages passés',
+            noPast: 'Aucun voyage passé pour l’instant.',
+            place: id => `Logement ${id}`,
+            payment: { due: 'À payer', pending: 'Paiement en cours', requires_action: 'Action requise', paid: 'Payé', declared: 'Payé directement' },
+            open: 'Voir',
+            pay: 'Payer',
+            confirm: 'Confirmer mon arrivée',
+            instructions: 'Instructions d’arrivée',
+            write: 'Écrire à l’hôte',
+            passport: 'Voir mon passeport',
+            ask: {
+              open: id => `Montre-moi la réservation ${id}.`,
+              pay: (id, title) => `Je veux payer la réservation ${id} pour « ${title} ».`,
+              confirm: (id, title) => `Je veux confirmer mon arrivée pour la réservation ${id} à « ${title} ».`,
+              instructions: id => `Montre-moi les instructions d’arrivée de la réservation ${id}.`,
+              write: (id, title) => `Je veux écrire à l’hôte de la réservation ${id} à « ${title} ».`,
+              listing: (id, title) => `Montre-moi l’annonce « ${title} » (${id}).`,
+              passport: 'Montre-moi mon passeport.',
+            },
+            asked: 'Demande envoyée dans la conversation.',
+            notAsked: 'L’hôte de la conversation n’a pas transmis la demande.',
+            approval: 'Payer ou confirmer une arrivée se confirme sur la page d’approbation d’Akoste.',
+          },
+          en: {
+            loading: 'Loading your trips…',
+            refreshing: 'Refreshing…',
+            refresh: 'Refresh',
+            refreshed: 'Dashboard refreshed.',
+            fullscreen: 'Full screen',
+            exitFullscreen: 'Exit full screen',
+            refused: 'Akoste refused this read',
+            failed: 'The read did not complete.',
+            cancelled: 'The read was cancelled.',
+            colon: ': ',
+            title: 'My trips',
+            counts: 'At a glance',
+            coming: 'Stays to come',
+            todo: 'To do',
+            unread: 'Unread messages',
+            favourites: 'Favourites',
+            next: 'Next stay',
+            noNext: 'No stay to come. Ask the assistant to find a place.',
+            ongoing: 'Under way',
+            upcoming: 'To come',
+            requested: 'Waiting for the host',
+            stay: (from, to, guests) => `${from} → ${to} · ${guests} guest${guests > 1 ? 's' : ''}`,
+            nothingToDo: 'Nothing to do for now.',
+            payBy: when => `Payment due before ${when}`,
+            payNow: 'Payment due',
+            payAction: 'The payment needs an action from you',
+            waiting: when => `Waiting for the host’s answer${when ? `, before ${when}` : ''}`,
+            arrival: 'Confirm your arrival once you are there',
+            noOtherComing: 'No other stay to come.',
+            noFavourite: 'No favourite yet.',
+            noFavourites: 'The favourites could not be read.',
+            perNight: price => `${price} a night`,
+            past: 'Past trips',
+            noPast: 'No past trip yet.',
+            place: id => `Place ${id}`,
+            payment: { due: 'Due', pending: 'Payment under way', requires_action: 'Action needed', paid: 'Paid', declared: 'Paid directly' },
+            open: 'Open',
+            pay: 'Pay',
+            confirm: 'Confirm my arrival',
+            instructions: 'Arrival instructions',
+            write: 'Write to the host',
+            passport: 'See my passport',
+            ask: {
+              open: id => `Show me the booking ${id}.`,
+              pay: (id, title) => `I want to pay for the booking ${id} at “${title}”.`,
+              confirm: (id, title) => `I want to confirm my arrival for the booking ${id} at “${title}”.`,
+              instructions: id => `Show me the arrival instructions of the booking ${id}.`,
+              write: (id, title) => `I want to write to the host of the booking ${id} at “${title}”.`,
+              listing: (id, title) => `Show me the listing “${title}” (${id}).`,
+              passport: 'Show me my passport.',
+            },
+            asked: 'Request sent in the conversation.',
+            notAsked: 'The conversation’s host did not pass the request on.',
+            approval: 'Paying or confirming an arrival is confirmed on Akoste’s approval page.',
+          },
+        };
+
+        // What the other reads answered, kept across redraws: undefined while asked, null when it could not be read.
+        const places = new Map(); // listingId → { title, city }
+        const payments = new Map(); // bookingId → payment
+        const arrivals = new Map(); // bookingId → arrival
+        let favourites; // the favourite listings
+        let unread; // how many messages are unread
+        let redraw = () => {};
+
+        const calendar = date => new Date(`${date}T00:00:00Z`);
+        const byCheckIn = (a, b) => (a.checkIn < b.checkIn ? -1 : a.checkIn > b.checkIn ? 1 : 0);
+
+        function render(answer, kit, { refreshed }) {
+          const { el, fill, money, toolbar, status, message, call, t } = kit;
+          const lang = document.documentElement.lang || 'fr';
+          const day = date =>
+            Number.isNaN(calendar(date).getTime()) ? date : new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(calendar(date));
+          const instant = when => {
+            const parsed = new Date(when);
+            return Number.isNaN(parsed.getTime()) ? when : new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
+          };
+          const ask = async text => status((await message(text)) ? t.asked : t.notAsked);
+          const titleOf = id => (places.get(id) ? places.get(id).title : t.place(id));
+
+          // Where each stay stands is the server's word (stay); the view only sorts by it.
+          const bookings = Array.isArray(answer.items) ? answer.items : [];
+          const live = bookings.filter(b => (b.status === 'confirmed' || b.status === 'requested') && (b.stay === 'upcoming' || b.stay === 'ongoing'));
+          const coming = [...live.filter(b => b.stay === 'ongoing').sort(byCheckIn), ...live.filter(b => b.stay === 'upcoming').sort(byCheckIn)];
+          const next = coming.find(b => b.status === 'confirmed') || coming[0] || null;
+          const others = coming.filter(b => b !== next);
+          const past = bookings.filter(b => b.status === 'confirmed' && b.stay === 'past').sort(byCheckIn).reverse();
+
+          // What is the traveller's to do, from the payment and the arrival each booking answers, as they are known at each drawing.
+          const toDo = () => {
+          const todos = [];
+          for (const b of coming) {
+            const title = titleOf(b.listingId);
+            if (b.status === 'requested') {
+              todos.push({ booking: b, text: t.waiting(b.expiresAt ? instant(b.expiresAt) : ''), actions: [] });
+              continue;
+            }
+            const payment = payments.get(b.id);
+            if (payment && (payment.status === 'due' || payment.status === 'requires_action'))
+              todos.push({
+                booking: b,
+                text: payment.status === 'requires_action' ? t.payAction : payment.dueBy ? t.payBy(instant(payment.dueBy)) : t.payNow,
+                actions: [button('pay', t.pay, () => ask(t.ask.pay(b.id, title)))],
+              });
+            const arrival = arrivals.get(b.id);
+            if (arrival && arrival.confirmable && !arrival.arrival)
+              todos.push({ booking: b, text: t.arrival, actions: [button('confirm', t.confirm, () => ask(t.ask.confirm(b.id, title)))] });
+          }
+          return todos;
+          };
+
+          function button(action, text, onclick) {
+            return el('button', { type: 'button', 'data-action': action, onclick, text });
+          }
+          const badge = b => {
+            if (b.status === 'requested') return el('span', { class: 'badge', 'data-status': 'draft', text: t.requested });
+            const payment = payments.get(b.id);
+            return el(
+              'span',
+              { class: 'row' },
+              el('span', { class: 'badge', 'data-status': b.stay === 'ongoing' ? 'published' : 'draft', text: b.stay === 'ongoing' ? t.ongoing : t.upcoming }),
+              payment ? el('span', { class: 'badge', 'data-status': payment.status === 'paid' || payment.status === 'declared' ? 'published' : 'draft', text: t.payment[payment.status] || payment.status }) : null,
+            );
+          };
+          const place = id => (places.get(id) && places.get(id).city ? places.get(id).city : null);
+          const card = (b, actions, extra = {}) =>
+            el(
+              'li',
+              { class: `card${extra.next ? ' next' : ''}`, 'data-booking': b.id },
+              el('h3', { text: titleOf(b.listingId) }),
+              place(b.listingId) ? el('p', { class: 'muted', text: place(b.listingId) }) : null,
+              el('p', { class: 'muted', text: t.stay(day(b.checkIn), day(b.checkOut), b.guests) }),
+              el('div', { class: 'row' }, el('strong', { text: money(b.total, b.currency) }), badge(b)),
+              extra.note ? el('p', { text: extra.note }) : null,
+              actions.length ? el('div', { class: 'row' }, actions) : null,
+            );
+          const open = b => button('open', t.open, () => ask(t.ask.open(b.id)));
+
+          function draw() {
+            const todos = toDo();
+            const nextActions = next
+              ? [
+                  open(next),
+                  next.status === 'confirmed' ? button('instructions', t.instructions, () => ask(t.ask.instructions(next.id))) : null,
+                  next.status === 'confirmed' ? button('write', t.write, () => ask(t.ask.write(next.id, titleOf(next.listingId)))) : null,
+                ].filter(Boolean)
+              : [];
+            fill(
+              document.getElementById('app'),
+              el('h1', { text: t.title }),
+              el('ul', { class: 'tiles', 'aria-label': t.counts },
+                [
+                  [String(coming.length), t.coming, 'coming'],
+                  [String(todos.length), t.todo, 'todo'],
+                  [typeof unread === 'number' ? String(unread) : '—', t.unread, 'unread'],
+                  [Array.isArray(favourites) ? String(favourites.length) : '—', t.favourites, 'favourites'],
+                ].map(([count, label, name]) => el('li', { 'data-count': name }, el('strong', { text: count }), el('span', { text: label })))),
+              el('h2', { text: t.next }),
+              next ? el('ul', { class: 'cards', 'aria-label': t.next }, card(next, nextActions, { next: true })) : el('p', { class: 'muted', text: t.noNext }),
+              el('h2', { text: t.todo }),
+              todos.length
+                ? el('ul', { class: 'cards', 'aria-label': t.todo, id: 'todo' }, todos.map(todo => card(todo.booking, [...todo.actions, open(todo.booking)], { note: todo.text })))
+                : el('p', { class: 'muted', text: t.nothingToDo }),
+              todos.some(todo => todo.actions.length) ? el('p', { class: 'muted', text: t.approval }) : null,
+              el('h2', { text: t.coming }),
+              others.length
+                ? el('ul', { class: 'cards', 'aria-label': t.coming }, others.map(b => card(b, [open(b)])))
+                : el('p', { class: 'muted', text: t.noOtherComing }),
+              el('h2', { text: t.favourites }),
+              favourites === undefined
+                ? el('div', { class: 'skeleton', style: 'height: 60px' })
+                : Array.isArray(favourites) && favourites.length
+                  ? el('ul', { class: 'cards', 'aria-label': t.favourites, id: 'favourites' }, favourites.map(listing =>
+                      el('li', { class: 'card', 'data-listing': listing.id },
+                        el('h3', { text: listing.title || t.place(listing.id) }),
+                        listing.city ? el('p', { class: 'muted', text: listing.city }) : null,
+                        typeof listing.nightlyPrice === 'number' && listing.currency ? el('p', { text: t.perNight(money(listing.nightlyPrice, listing.currency)) }) : null,
+                        el('div', { class: 'row' }, button('listing', t.open, () => ask(t.ask.listing(listing.id, listing.title || listing.id)))))))
+                  : el('p', { class: 'muted', text: favourites === null ? t.noFavourites : t.noFavourite }),
+              el('h2', { text: t.past }),
+              past.length
+                ? el('ul', { class: 'cards', 'aria-label': t.past, id: 'past' }, past.map(b =>
+                    el('li', { class: 'card', 'data-booking': b.id },
+                      el('h3', { text: titleOf(b.listingId) }),
+                      el('p', { class: 'muted', text: t.stay(day(b.checkIn), day(b.checkOut), b.guests) }))))
+                : el('p', { class: 'muted', text: t.noPast }),
+              el('div', { class: 'row' }, button('passport', t.passport, () => ask(t.ask.passport))),
+              toolbar(),
+            );
+          }
+
+          redraw = draw;
+          draw();
+          if (refreshed) status(t.refreshed);
+
+          // The other reads: each once, and again on a refresh; a redraw when one answers, what is known shown meanwhile.
+          const again = refreshed;
+          for (const id of new Set([...coming, ...past].map(b => b.listingId)))
+            if (!places.has(id) || again) {
+              if (!places.has(id)) places.set(id, undefined);
+              call('get_accommodation_details', { listingId: id, language: lang.slice(0, 2) }).then(listing => {
+                if (listing && typeof listing.title === 'string') places.set(id, { title: listing.title, city: listing.city || null });
+                else if (!places.get(id)) places.set(id, null);
+                redraw();
+              });
+            }
+          for (const b of coming.filter(b => b.status === 'confirmed')) {
+            if (!payments.has(b.id) || again) {
+              if (!payments.has(b.id)) payments.set(b.id, undefined);
+              call('get_booking_payment', { bookingId: b.id }).then(payment => {
+                payments.set(b.id, payment && typeof payment.status === 'string' ? payment : null);
+                redraw();
+              });
+            }
+            if (b.stay === 'ongoing' && (!arrivals.has(b.id) || again)) {
+              if (!arrivals.has(b.id)) arrivals.set(b.id, undefined);
+              call('get_arrival_instructions', { bookingId: b.id }).then(arrival => {
+                arrivals.set(b.id, arrival && typeof arrival.confirmable === 'boolean' ? arrival : null);
+                redraw();
+              });
+            }
+          }
+          if (favourites === undefined || again)
+            call('get_my_favourites').then(read => {
+              favourites = read && Array.isArray(read.items) ? read.items : null;
+              redraw();
+            });
+          if (unread === undefined || again)
+            call('get_unread_messages').then(read => {
+              unread = read && typeof read.total === 'number' ? read.total : null;
+              redraw();
+            });
+        }
+
+        akosteView({
+          appName: 'akoste-traveller-dashboard',
+          tool: 'show_traveller_dashboard',
+          texts: TEXTS,
+          argsOf: () => ({}),
+          isAnswer: answer => answer && Array.isArray(answer.items),
+          render,
+        });
+      })();
+    </script>
+  </body>
+</html>
