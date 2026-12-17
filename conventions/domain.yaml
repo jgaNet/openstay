@@ -591,6 +591,15 @@ relationships:
       and delivers the notice through the same outside service as the host's (ADR 57). Carried by the integration event
       MessageSent (SharedKernel), read by Notifications through an anti-corruption handler.
   - upstream: Messaging
+    downstream: Notifications
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      The emails about one conversation are shown together in a mailbox, under a subject that names it (ADR 169): its listing and
+      its other side, or the Akoste team. Which listing a conversation is about and who its traveller is are Messaging's facts:
+      Notifications asks, when the email is sent, through the port INotificationSubjects it owns, answered by an adapter over
+      Messaging's read models (with Listings' and Accounts'), and keeps nothing.
+  - upstream: Messaging
     downstream: Backoffice
     patterns: [published-language, anti-corruption-layer]
     mechanism: integration-event

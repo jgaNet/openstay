@@ -132,7 +132,13 @@ describe('Accounts → Notifications', () => {
     expect(written.status).toBe('SUCCESS');
 
     const email = await untilSent(email => email.to === 'host-by-email@example.com');
-    expect(email.subject).toBe('New message on Akoste');
+    // One thread per conversation (ADR 169): named by its listing (the traveller gave no name yet), following the conversation's
+    // root, what happened leading the preview.
+    const conversationId = written.result!.id as string;
+    expect(email.subject).toBe('A place');
+    expect(email.references).toBe(`<conversation-${conversationId}@${email.messageId.split('@')[1]}`);
+    expect(email.inReplyTo).toBe(email.references);
+    expect(email.text.split('\n')[0]).toMatch(/^New message on Akoste — /);
     expect(sent.some(each => each.to === 'traveller-by-email@example.com')).toBe(false);
   });
 });

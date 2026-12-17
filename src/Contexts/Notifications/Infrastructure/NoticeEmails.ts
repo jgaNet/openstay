@@ -77,17 +77,103 @@ const action = (label: string, url: string, sentence?: string): Block => ({ kind
  * instructions are told to the traveller the site shows them to, the day they become theirs (ADR 118). The HTML says the same,
  * in the site's colours and type (`site/home.css`), with the site's logo served from the site itself.
  */
-export function noticeEmail(notice: NoticeToSend, site: string, stampImage?: string): NoticeEmail {
+export function noticeEmail(
+  notice: NoticeToSend,
+  site: string,
+  stampImage?: string,
+  thread?: ThreadNamed,
+): NoticeEmail {
   const lang = languageOf(notice.lang);
   const root = site.replace(/\/+$/, '');
   const page = (path: string) => `${root}${lang === 'en' ? '/en' : ''}/${path}`;
   const written = contentOf(notice, lang, page);
   const content = lang === 'fr' ? typeset(written) : written;
+  const subject = thread ? threadSubject(thread, lang) : null;
+  if (!thread || !subject)
+    return {
+      subject: content.subject,
+      text: textOf(content, lang),
+      html: htmlOf(content, lang, root, page(''), stampImage),
+    };
+  // In a thread the subject names what the thread is about (a stay, a conversation), the same for every email of it, and what
+  // happened leads the preview a mailbox shows beside it (the HTML's hidden first line, the text's first line).
+  const lead = threadLead(thread, content, lang);
   return {
-    subject: content.subject,
-    text: textOf(content, lang),
-    html: htmlOf(content, lang, root, page(''), stampImage),
+    subject,
+    text: `${lead}\n\n${textOf(content, lang)}`,
+    html: htmlOf(content, lang, root, page(''), stampImage, lead),
   };
+}
+
+/**
+ * What a thread is named by, read as the email is sent: a booking's stay (its listing's title, its first night and its day of
+ * departure, YYYY-MM-DD), or a conversation (its listing's title and the other side's name, or the Akoste team).
+ */
+export type ThreadNamed =
+  | { kind: 'stay'; title: string; checkIn: string; checkOut: string }
+  | { kind: 'conversation'; title: string | null; name: string | null; team: boolean };
+
+/**
+ * The thread an email belongs to, so that a mailbox shows together what is about one thing: a booking (every notice that names one,
+ * to its host as to its traveller, each in their own mailbox) or a conversation; null for a notice about the account itself. It is
+ * the id of a root no email carries, which each email names as the one it follows (`In-Reply-To`, `References`): Apple Mail,
+ * Outlook and Thunderbird thread by it; Gmail threads by it only when the subject is the same, which a thread's subject is.
+ */
+export function threadKeyOf(notice: NoticeToSend): string | null {
+  if ('bookingId' in notice && typeof notice.bookingId === 'string' && notice.bookingId)
+    return `booking-${notice.bookingId}`;
+  if ('conversationId' in notice && typeof notice.conversationId === 'string' && notice.conversationId)
+    return `conversation-${notice.conversationId}`;
+  return null;
+}
+
+/** A thread's subject, the same for every email of it; null when nothing names it, and the email keeps its own. */
+export function threadSubject(thread: ThreadNamed, lang: string): string | null {
+  const fr = languageOf(lang) === 'fr';
+  const clean = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim();
+  if (thread.kind === 'stay') {
+    const title = clean(thread.title);
+    return `${title ? `${title} · ` : ''}${stayRange(thread.checkIn, thread.checkOut, lang)}`;
+  }
+  const name = clean(thread.name);
+  if (thread.team) return [fr ? 'Équipe Akoste' : 'Akoste team', name].filter(Boolean).join(' · ');
+  const title = clean(thread.title);
+  if (!title) return null;
+  return [name, title].filter(Boolean).join(' · ');
+}
+
+/**
+ * What leads a threaded email's preview, where the subject no longer says it: what happened, and the sentence that says it; for a
+ * message, who wrote.
+ */
+function threadLead(thread: ThreadNamed, content: NoticeContent, lang: Lang): string {
+  const fr = lang === 'fr';
+  if (thread.kind === 'conversation' && thread.name) {
+    const said = thread.team
+      ? fr
+        ? `${thread.name} a écrit à l’équipe Akoste.`
+        : `${thread.name} wrote to the Akoste team.`
+      : fr
+        ? `${thread.name} vous a écrit.`
+        : `${thread.name} wrote to you.`;
+    return fr ? frenchTypography(said) : said;
+  }
+  const first = content.blocks.find(block => block.kind === 'paragraph');
+  return first && first.kind === 'paragraph' ? `${content.subject} — ${first.text}` : content.subject;
+}
+
+/** A stay's days in few words, as the locale writes a range: « 14–15 janv. 2027 », "14–15 Jan 2027". */
+function stayRange(checkIn: string, checkOut: string, lang: string): string {
+  const day = (on: string) => {
+    const [y, m, d] = on.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d));
+  };
+  return new Intl.DateTimeFormat(languageOf(lang) === 'fr' ? 'fr-FR' : 'en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).formatRange(day(checkIn), day(checkOut));
 }
 
 /**
@@ -1177,11 +1263,12 @@ function htmlOf(
   root: string,
   home: string,
   stampImage?: string,
+  lead?: string,
 ): string {
   const c = COLOURS;
   const text = `margin:0 0 16px;font-family:${BODY_FONT};font-size:15px;line-height:1.6;color:${c.ink};`;
   const first = blocks.find(block => block.kind === 'paragraph');
-  const preview = first && first.kind === 'paragraph' ? first.text : subject;
+  const preview = lead ?? (first && first.kind === 'paragraph' ? first.text : subject);
   const body = blocks
     .map(block => {
       switch (block.kind) {

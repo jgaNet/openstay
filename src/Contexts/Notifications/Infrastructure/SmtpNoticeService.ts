@@ -2,7 +2,14 @@ import { createTransport } from 'nodemailer';
 
 import { INoticeService, NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
 import { IRecipientAddresses } from '@Contexts/Notifications/Application/Ports/IRecipientAddresses';
-import { noticeEmail, recipientOf, welcomeStampOf } from '@Contexts/Notifications/Infrastructure/NoticeEmails';
+import { INotificationSubjects } from '@Contexts/Notifications/Application/Ports/INotificationSubjects';
+import {
+  noticeEmail,
+  recipientOf,
+  ThreadNamed,
+  threadKeyOf,
+  welcomeStampOf,
+} from '@Contexts/Notifications/Infrastructure/NoticeEmails';
 import { StampImage, welcomeStampPng } from '@Contexts/Notifications/Infrastructure/WelcomeStampImage';
 
 /** An email as it leaves: who from and to, what it says in plain text and laid out in HTML, and the id it is known by. */
@@ -13,6 +20,9 @@ export interface OutgoingEmail {
   text: string;
   html: string;
   messageId: string;
+  /** The thread's root, which the email follows (a booking's, a conversation's): the mailbox shows the emails of one thread together. */
+  inReplyTo?: string;
+  references?: string;
   /** The images the HTML shows from inside the email (`cid:`), never fetched from a server a mailbox would block. */
   attachments?: { filename: string; content: Buffer; contentType: string; cid: string }[];
 }
@@ -61,7 +71,34 @@ export class SmtpNoticeService implements INoticeService {
     private readonly from: string,
     private readonly site: string,
     private readonly stampImage: StampImage = welcomeStampPng,
+    private readonly subjects?: INotificationSubjects,
   ) {}
+
+  /**
+   * What the email's thread is named by, read as it is sent (ADR 169): a booking's stay (its listing's title in the notice's language,
+   * its dates) or a conversation (its listing and its other side, or the team); null when nothing answers, and the email keeps the
+   * subject of what happened.
+   */
+  private async threadOf(notice: NoticeToSend, readerId: string): Promise<ThreadNamed | null> {
+    if (!this.subjects) return null;
+    try {
+      if ('bookingId' in notice && typeof notice.bookingId === 'string') {
+        const subject = await this.subjects.ofBooking(notice.bookingId, readerId, notice.lang);
+        return subject?.listing && subject.stay
+          ? { kind: 'stay', title: subject.listing.title, ...subject.stay }
+          : null;
+      }
+      if ('conversationId' in notice && typeof notice.conversationId === 'string') {
+        const subject = await this.subjects.ofConversation(notice.conversationId, readerId, notice.lang);
+        return subject
+          ? { kind: 'conversation', title: subject.listing?.title ?? null, name: subject.name, team: subject.team }
+          : null;
+      }
+    } catch {
+      // What names the thread is a courtesy: an email that cannot read it is sent with the subject of what happened.
+    }
+    return null;
+  }
 
   async send(notice: NoticeToSend): Promise<boolean> {
     const recipient = recipientOf(notice);
@@ -77,7 +114,15 @@ export class SmtpNoticeService implements INoticeService {
     const stamp = welcomeStampOf(notice);
     const image = stamp ? await this.stampImage(stamp) : null;
     const cid = `welcome-stamp.${notice.id}@${domain}`;
-    const { subject, text, html } = noticeEmail(notice, this.site, image ? `cid:${cid}` : undefined);
+    const named = await this.threadOf(notice, recipient.accountId);
+    const { subject, text, html } = noticeEmail(
+      notice,
+      this.site,
+      image ? `cid:${cid}` : undefined,
+      named ?? undefined,
+    );
+    const thread = threadKeyOf(notice);
+    const root = thread ? `<${thread}@${domain}>` : undefined;
     const attachments = image ? [{ filename: 'welcome-stamp.png', content: image, contentType: 'image/png', cid }] : [];
     try {
       await this.mailer({
@@ -87,6 +132,7 @@ export class SmtpNoticeService implements INoticeService {
         text,
         html,
         messageId: `<${notice.id}@${domain}>`,
+        ...(root ? { inReplyTo: root, references: root } : {}),
         ...(attachments.length ? { attachments } : {}),
       });
       return true;
