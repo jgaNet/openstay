@@ -211,3 +211,12 @@ test('a confirmed stay reads « bientôt » the day before it begins and « en c
   assert.notEqual(await colour('a[href="#s1"] .pill.stay-soon'), await colour('a[href="#s2"] .pill.stay-ongoing'));
   await context.close();
 });
+
+test('the sections sit close together: a list, not the landing page sections', async () => {
+  const { context, page: p } = await page('light');
+  const gaps = await p.$$eval('.bookings-section', parts =>
+    parts.slice(1).map((part, i) => part.getBoundingClientRect().top - parts[i].getBoundingClientRect().bottom),
+  );
+  assert.ok(gaps.length >= 1 && gaps.every(gap => gap <= 40), `gaps ${gaps}`);
+  await context.close();
+});
