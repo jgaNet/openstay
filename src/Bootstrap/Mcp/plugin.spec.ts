@@ -44,6 +44,7 @@ describe('the plugin package', () => {
       'book-a-stay',
       'book-a-venue',
       'book-hotel-rooms',
+      'explore-experiences',
       'find-a-stay',
       'free-stay',
       'get-started',
@@ -53,6 +54,7 @@ describe('the plugin package', () => {
       'hotels-and-channels',
       'list-a-home',
       'moderation',
+      'organise-an-experience',
       'passport',
       'talk-to-the-host',
       'the-stay',
@@ -192,6 +194,7 @@ describe('the plugin package', () => {
     expect(files.map(tool => tool.name).sort()).toEqual([
       'add_listing_photo',
       'set_passport_photo',
+      'upload_experience_photos',
       'upload_listing_photos',
     ]);
     expect(files.flatMap(fileParamProblems)).toEqual([]);

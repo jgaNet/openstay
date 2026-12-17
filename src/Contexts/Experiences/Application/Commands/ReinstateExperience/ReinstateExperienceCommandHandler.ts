@@ -1,10 +1,12 @@
-import { CommandHandler, ExecutionContext } from '@Architecture/Application';
+import { CommandHandler, ExecutionContext, IOperation } from '@Architecture/Application';
 import { Id, IResult, NotAllowedException, Result } from '@Architecture/Domain';
 import { Clock } from '@SharedKernel/Application/Clock';
 import { Role } from '@SharedKernel/Domain';
+import { runOnApproval } from '@SharedKernel/Application/Approvals';
 
-import { experienceOf } from '@Contexts/Experiences/Application/Loading';
+import { digestNow, experienceOf } from '@Contexts/Experiences/Application/Loading';
 import { IExperienceOrganisers } from '@Contexts/Experiences/Application/Ports/IExperienceOrganisers';
+import { IApprovals } from '@Contexts/Experiences/Application/Ports/IApprovals';
 import { IExperienceRepository } from '@Contexts/Experiences/Domain/Experience/Ports/IExperienceRepository';
 import { ReinstatementNote } from '@Contexts/Experiences/Domain/Experience/ReinstatementNote';
 
@@ -20,8 +22,25 @@ export class ReinstateExperienceCommandHandler extends CommandHandler<ReinstateE
     private readonly experiences: IExperienceRepository,
     private readonly organisers: IExperienceOrganisers,
     private readonly clock: Clock,
+    private readonly approvals: IApprovals,
   ) {
     super();
+  }
+
+  /** A reinstatement asked with an approval (ADR 117) uses it first, for the experience as it is now and the note, and settles it. */
+  override async handle(
+    operation: IOperation<ReinstateExperienceCommandEvent>,
+  ): Promise<IOperation<ReinstateExperienceCommandEvent>> {
+    const { experienceId, note } = operation.event.payload;
+    return runOnApproval(
+      operation,
+      this.approvals,
+      'ReinstateExperience',
+      { id: experienceId, arguments: { note } },
+      async () => digestNow(this.experiences, experienceId),
+      this.clock(),
+      each => super.handle(each),
+    );
   }
 
   /** Only an administrator reaches it, as Accounts says who is one (NotAllowed otherwise), before anything is read. */

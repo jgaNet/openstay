@@ -1,4 +1,5 @@
 import { ExecutionContext } from '@Architecture/Application';
+import { Result } from '@Architecture/Domain';
 import { Role } from '@SharedKernel/Domain';
 
 import { DescribeExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/DescribeExperience/DescribeExperienceCommandEvent';
@@ -12,6 +13,7 @@ import { PriceExperienceCommandHandler } from '@Contexts/Experiences/Application
 import { SetExperienceAccessCommandEvent } from '@Contexts/Experiences/Application/Commands/SetExperienceAccess/SetExperienceAccessCommandEvent';
 import { SetExperienceAccessCommandHandler } from '@Contexts/Experiences/Application/Commands/SetExperienceAccess/SetExperienceAccessCommandHandler';
 import { IExperienceOrganisers } from '@Contexts/Experiences/Application/Ports/IExperienceOrganisers';
+import { IApprovals } from '@Contexts/Experiences/Application/Ports/IApprovals';
 import { TermsStanding } from '@Contexts/Experiences/Domain/Experience/AcceptedTerms';
 import { Permission } from '@Contexts/Experiences/Domain/Experience/Organiser';
 import { InMemoryExperiences } from '@Contexts/Experiences/Infrastructure/InMemoryExperiences';
@@ -28,6 +30,12 @@ const context = (id?: string) =>
     eventBus: { publish: () => undefined },
   }) as unknown as ExecutionContext;
 const typeOf = (error: unknown) => (error as { type?: string }).type;
+/** Experiences' approvals, never asked here: these commands are sent without one. */
+const noApprovals: IApprovals = {
+  use: async () => Result.ok(),
+  giveBack: async () => Result.ok(),
+  settle: async () => Result.ok(),
+};
 
 /** The handlers over one store, Accounts answering `permissions` (account → permission in org-1) and `terms`. */
 function handlers(
@@ -48,7 +56,7 @@ function handlers(
     locate: new LocateExperienceCommandHandler(experiences, organisers, clock),
     access: new SetExperienceAccessCommandHandler(experiences, organisers, clock),
     price: new PriceExperienceCommandHandler(experiences, organisers, clock),
-    publish: new PublishExperienceCommandHandler(experiences, organisers, clock),
+    publish: new PublishExperienceCommandHandler(experiences, organisers, clock, noApprovals),
   };
 }
 

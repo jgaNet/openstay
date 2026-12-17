@@ -1,0 +1,15 @@
+operation: GetMyExperiences
+context: Experiences
+mcp:
+  name: get_my_experiences
+  description: >-
+    The experiences of the signed-in organiser, and those of the organisations they belong to, in every state (draft,
+    published, unpublished, archived), each as the organiser reads it, newest first.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:read]
+execution:
+  idempotent: true

@@ -80,9 +80,13 @@ export interface ExperienceView {
 /** How many of an experience's next occurrences its page shows; the rest are read on its occurrences. */
 export const NEXT_OCCURRENCES_SHOWN = 5;
 
-/** An experience as its page reads it: what it is, and its next scheduled occurrences not over yet, the first first (at most five). */
+/**
+ * An experience as its page reads it: what it is, its next scheduled occurrences not over yet, the first first (at most five), and
+ * its digest — what an approval of an operation on it (publishing, archiving, reinstating) binds to, the experience as it is.
+ */
 export interface ExperiencePageView extends ExperienceView {
   nextOccurrences: OccurrenceView[];
+  digest: string;
 }
 
 /**

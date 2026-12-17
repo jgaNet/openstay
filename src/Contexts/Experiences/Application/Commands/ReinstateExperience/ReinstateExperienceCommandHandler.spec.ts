@@ -1,8 +1,9 @@
 import { ExecutionContext } from '@Architecture/Application';
-import { Id } from '@Architecture/Domain';
+import { Id, Result } from '@Architecture/Domain';
 import { Role } from '@SharedKernel/Domain';
 
 import { IExperienceOrganisers } from '@Contexts/Experiences/Application/Ports/IExperienceOrganisers';
+import { IApprovals } from '@Contexts/Experiences/Application/Ports/IApprovals';
 import { Experience } from '@Contexts/Experiences/Domain/Experience/Experience';
 import { InMemoryExperiences } from '@Contexts/Experiences/Infrastructure/InMemoryExperiences';
 
@@ -18,6 +19,12 @@ const context = (id?: string) =>
     eventBus: { publish: () => undefined },
   }) as unknown as ExecutionContext;
 const typeOf = (error: unknown) => (error as { type?: string }).type;
+/** Experiences' approvals, never asked here: these commands are sent without one. */
+const noApprovals: IApprovals = {
+  use: async () => Result.ok(),
+  giveBack: async () => Result.ok(),
+  settle: async () => Result.ok(),
+};
 
 /** The handler over one store holding a draft of alice's moderation suspended; `admin` is the one administrator. */
 async function setUp() {
@@ -35,7 +42,7 @@ async function setUp() {
   }).data!;
   experience.suspendByModeration('rep-1', SUSPENDED_AT);
   await experiences.save(experience);
-  const handler = new ReinstateExperienceCommandHandler(experiences, organisers, () => NOW);
+  const handler = new ReinstateExperienceCommandHandler(experiences, organisers, () => NOW, noApprovals);
   const event = (note = 'Fixed by its organiser') =>
     ReinstateExperienceCommandEvent.set({ experienceId: experience._id.value, note });
   return { id: experience._id.value, experiences, handler, event };

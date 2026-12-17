@@ -1,5 +1,5 @@
 import { ExecutionContext } from '@Architecture/Application';
-import { Id } from '@Architecture/Domain';
+import { Id, Result } from '@Architecture/Domain';
 import { Role } from '@SharedKernel/Domain';
 
 import { PriceExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/PriceExperience/PriceExperienceCommandEvent';
@@ -9,6 +9,7 @@ import { PublishExperienceCommandHandler } from '@Contexts/Experiences/Applicati
 import { UnpublishExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/UnpublishExperience/UnpublishExperienceCommandEvent';
 import { UnpublishExperienceCommandHandler } from '@Contexts/Experiences/Application/Commands/UnpublishExperience/UnpublishExperienceCommandHandler';
 import { IExperienceOrganisers } from '@Contexts/Experiences/Application/Ports/IExperienceOrganisers';
+import { IApprovals } from '@Contexts/Experiences/Application/Ports/IApprovals';
 import { Experience } from '@Contexts/Experiences/Domain/Experience/Experience';
 import { checkAccess, checkDescription, checkPlace } from '@Contexts/Experiences/Domain/Experience/ExperienceRules';
 import { InMemoryExperiences } from '@Contexts/Experiences/Infrastructure/InMemoryExperiences';
@@ -25,6 +26,12 @@ const context = (id?: string) =>
     eventBus: { publish: () => undefined },
   }) as unknown as ExecutionContext;
 const typeOf = (error: unknown) => (error as { type?: string }).type;
+/** Experiences' approvals, never asked here: these commands are sent without one. */
+const noApprovals: IApprovals = {
+  use: async () => Result.ok(),
+  giveBack: async () => Result.ok(),
+  settle: async () => Result.ok(),
+};
 
 /** The handlers over one store holding a published experience of alice's. */
 async function handlers() {
@@ -69,12 +76,12 @@ async function handlers() {
         context(by),
       ),
     publish: (by: string) =>
-      new PublishExperienceCommandHandler(experiences, organisers, clock).execute(
+      new PublishExperienceCommandHandler(experiences, organisers, clock, noApprovals).execute(
         PublishExperienceCommandEvent.set(event),
         context(by),
       ),
     archive: (by: string) =>
-      new ArchiveExperienceCommandHandler(experiences, organisers, clock).execute(
+      new ArchiveExperienceCommandHandler(experiences, organisers, clock, noApprovals).execute(
         ArchiveExperienceCommandEvent.set(event),
         context(by),
       ),

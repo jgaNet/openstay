@@ -1,0 +1,18 @@
+operation: ReportExperience
+context: Moderation
+mcp:
+  name: report_experience
+  description: >-
+    Reports a published experience to moderation, with a reason (inaccurate, scam, offensive, unsafe, asked-for-money or
+    other) and details if any (1,000 characters at most), once while the report is open. Answers the report's id.
+    Refused NotFound for an experience that is not shown, InvalidExperienceReportReason or
+    InvalidExperienceReportDetails for a reason off the list or details too long, CannotReportThisExperience for one of
+    the caller's own, ExperienceAlreadyReported for one they reported already.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

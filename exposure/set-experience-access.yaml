@@ -1,0 +1,17 @@
+operation: SetExperienceAccess
+context: Experiences
+mcp:
+  name: set_experience_access
+  description: >-
+    Sets how a person attends an experience of the organiser's: mode free (no booking: anyone comes) or external, booked
+    at the organiser's own https address (bookingUrl, required then: BookingAddressMissing, InvalidBookingAddress).
+    Nothing is booked or paid on Akoste. An unknown mode is refused UnknownAccessMode. Answers the experience as the
+    organiser reads it afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

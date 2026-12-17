@@ -390,11 +390,18 @@ const ExperienceSchema = {
   },
 } as const;
 
-/** An experience's page: the experience, and its next scheduled occurrences not over yet, at most five. */
+/** An experience's page: the experience, its next scheduled occurrences not over yet, at most five, and its digest. */
 const ExperiencePageSchema = {
   ...ExperienceSchema,
-  required: [...ExperienceSchema.required, 'nextOccurrences'],
-  properties: { ...ExperienceSchema.properties, nextOccurrences: { type: 'array', items: OccurrenceSchema } },
+  required: [...ExperienceSchema.required, 'nextOccurrences', 'digest'],
+  properties: {
+    ...ExperienceSchema.properties,
+    nextOccurrences: { type: 'array', items: OccurrenceSchema },
+    digest: {
+      type: 'string',
+      description: 'What an approval to publish, archive or reinstate it binds to: the experience as it is now.',
+    },
+  },
 } as const;
 
 export const GetExperienceResSchema = { 200: ExperiencePageSchema, 404: ErrorSchema } as const;
@@ -493,4 +500,84 @@ export const ReinstateExperienceBodySchema = {
   type: 'object',
   required: ['note'],
   properties: { note: { type: 'string' } },
+} as const;
+
+/**
+ * What the operations answer as their result, once they ran (`GET /operations/{id}`), and what an assistant's tool answers: the
+ * reinstatement's id and status, a cancelled occurrence's id, the occurrences scheduled, a photo added, the photos left after a
+ * reorder or a removal, and an import, each file answered on its own.
+ */
+export const ReinstateExperienceResultSchema = {
+  type: 'object',
+  required: ['id', 'status'],
+  properties: { id: { type: 'string' }, status: { type: 'string' } },
+} as const;
+
+export const CancelOccurrenceResultSchema = {
+  type: 'object',
+  required: ['id'],
+  properties: { id: { type: 'string', description: 'The occurrence cancelled.' } },
+} as const;
+
+export const ScheduleOccurrencesResultSchema = {
+  type: 'object',
+  required: ['ids'],
+  properties: {
+    ids: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'The occurrences scheduled, the first to start first.',
+    },
+  },
+} as const;
+
+export const ExperiencePhotoResultSchema = PhotoSchema;
+
+export const ExperiencePhotosResultSchema = {
+  type: 'object',
+  required: ['photos'],
+  properties: { photos: { type: 'array', items: PhotoSchema, description: 'In order, the first the cover.' } },
+} as const;
+
+export const ImportExperiencePhotosResultSchema = {
+  type: 'object',
+  required: ['experienceId', 'results', 'summary', 'photos'],
+  properties: {
+    experienceId: { type: 'string' },
+    results: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['fileId', 'status'],
+        properties: {
+          fileId: { type: 'string' },
+          status: { type: 'string', enum: ['uploaded', 'alreadyImported', 'rejected'] },
+          photoId: { type: 'string' },
+          url: { type: 'string' },
+          error: {
+            type: 'object',
+            required: ['code', 'message', 'action'],
+            properties: {
+              code: { type: 'string' },
+              message: { type: 'string' },
+              action: { type: 'string', enum: ['retry', 'send_again', 'choose_another_file', 'remove_photos'] },
+            },
+          },
+        },
+      },
+    },
+    summary: {
+      type: 'object',
+      required: ['requested', 'uploaded', 'alreadyImported', 'rejected', 'totalPhotos', 'remainingSlots'],
+      properties: {
+        requested: { type: 'integer' },
+        uploaded: { type: 'integer' },
+        alreadyImported: { type: 'integer' },
+        rejected: { type: 'integer' },
+        totalPhotos: { type: 'integer' },
+        remainingSlots: { type: 'integer' },
+      },
+    },
+    photos: { type: 'array', items: PhotoSchema },
+  },
 } as const;

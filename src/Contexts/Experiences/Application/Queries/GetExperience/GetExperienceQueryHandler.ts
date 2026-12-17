@@ -11,6 +11,7 @@ import {
   ExperienceView,
   NEXT_OCCURRENCES_SHOWN,
 } from '@Contexts/Experiences/Domain/Experience/ReadModels';
+import { bindingOfView, digestOfExperience } from '@Contexts/Experiences/Domain/Experience/ExperienceDigest';
 
 export type GetExperienceQuery = { experienceId: string; acceptLanguage?: string | null };
 
@@ -39,7 +40,8 @@ export async function readableExperience(
 
 /**
  * An experience, with its opening hours, its best times and its next scheduled occurrences not over yet by the clock (at most five),
- * for whoever may read it; to anyone else it does not exist.
+ * for whoever may read it; to anyone else it does not exist. Its digest is the experience's as it is in its own language, whichever
+ * language it is read in (ADR 100).
  */
 export class GetExperienceQueryHandler extends QueryHandler<
   IExperienceQueries,
@@ -61,6 +63,7 @@ export class GetExperienceQueryHandler extends QueryHandler<
     const view = await readableExperience(this.queries, this.organisers, experienceId, context, acceptLanguage);
     if (!view) return Result.fail(new NotFoundException('Experiences', 'Experience not found'));
     const nextOccurrences = await this.queries.findNextOccurrences(view.id, this.clock(), NEXT_OCCURRENCES_SHOWN);
-    return Result.ok({ ...view, nextOccurrences });
+    const own = view.language === view.defaultLanguage ? view : await this.queries.findView(view.id, null);
+    return Result.ok({ ...view, nextOccurrences, digest: digestOfExperience(bindingOfView(own ?? view)) });
   }
 }

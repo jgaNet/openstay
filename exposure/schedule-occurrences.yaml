@@ -1,0 +1,20 @@
+operation: ScheduleOccurrences
+context: Experiences
+mcp:
+  name: schedule_occurrences
+  description: >-
+    Schedules dated occurrences of an experience of the organiser's: one, from start to end (YYYY-MM-DDTHH:MM on a clock
+    of the place), or one every week until repeatWeeklyUntil (YYYY-MM-DD, at most 27, six months ahead at most), each
+    with a capacity when the organiser gave one (1 to 100,000). Only the dates and times the organiser gave, never
+    guessed. Refused by name for a time that is not one (InvalidOccurrenceTime, EndBeforeStart), one past
+    (OccurrenceInPast), too many or too far (TooManyOccurrences, ScheduleTooFar, InvalidRepeatUntil) or a capacity out
+    of range (InvalidCapacity). Answers the occurrences' ids, the first to start first; get_experience_occurrences reads
+    them.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

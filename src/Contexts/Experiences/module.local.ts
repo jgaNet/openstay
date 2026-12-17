@@ -20,6 +20,9 @@ import { ReinstateExperienceCommandEvent } from '@Contexts/Experiences/Applicati
 import { ReinstateExperienceCommandHandler } from '@Contexts/Experiences/Application/Commands/ReinstateExperience/ReinstateExperienceCommandHandler';
 import { IExperiencePhotoFetcher } from '@Contexts/Experiences/Application/Ports/IExperiencePhotoFetcher';
 import { IExperiencePhotoFiles } from '@Contexts/Experiences/Application/Ports/IExperiencePhotoFiles';
+import { IApprovals } from '@Contexts/Experiences/Application/Ports/IApprovals';
+import { ApprovalGrantedIntegrationEventHandler } from '@Contexts/Experiences/Application/Events/ApprovalGrantedIntegrationEventHandler';
+import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ApprovalIntegrationEvents';
 import {
   ExperiencePhotoRemovedEvent,
   ExperienceReinstatedEvent,
@@ -76,6 +79,9 @@ import { PostgresExperiences } from '@Contexts/Experiences/Infrastructure/Postgr
  * An upheld report of an experience (Moderation's ReportUpheld) suspends it by moderation, an administrator reinstates it, which the
  * audit log keeps (AdministratorDecided), and a closed account's own experiences are archived (Accounts' AccountClosed). `queries` is
  * exported for the adapter that answers Moderation's ReportableExperiences over this read model.
+ * `approvals` is the person's approval of an engaging operation, asked of Accounts (ADR 100): a publication, an archiving and a
+ * reinstatement asked with one use it, and Experiences runs its own when the person grants it on Akoste's page (Accounts'
+ * ApprovalGranted, ADR 119).
  */
 export function experiencesWiring(
   database: PostgresDatabase,
@@ -83,6 +89,7 @@ export function experiencesWiring(
   clock: Clock,
   photoFiles: IExperiencePhotoFiles,
   photoFetcher: IExperiencePhotoFetcher,
+  approvals: IApprovals,
 ) {
   const experiences = new PostgresExperiences(database);
   const normaliser = new SharpExperiencePhotoNormaliser();
@@ -118,7 +125,7 @@ export function experiencesWiring(
       },
       {
         event: PublishExperienceCommandEvent,
-        handlers: [new PublishExperienceCommandHandler(experiences, organisers, clock)],
+        handlers: [new PublishExperienceCommandHandler(experiences, organisers, clock, approvals)],
       },
       {
         event: UnpublishExperienceCommandEvent,
@@ -126,7 +133,7 @@ export function experiencesWiring(
       },
       {
         event: ArchiveExperienceCommandEvent,
-        handlers: [new ArchiveExperienceCommandHandler(experiences, organisers, clock)],
+        handlers: [new ArchiveExperienceCommandHandler(experiences, organisers, clock, approvals)],
       },
       {
         event: SetOpeningHoursCommandEvent,
@@ -184,7 +191,7 @@ export function experiencesWiring(
       },
       {
         event: ReinstateExperienceCommandEvent,
-        handlers: [new ReinstateExperienceCommandHandler(experiences, organisers, clock)],
+        handlers: [new ReinstateExperienceCommandHandler(experiences, organisers, clock, approvals)],
       },
     ],
     queries: [
@@ -203,6 +210,10 @@ export function experiencesWiring(
       {
         event: AccountClosedIntegrationEvent,
         handlers: [new AccountClosedIntegrationEventHandler(experiences, clock)],
+      },
+      {
+        event: ApprovalGrantedIntegrationEvent,
+        handlers: [new ApprovalGrantedIntegrationEventHandler(approvals, clock)],
       },
     ],
   });

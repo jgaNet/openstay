@@ -56,6 +56,7 @@ import { ExperiencesReportable } from '@Contexts/Moderation/Infrastructure/Exper
 import { moderationWiring } from '@Contexts/Moderation/module.local';
 import { AccountsApprovals as ModerationAccountsApprovals } from '@Contexts/Moderation/Infrastructure/AccountsApprovals';
 import { AccountsApprovals as MessagingAccountsApprovals } from '@Contexts/Messaging/Infrastructure/AccountsApprovals';
+import { AccountsApprovals as ExperiencesAccountsApprovals } from '@Contexts/Experiences/Infrastructure/AccountsApprovals';
 import { backofficeWiring } from '@Contexts/Backoffice/module.local';
 import { AccountsAdministrators as BackofficeAccountsAdministrators } from '@Contexts/Backoffice/Infrastructure/AccountsAdministrators';
 import { auditRoutes } from '@Contexts/Backoffice/Presentation/API/REST/Routes/audit.routes';
@@ -735,6 +736,7 @@ export async function createApplication({
           })
         : (localExperiencePhotoFiles ?? new NoExperiencePhotoFiles())),
     experiencePhotoFetcher,
+    new ExperiencesAccountsApprovals(new PostgresApprovalUses(database)),
   );
   // Distribution (ADR 151) asks Accounts who may connect an establishment and Hotels its room types and the type of a unit, each through
   // a port it owns over their read models; Channex's updates are held by CHANNEX_WEBHOOK_KEY, and its reservations told with

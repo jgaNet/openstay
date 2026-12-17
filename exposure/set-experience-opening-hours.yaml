@@ -1,0 +1,18 @@
+operation: SetOpeningHours
+context: Experiences
+mcp:
+  name: set_experience_opening_hours
+  description: >-
+    Sets when a permanent experience of the organiser's is open: week, for days among mon to sun (a day left out is
+    closed), ranges from and to (HH:MM, in the time zone of the place, up to 24:00, not overlapping, six a day at most),
+    and closedDates (YYYY-MM-DD) it is closed all the same. An empty week with no closed dates clears them. Only the
+    hours the organiser gave, never guessed. Refused InvalidOpeningHours or InvalidClosedDates by name. Answers the
+    experience as the organiser reads it afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

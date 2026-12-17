@@ -7,6 +7,8 @@ import { IExperienceQueries } from '@Contexts/Experiences/Domain/Experience/Port
 import { ExperienceView } from '@Contexts/Experiences/Domain/Experience/ReadModels';
 import { OccurrenceView } from '@Contexts/Experiences/Domain/ExperienceOccurrence/ReadModels';
 
+import { bindingOfView, digestOfExperience } from '@Contexts/Experiences/Domain/Experience/ExperienceDigest';
+
 import { GetExperienceQueryHandler } from './GetExperienceQueryHandler';
 
 const context = (id?: string) =>
@@ -121,5 +123,34 @@ describe('GetExperienceQueryHandler (the experience-catalog storm)', () => {
     expect(typeOf((await handler(view({})).execute({ experienceId: 'exp-1' }, context('admin'))).error)).toBe(
       'NotFound',
     );
+  });
+
+  it('answers the digest of the experience in its own language, whichever language it is read in', async () => {
+    const own = view({
+      status: 'published',
+      defaultLanguage: 'fr',
+      language: 'fr',
+      title: 'Balade',
+      description: 'Au port',
+    });
+    const english = { ...own, language: 'en', title: 'A walk', description: 'By the harbour', translations: ['en'] };
+    const ownWithTranslation = { ...own, translations: ['en'] };
+    const queries = {
+      findView: async (_: string, language: string | null) => (language === 'en' ? english : ownWithTranslation),
+      findNextOccurrences: async () => [],
+    } as unknown as IExperienceQueries;
+    const organisers: IExperienceOrganisers = {
+      permissionIn: async () => null,
+      organisationIdsOf: async () => [],
+      termsOf: async () => ({ current: null, accepted: null }),
+      isAdministrator: async () => false,
+    };
+    const instance = new GetExperienceQueryHandler(queries, organisers, () => NOW);
+    const expected = digestOfExperience(bindingOfView(ownWithTranslation));
+    expect((await instance.execute({ experienceId: 'exp-1', acceptLanguage: 'en' }, context())).data).toMatchObject({
+      title: 'A walk',
+      digest: expected,
+    });
+    expect((await instance.execute({ experienceId: 'exp-1' }, context())).data).toMatchObject({ digest: expected });
   });
 });
