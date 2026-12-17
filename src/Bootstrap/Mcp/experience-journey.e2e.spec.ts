@@ -387,3 +387,73 @@ describe('an experience created through an assistant (get_experience_checklist)'
     expect(anyone).toMatchObject({ status: 'published', suspendedAt: null });
   });
 });
+
+describe('Accounts → Experiences', () => {
+  it('keeps the account its sign-up answered as the organiser, and publishes on the approval Accounts answered, by that same id', async () => {
+    const email = `experience-link-${Date.now()}@example.com`;
+    const signedUp = await request('POST', '/accounts', { email, password: 'a-long-password', roles: ['host'] });
+    const signUp = (await settled(((await signedUp.json()) as { operationId: string }).operationId)) as {
+      status: string;
+      result?: { id: string };
+    };
+    expect(signUp.status).toBe('SUCCESS');
+    const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
+    const { token } = (await login.json()) as { token: string };
+    const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };
+    if (signUp.result?.id) expect(signUp.result.id).toBe(me.id);
+
+    // Experiences asks Accounts who the caller is to the experience (ExperienceOrganisers): the account itself.
+    const drafted = await request('POST', '/experiences', {}, token);
+    const experienceId = (
+      (await settled(((await drafted.json()) as { operationId: string }).operationId, token)) as {
+        result?: { id: string };
+      }
+    ).result!.id;
+    for (const [path, body] of [
+      ['', { defaultLanguage: 'en', title: 'Harbour walk', description: 'Two hours.', categories: ['culture'] }],
+      ['/location', { ...PLACE, latitude: PLACE.latitude - 0.5 }],
+      ['/access', { mode: 'free' }],
+      ['/price', { free: true }],
+    ] as const) {
+      const accepted = await request('PUT', `/experiences/${experienceId}${path}`, body, token);
+      expect((await settled(((await accepted.json()) as { operationId: string }).operationId, token)).status).toBe(
+        'SUCCESS',
+      );
+    }
+    const read = (await (
+      await request('GET', `/experiences/${experienceId}`, undefined, token)
+    ).json()) as Experience & {
+      accountId: string;
+    };
+    expect(read).toMatchObject({ id: experienceId, accountId: me.id, status: 'draft' });
+
+    // Accounts answers the approval's id; granting it announces ApprovalGranted, and Experiences publishes on that very approval.
+    const asked = await request(
+      'POST',
+      '/accounts/me/approvals',
+      {
+        operation: 'PublishExperience',
+        intentionId: experienceId,
+        digest: read.digest,
+        expiresAt: new Date(Date.now() + 1800_000).toISOString(),
+      },
+      token,
+    );
+    expect(asked.status).toBe(201);
+    const approval = (await asked.json()) as { id: string };
+    await grant(approval.id, token);
+    let settledApproval: { status: string; result?: unknown } = { status: 'granted' };
+    for (let attempt = 0; attempt < 400 && settledApproval.status === 'granted'; attempt++) {
+      settledApproval = (await (
+        await request('GET', `/accounts/me/approvals/${approval.id}`, undefined, token)
+      ).json()) as { status: string; result?: unknown };
+      if (settledApproval.status === 'granted') await new Promise(resolve => setTimeout(resolve, 5));
+    }
+    expect(settledApproval).toMatchObject({ status: 'executed', result: { id: experienceId } });
+    expect(await (await request('GET', `/experiences/${experienceId}`)).json()).toMatchObject({
+      id: experienceId,
+      accountId: me.id,
+      status: 'published',
+    });
+  });
+});
