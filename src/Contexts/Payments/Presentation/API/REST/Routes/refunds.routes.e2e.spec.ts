@@ -184,21 +184,38 @@ describe('A booking paid after it lapsed is refunded in full', () => {
     ).result!.id as string;
     await command('POST', `/listings/${id}/publish`, undefined, host);
 
-    const quoteId = (
-      await command(
-        'POST',
-        '/quotes',
-        { listingId: id, checkIn: '2027-08-02', checkOut: '2027-08-05', guests: 2 },
-        traveller,
-      )
-    ).result!.id as string;
-    const bookingId = (await command('POST', '/bookings', { quoteId }, traveller)).result!.id as string;
-    const booked = await readBooking(bookingId, traveller);
-    expect(booked.payment).toMatchObject({ status: 'due' });
+    // A payment started before the deadline holds the lapse until it succeeds or fails (ADR 34): this one starts once the deadline
+    // has passed, before the sweep lapses the booking. When the sweep came first, the booking lapsed unpaid, and the traveller books
+    // the same nights again.
+    let bookingId = '';
+    let booked = { total: 0 } as Awaited<ReturnType<typeof readBooking>>;
+    let paying: Awaited<ReturnType<typeof command>> | undefined;
+    for (let attempt = 0; attempt < 5 && paying?.status !== 'SUCCESS'; attempt++) {
+      const quoteId = (
+        await command(
+          'POST',
+          '/quotes',
+          { listingId: id, checkIn: '2027-08-02', checkOut: '2027-08-05', guests: 2 },
+          traveller,
+        )
+      ).result!.id as string;
+      bookingId = (await command('POST', '/bookings', { quoteId }, traveller)).result!.id as string;
+      booked = await readBooking(bookingId, traveller);
+      expect(booked.payment).toMatchObject({ status: 'due' });
+      const dueBy = new Date((booked.payment as unknown as { dueBy: string }).dueBy).getTime();
+      await new Promise(resolve => setTimeout(resolve, Math.max(0, dueBy - Date.now()) + 20));
 
-    const paying = await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller);
-    expect(paying.status).toBe('SUCCESS');
-    expect(paying.result).toMatchObject({ paymentId: 'pay_1' });
+      paying = await command('POST', `/bookings/${bookingId}/pay`, undefined, traveller);
+      if (paying.status !== 'SUCCESS') {
+        await waitFor(
+          () => readBooking(bookingId, traveller),
+          booking => booking.status === 'lapsed',
+        );
+      }
+    }
+    expect(paying?.status).toBe('SUCCESS');
+    const paymentId = paying!.result!.paymentId as string;
+    expect(paymentId).toMatch(/^pay_/);
 
     const lapsed = await waitFor(
       () => readBooking(bookingId, traveller),
@@ -211,7 +228,7 @@ describe('A booking paid after it lapsed is refunded in full', () => {
         id: 'evt_refund_pay_1_succeeded',
         type: 'payment.succeeded',
         created: 1,
-        data: { id: 'pay_1', amount: booked.total, reference: bookingId, status: 'succeeded', fee: 360 },
+        data: { id: paymentId, amount: booked.total, reference: bookingId, status: 'succeeded', fee: 360 },
       }),
     ).toBe(200);
 
@@ -221,7 +238,7 @@ describe('A booking paid after it lapsed is refunded in full', () => {
       count => count >= 2,
     );
     expect(refundCalls[0]).toEqual({
-      payment: 'pay_1',
+      payment: paymentId,
       amount: booked.total,
       reference: bookingId,
       idempotencyKey: expect.any(String),
@@ -234,7 +251,7 @@ describe('A booking paid after it lapsed is refunded in full', () => {
         id: 'evt_refund_re_1_failed',
         type: 'refund.failed',
         created: 2,
-        data: { id: 're_1', payment: 'pay_1', amount: booked.total, reference: bookingId, status: 'failed' },
+        data: { id: 're_1', payment: paymentId, amount: booked.total, reference: bookingId, status: 'failed' },
       }),
     ).toBe(200);
     await waitFor(
@@ -248,7 +265,7 @@ describe('A booking paid after it lapsed is refunded in full', () => {
         id: 'evt_refund_re_2_succeeded',
         type: 'refund.succeeded',
         created: 3,
-        data: { id: 're_2', payment: 'pay_1', amount: booked.total, reference: bookingId, status: 'succeeded' },
+        data: { id: 're_2', payment: paymentId, amount: booked.total, reference: bookingId, status: 'succeeded' },
       }),
     ).toBe(200);
 
