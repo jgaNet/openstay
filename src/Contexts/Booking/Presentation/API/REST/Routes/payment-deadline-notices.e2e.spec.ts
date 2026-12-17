@@ -137,7 +137,7 @@ describe('A payment deadline is told to the host and the traveller', () => {
       kind: 'booking-lapsed',
       title: 'Booking lapsed',
       body: 'The traveller did not pay in time: the booking lapsed and its nights are free again.',
-      url: '/en/host/',
+      url: `/en/host-bookings/#${bookingId}`,
       unread: true,
     });
     expect((await readBooking(bookingId, traveller)).status).toBe('lapsed');

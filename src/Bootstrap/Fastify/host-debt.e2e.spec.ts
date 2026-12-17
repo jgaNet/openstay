@@ -343,7 +343,9 @@ describe('A refund made after the payout is owed by the host, and deducted from 
     // The host is told, once, why their next payouts are lower.
     await waitFor(
       async () =>
-        emailsTo(hostEmail).filter(email => /retenu sur vos prochains|deducted from your next/.test(email.subject)),
+        emailsTo(hostEmail).filter(email =>
+          /retenu sur vos prochains|deducted from your next/.test(email.text.split('\n')[0]),
+        ),
       emails => emails.length === 1,
     );
 
