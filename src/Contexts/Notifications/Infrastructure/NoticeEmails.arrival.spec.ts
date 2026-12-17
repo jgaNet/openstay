@@ -14,9 +14,9 @@ describe('The notices of a paid stay, as emails (ADR 118)', () => {
       lang: 'fr',
     };
     const email = noticeEmail(notice, site);
-    expect(email.subject).toBe('Réservation confirmée : le séjour est payé');
+    expect(email.subject).toBe('Réservation confirmée\u00A0: le séjour est payé');
     expect(email.text).toContain(
-      'La réservation du 2 au 5 mars 2027 est confirmée : le voyageur l’a payée par carte.'.replace('’', "'"),
+      'La réservation du 2 au 5 mars 2027 est confirmée\u00A0: le voyageur l’a payée par carte.'.replace('’', "'"),
     );
     expect(email.text).toContain("une fois l'arrivée confirmée");
     expect(recipientOf(notice)).toEqual({ accountId: 'host-1' });

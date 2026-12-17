@@ -26,7 +26,7 @@ describe('The notices of a payment deadline (the payment-deadline storm)', () =>
     const email = noticeEmail(notice, site);
     expect(email.subject).toBe('Nouvelle réservation – en attente de paiement');
     expect(email.subject).not.toMatch(/confirmée/);
-    expect(email.text).toContain("Il n'est pas encore payé : le voyageur a 1 heure pour le payer.");
+    expect(email.text).toContain("Il n'est pas encore payé\u00A0: le voyageur a 1 heure pour le payer.");
     expect(email.text).toContain('devient caduque');
     expect(pushMessageOf(notice, site)?.title).toBe('Nouvelle réservation – en attente de paiement');
     expect(notificationWordsOf(notice)?.body).toContain('1 heure pour le payer');
@@ -49,14 +49,14 @@ describe('The notices of a payment deadline (the payment-deadline storm)', () =>
     const email = noticeEmail(notice, site);
     expect(email.subject).toBe('Nouvelle réservation – en attente de paiement');
     expect(email.text).toContain(
-      "Un séjour du 18 au 21 décembre 2026 vient d'être réservé dans votre logement. Il n'est pas encore payé : " +
+      "Un séjour du 18 au 21 décembre 2026 vient d'être réservé dans votre logement. Il n'est pas encore payé\u00A0: " +
         "le voyageur a jusqu'au 18 décembre 2026 à 14:30 (Europe/Paris) (dans 23 heures) pour le payer.",
     );
     expect(email.text).toContain(
       'nous vous écrirons dès que le paiement est reçu, la réservation étant alors confirmée',
     );
     expect(pushMessageOf(notice, site)?.body).toBe(
-      "Un séjour vient d'être réservé dans votre logement ; il n'est pas encore payé. " +
+      "Un séjour vient d'être réservé dans votre logement\u202F; il n'est pas encore payé. " +
         "Le voyageur a jusqu'au 18 décembre 2026 à 14:30 (Europe/Paris) pour le payer.",
     );
     const en = noticeEmail({ ...notice, lang: 'en', checkOut: '2027-01-02', timeZone: null }, site);
