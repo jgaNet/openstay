@@ -498,7 +498,17 @@ const ArrivalSettledSchema = {
 export const GetArrivalInstructionsResSchema = {
   200: {
     type: 'object',
-    required: ['bookingId', 'checkIn', 'arrivesAt', 'timeZone', 'instructions', 'arrival', 'confirmable', 'digest'],
+    required: [
+      'bookingId',
+      'checkIn',
+      'arrivesAt',
+      'timeZone',
+      'instructions',
+      'localTips',
+      'arrival',
+      'confirmable',
+      'digest',
+    ],
     properties: {
       bookingId: { type: 'string' },
       checkIn: { type: 'string', description: 'The check-in day, YYYY-MM-DD' },
@@ -510,6 +520,11 @@ export const GetArrivalInstructionsResSchema = {
       instructions: {
         type: ['string', 'null'],
         description: 'What the traveller needs to get in, or null when the host wrote none',
+      },
+      localTips: {
+        type: ['string', 'null'],
+        description:
+          'The host’s local tips (restaurants, transport, what to see nearby), to share before the trip, or null when the host wrote none',
       },
       arrival: ArrivalSettledSchema,
       confirmable: { type: 'boolean', description: 'Whether the reader may confirm the arrival now' },

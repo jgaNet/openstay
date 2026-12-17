@@ -75,6 +75,11 @@ export interface ListingView {
    */
   arrivalInstructions: string | null;
   /**
+   * The host's local tips, to its host side's own reads only; `null` to anyone else, and until written. A traveller reads them with the
+   * arrival instructions, through the booking (feature local-tips).
+   */
+  localTips: string | null;
+  /**
    * Whether its host shows it in the search, `listed` or `unlisted` (the unlisted-listing storm), to its host side's own reads only;
    * `null` to anyone else, who reads the listing the same either way.
    */

@@ -1,0 +1,52 @@
+# OpenStay: the host's local tips ("bons plans de l'hôte"), as the session of 2026-12-17 decided it.
+schemaVersion: 1
+feature: local-tips
+intent: >-
+  A host writes, for a listing of theirs, their local tips: restaurants, bakeries, transport, what to see nearby, practical
+  advice. Private, as the arrival instructions: the host side reads them, and the traveller of a paid booking reads them with
+  the arrival instructions, from the day before the arrival; the assistant shares them with the traveller before the trip.
+done: true
+hotSpots:
+- question: Public on the listing, or private?
+  decision: >-
+    Private, as the arrival instructions: they can tell where the home is exactly, while the public location is moved by
+    100 m (ADR 115). Never in a public read, the search, the preview or the indexable pages; the host side reads them on its
+    own read of the listing.
+- question: What is a valid text?
+  decision: Text of 1 to 4,000 characters once trimmed; anything else is refused InvalidLocalTips.
+- question: When does the traveller read them?
+  decision: >-
+    With the arrival instructions, under the same rule: the traveller of a confirmed, paid booking from the day before the
+    arrival in the listing's time zone; the host side at any time. GetArrivalInstructions answers localTips beside the
+    instructions, through the ListingTerms port Booking owns.
+- question: Sent by email with the arrival instructions the day before?
+  decision: Not now. The arrival-instructions email is unchanged; the assistant reads them and shares them before the trip.
+- question: A step of the listing checklist?
+  decision: No. Optional, and not recommended by the checklist.
+contexts:
+- id: Listings
+  commands:
+  - name: SetLocalTips
+    actor: a signed-in account
+    route: PUT /listings/{param}/local-tips
+    aggregate: Listing
+    events:
+    - LocalTipsSet
+  queries: []
+  events:
+  - LocalTipsSet
+  policies: []
+- id: Booking
+  commands: []
+  queries:
+  - name: GetArrivalInstructions
+    actor: a signed-in account
+    route: GET /bookings/{param}/arrival-instructions
+  events: []
+  policies: []
+links:
+- mechanism: owned-port
+  upstream: Listings
+  downstream: Booking
+  contracts:
+  - ListingTerms

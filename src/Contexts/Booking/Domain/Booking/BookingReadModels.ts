@@ -114,6 +114,8 @@ export interface ArrivalInstructionsView {
   arrivesAt: string;
   timeZone: string;
   instructions: string | null;
+  /** The host's local tips (restaurants, transport, what to see nearby), under the same rule as the instructions; null when none. */
+  localTips: string | null;
   arrival: { how: 'confirmed' | 'presumed'; at: string } | null;
   confirmable: boolean;
   /** What binds an approval to confirming this arrival (ADR 100): request_approval is asked with it. */

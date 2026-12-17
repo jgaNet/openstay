@@ -102,8 +102,9 @@ export interface ListingPhotoTerms {
 /**
  * A stay's arrival at a listing, read in the listing's own time zone (tz database): when the check-in day begins, when the
  * traveller arrives (the check-in day at the hour the house rules they accepted let them arrive from), when the day before begins
- * (the instructions are theirs from then), and what a traveller needs to get in, `null` until its host side writes it. Private:
- * Booking gives the instructions to the traveller of a paid booking only, from the day before the arrival.
+ * (the instructions are theirs from then), what a traveller needs to get in, `null` until its host side writes it, and the host's
+ * local tips, `null` until written. Private: Booking gives both to the traveller of a paid booking only, from the day before the
+ * arrival.
  */
 export interface ListingArrival {
   timeZone: string;
@@ -111,6 +112,7 @@ export interface ListingArrival {
   arrivesAt: Date;
   instructionsFrom: Date;
   instructions: string | null;
+  localTips: string | null;
 }
 
 export interface IListingTerms {

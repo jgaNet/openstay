@@ -12,6 +12,9 @@ export class ListingTimeZoneSetEvent extends DomainEvent<{ listingId: string }> 
 /** A host, or a manager of its organisation, wrote what a traveller needs to get in; private to the host side and the paid stays. */
 export class ArrivalInstructionsSetEvent extends DomainEvent<{ listingId: string }> {}
 
+/** A host, or a manager of its organisation, wrote their local tips; private to the host side and the paid stays, as the arrival instructions. */
+export class LocalTipsSetEvent extends DomainEvent<{ listingId: string }> {}
+
 /** A host changed what a listing says about its place. */
 export class ListingDescribedEvent extends DomainEvent<{ listingId: string }> {}
 
