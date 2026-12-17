@@ -318,6 +318,14 @@
   text-decoration: none;
   color: inherit;
 }
+.bookings-section + .bookings-section {
+  margin-top: 28px;
+}
+.bookings-section > h2 {
+  font: 600 1rem var(--body);
+  margin: 0 0 10px;
+  color: var(--muted);
+}
 .booking-row + .booking-row {
   margin-top: 10px;
 }
@@ -367,6 +375,35 @@
 .pill.stay-ongoing {
   background: #0e7490;
   color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12) inset;
+}
+/* A live dot: the stay is happening now. It pulses softly, and stays still for a reader who asks for less motion. */
+.pill.stay-ongoing::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ade80;
+  animation: stay-live 1.8s ease-out infinite;
+}
+@keyframes stay-live {
+  0% {
+    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pill.stay-ongoing::before {
+    animation: none;
+  }
 }
 .pill.lapsed,
 .pill.cancelled,
@@ -384,8 +421,8 @@
     color: #ddd3ff;
   }
   :root:not([data-theme='light']) .pill.stay-ongoing {
-    background: #22a3c4;
-    color: #04222b;
+    background: #0891b2;
+    color: #ffffff;
   }
   :root:not([data-theme='light']) .pill.confirmed {
     background: #1f5d73;
@@ -408,8 +445,8 @@
   color: #ddd3ff;
 }
 :root[data-theme='dark'] .pill.stay-ongoing {
-  background: #22a3c4;
-  color: #04222b;
+  background: #0891b2;
+  color: #ffffff;
 }
 :root[data-theme='dark'] .pill.confirmed {
   background: #1f5d73;

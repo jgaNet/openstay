@@ -28,8 +28,10 @@ unpaid: the notice was never undone. The traveller, for their part, was never re
 - No new relationship: Booking → Notifications already carries Booking's facts; it carries two more contracts.
 - **The traveller's list says what was made when, and what is paid.** A booking as a screen reads it now carries `madeAt`, when it
   was made, and `paidAt` and `paidBy`, when and how Payments said it was paid (null until then), in every read of a booking, the
-  list included. The API still answers a list the latest first; « Mes réservations » shows it in the order the bookings were made,
-  the first first, so two bookings of the same nights read in the order they happened; a stay under way comes before them all. A confirmed booking that owes a payment shows
+  list included. The API still answers a list the latest made first; « Mes réservations » shows it in three sections, one under the other: « En cours et à venir » (the stay
+  under way, then the confirmed stays that are settled, nearest arrival first); « En cours de traitement » (a request waiting for
+  its host, a confirmed stay still to pay, nearest arrival first); « Passées et annulées » (ended, lapsed, cancelled, declined,
+  expired, the latest first); an empty section is not shown. Two bookings of the same nights read the latest made first. A confirmed booking that owes a payment shows
   a second pill, « payée », « déclarée payée » or « à payer », and each status has its own colour: paid in green, to pay in sun,
   lapsed, cancelled or declined in red. A confirmed stay also reads « bientôt » the day before its check-in and « en cours » from its
   check-in day to the day before it leaves, by the reader's own day (the browser's): what a traveller sees at a glance, not a rule
