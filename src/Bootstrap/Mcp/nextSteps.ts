@@ -3,7 +3,7 @@
  * the tool that takes it. They are said beside the answer, as a second text the model reads, and never in the answer's data, which
  * the views and the REST API share: a step is a proposal for the person to accept, never something the assistant does unasked.
  *
- * The steps are read from the answer alone. Nothing here reads the clock (OpenStay's now is the server's, and a step that depends on
+ * The steps are read from the answer alone. Nothing here reads the clock (Akoste's now is the server's, and a step that depends on
  * the date is left to the tool, which refuses it by name when it is not due), and nothing here decides a rule: the tool that runs the
  * step decides, as it always does.
  */
