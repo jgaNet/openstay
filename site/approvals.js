@@ -39,13 +39,7 @@
   // Statuses as the API answers them (ADR 119), and the earlier words of ADR 100 read the same way.
   const statusOf = a => ({ requested: 'pending', used: 'executed' })[a.status] || a.status;
 
-  // The assistants whose own app or site the person goes back to, by the name the client gave: only these addresses are ever
-  // linked, never one a client says, so a client naming itself after one only sends the person to that assistant's own home.
-  const ASSISTANTS = [
-    { match: /chatgpt|openai/i, name: 'ChatGPT', home: 'https://chatgpt.com/' },
-    { match: /claude|anthropic/i, name: 'Claude', home: 'https://claude.ai/' },
-  ];
-  const assistantOf = a => (a.client && ASSISTANTS.find(x => x.match.test(a.client.name || ''))) || null;
+  const assistantOf = a => (a.client ? S.assistantOf(a.client.name) : null);
 
   // Once the person has decided here and the outcome is settled, the conversation goes on in the assistant: the page says so,
   // offers the way back to it, and closes itself where the browser lets a page close (a tab the assistant opened).
@@ -185,6 +179,8 @@
       // The provider's page, followed only at an https address (S.followable): anything else is not a page to go to.
       const url = S.followable(r.actionUrl || r.payUrl);
       if (!url) return `<p class="alert error">${T.network}</p>`;
+      // Back from the provider's page, the bookings page sends the person back to the assistant that asked.
+      if (a.client) S.returnTo.keep(a.intentionId, a.client.name);
       setTimeout(() => (location.href = url), 1500);
       return `<p class="alert ok">${T.toProvider}</p><div class="actions"><a class="pill-btn primary" href="${esc(url)}">${T.payAtProvider}</a></div>`;
     }

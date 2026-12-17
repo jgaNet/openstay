@@ -303,6 +303,37 @@ window.Akoste = (() => {
       'Promotion code': 'Code promotionnel',
     },
   };
+  // The assistants whose own home a page sends the person back to, by the name the client gave when it connected: only these
+  // addresses are ever linked, never one a client says, so a client naming itself after one only sends the person to that
+  // assistant's own home.
+  const ASSISTANTS = [
+    { match: /chatgpt|openai/i, name: 'ChatGPT', home: 'https://chatgpt.com/' },
+    { match: /claude|anthropic/i, name: 'Claude', home: 'https://claude.ai/' },
+  ];
+  const assistantOf = name => ASSISTANTS.find(x => x.match.test(name || '')) || null;
+  // An approved payment leaves for the provider's page and comes back to the bookings page: the assistant that asked for it is
+  // kept in the tab for that booking, so that the person is sent back to it once they have paid.
+  const RETURN_TO = 'akoste.returnTo';
+  const returnTo = {
+    keep(booking, client) {
+      try {
+        sessionStorage.setItem(RETURN_TO, JSON.stringify({ booking, client: client || null }));
+      } catch {
+        /* no storage: the person goes back on their own */
+      }
+    },
+    /** The assistant to go back to after paying for `booking`, once: null when none was kept for it. */
+    take(booking) {
+      try {
+        const kept = JSON.parse(sessionStorage.getItem(RETURN_TO) || 'null');
+        if (!kept || !booking || kept.booking !== booking) return null;
+        sessionStorage.removeItem(RETURN_TO);
+        return { client: typeof kept.client === 'string' ? kept.client : null };
+      } catch {
+        return null;
+      }
+    },
+  };
   const lineLabel = (label, locale) => (LINE_LABELS[String(locale || '').slice(0, 2)] || {})[label] || label;
   const day = (iso, locale) =>
     new Date(iso + (iso.length === 10 ? 'T00:00:00' : '')).toLocaleDateString(locale, { dateStyle: 'long' });
@@ -388,6 +419,8 @@ window.Akoste = (() => {
     page,
     money,
     lineLabel,
+    assistantOf,
+    returnTo,
     day,
     when,
     esc,

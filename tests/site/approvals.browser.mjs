@@ -85,6 +85,7 @@ function answer(w, method, url) {
   const path = new URL(url).pathname.replace(/^\/v1/, '');
   if (method === 'GET' && path === '/accounts/me/approvals') return json(200, w.approvals);
   if (method === 'GET' && path === '/bookings/b1') return json(200, w.booking);
+  if (method === 'GET' && path === '/bookings/mine') return json(200, [w.booking]);
   if (method === 'GET' && path === '/listings/l1') return json(200, w.listing);
   const decided = path.match(/^\/accounts\/me\/approvals\/([^/]+)\/(grant|refuse)$/);
   if (method === 'POST' && decided) {
@@ -263,6 +264,22 @@ test('a payment approved goes on to the provider’s page, not back to the assis
     });
     await page.click('#grant');
     await page.waitForURL(/checkout\.stripe\.com/, { timeout: 5000 });
+
+    // Back from the provider, paid: the booking is shown, with the way back to the assistant, and the page closes itself.
+    w.booking.payment = { status: 'paid', amount: 100, currency: 'EUR' };
+    await page.goto(`${origin}/bookings/?reference=b1`);
+    const back = page.locator('#back-to');
+    await back.waitFor();
+    assert.equal(await back.getAttribute('href'), 'https://chatgpt.com/');
+    assert.match(page.url(), /#b1$/);
+    await page.waitForFunction(() => window.__closed === true, null, { timeout: 5000 });
+    assert.deepEqual(await axe(page, '.back-to-assistant'), []);
+
+    // The way back is offered once: the same page, opened again, is the booking alone.
+    await page.goto(`${origin}/bookings/?reference=b1&again#b1`);
+    await page.locator('#one-body h1, #one-body h2').first().waitFor();
+    await page.waitForTimeout(1000);
+    assert.equal(await page.locator('.back-to-assistant').count(), 0);
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
