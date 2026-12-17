@@ -45,6 +45,7 @@ type Row = {
   time_zone: string | null;
   time_zone_by: string | null;
   arrival_instructions: string | null;
+  local_tips: string | null;
   nightly_price: number | null;
   free_max_nights: number | null;
   free_card_required: boolean;
@@ -385,6 +386,8 @@ function toView(
     timeZoneFrom: row.time_zone === null ? 'country' : row.time_zone_by === 'location' ? 'location' : 'host',
     // Private: to the host side's own reads only (feature arrival-held-payout).
     arrivalInstructions: reader === 'host' ? row.arrival_instructions : null,
+    // Private, as the arrival instructions (feature local-tips).
+    localTips: reader === 'host' ? (row.local_tips ?? null) : null,
     visibility: reader === 'host' ? (row.visibility ?? 'listed') : null,
     visibilitySet: reader === 'host' && row.visibility !== null,
     location: locationOf(row, reader),

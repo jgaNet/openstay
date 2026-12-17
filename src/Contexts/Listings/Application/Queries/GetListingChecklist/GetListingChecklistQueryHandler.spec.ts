@@ -47,6 +47,7 @@ const draft: ListingView = {
   timeZoneSet: false,
   timeZoneFrom: 'country',
   arrivalInstructions: null,
+  localTips: null,
   visibility: 'listed',
   visibilitySet: false,
   location: null,

@@ -67,6 +67,7 @@ export class ListingsTerms implements IListingTerms {
       arrivesAt: instantIn(zone, checkIn, checkInFrom),
       instructionsFrom: instantIn(zone, dayBefore(checkIn), '00:00'),
       instructions: listing.arrivalInstructions,
+      localTips: listing.localTips,
     };
   }
 

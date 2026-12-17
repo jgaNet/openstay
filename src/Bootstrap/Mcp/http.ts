@@ -23,6 +23,10 @@ export interface McpOverHttpOptions {
   protectedResource?: ProtectedResource;
   /** What the views need (ADR 135): the photos' origins, the only ones their frames may load images from. */
   apps?: AkosteMcpServerOptions['apps'];
+  /** Akoste's one clock, for the composed tools (ADR 171). */
+  clock?: AkosteMcpServerOptions['clock'];
+  /** Where the calls are counted for the administrators (ADR 172). */
+  journal?: AkosteMcpServerOptions['journal'];
 }
 
 /**
@@ -39,7 +43,8 @@ export interface McpOverHttpOptions {
  * delegation hold inside the server, as over any transport (ADR 104). The catalogue is the same one STDIO serves.
  */
 export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpOptions): void {
-  const { application, exposures, operations, logger, info, webOrigins, protectedResource, apps } = options;
+  const { application, exposures, operations, logger, info, webOrigins, protectedResource, apps, clock, journal } =
+    options;
   // The fragments are held to the table once, at start: a catalogue that contradicts the code is never served (ADR 101). The
   // validators, the projectors and the views' HTML are built here, once (H2): a request builds only what is bound to its caller.
   const catalogue = new McpCatalogue({ exposures, operations, apps });
@@ -83,6 +88,8 @@ export function serveMcpOverHttp(fastify: FastifyInstance, options: McpOverHttpO
       info,
       session,
       resourceMetadataUrl: metadataUrl(),
+      clock,
+      journal,
     });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     await server.connect(transport);

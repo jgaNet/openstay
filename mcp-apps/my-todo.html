@@ -1,0 +1,187 @@
+<!doctype html>
+<!--
+  What is due, an MCP Apps view (ADR 135, ADR 171): the items show_my_todo answers for a signed-in person, as a traveller and as a
+  host, in the order the server gave them, the most urgent first. Presentation only: it sorts nothing, reads no clock and decides
+  nothing. Each item's gesture is the person's request sent in the conversation (ui/message), so that the model reads what it needs
+  and asks for their approval on Akoste's page when the step engages them (ADR 100). It never sees a token and fetches nothing
+  itself. What every view shares is inlined when served.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      main { max-width: 760px; }
+      .items { list-style: none; padding: 0; margin: 8px 0 16px; display: grid; gap: 8px; }
+      .item { border: 1px solid var(--os-border); border-radius: var(--os-radius); padding: 10px 12px; }
+      .item[data-urgent='true'] { border-color: var(--os-accent); border-width: 2px; }
+      .item h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+      .item p { margin: 4px 0 0; }
+      .item .row { margin-top: 8px; justify-content: space-between; }
+      h2 { font-size: 1.05rem; margin: 16px 0 4px; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 160px"></div>
+      <p class="muted">Ce qui vous attend…</p>
+    </main>
+    <script data-include="shared/view.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const TEXTS = {
+          fr: {
+            loading: 'Ce qui vous attend…',
+            refreshing: 'Actualisation…',
+            refresh: 'Actualiser',
+            refreshed: 'À jour.',
+            fullscreen: 'Plein écran',
+            exitFullscreen: 'Quitter le plein écran',
+            refused: 'Akoste a refusé cette demande',
+            failed: 'La liste n’a pas pu être lue.',
+            cancelled: 'La demande a été annulée.',
+            colon: ' : ',
+            title: 'À faire',
+            today: day => `Au ${day}`,
+            none: 'Rien ne vous attend : tout est en ordre.',
+            traveller: 'En voyage',
+            host: 'Côté hôte',
+            due: day => `avant le ${day.slice(0, 10)}`,
+            kinds: {
+              pay: 'Paiement à faire',
+              arrival: 'Arrivée proche',
+              stay: 'Séjour en cours',
+              'review-stay': 'Avis sur le séjour',
+              waiting: 'En attente de l’hôte',
+              'answer-request': 'Demande à traiter',
+              'arrival-instructions': 'Instructions d’arrivée',
+              'review-guest': 'Avis sur le voyageur',
+              'complete-listing': 'Annonce à terminer',
+              messages: 'Messages non lus',
+            },
+            ask: {
+              pay: title => `Je veux payer ma réservation « ${title} ».`,
+              arrival: title => `Comment j’arrive à « ${title} » ?`,
+              stay: title => `Mon séjour à « ${title} » : que dois-je faire ?`,
+              'review-stay': title => `Je veux laisser un avis sur mon séjour à « ${title} ».`,
+              waiting: title => `Où en est ma demande pour « ${title} » ?`,
+              'answer-request': title => `Montre-moi la demande pour « ${title} » et le passeport du voyageur.`,
+              'arrival-instructions': title => `Aide-moi à écrire les instructions d’arrivée de « ${title} ».`,
+              'review-guest': title => `Je veux laisser un avis sur le voyageur de « ${title} ».`,
+              'complete-listing': title => `Aide-moi à terminer l’annonce « ${title} ».`,
+              messages: title => `Lis-moi les messages non lus de « ${title} » et propose une réponse.`,
+            },
+            go: 'Demander à l’assistant',
+            asked: 'Demande envoyée.',
+            notAsked: 'La demande n’a pas pu être envoyée dans la conversation.',
+          },
+          en: {
+            loading: 'What is due…',
+            refreshing: 'Refreshing…',
+            refresh: 'Refresh',
+            refreshed: 'Up to date.',
+            fullscreen: 'Full screen',
+            exitFullscreen: 'Exit full screen',
+            refused: 'Akoste refused this request',
+            failed: 'The list could not be read.',
+            cancelled: 'The request was cancelled.',
+            colon: ': ',
+            title: 'To do',
+            today: day => `As of ${day}`,
+            none: 'Nothing is due: everything is in order.',
+            traveller: 'Travelling',
+            host: 'Hosting',
+            due: day => `by ${day.slice(0, 10)}`,
+            kinds: {
+              pay: 'Payment due',
+              arrival: 'Arrival soon',
+              stay: 'Stay under way',
+              'review-stay': 'Review the stay',
+              waiting: 'Waiting for the host',
+              'answer-request': 'Request to answer',
+              'arrival-instructions': 'Arrival instructions',
+              'review-guest': 'Review the guest',
+              'complete-listing': 'Listing to complete',
+              messages: 'Unread messages',
+            },
+            ask: {
+              pay: title => `I want to pay my booking “${title}”.`,
+              arrival: title => `How do I get into “${title}”?`,
+              stay: title => `My stay at “${title}”: what should I do?`,
+              'review-stay': title => `I want to review my stay at “${title}”.`,
+              waiting: title => `Where does my request for “${title}” stand?`,
+              'answer-request': title => `Show me the request for “${title}” and the traveller’s passport.`,
+              'arrival-instructions': title => `Help me write the arrival instructions of “${title}”.`,
+              'review-guest': title => `I want to review the guest of “${title}”.`,
+              'complete-listing': title => `Help me complete the listing “${title}”.`,
+              messages: title => `Read me the unread messages of “${title}” and propose a reply.`,
+            },
+            go: 'Ask the assistant',
+            asked: 'Request sent.',
+            notAsked: 'The request could not be sent in the conversation.',
+          },
+        };
+
+        const URGENT = ['pay', 'answer-request'];
+
+        function render(answer, kit, { refreshed }) {
+          const { el, fill, toolbar, status, message, t } = kit;
+          const items = Array.isArray(answer.items) ? answer.items : [];
+          const ask = async item => {
+            const words = t.ask[item.kind];
+            status((await message(words ? words(item.title) : item.detail)) ? t.asked : t.notAsked);
+          };
+          const list = (role, heading) => {
+            const mine = items.filter(item => item.role === role);
+            if (!mine.length) return null;
+            return [
+              el('h2', { text: heading }),
+              el(
+                'ol',
+                { class: 'items', 'aria-label': heading },
+                mine.map(item =>
+                  el(
+                    'li',
+                    { class: 'item', 'data-kind': item.kind, 'data-urgent': String(URGENT.includes(item.kind)) },
+                    el('span', { class: 'badge', text: t.kinds[item.kind] || item.kind }),
+                    el('h3', { text: item.title }),
+                    item.dueBy ? el('p', { class: 'muted', text: t.due(item.dueBy) }) : null,
+                    el(
+                      'div',
+                      { class: 'row' },
+                      el('span', {}),
+                      el('button', { type: 'button', onclick: () => ask(item), text: t.go }),
+                    ),
+                  ),
+                ),
+              ),
+            ];
+          };
+          fill(
+            document.getElementById('app'),
+            el('h1', { text: t.title }),
+            answer.today ? el('p', { class: 'muted', text: t.today(answer.today) }) : null,
+            items.length ? null : el('p', { class: 'notice', role: 'status', text: t.none }),
+            ...(list('traveller', t.traveller) || []),
+            ...(list('host', t.host) || []),
+            toolbar(),
+          );
+          if (refreshed) status(t.refreshed);
+        }
+
+        akosteView({
+          appName: 'akoste-my-todo',
+          tool: 'show_my_todo',
+          texts: TEXTS,
+          argsOf: () => ({}),
+          isAnswer: answer => answer && Array.isArray(answer.items),
+          render,
+        });
+      })();
+    </script>
+  </body>
+</html>

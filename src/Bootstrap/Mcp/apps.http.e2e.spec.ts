@@ -196,14 +196,16 @@ type Listing = {
   title: string;
   photos: { id: string; url: string }[];
   arrivalInstructions?: unknown;
+  localTips?: unknown;
 };
 type Called = { isError?: boolean; structuredContent: Listing; content: { type: string; text: string }[] };
 
 const INSTRUCTIONS = 'La boîte à clés est à gauche de la porte, code 2468.';
+const TIPS = 'La boulangerie de la place ouvre à 7 h ; le bus 2 pour la plage passe à 200 m.';
 const call = async (name: string, args: Record<string, unknown>, token?: string) =>
   (await rpc('tools/call', { name, arguments: args }, token)).result as Called;
 
-/** A draft with two photos, added as ChatGPT adds them, and private arrival instructions. */
+/** A draft with two photos, added as ChatGPT adds them, private arrival instructions, and private local tips set over MCP. */
 async function listingWithPhotos() {
   const made = await host();
   const added = (
@@ -233,6 +235,14 @@ async function listingWithPhotos() {
   expect((await settled(((await accepted.json()) as { operationId: string }).operationId, made.token)).status).toBe(
     'SUCCESS',
   );
+  const tips = (
+    await rpc(
+      'tools/call',
+      { name: 'set_local_tips', arguments: { listingId: made.listingId, tips: TIPS } },
+      made.chatgpt,
+    )
+  ).result as { isError?: boolean };
+  expect(tips.isError).toBeFalsy();
   return made;
 }
 
@@ -248,6 +258,7 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
     // What the view leaves out, the output schema leaves out: a client holds the answer to it.
     expect(preview.outputSchema!.properties).not.toHaveProperty('arrivalInstructions');
     expect(preview.outputSchema!.required).not.toContain('arrivalInstructions');
+    expect(preview.outputSchema!.properties).not.toHaveProperty('localTips');
     expect(preview.outputSchema!.properties).toHaveProperty('photos');
     // Every other tool renders in no view.
     expect(
@@ -258,12 +269,16 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
     ).toEqual([
       'edit_listing',
       'manage_listing_photos',
+      'search_flexible_dates',
+      'search_places',
       'show_availability',
       'show_booking',
+      'show_comparison',
       'show_host_dashboard',
       'show_listing_photos',
       'show_listing_preview',
       'show_my_passport',
+      'show_my_todo',
       'show_quote',
       'show_search_results',
       'show_traveller_dashboard',
@@ -278,7 +293,17 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
               : keys(value),
           )
         : [];
-    const PRIVATE = ['arrivalInstructions', 'digest', 'contact', 'email', 'phone', 'accessToken', 'token', 'secret'];
+    const PRIVATE = [
+      'arrivalInstructions',
+      'localTips',
+      'digest',
+      'contact',
+      'email',
+      'phone',
+      'accessToken',
+      'token',
+      'secret',
+    ];
     for (const tool of tools.filter(rendered))
       expect({ tool: tool.name, private: keys(tool.outputSchema).filter(key => PRIVATE.includes(key)) }).toEqual({
         tool: tool.name,
@@ -324,6 +349,8 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
     expect(shown.structuredContent).not.toHaveProperty('arrivalInstructions');
     expect(shown.content[0].text).not.toContain(INSTRUCTIONS);
     expect(JSON.stringify(shown)).not.toContain(INSTRUCTIONS);
+    expect(shown.structuredContent).not.toHaveProperty('localTips');
+    expect(JSON.stringify(shown)).not.toContain(TIPS);
 
     const { contents } = (await rpc('resources/read', { uri: 'ui://akoste/listing-preview-v6.html' })).result as {
       contents: { _meta: { ui: { csp: { resourceDomains: string[] } } } }[];
@@ -338,6 +365,7 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
     // The host's own read through the other tool still carries them: the view is what leaves them out.
     const details = await call('get_accommodation_details', { listingId }, chatgpt);
     expect(details.structuredContent.arrivalInstructions).toBe(INSTRUCTIONS);
+    expect(details.structuredContent.localTips).toBe(TIPS);
   });
 
   it('shows a draft to no one but its host: anonymous and another host are refused by name, as the read refuses them', async () => {
@@ -351,12 +379,14 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
     expect(JSON.parse(stranger.content[0].text)).toMatchObject({ error: 'NotFound' });
   });
 
-  it('answers a client that renders no view the same listing, as JSON text beside the structured content', async () => {
+  it('answers a client that renders no view the same listing, as JSON text beside the structured content, then the steps to propose', async () => {
     const { listingId, chatgpt } = await listingWithPhotos();
     const shown = await call('show_listing_preview', { listingId }, chatgpt);
-    expect(shown.content).toHaveLength(1);
+    expect(shown.content).toHaveLength(2);
     expect(shown.content[0].type).toBe('text');
     expect(JSON.parse(shown.content[0].text)).toEqual(shown.structuredContent);
+    expect(shown.content[1].text).toMatch(/^Suggested next steps to propose to the person/);
+    expect(shown.content[1].text).toContain('show_availability');
   });
 
   it('keeps the listing resource on the tool without a view, which answers the host side in full', async () => {

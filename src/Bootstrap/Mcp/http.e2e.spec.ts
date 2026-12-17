@@ -155,7 +155,18 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
   it('serves the catalogue STDIO serves, anonymous, and the public tools as REST answers them', async () => {
     const { client, close } = await connect();
     const tools = (await client.listTools()).tools;
-    expect(tools.map(tool => tool.name).sort()).toEqual(exposures.map(exposure => exposure.mcp.name).sort());
+    expect(tools.map(tool => tool.name).sort()).toEqual(
+      [
+        ...exposures.map(exposure => exposure.mcp.name),
+        'get_akoste_guide',
+        'show_my_todo',
+        'search_places',
+        'search_flexible_dates',
+        'show_comparison',
+        'get_pricing_advice',
+        'get_assistant_journal',
+      ].sort(),
+    );
 
     const result = await client.callTool({ name: 'search_accommodations', arguments: { city } });
     expect(result.isError).toBeFalsy();

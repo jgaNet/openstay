@@ -69,6 +69,19 @@ export const SetArrivalInstructionsBodySchema = {
   },
 } as const;
 
+/** The shape only: the tips are text; their length, 1 to 4,000 characters, is the domain's to refuse (API-BODY-SHAPE). */
+export const SetLocalTipsBodySchema = {
+  type: 'object',
+  required: ['tips'],
+  properties: {
+    tips: {
+      type: 'string',
+      description:
+        'The host’s local tips: restaurants, transport, what to see nearby, practical advice. Private to the host side and the paid stays',
+    },
+  },
+} as const;
+
 /** The shape only: the code is text, and whether it is one of the currencies is the domain's to refuse (API-BODY-SHAPE). */
 export const SetListingCurrencyBodySchema = {
   type: 'object',
@@ -413,6 +426,11 @@ const ListingProperties = {
   arrivalInstructions: {
     type: ['string', 'null'],
     description: 'What a traveller needs to get in: to the host side only, null to anyone else',
+  },
+  localTips: {
+    type: ['string', 'null'],
+    description:
+      'The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else',
   },
   visibility: {
     type: ['string', 'null'],

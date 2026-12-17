@@ -45,6 +45,17 @@ export class InvalidTimeZone extends Exception {
   }
 }
 
+/** Local tips that are not text of 1 to 4,000 characters. */
+export class InvalidLocalTips extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'InvalidLocalTips',
+      message: 'The local tips are text of 1 to 4,000 characters',
+    });
+  }
+}
+
 /** Arrival instructions that are not text of 1 to 2,000 characters. */
 export class InvalidArrivalInstructions extends Exception {
   constructor() {

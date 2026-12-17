@@ -49,8 +49,9 @@ export const VIEWS: View[] = [
     description:
       'A listing as travellers will see it: its photos in a gallery, its description, prices, amenities and rules',
     file: join('mcp-apps', 'listing-preview.html'),
-    // The instructions are private to the booked traveller; the digest binds an approval, read by get_listing, never shown.
-    omit: ['arrivalInstructions', 'digest'],
+    // The instructions and the local tips are private to the booked traveller; the digest binds an approval, read by get_listing,
+    // never shown.
+    omit: ['arrivalInstructions', 'localTips', 'digest'],
   },
   {
     name: 'listing-gallery',
@@ -179,6 +180,24 @@ export const VIEWS: View[] = [
     file: join('mcp-apps', 'host-traveller-passport.html'),
     omit: [],
     calls: ['get_guest_reviews'],
+  },
+  {
+    name: 'my-todo',
+    uri: 'ui://akoste/my-todo-v1.html',
+    title: 'What is due',
+    description:
+      'What is due now for a person, as a traveller and as a host, the most urgent first: each with what to do, asked of the assistant in one gesture',
+    file: join('mcp-apps', 'my-todo.html'),
+    omit: [],
+  },
+  {
+    name: 'comparison',
+    uri: 'ui://akoste/comparison-v1.html',
+    title: 'Comparison',
+    description:
+      'Two or three accommodations side by side: what each offers, its terms, its rating and, with dates, the full price',
+    file: join('mcp-apps', 'comparison.html'),
+    omit: [],
   },
 ];
 

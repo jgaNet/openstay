@@ -31,6 +31,7 @@ import {
   SetListingCountryBodySchema,
   SetListingTimeZoneBodySchema,
   SetArrivalInstructionsBodySchema,
+  SetLocalTipsBodySchema,
   TranslateListingBodySchema,
   SetListingDefaultLanguageBodySchema,
   SetListingCurrencyBodySchema,
@@ -127,6 +128,12 @@ export const listingRoutes = function (
     '/listings/:id/arrival-instructions',
     { schema: { tags: ['listings'], body: SetArrivalInstructionsBodySchema, response: ActionResSchema } },
     controller.setArrivalInstructions.bind(controller),
+  );
+
+  fastify.put(
+    '/listings/:id/local-tips',
+    { schema: { tags: ['listings'], body: SetLocalTipsBodySchema, response: ActionResSchema } },
+    controller.setLocalTips.bind(controller),
   );
 
   fastify.put(

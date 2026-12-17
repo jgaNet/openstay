@@ -1,0 +1,197 @@
+<!doctype html>
+<!--
+  A comparison, an MCP Apps view (ADR 135, ADR 171): the two or three accommodations show_comparison answers, side by side, in the
+  order they were asked for: what each offers, its terms, its rating and, with dates, the full price of the stay or the rule that
+  refused it. Presentation only: it ranks nothing and decides nothing; the recommendation is the assistant's, in the conversation.
+  Quoting a listing is the person's request sent in the conversation (ui/message). It never sees a token, fetches nothing itself
+  and loads images only from the photos' origins. What every view shares is inlined when served.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      main { max-width: 1100px; }
+      .grid { overflow-x: auto; }
+      table { border-collapse: collapse; width: 100%; min-width: 520px; }
+      th, td { text-align: left; vertical-align: top; padding: 8px; border-bottom: 1px solid var(--os-border); }
+      thead th { font-size: 1rem; overflow-wrap: anywhere; }
+      tbody th { color: var(--os-muted); font-weight: 500; width: 9rem; }
+      td img { width: 100%; max-width: 220px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--os-radius); }
+      .total { font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 200px"></div>
+      <p class="muted">Comparaison…</p>
+    </main>
+    <script data-include="shared/view.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const TEXTS = {
+          fr: {
+            loading: 'Comparaison…',
+            refreshing: 'Actualisation…',
+            refresh: 'Actualiser',
+            refreshed: 'Comparaison actualisée.',
+            fullscreen: 'Plein écran',
+            exitFullscreen: 'Quitter le plein écran',
+            refused: 'Akoste a refusé cette comparaison',
+            failed: 'La comparaison n’a pas abouti.',
+            cancelled: 'La comparaison a été annulée.',
+            colon: ' : ',
+            photoMissing: 'Photo indisponible',
+            noCover: 'Pas encore de photo',
+            coverOf: 'Photo de couverture',
+            title: 'Comparaison',
+            stay: (from, to, guests) => `Du ${from} au ${to}, ${guests} voyageur${Number(guests) > 1 ? 's' : ''}`,
+            unavailable: 'Logement indisponible',
+            rows: {
+              place: 'Lieu',
+              capacity: 'Capacité',
+              rooms: 'Chambres · lits · sdb',
+              price: 'Prix par nuit',
+              cleaning: 'Ménage',
+              total: 'Total du séjour',
+              policy: 'Annulation',
+              mode: 'Réservation',
+              rating: 'Note',
+              amenities: 'Équipements',
+            },
+            guests: n => `${n} voyageur${n > 1 ? 's' : ''}`,
+            free: 'Accueil gratuit',
+            policies: { flexible: 'Flexible', moderate: 'Modérée', strict: 'Stricte' },
+            modes: { instant: 'Immédiate', request: 'Sur demande' },
+            noRating: 'Pas encore d’avis',
+            refusedStay: name => `Non disponible (${name})`,
+            quote: 'Demander un devis',
+            ask: (title, id) => `Fais-moi un devis pour « ${title} » (${id}) aux dates de la comparaison.`,
+            asked: 'Demande envoyée.',
+            notAsked: 'La demande n’a pas pu être envoyée dans la conversation.',
+          },
+          en: {
+            loading: 'Comparing…',
+            refreshing: 'Refreshing…',
+            refresh: 'Refresh',
+            refreshed: 'Comparison refreshed.',
+            fullscreen: 'Full screen',
+            exitFullscreen: 'Exit full screen',
+            refused: 'Akoste refused this comparison',
+            failed: 'The comparison did not complete.',
+            cancelled: 'The comparison was cancelled.',
+            colon: ': ',
+            photoMissing: 'Photo unavailable',
+            noCover: 'No photo yet',
+            coverOf: 'Cover photo',
+            title: 'Comparison',
+            stay: (from, to, guests) => `${from} to ${to}, ${guests} guest${Number(guests) > 1 ? 's' : ''}`,
+            unavailable: 'Accommodation unavailable',
+            rows: {
+              place: 'Place',
+              capacity: 'Capacity',
+              rooms: 'Bedrooms · beds · baths',
+              price: 'Price a night',
+              cleaning: 'Cleaning',
+              total: 'Stay total',
+              policy: 'Cancellation',
+              mode: 'Booking',
+              rating: 'Rating',
+              amenities: 'Amenities',
+            },
+            guests: n => `${n} guest${n > 1 ? 's' : ''}`,
+            free: 'Hosted for free',
+            policies: { flexible: 'Flexible', moderate: 'Moderate', strict: 'Strict' },
+            modes: { instant: 'Instant', request: 'On request' },
+            noRating: 'No reviews yet',
+            refusedStay: name => `Not available (${name})`,
+            quote: 'Ask for a quote',
+            ask: (title, id) => `Quote “${title}” (${id}) for the dates of the comparison.`,
+            asked: 'Request sent.',
+            notAsked: 'The request could not be sent in the conversation.',
+          },
+        };
+
+        const dash = '—';
+
+        function render(answer, kit, { refreshed }) {
+          const { el, fill, toolbar, status, message, money, score, t } = kit;
+          const listings = Array.isArray(answer.listings) ? answer.listings : [];
+          const known = listings.filter(listing => !listing.refused);
+          const cell = (listing, value) => el('td', { 'data-listing': listing.id }, value === null || value === undefined ? dash : value);
+          const rows = [
+            [t.rows.place, l => [l.city, l.country].filter(Boolean).join(', ')],
+            [t.rows.capacity, l => t.guests(Number(l.capacity))],
+            [t.rows.rooms, l => [l.bedrooms, l.beds, l.bathrooms].map(n => (n === null || n === undefined ? dash : String(n))).join(' · ')],
+            [t.rows.price, l => (l.free ? t.free : money(Number(l.nightlyPrice), l.currency))],
+            [t.rows.cleaning, l => (l.free ? dash : money(Number(l.cleaningFee || 0), l.currency))],
+            answer.checkIn
+              ? [
+                  t.rows.total,
+                  l =>
+                    !l.stay
+                      ? dash
+                      : l.stay.refused
+                        ? t.refusedStay(l.stay.refused)
+                        : el('span', { class: 'total', text: money(Number(l.stay.total), l.stay.currency) }),
+                ]
+              : null,
+            [t.rows.policy, l => t.policies[l.cancellationPolicy] || l.cancellationPolicy],
+            [t.rows.mode, l => t.modes[l.bookingMode] || l.bookingMode],
+            [t.rows.rating, l => (l.rating && l.rating.count ? `★ ${score(l.rating.overall)} (${l.rating.count})` : t.noRating)],
+            [t.rows.amenities, l => (Array.isArray(l.amenities) && l.amenities.length ? l.amenities.join(', ') : dash)],
+          ].filter(Boolean);
+          const ask = async listing =>
+            status((await message(t.ask(listing.title, listing.id))) ? t.asked : t.notAsked);
+          const cover = listing => {
+            const photo = Array.isArray(listing.photos) ? listing.photos[0] : null;
+            if (!photo) return el('div', { class: 'missing', role: 'img', 'aria-label': t.noCover, text: t.noCover });
+            const img = el('img', { src: photo.url, alt: `${t.coverOf} – ${listing.title}`, loading: 'eager', referrerpolicy: 'no-referrer' });
+            img.addEventListener('error', () => img.replaceWith(el('div', { class: 'missing', role: 'img', 'aria-label': t.photoMissing, text: t.photoMissing })));
+            return img;
+          };
+          fill(
+            document.getElementById('app'),
+            el('h1', { text: t.title }),
+            answer.checkIn ? el('p', { class: 'muted', text: t.stay(answer.checkIn, answer.checkOut, answer.guests || '1') }) : null,
+            el(
+              'div',
+              { class: 'grid' },
+              el(
+                'table',
+                {},
+                el(
+                  'thead',
+                  {},
+                  el('tr', {}, el('td', {}), known.map(listing => el('th', { scope: 'col' }, cover(listing), el('div', { text: listing.title })))),
+                ),
+                el(
+                  'tbody',
+                  {},
+                  rows.map(([label, value]) => el('tr', {}, el('th', { scope: 'row', text: label }), known.map(listing => cell(listing, value(listing))))),
+                  el('tr', {}, el('td', {}), known.map(listing => el('td', {}, el('button', { type: 'button', onclick: () => ask(listing), text: t.quote })))),
+                ),
+              ),
+            ),
+            listings.length > known.length ? el('p', { class: 'notice warn', role: 'status', text: t.unavailable }) : null,
+            toolbar(),
+          );
+          if (refreshed) status(t.refreshed);
+        }
+
+        akosteView({
+          appName: 'akoste-comparison',
+          tool: 'show_comparison',
+          texts: TEXTS,
+          argsOf: (_answer, input) => ({ ...input }),
+          isAnswer: answer => answer && Array.isArray(answer.listings),
+          render,
+        });
+      })();
+    </script>
+  </body>
+</html>
