@@ -132,6 +132,40 @@ window.AkosteMap = (() => {
       fail(el);
     }
   }
+  // A place typed by a person, found with OpenStreetMap's Nominatim, in the page's language: its point and what the address
+  // says of it — { latitude, longitude, label, address, city, country (ISO code, in capitals) } — or null when nothing is found
+  // or Nominatim cannot be reached. The search of experiences turns a place into a point with it, and the pickers too.
+  async function locate(text) {
+    const q = String(text || '').trim();
+    if (!q) return null;
+    try {
+      const lang = (document.documentElement.lang || 'fr').slice(0, 2);
+      const r = await fetch(
+        'https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=1&accept-language=' +
+          lang +
+          '&q=' +
+          encodeURIComponent(q),
+        { headers: { accept: 'application/json' } },
+      );
+      const found = await r.json();
+      if (!Array.isArray(found) || !found.length) return null;
+      const a = found[0].address || {};
+      const street = [a.house_number, a.road || a.pedestrian || a.footway || a.path].filter(Boolean).join(' ');
+      const latitude = Number(found[0].lat);
+      const longitude = Number(found[0].lon);
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+      return {
+        latitude,
+        longitude,
+        label: found[0].display_name || q,
+        address: street || found[0].name || '',
+        city: a.city || a.town || a.village || a.municipality || a.county || '',
+        country: (a.country_code || '').toUpperCase(),
+      };
+    } catch {
+      return null;
+    }
+  }
   // A host's picker: starts at the point it has, or at its city found by its name; onPick({ latitude, longitude }).
   async function picker(el, { latitude, longitude, query }, onPick) {
     try {
@@ -141,7 +175,9 @@ window.AkosteMap = (() => {
       const has = Number.isFinite(latitude) && Number.isFinite(longitude);
       const map = base(L, box, has ? [latitude, longitude] : [46.6, 2.4], has ? 16 : 5);
       let marker = null;
-      const set = (lat, lng, move) => {
+      // A point found from an address carries what the address said of the place (its street, its town, its country), for a
+      // form that asks them too; a click or a drag carries the point alone.
+      const set = (lat, lng, move, found = null) => {
         const at = [Number(lat.toFixed(6)), Number(lng.toFixed(6))];
         if (marker) marker.setLatLng(at);
         else {
@@ -152,27 +188,15 @@ window.AkosteMap = (() => {
           });
         }
         if (move) map.setView(at, Math.max(map.getZoom(), 16));
-        onPick({ latitude: at[0], longitude: at[1] });
+        onPick({ latitude: at[0], longitude: at[1] }, found);
       };
       if (has) set(latitude, longitude, false);
       map.on('click', e => set(e.latlng.lat, e.latlng.lng, false));
       const input = el.querySelector('input');
       const find = async () => {
-        const q = input.value.trim();
-        if (!q) return;
-        try {
-          const r = await fetch(
-            'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q),
-            {
-              headers: { accept: 'application/json' },
-            },
-          );
-          const found = await r.json();
-          if (!found.length) return void (el.querySelector('p').textContent = T().notFound);
-          set(Number(found[0].lat), Number(found[0].lon), true);
-        } catch {
-          el.querySelector('p').textContent = T().notFound;
-        }
+        const found = await locate(input.value);
+        if (!found) return void (el.querySelector('p').textContent = T().notFound);
+        set(found.latitude, found.longitude, true, found);
       };
       el.querySelector('button').addEventListener('click', find);
       input.addEventListener('keydown', e => {
@@ -186,5 +210,5 @@ window.AkosteMap = (() => {
       fail(el);
     }
   }
-  return { place, results, picker };
+  return { place, results, picker, locate };
 })();

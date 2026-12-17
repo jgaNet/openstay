@@ -96,8 +96,8 @@ const visible = (page, selector) =>
   page.$$eval(selector, els => els.filter(e => e.checkVisibility()).map(e => e.textContent.trim()));
 
 const MENU = {
-  fr: ['Mon compte', 'Mes réservations', 'Messages', 'Notifications', 'Mon passeport', 'Mes annonces', 'Mes établissements', 'Mes reversements', 'Mes dons', 'Administration'], // prettier-ignore
-  en: ['My account', 'My bookings', 'Messages', 'Notifications', 'My passport', 'My listings', 'My establishments', 'My payouts', 'My donations', 'Administration'], // prettier-ignore
+  fr: ['Mon compte', 'Mes réservations', 'Messages', 'Notifications', 'Mon passeport', 'Mes annonces', 'Mes expériences', 'Mes établissements', 'Mes reversements', 'Mes dons', 'Administration'], // prettier-ignore
+  en: ['My account', 'My bookings', 'Messages', 'Notifications', 'My passport', 'My listings', 'My experiences', 'My establishments', 'My payouts', 'My donations', 'Administration'], // prettier-ignore
 };
 
 for (const [path, lang] of [
@@ -113,7 +113,7 @@ for (const [path, lang] of [
       assert.deepEqual(await visible(page, 'header.bar .bar-actions > a.primary'), [signIn]);
       assert.equal(await page.locator('.account-btn').isVisible(), false);
       assert.equal(await page.locator('.tabbar').isVisible(), false);
-      assert.equal((await visible(page, '.nav > a')).length, 3, 'search, host and the AI assistants');
+      assert.equal((await visible(page, '.nav > a')).length, 4, 'search, explore, host and the AI assistants');
       assert.equal(await page.locator('.nav-more-btn').isVisible(), true);
       assert.ok(!asked.some(p => p.endsWith('/accounts/me')), 'nobody signed in: the API is not asked who it is');
       assert.deepEqual(await axe(page, ['header.bar']), []);
@@ -154,7 +154,7 @@ test('a traveller who lets no home, and is no administrator, sees neither the ho
   try {
     await page.waitForFunction(() => localStorage.getItem('akoste.nav'));
     await page.locator('.account-btn').click();
-    assert.deepEqual(await visible(page, '#account-menu > a'), ['Mon compte', 'Mes réservations', 'Messages', 'Notifications', 'Mon passeport', 'Mes dons']); // prettier-ignore
+    assert.deepEqual(await visible(page, '#account-menu > a'), ['Mon compte', 'Mes réservations', 'Messages', 'Notifications', 'Mon passeport', 'Mes expériences', 'Mes dons']); // prettier-ignore
     // What was learnt is kept for the next page, which draws its header in its final state at once.
     const kept = JSON.parse(await page.evaluate(() => localStorage.getItem('akoste.nav')));
     assert.equal(kept.host, false);
@@ -226,7 +226,7 @@ test('on a phone, a visitor opens the menu, and a link followed closes it', asyn
     assert.equal(await page.locator('.tabbar').isVisible(), false);
     assert.ok(await page.locator('header [data-install]').isVisible());
     await page.locator('.menu-btn').click();
-    assert.deepEqual(await visible(page, '#nav-panel .panel-group:not([data-when]) a'), ['Rechercher', 'Héberger', 'Assistants IA']); // prettier-ignore
+    assert.deepEqual(await visible(page, '#nav-panel .panel-group:not([data-when]) a'), ['Rechercher', 'Explorer', 'Héberger', 'Assistants IA']); // prettier-ignore
     await page.locator('#nav-panel a[href="#faq"]').click();
     assert.equal(await page.locator('#nav-panel').isVisible(), false);
     assert.equal(await page.locator('.menu-btn').getAttribute('aria-expanded'), 'false');
