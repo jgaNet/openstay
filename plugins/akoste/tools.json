@@ -17815,6 +17815,153 @@
       }
     },
     {
+      "name": "get_listing_history",
+      "title": "get listing history",
+      "description": "What happened at a listing, newest first: its own changes, its bookings and what became of each, the reviews of its stays, its claims and, for an administrator, the reports about it, with who did it and when. The host side reads everything but the reports, with Akoste's decisions unauthored; a traveller reads their own stays there; anyone else is refused.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "listingId"
+        ],
+        "properties": {
+          "listingId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "listingId",
+          "title",
+          "readAs",
+          "entries"
+        ],
+        "properties": {
+          "listingId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "readAs": {
+            "type": "string",
+            "enum": [
+              "administrator",
+              "host",
+              "traveller"
+            ]
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "at",
+                "about",
+                "fact",
+                "by",
+                "bookingId",
+                "details"
+              ],
+              "properties": {
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "about": {
+                  "type": "string",
+                  "enum": [
+                    "listing",
+                    "booking",
+                    "review",
+                    "claim",
+                    "report"
+                  ]
+                },
+                "fact": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": "object",
+                  "required": [
+                    "role",
+                    "id",
+                    "name"
+                  ],
+                  "properties": {
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "host",
+                        "traveller",
+                        "administrator",
+                        "akoste",
+                        "account"
+                      ]
+                    },
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "bookingId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "details": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:read"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Get listing history…",
+        "openai/toolInvocation/invoked": "Get listing history: done",
+        "akoste/context": "Listings",
+        "akoste/operation": "GetListingHistory",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
+      }
+    },
+    {
       "name": "get_listing_settings",
       "title": "get listing settings",
       "description": "The closed list of settings a listing is described by and searched by (search_accommodations' `settings`), family by family — where it is, its view, what is nearby, the kind of place — each with its label in the reader's language.",

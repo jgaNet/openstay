@@ -32,7 +32,7 @@ describe('PostgresListings migration', () => {
       VALUES ('old-listing', 'host-1', 'An old place', 'Lisbon', 2, 10000, 0, 'flexible', 'published', '2027-01-01T00:00:00.000Z', 1);
     `);
 
-    new PostgresListings(database);
+    new PostgresListings(database, () => new Date('2026-12-17T10:00:00.000Z'));
     await database.migrate();
     const view = await new PostgresListingQueries(database).findView('old-listing');
     expect(view).toMatchObject({ id: 'old-listing', minNights: 1, maxNights: 365, touristTax: 0 });
@@ -41,7 +41,10 @@ describe('PostgresListings migration', () => {
     await database.migrate();
     expect((await new PostgresListingQueries(database).findView('old-listing'))?.touristTax).toBe(0);
     // A listing made before the units of a room type (ADR 109) is searched on its own, as it always was.
-    expect((await new PostgresListings(database).findById('old-listing'))?.unlisted).toBe(false);
+    expect(
+      (await new PostgresListings(database, () => new Date('2026-12-17T10:00:00.000Z')).findById('old-listing'))
+        ?.unlisted,
+    ).toBe(false);
     const searched = await new PostgresListingQueries(database).findPublished({ city: 'Lisbon', area: null }, 1, {
       currency: null,
       maxNightlyPrice: null,

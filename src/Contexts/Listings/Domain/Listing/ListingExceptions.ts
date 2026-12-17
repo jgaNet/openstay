@@ -914,3 +914,14 @@ export class VenueIsOnRequest extends Exception {
     });
   }
 }
+
+/** A listing's history is read by its host side, a traveller who stayed or asked to stay there, and an administrator (ADR 167). */
+export class ListingHistoryNotYours extends Exception {
+  constructor() {
+    super({
+      service: 'Listings',
+      type: 'ListingHistoryNotYours',
+      message: "A listing's history is read by its host, its travellers and the administrators",
+    });
+  }
+}

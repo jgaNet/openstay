@@ -1,0 +1,69 @@
+# The history of a listing, as the maintainer decided on 17 December 2026 (ADR 167): what happened to it, to its bookings, its
+# reviews and its claims, and what Akoste decided about it, each read as its host, one of its travellers or an administrator may
+# read it.
+schemaVersion: 1
+feature: listing-history
+intent: >-
+  A listing's host, a traveller who stayed or asked to stay there, and an administrator each read what happened at the listing,
+  newest first, with who did it and when: the listing's own facts (drafted, described, priced, photographed, published,
+  suspended, verified...), its bookings and what became of each, its reviews and replies, its claims, and the reports made about
+  it. Each reads what is theirs to read.
+done: false
+hotSpots:
+  - question: What is in the history?
+    decision: >-
+      The listing itself (every fact Listings records about it: drafted, described with its prices, photos, booking mode, house
+      rules, calendar settings, languages, published, archived, suspended and reinstated, verification asked, refused or given,
+      moved to an organisation), its bookings (each change of state Booking's history keeps), the reviews of its stays and their
+      replies, its claims (opened, decided), and the reports about it (made, upheld, dismissed). Decided on 17 December 2026.
+  - question: What does a traveller read?
+    decision: >-
+      Their own stays there only: their bookings of the listing with what became of each, their reviews, their claims, and the
+      listing suspended, archived or reinstated while they hold a booking to come; never another traveller, never the listing's
+      settings or Akoste's decisions about it. Decided on 17 December 2026.
+  - question: What does the host read of Akoste's decisions and the reports?
+    decision: >-
+      The decisions about their listing, never who made them nor who reported it: « Akoste » suspended, reinstated, verified or
+      refused it, with the reason it gave; a report is not shown to the host. An administrator reads everything, authors and
+      reports included. Decided on 17 December 2026.
+  - question: From when?
+    decision: >-
+      Rebuilt at best: the bookings, reviews, claims and reports are already kept whole; the listing's own facts are kept from now
+      on, and a listing made before gets its drafting and its first publication from what the listing already stores. Decided on
+      17 December 2026.
+  - question: Where does the listing's own history live, and who is named?
+    decision: >-
+      In a read model of Listings' own facts, written with the listing in the same transaction, each with the account that acted
+      (none for the application or moderation) and the time of the one clock, as Booking's history is (booking-history). An
+      administrator acting as the host (ADR 125) is recorded as the host, as the rules decide for the host; the audit log keeps the
+      acting session.
+contexts:
+  - id: Listings
+    commands: []
+    queries:
+      - name: GetListingHistory
+        actor: a signed-in account
+        route: GET /listings/{param}/history
+    events: []
+    policies: []
+links:
+  - mechanism: owned-port
+    upstream: Booking
+    downstream: Listings
+    contracts: [ListingBookingHistories]
+  - mechanism: owned-port
+    upstream: Reviews
+    downstream: Listings
+    contracts: [ListingReviewHistory]
+  - mechanism: owned-port
+    upstream: Support
+    downstream: Listings
+    contracts: [ListingClaims]
+  - mechanism: owned-port
+    upstream: Moderation
+    downstream: Listings
+    contracts: [ListingReports]
+  - mechanism: owned-port
+    upstream: Accounts
+    downstream: Listings
+    contracts: [ListingPeople]

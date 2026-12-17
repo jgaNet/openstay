@@ -1,5 +1,6 @@
 import { AmenityName } from '@SharedKernel/Domain/Amenities';
 
+import { ListingChangeView } from '@Contexts/Listings/Domain/Listing/ListingChange';
 import {
   ListingTranslationView,
   ListingVerificationView,
@@ -92,6 +93,8 @@ export interface IListingQueries {
   findIdsByOrganisation(organisationId: string): Promise<string[]>;
   /** Where the listing's verification stands, its documents in the order sent; null when there is no listing (feature 106). */
   findVerification(listingId: string): Promise<ListingVerificationView | null>;
+  /** The listing's own changes, oldest first, as its history stores them (ADR 167); none for a listing that is not there. */
+  findChanges(listingId: string): Promise<ListingChangeView[]>;
   /** Every verification request pending, the oldest request first, then by listing id (feature 106). */
   findPendingVerificationRequests(): Promise<VerificationRequestView[]>;
   /** The bytes of a document the listing holds, with their type; null when the listing or the document is not there, or was discarded (feature 106). */

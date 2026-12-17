@@ -45,6 +45,7 @@ import { GetListingChecklistQueryHandler } from '@Contexts/Listings/Application/
 import { SendVerificationDocumentCommandEvent } from '@Contexts/Listings/Application/Commands/SendVerificationDocument/SendVerificationDocumentCommandEvent';
 import { RequestListingVerificationCommandEvent } from '@Contexts/Listings/Application/Commands/RequestListingVerification/RequestListingVerificationCommandEvent';
 import { RefuseListingVerificationCommandEvent } from '@Contexts/Listings/Application/Commands/RefuseListingVerification/RefuseListingVerificationCommandEvent';
+import { GetListingHistoryQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingHistory/GetListingHistoryQueryHandler';
 import { GetListingVerificationQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingVerification/GetListingVerificationQueryHandler';
 import { GetListingToModerateQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingToModerate/GetListingToModerateQueryHandler';
 import { ListVerificationRequestsQueryHandler } from '@Contexts/Listings/Application/Queries/ListVerificationRequests/ListVerificationRequestsQueryHandler';
@@ -521,6 +522,23 @@ export class FastifyListingController {
     return reply.awaitCommand(
       RefuseListingVerificationCommandEvent.set({ listingId: req.params.id, reason, approvalId }),
     );
+  }
+
+  /**
+   * What happened at the listing, newest first, as the caller reads it (ADR 167): 401 to no one signed in, 404 for a listing that is
+   * not there, 403 (`ListingHistoryNotYours`) to anyone who is neither an administrator, nor of its host side, nor one of its travellers.
+   */
+  async getHistory(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ message: 'Authentication required' });
+
+    const result = await this.#module
+      .getQuery(GetListingHistoryQueryHandler)
+      .handle({ listingId: req.params.id }, req.executionContext);
+    if (result.isFailure())
+      return reply
+        .code(result.error.type === 'NotFound' ? 404 : 403)
+        .send({ error: result.error.type, message: result.error.message });
+    return result.data;
   }
 
   /** Where the listing's verification stands, to its host side; to anyone else, and for an id that is not there, a 404 (feature 106). */

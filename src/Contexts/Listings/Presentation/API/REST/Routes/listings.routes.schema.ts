@@ -706,6 +706,52 @@ export const GetListingVerificationResSchema = {
 } as const;
 
 /**
+ * What happened at a listing, newest first, as its reader reads it (ADR 167): who they read it as, and each entry with when (`null`
+ * for a time the store never knew), what it is about, the fact by its public name, who made it — named when the reader may know who
+ * — the booking it is about, and its details.
+ */
+export const GetListingHistoryResSchema = {
+  200: {
+    type: 'object',
+    required: ['listingId', 'title', 'readAs', 'entries'],
+    properties: {
+      listingId: { type: 'string' },
+      title: { type: 'string' },
+      readAs: { type: 'string', enum: ['administrator', 'host', 'traveller'] },
+      entries: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['at', 'about', 'fact', 'by', 'bookingId', 'details'],
+          properties: {
+            at: { type: ['string', 'null'] },
+            about: { type: 'string', enum: ['listing', 'booking', 'review', 'claim', 'report'] },
+            fact: { type: 'string' },
+            by: {
+              type: 'object',
+              required: ['role', 'id', 'name'],
+              properties: {
+                role: { type: 'string', enum: ['host', 'traveller', 'administrator', 'akoste', 'account'] },
+                id: { type: ['string', 'null'] },
+                name: { type: ['string', 'null'] },
+              },
+            },
+            bookingId: { type: ['string', 'null'] },
+            details: {
+              type: 'object',
+              additionalProperties: { type: ['string', 'number', 'boolean', 'null'] },
+            },
+          },
+        },
+      },
+    },
+  },
+  401: RefusedSchema,
+  403: NamedRefusalSchema,
+  404: RefusedSchema,
+} as const;
+
+/**
  * A listing as an administrator decides on it, whatever its status (ADR 117): its verification, the digests an approval of a decision
  * on it binds (`null` where there is nothing to decide), and the page where the documents of its request are read.
  */

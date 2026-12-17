@@ -1,7 +1,8 @@
-import { AggregateRoot, Id, IResult, Result } from '@Architecture/Domain';
+import { AggregateRoot, Event, Id, IResult, Result } from '@Architecture/Domain';
 import { Currency, ListingCaller } from '@SharedKernel/Domain';
 
 import { ArrivalDays } from './ArrivalDays';
+import { ListingChange, listingChangeOf } from './ListingChange';
 import { ListingDescription } from './ListingDescription';
 import {
   ListingAlreadyInOrganisation,
@@ -294,6 +295,10 @@ export class Listing extends AggregateRoot {
   #photoUploadLink: { secret: string; expiresAt: Date } | null = null;
   #freeHosting: FreeHosting | null = null;
   #eventVenue: EventVenue | null = null;
+  /** Who is acting on the listing in the behaviour running now: set by the guard that let them, `null` for the platform (ADR 167). */
+  #actor: string | null = null;
+  /** The changes made since the listing was read or made, in the order they happened, for its history (ADR 167). */
+  #changes: ListingChange[] = [];
 
   private constructor(
     id: Id,
@@ -414,6 +419,7 @@ export class Listing extends AggregateRoot {
       rooms,
       0,
     );
+    listing.#actor = hostId.value;
     listing.record(ListingDraftedEvent.set({ listingId: listing._id.value, hostId: hostId.value }));
     return listing;
   }
@@ -1153,6 +1159,7 @@ export class Listing extends AggregateRoot {
       reason: string | null;
     },
   ): boolean {
+    this.#actor = null;
     const proposed = this.#proposedSettings.find(each => each.key === key);
     if (!proposed) return false;
 
@@ -1280,6 +1287,7 @@ export class Listing extends AggregateRoot {
    * Says whether the listing changed, so that a reaction saves only what it changed.
    */
   suspendByModeration(): boolean {
+    this.#actor = null;
     if (this.#status === ListingStatus.ARCHIVED) return false;
     if (this.#suspendedBy === SuspendedBy.MODERATION) return false;
 
@@ -1294,6 +1302,7 @@ export class Listing extends AggregateRoot {
    * administrator and the time of the decision are recorded with the fact, for the audit log (feature 67).
    */
   reinstate(note: ReinstatementNote, by: Id, at: Date): IResult<undefined> {
+    this.#actor = by.value;
     if (this.#status !== ListingStatus.SUSPENDED || this.#suspendedBy !== SuspendedBy.MODERATION) {
       return Result.fail(new ListingNotSuspendedByModeration());
     }
@@ -1319,6 +1328,7 @@ export class Listing extends AggregateRoot {
    * archived since) is left as it is; says whether it changed, so that a reaction saves only what it changed.
    */
   liftModerationSuspension(): boolean {
+    this.#actor = null;
     if (this.#status !== ListingStatus.SUSPENDED || this.#suspendedBy !== SuspendedBy.MODERATION) return false;
 
     this.#status = ListingStatus.PUBLISHED;
@@ -1335,6 +1345,7 @@ export class Listing extends AggregateRoot {
    * Answers the ids of the documents discarded, whose bytes the caller deletes in the same transaction.
    */
   verify(note: VerificationNote, by: Id, at: Date): IResult<{ discardedDocumentIds: string[] }> {
+    this.#actor = by.value;
     if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
     if (this.#verifiedAt) return Result.fail(new ListingAlreadyVerified());
 
@@ -1429,6 +1440,7 @@ export class Listing extends AggregateRoot {
    * caller deletes in the same transaction.
    */
   refuseVerification(reason: VerificationRefusalReason, by: Id, at: Date): IResult<{ discardedDocumentIds: string[] }> {
+    this.#actor = by.value;
     if (this.#verificationRequestedAt === null) return Result.fail(new VerificationRequestNotPending());
 
     this.#verificationRequestedAt = null;
@@ -1514,6 +1526,7 @@ export class Listing extends AggregateRoot {
     object: { key: string; url: string },
     at: Date,
   ): IResult<ListingPhoto> {
+    this.#actor = null;
     const open = this.photoUploadLinkOpen(secret, at);
     if (open.isFailure()) return open;
     const taken = this.takePhoto(file, object, at);
@@ -1662,6 +1675,7 @@ export class Listing extends AggregateRoot {
    * changes nothing and records nothing.
    */
   unlist(): boolean {
+    this.#actor = null;
     if (this.#unlisted) return false;
     this.#unlisted = true;
     this.record(ListingUnlistedEvent.set({ listingId: this._id.value }));
@@ -1670,10 +1684,16 @@ export class Listing extends AggregateRoot {
 
   /** The listing is searched on its own again: it is a unit of no room type any more. One searched already records nothing. */
   relist(): boolean {
+    this.#actor = null;
     if (!this.#unlisted) return false;
     this.#unlisted = false;
     this.record(ListingRelistedEvent.set({ listingId: this._id.value }));
     return true;
+  }
+
+  /** The changes made since the listing was read or made, oldest first, for the repository to store in its history (ADR 167). */
+  changes(): ListingChange[] {
+    return this.#changes.map(change => ({ ...change, details: { ...change.details } }));
   }
 
   toSnapshot(): ListingSnapshot {
@@ -1755,11 +1775,22 @@ export class Listing extends AggregateRoot {
    */
   private ownedBy(by: ListingCaller): IResult<undefined> {
     const actsForHost = this.#hostId.equals(by.id) || (by.managesOrganisation && this.#organisationId !== null);
-    return actsForHost ? Result.ok() : Result.fail(new NotYourListing());
+    if (!actsForHost) return Result.fail(new NotYourListing());
+    this.#actor = by.id.value;
+    return Result.ok();
   }
 
   /** Only the host of the listing moves it into an organisation: a manager of another organisation may not. */
   private hostOnly(by: Id): IResult<undefined> {
-    return this.#hostId.equals(by) ? Result.ok() : Result.fail(new NotYourListing());
+    if (!this.#hostId.equals(by)) return Result.fail(new NotYourListing());
+    this.#actor = by.value;
+    return Result.ok();
+  }
+
+  /** Every fact the listing records is also a change of its history, made by whoever the guard let act (ADR 167). */
+  protected override record(event: Event<unknown>): void {
+    super.record(event);
+    const change = listingChangeOf(event, this.#actor);
+    if (change) this.#changes.push(change);
   }
 }
