@@ -1,4 +1,5 @@
 import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
+import { awaitsPayment } from '@Contexts/Notifications/Domain/Notice/DTOs';
 import { WelcomeStamp } from '@Contexts/Notifications/Infrastructure/WelcomeStampImage';
 import {
   accountSuspensionWords,
@@ -85,10 +86,10 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
       const releasedBy = notice.releasedBy ? arrivalTime(notice.releasedBy, notice.timeZone ?? 'UTC', lang) : null;
       return lang === 'fr'
         ? {
-            subject: 'Paiement reçu pour un séjour',
+            subject: 'Réservation confirmée : le séjour est payé',
             blocks: [
               paragraph(
-                `Le voyageur a payé par carte son séjour du ${notice.checkIn} au ${notice.checkOut}. ` +
+                `La réservation ${stayDates(notice.checkIn, notice.checkOut, lang)} est confirmée : le voyageur l'a payée par carte. ` +
                   `Le paiement est reçu par Akoste ; il vous sera versé une fois l'arrivée confirmée par le voyageur, ` +
                   `ou 24 heures après l'heure d'arrivée s'il ne signale rien. ` +
                   (releasedBy
@@ -100,10 +101,10 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             ],
           }
         : {
-            subject: 'Payment received for a stay',
+            subject: 'Booking confirmed: the stay is paid',
             blocks: [
               paragraph(
-                `The traveller paid by card for their stay from ${notice.checkIn} to ${notice.checkOut}. ` +
+                `The booking ${stayDates(notice.checkIn, notice.checkOut, lang)} is confirmed: the traveller paid for it by card. ` +
                   `Akoste has received the payment; it will be paid out to you once the traveller confirms their arrival, ` +
                   `or 24 hours after the arrival time if they report nothing. ` +
                   (releasedBy
@@ -238,28 +239,46 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
           };
 
     case 'booking-confirmed': {
-      // A stay that owes a payment is booked, not paid: the host learns it is held until then, and freed if it is not (the
-      // payment-deadline storm). A free stay, and a notice owed before, say it is confirmed.
-      const within = typeof notice.payWithinMinutes === 'number' ? payWithin(notice.payWithinMinutes, lang) : null;
-      if (within) {
+      // A stay that owes a payment is booked, not confirmed: the host learns it awaits its payment, until when its nights are held
+      // for the traveller, and that they will be told when it is paid or when it lapses (the payment-deadline storm, ADR 165). A
+      // free stay is confirmed.
+      if (awaitsPayment(notice)) {
+        const stay = notice.checkIn && notice.checkOut ? stayDates(notice.checkIn, notice.checkOut, lang) : null;
+        const by = notice.dueBy ? deadline(notice.dueBy, notice.timeZone ?? null, lang) : null;
+        const within = typeof notice.payWithinMinutes === 'number' ? payWithin(notice.payWithinMinutes, lang) : null;
         return lang === 'fr'
           ? {
-              subject: 'Nouvelle réservation, en attente de paiement',
+              subject: 'Nouvelle réservation – en attente de paiement',
               blocks: [
                 paragraph(
-                  `Un séjour vient d'être réservé dans votre logement. Le voyageur a ${within} pour le payer : ` +
-                    `ses nuits vous sont réservées jusque-là. Sans paiement, la réservation devient caduque et les nuits sont libérées ; ` +
-                    `vous serez prévenu dans les deux cas.`,
+                  `Un séjour${stay ? ` ${stay}` : ''} vient d'être réservé dans votre logement. Il n'est pas encore payé : ` +
+                    (by
+                      ? `le voyageur a jusqu'au ${by}${within ? ` (dans ${within})` : ''} pour le payer.`
+                      : within
+                        ? `le voyageur a ${within} pour le payer.`
+                        : `le voyageur doit encore le payer.`),
+                ),
+                paragraph(
+                  `Ses nuits vous sont retenues jusque-là. Vous n'avez rien à faire pour l'instant : nous vous écrirons dès que ` +
+                    `le paiement est reçu, la réservation étant alors confirmée, ou si elle devient caduque faute de paiement.`,
                 ),
                 action('Voir la réservation', page('host/')),
               ],
             }
           : {
-              subject: 'New booking, awaiting payment',
+              subject: 'New booking – awaiting payment',
               blocks: [
                 paragraph(
-                  `A stay was just booked at your place. The traveller has ${within} to pay for it: the nights are held for them until then. ` +
-                    `If it is not paid, the booking lapses and the nights are released; you will be told either way.`,
+                  `A stay${stay ? ` ${stay}` : ''} was just booked at your place. It is not paid yet: ` +
+                    (by
+                      ? `the traveller has until ${by}${within ? ` (within ${within})` : ''} to pay for it.`
+                      : within
+                        ? `the traveller has ${within} to pay for it.`
+                        : `the traveller still has to pay for it.`),
+                ),
+                paragraph(
+                  `Its nights are held for them until then. There is nothing for you to do for now: we will write to you as soon ` +
+                    `as the payment is received, when the booking is confirmed, or if it lapses for want of payment.`,
                 ),
                 action('See the booking', page('host/')),
               ],
@@ -1188,6 +1207,44 @@ export function payWithin(minutes: number, lang: string): string {
   if (m < 60) return fr ? `${m} minute${m > 1 ? 's' : ''}` : `${m} minute${m > 1 ? 's' : ''}`;
   const h = Math.round(m / 60);
   return fr ? `${h} heure${h > 1 ? 's' : ''}` : `${h} hour${h > 1 ? 's' : ''}`;
+}
+
+/**
+ * A stay's dates as its host reads them, its first night to its day of departure (YYYY-MM-DD, calendar days): « du 18 au 21 décembre
+ * 2026 », "from 18 to 21 December 2026"; the month and the year said once where they are the same.
+ */
+export function stayDates(checkIn: string, checkOut: string, lang: string): string {
+  const fr = lang.toLowerCase().startsWith('fr');
+  const day = (date: string, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(fr ? 'fr-FR' : 'en-GB', { timeZone: 'UTC', ...options }).format(
+      new Date(`${date}T00:00:00Z`),
+    );
+  if (
+    Number.isNaN(new Date(`${checkIn}T00:00:00Z`).getTime()) ||
+    Number.isNaN(new Date(`${checkOut}T00:00:00Z`).getTime())
+  )
+    return fr ? `du ${checkIn} au ${checkOut}` : `from ${checkIn} to ${checkOut}`;
+  const last = day(checkOut, { day: 'numeric', month: 'long', year: 'numeric' });
+  const sameYear = checkIn.slice(0, 4) === checkOut.slice(0, 4);
+  const sameMonth = sameYear && checkIn.slice(0, 7) === checkOut.slice(0, 7);
+  const first = day(
+    checkIn,
+    sameMonth
+      ? { day: 'numeric' }
+      : sameYear
+        ? { day: 'numeric', month: 'long' }
+        : { day: 'numeric', month: 'long', year: 'numeric' },
+  );
+  return fr ? `du ${first} au ${last}` : `from ${first} to ${last}`;
+}
+
+/**
+ * The moment a payment is due by, as its host reads it: the day and the hour in the listing's time zone, named, or in UTC when the
+ * zone is not known (ADR 165).
+ */
+export function deadline(dueBy: string, timeZone: string | null, lang: string): string | null {
+  if (Number.isNaN(new Date(dueBy).getTime())) return null;
+  return arrivalTime(dueBy, timeZone ?? 'UTC', languageOf(lang));
 }
 
 /** When the traveller may arrive, told in the listing's time zone, or when a session acting on an account starts and ends, in UTC: the day and the hour, and the zone's name. */

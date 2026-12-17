@@ -28,6 +28,11 @@ export interface BookedStayPayload {
  */
 export interface BookingConfirmedPayload extends BookedStayPayload {
   dueBy: string;
+  /**
+   * The listing's time zone (tz database), in which its host reads `dueBy`: added as an optional field (ADR 165); null when the
+   * listing could not be read, absent from a fact published before it and from an accepted request.
+   */
+  timeZone?: string | null;
 }
 
 /** A stay was requested at a listing in request mode: it waits for its host until `expiresAt`. */

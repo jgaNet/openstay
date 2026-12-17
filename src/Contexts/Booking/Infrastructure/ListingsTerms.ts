@@ -69,6 +69,11 @@ export class ListingsTerms implements IListingTerms {
       instructions: listing.arrivalInstructions,
     };
   }
+
+  async timeZoneOf(listingId: string): Promise<string | null> {
+    const listing = await this.listings.findView(listingId, null, 'host');
+    return listing ? listing.timeZone : null;
+  }
 }
 
 function toTerms(listing: ListingView): ListingTerms {
