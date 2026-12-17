@@ -237,7 +237,34 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             ],
           };
 
-    case 'booking-confirmed':
+    case 'booking-confirmed': {
+      // A stay that owes a payment is booked, not paid: the host learns it is held until then, and freed if it is not (the
+      // payment-deadline storm). A free stay, and a notice owed before, say it is confirmed.
+      const within = typeof notice.payWithinMinutes === 'number' ? payWithin(notice.payWithinMinutes, lang) : null;
+      if (within) {
+        return lang === 'fr'
+          ? {
+              subject: 'Nouvelle réservation, en attente de paiement',
+              blocks: [
+                paragraph(
+                  `Un séjour vient d'être réservé dans votre logement. Le voyageur a ${within} pour le payer : ` +
+                    `ses nuits vous sont réservées jusque-là. Sans paiement, la réservation devient caduque et les nuits sont libérées ; ` +
+                    `vous serez prévenu dans les deux cas.`,
+                ),
+                action('Voir la réservation', page('host/')),
+              ],
+            }
+          : {
+              subject: 'New booking, awaiting payment',
+              blocks: [
+                paragraph(
+                  `A stay was just booked at your place. The traveller has ${within} to pay for it: the nights are held for them until then. ` +
+                    `If it is not paid, the booking lapses and the nights are released; you will be told either way.`,
+                ),
+                action('See the booking', page('host/')),
+              ],
+            };
+      }
       return lang === 'fr'
         ? {
             subject: 'Nouvelle réservation confirmée',
@@ -250,6 +277,56 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             subject: 'New booking confirmed',
             blocks: [paragraph(`A stay was just booked at your place.`), action('See the booking', page('host/'))],
           };
+    }
+
+    case 'booking-lapsed':
+      return lang === 'fr'
+        ? {
+            subject: 'Réservation caduque : le séjour n’a pas été payé',
+            blocks: [
+              paragraph(
+                `Le voyageur n'a pas payé son séjour avant l'échéance : la réservation est caduque et ses nuits sont de nouveau ` +
+                  `libres dans votre calendrier. Vous n'avez rien à faire.`,
+              ),
+              action('Voir mes réservations', page('host/')),
+            ],
+          }
+        : {
+            subject: 'Booking lapsed: the stay was not paid',
+            blocks: [
+              paragraph(
+                `The traveller did not pay for their stay by the deadline: the booking lapsed and its nights are free again in ` +
+                  `your calendar. There is nothing for you to do.`,
+              ),
+              action('See my bookings', page('host/')),
+            ],
+          };
+
+    case 'payment-reminder': {
+      const booking = page(`bookings/#${encodeURIComponent(notice.bookingId)}`);
+      const within = payWithin(notice.payWithinMinutes, lang);
+      return lang === 'fr'
+        ? {
+            subject: `Plus que ${within} pour payer votre séjour`,
+            blocks: [
+              paragraph(
+                `Votre réservation n'est pas encore payée. Payez-la dans les ${within} qui viennent : ` +
+                  `sinon elle devient caduque et ses nuits sont libérées pour d'autres voyageurs.`,
+              ),
+              action('Payer le séjour', booking),
+            ],
+          }
+        : {
+            subject: `${within} left to pay for your stay`.replace(/^./, c => c.toUpperCase()),
+            blocks: [
+              paragraph(
+                `Your booking is not paid yet. Pay for it within the next ${within}: ` +
+                  `otherwise it lapses and its nights are released to other travellers.`,
+              ),
+              action('Pay for the stay', booking),
+            ],
+          };
+    }
 
     case 'booking-requested': {
       const request = page(`request/#${encodeURIComponent(notice.bookingId)}`);
@@ -1101,6 +1178,18 @@ function htmlOf(
   );
 }
 
+/**
+ * How long a traveller has to pay, said in words (the payment-deadline storm): minutes under an hour, then hours, rounded to the
+ * nearest; one minute at least.
+ */
+export function payWithin(minutes: number, lang: string): string {
+  const fr = lang.toLowerCase().startsWith('fr');
+  const m = Math.max(1, Math.round(minutes));
+  if (m < 60) return fr ? `${m} minute${m > 1 ? 's' : ''}` : `${m} minute${m > 1 ? 's' : ''}`;
+  const h = Math.round(m / 60);
+  return fr ? `${h} heure${h > 1 ? 's' : ''}` : `${h} hour${h > 1 ? 's' : ''}`;
+}
+
 /** When the traveller may arrive, told in the listing's time zone, or when a session acting on an account starts and ends, in UTC: the day and the hour, and the zone's name. */
 function arrivalTime(arrivesAt: string, timeZone: string, lang: Lang): string {
   const at = new Date(arrivesAt);
@@ -1152,6 +1241,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
       return { accountId: notice.accountId };
     case 'booking-confirmed':
     case 'booking-requested':
+    case 'booking-lapsed':
     case 'calendar-conflict':
     case 'outside-calendar-stopped':
     case 'outside-calendar-answering':
@@ -1163,6 +1253,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'arrival-instructions':
     case 'administrator-acting':
     case 'payment-confirmed':
+    case 'payment-reminder':
     case 'booking-accepted':
     case 'booking-declined':
     case 'booking-expired':

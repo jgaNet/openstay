@@ -255,6 +255,7 @@ import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application
 import { MarkDemoAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkDemoAccounts/MarkDemoAccountsCommandEvent';
 import { WelcomeAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/WelcomeAccounts/WelcomeAccountsCommandEvent';
 import { LapseUnpaidBookingsCommandEvent } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandEvent';
+import { RemindPaymentsCommandEvent } from '@Contexts/Booking/Application/Commands/RemindPayments/RemindPaymentsCommandEvent';
 import { SendArrivalInstructionsCommandEvent } from '@Contexts/Booking/Application/Commands/SendArrivalInstructions/SendArrivalInstructionsCommandEvent';
 import { PresumeArrivalsCommandEvent } from '@Contexts/Booking/Application/Commands/PresumeArrivals/PresumeArrivalsCommandEvent';
 import { RequestOwedPayoutsCommandEvent } from '@Contexts/Payments/Application/Commands/RequestOwedPayouts/RequestOwedPayoutsCommandEvent';
@@ -294,7 +295,8 @@ export function trustProxyOf(value: string | undefined): number | string | undef
  * A traveller's hold of nights runs for `HOLD_TTL_SECONDS` (900 when not set), and ends by itself with no sweep (ADR 23).
  * A confirmed booking owes its payment by `PAYMENT_TTL_SECONDS` (3600 when not set), a request its host accepts by
  * `ACCEPTED_PAYMENT_TTL_SECONDS` (86400 when not set, ADR 120), and a sweep lapses the ones not paid by then
- * (docs/adr/0034-an-unpaid-booking-lapses-and-a-late-payment-is-refunded.md). The work nobody asks for runs every `JOBS_INTERVAL_SECONDS` (60 when not set).
+ * (docs/adr/0034-an-unpaid-booking-lapses-and-a-late-payment-is-refunded.md). Its traveller is reminded once `PAYMENT_REMINDER_SECONDS`
+ * (900 when not set) before the deadline (the payment-deadline storm). The work nobody asks for runs every `JOBS_INTERVAL_SECONDS` (60 when not set).
  * ADMIN_EMAILS names the administrators, a comma-separated list of emails; Accounts decides who they are, and Payments reconciles
  * the provider's transactions with the ledger for them alone (docs/adr/0041).
  * DEMO_EMAILS names the demo accounts, a comma-separated list of emails: at each start, once the tables exist and the outbox is
@@ -352,6 +354,7 @@ export async function createApplication({
   holdTtlSeconds = Number(process.env.HOLD_TTL_SECONDS || 900),
   paymentTtlSeconds = Number(process.env.PAYMENT_TTL_SECONDS || 3600),
   acceptedPaymentTtlSeconds = Number(process.env.ACCEPTED_PAYMENT_TTL_SECONDS || 86400),
+  paymentReminderSeconds = Number(process.env.PAYMENT_REMINDER_SECONDS || 900),
   jobsIntervalSeconds = Number(process.env.JOBS_INTERVAL_SECONDS || 60),
   notifyUrl = process.env.NOTIFY_URL || undefined,
   smtpHost = process.env.SMTP_HOST || undefined,
@@ -431,6 +434,8 @@ export async function createApplication({
   paymentTtlSeconds?: number;
   /** The time a traveller has to pay a request its host accepted (ACCEPTED_PAYMENT_TTL_SECONDS, ADR 120). */
   acceptedPaymentTtlSeconds?: number;
+  /** How long before its deadline the traveller of a booking not paid yet is reminded (PAYMENT_REMINDER_SECONDS). */
+  paymentReminderSeconds?: number;
   jobsIntervalSeconds?: number;
   notifyUrl?: string;
   smtpHost?: string;
@@ -810,6 +815,7 @@ export async function createApplication({
     holdTtlSeconds,
     paymentTtlSeconds,
     acceptedPaymentTtlSeconds,
+    paymentReminderSeconds,
     // A search shows each listing's rating from Reviews' read model (ADR 61).
     new BookingRatings(new PostgresStayReviewQueries(database)),
     clock,
@@ -1149,7 +1155,7 @@ export async function createApplication({
   // database's connection without the write lock, and a tick that fired during the migration's transaction, on a
   // slow machine, found no table yet and aborted that transaction (CI, 28 November).
   // The jobs send their commands on a timer, as nobody, every `jobsIntervalSeconds`: the requests whose time has passed expire, the
-  // bookings not paid by their deadline lapse, the refunds owed are asked of the provider again, and the payouts owed to hosts are asked
+  // bookings not paid by their deadline lapse and their travellers are reminded before, the refunds owed are asked of the provider again, and the payouts owed to hosts are asked
   // of the provider (ADR 37), and the outside calendars the listings follow are fetched (feature 96); the event venues' deposits are held the
   // day before their event and let go of after it (the event-venues storm); the listing photos kept before ADR 157 are written again
   // without their metadata, a few each time, until none is owed (ADR 160). The Tracker records each run
@@ -1159,6 +1165,7 @@ export async function createApplication({
     for (const command of [
       ExpireBookingRequestsCommandEvent.set({}),
       LapseUnpaidBookingsCommandEvent.set({}),
+      RemindPaymentsCommandEvent.set({}),
       SendArrivalInstructionsCommandEvent.set({}),
       PresumeArrivalsCommandEvent.set({}),
       RequestOwedRefundsCommandEvent.set({}),

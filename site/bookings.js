@@ -111,20 +111,73 @@
     if (r.status === 401) return (S.token.clear(), (location.href = '../login/' + S.keep));
     if (r.status !== 200) return void (body.innerHTML = `<p class="alert error">${T.network}</p>`);
     offlineCopy(listView, r.offline);
-    const bookings = r.data.slice().sort((a, b) => (a.checkIn < b.checkIn ? 1 : -1));
-    if (!bookings.length)
+    // Three sections, one under the other: under way and to come (the stay under way, then the settled stays, nearest arrival
+    // first); being processed (a request waiting for its host, a confirmed stay still to pay; nearest arrival first); past and
+    // closed (ended, lapsed, cancelled, declined, expired; the latest first). Two of the same nights: the one made latest first.
+    const today = localDay(0);
+    const sectionOf = b => {
+      if (stayState(b) === 'ongoing') return 'now';
+      if (b.status === 'requested' && b.checkOut > today) return 'pending';
+      if (b.status === 'confirmed' && b.checkIn > today)
+        return ['', 'paid', 'declared'].includes(payState(b)) ? 'now' : 'pending';
+      return 'past';
+    };
+    const latestMade = (a, b) => (a.madeAt && b.madeAt ? Date.parse(b.madeAt) - Date.parse(a.madeAt) : 0);
+    const byStay = (a, b, way) => (a.checkIn === b.checkIn ? 0 : (a.checkIn < b.checkIn ? -1 : 1) * way);
+    const underWay = b => (stayState(b) === 'ongoing' ? 0 : 1);
+    const sections = { now: [], pending: [], past: [] };
+    for (const b of r.data) sections[sectionOf(b)].push(b);
+    sections.now.sort((a, b) => underWay(a) - underWay(b) || byStay(a, b, 1) || latestMade(a, b));
+    sections.pending.sort((a, b) => byStay(a, b, 1) || latestMade(a, b));
+    sections.past.sort((a, b) => byStay(a, b, -1) || latestMade(a, b));
+    if (!r.data.length)
       return void (body.innerHTML = `<div class="empty"><p>${T.none}</p><a class="pill-btn primary" href="../">${T.findOne}</a></div>`);
     body.innerHTML = '';
-    for (const b of bookings) {
-      const name = await listingName(b.listingId);
-      const pay = b.payment ? T.payment[b.payment.status] || b.payment.status : '';
-      const a = document.createElement('a');
-      a.className = 'booking-row';
-      a.href = '#' + b.id;
-      a.innerHTML = `<div><b>${esc(name)}</b><div class="muted">${day(b.checkIn)} → ${day(b.checkOut)} · ${plural(nights(b.checkIn, b.checkOut), T.nights)} · ${plural(b.guests, T.guests)}</div></div>
-        <div class="row-right"><b class="tabular">${money(b.total, b.currency)}</b><div>${statusPill(b.status)}${b.payment && b.status === 'confirmed' ? ' ' + statusPill(b.payment.status, 'pay-' + b.payment.status) : ''}</div>${pay && b.status === 'confirmed' ? `<div class="muted small">${esc(pay)}</div>` : ''}</div>`;
-      body.appendChild(a);
+    for (const key of ['now', 'pending', 'past']) {
+      if (!sections[key].length) continue;
+      const part = document.createElement('section');
+      part.className = 'bookings-section';
+      part.dataset.section = key;
+      part.innerHTML = `<h2>${esc(T.sections[key])}</h2>`;
+      body.appendChild(part);
+      for (const b of sections[key]) part.appendChild(await row(b));
     }
+  }
+
+  /** One booking as a row of the list: its stay, when it was made, its price and its pills. */
+  async function row(b) {
+    const name = await listingName(b.listingId);
+    const paid = payState(b);
+    const stay = stayState(b);
+    const a = document.createElement('a');
+    a.className = 'booking-row';
+    a.href = '#' + b.id;
+    a.innerHTML = `<div><b>${esc(name)}</b><div class="muted">${day(b.checkIn)} → ${day(b.checkOut)} · ${plural(nights(b.checkIn, b.checkOut), T.nights)} · ${plural(b.guests, T.guests)}</div>${b.madeAt ? `<div class="muted small">${esc(T.madeOn.replace('{when}', when(b.madeAt)))}</div>` : ''}</div>
+        <div class="row-right"><b class="tabular">${money(b.total, b.currency)}</b><div>${statusPill(b.status)}${paid ? ' ' + statusPill(paid, 'pay-' + paid) : ''}${stay ? ' ' + statusPill(stay, 'stay-' + stay) : ''}</div></div>`;
+    return a;
+  }
+
+  /** The reader's own day, `offset` days from today, written YYYY-MM-DD. */
+  function localDay(offset) {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  /** Where a confirmed stay is, by the reader's own day: `ongoing` from its check-in day to the day before it leaves, `soon` the day before it begins; '' otherwise. */
+  function stayState(b) {
+    if (b.status !== 'confirmed') return '';
+    const today = localDay(0);
+    if (b.checkIn <= today && today < b.checkOut) return 'ongoing';
+    if (b.checkIn === localDay(1)) return 'soon';
+    return '';
+  }
+
+  /** Where a confirmed booking's payment is, as the list reads it: paid, declared paid by the host, or still to pay; '' otherwise. */
+  function payState(b) {
+    if (b.status !== 'confirmed' || !(b.total > 0)) return '';
+    if (b.paidAt) return b.paidBy === 'direct' ? 'declared' : 'paid';
+    return b.payment ? b.payment.status : 'due';
   }
 
   // ---- one booking, and its payment ------------------------------------------------------------------------------

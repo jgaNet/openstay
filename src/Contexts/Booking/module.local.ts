@@ -77,6 +77,7 @@ import {
   BookingConfirmedEvent,
   BookingDatesChangedEvent,
   BookingLapsedEvent,
+  PaymentReminderDueEvent,
   BookingRequestAcceptedEvent,
   BookingDeclinedEvent,
   BookingRequestExpiredEvent,
@@ -89,6 +90,8 @@ import { BookingCancelledHandler } from '@Contexts/Booking/Application/Events/Bo
 import { BookingDatesChangedHandler } from '@Contexts/Booking/Application/Events/BookingDatesChangedHandler';
 import { BookingPaidIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingPaidIntegrationEventHandler';
 import { BookingLapsedHandler } from '@Contexts/Booking/Application/Events/BookingLapsedHandler';
+import { RemindPaymentsCommandEvent } from '@Contexts/Booking/Application/Commands/RemindPayments/RemindPaymentsCommandEvent';
+import { RemindPaymentsCommandHandler } from '@Contexts/Booking/Application/Commands/RemindPayments/RemindPaymentsCommandHandler';
 import { LapseUnpaidBookingsCommandEvent } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandEvent';
 import { LapseUnpaidBookingsCommandHandler } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandHandler';
 import {
@@ -147,6 +150,7 @@ import { SendArrivalInstructionsCommandHandler } from '@Contexts/Booking/Applica
 import { PresumeArrivalsCommandEvent } from '@Contexts/Booking/Application/Commands/PresumeArrivals/PresumeArrivalsCommandEvent';
 import { PresumeArrivalsCommandHandler } from '@Contexts/Booking/Application/Commands/PresumeArrivals/PresumeArrivalsCommandHandler';
 import { StayPaidHandler } from '@Contexts/Booking/Application/Events/StayPaidHandler';
+import { PaymentReminderDueHandler } from '@Contexts/Booking/Application/Events/PaymentReminderDueHandler';
 import { ArrivalInstructionsDueHandler } from '@Contexts/Booking/Application/Events/ArrivalInstructionsDueHandler';
 import { ArrivalConfirmedHandler } from '@Contexts/Booking/Application/Events/ArrivalConfirmedHandler';
 import { ArrivalPresumedHandler } from '@Contexts/Booking/Application/Events/ArrivalPresumedHandler';
@@ -215,6 +219,8 @@ import {
  * A confirmed booking owes its payment by `paymentTtlSeconds` (ADR 34), decided here at confirmation; a sweep lapses the bookings not paid
  * by then, with nobody acting, and frees their nights (docs/adr/0034-an-unpaid-booking-lapses-and-a-late-payment-is-refunded.md). A request
  * its host accepts owes it by `acceptedPaymentTtlSeconds` instead: its traveller is not on the page when it is confirmed (ADR 120).
+ * A sweep reminds the traveller of a booking not paid yet `paymentReminderSeconds` before its deadline, once, and the host is told
+ * of a lapse (the payment-deadline storm).
  * A host's dashboard reads the bookings of all their listings and each listing's occupancy over a range of nights; who is
  * a host is asked of Accounts through `hosts`, and the listings come through `listingTerms` (docs/adr/0024-a-host-reads-the-bookings-and-occupancy-of-their-listings.md).
  * Booking keeps the hosts an administrator suspended, from Accounts' words (request 66): their listings leave search and cannot be quoted,
@@ -246,6 +252,7 @@ export function bookingWiring(
   holdTtlSeconds: number,
   paymentTtlSeconds: number,
   acceptedPaymentTtlSeconds: number,
+  paymentReminderSeconds: number,
   ratings: IListingRatings,
   clock: Clock,
   exchangeRates: IExchangeRates,
@@ -272,6 +279,9 @@ export function bookingWiring(
   }
   if (!Number.isInteger(acceptedPaymentTtlSeconds) || acceptedPaymentTtlSeconds < 1) {
     throw new Error('ACCEPTED_PAYMENT_TTL_SECONDS is a whole number of seconds, 1 or more');
+  }
+  if (!Number.isInteger(paymentReminderSeconds) || paymentReminderSeconds < 1) {
+    throw new Error('PAYMENT_REMINDER_SECONDS is a whole number of seconds, 1 or more');
   }
 
   const calendars = new PostgresListingCalendars(database);
@@ -437,6 +447,10 @@ export function bookingWiring(
         handlers: [new ExpireBookingRequestsCommandHandler(bookings, calendars, clock)],
       },
       {
+        event: RemindPaymentsCommandEvent,
+        handlers: [new RemindPaymentsCommandHandler(bookings, paymentReminderSeconds, clock)],
+      },
+      {
         event: LapseUnpaidBookingsCommandEvent,
         handlers: [new LapseUnpaidBookingsCommandHandler(bookings, calendars, clock)],
       },
@@ -522,6 +536,10 @@ export function bookingWiring(
       {
         event: BookingMarkedPaidEvent,
         handlers: [new StayPaidHandler(listingTerms)],
+      },
+      {
+        event: PaymentReminderDueEvent,
+        handlers: [new PaymentReminderDueHandler()],
       },
       {
         event: ArrivalInstructionsDueEvent,

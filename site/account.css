@@ -318,6 +318,14 @@
   text-decoration: none;
   color: inherit;
 }
+.bookings-section + .bookings-section {
+  margin-top: 28px;
+}
+.bookings-section > h2 {
+  font: 600 1rem var(--body);
+  margin: 0 0 10px;
+  color: var(--muted);
+}
 .booking-row + .booking-row {
   margin-top: 10px;
 }
@@ -344,9 +352,7 @@
   background: var(--line);
   color: var(--ink);
 }
-.pill.confirmed,
-.pill.pay-paid,
-.pill.pay-declared {
+.pill.confirmed {
   background: var(--teal-soft);
   color: var(--teal-ink);
 }
@@ -355,6 +361,107 @@
 .pill.pay-requires_action,
 .pill.pay-pending {
   background: var(--sun-soft);
+}
+/* A booking's status reads at a glance: paid in green, to pay in sun, ended without a stay in red, a request no one decided in grey. */
+.pill.pay-paid,
+.pill.pay-declared {
+  background: #dcf5e3;
+  color: #14532d;
+}
+.pill.stay-soon {
+  background: #ece6fb;
+  color: #3b2a6b;
+}
+.pill.stay-ongoing {
+  background: #0e7490;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12) inset;
+}
+/* A live dot: the stay is happening now. It pulses softly, and stays still for a reader who asks for less motion. */
+.pill.stay-ongoing::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ade80;
+  animation: stay-live 1.8s ease-out infinite;
+}
+@keyframes stay-live {
+  0% {
+    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pill.stay-ongoing::before {
+    animation: none;
+  }
+}
+.pill.lapsed,
+.pill.cancelled,
+.pill.declined {
+  background: #fde8e8;
+  color: #7f1d1d;
+}
+.pill.expired {
+  background: var(--line);
+  color: var(--muted);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .pill.stay-soon {
+    background: #2e2557;
+    color: #ddd3ff;
+  }
+  :root:not([data-theme='light']) .pill.stay-ongoing {
+    background: #0891b2;
+    color: #ffffff;
+  }
+  :root:not([data-theme='light']) .pill.confirmed {
+    background: #1f5d73;
+    color: #e3f3f7;
+  }
+  :root:not([data-theme='light']) .pill.pay-paid,
+  :root:not([data-theme='light']) .pill.pay-declared {
+    background: #12391f;
+    color: #bbf7d0;
+  }
+  :root:not([data-theme='light']) .pill.lapsed,
+  :root:not([data-theme='light']) .pill.cancelled,
+  :root:not([data-theme='light']) .pill.declined {
+    background: #3b1515;
+    color: #fecaca;
+  }
+}
+:root[data-theme='dark'] .pill.stay-soon {
+  background: #2e2557;
+  color: #ddd3ff;
+}
+:root[data-theme='dark'] .pill.stay-ongoing {
+  background: #0891b2;
+  color: #ffffff;
+}
+:root[data-theme='dark'] .pill.confirmed {
+  background: #1f5d73;
+  color: #e3f3f7;
+}
+:root[data-theme='dark'] .pill.pay-paid,
+:root[data-theme='dark'] .pill.pay-declared {
+  background: #12391f;
+  color: #bbf7d0;
+}
+:root[data-theme='dark'] .pill.lapsed,
+:root[data-theme='dark'] .pill.cancelled,
+:root[data-theme='dark'] .pill.declined {
+  background: #3b1515;
+  color: #fecaca;
 }
 .empty {
   text-align: center;
@@ -2056,4 +2163,42 @@ html :where(.fold, .subfold) p {
   .fold-body {
     padding: 2px 18px 18px;
   }
+}
+
+/* The administrators' page for the terms (admin/terms/): the text is typed or loaded from a file, and previewed as accounts read it. */
+#terms-effective {
+  width: 100%;
+  max-width: 260px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 500 1rem var(--body);
+  padding: 11px 14px;
+}
+#terms-body {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  min-height: 260px;
+}
+.file-link {
+  cursor: pointer;
+  display: inline-block;
+  margin-top: 6px;
+  text-decoration: underline;
+}
+.file-link:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.terms-preview {
+  margin: 0 0 16px;
+}
+.terms-preview > summary {
+  font-weight: 600;
+}
+.terms-preview .terms-text {
+  margin-top: 12px;
+  max-height: 480px;
 }

@@ -173,6 +173,20 @@ export const BookingSchema = {
       description:
         "Only the traveller's list (GET /bookings/mine) has one: the stay before its check-in, from it to the day before its check-out, or from its check-out on, on Akoste's date",
     },
+    madeAt: {
+      type: 'string',
+      description: 'When the booking was made, an ISO instant; a list is ordered by it, the latest first',
+    },
+    paidAt: {
+      type: ['string', 'null'],
+      description:
+        'When Payments said the booking was paid, an ISO instant; null until then (and for a stay that owes nothing)',
+    },
+    paidBy: {
+      type: ['string', 'null'],
+      enum: ['card', 'direct', null],
+      description: 'How it was paid: by card through the provider, or directly to the host; null until it is paid',
+    },
     expiresAt: { type: 'string', description: 'Only a request waiting for its host has one' },
     payment: {
       type: ['object', 'null'],

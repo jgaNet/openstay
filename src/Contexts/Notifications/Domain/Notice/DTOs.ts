@@ -4,11 +4,40 @@
  * sent again in the language it was owed in (docs/adr/0085-the-language-of-an-account-is-accounts-fact-and-each-notice-keeps-the-language-it-was-owed-in.md).
  */
 
-/** A notice about a stay, told to its host: a stay confirmed at once, or a request waiting for them. */
+/**
+ * A notice about a stay, told to its host: a stay confirmed at once, or a request waiting for them. A stay confirmed at once that
+ * owes a payment carries `payWithinMinutes`, how long its traveller had left to pay when it was owed: until then it is booked but
+ * not paid, and it lapses if it is not (the payment-deadline storm). Absent for a free stay, and for a notice owed before.
+ */
 export interface BookingNoticeBody {
   kind: 'booking-confirmed' | 'booking-requested';
   hostId: string;
   bookingId: string;
+  payWithinMinutes?: number | null;
+  lang: string;
+}
+
+/**
+ * A stay confirmed at its host's listing was not paid by its deadline and lapsed: the host is told that its nights are free again
+ * (the payment-deadline storm). Owed once per booking; it cannot be turned off, as the notice of the booking it undoes could not be
+ * relied on without it.
+ */
+export interface BookingLapsedNoticeBody {
+  kind: 'booking-lapsed';
+  hostId: string;
+  bookingId: string;
+  lang: string;
+}
+
+/**
+ * The traveller of a booking not paid yet is reminded that it lapses unless paid within `payWithinMinutes` (the payment-deadline
+ * storm). Owed once per booking; it cannot be turned off.
+ */
+export interface PaymentReminderNoticeBody {
+  kind: 'payment-reminder';
+  accountId: string;
+  bookingId: string;
+  payWithinMinutes: number;
   lang: string;
 }
 
@@ -371,6 +400,8 @@ export interface HostDebtIncurredNoticeBody {
  */
 export type NoticeBody =
   | BookingNoticeBody
+  | BookingLapsedNoticeBody
+  | PaymentReminderNoticeBody
   | BookingCancelledNoticeBody
   | RequestOutcomeNoticeBody
   | MessageNoticeBody
