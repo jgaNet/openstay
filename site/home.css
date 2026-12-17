@@ -1627,7 +1627,7 @@ footer a {
     border-radius: 18px;
   }
 }
-@media (max-width: 1320px) {
+@media (max-width: 1560px) {
   .bar .pill-btn.install-btn {
     padding: 9px 11px;
   }
@@ -1861,12 +1861,12 @@ html:not(.is-admin) [data-when='admin'] {
   font-weight: 600;
 }
 
-@media (min-width: 1061px) {
+@media (min-width: 1271px) {
   .nav-panel {
     display: none !important;
   }
 }
-@media (max-width: 1060px) {
+@media (max-width: 1270px) {
   .bar .nav,
   .bar-actions > .lang-link,
   .bar-actions > .become-host,
