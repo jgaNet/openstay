@@ -8,7 +8,7 @@ intent: >-
   newest first, with who did it and when: the listing's own facts (drafted, described, priced, photographed, published,
   suspended, verified...), its bookings and what became of each, its reviews and replies, its claims, and the reports made about
   it. Each reads what is theirs to read.
-done: false
+done: true
 hotSpots:
   - question: What is in the history?
     decision: >-

@@ -34,6 +34,7 @@ const PAGES = [
   'invoice/',
   'messages/',
   'notifications/',
+  'listing-history/',
   'approvals/',
   'account/',
   'passport/',

@@ -43,7 +43,7 @@
       )
       .join('');
     el.innerHTML = `
-      <div class="one-head"><div><h2>${esc(item.title)}</h2><p class="muted">${T.askedOn.replace('{when}', when(item.requestedAt))} · ${T.host} <span class="tabular">${esc(item.hostId)}</span> · <a href="../../listing/${S.keep}#${encodeURIComponent(item.listingId)}">${T.seePage}</a></p></div></div>
+      <div class="one-head"><div><h2>${esc(item.title)}</h2><p class="muted">${T.askedOn.replace('{when}', when(item.requestedAt))} · ${T.host} <span class="tabular">${esc(item.hostId)}</span> · <a href="../../listing/${S.keep}#${encodeURIComponent(item.listingId)}">${T.seePage}</a> · <a href="../../listing-history/${S.keep}#${encodeURIComponent(item.listingId)}" data-history>${T.history}</a></p></div></div>
       <ul class="doc-list">${docs || `<li class="muted">${T.noDocs}</li>`}</ul>
       <div class="viewer" hidden></div>
       <details class="report"><summary>${T.verify}</summary>
