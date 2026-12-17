@@ -42,3 +42,29 @@ export class OpeningHoursSetEvent extends DomainEvent<{
 
 /** The best times to visit an experience were set, replaced or cleared, with the crowd its organiser expects at each. */
 export class BestTimesSetEvent extends DomainEvent<{ experienceId: string; count: number; by: string; at: string }> {}
+
+/** A photo was added to an experience, last of its photos: its id and the key of its object in the store. */
+export class ExperiencePhotoAddedEvent extends DomainEvent<{
+  experienceId: string;
+  photoId: string;
+  key: string;
+  by: string;
+  at: string;
+}> {}
+
+/** The photos of an experience were put in a new order, the first the cover. */
+export class ExperiencePhotosReorderedEvent extends DomainEvent<{
+  experienceId: string;
+  photoIds: string[];
+  by: string;
+  at: string;
+}> {}
+
+/** A photo was removed from an experience: the key of its object, which a reaction removes from the store once this is durable. */
+export class ExperiencePhotoRemovedEvent extends DomainEvent<{
+  experienceId: string;
+  photoId: string;
+  key: string;
+  by: string;
+  at: string;
+}> {}

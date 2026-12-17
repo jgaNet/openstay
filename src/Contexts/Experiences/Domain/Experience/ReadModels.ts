@@ -1,6 +1,19 @@
 import { OccurrenceView } from '@Contexts/Experiences/Domain/ExperienceOccurrence/ReadModels';
 
 import { AccessMode, BestTime, Category, ExperienceStatus, OpeningHours } from './DTOs';
+import { ExperiencePhoto } from './ExperiencePhoto';
+
+/** A photo as a reader reads it: what it is and where it is read, never its key, its source nor its bytes. */
+export type ExperiencePhotoView = Pick<ExperiencePhoto, 'id' | 'url' | 'type' | 'size' | 'addedAt'>;
+
+/** A photo as a reader reads it, from the photo the experience keeps. */
+export const photoViewOf = ({ id, url, type, size, addedAt }: ExperiencePhoto): ExperiencePhotoView => ({
+  id,
+  url,
+  type,
+  size,
+  addedAt,
+});
 
 /** An experience as it is read: its organiser, its status and what it says of itself, each step null until it is done. */
 export interface ExperienceView {
@@ -28,6 +41,8 @@ export interface ExperienceView {
   openingHours: OpeningHours | null;
   /** The best times to visit, with the crowd its organiser expects; none when it said none. */
   bestTimes: BestTime[];
+  /** Its photos, in its organiser's order, the first the cover; none until one is added. */
+  photos: ExperiencePhotoView[];
   draftedAt: string;
   publishedAt: string | null;
 }
@@ -56,6 +71,8 @@ export interface ExperienceCardView {
   country: string;
   accessMode: AccessMode;
   schedule: ScheduleKind;
+  /** Its cover, the first of its photos, or null when it has none: a card shows one photo, its page shows them all. */
+  cover: ExperiencePhotoView | null;
   /** The distance from the point searched, in kilometres, to the nearest ten metres. */
   distanceKm: number;
 }

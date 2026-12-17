@@ -8,7 +8,9 @@ import {
   ExperienceSearchPage,
   ExperienceView,
   ScheduleKind,
+  photoViewOf,
 } from '@Contexts/Experiences/Domain/Experience/ReadModels';
+import { ExperiencePhoto } from '@Contexts/Experiences/Domain/Experience/ExperiencePhoto';
 import { OccurrenceView } from '@Contexts/Experiences/Domain/ExperienceOccurrence/ReadModels';
 
 import { EXPERIENCES_SCHEMA } from './ExperiencesSchema';
@@ -67,6 +69,7 @@ export function viewOf(s: ExperienceSnapshot): ExperienceView {
     access: s.access ? { ...s.access } : null,
     openingHours: s.openingHours,
     bestTimes: s.bestTimes,
+    photos: s.photos.map(photoViewOf),
     draftedAt: s.draftedAt,
     publishedAt: s.publishedAt,
   };
@@ -160,6 +163,7 @@ function scheduleOf(row: FoundRow): ScheduleKind {
 }
 
 function cardOf(row: FoundRow, distance: number): ExperienceCardView {
+  const [cover] = JSON.parse(row.photos_json) as ExperiencePhoto[];
   return {
     id: row.id,
     title: row.title ?? '',
@@ -168,6 +172,7 @@ function cardOf(row: FoundRow, distance: number): ExperienceCardView {
     country: row.country ?? '',
     accessMode: row.access_mode ?? 'free',
     schedule: scheduleOf(row),
+    cover: cover ? photoViewOf(cover) : null,
     distanceKm: Math.round(distance * 100) / 100,
   };
 }

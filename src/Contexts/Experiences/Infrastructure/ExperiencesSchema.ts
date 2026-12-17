@@ -1,8 +1,8 @@
 /**
  * The Experiences tables (ADR 154, ADR 155). An experience is one row: its organiser, its status, what it says of itself (its
  * categories one JSON array, kept as text), its place (its point in two columns, null until it is placed, which the search bounds a box
- * on) and its access mode, its opening hours and its best times (each one JSON document, kept as text), and the version it was saved at
- * (CONC-OPTIMISTIC). An occurrence is a row of its own: its experience, its organiser, its local times and the zone they are read in,
+ * on) and its access mode, its opening hours, its best times and its photos in order (each one JSON document, kept as text), and the
+ * version it was saved at (CONC-OPTIMISTIC). An occurrence is a row of its own: its experience, its organiser, its local times and the zone they are read in,
  * its instants in UTC (ISO 8601 text, cast where a search compares them), its capacity, its status and its version.
  */
 export const EXPERIENCES_SCHEMA = `
@@ -33,6 +33,7 @@ export const EXPERIENCES_SCHEMA = `
   CREATE INDEX IF NOT EXISTS experiences_published_by_point ON experiences (latitude, longitude) WHERE status = 'published';
   ALTER TABLE experiences ADD COLUMN IF NOT EXISTS opening_hours_json TEXT;
   ALTER TABLE experiences ADD COLUMN IF NOT EXISTS best_times_json TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE experiences ADD COLUMN IF NOT EXISTS photos_json TEXT NOT NULL DEFAULT '[]';
   CREATE TABLE IF NOT EXISTS experience_occurrences (
     seq SERIAL PRIMARY KEY,
     id TEXT NOT NULL UNIQUE,

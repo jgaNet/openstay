@@ -244,6 +244,12 @@ import { IAddressGeocoder } from '@Contexts/Listings/Application/Ports/IAddressG
 import { NoListingPhotoFiles } from '@Contexts/Listings/Infrastructure/NoListingPhotoFiles';
 import { PostgresListingPhotoFiles } from '@Contexts/Listings/Infrastructure/PostgresListingPhotoFiles';
 import { localPhotoRoutes } from '@Bootstrap/Fastify/localPhotoRoutes';
+import { IExperiencePhotoFetcher } from '@Contexts/Experiences/Application/Ports/IExperiencePhotoFetcher';
+import { IExperiencePhotoFiles } from '@Contexts/Experiences/Application/Ports/IExperiencePhotoFiles';
+import { GoogleCloudStorageExperiencePhotoFiles } from '@Contexts/Experiences/Infrastructure/GoogleCloudStorageExperiencePhotoFiles';
+import { HttpExperiencePhotoFetcher } from '@Contexts/Experiences/Infrastructure/HttpExperiencePhotoFetcher';
+import { NoExperiencePhotoFiles } from '@Contexts/Experiences/Infrastructure/NoExperiencePhotoFiles';
+import { PostgresExperiencePhotoFiles } from '@Contexts/Experiences/Infrastructure/PostgresExperiencePhotoFiles';
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
 
 import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
@@ -294,7 +300,9 @@ const NOTICE_DELIVERY_MS = 1_000;
  * `GCS_PHOTOS_BUCKET`, written with the service account `GCS_SERVICE_ACCOUNT_EMAIL` and its private key `GCS_SERVICE_ACCOUNT_KEY` (PEM,
  * the newlines escaped as `\n`), and read at `GCS_PHOTOS_PUBLIC_URL` when set, at `https://storage.googleapis.com/<bucket>` otherwise.
  * Without a bucket, `PHOTOS_LOCAL=true` keeps the bytes in the database and serves them from this server at `PUBLIC_URL` (the server's own
- * address when not set), for a developer and the suites; with neither, adding a photo is refused by name, `PhotosNotConfigured`. A photo
+ * address when not set), for a developer and the suites; with neither, adding a photo is refused by name, `PhotosNotConfigured`.
+ * The photos of the experiences are kept the same way, in the same bucket under their own prefix (`experiences/`), or with the same
+ * stand-in, each context through its own port and adapters (the experience-catalog storm). A photo
  * added from an address is fetched with the guards of ADR 108 (https, a public host, 5 seconds, 10 MB). A listing placed from its address
  * is placed by the Base Adresse Nationale (`geocoder`, France only; a test gives a fake).
  * Akoste is an OAuth 2.1 resource server when `AUTH0_DOMAIN` (the tenant's domain) and `MCP_RESOURCE` (the resource's URI,
@@ -375,6 +383,8 @@ export async function createApplication({
   mcpPhotoOrigins = [],
   photoNetwork = {},
   photoFetcher = new HttpPhotoFetcher(photoNetwork),
+  experiencePhotoFiles,
+  experiencePhotoFetcher = new HttpExperiencePhotoFetcher(photoNetwork),
   geocoder = new BanAddressGeocoder(),
   authorizationServerDomain = process.env.AUTH0_DOMAIN || undefined,
   mcpResource = process.env.MCP_RESOURCE || undefined,
@@ -457,6 +467,10 @@ export async function createApplication({
   photoNetwork?: { fetch?: typeof fetch; resolve?: HostResolver };
   /** What an address holds, for a suite that gives its own: the guarded HTTP fetcher over `photoNetwork` otherwise. */
   photoFetcher?: IPhotoFetcher;
+  /** The experiences' object store, for a suite that gives its own; otherwise the bucket, the stand-in, or none, as the listings'. */
+  experiencePhotoFiles?: IExperiencePhotoFiles;
+  /** What an address holds for an experience's photo, for a suite that gives its own: Experiences' guarded fetcher otherwise. */
+  experiencePhotoFetcher?: IExperiencePhotoFetcher;
   /** Where an address is, for a listing placed from its address: the Base Adresse Nationale when not given; a test gives a fake. */
   geocoder?: IAddressGeocoder;
   /** The authorization server's domain (`<tenant>.eu.auth0.com`), with `mcpResource` (ADR 103); none: no delegated token is accepted. */
@@ -699,10 +713,26 @@ export async function createApplication({
   );
   // Experiences (ADR 154, ADR 155, the experience-catalog storm) asks Accounts what an account is to an organisation and whether it
   // accepted the terms in force, through the port it owns (ExperienceOrganisers), answered over Accounts' read models.
+  // Its photos are kept as the listings' are: in the same bucket, under the experiences' own prefix, with the same configuration
+  // (GCS_*), in the database with the local stand-in, and nowhere otherwise, an add then refused by name (the experience-catalog storm).
+  const localExperiencePhotoFiles =
+    experiencePhotoFiles === undefined && gcsPhotosBucket === undefined && photosLocal
+      ? new PostgresExperiencePhotoFiles(database, () => `${publicUrl ?? app.address}/${apiPrefix}`)
+      : undefined;
   const experiences = experiencesWiring(
     database,
     new AccountsExperienceOrganisers(accounts.organisationQueries, accounts.accountQueries),
     clock,
+    experiencePhotoFiles ??
+      (gcsPhotosBucket
+        ? new GoogleCloudStorageExperiencePhotoFiles({
+            bucket: gcsPhotosBucket,
+            serviceAccountEmail: gcsServiceAccountEmail,
+            serviceAccountKey: gcsServiceAccountKey,
+            publicBaseUrl: gcsPhotosPublicUrl,
+          })
+        : (localExperiencePhotoFiles ?? new NoExperiencePhotoFiles())),
+    experiencePhotoFetcher,
   );
   // Distribution (ADR 151) asks Accounts who may connect an establishment and Hotels its room types and the type of a unit, each through
   // a port it owns over their read models; Channex's updates are held by CHANNEX_WEBHOOK_KEY, and its reservations told with
@@ -1016,8 +1046,9 @@ export async function createApplication({
     .registerRoutes('/', paymentCostsRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', hostsReportRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', webhookRoutes, { webhooks: payments.webhooks, clock: systemClock });
-  // The stand-in store's objects are served by this server, at the address the read model carries (feature listing-photos).
-  if (localPhotoFiles) app.registerRoutes('/', localPhotoRoutes, { photoFiles: localPhotoFiles });
+  // The stand-in stores' objects are served by this server, at the address the read models carry (feature listing-photos).
+  const localStores = [localPhotoFiles, localExperiencePhotoFiles].filter(store => store !== undefined);
+  if (localStores.length > 0) app.registerRoutes('/', localPhotoRoutes, { stores: localStores });
 
   // The MCP server over Streamable HTTP, at /mcp, beside the API (ADR 105): the same catalogue as the STDIO entry's.
   serveMcpOverHttp(app.fastify, {

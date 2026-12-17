@@ -26,6 +26,7 @@ const view = (change: Partial<ExperienceView>): ExperienceView => ({
   access: null,
   openingHours: null,
   bestTimes: [],
+  photos: [],
   draftedAt: '2026-12-16T10:00:00.000Z',
   publishedAt: null,
   ...change,

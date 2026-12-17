@@ -2,6 +2,21 @@ import { Module } from '@Architecture/Application';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 import { Clock } from '@SharedKernel/Application/Clock';
 
+import { AddExperiencePhotoCommandEvent } from '@Contexts/Experiences/Application/Commands/AddExperiencePhoto/AddExperiencePhotoCommandEvent';
+import { AddExperiencePhotoCommandHandler } from '@Contexts/Experiences/Application/Commands/AddExperiencePhoto/AddExperiencePhotoCommandHandler';
+import { AddExperiencePhotoFromUrlCommandEvent } from '@Contexts/Experiences/Application/Commands/AddExperiencePhotoFromUrl/AddExperiencePhotoFromUrlCommandEvent';
+import { AddExperiencePhotoFromUrlCommandHandler } from '@Contexts/Experiences/Application/Commands/AddExperiencePhotoFromUrl/AddExperiencePhotoFromUrlCommandHandler';
+import { ImportExperiencePhotosCommandEvent } from '@Contexts/Experiences/Application/Commands/ImportExperiencePhotos/ImportExperiencePhotosCommandEvent';
+import { ImportExperiencePhotosCommandHandler } from '@Contexts/Experiences/Application/Commands/ImportExperiencePhotos/ImportExperiencePhotosCommandHandler';
+import { RemoveExperiencePhotoCommandEvent } from '@Contexts/Experiences/Application/Commands/RemoveExperiencePhoto/RemoveExperiencePhotoCommandEvent';
+import { RemoveExperiencePhotoCommandHandler } from '@Contexts/Experiences/Application/Commands/RemoveExperiencePhoto/RemoveExperiencePhotoCommandHandler';
+import { ReorderExperiencePhotosCommandEvent } from '@Contexts/Experiences/Application/Commands/ReorderExperiencePhotos/ReorderExperiencePhotosCommandEvent';
+import { ReorderExperiencePhotosCommandHandler } from '@Contexts/Experiences/Application/Commands/ReorderExperiencePhotos/ReorderExperiencePhotosCommandHandler';
+import { ExperiencePhotoRemovedHandler } from '@Contexts/Experiences/Application/Events/ExperiencePhotoRemovedHandler';
+import { IExperiencePhotoFetcher } from '@Contexts/Experiences/Application/Ports/IExperiencePhotoFetcher';
+import { IExperiencePhotoFiles } from '@Contexts/Experiences/Application/Ports/IExperiencePhotoFiles';
+import { ExperiencePhotoRemovedEvent } from '@Contexts/Experiences/Domain/Experience/ExperienceEvents';
+import { SharpExperiencePhotoNormaliser } from '@Contexts/Experiences/Infrastructure/SharpExperiencePhotoNormaliser';
 import { CancelOccurrenceCommandEvent } from '@Contexts/Experiences/Application/Commands/CancelOccurrence/CancelOccurrenceCommandEvent';
 import { CancelOccurrenceCommandHandler } from '@Contexts/Experiences/Application/Commands/CancelOccurrence/CancelOccurrenceCommandHandler';
 import { DescribeExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/DescribeExperience/DescribeExperienceCommandEvent';
@@ -34,10 +49,20 @@ import { PostgresExperiences } from '@Contexts/Experiences/Infrastructure/Postgr
  * placed, given an access mode, opening hours, best times to visit and dated occurrences, and published by its organiser, and found near
  * a place and on dates by anyone. `organisers` answers, from Accounts,
  * what an account is to an organisation and whether it accepted the terms in force (ExperienceOrganisers); `clock` is Akoste's one now.
- * Translations, prices, photos, moderation and the reactions to other contexts come with the next slices of the storm.
+ * `photoFiles` is the object store the photos' bytes are kept in — the listings' bucket under the experiences' prefix, the local
+ * stand-in, or the one that refuses `PhotosNotConfigured` — and `photoFetcher` answers what an address holds, with the guards of a
+ * listing photo's; both come from the composition root. Every photo is normalised with sharp before it is kept.
+ * Translations, prices, moderation and the reactions to other contexts come with the next slices of the storm.
  */
-export function experiencesWiring(database: PostgresDatabase, organisers: IExperienceOrganisers, clock: Clock) {
+export function experiencesWiring(
+  database: PostgresDatabase,
+  organisers: IExperienceOrganisers,
+  clock: Clock,
+  photoFiles: IExperiencePhotoFiles,
+  photoFetcher: IExperiencePhotoFetcher,
+) {
   const experiences = new PostgresExperiences(database);
+  const normaliser = new SharpExperiencePhotoNormaliser();
   const occurrences = new PostgresExperienceOccurrences(database);
   const queries = new PostgresExperienceQueries(database);
 
@@ -80,6 +105,44 @@ export function experiencesWiring(database: PostgresDatabase, organisers: IExper
         event: CancelOccurrenceCommandEvent,
         handlers: [new CancelOccurrenceCommandHandler(occurrences, organisers, clock)],
       },
+      {
+        event: AddExperiencePhotoCommandEvent,
+        handlers: [new AddExperiencePhotoCommandHandler(experiences, organisers, photoFiles, normaliser, clock)],
+      },
+      {
+        event: AddExperiencePhotoFromUrlCommandEvent,
+        handlers: [
+          new AddExperiencePhotoFromUrlCommandHandler(
+            experiences,
+            organisers,
+            photoFiles,
+            photoFetcher,
+            normaliser,
+            clock,
+          ),
+        ],
+      },
+      {
+        event: ImportExperiencePhotosCommandEvent,
+        handlers: [
+          new ImportExperiencePhotosCommandHandler(
+            experiences,
+            organisers,
+            photoFiles,
+            photoFetcher,
+            normaliser,
+            clock,
+          ),
+        ],
+      },
+      {
+        event: ReorderExperiencePhotosCommandEvent,
+        handlers: [new ReorderExperiencePhotosCommandHandler(experiences, organisers, clock)],
+      },
+      {
+        event: RemoveExperiencePhotoCommandEvent,
+        handlers: [new RemoveExperiencePhotoCommandHandler(experiences, organisers, clock)],
+      },
     ],
     queries: [
       new GetExperienceQueryHandler(queries, organisers, clock),
@@ -87,6 +150,7 @@ export function experiencesWiring(database: PostgresDatabase, organisers: IExper
       new SearchExperiencesQueryHandler(queries),
       new GetMyExperiencesQueryHandler(queries, organisers),
     ],
+    domainEvents: [{ event: ExperiencePhotoRemovedEvent, handlers: [new ExperiencePhotoRemovedHandler(photoFiles)] }],
   });
 
   return { module };

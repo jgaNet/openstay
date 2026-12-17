@@ -171,6 +171,7 @@ describe('Experiences over HTTP (the experience-catalog storm)', () => {
           country: 'FR',
           accessMode: 'external',
           schedule: 'none',
+          cover: null,
           distanceKm: 0,
         },
       ],

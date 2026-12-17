@@ -2,9 +2,15 @@ import { FastifyInstance } from 'fastify';
 
 import { Module } from '@Architecture/Application';
 
+import { ExperiencePhotoFile } from '@Contexts/Experiences/Domain/Experience/ExperiencePhotoFile';
 import { FastifyExperiencesController } from '@Contexts/Experiences/Presentation/API/REST/Controllers/FastifyExperiencesController';
 import {
   AcceptedResSchema,
+  AddExperiencePhotoFromUrlBodySchema,
+  AddExperiencePhotoQuerySchema,
+  ExperiencePhotoParamsSchema,
+  ImportExperiencePhotosBodySchema,
+  ReorderExperiencePhotosBodySchema,
   GetExperienceOccurrencesResSchema,
   OccurrenceParamsSchema,
   ScheduleOccurrencesBodySchema,
@@ -21,7 +27,10 @@ import {
   SetExperienceAccessBodySchema,
 } from '@Contexts/Experiences/Presentation/API/REST/Routes/experiences.routes.schema';
 
-/** Mounted at the root, with the full paths: the experiences, their occurrences, their search, and the signed-in account's own. */
+/**
+ * Mounted at the root, with the full paths: the experiences, their photos, their occurrences, their search, and the signed-in account's
+ * own.
+ */
 export const experienceRoutes = function (
   fastify: FastifyInstance,
   { experiencesModule }: { experiencesModule: Module },
@@ -155,6 +164,71 @@ export const experienceRoutes = function (
     '/occurrences/:id/cancel',
     { schema: { tags: ['experiences'], params: OccurrenceParamsSchema, response: AcceptedResSchema } },
     experiences.cancelOccurrence.bind(experiences),
+  );
+
+  // The photos of an experience, as a listing's (ADR 108): the bytes themselves, under a parser scoped to this plugin, the body limit the
+  // domain's cap, so a larger body is a 413 before anything runs; from an address, or imported from the files an assistant passes, as
+  // actions; the order a part replaced wholesale; a removal an action on the photo, named (ADR 53).
+  fastify.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_request, body, next) => {
+    next(null, body);
+  });
+  fastify.post(
+    '/experiences/:id/photos',
+    {
+      bodyLimit: ExperiencePhotoFile.MAX_BYTES,
+      schema: {
+        tags: ['experiences'],
+        params: ExperienceParamsSchema,
+        querystring: AddExperiencePhotoQuerySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    experiences.addExperiencePhoto.bind(experiences),
+  );
+
+  fastify.post(
+    '/experiences/:id/photos/from-url',
+    {
+      schema: {
+        tags: ['experiences'],
+        params: ExperienceParamsSchema,
+        body: AddExperiencePhotoFromUrlBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    experiences.addExperiencePhotoFromUrl.bind(experiences),
+  );
+
+  fastify.post(
+    '/experiences/:id/photos/import',
+    {
+      schema: {
+        tags: ['experiences'],
+        params: ExperienceParamsSchema,
+        body: ImportExperiencePhotosBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    experiences.importExperiencePhotos.bind(experiences),
+  );
+
+  fastify.put(
+    '/experiences/:id/photos/order',
+    {
+      schema: {
+        tags: ['experiences'],
+        params: ExperienceParamsSchema,
+        body: ReorderExperiencePhotosBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    experiences.reorderExperiencePhotos.bind(experiences),
+  );
+
+  fastify.post(
+    '/experiences/:id/photos/:photo/remove',
+    { schema: { tags: ['experiences'], params: ExperiencePhotoParamsSchema, response: AcceptedResSchema } },
+    experiences.removeExperiencePhoto.bind(experiences),
   );
 
   done();

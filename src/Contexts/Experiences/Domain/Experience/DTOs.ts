@@ -1,3 +1,5 @@
+import { ExperiencePhoto } from './ExperiencePhoto';
+
 /** Where an experience is in its life, in this slice: a draft its organiser prepares, or published, read and found by anyone. */
 export type ExperienceStatus = 'draft' | 'published';
 
@@ -105,6 +107,8 @@ export interface ExperienceSnapshot {
   openingHours: OpeningHours | null;
   /** The best times to visit, in the order given; none until they are set. */
   bestTimes: BestTime[];
+  /** Its photos, in the organiser's order, the first the cover; none until one is added. */
+  photos: ExperiencePhoto[];
   draftedAt: string;
   publishedAt: string | null;
 }

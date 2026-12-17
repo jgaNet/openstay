@@ -128,6 +128,58 @@ export const ScheduleOccurrencesBodySchema = {
   },
 } as const;
 
+/** A photo's id, beside its experience's, in the path. */
+export const ExperiencePhotoParamsSchema = {
+  type: 'object',
+  required: ['id', 'photo'],
+  properties: { id: { type: 'string' }, photo: { type: 'string' } },
+} as const;
+
+/** The shape only: the name is text. Its length, and the file's type and size, are the experience's to refuse (API-BODY-SHAPE). */
+export const AddExperiencePhotoQuerySchema = {
+  type: 'object',
+  required: ['name'],
+  properties: { name: { type: 'string' } },
+} as const;
+
+/** The shape only: the address is text. Whether Akoste may fetch it, and what it holds, are the fetcher's and the experience's to refuse. */
+export const AddExperiencePhotoFromUrlBodySchema = {
+  type: 'object',
+  required: ['url'],
+  properties: { url: { type: 'string' } },
+} as const;
+
+/**
+ * The shape only (API-BODY-SHAPE): a list of files, each with its provider, its id for the file and the address it is read from. How
+ * many files, and whether each is a photo, is the experience's to decide (`InvalidPhotoImport`, then each file's own answer).
+ */
+export const ImportExperiencePhotosBodySchema = {
+  type: 'object',
+  required: ['photos'],
+  properties: {
+    photos: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['provider', 'fileId', 'url'],
+        properties: {
+          provider: { type: 'string' },
+          fileId: { type: 'string' },
+          url: { type: 'string', description: 'A temporary https address the file is read from; it is never kept.' },
+          name: { type: 'string' },
+        },
+      },
+    },
+  },
+} as const;
+
+/** The shape only: a list of ids. Whether it is the experience's photos, each once, is the experience's to refuse (`InvalidPhotoOrder`). */
+export const ReorderExperiencePhotosBodySchema = {
+  type: 'object',
+  required: ['photoIds'],
+  properties: { photoIds: { type: 'array', items: { type: 'string' } } },
+} as const;
+
 export const AcceptedResSchema = {
   202: { type: 'object', required: ['operationId'], properties: { operationId: { type: 'string' } } },
 } as const;
@@ -179,6 +231,19 @@ const BestTimeSchema = {
   },
 } as const;
 
+/** A photo as it is read: its id, its stable public address, its type, its size in bytes, and when it was added, ISO 8601. */
+const PhotoSchema = {
+  type: 'object',
+  required: ['id', 'url', 'type', 'size', 'addedAt'],
+  properties: {
+    id: { type: 'string' },
+    url: { type: 'string' },
+    type: { type: 'string' },
+    size: { type: 'integer' },
+    addedAt: { type: 'string' },
+  },
+} as const;
+
 const OccurrenceSchema = {
   type: 'object',
   required: [
@@ -222,6 +287,7 @@ const ExperienceSchema = {
     'access',
     'openingHours',
     'bestTimes',
+    'photos',
     'draftedAt',
     'publishedAt',
   ],
@@ -253,6 +319,7 @@ const ExperienceSchema = {
     },
     openingHours: OpeningHoursSchema,
     bestTimes: { type: 'array', items: BestTimeSchema },
+    photos: { type: 'array', items: PhotoSchema, description: "In its organiser's order, the first the cover." },
     draftedAt: { type: 'string' },
     publishedAt: { type: ['string', 'null'] },
   },
@@ -286,7 +353,7 @@ export const SearchExperiencesResSchema = {
         type: 'array',
         items: {
           type: 'object',
-          required: ['id', 'title', 'categories', 'city', 'country', 'accessMode', 'schedule', 'distanceKm'],
+          required: ['id', 'title', 'categories', 'city', 'country', 'accessMode', 'schedule', 'cover', 'distanceKm'],
           properties: {
             id: { type: 'string' },
             title: { type: 'string' },
@@ -295,6 +362,7 @@ export const SearchExperiencesResSchema = {
             country: { type: 'string' },
             accessMode: { type: 'string' },
             schedule: { type: 'string', description: 'occurrences, opening-hours, or none: found on every date.' },
+            cover: { ...PhotoSchema, type: ['object', 'null'], description: 'The first of its photos, or null.' },
             distanceKm: { type: 'number' },
           },
         },

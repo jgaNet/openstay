@@ -9,6 +9,7 @@ import {
   OpeningHours,
 } from '@Contexts/Experiences/Domain/Experience/DTOs';
 import { Experience } from '@Contexts/Experiences/Domain/Experience/Experience';
+import { ExperiencePhoto } from '@Contexts/Experiences/Domain/Experience/ExperiencePhoto';
 import { IExperienceRepository } from '@Contexts/Experiences/Domain/Experience/Ports/IExperienceRepository';
 
 import { EXPERIENCES_SCHEMA } from './ExperiencesSchema';
@@ -33,6 +34,7 @@ export type ExperienceRow = {
   booking_url: string | null;
   opening_hours_json: string | null;
   best_times_json: string;
+  photos_json: string;
   drafted_at: string;
   published_at: string | null;
   version: number;
@@ -74,6 +76,7 @@ export function experienceSnapshotOf(row: ExperienceRow): ExperienceSnapshot {
     access: row.access_mode === null ? null : { mode: row.access_mode, bookingUrl: row.booking_url },
     openingHours: row.opening_hours_json === null ? null : (JSON.parse(row.opening_hours_json) as OpeningHours),
     bestTimes: JSON.parse(row.best_times_json) as BestTime[],
+    photos: JSON.parse(row.photos_json) as ExperiencePhoto[],
     draftedAt: row.drafted_at,
     publishedAt: row.published_at,
   };
@@ -97,6 +100,7 @@ function columnsOf(s: ExperienceSnapshot): unknown[] {
     s.access?.bookingUrl ?? null,
     s.openingHours === null ? null : JSON.stringify(s.openingHours),
     JSON.stringify(s.bestTimes),
+    JSON.stringify(s.photos),
     s.publishedAt,
   ];
 }
@@ -119,8 +123,8 @@ export class PostgresExperiences implements IExperienceRepository {
         ? await this.database.run(
             `INSERT INTO experiences (id, account_id, organisation_id, drafted_at, status, default_language, title, description,
                categories_json, latitude, longitude, address, city, country, time_zone, access_mode, booking_url, opening_hours_json,
-               best_times_json, published_at, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+               best_times_json, photos_json, published_at, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
              ON CONFLICT (id) DO NOTHING`,
             s.id,
             s.accountId,
@@ -131,7 +135,7 @@ export class PostgresExperiences implements IExperienceRepository {
         : await this.database.run(
             `UPDATE experiences SET status = ?, default_language = ?, title = ?, description = ?, categories_json = ?, latitude = ?,
                longitude = ?, address = ?, city = ?, country = ?, time_zone = ?, access_mode = ?, booking_url = ?, opening_hours_json = ?,
-               best_times_json = ?, published_at = ?,
+               best_times_json = ?, photos_json = ?, published_at = ?,
                version = ? WHERE id = ? AND version = ?`,
             ...columnsOf(s),
             s.version + 1,

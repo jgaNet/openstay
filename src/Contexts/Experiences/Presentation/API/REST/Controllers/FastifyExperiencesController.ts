@@ -3,6 +3,14 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { Module } from '@Architecture/Application';
 import { IResult } from '@Architecture/Domain';
 
+import { AddExperiencePhotoCommandEvent } from '@Contexts/Experiences/Application/Commands/AddExperiencePhoto/AddExperiencePhotoCommandEvent';
+import { AddExperiencePhotoFromUrlCommandEvent } from '@Contexts/Experiences/Application/Commands/AddExperiencePhotoFromUrl/AddExperiencePhotoFromUrlCommandEvent';
+import {
+  ExperiencePhotoImportFile,
+  ImportExperiencePhotosCommandEvent,
+} from '@Contexts/Experiences/Application/Commands/ImportExperiencePhotos/ImportExperiencePhotosCommandEvent';
+import { RemoveExperiencePhotoCommandEvent } from '@Contexts/Experiences/Application/Commands/RemoveExperiencePhoto/RemoveExperiencePhotoCommandEvent';
+import { ReorderExperiencePhotosCommandEvent } from '@Contexts/Experiences/Application/Commands/ReorderExperiencePhotos/ReorderExperiencePhotosCommandEvent';
 import { CancelOccurrenceCommandEvent } from '@Contexts/Experiences/Application/Commands/CancelOccurrence/CancelOccurrenceCommandEvent';
 import { DescribeExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/DescribeExperience/DescribeExperienceCommandEvent';
 import { DraftExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/DraftExperience/DraftExperienceCommandEvent';
@@ -147,6 +155,57 @@ export class FastifyExperiencesController {
   /** Cancels an occurrence: the operation's result is `{ id }`. */
   async cancelOccurrence(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(CancelOccurrenceCommandEvent.set({ occurrenceId: req.params.id }));
+  }
+
+  /** Adds a photo from the bytes of the body: the operation's result is the photo as it is read. */
+  async addExperiencePhoto(
+    req: FastifyRequest<{ Params: { id: string }; Querystring: { name: string }; Body: Buffer | undefined }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      AddExperiencePhotoCommandEvent.set({
+        experienceId: req.params.id,
+        name: req.query.name,
+        bytes: new Uint8Array(req.body ?? []),
+      }),
+    );
+  }
+
+  /** Adds a photo from a public https address: the operation's result is the photo as it is read. */
+  async addExperiencePhotoFromUrl(
+    req: FastifyRequest<{ Params: { id: string }; Body: { url: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      AddExperiencePhotoFromUrlCommandEvent.set({ experienceId: req.params.id, url: req.body.url }),
+    );
+  }
+
+  /** Imports the files an assistant passes: the operation's result answers each file on its own, with the photos in order. */
+  async importExperiencePhotos(
+    req: FastifyRequest<{ Params: { id: string }; Body: { photos: ExperiencePhotoImportFile[] } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      ImportExperiencePhotosCommandEvent.set({ experienceId: req.params.id, photos: req.body.photos }),
+    );
+  }
+
+  /** Puts the photos in a new order, the first the cover: the operation's result is `{ photos }`, in their new order. */
+  async reorderExperiencePhotos(
+    req: FastifyRequest<{ Params: { id: string }; Body: { photoIds: string[] } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      ReorderExperiencePhotosCommandEvent.set({ experienceId: req.params.id, photoIds: req.body.photoIds }),
+    );
+  }
+
+  /** Removes a photo: the operation's result is `{ photos }`, the photos left. */
+  async removeExperiencePhoto(req: FastifyRequest<{ Params: { id: string; photo: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(
+      RemoveExperiencePhotoCommandEvent.set({ experienceId: req.params.id, photoId: req.params.photo }),
+    );
   }
 
   /** The occurrences of an experience, for whoever reads the experience. */
