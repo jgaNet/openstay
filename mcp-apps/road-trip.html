@@ -1,0 +1,213 @@
+<!doctype html>
+<!--
+  A road trip, an MCP Apps view (ADR 135, ADR 171): the stages plan_road_trip answers, one after the other, as a calendar of the
+  trip's nights, each night the colour of its stage, then each stage with its dates, how far its search was widened and the
+  accommodations free on its dates, each with the full price of the stay there. Presentation only: it ranks nothing and decides
+  nothing; the advice is the assistant's, in the conversation. Quoting a stay is the person's request sent in the conversation
+  (ui/message). It never sees a token, fetches nothing itself and loads images only from the photos' origins. What every view
+  shares is inlined when served.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      main { max-width: 1100px; }
+      .calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 12px 0; }
+      .calendar .weekday { font-size: 0.75rem; color: var(--os-muted); text-align: center; }
+      .calendar .night { border-radius: 6px; padding: 6px 4px; text-align: center; font-variant-numeric: tabular-nums; min-height: 2.4rem; color: #fff; }
+      .calendar .night small { display: block; font-size: 0.65rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .s0 { background: #2f6f73; } .s1 { background: #a3452f; } .s2 { background: #6a5a9e; } .s3 { background: #3d7a3a; }
+      .s4 { background: #8a5a1e; } .s5 { background: #2f5d8f; } .s6 { background: #9b3f6b; } .s7 { background: #59666e; }
+      .leg { border-top: 1px solid var(--os-border); padding-top: 12px; margin-top: 16px; }
+      .leg h2 { display: flex; align-items: center; gap: 8px; font-size: 1.05rem; margin: 0 0 4px; }
+      .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; flex: none; }
+      .options { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-top: 8px; }
+      .option { border: 1px solid var(--os-border); border-radius: var(--os-radius); overflow: hidden; display: flex; flex-direction: column; }
+      .option img, .option .missing { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+      .option .body { padding: 8px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+      .option .title { font-weight: 600; overflow-wrap: anywhere; }
+      .option .total { font-size: 1.1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+      .option button { margin-top: auto; }
+      .summary { font-size: 1.05rem; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 200px"></div>
+      <p class="muted">Préparation du roadtrip…</p>
+    </main>
+    <script data-include="shared/view.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const TEXTS = {
+          fr: {
+            locale: 'fr-FR',
+            loading: 'Préparation du roadtrip…',
+            refreshing: 'Actualisation…',
+            refresh: 'Actualiser',
+            refreshed: 'Roadtrip actualisé.',
+            fullscreen: 'Plein écran',
+            exitFullscreen: 'Quitter le plein écran',
+            refused: 'Akoste a refusé ce roadtrip',
+            failed: 'Le roadtrip n’a pas abouti.',
+            cancelled: 'Le roadtrip a été annulé.',
+            colon: ' : ',
+            photoMissing: 'Photo indisponible',
+            noCover: 'Pas encore de photo',
+            coverOf: 'Photo de couverture',
+            title: 'Votre roadtrip',
+            calendar: 'Les nuits du roadtrip',
+            trip: (from, to, nights, stages) => `Du ${from} au ${to} · ${nights} nuit${nights > 1 ? 's' : ''} · ${stages} étapes`,
+            cheapest: total => `À partir de ${total} pour tout le séjour`,
+            incomplete: 'Une étape n’a pas encore d’hébergement libre : changez ses dates, son lieu ou élargissez la recherche.',
+            weekdays: ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'],
+            stage: (n, label) => `Étape ${n} · ${label}`,
+            dates: (from, to, nights) => `Du ${from} au ${to} (${nights} nuit${nights > 1 ? 's' : ''})`,
+            none: 'Aucun hébergement libre à ces dates.',
+            widenedKm: km => `Rien à proximité : recherche élargie à ${km} km.`,
+            widenedArea: 'Rien dans la zone : zone élargie.',
+            noRating: 'Pas encore d’avis',
+            quote: 'Demander un devis',
+            ask: (title, id, from, to) => `Fais-moi un devis pour « ${title} » (${id}) du ${from} au ${to}.`,
+            asked: 'Demande envoyée.',
+            notAsked: 'La demande n’a pas pu être envoyée dans la conversation.',
+          },
+          en: {
+            locale: 'en-GB',
+            loading: 'Planning the road trip…',
+            refreshing: 'Refreshing…',
+            refresh: 'Refresh',
+            refreshed: 'Road trip refreshed.',
+            fullscreen: 'Full screen',
+            exitFullscreen: 'Exit full screen',
+            refused: 'Akoste refused this road trip',
+            failed: 'The road trip did not complete.',
+            cancelled: 'The road trip was cancelled.',
+            colon: ': ',
+            photoMissing: 'Photo unavailable',
+            noCover: 'No photo yet',
+            coverOf: 'Cover photo',
+            title: 'Your road trip',
+            calendar: 'The road trip’s nights',
+            trip: (from, to, nights, stages) => `${from} to ${to} · ${nights} night${nights > 1 ? 's' : ''} · ${stages} stages`,
+            cheapest: total => `From ${total} for the whole trip`,
+            incomplete: 'A stage has no free accommodation yet: change its dates or its place, or widen the search.',
+            weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+            stage: (n, label) => `Stage ${n} · ${label}`,
+            dates: (from, to, nights) => `${from} to ${to} (${nights} night${nights > 1 ? 's' : ''})`,
+            none: 'No accommodation free on these dates.',
+            widenedKm: km => `Nothing nearby: search widened to ${km} km.`,
+            widenedArea: 'Nothing in the area: area widened.',
+            noRating: 'No reviews yet',
+            quote: 'Ask for a quote',
+            ask: (title, id, from, to) => `Quote “${title}” (${id}) from ${from} to ${to}.`,
+            asked: 'Request sent.',
+            notAsked: 'The request could not be sent in the conversation.',
+          },
+        };
+
+        const STAGE_COLOURS = 8;
+        const asDate = day => new Date(`${day}T00:00:00Z`);
+        const nextDay = day => {
+          const date = asDate(day);
+          date.setUTCDate(date.getUTCDate() + 1);
+          return date.toISOString().slice(0, 10);
+        };
+
+        function render(trip, kit, { refreshed }) {
+          const { el, fill, toolbar, status, message, money, score, t } = kit;
+          const stages = Array.isArray(trip.stages) ? trip.stages : [];
+          const long = day => asDate(day).toLocaleDateString(t.locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+          const colour = index => `s${index % STAGE_COLOURS}`;
+
+          // The calendar: every night of the trip, Monday first, each the colour of its stage.
+          const nights = [];
+          stages.forEach((stage, index) => {
+            for (let day = stage.checkIn; day < stage.checkOut; day = nextDay(day)) nights.push({ day, index, label: stage.label });
+          });
+          const offset = nights.length ? (asDate(nights[0].day).getUTCDay() + 6) % 7 : 0;
+          const calendar = el(
+            'div',
+            { class: 'calendar', role: 'group', 'aria-label': t.calendar },
+            t.weekdays.map(name => el('div', { class: 'weekday', text: name })),
+            Array.from({ length: offset }, () => el('div', {})),
+            nights.map(night =>
+              el(
+                'div',
+                { class: `night ${colour(night.index)}`, title: `${long(night.day)} · ${night.label}` },
+                String(asDate(night.day).getUTCDate()),
+                el('small', { text: night.label }),
+              ),
+            ),
+          );
+
+          const ask = async (option, stage) =>
+            status((await message(t.ask(option.title, option.id, stage.checkIn, stage.checkOut))) ? t.asked : t.notAsked);
+          const cover = option => {
+            const photo = Array.isArray(option.photos) ? option.photos[0] : null;
+            if (!photo) return el('div', { class: 'missing', role: 'img', 'aria-label': t.noCover, text: t.noCover });
+            const img = el('img', { src: photo.url, alt: `${t.coverOf} – ${option.title}`, loading: 'lazy', referrerpolicy: 'no-referrer' });
+            img.addEventListener('error', () => img.replaceWith(el('div', { class: 'missing', role: 'img', 'aria-label': t.photoMissing, text: t.photoMissing })));
+            return img;
+          };
+          const section = (stage, index) =>
+            el(
+              'section',
+              { class: 'leg', 'data-stage': String(index) },
+              el('h2', {}, el('span', { class: `dot ${colour(index)}`, 'aria-hidden': 'true' }), el('span', { text: t.stage(index + 1, stage.label) })),
+              el('p', { class: 'muted', text: t.dates(long(stage.checkIn), long(stage.checkOut), Number(stage.nights)) }),
+              stage.widenedToKm ? el('p', { class: 'notice', text: t.widenedKm(stage.widenedToKm) }) : stage.widenedTo ? el('p', { class: 'notice', text: t.widenedArea }) : null,
+              Array.isArray(stage.options) && stage.options.length
+                ? el(
+                    'div',
+                    { class: 'options' },
+                    stage.options.map(option =>
+                      el(
+                        'article',
+                        { class: 'option', 'data-listing': option.id },
+                        cover(option),
+                        el(
+                          'div',
+                          { class: 'body' },
+                          el('span', { class: 'title', text: option.title }),
+                          el('span', { class: 'muted', text: [option.city, option.rating && option.rating.count ? `★ ${score(option.rating.overall)} (${option.rating.count})` : t.noRating].filter(Boolean).join(' · ') }),
+                          el('span', { class: 'total', text: money(Number(option.total), option.currency) }),
+                          el('button', { type: 'button', onclick: () => ask(option, stage), text: t.quote }),
+                        ),
+                      ),
+                    ),
+                  )
+                : el('p', { class: 'notice warn', text: t.none }),
+            );
+
+          const complete = stages.every(stage => Array.isArray(stage.options) && stage.options.length);
+          fill(
+            document.getElementById('app'),
+            el('h1', { text: t.title }),
+            trip.start ? el('p', { class: 'summary', text: t.trip(long(trip.start), long(trip.end), Number(trip.nights), stages.length) }) : null,
+            trip.cheapest ? el('p', { class: 'total', text: t.cheapest(money(Number(trip.cheapest.total), trip.cheapest.currency)) }) : null,
+            complete ? null : el('p', { class: 'notice warn', role: 'status', text: t.incomplete }),
+            calendar,
+            stages.map(section),
+            toolbar(),
+          );
+          if (refreshed) status(t.refreshed);
+        }
+
+        akosteView({
+          appName: 'akoste-road-trip',
+          tool: 'plan_road_trip',
+          texts: TEXTS,
+          argsOf: (_answer, input) => ({ ...input }),
+          isAnswer: answer => answer && Array.isArray(answer.stages),
+          render,
+        });
+      })();
+    </script>
+  </body>
+</html>

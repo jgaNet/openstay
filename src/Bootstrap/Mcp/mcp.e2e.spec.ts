@@ -153,6 +153,7 @@ describe('the MCP channel', () => {
         'search_flexible_dates',
         'show_comparison',
         'get_pricing_advice',
+        'plan_road_trip',
         'get_assistant_journal',
       ].sort(),
     );

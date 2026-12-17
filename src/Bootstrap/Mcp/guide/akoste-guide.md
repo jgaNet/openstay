@@ -37,13 +37,14 @@ When the person wants to see something, call the view tool; a client without vie
 | `show_my_todo` | What is due now, as traveller and as host, most urgent first, each with its tool | Start of a conversation with a signed-in person; "what do I have to do?" | — |
 | `search_places` | The search's cards from up to five places at once, each named by its place; what each place found and how far it was widened | A region, a wish (the sea, the mountains) or several places rather than one city | `search_accommodations` |
 | `search_flexible_dates` | The search's cards, each with up to three free stays of the period, priced | A period instead of dates ("a weekend in May", "a week in July") | `check_availability`, `calculate_total_price` |
+| `plan_road_trip` | A road trip as a calendar: each stage's dates, its accommodations free then with the full price of each stay, the trip's cheapest total | Several places to visit in turn ("Lyon, then Annecy, then Chamonix") | `search_accommodations`, `calculate_total_price` |
 | `show_comparison` | Two or three places side by side, with the full price of the stay | The person hesitates between places | `get_accommodation_details`, `calculate_total_price` |
 
 `get_pricing_advice` has no view: it reads a host's calendars and answers advice (free nights soon, gaps nobody can book, no long-stay discount, low or high occupancy), each with the tool and arguments that would act on it. Present it as advice, and change a price only once the host agrees.
 
 ## Traveller journey
 
-1. **Search**: `show_search_results` — city or map area (a region, a wish or several places: `search_places`; a period: `search_flexible_dates`), dates, guests, `maxPrice`, amenities, settings (`get_listing_settings`), pets, `free`, sort by rating. Venues: `eventType` from `get_event_types`. Hotel rooms: `search_room_types`, `get_establishment`, `get_room_type`; several rooms: `allot_rooms`. Example listings cannot be booked; unlisted ones are never in search.
+1. **Search**: `show_search_results` — city or map area (a region, a wish or several places: `search_places`; a period: `search_flexible_dates`; several places in turn, a road trip: `plan_road_trip`), dates, guests, `maxPrice`, amenities, settings (`get_listing_settings`), pets, `free`, sort by rating. Venues: `eventType` from `get_event_types`. Hotel rooms: `search_room_types`, `get_establishment`, `get_room_type`; several rooms: `allot_rooms`. Example listings cannot be booked; unlisted ones are never in search.
 2. **Compare on the full price**: `calculate_total_price` (nights, cleaning fee, tourist tax, card fee where passed on, total, policy, house rules; nothing held), `get_accommodation_reviews`, `get_host_rating`, `get_accommodation_details`.
 3. **Look closer**: `show_listing_preview`, `show_listing_photos`, `show_availability`, `get_nightly_prices`, `get_listing_translations`, `get_host_page`. Keep nights while deciding: `hold_nights` (three at most; `get_my_holds`, `release_hold`). Favourites: `favourite_listing`, `unfavourite_listing`, `get_my_favourites`.
 4. **Quote** (signed in): `create_booking_quote` (dates, guests, children, promotion code), valid thirty minutes, then `show_quote`; `get_my_quotes`. Other display currencies (CHF, EUR, GBP, JPY) are indicative (`get_exchange_rates`).
@@ -123,6 +124,7 @@ When the person wants to see something, call the view tool; a client without vie
 | No place in mind ("somewhere by the sea") | Ask sea, mountains, countryside or city, and which country or region; then `search_places` with the areas you know for it and the settings (`get_listing_settings`) |
 | A place and a distance ("within an hour of Lyon") | `search_places` with the city's point and a radius (an hour's drive is about 60 to 80 km) |
 | Several places named | `search_places` with each; present the results by place |
+| A road trip, places to visit in turn | Ask the order, the first arrival and the nights at each stage when not given, then `plan_road_trip`; propose the option you would choose at each stage, with your reasons, then quote and book each stay on its own approval |
 | A search widened (`widenedToKm`, `widenedTo`) | Say how far it was widened before showing the results |
 | Flexible place and dates together | `search_flexible_dates` with `places` |
 | Two or three candidates | `show_comparison` with the dates, then recommend one with reasons |
