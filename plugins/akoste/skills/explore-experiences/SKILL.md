@@ -14,10 +14,13 @@ you.
    shows-and-concerts), free ones only, or a highest price per adult. The nearest come first; `nextCursor` gives more.
    On dates, an experience with dated occurrences is found when one falls on those days, one with opening hours when it
    is open on one of them, and a place with neither on every date. If nothing comes back, say so and offer to widen
-   the radius or the dates; do not invent one.
+   the radius or the dates; do not invent one. To show the person what was found, call `show_experiences` with the
+   same criteria: the same experiences, as cards where the client renders views.
 3. For the ones the person is interested in, call `get_experience`: what it is, where, how it is attended, its price,
    its opening hours or next dates, and the best times to come with the crowd expected, as the organiser says them.
-   `get_experience_occurrences` lists every date of a dated one.
+   `get_experience_occurrences` lists every date of a dated one. To show one to the person, call `show_experience`:
+   the same answer as a page with its photos, where the client renders views; its booking address, for an external
+   one, is opened by the person from it.
 4. Present them with what matters to the person: distance, when it is open or on, how to attend (free, or booked at
    the organiser's own address, which you give as it is), and the price, always indicative.
 

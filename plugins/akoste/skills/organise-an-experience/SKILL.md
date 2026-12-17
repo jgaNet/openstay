@@ -38,11 +38,13 @@ yes. Nothing is booked or paid on Akoste: an experience is free, or booked at th
 
 ## Publishing
 
-1. Once `publishBlockers` is empty, show the organiser the experience as `get_experience` answers it — the title, the
-   description, the place, the access, the price, the hours or the dates, the photos — and wait for them to say it is
-   right. A change they ask for is made with its tool, and the experience is shown again.
+1. Once `publishBlockers` is empty, show the organiser the experience as travellers will see it: `show_experience`,
+   which renders it as a page where the client renders views (the photos, the title, the description, the place, the
+   access, the price, the hours or the dates, and what publishing would still refuse); where it renders none, show them
+   what `get_experience` answers. Wait for them to say it is right. A change they ask for is made with its tool, and
+   the experience is shown again with `show_experience`.
 2. Only after their yes: `request_approval` with `operation` `"PublishExperience"`, `intentionId` the experience's id,
-   the `digest` `get_experience` answers, and an `expiresAt`. Hand the organiser the URL of the approval page, then
+   the `digest` `get_experience` answers (the view does not carry it: read it with `get_experience` just before), and an `expiresAt`. Hand the organiser the URL of the approval page, then
    `wait_for_approval`; once they granted on Akoste's page, it is published, and `publish_experience` with the
    `approvalId` answers it.
 3. A refusal names its rule: `ApprovalMismatch` means the experience changed since the approval — read it again and

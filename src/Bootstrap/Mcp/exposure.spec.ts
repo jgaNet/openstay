@@ -248,6 +248,8 @@ describe('the exposure fragments', () => {
       'set_travel_preferences',
       'show_availability',
       'show_booking',
+      'show_experience',
+      'show_experiences',
       'show_host_dashboard',
       'show_listing_photos',
       'show_listing_preview',
@@ -576,6 +578,8 @@ describe('the exposure fragments', () => {
       'manage_listing_photos',
       'show_availability',
       'show_booking',
+      'show_experience',
+      'show_experiences',
       'show_host_dashboard',
       'show_listing_photos',
       'show_listing_preview',
@@ -601,6 +605,8 @@ describe('the exposure fragments', () => {
       reorder_listing_photos: 'show_listing_photos',
       get_my_passport: 'show_my_passport',
       get_traveller_passport: 'show_traveller_passport',
+      search_experiences: 'show_experiences',
+      get_experience: 'show_experience',
     };
     const described = Object.fromEntries(exposures.map(exposure => [exposure.mcp.name, exposure.mcp.description]));
     for (const [tool, view] of Object.entries(twins))

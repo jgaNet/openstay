@@ -1,0 +1,250 @@
+<!doctype html>
+<!--
+  Akoste's experiences found, an MCP Apps view (ADR 135): the published experiences show_experiences finds around a point, as
+  cards, nearest first, with what was searched for. Presentation only: the search is the one every channel runs; the view shows
+  what it answered, runs it again or reads its next page only through the host (tools/call), and asks for an experience by sending
+  the person's request in the conversation (ui/message), so that the model calls the tool, as the search results do for a listing.
+  It never sees a token, fetches nothing itself and loads images only from the photos' origins. Text written by organisers is put
+  in the page as text, never as markup. What every view shares is inlined when served.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      .criteria { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+      .criteria li { background: var(--os-bg-2); border-radius: 999px; padding: 2px 10px; font-size: 0.85rem; }
+      .categories { list-style: none; padding: 0; margin: 2px 0 4px; display: flex; flex-wrap: wrap; gap: 4px; }
+      .categories li { background: var(--os-bg-2); border-radius: 999px; padding: 1px 8px; font-size: 0.8rem; }
+      .card-cover .missing { display: grid; place-items: center; height: 100%; width: 100%; }
+      .distance { position: absolute; top: 8px; left: 8px; background: color-mix(in srgb, var(--os-bg) 88%, transparent); border-radius: 999px; padding: 1px 8px; font-size: 0.8rem; font-weight: 600; }
+      main { max-width: 1100px; }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="height: 220px"></div>
+      <p class="muted">Recherche des expériences…</p>
+    </main>
+    <script data-include="shared/view.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const TEXTS = {
+          fr: {
+            loading: 'Recherche des expériences…',
+            refreshing: 'Recherche…',
+            refresh: 'Relancer la recherche',
+            refreshed: 'Résultats actualisés.',
+            fullscreen: 'Plein écran',
+            exitFullscreen: 'Quitter le plein écran',
+            refused: 'Akoste a refusé cette recherche',
+            failed: 'La recherche n’a pas abouti.',
+            cancelled: 'La recherche a été annulée.',
+            colon: ' : ',
+            title: 'Que faire ?',
+            found: n => (n > 1 ? `${n} expériences trouvées` : n === 1 ? '1 expérience trouvée' : 'Aucune expérience trouvée'),
+            none: 'Aucune expérience publiée ne correspond à ces critères. Élargissez le rayon, les dates ou le budget.',
+            nearest: 'Les plus proches d’abord',
+            criteria: 'Critères',
+            radius: km => `dans un rayon de ${km} km`,
+            dates: (from, to) => `du ${from} au ${to}`,
+            freeOnly: 'gratuites seulement',
+            maxPrice: price => `jusqu’à ${price} par adulte`,
+            categories: {
+              nature: 'Nature',
+              culture: 'Culture',
+              heritage: 'Patrimoine',
+              gastronomy: 'Gastronomie',
+              sport: 'Sport',
+              relaxation: 'Détente',
+              family: 'En famille',
+              nightlife: 'Vie nocturne',
+              workshops: 'Ateliers',
+              'shows-and-concerts': 'Spectacles et concerts',
+            },
+            photoMissing: 'Photo indisponible',
+            noCover: 'Pas encore de photo',
+            coverOf: 'Photo de couverture',
+            distance: km => `${km} km`,
+            free: 'Gratuit',
+            perAdult: price => `${price} par adulte`,
+            indicative: 'prix indicatif, payé chez l’organisateur',
+            noPrice: 'Prix non précisé',
+            access: { free: 'Accès libre', external: 'Réservation chez l’organisateur' },
+            schedule: {
+              occurrences: 'À des dates programmées',
+              'opening-hours': 'Selon des horaires d’ouverture',
+              none: 'Sans horaires : à toute date',
+            },
+            open: 'Voir l’expérience',
+            more: 'Résultats suivants',
+            asked: title => `Demande envoyée : « ${title} ».`,
+            notAsked: 'L’hôte de la conversation n’a pas transmis la demande.',
+            ask: (title, id) => `Montre-moi l’expérience « ${title} » (${id}).`,
+          },
+          en: {
+            loading: 'Searching for experiences…',
+            refreshing: 'Searching…',
+            refresh: 'Search again',
+            refreshed: 'Results refreshed.',
+            fullscreen: 'Full screen',
+            exitFullscreen: 'Exit full screen',
+            refused: 'Akoste refused this search',
+            failed: 'The search did not complete.',
+            cancelled: 'The search was cancelled.',
+            colon: ': ',
+            title: 'Things to do',
+            found: n => (n > 1 ? `${n} experiences found` : n === 1 ? '1 experience found' : 'No experience found'),
+            none: 'No published experience matches these criteria. Widen the radius, the dates or the budget.',
+            nearest: 'Nearest first',
+            criteria: 'Criteria',
+            radius: km => `within ${km} km`,
+            dates: (from, to) => `${from} to ${to}`,
+            freeOnly: 'free only',
+            maxPrice: price => `up to ${price} per adult`,
+            categories: {
+              nature: 'Nature',
+              culture: 'Culture',
+              heritage: 'Heritage',
+              gastronomy: 'Food and drink',
+              sport: 'Sport',
+              relaxation: 'Relaxation',
+              family: 'Family',
+              nightlife: 'Nightlife',
+              workshops: 'Workshops',
+              'shows-and-concerts': 'Shows and concerts',
+            },
+            photoMissing: 'Photo unavailable',
+            noCover: 'No photo yet',
+            coverOf: 'Cover photo',
+            distance: km => `${km} km`,
+            free: 'Free',
+            perAdult: price => `${price} per adult`,
+            indicative: 'indicative price, paid at the organiser’s',
+            noPrice: 'Price not given',
+            access: { free: 'Free access', external: 'Booked at the organiser’s' },
+            schedule: {
+              occurrences: 'On scheduled dates',
+              'opening-hours': 'Within opening hours',
+              none: 'No schedule: any date',
+            },
+            open: 'See the experience',
+            more: 'Next results',
+            asked: title => `Request sent: “${title}”.`,
+            notAsked: 'The conversation’s host did not pass the request on.',
+            ask: (title, id) => `Show me the experience “${title}” (${id}).`,
+          },
+        };
+
+        const isFree = value => value === true || value === 'true';
+
+        /** What was searched for, in words, from the tool's input: the view decides nothing about it. */
+        function criteria(input, t, money) {
+          const currency = typeof input.currency === 'string' && input.currency ? input.currency : 'EUR';
+          const category = typeof input.category === 'string' && input.category ? input.category : null;
+          return [
+            input.radiusKm ? t.radius(String(input.radiusKm)) : null,
+            category ? t.categories[category] || category : null,
+            input.from && input.to ? t.dates(String(input.from), String(input.to)) : null,
+            isFree(input.free) ? t.freeOnly : null,
+            input.maxPrice ? t.maxPrice(money(Number(input.maxPrice), currency)) : null,
+          ].filter(Boolean);
+        }
+
+        /** An experience as a card: its cover or a neutral placeholder, what names it, where, how far, its price, how it is attended. */
+        function card(experience, { el, money, t, onOpen, eager }) {
+          const figure = el('div', { class: 'card-cover' });
+          const cover = experience.cover;
+          if (cover && typeof cover.url === 'string') {
+            const img = el('img', {
+              src: cover.url,
+              alt: `${t.coverOf} – ${experience.title}`,
+              loading: eager ? 'eager' : 'lazy',
+              decoding: 'async',
+              referrerpolicy: 'no-referrer',
+              'data-photo': cover.id,
+            });
+            img.addEventListener('error', () =>
+              img.replaceWith(el('div', { class: 'missing', role: 'img', 'aria-label': t.photoMissing, 'data-missing': cover.id, text: t.photoMissing })),
+            );
+            figure.append(img);
+          } else {
+            figure.append(el('div', { class: 'missing', role: 'img', 'aria-label': t.noCover, text: t.noCover }));
+          }
+          if (typeof experience.distanceKm === 'number')
+            figure.append(el('span', { class: 'distance', text: t.distance(new Intl.NumberFormat(document.documentElement.lang || 'fr', { maximumFractionDigits: 1 }).format(experience.distanceKm)) }));
+          const price = experience.price;
+          const categories = Array.isArray(experience.categories) ? experience.categories : [];
+          const titleId = `title-${experience.id}`;
+          return el(
+            'article',
+            { class: 'card', 'data-experience': experience.id, 'aria-labelledby': titleId },
+            figure,
+            el(
+              'div',
+              { class: 'card-body' },
+              el('h3', { id: titleId, lang: experience.language || undefined, text: experience.title }),
+              categories.length ? el('ul', { class: 'categories' }, categories.map(category => el('li', { text: t.categories[category] || category }))) : null,
+              el('p', { class: 'muted', text: [experience.city, experience.country].filter(Boolean).join(', ') }),
+              el('p', { class: 'muted', 'data-access': experience.accessMode, text: t.access[experience.accessMode] || experience.accessMode }),
+              el('p', { class: 'muted', 'data-schedule': experience.schedule, text: t.schedule[experience.schedule] || experience.schedule }),
+              el(
+                'p',
+                { class: 'card-price' },
+                !price
+                  ? el('span', { class: 'muted', text: t.noPrice })
+                  : price.free
+                    ? el('strong', { text: t.free })
+                    : [el('strong', { text: t.perAdult(money(price.perAdult, price.currency)) }), ' ', el('span', { class: 'muted', text: `(${t.indicative})` })],
+              ),
+              el('button', { type: 'button', class: 'card-open', 'aria-describedby': titleId, onclick: () => onOpen(experience), text: t.open }),
+            ),
+          );
+        }
+
+        function render(found, kit, { refreshed }) {
+          const { el, fill, toolbar, status, message, money, read, t } = kit;
+          const experiences = Array.isArray(found.experiences) ? found.experiences : [];
+          const asked = criteria(kit.input, t, money);
+          const onOpen = async experience => {
+            status((await message(t.ask(experience.title, experience.id))) ? t.asked(experience.title) : t.notAsked);
+          };
+          fill(
+            document.getElementById('app'),
+            el('h1', { text: t.title }),
+            el(
+              'div',
+              { class: 'row' },
+              el('span', { class: 'muted', text: t.found(experiences.length) }),
+              experiences.length > 1 ? el('span', { class: 'muted', text: t.nearest }) : null,
+            ),
+            asked.length ? el('ul', { class: 'criteria', 'aria-label': t.criteria }, asked.map(text => el('li', { text }))) : null,
+            experiences.length
+              ? el('ol', { class: 'cards', 'aria-label': t.found(experiences.length) }, experiences.map((experience, index) => el('li', {}, card(experience, { el, money, t, onOpen, eager: index < 4 }))))
+              : el('p', { class: 'notice warn', role: 'status', text: t.none }),
+            toolbar(
+              typeof found.nextCursor === 'string' && found.nextCursor
+                ? el('button', { type: 'button', id: 'more', onclick: () => read({ ...kit.input, cursor: found.nextCursor }), text: t.more })
+                : null,
+            ),
+          );
+          if (refreshed) status(t.refreshed);
+        }
+
+        akosteView({
+          appName: 'akoste-experience-results',
+          tool: 'show_experiences',
+          texts: TEXTS,
+          // The same search again: the criteria the model gave, as it gave them.
+          argsOf: (_found, input) => ({ ...input }),
+          isAnswer: found => found && Array.isArray(found.experiences),
+          render,
+        });
+      })();
+    </script>
+  </body>
+</html>

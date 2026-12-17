@@ -65,6 +65,25 @@ export const VIEWS: View[] = [
     omit: [],
   },
   {
+    name: 'experience-results',
+    uri: 'ui://akoste/experience-results-v1.html',
+    title: 'Experiences found',
+    description:
+      'The experiences a search finds around a point, as cards: cover, categories, place, distance, indicative price, how it is attended and scheduled',
+    file: join('mcp-apps', 'experience-results.html'),
+    omit: [],
+  },
+  {
+    name: 'experience-preview',
+    uri: 'ui://akoste/experience-preview-v1.html',
+    title: 'Experience preview',
+    description:
+      'An experience as travellers will see it: its photos, description, place, access, indicative price, hours, best times and next dates; for its organiser, before publishing, what is left to do',
+    file: join('mcp-apps', 'experience-preview.html'),
+    // The digest binds an approval (ADR 100), which the model asks for with get_experience, never from a view.
+    omit: ['digest'],
+  },
+  {
     name: 'booking-summary',
     uri: 'ui://akoste/booking-summary-v5.html',
     title: 'Booking summary',
