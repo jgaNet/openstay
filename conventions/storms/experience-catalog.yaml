@@ -10,7 +10,7 @@ intent: >-
   occurrences, or weekly opening hours with closures) and publishes it once its checklist is complete; they may unpublish it,
   publish it again, cancel an occurrence or archive it. Anyone finds the published experiences near a place and on dates and
   reads one. Anyone signed in may report one; an upheld report suspends it until an administrator reinstates it.
-done: false
+done: true
 hot_spots:
 - question: Who may publish an experience, and when is it shown?
   decision: >-
