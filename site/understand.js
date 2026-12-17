@@ -590,7 +590,7 @@
   const BLANKS = {
     fr: {
       kinds: { all: 'un logement', homes: 'une maison ou un appartement', hotels: "une chambre d'hôtel", free: 'un accueil gratuit' },
-      where: 'où ?', at: 'à {p}', in: 'en {p}', when: 'quand ?', anyPrice: 'à tout prix', max: 'à {p} max la nuit',
+      where: 'où ?', at: 'à {p}', in: 'en {p}', when: 'quand ?', anyPrice: 'à tout prix', max: 'à {p} max la nuit',
       span: 'du {a} au {b}', looseMonth: 'en {m}',
       lead: 'Je cherche', for: 'pour',
     },

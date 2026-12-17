@@ -70,6 +70,10 @@ jobs:
       - name: Content-Security-Policy
         run: yarn csp:check
 
+      # French typography on the site is one file (typo/typo.mjs): a sign never starts a line on its own.
+      - name: French typography
+        run: yarn typo:check
+
       - name: Format
         run: yarn format:check
 

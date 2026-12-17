@@ -187,7 +187,7 @@ async function shot(page, name) {
 }
 
 for (const { prefix, lang, label } of [
-  { prefix: '', lang: 'fr', label: 'Médiateur de la consommation : ' },
+  { prefix: '', lang: 'fr', label: 'Médiateur de la consommation : ' },
   { prefix: '/en', lang: 'en', label: 'Consumer mediator: ' },
 ]) {
   test(`${lang}: a traveller reads the host's consumer mediator on the listing, as a link opened in a new tab`, async () => {
