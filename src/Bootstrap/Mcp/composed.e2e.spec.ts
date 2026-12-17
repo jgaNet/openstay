@@ -253,4 +253,78 @@ describe('the assistant’s composed tools (ADR 170)', () => {
     await anonymous.close();
     await close();
   });
+
+  it('searches several places at once, each listing named by its place, a point with its radius', async () => {
+    const other = `Elsewhere-${Date.now()}`;
+    const third = await listing(host.token, other, 'The red mill');
+    const { client, close } = await mcp();
+    const found = structured(
+      await client.callTool({
+        name: 'search_places',
+        arguments: { places: [{ city }, { city: other, label: 'The other town' }], guests: '2' },
+      }),
+    );
+    const listings = found.listings as { id: string; place: string }[];
+    // One from each place in turn.
+    expect(listings.slice(0, 2).map(each => each.place)).toEqual([city, 'The other town']);
+    expect(listings.find(each => each.id === third)?.place).toBe('The other town');
+    expect(found.places).toEqual([
+      { label: city, found: 2 },
+      { label: 'The other town', found: 1 },
+    ]);
+    const around = structured(
+      await client.callTool({
+        name: 'search_places',
+        arguments: { places: [{ latitude: 45.76, longitude: 4.83, radiusKm: 5, label: 'Lyon' }] },
+      }),
+    );
+    expect((around.listings as { id: string }[]).map(each => each.id)).toEqual(
+      expect.arrayContaining([first, second, third]),
+    );
+    await close();
+  });
+
+  it('widens a point’s radius when nothing is found, twice at most, and says how far; a city is never widened', async () => {
+    const { client, close } = await mcp();
+    // About 15.5 km north of the listings: 5 km finds nothing, 10 km neither, 20 km finds them.
+    const widened = structured(
+      await client.callTool({
+        name: 'search_places',
+        arguments: { places: [{ latitude: 45.9, longitude: 4.83, radiusKm: 5, label: 'North of Lyon' }] },
+      }),
+    );
+    expect(widened.places).toEqual([{ label: 'North of Lyon', found: 3, widenedToKm: 20 }]);
+    const kept = structured(
+      await client.callTool({
+        name: 'search_places',
+        arguments: { places: [{ latitude: 45.9, longitude: 4.83, radiusKm: 5 }], widen: false },
+      }),
+    );
+    expect(kept.listings).toEqual([]);
+    const city = structured(
+      await client.callTool({ name: 'search_places', arguments: { places: [{ city: 'Nowhere-at-all' }] } }),
+    );
+    expect(city.places).toEqual([{ label: 'Nowhere-at-all', found: 0 }]);
+    const wrong = await client.callTool({ name: 'search_places', arguments: { places: [{ label: 'nowhere' }] } });
+    expect(refusal(wrong)).toMatchObject({ error: 'InvalidPlace', status: 400 });
+    await close();
+  });
+
+  it('finds free dates across a flexible place', async () => {
+    const { client, close } = await mcp();
+    const found = structured(
+      await client.callTool({
+        name: 'search_flexible_dates',
+        arguments: {
+          places: [{ latitude: 45.76, longitude: 4.83, radiusKm: 10 }],
+          from: day(20),
+          to: day(24),
+          nights: 3,
+        },
+      }),
+    );
+    expect((found.listings as { id: string }[]).map(each => each.id)).toEqual(expect.arrayContaining([first, second]));
+    expect(found.places).toEqual([expect.objectContaining({ found: expect.any(Number) })]);
+    await close();
+  });
 });

@@ -160,6 +160,7 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
         ...exposures.map(exposure => exposure.mcp.name),
         'get_akoste_guide',
         'show_my_todo',
+        'search_places',
         'search_flexible_dates',
         'show_comparison',
         'get_pricing_advice',

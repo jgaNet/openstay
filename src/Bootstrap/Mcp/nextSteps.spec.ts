@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
 import { nextStepsOf, nextStepsText } from './nextSteps';
+import { COMPOSED_TOOLS } from './composed';
 
 const booking = (fields: Record<string, unknown>) => ({
   id: 'bk-1',
@@ -78,11 +79,12 @@ describe('The steps an assistant may propose after an answer', () => {
   });
 
   it('names only tools the server serves', () => {
-    const tools = new Set(
-      readdirSync('exposure')
+    const tools = new Set([
+      ...readdirSync('exposure')
         .filter(file => file.endsWith('.yaml'))
         .map(file => /\n {2}name: (\S+)/.exec(readFileSync(join('exposure', file), 'utf8'))![1]),
-    );
+      ...COMPOSED_TOOLS.map(composed => composed.tool.name),
+    ]);
     const source = readFileSync(join('src', 'Bootstrap', 'Mcp', 'nextSteps.ts'), 'utf8');
     const named = [...source.matchAll(/\b([a-z]+(?:_[a-z]+)+)\b/g)].map(match => match[1]);
     expect(named.filter(name => !tools.has(name))).toEqual([]);

@@ -381,6 +381,264 @@ const TODO: ComposedTool = {
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------
+// Flexible places (search_places, and the places of search_flexible_dates)
+
+/**
+ * A place a person has in mind, as a search reads it: a city; a point and how far around it (radiusKm, 30 by default, at most 300);
+ * or an area's four edges. `label` names it in the answer, the place's own words otherwise.
+ */
+export interface Place {
+  label?: string;
+  city?: string;
+  latitude?: number;
+  longitude?: number;
+  radiusKm?: number;
+  south?: number;
+  west?: number;
+  north?: number;
+  east?: number;
+}
+
+const PLACE_SCHEMA = {
+  type: 'object',
+  description:
+    'One place: a city; or a point (latitude, longitude, decimal degrees) and radiusKm around it (30 by default, 1 to 300); or an area (south, west, north, east). label names it in the answer.',
+  properties: {
+    label: { type: 'string' },
+    city: { type: 'string' },
+    latitude: { type: 'number', minimum: -90, maximum: 90 },
+    longitude: { type: 'number', minimum: -180, maximum: 180 },
+    radiusKm: { type: 'number', minimum: 1, maximum: 300 },
+    south: { type: 'number', minimum: -90, maximum: 90 },
+    west: { type: 'number', minimum: -180, maximum: 180 },
+    north: { type: 'number', minimum: -90, maximum: 90 },
+    east: { type: 'number', minimum: -180, maximum: 180 },
+  },
+  additionalProperties: false,
+} as const;
+
+const PLACES_SCHEMA = { type: 'array', items: PLACE_SCHEMA, minItems: 1, maxItems: 5 } as const;
+
+const KM_PER_DEGREE = 111.195;
+const DEFAULT_RADIUS_KM = 30;
+const MAX_RADIUS_KM = 300;
+const MAX_PER_PLACE = 24;
+
+const round = (value: number) => Math.round(value * 1e6) / 1e6;
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+
+/** The area around a point, `km` kilometres each way: the rectangle a search reads, its edges inside the map. */
+export function areaAround(latitude: number, longitude: number, km: number) {
+  const dLat = km / KM_PER_DEGREE;
+  const dLon = km / (KM_PER_DEGREE * Math.max(Math.cos((latitude * Math.PI) / 180), 0.01));
+  return {
+    south: round(clamp(latitude - dLat, -90, 90)),
+    north: round(clamp(latitude + dLat, -90, 90)),
+    west: round(clamp(longitude - dLon, -180, 180)),
+    east: round(clamp(longitude + dLon, -180, 180)),
+  };
+}
+
+/** An area grown by half its size on each side, inside the map: the next step when it finds nothing. */
+export function widenArea(area: { south: number; west: number; north: number; east: number }) {
+  const height = (area.north - area.south) / 2;
+  const width = (area.east - area.west) / 2;
+  return {
+    south: round(clamp(area.south - height, -90, 90)),
+    north: round(clamp(area.north + height, -90, 90)),
+    west: round(clamp(area.west - width, -180, 180)),
+    east: round(clamp(area.east + width, -180, 180)),
+  };
+}
+
+type Searched = {
+  place: Place;
+  label: string;
+  listings: Row[];
+  widenedKm?: number;
+  widenedTo?: Row;
+  refusal?: ToolRefusal;
+};
+
+const hasArea = (place: Place) =>
+  [place.south, place.west, place.north, place.east].every(edge => typeof edge === 'number');
+const hasPoint = (place: Place) => typeof place.latitude === 'number' && typeof place.longitude === 'number';
+
+const labelOf = (place: Place, index: number): string =>
+  place.label?.trim() ||
+  place.city?.trim() ||
+  (hasPoint(place)
+    ? `${place.latitude}, ${place.longitude} (${place.radiusKm ?? DEFAULT_RADIUS_KM} km)`
+    : `area ${index + 1}`);
+
+/** A place is one of the three: a city, a point, or an area; the search decides the rest. */
+const validPlace = (place: Place) => Boolean(place.city?.trim()) || hasPoint(place) || hasArea(place);
+
+/** The criteria of a search, less what says where it is or when it is flexible: the same for every place. */
+const criteriaOf = (args: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(args).filter(
+      ([key]) => !['places', 'widen', 'from', 'to', 'nights', 'city', 'south', 'west', 'north', 'east'].includes(key),
+    ),
+  );
+
+/**
+ * Each place searched with the same criteria, and, when `widen` and nothing was found anywhere, each point's radius doubled and each
+ * area grown, twice at most: a city is not widened (a nearby city or a point is what to propose). Each place says what it found and
+ * how far it was widened.
+ */
+async function searchEach(places: Place[], criteria: Row, ask: Ask, widen: boolean): Promise<Searched[]> {
+  const once = async (place: Place, index: number, step: number): Promise<Searched> => {
+    const label = labelOf(place, index);
+    let where: Row;
+    let widenedKm: number | undefined;
+    let widenedTo: Row | undefined;
+    if (place.city?.trim()) where = { city: place.city.trim() };
+    else if (hasPoint(place)) {
+      const km = Math.min((place.radiusKm ?? DEFAULT_RADIUS_KM) * 2 ** step, MAX_RADIUS_KM);
+      if (step) widenedKm = km;
+      where = areaAround(place.latitude!, place.longitude!, km);
+    } else {
+      let area = { south: place.south!, west: place.west!, north: place.north!, east: place.east! };
+      for (let grown = 0; grown < step; grown++) area = widenArea(area);
+      if (step) widenedTo = area;
+      where = area;
+    }
+    const asked = Object.fromEntries(Object.entries(where).map(([key, value]) => [key, String(value)]));
+    const answer = await ask('search_accommodations', { ...criteria, ...asked });
+    if ('refusal' in answer) return { place, label, listings: [], refusal: answer.refusal };
+    return {
+      place,
+      label,
+      listings: rowsOf(answer).slice(0, MAX_PER_PLACE),
+      ...(widenedKm !== undefined && { widenedKm }),
+      ...(widenedTo && { widenedTo }),
+    };
+  };
+  let searched = await Promise.all(places.map((place, index) => once(place, index, 0)));
+  for (let step = 1; widen && step <= 2 && searched.every(each => each.listings.length === 0); step++) {
+    if (!places.some(place => !place.city?.trim())) break;
+    searched = await Promise.all(
+      places.map((place, index) => (place.city?.trim() ? searched[index] : once(place, index, step))),
+    );
+  }
+  return searched;
+}
+
+/** The listings of every place, one from each in turn, each once, named by the place that found it first; by rating when asked. */
+export function mergePlaces(searched: { label: string; listings: Row[] }[], byRating: boolean): Row[] {
+  const seen = new Set<string>();
+  const merged: Row[] = [];
+  const longest = Math.max(0, ...searched.map(each => each.listings.length));
+  for (let rank = 0; rank < longest; rank++)
+    for (const each of searched) {
+      const listing = each.listings[rank];
+      const id = listing && text(listing.id);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      merged.push({ ...listing, place: each.label });
+    }
+  if (byRating)
+    merged.sort(
+      (a, b) => Number((b.rating as Row | null)?.overall ?? 0) - Number((a.rating as Row | null)?.overall ?? 0),
+    );
+  return merged;
+}
+
+/** The places of a call, or a refusal by name for one that is none of a city, a point or an area. */
+function placesOf(args: Record<string, unknown>): Place[] | ToolRefusal {
+  const places = (args.places as Place[] | undefined) ?? [];
+  const bad = places.findIndex(place => !validPlace(place));
+  if (bad >= 0)
+    return {
+      error: 'InvalidPlace',
+      message: `places[${bad}] is none of a city, a point (latitude and longitude) or an area (south, west, north, east)`,
+      status: 400,
+    };
+  return places;
+}
+
+const placesAnswer = (searched: Searched[]) =>
+  searched.map(each => ({
+    label: each.label,
+    found: each.listings.length,
+    ...(each.widenedKm !== undefined && { widenedToKm: each.widenedKm }),
+    ...(each.widenedTo && { widenedTo: each.widenedTo }),
+    ...(each.refusal && { refused: each.refusal.error }),
+  }));
+
+const SEARCH_CRITERIA = {
+  checkIn: { type: 'string' },
+  checkOut: { type: 'string' },
+  guests: { type: 'string' },
+  maxPrice: { type: 'string' },
+  amenities: { type: 'string' },
+  settings: {
+    type: 'string',
+    description:
+      'Comma-separated settings every listing has from get_listing_settings (seaside, countryside, mountains, sea-view, beach-nearby…)',
+  },
+  pets: { type: 'string' },
+  free: { type: 'string' },
+  sort: { type: 'string', enum: ['default', 'rating'] },
+  language: { type: 'string' },
+} as const;
+
+const PLACES: ComposedTool = {
+  view: viewOf('search-results'),
+  asks: ['search_accommodations'],
+  tool: {
+    name: 'search_places',
+    title: 'search places',
+    description:
+      'Search with a flexible place: up to five places at once — cities, points with a radius (“within 50 km of Bordeaux”: ' +
+      'its latitude and longitude, radiusKm 50; an hour’s drive is about 60 to 80 km), or areas (“the Basque coast”: the ' +
+      'four edges, in decimal degrees) — with the same criteria for all (dates, guests, budget, amenities, settings such as ' +
+      'seaside, countryside or mountains, from get_listing_settings). Answers the listings of every place, one from each in turn, each named by its ' +
+      'place, and what each place found. With widen (true by default), when nothing is found anywhere, the points’ radius is ' +
+      'doubled and the areas grown, twice at most, and the answer says how far: say it to the person. A city is never ' +
+      'widened: propose a point around it. Use it whenever the person names a region, a wish (“the sea in the south-west”) ' +
+      'or several places rather than one city; shown as cards where the client renders views.',
+    inputSchema: {
+      type: 'object',
+      required: ['places'],
+      properties: {
+        places: PLACES_SCHEMA,
+        widen: { type: 'boolean' },
+        ...SEARCH_CRITERIA,
+      },
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: 'object',
+      required: ['order', 'listings', 'places'],
+      properties: {
+        order: { type: 'string' },
+        listings: { type: 'array', items: { type: 'object' } },
+        places: { type: 'array', items: { type: 'object' } },
+      },
+    },
+    annotations: READ_ONLY,
+    _meta: meta('Searching the places…', 'Places searched', null, 'L0', viewOf('search-results')),
+  },
+  async compose(args, ask) {
+    const places = placesOf(args);
+    if (!Array.isArray(places)) return { refusal: places };
+    const searched = await searchEach(places, criteriaOf(args), ask, args.widen !== false);
+    // Every place refused for the same reason (dates in the past, a criterion of the wrong form): the search's refusal is the tool's.
+    if (searched.every(each => each.refusal)) return { refusal: searched[0].refusal! };
+    const byRating = args.sort === 'rating';
+    return {
+      data: {
+        order: byRating ? 'rating' : 'default',
+        listings: mergePlaces(searched, byRating),
+        places: placesAnswer(searched),
+      },
+    };
+  },
+};
+
+// ---------------------------------------------------------------------------------------------------------------------------------
 // Flexible dates (search_flexible_dates)
 
 const MAX_LISTINGS = 12;
@@ -418,8 +676,9 @@ const FLEXIBLE: ComposedTool = {
     name: 'search_flexible_dates',
     title: 'search flexible dates',
     description:
-      'Search with flexible dates: the published accommodations (city or area, guests, budget, amenities, settings, as ' +
-      'search_accommodations takes them) that have `nights` nights in a row free between `from` (included) and `to` ' +
+      'Search with flexible dates: the published accommodations (city or area, or places as search_places takes them for a ' +
+      'flexible place, guests, budget, amenities, settings, as search_accommodations takes them) that have `nights` nights ' +
+      'in a row free between `from` (included) and `to` ' +
       '(excluded, at most 62 days later, YYYY-MM-DD), each with up to three stays that fit (checkIn, checkOut) and the full ' +
       'price of the first, which the listing accepts. Use it whenever the person gives a period instead of dates (“a weekend in ' +
       'May”, “a week in July”); shown as cards where the client renders views. Then quote the stay they choose.',
@@ -430,6 +689,8 @@ const FLEXIBLE: ComposedTool = {
         from: { type: 'string', description: 'The first possible arrival, YYYY-MM-DD' },
         to: { type: 'string', description: 'The last possible departure, YYYY-MM-DD' },
         nights: { type: 'integer', minimum: 1, maximum: 30 },
+        places: PLACES_SCHEMA,
+        widen: { type: 'boolean' },
         city: { type: 'string' },
         south: { type: 'string' },
         west: { type: 'string' },
@@ -471,14 +732,27 @@ const FLEXIBLE: ComposedTool = {
           status: 400,
         },
       };
-    const criteria = Object.fromEntries(
-      Object.entries(args).filter(([key]) => !['from', 'to', 'nights'].includes(key)),
-    );
-    const searched = await ask('search_accommodations', criteria);
-    if ('refusal' in searched) return searched;
-    const candidates = rowsOf(searched)
-      .filter(listing => listing.example !== true)
-      .slice(0, MAX_LISTINGS);
+    // A flexible place too (search_places): every place searched, their listings merged; otherwise the one city or area given.
+    let placesFound: ReturnType<typeof placesAnswer> | undefined;
+    let listed: Row[];
+    let order: unknown = 'default';
+    if (Array.isArray(args.places)) {
+      const places = placesOf(args);
+      if (!Array.isArray(places)) return { refusal: places };
+      const each = await searchEach(places, criteriaOf(args), ask, args.widen !== false);
+      if (each.every(one => one.refusal)) return { refusal: each[0].refusal! };
+      listed = mergePlaces(each, args.sort === 'rating');
+      placesFound = placesAnswer(each);
+    } else {
+      const criteria = Object.fromEntries(
+        Object.entries(args).filter(([key]) => !['from', 'to', 'nights', 'widen'].includes(key)),
+      );
+      const searched = await ask('search_accommodations', criteria);
+      if ('refusal' in searched) return searched;
+      listed = rowsOf(searched);
+      order = searched.data.order ?? 'default';
+    }
+    const candidates = listed.filter(listing => listing.example !== true).slice(0, MAX_LISTINGS);
     const found = await Promise.all(
       candidates.map(async listing => {
         const calendar = await ask('check_availability', { listingId: listing.id, from, to });
@@ -501,11 +775,12 @@ const FLEXIBLE: ComposedTool = {
     );
     return {
       data: {
-        order: 'data' in searched ? (searched.data.order ?? 'default') : 'default',
+        order,
         nights,
         from,
         to,
         listings: found.filter(Boolean),
+        ...(placesFound && { places: placesFound }),
       },
     };
   },
@@ -792,7 +1067,7 @@ const PRICING: ComposedTool = {
   },
 };
 
-export const COMPOSED_TOOLS: ComposedTool[] = [TODO, FLEXIBLE, COMPARISON, PRICING];
+export const COMPOSED_TOOLS: ComposedTool[] = [TODO, PLACES, FLEXIBLE, COMPARISON, PRICING];
 
 export const COMPOSED_BY_NAME: ReadonlyMap<string, ComposedTool> = new Map(
   COMPOSED_TOOLS.map(composed => [composed.tool.name, composed]),

@@ -71,6 +71,11 @@
             ask: (title, id) => `Montre-moi l’aperçu de l’annonce « ${title} » (${id}).`,
             period: (from, to, nights) => `${nights} nuit${nights > 1 ? 's' : ''} entre le ${from} et le ${to}`,
             windows: 'Dates libres',
+            placeOf: place => `Trouvé à ${place}`,
+            places: 'Lieux',
+            placeFound: (label, n) => `${label} : ${n} logement${n > 1 ? 's' : ''}`,
+            widenedKm: (label, km) => `${label} : rien à proximité, recherche élargie à ${km} km`,
+            widenedArea: label => `${label} : rien dans la zone, zone élargie`,
             window: (from, to) => `du ${from} au ${to}`,
             quoteWindow: (title, id, from, to) => `Fais-moi un devis pour « ${title} » (${id}) du ${from} au ${to}.`,
           },
@@ -116,6 +121,11 @@
             ask: (title, id) => `Show me the preview of the listing “${title}” (${id}).`,
             period: (from, to, nights) => `${nights} night${nights > 1 ? 's' : ''} between ${from} and ${to}`,
             windows: 'Free dates',
+            placeOf: place => `Found in ${place}`,
+            places: 'Places',
+            placeFound: (label, n) => `${label}: ${n} accommodation${n > 1 ? 's' : ''}`,
+            widenedKm: (label, km) => `${label}: nothing nearby, search widened to ${km} km`,
+            widenedArea: label => `${label}: nothing in the area, area widened`,
             window: (from, to) => `${from} to ${to}`,
             quoteWindow: (title, id, from, to) => `Quote “${title}” (${id}) from ${from} to ${to}.`,
           },
@@ -140,6 +150,16 @@
           const { el, fill, card, toolbar, status, message, money, t } = kit;
           const listings = Array.isArray(found.listings) ? found.listings : [];
           const asked = criteria(kit.input, t, money);
+          // A search of several places (search_places) says what each found, and how far it was widened when it found nothing.
+          const places = Array.isArray(found.places)
+            ? found.places.map(place =>
+                place.widenedToKm
+                  ? t.widenedKm(place.label, place.widenedToKm)
+                  : place.widenedTo
+                    ? t.widenedArea(place.label)
+                    : t.placeFound(place.label, Number(place.found) || 0),
+              )
+            : [];
           const open = async listing => {
             status((await message(t.ask(listing.title, listing.id))) ? t.asked(listing.title) : t.notAsked);
           };
@@ -173,8 +193,9 @@
               listings.length > 1 ? el('span', { class: 'muted', text: found.order === 'rating' ? t.byRating : t.byDefault }) : null,
             ),
             asked.length ? el('ul', { class: 'criteria', 'aria-label': t.criteria }, asked.map(text => el('li', { text }))) : null,
+            places.length ? el('ul', { class: 'criteria', 'aria-label': t.places }, places.map(text => el('li', { text }))) : null,
             listings.length
-              ? el('ol', { class: 'cards', 'aria-label': t.found(listings.length) }, listings.map((listing, index) => el('li', {}, card(listing, { onOpen: open, eager: index < 4 }), windows(listing))))
+              ? el('ol', { class: 'cards', 'aria-label': t.found(listings.length) }, listings.map((listing, index) => el('li', {}, card(listing, { onOpen: open, eager: index < 4 }), typeof listing.place === 'string' ? el('p', { class: 'muted', text: t.placeOf(listing.place) }) : null, windows(listing))))
               : el('p', { class: 'notice warn', role: 'status', text: t.none }),
             toolbar(),
           );
@@ -184,7 +205,8 @@
         akosteView({
           appName: 'akoste-search-results',
           // The same search again, by the tool that answered it: a flexible one has a period and a number of nights.
-          tool: (_found, input) => (input && input.nights ? 'search_flexible_dates' : 'show_search_results'),
+          tool: (_found, input) =>
+            input && input.nights ? 'search_flexible_dates' : input && Array.isArray(input.places) ? 'search_places' : 'show_search_results',
           texts: TEXTS,
           // The same search again: the criteria the model gave, as it gave them.
           argsOf: (_found, input) => ({ ...input }),

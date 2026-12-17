@@ -35,6 +35,7 @@ When the person wants to see something, call the view tool; a client without vie
 | `show_my_passport` | Own passport as hosts see it, stamps, preferences | "Show my profile/passport" | `get_my_passport` |
 | `show_traveller_passport` | A requesting traveller's passport, with hosts' reviews | Host decides a request | `get_traveller_passport`, `get_guest_reviews` |
 | `show_my_todo` | What is due now, as traveller and as host, most urgent first, each with its tool | Start of a conversation with a signed-in person; "what do I have to do?" | — |
+| `search_places` | The search's cards from up to five places at once, each named by its place; what each place found and how far it was widened | A region, a wish (the sea, the mountains) or several places rather than one city | `search_accommodations` |
 | `search_flexible_dates` | The search's cards, each with up to three free stays of the period, priced | A period instead of dates ("a weekend in May", "a week in July") | `check_availability`, `calculate_total_price` |
 | `show_comparison` | Two or three places side by side, with the full price of the stay | The person hesitates between places | `get_accommodation_details`, `calculate_total_price` |
 
@@ -42,7 +43,7 @@ When the person wants to see something, call the view tool; a client without vie
 
 ## Traveller journey
 
-1. **Search**: `show_search_results` — city or map area, dates, guests, `maxPrice`, amenities, settings (`get_listing_settings`), pets, `free`, sort by rating. Venues: `eventType` from `get_event_types`. Hotel rooms: `search_room_types`, `get_establishment`, `get_room_type`; several rooms: `allot_rooms`. Example listings cannot be booked; unlisted ones are never in search.
+1. **Search**: `show_search_results` — city or map area (a region, a wish or several places: `search_places`; a period: `search_flexible_dates`), dates, guests, `maxPrice`, amenities, settings (`get_listing_settings`), pets, `free`, sort by rating. Venues: `eventType` from `get_event_types`. Hotel rooms: `search_room_types`, `get_establishment`, `get_room_type`; several rooms: `allot_rooms`. Example listings cannot be booked; unlisted ones are never in search.
 2. **Compare on the full price**: `calculate_total_price` (nights, cleaning fee, tourist tax, card fee where passed on, total, policy, house rules; nothing held), `get_accommodation_reviews`, `get_host_rating`, `get_accommodation_details`.
 3. **Look closer**: `show_listing_preview`, `show_listing_photos`, `show_availability`, `get_nightly_prices`, `get_listing_translations`, `get_host_page`. Keep nights while deciding: `hold_nights` (three at most; `get_my_holds`, `release_hold`). Favourites: `favourite_listing`, `unfavourite_listing`, `get_my_favourites`.
 4. **Quote** (signed in): `create_booking_quote` (dates, guests, children, promotion code), valid thirty minutes, then `show_quote`; `get_my_quotes`. Other display currencies (CHF, EUR, GBP, JPY) are indicative (`get_exchange_rates`).
@@ -119,6 +120,11 @@ When the person wants to see something, call the view tool; a client without vie
 | Unread messages | `get_my_conversations`, offer to answer: draft the reply in the other party's language (Traveller journey, step 7) |
 | Signed-in person opens the conversation | `show_my_todo`, then propose the first one or two items |
 | A period, not dates | `search_flexible_dates`, then quote the stay chosen |
+| No place in mind ("somewhere by the sea") | Ask sea, mountains, countryside or city, and which country or region; then `search_places` with the areas you know for it and the settings (`get_listing_settings`) |
+| A place and a distance ("within an hour of Lyon") | `search_places` with the city's point and a radius (an hour's drive is about 60 to 80 km) |
+| Several places named | `search_places` with each; present the results by place |
+| A search widened (`widenedToKm`, `widenedTo`) | Say how far it was widened before showing the results |
+| Flexible place and dates together | `search_flexible_dates` with `places` |
 | Two or three candidates | `show_comparison` with the dates, then recommend one with reasons |
 | Host: "how do I fill my calendar / earn more?" | `get_pricing_advice`, then the tool of the advice the host accepts |
 

@@ -128,7 +128,7 @@ export function nextStepsOf(tool: string, data: unknown): string[] {
       const listings = rowsOf(data);
       if (!listings.length)
         return [
-          'Nothing matched: propose to widen the search (other dates, a nearby city or a wider area, a higher price, fewer amenities or settings).',
+          'Nothing matched: propose to widen the search (other dates, a nearby city or a wider area with search_places, a point around the city and a radius, a higher price, fewer amenities or settings).',
         ];
       return [
         'For a listing the person likes: show_listing_preview, get_accommodation_reviews for what travellers said, show_availability for its nights.',

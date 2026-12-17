@@ -50,3 +50,19 @@ None of these decides a rule or keeps anything. Each is a reading of what the ca
 - The transport now holds a few readings that are not operations. They stay readings: a composed tool that had to decide something
   or keep something would be an operation of a context, with its handler, its route and its tests.
 - A composed tool costs its tools' calls. A flexible search reads at most 12 calendars and prices at most three stays each.
+
+## Amendment: a flexible place
+
+The maintainer then asked for a flexible place: a region, a wish, a distance from a town, several places at once. A search reads
+a city or an area, and an assistant that turns "within an hour of Lyon" into four edges gets them wrong.
+
+- **`search_places`** searches up to five places with the same criteria. A place is a city, a point with a radius (30 km by
+  default, at most 300), or an area. The answer gives the listings of every place, one from each in turn, each once and named by
+  its place, and says what each place found.
+- **Widening is said.** With `widen` (the default), when nothing is found anywhere, each point's radius is doubled and each area
+  grown by half its size on each side, twice at most. The answer says how far, and the assistant tells the person. A city is never
+  widened: a point around it is what to propose.
+- **`search_flexible_dates` takes the same places**, so a flexible place and flexible dates go together.
+- **The instructions and the guide** tell the assistant to ask "sea, mountains, countryside or city?" when the person has no place
+  in mind. It then searches the areas it knows for that wish, with the settings that say it (`get_listing_settings`), and turns a
+  driving time into a radius (an hour is about 60 to 80 km).

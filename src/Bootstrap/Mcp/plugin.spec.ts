@@ -186,6 +186,7 @@ describe('the plugin package', () => {
       ...exposures.map(exposure => exposure.mcp.name),
       'get_akoste_guide',
       'show_my_todo',
+      'search_places',
       'search_flexible_dates',
       'show_comparison',
       'get_pricing_advice',

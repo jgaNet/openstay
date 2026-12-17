@@ -259,6 +259,7 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
       'edit_listing',
       'manage_listing_photos',
       'search_flexible_dates',
+      'search_places',
       'show_availability',
       'show_booking',
       'show_comparison',

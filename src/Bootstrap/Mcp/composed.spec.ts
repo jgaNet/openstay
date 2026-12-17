@@ -1,5 +1,5 @@
 import { loadExposures } from './exposure';
-import { addDays, adviceOf, COMPOSED_TOOLS, gapsOf, windowsOf } from './composed';
+import { addDays, adviceOf, areaAround, COMPOSED_TOOLS, gapsOf, mergePlaces, widenArea, windowsOf } from './composed';
 
 const nights = (from: string, free: boolean[]) =>
   free.map((available, index) => ({ date: addDays(from, index), available }));
@@ -59,5 +59,30 @@ describe('the assistant’s composed tools (ADR 170)', () => {
       discounts: { weeklyPercent: 10, monthlyPercent: 0 },
     };
     expect(adviceOf(priced, { occupancy: 90 }, free, '2027-05-01').map(advice => advice.kind)).toEqual(['high-demand']);
+  });
+
+  it('turn a point and a radius into the area a search reads, and widen an area by half its size each side', () => {
+    const area = areaAround(45, 5, 111.195);
+    expect(area.south).toBeCloseTo(44, 5);
+    expect(area.north).toBeCloseTo(46, 5);
+    expect(area.east - 5).toBeCloseTo(1 / Math.cos(Math.PI / 4), 4);
+    expect(areaAround(89.9, 0, 300).north).toBe(90);
+    expect(widenArea({ south: 44, west: 4, north: 46, east: 6 })).toEqual({ south: 43, west: 3, north: 47, east: 7 });
+  });
+
+  it('merge the places one listing from each in turn, each once, named by the place that found it first', () => {
+    const merged = mergePlaces(
+      [
+        { label: 'A', listings: [{ id: '1' }, { id: '2' }, { id: '3' }] },
+        { label: 'B', listings: [{ id: '2' }, { id: '4' }] },
+      ],
+      false,
+    );
+    expect(merged).toEqual([
+      { id: '1', place: 'A' },
+      { id: '2', place: 'B' },
+      { id: '4', place: 'B' },
+      { id: '3', place: 'A' },
+    ]);
   });
 });
