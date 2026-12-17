@@ -52,6 +52,7 @@ const PAGES = [
   'admin/messages/',
   'admin/settings/',
   'admin/reports/',
+  'admin/terms/',
   'appeal/',
 ];
 
@@ -176,6 +177,7 @@ const ACCOUNT = [
       'admin/messages/',
       'admin/settings/',
       'admin/reports/',
+      'admin/terms/',
       'approvals/',
     ],
   },
