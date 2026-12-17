@@ -490,7 +490,7 @@ export function bookingWiring(
     domainEvents: [
       {
         event: BookingConfirmedEvent,
-        handlers: [new BookingConfirmedHandler()],
+        handlers: [new BookingConfirmedHandler(listingTerms)],
       },
       {
         event: BookingRequestedEvent,

@@ -1,6 +1,6 @@
 import { cityPage, citiesPage, listingPage, ListingRead } from './indexablePages';
 
-// French keeps its signs with their words on the indexable pages too (ADR 165): Akoste's own words carry a no-break space before
+// French keeps its signs with their words on the indexable pages too (ADR 166): Akoste's own words carry a no-break space before
 // « : » and a narrow one before « ! ? ; »; what a host wrote is shown as written.
 const listing: ListingRead = {
   id: 'l-1',
@@ -32,7 +32,7 @@ const ours = (html: string) =>
     .replace(/<[^>]+>/g, ' ')
     .replace(listing.description, '');
 
-describe('French typography on the indexable pages (ADR 165)', () => {
+describe('French typography on the indexable pages (ADR 166)', () => {
   it('sets Akoste’s own French words with no-break spaces before their signs', () => {
     const page = listingPage(listing, null, words, 'fr');
     expect(page).toContain('Ménage\u00A0:');

@@ -5,17 +5,30 @@
  */
 
 /**
- * A notice about a stay, told to its host: a stay confirmed at once, or a request waiting for them. A stay confirmed at once that
- * owes a payment carries `payWithinMinutes`, how long its traveller had left to pay when it was owed: until then it is booked but
- * not paid, and it lapses if it is not (the payment-deadline storm). Absent for a free stay, and for a notice owed before.
+ * A notice about a stay, told to its host: a stay booked at once, or a request waiting for them. A stay booked at once that owes a
+ * payment is booked, not confirmed: it carries `awaitingPayment`, its dates, the moment it is due by (`dueBy`, read in the listing's
+ * `timeZone` when it is known) and `payWithinMinutes`, how long its traveller had left to pay when it was owed; it lapses if it is
+ * not paid (the payment-deadline storm, ADR 165). A notice owed before ADR 165 carries `payWithinMinutes` alone, and is read as
+ * awaiting its payment too. A free stay carries none of them: it is confirmed.
  */
 export interface BookingNoticeBody {
   kind: 'booking-confirmed' | 'booking-requested';
   hostId: string;
   bookingId: string;
   payWithinMinutes?: number | null;
+  awaitingPayment?: boolean;
+  checkIn?: string;
+  checkOut?: string;
+  dueBy?: string;
+  timeZone?: string | null;
   lang: string;
 }
+
+/** Whether a notice of a stay booked at once tells a stay that is not paid yet (ADR 165). */
+export const awaitsPayment = (
+  body: Pick<BookingNoticeBody, 'kind' | 'awaitingPayment' | 'payWithinMinutes'>,
+): boolean =>
+  body.kind === 'booking-confirmed' && (body.awaitingPayment === true || typeof body.payWithinMinutes === 'number');
 
 /**
  * A stay confirmed at its host's listing was not paid by its deadline and lapsed: the host is told that its nights are free again

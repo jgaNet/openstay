@@ -98,7 +98,7 @@ const ENTRIES = [
 ];
 
 /** The fake API: the host's bookings in a period (or a refusal), their listings, and what was asked. */
-function world({ status = 200 } = {}) {
+function world({ status = 200, entries = ENTRIES } = {}) {
   const asked = [];
   const answer = (method, url) => {
     const u = new URL(url);
@@ -106,7 +106,7 @@ function world({ status = 200 } = {}) {
     if (path === '/hosts/me/bookings') {
       asked.push({ from: u.searchParams.get('from'), to: u.searchParams.get('to') });
       if (status !== 200) return { status, data: { message: 'refused' } };
-      return { status: 200, data: ENTRIES };
+      return { status: 200, data: entries };
     }
     if (path === '/listings/mine')
       return {
@@ -322,6 +322,48 @@ for (const { prefix, lang, words } of [
       assert.equal(await guest.page.getAttribute('.empty a', 'href'), '../signup/?role=host');
     } finally {
       await guest.context.close();
+    }
+  });
+}
+
+for (const { prefix, lang, awaiting, confirmed } of [
+  { prefix: '', lang: 'fr', awaiting: 'En attente de paiement', confirmed: 'Confirmée' },
+  { prefix: '/en', lang: 'en', awaiting: 'Awaiting payment', confirmed: 'Confirmed' },
+]) {
+  test(`${lang}: a booking whose payment is still due awaits it, and is confirmed once paid, or when it costs nothing (ADR 165)`, async () => {
+    const entries = [
+      { ...booking('due', 'l1', '2027-03-02', '2027-03-05', 'confirmed', 36000), paidAt: null, paidBy: null },
+      { ...booking('unsaid', 'l1', '2027-03-06', '2027-03-08', 'confirmed', 24000) },
+      {
+        ...booking('paid', 'l2', '2027-03-10', '2027-03-12', 'confirmed', 24000),
+        paidAt: '2027-02-01T10:00:00Z',
+        paidBy: 'card',
+      },
+      {
+        ...booking('direct', 'l2', '2027-03-14', '2027-03-15', 'confirmed', 12000),
+        paidAt: '2027-02-02T10:00:00Z',
+        paidBy: 'direct',
+      },
+      { ...booking('free', 'l2', '2027-03-20', '2027-03-22', 'confirmed', 0), paidAt: null, paidBy: null },
+    ];
+    const { page, context, errors } = await open(`${prefix}/host-bookings/?from=2027-03-01&to=2027-04-01`, {
+      w: world({ entries }),
+    });
+    try {
+      await page.waitForSelector('table.host-bookings');
+      const statuses = await page.$$eval('table.host-bookings tbody tr', trs =>
+        trs.map(tr => [tr.dataset.id, tr.querySelector('td:nth-child(5)').textContent.trim()]),
+      );
+      assert.deepEqual(statuses, [
+        ['due', awaiting],
+        ['unsaid', awaiting],
+        ['paid', confirmed],
+        ['direct', confirmed],
+        ['free', confirmed],
+      ]);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
     }
   });
 }

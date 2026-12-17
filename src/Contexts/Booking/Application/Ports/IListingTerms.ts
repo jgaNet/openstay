@@ -137,4 +137,6 @@ export interface IListingTerms {
    * listing's time zone; `null` for a listing that is not there.
    */
   arrivalOf(listingId: string, checkIn: string, checkInFrom: string): Promise<ListingArrival | null>;
+  /** The listing's time zone (tz database), in which its host reads a time told about it; `null` for a listing that is not there. */
+  timeZoneOf(listingId: string): Promise<string | null>;
 }

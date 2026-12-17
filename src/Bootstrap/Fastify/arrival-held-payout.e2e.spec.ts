@@ -255,10 +255,14 @@ describe('A card payment waits for the arrival (ADR 118)', () => {
     const stranger = await account('stranger-arrival-e2e@example.com', ['traveller']);
     const bookingId = await paidStay('tomorrow', listingId, traveller, dayFromNow(1));
 
-    // The host is told, once, that the card payment is received and that the payout follows the arrival.
+    // The host is told, once, that the card payment is received, which confirms the booking (ADR 165), and that the payout
+    // follows the arrival.
     await waitFor(
       async () => emailsTo(hostEmail),
-      emails => emails.some(email => /Paiement reçu|Payment received/.test(email.subject)),
+      emails =>
+        emails.some(email =>
+          /Réservation confirmée : le séjour est payé|Booking confirmed: the stay is paid/.test(email.subject),
+        ),
     );
     // The check-in is tomorrow: the sweep sends the traveller the instructions today, by email.
     const [instructions] = await waitFor(

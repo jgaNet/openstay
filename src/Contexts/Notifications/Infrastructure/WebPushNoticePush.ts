@@ -7,7 +7,8 @@ import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeS
 import { PushKeyView } from '@Contexts/Notifications/Domain/PushSubscription/ReadModels';
 import { IPushKeyQueries } from '@Contexts/Notifications/Domain/PushSubscription/Ports/IPushKeyQueries';
 import { frenchTypography } from '@Contexts/Notifications/Infrastructure/FrenchTypography';
-import { payWithin, recipientOf } from '@Contexts/Notifications/Infrastructure/NoticeEmails';
+import { awaitsPayment } from '@Contexts/Notifications/Domain/Notice/DTOs';
+import { deadline, payWithin, recipientOf } from '@Contexts/Notifications/Infrastructure/NoticeEmails';
 
 /** The VAPID key pair the pushes are signed with, and who sends them (a `mailto:` or an https address), from the configuration. */
 export interface VapidKeys {
@@ -91,15 +92,25 @@ function pushWordsOf(notice: NoticeToSend, site: string): PushMessage | null {
         tag,
       };
     case 'booking-confirmed': {
-      // A stay that owes a payment is booked, not paid yet (the payment-deadline storm).
-      const within =
-        typeof notice.payWithinMinutes === 'number' ? payWithin(notice.payWithinMinutes, notice.lang) : null;
-      if (within) {
+      // A stay that owes a payment is booked, not confirmed: it awaits its payment (the payment-deadline storm, ADR 165).
+      if (awaitsPayment(notice)) {
+        const by = notice.dueBy ? deadline(notice.dueBy, notice.timeZone ?? null, notice.lang) : null;
+        const within =
+          typeof notice.payWithinMinutes === 'number' ? payWithin(notice.payWithinMinutes, notice.lang) : null;
+        const until = by
+          ? fr
+            ? ` Le voyageur a jusqu'au ${by} pour le payer.`
+            : ` The traveller has until ${by} to pay for it.`
+          : within
+            ? fr
+              ? ` Le voyageur a ${within} pour le payer.`
+              : ` The traveller has ${within} to pay for it.`
+            : '';
         return {
-          title: fr ? 'Nouvelle réservation, en attente de paiement' : 'New booking, awaiting payment',
+          title: fr ? 'Nouvelle réservation – en attente de paiement' : 'New booking – awaiting payment',
           body: fr
-            ? `Un séjour vient d'être réservé dans votre logement. Le voyageur a ${within} pour le payer.`
-            : `A stay was just booked at your place. The traveller has ${within} to pay for it.`,
+            ? `Un séjour vient d'être réservé dans votre logement ; il n'est pas encore payé.${until}`
+            : `A stay was just booked at your place; it is not paid yet.${until}`,
           url: page('host/'),
           tag,
         };

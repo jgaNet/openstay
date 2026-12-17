@@ -103,8 +103,11 @@ export function notificationWordsOf(notice: NoticeToSend): NotificationWords | n
       );
     case 'stay-paid':
       return say(
-        ['Séjour payé', 'Stay paid'],
-        ['Un séjour dans votre logement est payé.', 'A stay at your place is paid.'],
+        ['Réservation confirmée', 'Booking confirmed'],
+        [
+          'Un séjour dans votre logement est payé : sa réservation est confirmée.',
+          'A stay at your place is paid: its booking is confirmed.',
+        ],
         page('host/'),
       );
     case 'payment-confirmed':

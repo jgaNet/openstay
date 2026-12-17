@@ -65,6 +65,7 @@ const all = new Map([...rooms, single, example].map(listing => [listing.id, list
 const listings = {
   findById: async (id: string) => all.get(id) ?? null,
   settingNames: async () => [],
+  timeZoneOf: async () => null,
   findPublished: async () => [],
   arrivalOf: async () => null,
   findByHost: async () => [],

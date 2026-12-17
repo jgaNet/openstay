@@ -1,4 +1,4 @@
-# 165. French keeps its signs with their words
+# 166. French keeps its signs with their words
 
 Date: 2026-12-17. **Accepted**, by the maintainer, after a notice read « Votre séjour est payé. Bon voyage » with its « ! » alone
 on the next line.

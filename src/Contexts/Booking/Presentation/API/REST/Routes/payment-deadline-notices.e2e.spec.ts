@@ -121,9 +121,9 @@ describe('A payment deadline is told to the host and the traveller', () => {
     const bookingId = booked.result!.id as string;
 
     expect(await until(host, 'booking-confirmed')).toMatchObject({
-      title: 'New booking, awaiting payment',
+      title: 'New booking – awaiting payment',
       body: expect.stringMatching(
-        /^A stay was just booked at your place\. The traveller has \d+ minutes? to pay for it\.$/,
+        /^A stay was just booked at your place; it is not paid yet\. The traveller has until .+ \(.+\) to pay for it\.$/,
       ),
     });
 
