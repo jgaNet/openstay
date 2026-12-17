@@ -14,6 +14,7 @@ import { accountStatus } from '@Contexts/Payments/Infrastructure/StripePaymentPr
  * | Stripe                                                        | Akoste            |
  * | ------------------------------------------------------------- | ------------------- |
  * | `checkout.session.completed` (paid), `…async_payment_succeeded` | `payment.succeeded` |
+ * | `charge.updated` once its balance transaction exists           | `payment.succeeded` |
  * | `checkout.session.async_payment_failed`, `…expired`           | `payment.failed`    |
  * | `checkout.session.expired` of a subscription                  | `subscription.ended` |
  * | `refund.created`/`refund.updated`/`refund.failed`, by status  | `refund.succeeded` / `refund.failed` |
@@ -31,6 +32,10 @@ import { accountStatus } from '@Contexts/Payments/Infrastructure/StripePaymentPr
  *
  * The provider's payment is the Checkout Session: an event about its PaymentIntent is brought back to it, asking Stripe when the
  * event does not say. Every other event is read as nothing to apply.
+ *
+ * A payment succeeds with Stripe's fee, which its charge's balance transaction says, and Stripe may make that transaction a little
+ * after the session completes. A session paid before its fee is known is read as nothing yet, answered 200: the charge's
+ * `charge.updated`, sent once the transaction exists, says the payment succeeded with its fee. Applied twice, it is applied once.
  */
 /** Why an event could not be read from Stripe yet: said in the reading, so that the server's log tells it, and Stripe sends it again. */
 class Unavailable {
@@ -120,9 +125,11 @@ export class StripeWebhooks implements IProviderWebhooks {
         }
         // A payment that settles later (a SEPA debit) completes the session unpaid: its own event says how it ended.
         if (text(object, 'payment_status') !== 'paid') return null;
-        return this.#succeeded(object);
+        return this.#succeeded(object, 'later');
       case 'checkout.session.async_payment_succeeded':
-        return this.#succeeded(object);
+        return this.#succeeded(object, 'later');
+      case 'charge.updated':
+        return this.#charge(object);
       case 'checkout.session.async_payment_failed':
         return { type: 'payment.failed', data: { id: text(object, 'id'), reason: 'async_payment_failed' } };
       case 'checkout.session.expired':
@@ -220,8 +227,14 @@ export class StripeWebhooks implements IProviderWebhooks {
     }
   }
 
-  /** A paid session as Akoste's `payment.succeeded`: its amount, and Stripe's fee, read from the charge's balance transaction. */
-  async #succeeded(session: StripeObject): Promise<{ type: string; data: Record<string, unknown> } | Unavailable> {
+  /**
+   * A paid session as Akoste's `payment.succeeded`: its amount, and Stripe's fee, read from the charge's balance transaction. A fee
+   * not known yet is nothing to apply when the charge's `charge.updated` will say it (`later`), else Stripe sends the event again.
+   */
+  async #succeeded(
+    session: StripeObject,
+    feeUnknown: 'later' | 'again',
+  ): Promise<{ type: string; data: Record<string, unknown> } | null | Unavailable> {
     const paymentIntent = text(session, 'payment_intent');
     if (!paymentIntent) return new Unavailable(`the session ${text(session, 'id')} has no PaymentIntent`);
     const intent = await this.stripe.get(`/v1/payment_intents/${encodeURIComponent(paymentIntent)}`, {
@@ -231,7 +244,11 @@ export class StripeWebhooks implements IProviderWebhooks {
       return new Unavailable(`reading the PaymentIntent ${paymentIntent}: ${whyRefused(intent.error)}`);
     // The fee is known once the charge's balance transaction exists; until then the event is sent again.
     const fee = amount(child(child(intent.data, 'latest_charge'), 'balance_transaction'), 'fee');
-    if (fee === undefined) return new Unavailable(`the fee of the PaymentIntent ${paymentIntent} is not known yet`);
+    if (fee === undefined) {
+      return feeUnknown === 'later'
+        ? null
+        : new Unavailable(`the fee of the PaymentIntent ${paymentIntent} is not known yet`);
+    }
     return {
       type: 'payment.succeeded',
       data: { id: text(session, 'id'), amount: amount(session, 'amount_total'), fee },
@@ -268,6 +285,26 @@ export class StripeWebhooks implements IProviderWebhooks {
       type: 'subscription.charged',
       data: { id: text(invoice, 'id'), subscription, reference, amount: paid, fee },
     };
+  }
+
+  /**
+   * A charge whose balance transaction now exists: the payment of the Checkout Session it was paid in succeeded, with its fee. A
+   * charge not paid yet, without its transaction, or paid outside a session in payment mode (a deposit, a monthly donation's
+   * invoice) is nothing to apply.
+   */
+  async #charge(charge: StripeObject): Promise<{ type: string; data: Record<string, unknown> } | null | Unavailable> {
+    const paymentIntent = text(charge, 'payment_intent');
+    if (text(charge, 'status') !== 'succeeded' || !paymentIntent || charge.balance_transaction == null) return null;
+    const sessions = await this.stripe.get('/v1/checkout/sessions', { payment_intent: paymentIntent, limit: 1 });
+    if (sessions.isFailure()) {
+      return new Unavailable(
+        `finding the session of the PaymentIntent ${paymentIntent}: ${whyRefused(sessions.error)}`,
+      );
+    }
+    const data = sessions.data.data;
+    const session = Array.isArray(data) && data.length > 0 ? (data[0] as StripeObject) : undefined;
+    if (!session || text(session, 'mode') !== 'payment' || text(session, 'payment_status') !== 'paid') return null;
+    return this.#succeeded(session, 'again');
   }
 
   /** The Checkout Session a PaymentIntent was paid in: the provider's payment as Akoste knows it. */

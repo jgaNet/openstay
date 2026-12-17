@@ -32,6 +32,10 @@
     return;
   }
   document.querySelectorAll('a[data-keep]').forEach(a => a.setAttribute('href', a.getAttribute('href') + S.keep));
+  // Back from the provider's page after an assistant asked for the payment: the booking is shown, and once it reads paid, the
+  // person is sent back to the assistant.
+  const goBack = S.returnTo.take(returned);
+  if (goBack && !location.hash) history.replaceState(null, '', location.pathname + location.search + '#' + returned);
   const listings = new Map();
   async function listingName(id) {
     if (!listings.has(id)) {
@@ -65,7 +69,37 @@
   window.addEventListener('online', route);
   // Back from the provider's page, the browser may show the page from its cache: read the booking again.
   window.addEventListener('pageshow', e => e.persisted && route());
-  route();
+  route().then(() => goBack && backToAssistant(returned, goBack.client));
+
+  // The way back to the assistant that asked for the payment: the booking is read again until its payment is paid (the
+  // provider's word reaches Akoste a moment after the person paid), then the page offers the way back and closes itself where the
+  // browser lets a page close. A payment still not confirmed only offers the way back.
+  async function backToAssistant(id, client) {
+    const known = S.assistantOf(client);
+    const name = known ? known.name : T.yourAssistant;
+    const box = document.createElement('div');
+    box.className = 'back-to-assistant';
+    box.setAttribute('role', 'status');
+    oneView.insertBefore(box, document.getElementById('one-body'));
+    const render = paid => {
+      box.innerHTML = `<p class="alert ${paid ? 'ok' : 'notice'}">${esc((paid ? T.paidBack : T.notPaidBack).replace('{client}', name))}</p>${
+        known
+          ? `<div class="actions"><a class="pill-btn primary" id="back-to" href="${known.home}">${esc(T.backTo.replace('{client}', known.name))}</a></div>`
+          : ''
+      }`;
+    };
+    for (let i = 0; i < 12; i++) {
+      const r = await S.call('/bookings/' + encodeURIComponent(id), { auth }).catch(() => ({ status: 0 }));
+      if (r.status === 200 && r.data && r.data.payment && r.data.payment.status === 'paid') {
+        if (i > 0) await route();
+        render(true);
+        setTimeout(() => window.close(), 2500);
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, i < 4 ? 1000 : 2000));
+    }
+    render(false);
+  }
 
   // ---- the list ----------------------------------------------------------------------------------------------------
   async function list() {
