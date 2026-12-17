@@ -74,6 +74,7 @@ import { GetNoticePreferencesQueryHandler } from '@Contexts/Notifications/Applic
 import { NoticeDelivery } from '@Contexts/Notifications/Application/NoticeDelivery';
 import { IAdministrators } from '@Contexts/Notifications/Domain/Notice/Ports/IAdministrators';
 import { IRecipientLanguages } from '@Contexts/Notifications/Domain/Notice/Ports/IRecipientLanguages';
+import { INotificationSubjects } from '@Contexts/Notifications/Application/Ports/INotificationSubjects';
 import { SettingProposalDecidedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ListingIntegrationEvents';
 import { SettingProposalDecidedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/SettingProposalDecidedIntegrationEventHandler';
 import { SettingProposalNoticeOwing } from '@Contexts/Notifications/Domain/SettingProposalNotice/SettingProposalNoticeOwing';
@@ -121,6 +122,9 @@ import { DepositNoticeOwing } from '@Contexts/Notifications/Domain/DepositNotice
 import { DepositHoldFailedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/DepositHoldFailedIntegrationEventHandler';
 import { DepositHoldFailedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/DepositIntegrationEvents';
 
+/** What a notification is about, read from nothing: every notification is shown alone (ADR 166), where no other context is wired. */
+const NO_SUBJECTS: INotificationSubjects = { ofBooking: async () => null, ofListing: async () => null };
+
 /**
  * The Notifications context, wired to the database. Its notice preferences (request 75) are kept and read whether or not there is a
  * notification service: `module` holds their command and query, and is always registered. The notices are wired to `noticeService`
@@ -167,6 +171,7 @@ export function notificationsWiring(
   messageNoticeWindowSeconds = 900,
   push?: INoticePush & IPushKeyQueries,
   administrators: IAdministrators = { ids: async () => [] },
+  subjects: INotificationSubjects = NO_SUBJECTS,
 ) {
   const preferences = new PostgresNoticePreferences(database);
   const preferenceQueries = new PostgresNoticePreferenceQueries(database);
@@ -216,7 +221,7 @@ export function notificationsWiring(
     queries: [
       new GetNoticePreferencesQueryHandler(preferenceQueries),
       new GetPushKeyQueryHandler(push ?? new NoPushKey()),
-      new GetMyNotificationsQueryHandler(notificationQueries),
+      new GetMyNotificationsQueryHandler(notificationQueries, subjects),
     ],
   });
 

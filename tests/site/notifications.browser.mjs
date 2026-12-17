@@ -51,6 +51,12 @@ const DESKTOP = { viewport: { width: 1280, height: 900 } };
 const minutesAgo = n => new Date(Date.now() - n * 60000).toISOString();
 
 /** The fake API's state: two unread messages, three notifications of which two are new, and what the page sent. */
+/** A 2×2 picture, as a listing's cover. */
+const COVER = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNk2HiFgYGBiYGBgYGBAQAYRAJNfI8x5QAAAABJRU5ErkJggg==',
+  'base64',
+);
+
 function world({ notifications, messages = 2 } = {}) {
   return {
     messages,
@@ -65,6 +71,10 @@ function world({ notifications, messages = 2 } = {}) {
         body: 'Un voyageur demande à réserver votre logement. Répondez avant que la demande expire.',
         url: '/request/#B3',
         at: minutesAgo(5),
+        bookingId: 'B3',
+        listingId: 'L1',
+        listing: { id: 'L1', title: 'Cabane du port', photo: 'https://photos.example/l1.png' },
+        person: { name: 'Marie D.', role: 'traveller' },
       },
       {
         id: 'n2',
@@ -73,6 +83,10 @@ function world({ notifications, messages = 2 } = {}) {
         body: "Un séjour vient d'être réservé dans votre logement.",
         url: '/host/',
         at: minutesAgo(180),
+        bookingId: 'B2',
+        listingId: 'L2',
+        listing: { id: 'L2', title: 'studio <b>bleu</b>', photo: 'javascript:alert(1)' },
+        person: null,
       },
       {
         id: 'n1',
@@ -81,6 +95,10 @@ function world({ notifications, messages = 2 } = {}) {
         body: 'Votre passeport a reçu son premier tampon.',
         url: '/passport/',
         at: minutesAgo(60 * 24 * 3),
+        bookingId: null,
+        listingId: null,
+        listing: null,
+        person: null,
       },
     ],
     // n1 was read before: n2 and n3 are new.
@@ -136,6 +154,9 @@ async function open(path, { device = DESKTOP, colorScheme = 'light', w = world()
         body: data === undefined || data === null ? '' : JSON.stringify(data),
       });
     }
+    // A listing's cover: a small picture of its own.
+    if (url.startsWith('https://photos.example/'))
+      return route.fulfill({ status: 200, contentType: 'image/png', body: COVER });
     return route.fulfill({ status: 200, contentType: 'text/html', body: '<title>mocked</title>' });
   });
   await context.addInitScript(() => {
@@ -255,5 +276,33 @@ test('with nothing yet, the page says so, marks nothing, and the icon is cleared
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
+  }
+});
+
+test('each notification shows the listing it is about and the other side of the stay, every text escaped', async () => {
+  for (const [path, line] of [
+    ['/notifications/', 'Cabane du port · Marie D., voyageur'],
+    ['/en/notifications/', 'Cabane du port · Marie D., traveller'],
+  ]) {
+    const { page, context, errors } = await open(path, { wait: '.notice-item' });
+    try {
+      const [requested, booked, welcome] = await page.locator('.notice-item').all();
+      // The cover, as a thumbnail that says nothing a screen reader would read twice.
+      const cover = requested.locator('img.notice-thumb');
+      assert.equal(await cover.getAttribute('src'), 'https://photos.example/l1.png');
+      assert.equal(await cover.getAttribute('alt'), '');
+      await page.waitForFunction(() => document.querySelector('img.notice-thumb')?.naturalWidth > 0);
+      assert.equal((await requested.locator('.notice-about').textContent()).trim(), line);
+      // A cover that is no web address is not used: the tile shows the title's initial; the title is text.
+      assert.equal(await booked.locator('img').count(), 0);
+      assert.equal((await booked.locator('.notice-thumb.is-empty').textContent()).trim(), 's');
+      assert.equal((await booked.locator('.notice-about').textContent()).trim(), 'studio <b>bleu</b>');
+      assert.equal(await booked.locator('.notice-about b').count(), 0);
+      // A notification about the account itself shows neither.
+      assert.equal(await welcome.locator('.notice-thumb, .notice-about').count(), 0);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
   }
 });

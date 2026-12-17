@@ -563,6 +563,23 @@ relationships:
       carries the language of the account it is for, as it was when the notice arose (feature 86, ADR 85). Notifications asks in its
       own words, through the port IRecipientLanguages it owns, when a notice is owed, and keeps the answer in the notice; the adapter
       that answers it reads Accounts' read model, as Booking's and Reviews' adapters do (ADR 3). The contract is RecipientLanguages.
+      The name an inbox shows of the other side of a stay (ADR 166) is read from the passport through INotificationSubjects.
+  - upstream: Booking
+    downstream: Notifications
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A notification about a stay is shown with the other side of it: its traveller for the host, its host for the traveller (ADR
+      166). Who stays and who hosts are Booking's facts: Notifications asks, when its inbox is read, through the port
+      INotificationSubjects it owns, answered by an adapter over Booking's read model (with Listings' and Accounts'), and keeps nothing.
+  - upstream: Listings
+    downstream: Notifications
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A notification about a stay or a listing is shown with the listing's title and cover (ADR 166). What a listing is called and
+      what it looks like are Listings' facts and change after the notice was owed: Notifications asks when its inbox is read, through
+      the port INotificationSubjects it owns, answered by an adapter over Listings' read model.
   - upstream: Messaging
     downstream: Notifications
     patterns: [published-language, anti-corruption-layer]

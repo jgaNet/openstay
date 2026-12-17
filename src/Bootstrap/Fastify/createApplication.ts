@@ -97,6 +97,8 @@ import { reportRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
 import { AccountsAdministrators as NotificationsAccountsAdministrators } from '@Contexts/Notifications/Infrastructure/AccountsAdministrators';
 import { AccountsRecipientLanguages } from '@Contexts/Notifications/Infrastructure/AccountsRecipientLanguages';
+import { PostgresPassportQueries } from '@Contexts/Accounts/Infrastructure/PostgresPassportQueries';
+import { NotificationSubjects } from '@Contexts/Notifications/Infrastructure/NotificationSubjects';
 import { AccountsRecipientAddresses } from '@Contexts/Notifications/Infrastructure/AccountsRecipientAddresses';
 import { HttpNoticeService } from '@Contexts/Notifications/Infrastructure/HttpNoticeService';
 import { Mailer, smtpMailer, SmtpNoticeService } from '@Contexts/Notifications/Infrastructure/SmtpNoticeService';
@@ -992,6 +994,11 @@ export async function createApplication({
     messageNoticeWindowSeconds,
     push,
     new NotificationsAccountsAdministrators(accounts.accountQueries),
+    new NotificationSubjects(
+      new PostgresBookingQueries(database, clock),
+      listings.listingQueries,
+      new PostgresPassportQueries(database),
+    ),
   );
 
   const app = new FastifyApplication({
