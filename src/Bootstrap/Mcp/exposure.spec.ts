@@ -111,6 +111,7 @@ describe('the exposure fragments', () => {
       'get_issued_invoices',
       'get_listing_bookings',
       'get_listing_checklist',
+      'get_listing_history',
       'get_listing_settings',
       'get_listing_to_moderate',
       'get_listing_translations',

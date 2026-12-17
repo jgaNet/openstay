@@ -563,6 +563,23 @@ relationships:
       carries the language of the account it is for, as it was when the notice arose (feature 86, ADR 85). Notifications asks in its
       own words, through the port IRecipientLanguages it owns, when a notice is owed, and keeps the answer in the notice; the adapter
       that answers it reads Accounts' read model, as Booking's and Reviews' adapters do (ADR 3). The contract is RecipientLanguages.
+      The name an inbox shows of the other side of a stay (ADR 168) is read from the passport through INotificationSubjects.
+  - upstream: Booking
+    downstream: Notifications
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A notification about a stay is shown with the other side of it: its traveller for the host, its host for the traveller (ADR
+      166). Who stays and who hosts are Booking's facts: Notifications asks, when its inbox is read, through the port
+      INotificationSubjects it owns, answered by an adapter over Booking's read model (with Listings' and Accounts'), and keeps nothing.
+  - upstream: Listings
+    downstream: Notifications
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A notification about a stay or a listing is shown with the listing's title and cover (ADR 168). What a listing is called and
+      what it looks like are Listings' facts and change after the notice was owed: Notifications asks when its inbox is read, through
+      the port INotificationSubjects it owns, answered by an adapter over Listings' read model.
   - upstream: Messaging
     downstream: Notifications
     patterns: [published-language, anti-corruption-layer]
@@ -854,6 +871,22 @@ relationships:
       keeps the reviews and decides when they are published. Accounts asks, in its own words, what hosts said of the traveller's
       stays through a port it owns (StayAppreciations), answered from Reviews' read model when the passport is read, so Accounts
       keeps no copy of a review (ADR 146).
+  - upstream: Support
+    downstream: Listings
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A listing's history shows the claims made about its stays, opened and decided (ADR 167). The claims are Support's facts:
+      Listings asks, when the history is read, through the port IListingClaims it owns, answered from Support's read model, and keeps
+      nothing.
+  - upstream: Moderation
+    downstream: Listings
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      An administrator reads in a listing's history the reports made about it and what was decided on each (ADR 167). The reports are
+      Moderation's facts: Listings asks, when the history is read, through the port IListingReports it owns, answered from
+      Moderation's read model, and keeps nothing.
   - upstream: Reviews
     downstream: Listings
     patterns: [customer-supplier, anti-corruption-layer]

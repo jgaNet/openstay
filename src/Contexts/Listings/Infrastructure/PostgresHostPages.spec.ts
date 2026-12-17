@@ -18,7 +18,7 @@ let pages: PostgresHostPages;
 let queries: PostgresHostPageQueries;
 beforeEach(async () => {
   database = await openEphemeralDatabase();
-  new PostgresListings(database);
+  new PostgresListings(database, () => new Date('2026-12-17T10:00:00.000Z'));
   pages = new PostgresHostPages(database);
   queries = new PostgresHostPageQueries(database);
   await database.migrate();

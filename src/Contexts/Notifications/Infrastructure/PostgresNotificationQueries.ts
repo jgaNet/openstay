@@ -3,13 +3,19 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
 import { INoticePositions } from '@Contexts/Notifications/Domain/Inbox/Ports/INoticePositions';
 import { INotificationQueries } from '@Contexts/Notifications/Domain/Inbox/Ports/INotificationQueries';
-import { NotificationsView, NotificationView } from '@Contexts/Notifications/Domain/Inbox/ReadModels';
+import { ListedNotification, ListedNotifications } from '@Contexts/Notifications/Domain/Inbox/ReadModels';
 import { LISTED_KINDS, notificationWordsOf } from '@Contexts/Notifications/Infrastructure/NotificationWording';
 import { NOTIFICATION_INBOXES_SCHEMA } from '@Contexts/Notifications/Infrastructure/PostgresNotificationInboxes';
 import { NoticeRow, toSnapshot } from '@Contexts/Notifications/Infrastructure/PostgresNotices';
 
 /** The notices owed to an account and listed: its own as a host (`host_id`) or as itself (`account_id`), of a listed kind. */
 const MINE = '(host_id = ? OR account_id = ?) AND kind = ANY(?)';
+
+/** The id a notice names under `key` (`bookingId`, `listingId`), or null when it names none. */
+function idNamed(notice: object, key: 'bookingId' | 'listingId'): string | null {
+  const value = (notice as Record<string, unknown>)[key];
+  return typeof value === 'string' && value ? value : null;
+}
 
 /**
  * The inbox read from the notices' own table: an account's notices of the listed kinds, newest first by the order they were owed in
@@ -32,7 +38,7 @@ export class PostgresNotificationQueries implements INotificationQueries, INotic
     return row ? Number(row.seq) : null;
   }
 
-  async listFor(accountId: string, limit: number): Promise<NotificationsView> {
+  async listFor(accountId: string, limit: number): Promise<ListedNotifications> {
     const mark = await this.database.get<{ read_position: number | null }>(
       'SELECT read_position FROM notification_inboxes WHERE account_id = ?',
       accountId,
@@ -53,7 +59,7 @@ export class PostgresNotificationQueries implements INotificationQueries, INotic
       readUpTo,
     );
 
-    const notifications: NotificationView[] = [];
+    const notifications: ListedNotification[] = [];
     for (const row of rows) {
       const notice = toSnapshot(row);
       const words = notificationWordsOf(notice as NoticeToSend);
@@ -64,6 +70,9 @@ export class PostgresNotificationQueries implements INotificationQueries, INotic
         ...words,
         at: notice.acceptedAt,
         unread: Number(row.seq) > readUpTo,
+        bookingId: idNamed(notice, 'bookingId'),
+        listingId: idNamed(notice, 'listingId'),
+        language: notice.lang,
       });
     }
     return { unread: Number(unread?.count ?? 0), notifications };

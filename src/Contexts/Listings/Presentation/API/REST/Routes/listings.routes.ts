@@ -51,6 +51,7 @@ import {
   RefuseListingVerificationBodySchema,
   RefuseListingVerificationResSchema,
   GetListingVerificationResSchema,
+  GetListingHistoryResSchema,
   ListVerificationRequestsResSchema,
   GetListingToModerateResSchema,
   AddListingPhotoQuerySchema,
@@ -364,6 +365,12 @@ export const listingRoutes = function (
     '/listings/:id/verification-request',
     { schema: { tags: ['listings'], response: ActionResSchema } },
     controller.requestVerification.bind(controller),
+  );
+
+  fastify.get(
+    '/listings/:id/history',
+    { schema: { tags: ['listings'], response: GetListingHistoryResSchema } },
+    controller.getHistory.bind(controller),
   );
 
   fastify.get(

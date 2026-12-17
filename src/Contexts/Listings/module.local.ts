@@ -127,6 +127,10 @@ import { RequestListingVerificationCommandHandler } from '@Contexts/Listings/App
 import { RefuseListingVerificationCommandEvent } from '@Contexts/Listings/Application/Commands/RefuseListingVerification/RefuseListingVerificationCommandEvent';
 import { RefuseListingVerificationCommandHandler } from '@Contexts/Listings/Application/Commands/RefuseListingVerification/RefuseListingVerificationCommandHandler';
 import { ListingVerificationRefusedHandler } from '@Contexts/Listings/Application/Events/ListingVerificationRefusedHandler';
+import {
+  GetListingHistoryQueryHandler,
+  ListingHistorySources,
+} from '@Contexts/Listings/Application/Queries/GetListingHistory/GetListingHistoryQueryHandler';
 import { GetListingVerificationQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingVerification/GetListingVerificationQueryHandler';
 import { GetListingToModerateQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingToModerate/GetListingToModerateQueryHandler';
 import { ListVerificationRequestsQueryHandler } from '@Contexts/Listings/Application/Queries/ListVerificationRequests/ListVerificationRequestsQueryHandler';
@@ -191,7 +195,7 @@ import { PostgresHostPageQueries } from '@Contexts/Listings/Infrastructure/Postg
  * an account is a host: the composition root gives the adapter over Accounts' read model (ADR 3). `collaborators`
  * answers whether an account owns an organisation, for a move into it (ADR 26). `pricing` answers the discounts and the
  * extra guest fee a listing shows, from Pricing (ADR 45). `ratings` answers a listing's rating, from Reviews' published reviews as of
- * `clock`'s day (ADR 61). `administrators` answers whether an account is an administrator, who alone reinstates a listing, verifies it or refuses its verification request (ADR 3); the verification documents' bytes are kept apart in `PostgresVerificationDocumentFiles`, written and deleted in the handlers' transactions (feature 106). `commitments` answers whether a listing has a booking or a quote still valid, from Booking, before its currency changes (ADR 86). `photoFiles` is the object store the photos' bytes are kept in — the bucket, the local stand-in, or the one that refuses `PhotosNotConfigured` — and `photoFetcher` answers what an address holds for the assistant's way in; both come from the composition root (feature listing-photos, ADR 108). Hotels' units (ADR 109) are drafted, published and kept out of the search on its word, through the same `cityRegistrations` and `termsAcceptances` a host's publication asks. `approvals` uses and gives back the person's approval a publication or an archival runs on, when an agent asks for one (ADR 100), and an administrator's approval of a decision on a verification request or a reinstatement (ADR 117). `geocoder` places a listing from its address, when its host gives one rather than the coordinates; the time zone of the place is read from the zones' boundaries, with no outside system (`BoundariesTimeZoneLocator`). `site` is the front end's address, under which the checklist of a listing's journey names the pages a host acts on, and a verification request names the administrators' page where its documents are read (ADR 117). `followedCalendars` answers whether a listing follows outside calendars, from Booking, for the checklist's advice to take bookings on request (the calendar-sync-health storm). It returns the module and the read model, which the composition root gives to Booking's search (ADR 4).
+ * `clock`'s day (ADR 61). `administrators` answers whether an account is an administrator, who alone reinstates a listing, verifies it or refuses its verification request (ADR 3); the verification documents' bytes are kept apart in `PostgresVerificationDocumentFiles`, written and deleted in the handlers' transactions (feature 106). `commitments` answers whether a listing has a booking or a quote still valid, from Booking, before its currency changes (ADR 86). `photoFiles` is the object store the photos' bytes are kept in — the bucket, the local stand-in, or the one that refuses `PhotosNotConfigured` — and `photoFetcher` answers what an address holds for the assistant's way in; both come from the composition root (feature listing-photos, ADR 108). Hotels' units (ADR 109) are drafted, published and kept out of the search on its word, through the same `cityRegistrations` and `termsAcceptances` a host's publication asks. `approvals` uses and gives back the person's approval a publication or an archival runs on, when an agent asks for one (ADR 100), and an administrator's approval of a decision on a verification request or a reinstatement (ADR 117). `geocoder` places a listing from its address, when its host gives one rather than the coordinates; the time zone of the place is read from the zones' boundaries, with no outside system (`BoundariesTimeZoneLocator`). `site` is the front end's address, under which the checklist of a listing's journey names the pages a host acts on, and a verification request names the administrators' page where its documents are read (ADR 117). `followedCalendars` answers whether a listing follows outside calendars, from Booking, for the checklist's advice to take bookings on request (the calendar-sync-health storm). `history` reads, each from the context that keeps it, what a listing's history tells besides its own facts: its bookings, reviews, claims, reports and the names of the people in it (ADR 167). It returns the module and the read model, which the composition root gives to Booking's search (ADR 4).
  */
 export function listingsWiring(
   database: PostgresDatabase,
@@ -211,8 +215,9 @@ export function listingsWiring(
   geocoder: IAddressGeocoder,
   site: string,
   followedCalendars: IFollowedCalendars,
+  history: ListingHistorySources,
 ): { module: Module; listingQueries: IListingQueries } {
-  const listings = new PostgresListings(database);
+  const listings = new PostgresListings(database, clock);
   const zones = new BoundariesTimeZoneLocator();
   const listingQueries = new PostgresListingQueries(database);
   const settingProposals = new PostgresSettingProposals(database);
@@ -436,6 +441,7 @@ export function listingsWiring(
       new GetPhotoUploadLinkQueryHandler(listings, clock),
       new GetMyFavouritesQueryHandler(favouriteQueries),
       new GetListingVerificationQueryHandler(listingQueries, collaborators),
+      new GetListingHistoryQueryHandler(listingQueries, collaborators, administrators, history),
       new ListVerificationRequestsQueryHandler(listingQueries, administrators, site),
       new GetListingToModerateQueryHandler(listingQueries, administrators, site),
       new GetVerificationDocumentQueryHandler(listingQueries, administrators),

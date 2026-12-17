@@ -1,0 +1,16 @@
+operation: GetListingHistory
+context: Listings
+mcp:
+  name: get_listing_history
+  description: >-
+    What happened at a listing, newest first: its own changes, its bookings and what became of each, the reviews of its stays, its
+    claims and, for an administrator, the reports about it, with who did it and when. The host side reads everything but the
+    reports, with Akoste's decisions unauthored; a traveller reads their own stays there; anyone else is refused.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [booking:read]
+execution:
+  idempotent: true

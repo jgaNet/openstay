@@ -36,7 +36,7 @@ let rewrites: PostgresListingPhotoRewrites;
 
 beforeEach(async () => {
   database = await openEphemeralDatabase();
-  listings = new PostgresListings(database);
+  listings = new PostgresListings(database, () => new Date('2026-12-17T10:00:00.000Z'));
   files = new PostgresListingPhotoFiles(database, () => 'https://akoste.test');
   rewrites = new PostgresListingPhotoRewrites(database);
   await database.migrate();

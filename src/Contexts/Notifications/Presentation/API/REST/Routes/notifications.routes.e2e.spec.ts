@@ -15,6 +15,10 @@ type Notification = {
   url: string;
   at: string | null;
   unread: boolean;
+  bookingId: string | null;
+  listingId: string | null;
+  listing: { id: string; title: string; photo: string | null } | null;
+  person: { name: string; role: 'traveller' | 'host' } | null;
 };
 type Notifications = { unread: number; notifications: Notification[] };
 
@@ -135,6 +139,10 @@ describe('the notifications of an account', () => {
         url: `/en/request/#${requested}`,
         at: expect.any(String),
         unread: true,
+        bookingId: requested,
+        listingId: onRequest,
+        listing: { id: onRequest, title: 'A place', photo: null },
+        person: null,
       },
       {
         id: expect.any(String),
@@ -146,9 +154,12 @@ describe('the notifications of an account', () => {
         url: '/en/host/',
         at: expect.any(String),
         unread: true,
+        bookingId: confirmed,
+        listingId: instant,
+        listing: { id: instant, title: 'A place', photo: null },
+        person: null,
       },
     ]);
-    expect(confirmed).toEqual(expect.any(String));
     expect(listed.notifications.some(each => each.kind === 'message')).toBe(false);
 
     // The traveller hears of what became of the request; the host's notices are not theirs.
@@ -156,6 +167,38 @@ describe('the notifications of an account', () => {
     const travellers = await until(traveller, 1);
     expect(travellers.notifications.map(each => each.kind)).toEqual(['booking-accepted']);
     expect(travellers.notifications[0]).toMatchObject({ title: 'Request accepted', url: `/en/bookings/#${requested}` });
+  }, 30_000);
+
+  it('shows each notification with its listing and the other side of the stay, as each reads it, the names given later included', async () => {
+    const host = await account('inbox-host-3@example.com', ['host']);
+    const traveller = await account('inbox-traveller-3@example.com', ['traveller']);
+    const onRequest = await listing(host, 'request');
+    const requested = (await book(traveller, onRequest, '2027-09-02', '2027-09-05')).result!.id;
+    const describe = (firstName: string, lastName: string, token: string) =>
+      command(
+        'PUT',
+        '/accounts/me/passport',
+        { firstName, lastName, presentation: '', languages: [], city: '' },
+        token,
+      );
+
+    // Named after the notice was owed: the inbox reads the name when it is read.
+    await describe('marie', 'dupont', traveller);
+    await describe('Jo', '', host);
+    expect((await until(host, 1)).notifications[0]).toMatchObject({
+      kind: 'booking-requested',
+      bookingId: requested,
+      listing: { id: onRequest, title: 'A place', photo: null },
+      person: { name: 'marie D.', role: 'traveller' },
+    });
+
+    await command('POST', `/bookings/${requested}/accept`, undefined, host);
+    expect((await until(traveller, 1)).notifications[0]).toMatchObject({
+      kind: 'booking-accepted',
+      listingId: onRequest,
+      listing: { id: onRequest, title: 'A place' },
+      person: { name: 'Jo', role: 'host' },
+    });
   }, 30_000);
 
   it('marks read up to a notification, only forward, and refuses one that is not the account’s', async () => {

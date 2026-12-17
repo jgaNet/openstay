@@ -29,7 +29,7 @@ let listings: PostgresListings;
 let queries: PostgresListingQueries;
 beforeEach(async () => {
   database = await openEphemeralDatabase();
-  listings = new PostgresListings(database);
+  listings = new PostgresListings(database, () => new Date('2026-12-17T10:00:00.000Z'));
   queries = new PostgresListingQueries(database);
   await database.migrate();
 });

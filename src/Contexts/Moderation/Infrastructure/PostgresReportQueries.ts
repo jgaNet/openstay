@@ -53,25 +53,16 @@ export class PostgresReportQueries implements IReportQueries {
 
   async read(id: string): Promise<ReportReadModel | null> {
     const row = await this.database.get<Row>('SELECT * FROM moderation_case_reports WHERE id = ?', id);
-    if (!row) return null;
-    return {
-      ...queueItem(row),
-      status: STATUS[row.status],
-      note: row.note,
-      closedBy: row.closed_by,
-      closedAt: row.closed_at,
-      appeal:
-        row.appeal_status === null
-          ? null
-          : {
-              status: APPEAL_STATUS[row.appeal_status],
-              reason: row.appeal_reason!,
-              madeAt: row.appeal_made_at!,
-              note: row.appeal_note,
-              answeredBy: row.appeal_answered_by,
-              answeredAt: row.appeal_answered_at,
-            },
-    };
+    return row ? readModel(row) : null;
+  }
+
+  async listAbout(kind: ReportKind, subjectId: string): Promise<ReportReadModel[]> {
+    const rows = await this.database.all<Row>(
+      'SELECT * FROM moderation_case_reports WHERE subject_kind = ? AND subject_id = ? ORDER BY reported_at, seq',
+      kind,
+      subjectId,
+    );
+    return rows.map(readModel);
   }
 
   async listOpenAppeals(): Promise<AppealQueueItem[]> {
@@ -118,5 +109,26 @@ function queueItem(row: Row): ReportQueueItem {
     reason: row.reason,
     details: row.details,
     createdAt: row.reported_at,
+  };
+}
+
+function readModel(row: Row): ReportReadModel {
+  return {
+    ...queueItem(row),
+    status: STATUS[row.status],
+    note: row.note,
+    closedBy: row.closed_by,
+    closedAt: row.closed_at,
+    appeal:
+      row.appeal_status === null
+        ? null
+        : {
+            status: APPEAL_STATUS[row.appeal_status],
+            reason: row.appeal_reason!,
+            madeAt: row.appeal_made_at!,
+            note: row.appeal_note,
+            answeredBy: row.appeal_answered_by,
+            answeredAt: row.appeal_answered_at,
+          },
   };
 }

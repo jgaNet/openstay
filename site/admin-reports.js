@@ -52,7 +52,7 @@
     const el = document.createElement('section');
     el.className = 'auth-card listing-card report-item';
     el.innerHTML = `
-      <div class="one-head"><div><h3>${kind(item.kind)}</h3><p class="muted">${T.reportedOn.replace('{when}', when(item.createdAt))} · ${esc(item.subjectId)}</p></div></div>
+      <div class="one-head"><div><h3>${kind(item.kind)}</h3><p class="muted">${T.reportedOn.replace('{when}', when(item.createdAt))} · ${esc(item.subjectId)}${item.kind === 'listing' ? ` · <a href="../../listing-history/${S.keep}#${encodeURIComponent(item.subjectId)}" data-history>${esc(T.history)}</a>` : ''}</p></div></div>
       <p>${esc(item.reason)}</p>${item.details ? `<p class="muted">${esc(item.details)}</p>` : ''}
       <details class="report"><summary>${T.uphold}</summary>${noteForm('uphold', T.upholdBtn, true)}</details>
       <details class="report"><summary>${T.dismiss}</summary>${noteForm('dismiss', T.dismissBtn)}</details>`;

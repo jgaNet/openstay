@@ -66,6 +66,12 @@ import { BookingBookingCounts as BackofficeBookingCounts } from '@Contexts/Backo
 import { PaymentsPaymentCounts as BackofficePaymentCounts } from '@Contexts/Backoffice/Infrastructure/PaymentsPaymentCounts';
 import { ModerationReportCounts as BackofficeReportCounts } from '@Contexts/Backoffice/Infrastructure/ModerationReportCounts';
 import { SupportSupportCounts as BackofficeSupportCounts } from '@Contexts/Backoffice/Infrastructure/SupportSupportCounts';
+import { BookingHistoriesOfListings } from '@Contexts/Listings/Infrastructure/BookingHistoriesOfListings';
+import { ReviewHistoryOfListings } from '@Contexts/Listings/Infrastructure/ReviewHistoryOfListings';
+import { ClaimsOfListings } from '@Contexts/Listings/Infrastructure/ClaimsOfListings';
+import { ReportsOfListings } from '@Contexts/Listings/Infrastructure/ReportsOfListings';
+import { PeopleOfListings } from '@Contexts/Listings/Infrastructure/PeopleOfListings';
+import { PostgresPassportQueries } from '@Contexts/Accounts/Infrastructure/PostgresPassportQueries';
 import { PostgresReportQueries } from '@Contexts/Moderation/Infrastructure/PostgresReportQueries';
 import { PostgresClaimQueries } from '@Contexts/Support/Infrastructure/PostgresClaimQueries';
 import { PostgresTicketQueries } from '@Contexts/Support/Infrastructure/PostgresTicketQueries';
@@ -97,6 +103,7 @@ import { reportRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
 import { AccountsAdministrators as NotificationsAccountsAdministrators } from '@Contexts/Notifications/Infrastructure/AccountsAdministrators';
 import { AccountsRecipientLanguages } from '@Contexts/Notifications/Infrastructure/AccountsRecipientLanguages';
+import { NotificationSubjects } from '@Contexts/Notifications/Infrastructure/NotificationSubjects';
 import { AccountsRecipientAddresses } from '@Contexts/Notifications/Infrastructure/AccountsRecipientAddresses';
 import { HttpNoticeService } from '@Contexts/Notifications/Infrastructure/HttpNoticeService';
 import { Mailer, smtpMailer, SmtpNoticeService } from '@Contexts/Notifications/Infrastructure/SmtpNoticeService';
@@ -716,6 +723,15 @@ export async function createApplication({
     webOrigins[0] ?? publicUrl ?? `http://localhost:${port}`,
     // The checklist advises bookings on request for a listing that follows outside calendars, which Booking answers (calendar-sync-health).
     new BookingFollowedCalendars(new PostgresOutsideCalendarQueries(database)),
+    // A listing's history reads its bookings, the reviews of its stays, its claims, the reports about it and the names of the people
+    // it speaks of, each from the read model of the context that keeps them (ADR 167).
+    {
+      bookings: new BookingHistoriesOfListings(new PostgresBookingQueries(database, clock)),
+      reviews: new ReviewHistoryOfListings(new PostgresStayReviewQueries(database)),
+      claims: new ClaimsOfListings(new PostgresClaimQueries(database)),
+      reports: new ReportsOfListings(new PostgresReportQueries(database)),
+      people: new PeopleOfListings(new PostgresPassportQueries(database)),
+    },
   );
   // Pricing is declared after Listings: its copy of the prices reads the listings' tables (ADR 45). It asks Listings whose listing it
   // is, and Accounts who manages the organisation it is in, over their read models.
@@ -992,6 +1008,11 @@ export async function createApplication({
     messageNoticeWindowSeconds,
     push,
     new NotificationsAccountsAdministrators(accounts.accountQueries),
+    new NotificationSubjects(
+      new PostgresBookingQueries(database, clock),
+      listings.listingQueries,
+      new PostgresPassportQueries(database),
+    ),
   );
 
   const app = new FastifyApplication({

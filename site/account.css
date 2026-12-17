@@ -1992,8 +1992,42 @@
   color: var(--ink);
   text-decoration: none;
 }
+.notice-item a.has-thumb {
+  grid-template-columns: 12px 56px 1fr;
+}
 .notice-item a:hover {
   border-color: var(--teal);
+}
+/* The listing a notification is about (ADR 168): its cover, or its initial on a tinted tile. */
+.notice-thumb {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: var(--teal-soft);
+}
+.notice-thumb.is-empty {
+  display: grid;
+  place-items: center;
+  color: var(--teal-ink);
+  font: 600 1.3rem var(--display, inherit);
+  text-transform: uppercase;
+}
+.notice-about {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .notice-item a.has-thumb {
+    grid-template-columns: 12px 44px 1fr;
+    gap: 10px;
+  }
+  .notice-thumb {
+    width: 44px;
+    height: 44px;
+  }
 }
 .notice-item a:focus-visible {
   outline: 3px solid var(--sun);
@@ -2208,4 +2242,79 @@ html :where(.fold, .subfold) p {
 .terms-preview .terms-text {
   margin-top: 12px;
   max-height: 480px;
+}
+
+/* A listing's history (ADR 167): the days, newest first, each a list of what happened, marked by what it is about. */
+.history-day {
+  padding: 0;
+}
+.history-day h2 {
+  margin: 22px 0 8px;
+  font-size: 0.95rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 6px;
+  border-left: 2px solid var(--line);
+  display: grid;
+  gap: 4px;
+}
+.history-item {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  gap: 12px;
+  padding: 8px 0 8px 0;
+  margin-left: -13px;
+}
+.history-mark {
+  width: 12px;
+  height: 12px;
+  margin-top: 5px;
+  border-radius: 999px;
+  border: 2px solid var(--surface);
+  background: var(--teal);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.history-item[data-about='booking'] .history-mark {
+  background: var(--sun);
+}
+.history-item[data-about='review'] .history-mark {
+  background: var(--teal-soft);
+  box-shadow: 0 0 0 2px var(--teal);
+}
+.history-item[data-about='claim'] .history-mark,
+.history-item[data-about='report'] .history-mark {
+  background: var(--surface);
+  box-shadow: 0 0 0 2px var(--sun);
+}
+.history-item[data-role='akoste'] .history-mark {
+  background: var(--ink);
+}
+.history-text p {
+  margin: 0;
+}
+.history-meta {
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin-top: 2px;
+}
+.history-quote {
+  display: block;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--line);
+  color: var(--ink);
+  font-size: 0.92rem;
+  quotes: none;
+}
+.history-filters .chip[aria-pressed='true'] {
+  color: var(--ink);
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+#read-as {
+  margin-top: 4px;
 }

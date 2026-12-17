@@ -34,6 +34,7 @@ import { RemoveListingPhotoCommandEvent } from '@Contexts/Listings/Application/C
 import { ReorderListingPhotosCommandEvent } from '@Contexts/Listings/Application/Commands/ReorderListingPhotos/ReorderListingPhotosCommandEvent';
 import { TranslateListingCommandEvent } from '@Contexts/Listings/Application/Commands/TranslateListing/TranslateListingCommandEvent';
 import { GetListingQueryHandler } from '@Contexts/Listings/Application/Queries/GetListing/GetListingQueryHandler';
+import { GetListingHistoryQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingHistory/GetListingHistoryQueryHandler';
 import { GetListingTranslationsQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingTranslations/GetListingTranslationsQueryHandler';
 import { GetListingSettingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetListingSettings/GetListingSettingsQueryHandler';
 import { GetMyListingsQueryHandler } from '@Contexts/Listings/Application/Queries/GetMyListings/GetMyListingsQueryHandler';
@@ -53,6 +54,7 @@ import {
   GetListingChecklistResSchema,
   GetListingResSchema,
   GetListingTranslationsResSchema,
+  GetListingHistoryResSchema,
   GetMyListingsResSchema,
   ListingPhotosResultSchema,
   LocateListingBodySchema,
@@ -546,6 +548,22 @@ export const listingOperations: Operation[] = [
         .getQuery(GetListingTranslationsQueryHandler)
         .handle({ listingId: String(input.listingId) }, context);
       return result.isFailure() ? result : Result.ok({ items: result.data });
+    },
+  },
+  // What happened at a listing, as the caller reads it: its host side, a traveller of it, or an administrator (ADR 167).
+  {
+    name: 'GetListingHistory',
+    kind: 'query',
+    context: 'Listings',
+    anonymous: false,
+    idempotent: true,
+    input: { type: 'object', required: ['listingId'], properties: { listingId: { type: 'string' } } },
+    output: answer(GetListingHistoryResSchema as unknown as Answers),
+    async run(input, context, application) {
+      return application
+        .getModule('Listings')
+        .getQuery(GetListingHistoryQueryHandler)
+        .handle({ listingId: String(input.listingId) }, context);
     },
   },
   // Pricing: each command answers the listing, whose discounts and extra guest fee Pricing states (ADR 45); the nightly prices

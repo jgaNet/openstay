@@ -3,6 +3,8 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 
 import { Listing, ListingSnapshot } from '@Contexts/Listings/Domain/Listing/Listing';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
+import { ListingChange } from '@Contexts/Listings/Domain/Listing/ListingChange';
+import { Clock } from '@SharedKernel/Application/Clock';
 
 import { LISTING_PHOTO_REWRITES_SCHEMA } from './PostgresListingPhotoRewrites';
 
@@ -168,6 +170,37 @@ export const LISTINGS_SCHEMA = `
   ALTER TABLE listing_photos ADD COLUMN IF NOT EXISTS sha256 TEXT;
 `;
 
+/**
+ * Every change of a listing, with the account that made it (null for the platform), its details and when, in the order it
+ * happened (`seq`). Written with the listing, in the same transaction (ADR 167). A read model of the listing's own facts.
+ */
+export const LISTING_HISTORY_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS listing_history (
+    seq BIGSERIAL PRIMARY KEY,
+    listing_id TEXT NOT NULL,
+    fact TEXT NOT NULL,
+    by_account TEXT,
+    details_json TEXT NOT NULL DEFAULT '{}',
+    at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS listing_history_by_listing ON listing_history (listing_id);
+`;
+
+/**
+ * The history came after the listings (ADR 167): a listing that has none is told drafted by its host — at its first publication
+ * when it has one, the store knowing no earlier time, undated otherwise — and published at its first publication, by its host.
+ * It gives entries only to a listing with no history, so it adds nothing once every listing has one.
+ */
+export const LISTING_HISTORY_BACKFILL = `
+  INSERT INTO listing_history (listing_id, fact, by_account, details_json, at)
+  SELECT l.id, e.fact, l.host_id, '{}', l.first_published_at
+  FROM listings l
+  CROSS JOIN (VALUES (1, 'ListingDrafted'), (2, 'ListingPublished')) AS e(n, fact)
+  WHERE NOT EXISTS (SELECT 1 FROM listing_history h WHERE h.listing_id = l.id)
+    AND (e.n = 1 OR l.first_published_at IS NOT NULL)
+  ORDER BY l.seq ASC, e.n ASC;
+`;
+
 type Row = {
   id: string;
   host_id: string;
@@ -257,8 +290,14 @@ type PhotoRow = {
  * handler re-decides.
  */
 export class PostgresListings implements IListingRepository {
-  constructor(private readonly database: PostgresDatabase) {
+  constructor(
+    private readonly database: PostgresDatabase,
+    /** The one clock (DOMAIN-ONE-CLOCK): the time each change of the listing's history is stored at (ADR 167). */
+    private readonly clock: Clock,
+  ) {
     database.declare('listings', LISTINGS_SCHEMA);
+    database.declare('listings', LISTING_HISTORY_SCHEMA);
+    database.declare('listings', LISTING_HISTORY_BACKFILL);
     // The read models read which photos the backfill refused (ADR 160): the table is there wherever the listings are.
     database.declare('listings', LISTING_PHOTO_REWRITES_SCHEMA);
   }
@@ -404,6 +443,7 @@ export class PostgresListings implements IListingRepository {
       await this.saveTranslations(s.id, s.translations);
       await this.saveVerificationDocuments(s.id, s.verificationDocuments);
       await this.savePhotos(s.id, s.photos);
+      await this.writeChanges(s.id, listing.changes());
       return Result.ok();
     }
 
@@ -467,7 +507,24 @@ export class PostgresListings implements IListingRepository {
     await this.saveTranslations(s.id, s.translations);
     await this.saveVerificationDocuments(s.id, s.verificationDocuments);
     await this.savePhotos(s.id, s.photos);
+    await this.writeChanges(s.id, listing.changes());
     return Result.ok();
+  }
+
+  /** The changes made since the listing was read, stored with it in the same transaction, at the one clock's time (ADR 167). */
+  private async writeChanges(listingId: string, changes: ListingChange[]): Promise<void> {
+    if (changes.length === 0) return;
+    const at = this.clock().toISOString();
+    for (const change of changes) {
+      await this.database.run(
+        'INSERT INTO listing_history (listing_id, fact, by_account, details_json, at) VALUES (?, ?, ?, ?, ?)',
+        listingId,
+        change.fact,
+        change.by,
+        JSON.stringify(change.details),
+        at,
+      );
+    }
   }
 
   /**
