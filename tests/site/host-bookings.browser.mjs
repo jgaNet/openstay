@@ -286,6 +286,26 @@ for (const { prefix, lang, words } of [
     }
   });
 
+  test(`${lang}: a notice's link opens the page on the stay's range, the booking it is about marked and in view`, async () => {
+    const { page, context, errors, w } = await open(`${prefix}/host-bookings/?from=2027-03-01&to=2027-04-01#b2`, {
+      viewport: { width: 390, height: 500 },
+    });
+    try {
+      await page.waitForSelector('table.host-bookings');
+      assert.deepEqual(await page.$$eval('tr.named', trs => trs.map(tr => tr.dataset.id)), ['b2']);
+      assert.equal(await page.getAttribute('tr[data-id="b2"]', 'aria-current'), 'true');
+      assert.equal(await page.getAttribute('tr[data-id="b1"]', 'aria-current'), null);
+      await page.waitForFunction(() => {
+        const box = document.querySelector('tr.named').getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= window.innerHeight + 1;
+      });
+      assert.deepEqual(w.asked[0], { from: '2027-03-01', to: '2027-04-01' });
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+
   test(`${lang}: the origin filter shows the stays taken elsewhere or the Akoste bookings alone, and a new range asks the API`, async () => {
     const { page, context, errors, w } = await open(`${prefix}/host-bookings/?from=2027-03-01&to=2027-04-01`);
     try {

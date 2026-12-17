@@ -6,6 +6,7 @@ import {
   listingReinstatedWords,
   moderationDecidedWords,
 } from '@Contexts/Notifications/Infrastructure/ModerationNoticeWords';
+import { hostBookingsPath } from './hostBookingsPath';
 
 /** A notification as the inbox words it: a title, a line, and the page of the site where the account acts on it. */
 export interface NotificationWords {
@@ -109,7 +110,7 @@ export function notificationWordsOf(notice: NoticeToSend): NotificationWords | n
           'Un séjour dans votre logement est payé : sa réservation est confirmée.',
           'A stay at your place is paid: its booking is confirmed.',
         ],
-        page('host/'),
+        page(hostBookingsPath(notice)),
       );
     case 'payment-confirmed':
       return say(
@@ -169,7 +170,7 @@ export function notificationWordsOf(notice: NoticeToSend): NotificationWords | n
       return say(
         ['Caution non bloquée', 'Deposit not held'],
         ['La caution d’un séjour n’a pas pu être bloquée.', 'The deposit of a stay could not be held.'],
-        page(notice.side === 'host' ? 'host/' : `bookings/#${encodeURIComponent(notice.bookingId)}`),
+        page(notice.side === 'host' ? hostBookingsPath(notice) : `bookings/#${encodeURIComponent(notice.bookingId)}`),
       );
     case 'host-debt-incurred':
       return say(

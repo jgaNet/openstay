@@ -7,6 +7,7 @@ import {
   listingReinstatedWords,
   moderationDecidedWords,
 } from '@Contexts/Notifications/Infrastructure/ModerationNoticeWords';
+import { hostBookingsPath } from './hostBookingsPath';
 
 /** A notice as an email reads it: its subject, its plain text, and the same text laid out in the site's design. */
 export interface NoticeEmail {
@@ -124,7 +125,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                     : '') +
                   `Vous n'avez rien à faire.`,
               ),
-              action('Voir la réservation', page('host/')),
+              action('Voir la réservation', page(hostBookingsPath(notice))),
             ],
           }
         : {
@@ -139,7 +140,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                     : '') +
                   `There is nothing for you to do.`,
               ),
-              action('See the booking', page('host/')),
+              action('See the booking', page(hostBookingsPath(notice))),
             ],
           };
     }
@@ -289,7 +290,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                   `Ses nuits vous sont retenues jusque-là. Vous n'avez rien à faire pour l'instant : nous vous écrirons dès que ` +
                     `le paiement est reçu, la réservation étant alors confirmée, ou si elle devient caduque faute de paiement.`,
                 ),
-                action('Voir la réservation', page('host/')),
+                action('Voir la réservation', page(hostBookingsPath(notice))),
               ],
             }
           : {
@@ -307,7 +308,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                   `Its nights are held for them until then. There is nothing for you to do for now: we will write to you as soon ` +
                     `as the payment is received, when the booking is confirmed, or if it lapses for want of payment.`,
                 ),
-                action('See the booking', page('host/')),
+                action('See the booking', page(hostBookingsPath(notice))),
               ],
             };
       }
@@ -316,12 +317,15 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             subject: 'Nouvelle réservation confirmée',
             blocks: [
               paragraph(`Un séjour vient d'être réservé dans votre logement.`),
-              action('Voir la réservation', page('host/')),
+              action('Voir la réservation', page(hostBookingsPath(notice))),
             ],
           }
         : {
             subject: 'New booking confirmed',
-            blocks: [paragraph(`A stay was just booked at your place.`), action('See the booking', page('host/'))],
+            blocks: [
+              paragraph(`A stay was just booked at your place.`),
+              action('See the booking', page(hostBookingsPath(notice))),
+            ],
           };
     }
 
@@ -334,7 +338,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 `Le voyageur n'a pas payé son séjour avant l'échéance : la réservation est caduque et ses nuits sont de nouveau ` +
                   `libres dans votre calendrier. Vous n'avez rien à faire.`,
               ),
-              action('Voir mes réservations', page('host/')),
+              action('Voir mes réservations', page(hostBookingsPath(notice))),
             ],
           }
         : {
@@ -344,7 +348,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 `The traveller did not pay for their stay by the deadline: the booking lapsed and its nights are free again in ` +
                   `your calendar. There is nothing for you to do.`,
               ),
-              action('See my bookings', page('host/')),
+              action('See my bookings', page(hostBookingsPath(notice))),
             ],
           };
 
@@ -465,7 +469,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                     ? `Ce que vous avez payé vous sera remboursé en totalité.`
                     : `Ce qui vous est dû vous sera remboursé.`),
               ),
-              action('Voir vos réservations', page(`bookings/#${encodeURIComponent(notice.bookingId)}`)),
+              action('Voir ma réservation', page(`bookings/#${encodeURIComponent(notice.bookingId)}`)),
             ],
           }
         : {
@@ -475,7 +479,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 `Your stay${days ? ` ${days}` : ''} was cancelled ${byHost ? 'by your host' : 'by Akoste'}. ` +
                   (byHost ? `What you paid will be refunded in full.` : `What you are owed will be refunded.`),
               ),
-              action('See your bookings', page(`bookings/#${encodeURIComponent(notice.bookingId)}`)),
+              action('See my booking', page(`bookings/#${encodeURIComponent(notice.bookingId)}`)),
             ],
           };
     }
@@ -494,7 +498,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                   ` Ses nuits sont de nouveau libres dans votre calendrier, et le voyageur est remboursé selon les ` +
                   `conditions d'annulation de la réservation. Vous n'avez rien à faire.`,
               ),
-              action('Voir mes réservations', page('host/')),
+              action('Voir mes réservations', page(hostBookingsPath(notice))),
             ],
           }
         : {
@@ -507,7 +511,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                   ` Its nights are free again in your calendar, and the traveller is refunded under the booking's ` +
                   `cancellation policy. There is nothing for you to do.`,
               ),
-              action('See my bookings', page('host/')),
+              action('See my bookings', page(hostBookingsPath(notice))),
             ],
           };
     }
@@ -635,7 +639,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 `Le prestataire de paiement n’a pas pu bloquer la caution de ${amount} sur la carte du voyageur, la veille de ` +
                   `l’événement. Le voyageur peut faire vérifier une autre carte ; vous pouvez aussi annuler, ou garder l’événement sans caution.`,
               ),
-              action('Voir la réservation', booking),
+              action('Voir la réservation', page(hostBookingsPath(notice))),
             ],
           }
         : {
@@ -645,7 +649,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 `The payment provider could not hold the deposit of ${amount} on the traveller's card, the day before the event. ` +
                   `The traveller may have another card verified; you may also cancel, or keep the event without a deposit.`,
               ),
-              action('See the booking', booking),
+              action('See the booking', page(hostBookingsPath(notice))),
             ],
           };
     }
@@ -1005,7 +1009,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
               {
                 kind: 'action',
                 label: 'Voir la réservation',
-                url: page('host/'),
+                url: page(hostBookingsPath(notice)),
                 reference: { label: 'Calendrier en cause', url: notice.url },
               },
             ],
@@ -1020,7 +1024,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
               {
                 kind: 'action',
                 label: 'See the booking',
-                url: page('host/'),
+                url: page(hostBookingsPath(notice)),
                 reference: { label: 'Calendar involved', url: notice.url },
               },
             ],
