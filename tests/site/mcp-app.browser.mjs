@@ -1517,6 +1517,194 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
+// ---- The traveller dashboard (show_traveller_dashboard): the traveller's bookings with their stay, what is theirs to do read beside. ----
+const trip = (id, listingId, overrides = {}) => ({
+  id,
+  listingId,
+  travellerId: 'traveller-1',
+  hostId: 'host-1',
+  checkIn: '2027-07-06',
+  checkOut: '2027-07-09',
+  guests: 2,
+  children: 0,
+  lines: [{ label: 'Nights', for: 'host', amount: 30000 }],
+  nightlyPrices: [],
+  total: 30000,
+  currency: 'EUR',
+  cancellationPolicy: 'flexible',
+  houseRules: { pets: false, smoking: false, events: false, checkInFrom: '16:00', checkOutBefore: '11:00' },
+  status: 'confirmed',
+  stay: 'upcoming',
+  ...overrides,
+});
+const TRIPS = [
+  trip('t-later', 'l-2', { checkIn: '2027-08-10', checkOut: '2027-08-12' }),
+  trip('t-request', 'l-1', {
+    status: 'requested',
+    checkIn: '2027-09-01',
+    checkOut: '2027-09-03',
+    expiresAt: '2027-07-07T12:00:00Z',
+  }),
+  trip('t-now', 'l-1', { stay: 'ongoing', checkIn: '2027-07-05', checkOut: '2027-07-08' }),
+  trip('t-gone', 'l-2', { stay: 'past', checkIn: '2027-05-01', checkOut: '2027-05-03' }),
+  trip('t-cancelled', 'l-2', { status: 'cancelled', checkIn: '2027-07-20', checkOut: '2027-07-22' }),
+];
+const TRIP_TOOLS = {
+  get_accommodation_details: answered({ id: 'l-1', title: 'Maison face à la mer', city: 'Châtelaillon-Plage' }),
+  get_booking_payment: answered({ status: 'due', amount: 30000, currency: 'EUR', dueBy: '2027-07-06T10:00:00Z' }),
+  get_arrival_instructions: answered({
+    bookingId: 't-now',
+    confirmable: true,
+    arrival: null,
+    instructions: 'code 2468',
+  }),
+  get_my_favourites: answered({
+    items: [
+      { id: 'f-1', title: 'Cabane du port', city: 'Porto', nightlyPrice: 9000, currency: 'EUR', status: 'published' },
+    ],
+  }),
+  get_unread_messages: answered({ total: 2 }),
+};
+
+test('the trips: the next stay, what is to do, the stays to come, the favourites and the past, as the server placed each stay', async () => {
+  const { page, frame, view, context } = await open({
+    view: 'traveller-dashboard',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered({ items: TRIPS }),
+    input: {},
+    tools: TRIP_TOOLS,
+  });
+  await frame.locator('#favourites [data-listing="f-1"]').waitFor();
+  await frame.locator('#todo [data-action="confirm"]').waitFor();
+  const counts = Object.fromEntries(
+    await frame
+      .locator('[data-count]')
+      .evaluateAll(tiles => tiles.map(tile => [tile.dataset.count, tile.querySelector('strong').textContent])),
+  );
+  // Two payments due, an arrival to confirm, a request waiting; the cancelled stay is nowhere.
+  assert.deepEqual(counts, { coming: '3', todo: '4', unread: '2', favourites: '1' });
+  // The next stay is the one under way, before those to come.
+  assert.equal(await frame.locator('.next').getAttribute('data-booking'), 't-now');
+  assert.match(await frame.locator('.next').textContent(), /Maison face à la mer.*En cours.*À payer/);
+  assert.equal(await frame.locator('#past [data-booking]').getAttribute('data-booking'), 't-gone');
+  assert.equal(await frame.locator('[data-booking="t-cancelled"]').count(), 0);
+  assert.match(await frame.locator('#todo').textContent(), /Paiement à faire avant le/);
+  assert.match(await frame.locator('#todo').textContent(), /En attente de la réponse de l’hôte/);
+  // Nothing an arrival's read answers is shown but whether it is to confirm.
+  assert.doesNotMatch(await frame.locator('main').textContent(), /2468/);
+  const called = (await page.evaluate(() => window.__log))
+    .filter(message => message.method === 'tools/call')
+    .map(message => message.params.name);
+  assert.deepEqual([...new Set(called)].sort(), [
+    'get_accommodation_details',
+    'get_arrival_instructions',
+    'get_booking_payment',
+    'get_my_favourites',
+    'get_unread_messages',
+  ]);
+  // The arrival is read for the stay under way only, the payments for the confirmed stays to come.
+  assert.equal(called.filter(name => name === 'get_arrival_instructions').length, 1);
+  assert.equal(called.filter(name => name === 'get_booking_payment').length, 2);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'trips-desktop-light');
+  await context.close();
+});
+
+test('the trips send paying, confirming, opening and the passport as the person’s request, and pay nothing themselves', async () => {
+  const { page, frame, context } = await open({
+    view: 'traveller-dashboard',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered({ items: TRIPS }),
+    input: {},
+    tools: TRIP_TOOLS,
+  });
+  await frame.locator('#todo [data-action="confirm"]').waitFor();
+  await frame.locator('#todo [data-booking="t-later"] [data-action="pay"]').click();
+  await frame.locator('#todo [data-action="confirm"]').click();
+  await frame.locator('.next [data-action="instructions"]').click();
+  await frame.locator('#favourites [data-action="listing"]').click();
+  await frame.getByRole('button', { name: 'See my passport' }).click();
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 5);
+  const log = await page.evaluate(() => window.__log);
+  assert.deepEqual(
+    log.filter(message => message.method === 'ui/message').map(message => message.params.content[0].text),
+    [
+      'I want to pay for the booking t-later at “Maison face à la mer”.',
+      'I want to confirm my arrival for the booking t-now at “Maison face à la mer”.',
+      'Show me the arrival instructions of the booking t-now.',
+      'Show me the listing “Cabane du port” (f-1).',
+      'Show me my passport.',
+    ],
+  );
+  const called = log.filter(message => message.method === 'tools/call').map(message => message.params.name);
+  assert.ok(
+    called.every(name => name.startsWith('get_')),
+    called.join(),
+  );
+  await context.close();
+});
+
+test('the trips show what they have when the other reads are refused: places by id, nothing to pay they cannot know', async () => {
+  const refusal = {
+    isError: true,
+    content: [{ type: 'text', text: JSON.stringify({ error: 'InsufficientScope', message: 'no', status: 403 }) }],
+  };
+  const { frame, context } = await open({
+    view: 'traveller-dashboard',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered({ items: TRIPS }),
+    input: {},
+    tools: Object.fromEntries(Object.keys(TRIP_TOOLS).map(name => [name, refusal])),
+  });
+  await frame.getByText('The favourites could not be read.').waitFor();
+  assert.equal(await frame.locator('.next h3').textContent(), 'Place l-1');
+  const counts = Object.fromEntries(
+    await frame
+      .locator('[data-count]')
+      .evaluateAll(tiles => tiles.map(tile => [tile.dataset.count, tile.querySelector('strong').textContent])),
+  );
+  // Only the request waiting is known to be to do; the unread and the favourites are not known.
+  assert.deepEqual(counts, { coming: '3', todo: '1', unread: '—', favourites: '—' });
+  await context.close();
+});
+
+test('the trips say so when there is no stay to come and nothing past', async () => {
+  const { frame, context } = await open({
+    view: 'traveller-dashboard',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered({ items: [] }),
+    input: {},
+    tools: TRIP_TOOLS,
+  });
+  await frame.getByText('Aucun séjour à venir. Demandez à l’assistant de chercher un logement.').waitFor();
+  await frame.getByText('Rien à faire pour l’instant.').waitFor();
+  await frame.getByText('Aucun voyage passé pour l’instant.').waitFor();
+  await context.close();
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`the trips on a phone, ${theme}: fit the width, and pass axe`, async () => {
+    const { page, frame, view, context } = await open(
+      {
+        view: 'traveller-dashboard',
+        context: { theme, locale: 'fr-FR' },
+        result: answered({ items: TRIPS }),
+        input: {},
+        tools: TRIP_TOOLS,
+      },
+      { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+    );
+    await frame.locator('#favourites [data-listing="f-1"]').waitFor();
+    const overflow = await view.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+    assert.deepEqual(await axe(view), []);
+    await shot(page, `trips-phone-${theme}`);
+    await context.close();
+  });
+}
+
 // ---- The photo manager (manage_listing_photos): actions run through the host, the photos as each answer gives them. ----
 const managed = urls => {
   const { id, title, status, photos } = listing(urls);

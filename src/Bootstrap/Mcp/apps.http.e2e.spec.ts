@@ -266,6 +266,7 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
       'show_my_passport',
       'show_quote',
       'show_search_results',
+      'show_traveller_dashboard',
       'show_traveller_passport',
     ]);
     // No view is handed what is private to a listing, what binds an approval, the other party's contact or a credential, at any depth.
@@ -786,6 +787,98 @@ describe('the host dashboard, an MCP Apps view, over POST /mcp', () => {
     expect(content.mimeType).toBe(UI_MIME_TYPE);
     expect(content._meta.ui.csp).toEqual({ connectDomains: [], resourceDomains: [new URL(app.address).origin] });
     expect(content.text).not.toMatch(/accept_booking_request|decline_booking_request|request_approval/);
+  });
+});
+
+describe('the traveller dashboard, an MCP Apps view, over POST /mcp', () => {
+  const DASHBOARD = 'ui://akoste/traveller-dashboard-v1.html';
+  type Booking = Record<string, unknown> & { id: string; listingId: string; status: string; stay?: string };
+  type Answered<T> = { isError?: boolean; structuredContent: { items: T[] }; content: { text: string }[] };
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const reader = (email: string) =>
+    `delegated:auth0|trips-${++serial}:${email}:chatgpt:booking:read,accommodation:read,payment:read,message:read`;
+  const shown = async <T>(name: string, args: Record<string, unknown>, token?: string) =>
+    (await rpc('tools/call', { name, arguments: args }, token)).result as Answered<T>;
+
+  it('lists show_traveller_dashboard with its view, for a signed-in traveller with booking:read, without the contact', async () => {
+    const tools = ((await rpc('tools/list', {})).result as { tools: (Tool & { inputSchema: unknown })[] }).tools;
+    const shownTool = tools.find(tool => tool.name === 'show_traveller_dashboard')!;
+    const read = tools.find(tool => tool.name === 'get_my_bookings')!;
+    expect(shownTool._meta).toMatchObject({
+      ui: { resourceUri: DASHBOARD, visibility: ['model', 'app'] },
+      'openai/outputTemplate': DASHBOARD,
+      securitySchemes: [{ type: 'oauth2', scopes: ['booking:read'] }],
+    });
+    expect(shownTool.inputSchema).toEqual(read.inputSchema);
+    const items = (shownTool.outputSchema!.properties.items as { items: { properties: Record<string, unknown> } })
+      .items;
+    expect(items.properties).not.toHaveProperty('contact');
+    expect(items.properties).not.toHaveProperty('digest');
+    expect(items.properties).toHaveProperty('stay');
+  });
+
+  it('answers the traveller’s bookings as get_my_bookings does, each with its stay, less the contact; and what the view reads beside', async () => {
+    const owner = await host(`Voyages-${Date.now()}`);
+    await command(`/listings/${owner.listingId}/publish`, undefined, owner.token);
+    const traveller = await account(['traveller']);
+    const quoteId = (
+      await command(
+        '/quotes',
+        { listingId: owner.listingId, checkIn: day(3), checkOut: day(6), guests: 2 },
+        traveller.token,
+      )
+    ).result!.id;
+    const bookingId = (await command('/bookings', { quoteId }, traveller.token)).result!.id;
+    const token = reader(traveller.email);
+
+    const dashboard = await shown<Booking>('show_traveller_dashboard', {}, token);
+    const read = await shown<Booking>('get_my_bookings', {}, token);
+    expect(dashboard.isError).toBeFalsy();
+    expect(dashboard.structuredContent.items.map(booking => booking.id)).toEqual([bookingId]);
+    expect(dashboard.structuredContent.items[0]).toMatchObject({
+      listingId: owner.listingId,
+      status: 'confirmed',
+      stay: 'upcoming',
+    });
+    expect(dashboard.structuredContent.items).toEqual(
+      read.structuredContent.items.map(booking => {
+        const rest = { ...booking };
+        delete rest.contact;
+        return rest;
+      }),
+    );
+    expect(JSON.parse(dashboard.content[0].text)).toEqual(dashboard.structuredContent);
+
+    // What the view reads beside, with the same connection: the listing's name, the booking's payment, the favourites, the unread.
+    const listing = (
+      await rpc('tools/call', { name: 'get_accommodation_details', arguments: { listingId: owner.listingId } }, token)
+    ).result as { structuredContent: { id: string; title: string } };
+    expect(listing.structuredContent.id).toBe(owner.listingId);
+    const payment = (await rpc('tools/call', { name: 'get_booking_payment', arguments: { bookingId } }, token))
+      .result as {
+      structuredContent: { bookingId: string; status: string };
+    };
+    expect(payment.structuredContent).toMatchObject({ bookingId, status: 'due' });
+    expect((await shown('get_my_favourites', {}, token)).isError).toBeFalsy();
+    expect(
+      ((await rpc('tools/call', { name: 'get_unread_messages', arguments: {} }, token)).result as { isError?: boolean })
+        .isError,
+    ).toBeFalsy();
+  });
+
+  it('is refused to a caller who is not signed in', async () => {
+    expect((await shown('show_traveller_dashboard', {})).isError).toBe(true);
+  });
+
+  it('serves the dashboard under the same policy, and the view runs no operation of its own', async () => {
+    const [content] = (
+      (await rpc('resources/read', { uri: DASHBOARD })).result as {
+        contents: { mimeType: string; text: string; _meta: { ui: { csp: Record<string, string[]> } } }[];
+      }
+    ).contents;
+    expect(content.mimeType).toBe(UI_MIME_TYPE);
+    expect(content._meta.ui.csp).toEqual({ connectDomains: [], resourceDomains: [new URL(app.address).origin] });
+    expect(content.text).not.toMatch(/pay_booking|confirm_arrival|cancel_booking|request_approval/);
   });
 });
 

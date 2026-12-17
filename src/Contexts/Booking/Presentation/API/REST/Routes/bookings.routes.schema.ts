@@ -167,6 +167,12 @@ export const BookingSchema = {
     cancellationPolicy: { type: 'string' },
     houseRules: HouseRulesSchema,
     status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'lapsed'] },
+    stay: {
+      type: 'string',
+      enum: ['upcoming', 'ongoing', 'past'],
+      description:
+        "Only the traveller's list (GET /bookings/mine) has one: the stay before its check-in, from it to the day before its check-out, or from its check-out on, on Akoste's date",
+    },
     madeAt: {
       type: 'string',
       description: 'When the booking was made, an ISO instant; a list is ordered by it, the latest first',

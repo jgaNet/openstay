@@ -242,6 +242,7 @@ describe('A booking', () => {
       madeAt: string;
       paidAt: string | null;
       paidBy: string | null;
+      stay?: string;
     }[];
     expect(mine.map(booking => booking.id)).toEqual([second, first]);
     // Each says when it was made, so a screen may order them otherwise, and whether it is paid yet.
@@ -250,8 +251,11 @@ describe('A booking', () => {
       [null, null],
       [null, null],
     ]);
-    const ofListing = (await read(`/listings/${id}/bookings`, host)).body as { id: string }[];
+    // The traveller's list says where each stay stands on Akoste's date; the host's says nothing of it.
+    expect(mine.map(booking => booking.stay)).toEqual(['upcoming', 'upcoming']);
+    const ofListing = (await read(`/listings/${id}/bookings`, host)).body as { id: string; stay?: string }[];
     expect(ofListing.map(booking => booking.id)).toEqual([second, first]);
+    expect(ofListing.map(booking => booking.stay)).toEqual([undefined, undefined]);
 
     expect((await read(`/listings/${id}/bookings`, other)).status).toBe(404);
     expect((await read(`/listings/${id}/bookings`, traveller)).status).toBe(404);
