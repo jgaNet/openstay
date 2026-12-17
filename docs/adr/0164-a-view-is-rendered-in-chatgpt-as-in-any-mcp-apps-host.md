@@ -1,4 +1,4 @@
-# 163. A view is rendered in ChatGPT as in any MCP Apps host
+# 164. A view is rendered in ChatGPT as in any MCP Apps host
 
 Date: 2026-12-17. **Accepted**, by the maintainer, on the report that `show_host_dashboard` showed no view in ChatGPT for a range
 without a booking (`{ "items": [] }`). Amends ADR 135 (a listing is previewed in an MCP Apps view).

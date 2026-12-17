@@ -237,8 +237,19 @@ describe('A booking', () => {
     const first = (await book(traveller, await quote(traveller, id, '2027-08-02', '2027-08-04'))).result!.id;
     const second = (await book(traveller, await quote(traveller, id, '2027-08-10', '2027-08-12'))).result!.id;
 
-    const mine = (await read('/bookings/mine', traveller)).body as { id: string }[];
+    const mine = (await read('/bookings/mine', traveller)).body as {
+      id: string;
+      madeAt: string;
+      paidAt: string | null;
+      paidBy: string | null;
+    }[];
     expect(mine.map(booking => booking.id)).toEqual([second, first]);
+    // Each says when it was made, so a screen may order them otherwise, and whether it is paid yet.
+    expect(Date.parse(mine[1].madeAt)).toBeLessThanOrEqual(Date.parse(mine[0].madeAt));
+    expect(mine.map(booking => [booking.paidAt, booking.paidBy])).toEqual([
+      [null, null],
+      [null, null],
+    ]);
     const ofListing = (await read(`/listings/${id}/bookings`, host)).body as { id: string }[];
     expect(ofListing.map(booking => booking.id)).toEqual([second, first]);
 

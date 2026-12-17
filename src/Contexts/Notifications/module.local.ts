@@ -6,6 +6,8 @@ import {
   BookingRequestExpiredIntegrationEvent,
   BookingCancelledIntegrationEvent,
   BookingConfirmedIntegrationEvent,
+  BookingLapsedIntegrationEvent,
+  PaymentReminderDueIntegrationEvent,
   BookingRequestedIntegrationEvent,
   StayPaidIntegrationEvent,
   ArrivalInstructionsDueIntegrationEvent,
@@ -59,6 +61,8 @@ import { BookingDeclinedIntegrationEventHandler } from '@Contexts/Notifications/
 import { BookingRequestExpiredIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingRequestExpiredIntegrationEventHandler';
 import { BookingCancelledIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingCancelledIntegrationEventHandler';
 import { CalendarConflictFoundIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/CalendarConflictFoundIntegrationEventHandler';
+import { BookingLapsedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingLapsedIntegrationEventHandler';
+import { PaymentReminderDueIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/PaymentReminderDueIntegrationEventHandler';
 import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingConfirmedIntegrationEventHandler';
 import { BookingRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingRequestedIntegrationEventHandler';
 import { EmailVerificationRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/EmailVerificationRequestedIntegrationEventHandler';
@@ -221,7 +225,15 @@ export function notificationsWiring(
     integrationEvents: [
       {
         event: BookingConfirmedIntegrationEvent,
-        handlers: [new BookingConfirmedIntegrationEventHandler(owing)],
+        handlers: [new BookingConfirmedIntegrationEventHandler(owing, clock)],
+      },
+      {
+        event: BookingLapsedIntegrationEvent,
+        handlers: [new BookingLapsedIntegrationEventHandler(owing)],
+      },
+      {
+        event: PaymentReminderDueIntegrationEvent,
+        handlers: [new PaymentReminderDueIntegrationEventHandler(owing, clock)],
       },
       {
         event: BookingRequestedIntegrationEvent,

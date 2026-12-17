@@ -67,6 +67,23 @@ export interface BookingDatesChangedPayload {
  */
 export interface BookingLapsedPayload {
   bookingId: string;
+  /**
+   * The traveller who did not pay and the host whose nights are freed, added as optional fields (the payment-deadline storm):
+   * Notifications tells the host; a fact published before them has neither, and nobody is told of it.
+   */
+  travellerId?: string;
+  hostId?: string;
+}
+
+/**
+ * A confirmed booking not paid yet is close to its deadline, `dueBy` (an ISO instant): its traveller is reminded once
+ * (the payment-deadline storm). Published by Booking's sweep, for Notifications.
+ */
+export interface PaymentReminderDuePayload {
+  bookingId: string;
+  travellerId: string;
+  hostId: string;
+  dueBy: string;
 }
 
 /**
@@ -110,6 +127,8 @@ export class BookingRequestExpiredIntegrationEvent extends IntegrationEvent<Book
 export class BookingDatesChangedIntegrationEvent extends IntegrationEvent<BookingDatesChangedPayload> {}
 
 export class BookingLapsedIntegrationEvent extends IntegrationEvent<BookingLapsedPayload> {}
+
+export class PaymentReminderDueIntegrationEvent extends IntegrationEvent<PaymentReminderDuePayload> {}
 
 /**
  * An imported calendar event shares a night with a confirmed booking of the listing, so the booking stands and the host is told

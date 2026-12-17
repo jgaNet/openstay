@@ -143,6 +143,8 @@ describe('Notifying the host', () => {
       hostId: expect.any(String),
       bookingId,
       lang: 'en',
+      // A stay booked at once awaits its payment: the host is told how long the traveller has (ADR 163).
+      payWithinMinutes: 60,
       answered: 503,
     });
   }, 20_000);
