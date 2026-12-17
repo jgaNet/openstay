@@ -140,11 +140,13 @@ describe('the MCP channel', () => {
     await command('POST', `/listings/${listingId}/publish`, undefined, hostToken);
   });
 
-  it('serves one tool per fragment, with the route’s schemas, the same catalogue twice', async () => {
+  it('serves one tool per fragment, with the route’s schemas, and the guide, the same catalogue twice', async () => {
     const first = await mcp();
     const second = await mcp();
     const tools = (await first.client.listTools()).tools;
-    expect(tools.map(tool => tool.name).sort()).toEqual(exposures.map(exposure => exposure.mcp.name).sort());
+    expect(tools.map(tool => tool.name).sort()).toEqual(
+      [...exposures.map(exposure => exposure.mcp.name), 'get_akoste_guide'].sort(),
+    );
     expect(JSON.stringify(tools)).toBe(JSON.stringify((await second.client.listTools()).tools));
     const search = tools.find(tool => tool.name === 'search_accommodations')!;
     expect(search.annotations).toMatchObject({ readOnlyHint: true, idempotentHint: true, destructiveHint: false });
@@ -202,12 +204,41 @@ describe('the MCP channel', () => {
     // The one read of the account is the profile; no other tool is.
     expect(tools.filter(tool => tool._meta?.['openai/profile']).map(tool => tool.name)).toEqual(['get_my_account']);
     for (const tool of tools) {
-      expect(tool.description).toBe(exposures.find(exposure => exposure.mcp.name === tool.name)!.mcp.description);
+      const exposure = exposures.find(exposure => exposure.mcp.name === tool.name);
+      // The guide is the transport's, not an operation's (ADR 169): its own test reads it.
+      if (exposure) expect(tool.description).toBe(exposure.mcp.description);
       expect(tool.description).not.toMatch(/\[.*risk L[0-4].*\]$/);
       const meta = tool._meta as Record<string, string>;
       expect(meta['openai/toolInvocation/invoking'].length).toBeLessThanOrEqual(64);
       expect(meta['openai/toolInvocation/invoked'].length).toBeLessThanOrEqual(64);
     }
+    await close();
+  });
+
+  it('answers Akoste’s guide to anyone, whole or by topic, as a tool and as a resource (ADR 169)', async () => {
+    const { client, close } = await mcp();
+    const whole = await client.callTool({ name: 'get_akoste_guide', arguments: {} });
+    const text = (whole.content as { text: string }[])[0].text;
+    expect(text).toContain('## Traveller journey');
+    expect(text).toContain('## Proactive suggestions');
+    expect(whole.structuredContent).toMatchObject({ topics: expect.arrayContaining(['host', 'rules']) });
+    const host = await client.callTool({ name: 'get_akoste_guide', arguments: { topic: 'host' } });
+    expect(host.structuredContent).toMatchObject({ topic: 'host', text: expect.stringMatching(/^## Host journey/) });
+    const wrong = await client.callTool({ name: 'get_akoste_guide', arguments: { topic: 'weather' } });
+    expect(wrong.isError).toBe(true);
+    expect(refusal(wrong)).toMatchObject({ error: 'InvalidInput', status: 400 });
+    const read = await client.readResource({ uri: 'akoste://guide' });
+    expect((read.contents[0] as { text: string }).text).toBe(text);
+    await close();
+  });
+
+  it('says beside an answer the steps the person may take next, never in its data (ADR 169)', async () => {
+    const { client, close } = await mcp();
+    const found = await client.callTool({ name: 'search_accommodations', arguments: { city: 'Nowhere-at-all' } });
+    const content = found.content as { text: string }[];
+    expect(JSON.parse(content[0].text)).toEqual(found.structuredContent);
+    expect(content[1].text).toMatch(/^Suggested next steps to propose to the person/);
+    expect(found.structuredContent).not.toHaveProperty('nextSteps');
     await close();
   });
 

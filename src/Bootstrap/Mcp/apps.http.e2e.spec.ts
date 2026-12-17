@@ -351,12 +351,14 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
     expect(JSON.parse(stranger.content[0].text)).toMatchObject({ error: 'NotFound' });
   });
 
-  it('answers a client that renders no view the same listing, as JSON text beside the structured content', async () => {
+  it('answers a client that renders no view the same listing, as JSON text beside the structured content, then the steps to propose', async () => {
     const { listingId, chatgpt } = await listingWithPhotos();
     const shown = await call('show_listing_preview', { listingId }, chatgpt);
-    expect(shown.content).toHaveLength(1);
+    expect(shown.content).toHaveLength(2);
     expect(shown.content[0].type).toBe('text');
     expect(JSON.parse(shown.content[0].text)).toEqual(shown.structuredContent);
+    expect(shown.content[1].text).toMatch(/^Suggested next steps to propose to the person/);
+    expect(shown.content[1].text).toContain('show_availability');
   });
 
   it('keeps the listing resource on the tool without a view, which answers the host side in full', async () => {

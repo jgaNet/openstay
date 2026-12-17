@@ -3,8 +3,10 @@ context: Booking
 mcp:
   name: get_host_bookings
   description: >-
-    The requested and confirmed bookings of every listing the host has whose stay shares a night with a range (from included, to excluded, YYYY-MM-DD).
-    To show the host how things stand, call show_host_dashboard with the same range: the same bookings, as a dashboard where the client renders views.
+    To show the host how things stand, call show_host_dashboard with the same range: the same bookings, as a dashboard
+    where the client renders views. Call this tool instead only to read the data for another tool, or where the client
+    renders no view. The requested and confirmed bookings of every listing the host has whose stay shares a night with a
+    range (from included, to excluded, YYYY-MM-DD).
   read_only: true
   risk: L1
   approval: none

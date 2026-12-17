@@ -596,6 +596,14 @@ describe('the exposure fragments', () => {
     const described = Object.fromEntries(exposures.map(exposure => [exposure.mcp.name, exposure.mcp.description]));
     for (const [tool, view] of Object.entries(twins))
       expect([tool, described[tool]]).toEqual([tool, expect.stringContaining(view)]);
+    // A tool that only reads what a view shows says first that the view is what the person sees: an assistant that reads the
+    // start of a description calls the view, and keeps the tool for chaining.
+    const reads = Object.entries(twins).filter(([tool]) => /^(get|search|check)_/.test(tool));
+    for (const [tool, view] of reads)
+      expect([tool, described[tool].split('. ')[0]]).toEqual([
+        tool,
+        expect.stringMatching(new RegExp(`^To show .*call ${view}`)),
+      ]);
   });
 
   it('tell the assistant that a stay confirmed is not paid yet, and to ask for the payment at once, before it lapses', () => {

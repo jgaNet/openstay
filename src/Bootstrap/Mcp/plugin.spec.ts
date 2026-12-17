@@ -181,7 +181,11 @@ describe('the plugin package', () => {
       instructions: string;
       tools: { name: string; _meta: Record<string, unknown> }[];
     };
-    expect(contract.tools.map(tool => tool.name)).toEqual(exposures.map(exposure => exposure.mcp.name));
+    // Every operation's tool, then the guide the transport answers itself (ADR 169).
+    expect(contract.tools.map(tool => tool.name)).toEqual([
+      ...exposures.map(exposure => exposure.mcp.name),
+      'get_akoste_guide',
+    ]);
     expect(contract.instructions.length).toBeGreaterThan(0);
     for (const tool of contract.tools) expect(tool._meta.securitySchemes).toBeDefined();
   });
