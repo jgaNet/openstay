@@ -1,5 +1,6 @@
 import { loadExposures, parseExposure, validateExposures } from './exposure';
 import { operations } from './operations';
+import { INSTRUCTIONS } from './AkosteMcpServer';
 
 /**
  * The check of ADR 101: the fragments under `exposure/` are held to the transport's table, and a fragment that
@@ -594,5 +595,16 @@ describe('the exposure fragments', () => {
     const described = Object.fromEntries(exposures.map(exposure => [exposure.mcp.name, exposure.mcp.description]));
     for (const [tool, view] of Object.entries(twins))
       expect([tool, described[tool]]).toEqual([tool, expect.stringContaining(view)]);
+  });
+
+  it('tell the assistant that a stay confirmed is not paid yet, and to ask for the payment at once, before it lapses', () => {
+    const confirm = exposures.find(exposure => exposure.mcp.name === 'confirm_booking')!.mcp.description;
+    expect(confirm).toContain('not paid yet');
+    expect(confirm).toContain('get_booking_payment');
+    expect(confirm).toContain('"PayBooking"');
+    expect(confirm).toContain('without waiting to be asked');
+    // The server's instructions say it too, for a client that reads them before any tool.
+    expect(INSTRUCTIONS).toContain('A booking confirmed is not paid yet');
+    expect(INSTRUCTIONS).toContain('(PayBooking) in the same turn');
   });
 });

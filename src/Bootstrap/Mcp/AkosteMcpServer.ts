@@ -160,7 +160,9 @@ export const INSTRUCTIONS =
   'past that, tell the person the operation will run when they approve, and read get_approval when the conversation ' +
   'resumes. executed carries the result, failed the rule that refused it (the person may try again on the page), ' +
   'refused means they said no. Calling the operation with an executed approvalId answers its result without running ' +
-  'it again. ' +
+  'it again. A booking confirmed is not paid yet: right after confirm_booking answers it confirmed, or once its host ' +
+  'accepted a request, read get_booking_payment and ask the approval to pay it (PayBooking) in the same turn, without ' +
+  'waiting to be asked: unpaid by its dueBy, the booking lapses. ' +
   'Creating or completing a listing follows get_listing_checklist: call it as soon as the host wants to create or ' +
   'complete one, and again after every change; ask the question of next as it is given, one step at a time, with ' +
   'its options; send the tools only values taken from options[].value, never guessed ones; present a suggested value ' +
