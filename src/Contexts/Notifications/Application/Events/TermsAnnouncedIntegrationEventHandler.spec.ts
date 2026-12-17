@@ -93,7 +93,7 @@ describe('a new version of the terms announced to an account reaches Notificatio
     });
 
     const frEmail = noticeEmail(fr, 'https://akoste.example');
-    expect(frEmail.subject).toBe('Nouvelles conditions d’utilisation : version 2027.1');
+    expect(frEmail.subject).toBe('Nouvelles conditions d’utilisation\u00A0: version 2027.1');
     expect(frEmail.text).toContain('à partir du 31 décembre 2026');
     expect(frEmail.text).toContain('https://akoste.example/terms/');
     const enEmail = noticeEmail(en, 'https://akoste.example');

@@ -1,4 +1,5 @@
 import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
+import { frenchTypography } from '@Contexts/Notifications/Infrastructure/FrenchTypography';
 import { pushMessageOf } from '@Contexts/Notifications/Infrastructure/WebPushNoticePush';
 import {
   accountSuspensionWords,
@@ -61,8 +62,8 @@ export function notificationWordsOf(notice: NoticeToSend): NotificationWords | n
   const fr = notice.lang.toLowerCase().startsWith('fr');
   const page = (path: string) => `${fr ? '' : '/en'}/${path}`;
   const say = (title: [string, string], body: [string, string], url: string): NotificationWords => ({
-    title: fr ? title[0] : title[1],
-    body: fr ? body[0] : body[1],
+    title: fr ? frenchTypography(title[0]) : title[1],
+    body: fr ? frenchTypography(body[0]) : body[1],
     url,
   });
 

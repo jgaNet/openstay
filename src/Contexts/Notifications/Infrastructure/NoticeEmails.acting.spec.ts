@@ -18,8 +18,8 @@ describe('An administrator of Akoste acting on an account, as an email (ADR 125)
     expect(email.subject).toBe('Un administrateur d’Akoste agit sur votre compte');
     expect(email.text).toBe(
       'Bonjour,\n\nUn administrateur d’Akoste agit sur votre compte du 7 décembre 2026 à 10:00 (UTC) jusqu’au ' +
-        '7 décembre 2026 à 11:00 (UTC), pour cette raison :\n\n    Add the settings to the example listings, at your request\n\n' +
-        'Si vous ne vous y attendiez pas, écrivez au support d’Akoste : https://akoste.test/support/' +
+        '7 décembre 2026 à 11:00 (UTC), pour cette raison\u00A0:\n\n    Add the settings to the example listings, at your request\n\n' +
+        'Si vous ne vous y attendiez pas, écrivez au support d’Akoste\u00A0: https://akoste.test/support/' +
         '\n\n—\nAkoste\nCet e-mail vous est envoyé par Akoste.',
     );
     expect(recipientOf(notice('fr'))).toEqual({ accountId: 'host-1' });
