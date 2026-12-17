@@ -263,6 +263,27 @@ describe('StripePaymentProvider', () => {
     expect(sent[0].idempotencyKey).toBe('key-2');
   });
 
+  it("closes a booking's Checkout page an hour after it opened, on the machine's time, so that a payment left there fails", async () => {
+    const stripe = fakeStripe({
+      'POST /v1/checkout/sessions': {
+        id: 'cs_ttl',
+        amount_total: 100,
+        currency: 'eur',
+        status: 'open',
+        url: 'https://x',
+      },
+    });
+    const opened = new Date('2026-12-16T20:46:12.000Z');
+    const provider = new StripePaymentProvider(new StripeApi('sk_test_unit', stripe.fetcher), {
+      ...options,
+      machineClock: () => opened,
+    });
+
+    await provider.createPayment({ amount: 100, currency: 'EUR', reference: 'bk_ttl', idempotencyKey: 'key-ttl' });
+
+    expect(stripe.sent[0].params.get('expires_at')).toBe(String(Math.floor(opened.getTime() / 1000) + 3600));
+  });
+
   it('verifies a card as a Checkout Session in setup mode, which charges nothing (the free-hosting storm)', async () => {
     const { provider, sent } = providerWith({
       'POST /v1/checkout/sessions': {

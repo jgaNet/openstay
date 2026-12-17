@@ -51,10 +51,16 @@ function translate(error: unknown): Exception {
     case 'ApprovalAlreadyUsed':
       return new ApprovalAlreadyUsed();
     case 'ApprovalMismatch':
-      return new ApprovalMismatch();
+      return new ApprovalMismatch(differsOf(error));
     case 'ApprovalRefused':
       return new ApprovalRefused();
     default:
       return new ApprovalNotFound();
   }
+}
+
+/** What Accounts says differs from the approval, by name; nothing when it says nothing. */
+function differsOf(error: unknown): string[] {
+  const differs = (Exception.isException(error) ? (error.context as { differs?: unknown }) : undefined)?.differs;
+  return Array.isArray(differs) ? differs.filter((name): name is string => typeof name === 'string') : [];
 }

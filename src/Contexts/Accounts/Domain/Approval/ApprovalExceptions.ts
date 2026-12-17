@@ -46,13 +46,23 @@ export class ApprovalAlreadyUsed extends Exception {
 
 /** The operation or the intention is not the one approved: the price or the conditions changed, or another thing is asked for. */
 export class ApprovalMismatch extends Exception {
-  constructor() {
+  /**
+   * `differs` names what is not as approved, by the names request_approval takes them under (operation, intentionId, digest,
+   * arguments), so that whoever asked knows what to read again before asking anew.
+   */
+  constructor(differs: string[] = []) {
     super({
       service: 'Accounts',
       type: 'ApprovalMismatch',
-      message: 'What is asked for is not what was approved: the intention changed since, or it is another one',
+      message: `What is asked for is not what was approved: the intention changed since, or it is another one${whatDiffers(differs)}`,
+      context: { differs },
     });
   }
+}
+
+/** The end of a mismatch's message: what differs from the approval, when it is known. */
+function whatDiffers(differs: string[]): string {
+  return differs.length ? ` (what differs from the approval: ${differs.join(', ')})` : '';
 }
 
 /** The expiry asked for is not a time: an approval is bound to an intention that ends at a moment. */

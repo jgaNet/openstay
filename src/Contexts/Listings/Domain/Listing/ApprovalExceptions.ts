@@ -34,11 +34,15 @@ export class ApprovalAlreadyUsed extends Exception {
 
 /** The approval binds another operation or another listing, or terms the host changed since. */
 export class ApprovalMismatch extends Exception {
-  constructor() {
+  /** `differs` names what is not as approved, as Accounts says (operation, intentionId, digest, arguments), when it is known. */
+  constructor(differs: string[] = []) {
     super({
       service: 'Listings',
       type: 'ApprovalMismatch',
-      message: 'The approval is not for this publication: the listing’s terms changed since, or it is another one',
+      message:
+        'The approval is not for this publication: the listing’s terms changed since, or it is another one' +
+        (differs.length ? ` (what differs from the approval: ${differs.join(', ')})` : ''),
+      context: { differs },
     });
   }
 }

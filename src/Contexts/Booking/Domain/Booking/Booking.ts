@@ -627,8 +627,8 @@ export class Booking extends AggregateRoot {
   }
 
   /**
-   * Payments says the host side contested the proof that held the lapse: the booking lapses again under its original `dueBy`, at the
-   * next sweep once it has passed (feature 73). Records `BookingLapseResumed`; a word about a proof that does not hold the lapse (the
+   * Payments says the host side contested the proof that held the lapse, or that the payment that held it failed: the booking lapses
+   * again under its original `dueBy`, at the next sweep once it has passed (feature 73). Records `BookingLapseResumed`; a word about a proof that does not hold the lapse (the
    * same word again) is nothing new.
    */
   resumeLapse(proofId: string, at: Date): void {
@@ -645,7 +645,19 @@ export class Booking extends AggregateRoot {
     );
   }
 
-  /** Whether a proof of transfer holds the booking's lapse. */
+  /**
+   * Payments says the traveller started paying at the provider (ADR 76's hold, for a payment): the booking no longer lapses while
+   * the payment is under way, and keeps its `dueBy`, so that money already on its way is never refused for the minutes it takes to
+   * arrive. A payment started after the deadline holds nothing: the booking was due already. The hold is the payment's id, released
+   * by `resumeLapse` when the provider says it failed; a payment that succeeds marks the booking paid. Records `BookingLapseHeld`.
+   */
+  holdLapseWhilePaying(paymentId: string, startedAt: Date, at: Date): void {
+    const dueBy = this.#snapshot.dueBy;
+    if (dueBy === null || startedAt.getTime() > new Date(dueBy).getTime()) return;
+    this.holdLapse(paymentId, at);
+  }
+
+  /** Whether a proof of transfer, or a payment under way, holds the booking's lapse. */
   get lapseHeld(): boolean {
     return this.#snapshot.lapseHeldBy !== null;
   }

@@ -724,6 +724,7 @@ export async function createApplication({
         cardCheckReturnUrl: `${frontEnd}{path}`,
         feePercent: stripeFeePercent,
         feeFixed: stripeFeeFixed,
+        machineClock: systemClock,
       })
     : paymentProviderUrl
       ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey)

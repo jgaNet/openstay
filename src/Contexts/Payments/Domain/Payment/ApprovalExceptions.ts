@@ -34,12 +34,15 @@ export class ApprovalAlreadyUsed extends Exception {
 
 /** The approval binds another refund: another amount, another booking, or a payment whose refundable part changed since. */
 export class ApprovalMismatch extends Exception {
-  constructor() {
+  /** `differs` names what is not as approved, as Accounts says (operation, intentionId, digest, arguments), when it is known. */
+  constructor(differs: string[] = []) {
     super({
       service: 'Payments',
       type: 'ApprovalMismatch',
       message:
-        'The approval is not for this refund: the amount or what was refundable changed since, or it is another one',
+        'The approval is not for this decision on the payment: the payment changed since, or it is another one' +
+        (differs.length ? ` (what differs from the approval: ${differs.join(', ')})` : ''),
+      context: { differs },
     });
   }
 }
