@@ -1,5 +1,8 @@
-/** Where a connection stands: connected, paused (received, applied to nothing), or disconnected. */
-export type ConnectionStatus = 'connected' | 'paused' | 'disconnected';
+/**
+ * Where a connection stands: pending (made, waiting for the channel manager to send the hotel code it was given, ADR 162), connected,
+ * paused (received, applied to nothing), or disconnected.
+ */
+export type ConnectionStatus = 'pending' | 'connected' | 'paused' | 'disconnected';
 
 /** One room type of the establishment, as the channel manager's room type, and the one rate of it followed (the public one). */
 export interface Mapping {
@@ -50,7 +53,13 @@ export interface ConnectionSnapshot {
   organisationId: string;
   channel: string;
   propertyId: string;
+  /**
+   * The code Akoste gave the connection, which the host enters as the hotel code of Akoste's channel in the channel manager, and which
+   * the channel manager sends with each update (ADR 162): a secret, known to the host and the channel manager only.
+   */
+  hotelCode: string;
   status: ConnectionStatus;
+  /** When the hotel code was given while the connection is pending; when it was proven, once connected. */
   connectedAt: string;
   mappings: Mapping[];
   /** By `<kind>|<roomTypeId>|<night>`, the instant of the update last applied to that night (ISO 8601). */

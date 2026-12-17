@@ -12,6 +12,10 @@ export class NoListingPhotoFiles implements IListingPhotoFiles {
     return Result.fail(new PhotosNotConfigured());
   }
 
+  async read(): Promise<IResult<null>> {
+    return Result.fail(new PhotosNotConfigured());
+  }
+
   async remove(): Promise<IResult<undefined>> {
     return Result.fail(new PhotosNotConfigured());
   }

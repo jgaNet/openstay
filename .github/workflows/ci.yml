@@ -31,7 +31,7 @@ jobs:
       postgres:
         # Docker Hub's official image, through Google's mirror of it: Docker Hub refuses the runners' anonymous pulls at times
         # (an authentication error, then 429), which stopped the job before it started.
-        image: mirror.gcr.io/library/postgres:16
+        image: mirror.gcr.io/library/postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:

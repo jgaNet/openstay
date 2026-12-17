@@ -57,18 +57,50 @@ export const IdResultSchema = {
   properties: { id: { type: 'string' } },
 } as const;
 
+/**
+ * The result of connecting an establishment (ADR 162): the connection's id, and the hotel code the host enters in the channel manager
+ * for the property, with the time it must be sent by; the connection is pending until the channel manager sends it. Read by the host who
+ * connected it only, as any operation's result.
+ */
+export const ConnectResultSchema = {
+  type: 'object',
+  required: ['id', 'hotelCode', 'hotelCodeExpiresAt'],
+  properties: {
+    id: { type: 'string' },
+    hotelCode: { type: 'string' },
+    hotelCodeExpiresAt: { type: ['string', 'null'] },
+  },
+} as const;
+
 export const ConnectionSchema = {
   type: 'object',
-  required: ['id', 'establishmentId', 'organisationId', 'channel', 'propertyId', 'status', 'connectedAt', 'mappings'],
+  required: [
+    'id',
+    'establishmentId',
+    'organisationId',
+    'channel',
+    'propertyId',
+    'status',
+    'connectedAt',
+    'mappings',
+    'hotelCode',
+    'hotelCodeExpiresAt',
+    'hotelCodeExpired',
+  ],
   properties: {
     id: { type: 'string' },
     establishmentId: { type: 'string' },
     organisationId: { type: 'string' },
     channel: { type: 'string' },
     propertyId: { type: 'string' },
-    status: { type: 'string', enum: ['connected', 'paused', 'disconnected'] },
+    status: { type: 'string', enum: ['pending', 'connected', 'paused', 'disconnected'] },
     connectedAt: { type: 'string' },
     mappings: { type: 'array', items: MappingSchema },
+    /** The code to enter in the channel manager (ADR 162), to the owner and the managers; null to a viewer. */
+    hotelCode: { type: ['string', 'null'] },
+    /** Until when a pending connection's code may be sent; null once proven. */
+    hotelCodeExpiresAt: { type: ['string', 'null'] },
+    hotelCodeExpired: { type: 'boolean' },
   },
 } as const;
 

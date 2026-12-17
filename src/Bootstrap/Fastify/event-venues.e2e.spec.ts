@@ -27,6 +27,7 @@ const CITY = 'Vila Festa';
 type Settled = { status: string; result?: Record<string, unknown> & { id: string }; error?: string };
 type Deposit = {
   bookingId: string;
+  digest: string;
   amount: number;
   currency: string;
   status: string;
@@ -445,6 +446,7 @@ describe('Booking → Payments', () => {
       claimed: false,
       claimId: null,
       captured: null,
+      digest: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
     // Its host side reads it too; nobody else does.
     expect((await read(`/bookings/${claimedBooking}/deposit`, host.token)).status).toBe(200);
@@ -759,9 +761,36 @@ describe('Listings → Payments', () => {
     expect(await command('POST', `/bookings/${refusedBooking}/deposit/waive`, undefined, stranger.token)).toMatchObject(
       { status: 'ERROR' },
     );
+    // The host asks for it on their approval (ADR 100), bound to the deposit as it reads it: granted on the page, the waiver runs.
+    const { digest } = await deposit(refusedBooking, secondHost.token);
+    expect(digest).toMatch(/^[0-9a-f]{64}$/);
+    const asked = await request(
+      'POST',
+      '/accounts/me/approvals',
+      {
+        operation: 'WaiveDeposit',
+        intentionId: refusedBooking,
+        digest,
+        // Akoste's clock is 41 days ahead here: the approval expires half an hour after its now.
+        expiresAt: new Date(Date.now() + 41 * 86_400_000 + 1800_000).toISOString(),
+      },
+      secondHost.token,
+    );
+    expect(asked.status).toBe(201);
+    const approvalId = ((await asked.json()) as { id: string }).id;
     expect(
-      await command('POST', `/bookings/${refusedBooking}/deposit/waive`, undefined, secondHost.token),
-    ).toMatchObject({ status: 'SUCCESS', result: { bookingId: refusedBooking, status: 'waived' } });
+      (await command('POST', `/accounts/me/approvals/${approvalId}/grant`, undefined, secondHost.token)).status,
+    ).toBe('SUCCESS');
+    await waitFor(
+      async () => (await read<{ status: string }>(`/accounts/me/approvals/${approvalId}`, secondHost.token)).body,
+      approval => approval.status === 'executed',
+    );
+    expect(await deposit(refusedBooking, secondHost.token)).toMatchObject({
+      bookingId: refusedBooking,
+      status: 'waived',
+    });
+    // The deposit moved: its digest is another, and an approval bound to the earlier one would be void.
+    expect((await deposit(refusedBooking, secondHost.token)).digest).not.toBe(digest);
   });
 });
 

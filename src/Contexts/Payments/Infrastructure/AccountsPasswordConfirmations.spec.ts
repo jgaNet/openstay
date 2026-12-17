@@ -13,9 +13,9 @@ function attempts() {
   const failures = new Map<string, number>();
   return {
     failures,
-    allowed: (email: string) => (failures.get(email) ?? 0) < 2,
-    failed: (email: string) => void failures.set(email, (failures.get(email) ?? 0) + 1),
-    succeeded: (email: string) => void failures.delete(email),
+    allowed: async (email: string) => (failures.get(email) ?? 0) < 2,
+    failed: async (email: string) => void failures.set(email, (failures.get(email) ?? 0) + 1),
+    succeeded: async (email: string) => void failures.delete(email),
   };
 }
 

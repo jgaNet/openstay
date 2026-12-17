@@ -188,7 +188,8 @@ const readStatement = async (from: string, to: string, token: string) => {
   return { status: response.status, body: (await response.json()) as Statement | { message: string } };
 };
 const readPayouts = async (token: string) =>
-  (await (await request('GET', '/hosts/me/payouts', undefined, token)).json()) as { status: string }[];
+  ((await (await request('GET', '/hosts/me/payouts', undefined, token)).json()) as { items: { status: string }[] })
+    .items;
 
 const MARCH_1 = '2031-03-01';
 const APRIL_1 = '2031-04-01';

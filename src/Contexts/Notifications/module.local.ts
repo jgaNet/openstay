@@ -97,6 +97,9 @@ import { InvoiceNoticeOwing } from '@Contexts/Notifications/Domain/InvoiceNotice
 import { BankDetailsChangedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
 import { BankDetailsChangedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BankDetailsChangedIntegrationEventHandler';
 import { BankDetailsNoticeOwing } from '@Contexts/Notifications/Domain/BankDetailsNotice/BankDetailsNoticeOwing';
+import { HostDebtIncurredIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
+import { HostDebtIncurredIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/HostDebtIncurredIntegrationEventHandler';
+import { HostDebtNoticeOwing } from '@Contexts/Notifications/Domain/HostDebtNotice/HostDebtNoticeOwing';
 import { MonthlyDonationNoticeOwing } from '@Contexts/Notifications/Domain/MonthlyDonationNotice/MonthlyDonationNoticeOwing';
 import { DepositNoticeOwing } from '@Contexts/Notifications/Domain/DepositNotice/DepositNoticeOwing';
 import { DepositHoldFailedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/DepositHoldFailedIntegrationEventHandler';
@@ -158,6 +161,7 @@ export function notificationsWiring(
   const depositOwing = new DepositNoticeOwing(notices, languages);
   const invoiceOwing = new InvoiceNoticeOwing(notices, languages);
   const bankDetailsOwing = new BankDetailsNoticeOwing(notices, languages);
+  const hostDebtOwing = new HostDebtNoticeOwing(notices, languages);
   const subscriptions = new PostgresPushSubscriptions(database);
   const inboxes = new PostgresNotificationInboxes(database);
   const notificationQueries = new PostgresNotificationQueries(database);
@@ -294,6 +298,10 @@ export function notificationsWiring(
       {
         event: BankDetailsChangedIntegrationEvent,
         handlers: [new BankDetailsChangedIntegrationEventHandler(bankDetailsOwing)],
+      },
+      {
+        event: HostDebtIncurredIntegrationEvent,
+        handlers: [new HostDebtIncurredIntegrationEventHandler(hostDebtOwing)],
       },
     ],
   });

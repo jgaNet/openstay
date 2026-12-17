@@ -78,20 +78,30 @@ export function disputeEntries(
 /**
  * The lines a payout the provider said paid adds, out of the host's money, at the moment the provider said so (ADR 39): one per booking
  * the payout pays, with what of it is paid, under the provider's reference for the payout, so that a weekly payout reconciles as one
- * movement while the host's statement still reads each booking (ADR 49).
+ * movement while the host's statement still reads each booking (ADR 49). What the payout deducted of what the host owed (ADR 161) moved
+ * no money: it is taken off the bookings' lines in their order, so that the lines add up to what the provider paid, and a booking left
+ * with nothing paid has no line.
  */
 export function payoutEntries(payout: Payout, at: string): StatementEntry[] {
-  const { hostId, reference, bookings, providerPayoutId, currency } = payout.toSnapshot();
+  const { hostId, reference, bookings, providerPayoutId, currency, deducted } = payout.toSnapshot();
   if (providerPayoutId === null) return [];
 
-  return bookings.map(({ bookingId, amount }) => ({
-    fact: `payout:${providerPayoutId}:${bookingId}`,
-    hostId,
-    at,
-    type: 'payout',
-    bookingId,
-    currency,
-    reference,
-    amount: -amount,
-  }));
+  let left = deducted;
+  const paid = bookings.map(({ bookingId, amount }) => {
+    const taken = Math.min(left, amount);
+    left -= taken;
+    return { bookingId, amount: amount - taken };
+  });
+  return paid
+    .filter(({ amount }) => amount > 0)
+    .map(({ bookingId, amount }) => ({
+      fact: `payout:${providerPayoutId}:${bookingId}`,
+      hostId,
+      at,
+      type: 'payout',
+      bookingId,
+      currency,
+      reference,
+      amount: -amount,
+    }));
 }

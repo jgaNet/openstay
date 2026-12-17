@@ -43,10 +43,10 @@ export class FastifyAccountController {
   #tokens: ITokens;
   #attempts: SignInAttempts;
 
-  constructor({ module, tokens, attempts }: { module: Module; tokens: ITokens; attempts?: SignInAttempts }) {
+  constructor({ module, tokens, attempts }: { module: Module; tokens: ITokens; attempts: SignInAttempts }) {
     this.#module = module;
     this.#tokens = tokens;
-    this.#attempts = attempts ?? new SignInAttempts();
+    this.#attempts = attempts;
   }
 
   /** Accepted at once; the new account's id is the operation's result. The language is `en` when it is left out (feature 86). */
@@ -69,7 +69,7 @@ export class FastifyAccountController {
     reply: FastifyReply,
   ) {
     const { email, password, code, recoveryCode } = req.body;
-    if (!this.#attempts.allowed(email)) {
+    if (!(await this.#attempts.allowed(email))) {
       const refused = new SignInRefused();
       return reply.code(401).send({ error: refused.type, message: refused.message });
     }
@@ -82,18 +82,18 @@ export class FastifyAccountController {
 
     if (operation.status === OperationStatus.SUCCESS && operation.result?.isSuccess()) {
       const signedIn = operation.result.data as SignedInAccount;
-      this.#attempts.succeeded(email);
+      await this.#attempts.succeeded(email);
       return { token: await this.#tokens.issue(signedIn.accountId, signedIn.sessionEpoch) };
     }
     if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) {
       const error = operation.result.error;
       // The password was right: asked for the second proof alone, nothing is counted; a proof given that does not prove it is.
       if (error instanceof TwoFactorRequired) {
-        if (code !== undefined || recoveryCode !== undefined) this.#attempts.failed(email);
+        if (code !== undefined || recoveryCode !== undefined) await this.#attempts.failed(email);
         return reply.code(401).send({ twoFactorRequired: true });
       }
       if (error instanceof SignInRefused) {
-        this.#attempts.failed(email);
+        await this.#attempts.failed(email);
         return reply.code(401).send({ error: error.type, message: error.message });
       }
       if (!Exception.isException(error)) return reply.code(500).send({ message: 'The command failed' });

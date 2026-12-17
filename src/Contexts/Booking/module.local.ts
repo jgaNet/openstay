@@ -191,7 +191,7 @@ import { GetChannelTouristTaxesQueryHandler } from '@Contexts/Booking/Applicatio
 import { ICityTouristTaxes } from '@Contexts/Booking/Application/Ports/ICityTouristTaxes';
 import { PostgresOutsideStays } from '@Contexts/Booking/Infrastructure/PostgresOutsideStays';
 import { PostgresHostChannels } from '@Contexts/Booking/Infrastructure/PostgresHostChannels';
-import { InMemoryPromotionCodeMisses } from '@Contexts/Booking/Infrastructure/InMemoryPromotionCodeMisses';
+import { PostgresPromotionCodeMisses } from '@Contexts/Booking/Infrastructure/PostgresPromotionCodeMisses';
 import {
   ImportedNightsBlockedEvent,
   ImportedNightsReleasedEvent,
@@ -286,8 +286,11 @@ export function bookingWiring(
   const linkSecrets: ICalendarLinkSecrets = new RandomCalendarLinkSecrets();
   const outsideStays = new PostgresOutsideStays(database);
   const hostChannels = new PostgresHostChannels(database);
-  /** The wrong promotion codes of the day, shared by the quote and the price, so one is no way around the other (ADR 156). */
-  const codeMisses = new InMemoryPromotionCodeMisses();
+  /**
+   * The wrong promotion codes of the day, shared by the quote and the price, so one is no way around the other (ADR 156), kept in the
+   * database outside the refused quote's transaction, for every instance and across a restart (ADR 159).
+   */
+  const codeMisses = new PostgresPromotionCodeMisses(database);
   /** What a change of dates reads, for the command and for its preview alike (ADR 100). */
   const dateChange = new DateChange({
     listings: listingTerms,
@@ -439,7 +442,7 @@ export function bookingWiring(
       },
       {
         event: ConfirmArrivalCommandEvent,
-        handlers: [new ConfirmArrivalCommandHandler(bookings, listingTerms, clock)],
+        handlers: [new ConfirmArrivalCommandHandler(bookings, listingTerms, clock, approvals)],
       },
       {
         event: SendArrivalInstructionsCommandEvent,
