@@ -2164,3 +2164,41 @@ html :where(.fold, .subfold) p {
     padding: 2px 18px 18px;
   }
 }
+
+/* The administrators' page for the terms (admin/terms/): the text is typed or loaded from a file, and previewed as accounts read it. */
+#terms-effective {
+  width: 100%;
+  max-width: 260px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 500 1rem var(--body);
+  padding: 11px 14px;
+}
+#terms-body {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  min-height: 260px;
+}
+.file-link {
+  cursor: pointer;
+  display: inline-block;
+  margin-top: 6px;
+  text-decoration: underline;
+}
+.file-link:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.terms-preview {
+  margin: 0 0 16px;
+}
+.terms-preview > summary {
+  font-weight: 600;
+}
+.terms-preview .terms-text {
+  margin-top: 12px;
+  max-height: 480px;
+}
