@@ -36,6 +36,10 @@ unpaid: the notice was never undone. The traveller, for their part, was never re
   lapsed, cancelled or declined in red. A confirmed stay also reads « bientôt » the day before its check-in and « en cours » from its
   check-in day to the day before it leaves, by the reader's own day (the browser's): what a traveller sees at a glance, not a rule
   of the domain.
+- **French keeps its signs with their words.** In French, the space before « ! ? ; » is a narrow no-break space, the one before « : »
+  and inside « » a no-break space, so a sign never starts a line on its own (« Bon voyage » and, alone below it, « ! »). The server
+  sets its own words so in every French notice (inbox, push, email), never what a person wrote; the site's French pages and the
+  French strings of its scripts are set so by `yarn typo:apply`, and `yarn typo:check` refuses one that is not, in CI.
 
 ## Consequences
 

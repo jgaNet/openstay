@@ -226,7 +226,7 @@ window.AKOSTE_EXAMPLES = (() => {
         c: 'Vue superbe, hôtes adorables, tout était comme décrit.',
         ce: 'Superb view, lovely hosts, everything as described.',
         at: '2026-09-02',
-        reply: { fr: 'Merci, revenez quand vous voulez !', en: 'Thank you, come back whenever you like!' },
+        reply: { fr: 'Merci, revenez quand vous voulez !', en: 'Thank you, come back whenever you like!' },
       },
       {
         c: 'Parfait pour une semaine en famille. Le jardin est un plus.',
@@ -278,7 +278,7 @@ window.AKOSTE_EXAMPLES = (() => {
           units: 6,
           free: 4,
           am: ['wifi', 'elevator', 'workspace'],
-          d: 'Un grand lit, une salle de douche, deux fenêtres sur le fleuve. Calme : double vitrage côté quai.',
+          d: 'Un grand lit, une salle de douche, deux fenêtres sur le fleuve. Calme : double vitrage côté quai.',
           de: 'A double bed, a shower room, two windows on the river. Quiet: double glazing on the quay side.',
         },
         {

@@ -172,7 +172,7 @@ for (const { prefix, lang, words } of [
     lang: 'fr',
     words: {
       summary: '2 réservation(s) Akoste, 2 séjour(s) pris ailleurs, 10 nuit(s).',
-      period: 'Période : 1 mars – 1 avril 2027',
+      period: 'Période : 1 mars – 1 avril 2027',
       stay: '4–8 mars 2027',
       airbnb: 'Airbnb',
       waiting: 'Demande en attente',

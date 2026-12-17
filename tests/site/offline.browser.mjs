@@ -137,7 +137,10 @@ test('my bookings read online are shown offline, with the arrival instructions, 
   await page.goto(origin + '/bookings/');
   await page.waitForSelector('.booking-row');
   assert.match(await page.textContent('.booking-row'), /Studio du port, Marseille/);
-  assert.match(await page.textContent('#alert'), /^Hors ligne : voici vos réservations telles qu'elles étaient le /);
+  assert.match(
+    await page.textContent('#alert'),
+    /^Hors ligne\u00A0: voici vos réservations telles qu'elles étaient le /,
+  );
   await shot(page, 'bookings');
 
   await page.click('.booking-row');
