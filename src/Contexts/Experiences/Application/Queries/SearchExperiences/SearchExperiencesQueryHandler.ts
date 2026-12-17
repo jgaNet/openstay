@@ -11,13 +11,15 @@ export type SearchExperiencesQuery = {
   lng?: string;
   radiusKm?: string;
   category?: string;
+  from?: string;
+  to?: string;
   cursor?: string;
   limit?: string;
 };
 
 /**
  * A page of the published experiences around a point, for anyone (the experience-catalog storm): the nearest first, then by id, with
- * the cursor of the next page. A search that makes no sense is refused by the rule it breaks.
+ * the cursor of the next page; on dates when it gives them. A search that makes no sense is refused by the rule it breaks.
  */
 export class SearchExperiencesQueryHandler extends QueryHandler<
   IExperienceQueries,

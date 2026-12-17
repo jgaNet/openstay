@@ -50,6 +50,42 @@ export interface ExperienceAccess {
   bookingUrl: string | null;
 }
 
+/** The days of the week, Monday first, as opening hours name them. */
+export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+
+export type Weekday = (typeof WEEKDAYS)[number];
+
+/** A range of the hours of a day, read on a clock of the place: `from` before `to`, both `HH:MM`, `to` up to `24:00`. */
+export interface TimeRange {
+  from: string;
+  to: string;
+}
+
+/**
+ * When a permanent experience is open (the experience-catalog storm): for each day of the week, its ranges in the order of the day,
+ * none on a day it is closed; and the dates it is closed all the same (`YYYY-MM-DD`, in the order of the calendar).
+ */
+export interface OpeningHours {
+  week: Record<Weekday, TimeRange[]>;
+  closedDates: string[];
+}
+
+/** The crowd an organiser expects at a time of the day, as they know it. */
+export const CROWD_LEVELS = ['quiet', 'moderate', 'busy'] as const;
+
+export type CrowdLevel = (typeof CROWD_LEVELS)[number];
+
+/**
+ * A best time to visit (the experience-catalog storm): the months it holds for (1 to 12, in their order; null for the whole year), a
+ * range of the hours of the day, and the crowd the organiser expects then. Shown with the experience, never a reason to hide it.
+ */
+export interface BestTime {
+  months: number[] | null;
+  from: string;
+  to: string;
+  crowd: CrowdLevel;
+}
+
 /** An experience as it is kept, with the version it was read at. */
 export interface ExperienceSnapshot {
   id: string;
@@ -65,6 +101,10 @@ export interface ExperienceSnapshot {
   place: ExperiencePlace | null;
   /** Null until its access mode is set. */
   access: ExperienceAccess | null;
+  /** Null until opening hours are set, and once they are cleared. */
+  openingHours: OpeningHours | null;
+  /** The best times to visit, in the order given; none until they are set. */
+  bestTimes: BestTime[];
   draftedAt: string;
   publishedAt: string | null;
 }

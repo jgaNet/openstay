@@ -30,3 +30,15 @@ export class ExperienceAccessSetEvent extends DomainEvent<{
 
 /** An experience was published: anyone reads it and finds it near its place. */
 export class ExperiencePublishedEvent extends DomainEvent<{ experienceId: string; by: string; at: string }> {}
+
+/** When a permanent experience is open was set, replaced or cleared: its weekly opening hours and the dates it is closed. */
+export class OpeningHoursSetEvent extends DomainEvent<{
+  experienceId: string;
+  /** Whether it has opening hours now; false once they are cleared. */
+  open: boolean;
+  by: string;
+  at: string;
+}> {}
+
+/** The best times to visit an experience were set, replaced or cleared, with the crowd its organiser expects at each. */
+export class BestTimesSetEvent extends DomainEvent<{ experienceId: string; count: number; by: string; at: string }> {}

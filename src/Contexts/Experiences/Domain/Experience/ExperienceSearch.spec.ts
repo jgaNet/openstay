@@ -9,6 +9,7 @@ describe('ExperienceSearch (the experience-catalog storm)', () => {
       ...LA_ROCHELLE,
       radiusKm: 25,
       category: null,
+      dates: null,
       after: null,
       limit: 20,
     });
@@ -32,6 +33,18 @@ describe('ExperienceSearch (the experience-catalog storm)', () => {
     expect(typeOf(ExperienceSearch.create({ lat: '1', lng: '1', limit: '51' }).error)).toBe('InvalidLimit');
     expect(typeOf(ExperienceSearch.create({ lat: '1', lng: '1', limit: '2.5' }).error)).toBe('InvalidLimit');
     expect(typeOf(ExperienceSearch.create({ lat: '1', lng: '1', cursor: 'garbage' }).error)).toBe('InvalidCursor');
+  });
+
+  it('takes days from and to, both given, to on or after from and at most 31 days after it', () => {
+    const on = (from?: string, to?: string) => ExperienceSearch.create({ lat: '1', lng: '1', from, to });
+    expect(on('2027-03-01', '2027-03-01').data?.value.dates).toEqual({ from: '2027-03-01', to: '2027-03-01' });
+    expect(on('2027-03-01', '2027-04-01').data?.value.dates).toEqual({ from: '2027-03-01', to: '2027-04-01' });
+    expect(typeOf(on('2027-03-01', '2027-04-02').error)).toBe('SearchDatesTooFarApart');
+    expect(typeOf(on('2027-03-02', '2027-03-01').error)).toBe('InvalidSearchDates');
+    expect(typeOf(on('2027-03-01').error)).toBe('InvalidSearchDates');
+    expect(typeOf(on(undefined, '2027-03-01').error)).toBe('InvalidSearchDates');
+    expect(typeOf(on('2027-02-30', '2027-03-01').error)).toBe('InvalidSearchDates');
+    expect(typeOf(on('01/03/2027', '2027-03-01').error)).toBe('InvalidSearchDates');
   });
 
   it('measures distances along the Earth and bounds a box that holds the whole circle', () => {

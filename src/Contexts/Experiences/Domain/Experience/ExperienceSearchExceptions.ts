@@ -60,3 +60,27 @@ export class InvalidCursor extends Exception {
     });
   }
 }
+
+/** A search on dates gives both `from` and `to`, each a day `YYYY-MM-DD`, `to` on or after `from`. */
+export class InvalidSearchDates extends Exception {
+  constructor(dates: unknown) {
+    super({
+      service: 'Experiences',
+      type: 'InvalidSearchDates',
+      message: 'A search on dates gives from and to, each YYYY-MM-DD, to on or after from',
+      context: { dates },
+    });
+  }
+}
+
+/** A search on dates spans at most 31 days from its first to its last. */
+export class SearchDatesTooFarApart extends Exception {
+  constructor(dates: unknown) {
+    super({
+      service: 'Experiences',
+      type: 'SearchDatesTooFarApart',
+      message: 'The last day of a search on dates is at most 31 days after its first',
+      context: { dates },
+    });
+  }
+}

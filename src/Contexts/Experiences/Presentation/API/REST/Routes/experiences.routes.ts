@@ -5,6 +5,11 @@ import { Module } from '@Architecture/Application';
 import { FastifyExperiencesController } from '@Contexts/Experiences/Presentation/API/REST/Controllers/FastifyExperiencesController';
 import {
   AcceptedResSchema,
+  GetExperienceOccurrencesResSchema,
+  OccurrenceParamsSchema,
+  ScheduleOccurrencesBodySchema,
+  SetBestTimesBodySchema,
+  SetOpeningHoursBodySchema,
   DescribeExperienceBodySchema,
   DraftExperienceBodySchema,
   ExperienceParamsSchema,
@@ -16,7 +21,7 @@ import {
   SetExperienceAccessBodySchema,
 } from '@Contexts/Experiences/Presentation/API/REST/Routes/experiences.routes.schema';
 
-/** Mounted at the root, with the full paths: the experiences, their search, and the signed-in account's own. */
+/** Mounted at the root, with the full paths: the experiences, their occurrences, their search, and the signed-in account's own. */
 export const experienceRoutes = function (
   fastify: FastifyInstance,
   { experiencesModule }: { experiencesModule: Module },
@@ -97,6 +102,59 @@ export const experienceRoutes = function (
     '/experiences/:id/publish',
     { schema: { tags: ['experiences'], params: ExperienceParamsSchema, response: AcceptedResSchema } },
     experiences.publishExperience.bind(experiences),
+  );
+
+  fastify.put(
+    '/experiences/:id/opening-hours',
+    {
+      schema: {
+        tags: ['experiences'],
+        params: ExperienceParamsSchema,
+        body: SetOpeningHoursBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    experiences.setOpeningHours.bind(experiences),
+  );
+
+  fastify.put(
+    '/experiences/:id/best-times',
+    {
+      schema: {
+        tags: ['experiences'],
+        params: ExperienceParamsSchema,
+        body: SetBestTimesBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    experiences.setBestTimes.bind(experiences),
+  );
+
+  fastify.post(
+    '/experiences/:id/occurrences',
+    {
+      schema: {
+        tags: ['experiences'],
+        params: ExperienceParamsSchema,
+        body: ScheduleOccurrencesBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    experiences.scheduleOccurrences.bind(experiences),
+  );
+
+  fastify.get(
+    '/experiences/:id/occurrences',
+    {
+      schema: { tags: ['experiences'], params: ExperienceParamsSchema, response: GetExperienceOccurrencesResSchema },
+    },
+    experiences.readExperienceOccurrences.bind(experiences),
+  );
+
+  fastify.post(
+    '/occurrences/:id/cancel',
+    { schema: { tags: ['experiences'], params: OccurrenceParamsSchema, response: AcceptedResSchema } },
+    experiences.cancelOccurrence.bind(experiences),
   );
 
   done();

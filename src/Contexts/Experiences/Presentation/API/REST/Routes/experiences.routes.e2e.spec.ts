@@ -98,7 +98,14 @@ async function ready(
   return id;
 }
 
-type Card = { id: string; title: string; distanceKm: number; accessMode: string; categories: string[] };
+type Card = {
+  id: string;
+  title: string;
+  distanceKm: number;
+  accessMode: string;
+  categories: string[];
+  schedule: string;
+};
 type Page = { experiences: Card[]; nextCursor: string | null };
 
 describe('Experiences over HTTP (the experience-catalog storm)', () => {
@@ -163,6 +170,7 @@ describe('Experiences over HTTP (the experience-catalog storm)', () => {
           city: 'La Rochelle',
           country: 'FR',
           accessMode: 'external',
+          schedule: 'none',
           distanceKm: 0,
         },
       ],
@@ -263,6 +271,216 @@ describe('Experiences over HTTP (the experience-catalog storm)', () => {
     ]) {
       expect(await read(`/experiences?${query}`)).toMatchObject({ status: 400, body: { error } });
     }
+  });
+});
+
+/** The day `days` days after today (the machine's day in UTC, as the server's clock runs with no offset), `YYYY-MM-DD`. */
+const day = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const weekdayOf = (date: string) => WEEKDAYS[new Date(`${date}T00:00:00.000Z`).getUTCDay()];
+
+type Occurrence = { id: string; start: string; end: string; status: string; capacity: number | null; startsAt: string };
+
+/** An experience drafted, described, placed, given free access and published by `token`: its id. */
+async function publishedAt(token: string, where: ReturnType<typeof placeAt>, title: string): Promise<string> {
+  const id = await ready(token, where, { title });
+  expect((await command('POST', `/experiences/${id}/publish`, undefined, token)).status).toBe('SUCCESS');
+  return id;
+}
+
+describe('When an experience takes place, over HTTP (the experience-catalog storm)', () => {
+  it('schedules weekly occurrences, lists them, cancels one, and a search on dates finds it only on a scheduled one', async () => {
+    const organiser = await account();
+    const stranger = await account();
+    const base = nowhere();
+    const id = await publishedAt(organiser.token, placeAt(base), 'Concert du port');
+    const first = day(10);
+
+    const scheduled = await command(
+      'POST',
+      `/experiences/${id}/occurrences`,
+      { start: `${first}T18:00`, end: `${first}T20:00`, capacity: 20, repeatWeeklyUntil: day(24) },
+      organiser.token,
+    );
+    expect(scheduled.status).toBe('SUCCESS');
+    const ids = scheduled.result!.ids as string[];
+    expect(ids).toHaveLength(3);
+
+    const listed = await read<Occurrence[]>(`/experiences/${id}/occurrences`);
+    expect(listed.status).toBe(200);
+    expect(listed.body.map(each => [each.id, each.start, each.end, each.status, each.capacity])).toEqual([
+      [ids[0], `${first}T18:00`, `${first}T20:00`, 'scheduled', 20],
+      [ids[1], `${day(17)}T18:00`, `${day(17)}T20:00`, 'scheduled', 20],
+      [ids[2], `${day(24)}T18:00`, `${day(24)}T20:00`, 'scheduled', 20],
+    ]);
+
+    expect(await command('POST', `/occurrences/${ids[1]}/cancel`, undefined, stranger.token)).toMatchObject({
+      status: 'ERROR',
+      error: 'NotAnExperienceOrganiser',
+    });
+    expect((await command('POST', `/occurrences/${ids[1]}/cancel`, undefined, organiser.token)).status).toBe('SUCCESS');
+    expect(await command('POST', `/occurrences/${ids[1]}/cancel`, undefined, organiser.token)).toMatchObject({
+      status: 'ERROR',
+      error: 'OccurrenceAlreadyCancelled',
+    });
+    expect((await read<Occurrence[]>(`/experiences/${id}/occurrences`)).body.map(each => each.status)).toEqual([
+      'scheduled',
+      'cancelled',
+      'scheduled',
+    ]);
+    expect(
+      (await read<{ nextOccurrences: Occurrence[] }>(`/experiences/${id}`)).body.nextOccurrences.map(each => each.id),
+    ).toEqual([ids[0], ids[2]]);
+
+    const on = async (from: string, to: string) =>
+      (await read<Page>(`/experiences?lat=${base.latitude}&lng=${base.longitude}&radiusKm=5&from=${from}&to=${to}`))
+        .body.experiences;
+    expect(await on(first, first)).toEqual([expect.objectContaining({ id, schedule: 'occurrences' })]);
+    expect(await on(day(24), day(30))).toEqual([expect.objectContaining({ id })]);
+    expect(await on(day(17), day(17))).toEqual([]);
+    expect(await on(day(11), day(16))).toEqual([]);
+    expect(await on(day(25), day(40))).toEqual([]);
+
+    for (const [body, error] of [
+      [{ start: `${day(200)}T18:00`, end: `${day(200)}T20:00` }, 'ScheduleTooFar'],
+      [{ start: `${first}T18:00`, end: `${first}T17:00` }, 'EndBeforeStart'],
+      [{ start: `${day(-2)}T18:00`, end: `${day(-2)}T20:00` }, 'OccurrenceInPast'],
+      [{ start: `${first}T18:00`, end: `${first}T20:00`, repeatWeeklyUntil: day(400) }, 'TooManyOccurrences'],
+    ] as const) {
+      expect(await command('POST', `/experiences/${id}/occurrences`, body, organiser.token)).toMatchObject({
+        status: 'ERROR',
+        error,
+      });
+    }
+    expect((await request('POST', `/experiences/${id}/occurrences`, { start: 10 }, organiser.token)).status).toBe(400);
+
+    const at = `lat=${base.latitude}&lng=${base.longitude}`;
+    for (const [query, error] of [
+      [`${at}&from=${first}`, 'InvalidSearchDates'],
+      [`${at}&from=${day(12)}&to=${first}`, 'InvalidSearchDates'],
+      [`${at}&from=${first}&to=${day(42)}`, 'SearchDatesTooFarApart'],
+    ]) {
+      expect(await read(`/experiences?${query}`)).toMatchObject({ status: 400, body: { error } });
+    }
+  });
+
+  it('keeps the occurrences of a draft to its organiser, and refuses a schedule before the experience is placed', async () => {
+    const organiser = await account();
+    const stranger = await account();
+    const id = (await command('POST', '/experiences', {}, organiser.token)).result!.id as string;
+    expect(
+      await command(
+        'POST',
+        `/experiences/${id}/occurrences`,
+        { start: `${day(5)}T10:00`, end: `${day(5)}T12:00` },
+        organiser.token,
+      ),
+    ).toMatchObject({ status: 'ERROR', error: 'ExperienceLocationMissing' });
+    expect((await read(`/experiences/${id}/occurrences`, organiser.token)).status).toBe(200);
+    expect((await read(`/experiences/${id}/occurrences`, stranger.token)).status).toBe(404);
+    expect((await read(`/experiences/${id}/occurrences`)).status).toBe(404);
+  });
+
+  it('sets opening hours with a closed date: a search finds it on an open day only, never on the closed one', async () => {
+    const organiser = await account();
+    const stranger = await account();
+    const base = nowhere();
+    const id = await publishedAt(organiser.token, placeAt(base), 'Musée maritime');
+    const closed = day(10);
+    const open = weekdayOf(closed);
+
+    expect(
+      await command(
+        'PUT',
+        `/experiences/${id}/opening-hours`,
+        { week: { [open]: [{ from: '10:00', to: '18:00' }] } },
+        stranger.token,
+      ),
+    ).toMatchObject({ status: 'ERROR', error: 'NotAnExperienceOrganiser' });
+    for (const [body, error] of [
+      [{ week: { [open]: [{ from: '18:00', to: '10:00' }] } }, 'InvalidOpeningHours'],
+      [{ week: { [open]: [{ from: '22:00', to: '02:00' }] } }, 'InvalidOpeningHours'],
+      [{ week: { [open]: [{ from: '10:00', to: '18:00' }] }, closedDates: ['2027-02-30'] }, 'InvalidClosedDates'],
+    ] as const) {
+      expect(await command('PUT', `/experiences/${id}/opening-hours`, body, organiser.token)).toMatchObject({
+        status: 'ERROR',
+        error,
+      });
+    }
+    expect(
+      (
+        await command(
+          'PUT',
+          `/experiences/${id}/opening-hours`,
+          { week: { [open]: [{ from: '10:00', to: '18:00' }] }, closedDates: [closed] },
+          organiser.token,
+        )
+      ).status,
+    ).toBe('SUCCESS');
+
+    const read1 = (
+      await read<{ openingHours: { week: Record<string, unknown[]>; closedDates: string[] } }>(`/experiences/${id}`)
+    ).body;
+    expect(read1.openingHours.week[open]).toEqual([{ from: '10:00', to: '18:00' }]);
+    expect(read1.openingHours.closedDates).toEqual([closed]);
+
+    const on = async (from: string, to: string) =>
+      (await read<Page>(`/experiences?lat=${base.latitude}&lng=${base.longitude}&radiusKm=5&from=${from}&to=${to}`))
+        .body.experiences;
+    expect(await on(closed, closed)).toEqual([]);
+    expect(await on(day(11), day(16))).toEqual([]);
+    expect(await on(day(17), day(17))).toEqual([expect.objectContaining({ id, schedule: 'opening-hours' })]);
+    expect(await on(day(9), day(17))).toEqual([expect.objectContaining({ id })]);
+
+    expect((await command('PUT', `/experiences/${id}/opening-hours`, { week: {} }, organiser.token)).status).toBe(
+      'SUCCESS',
+    );
+    expect((await read<{ openingHours: unknown }>(`/experiences/${id}`)).body.openingHours).toBeNull();
+    expect(await on(closed, closed)).toEqual([expect.objectContaining({ id, schedule: 'none' })]);
+  });
+
+  it('finds an experience with neither occurrences nor opening hours on every date, and reads back its best times', async () => {
+    const organiser = await account();
+    const stranger = await account();
+    const base = nowhere();
+    const id = await publishedAt(organiser.token, placeAt(base), 'Plage des Minimes');
+
+    const times = [
+      { from: '07:00', to: '09:00', crowd: 'quiet' },
+      { months: [7, 8], from: '12:00', to: '17:00', crowd: 'busy' },
+    ];
+    expect(await command('PUT', `/experiences/${id}/best-times`, { times }, stranger.token)).toMatchObject({
+      status: 'ERROR',
+      error: 'NotAnExperienceOrganiser',
+    });
+    expect(
+      await command(
+        'PUT',
+        `/experiences/${id}/best-times`,
+        { times: [{ from: '07:00', to: '09:00', crowd: 'packed' }] },
+        organiser.token,
+      ),
+    ).toMatchObject({ status: 'ERROR', error: 'InvalidBestTimes' });
+    expect((await command('PUT', `/experiences/${id}/best-times`, { times }, organiser.token)).status).toBe('SUCCESS');
+    expect((await read<{ bestTimes: unknown[] }>(`/experiences/${id}`)).body.bestTimes).toEqual([
+      { months: null, from: '07:00', to: '09:00', crowd: 'quiet' },
+      { months: [7, 8], from: '12:00', to: '17:00', crowd: 'busy' },
+    ]);
+
+    for (const [from, to] of [
+      [day(1), day(1)],
+      [day(60), day(91)],
+    ]) {
+      expect(
+        (await read<Page>(`/experiences?lat=${base.latitude}&lng=${base.longitude}&radiusKm=5&from=${from}&to=${to}`))
+          .body.experiences,
+      ).toEqual([expect.objectContaining({ id, schedule: 'none' })]);
+    }
+
+    expect((await command('PUT', `/experiences/${id}/best-times`, { times: [] }, organiser.token)).status).toBe(
+      'SUCCESS',
+    );
+    expect((await read<{ bestTimes: unknown[] }>(`/experiences/${id}`)).body.bestTimes).toEqual([]);
   });
 });
 

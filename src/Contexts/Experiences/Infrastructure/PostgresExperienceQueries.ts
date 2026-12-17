@@ -7,10 +7,50 @@ import {
   ExperienceCardView,
   ExperienceSearchPage,
   ExperienceView,
+  ScheduleKind,
 } from '@Contexts/Experiences/Domain/Experience/ReadModels';
+import { OccurrenceView } from '@Contexts/Experiences/Domain/ExperienceOccurrence/ReadModels';
 
 import { EXPERIENCES_SCHEMA } from './ExperiencesSchema';
+import { OccurrenceRow } from './PostgresExperienceOccurrences';
 import { ExperienceRow, experienceSnapshotOf } from './PostgresExperiences';
+
+/** An experience row as a search finds it: with whether an occurrence was ever scheduled for it. */
+type FoundRow = ExperienceRow & { has_occurrences: boolean };
+
+/** An occurrence's row as a reader reads it. */
+function occurrenceViewOf(row: OccurrenceRow): OccurrenceView {
+  return {
+    id: row.id,
+    experienceId: row.experience_id,
+    start: row.local_start,
+    end: row.local_end,
+    timeZone: row.time_zone,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+    capacity: row.capacity,
+    status: row.status,
+    cancelledAt: row.cancelled_at,
+  };
+}
+
+/**
+ * Whether a published experience is found on the days `from` to `to` (its parameters: `to`, `from`, `from`, `to`),
+ * each read as a local day of its place: a scheduled occurrence on those days; or opening hours with a range on the day of the
+ * week of one of them that is not a closed date; or neither an occurrence ever scheduled nor opening hours — found on every date.
+ */
+const ON_DATES = `AND (
+  EXISTS (SELECT 1 FROM experience_occurrences o
+           WHERE o.experience_id = e.id AND o.status = 'scheduled'
+             AND o.starts_at::timestamptz < ((?::date + 1)::timestamp AT TIME ZONE e.time_zone)
+             AND o.ends_at::timestamptz > (?::date::timestamp AT TIME ZONE e.time_zone))
+  OR (e.opening_hours_json IS NOT NULL AND EXISTS (
+       SELECT 1 FROM generate_series(?::date, ?::date, interval '1 day') AS d(day)
+        WHERE jsonb_array_length(e.opening_hours_json::jsonb -> 'week'
+                -> ((ARRAY['mon','tue','wed','thu','fri','sat','sun'])[extract(isodow FROM d.day)::int])) > 0
+          AND NOT ((e.opening_hours_json::jsonb -> 'closedDates') @> to_jsonb(to_char(d.day, 'YYYY-MM-DD')))))
+  OR (e.opening_hours_json IS NULL AND NOT EXISTS (SELECT 1 FROM experience_occurrences o WHERE o.experience_id = e.id))
+)`;
 
 /** An experience's snapshot as a reader reads it. */
 export function viewOf(s: ExperienceSnapshot): ExperienceView {
@@ -25,6 +65,8 @@ export function viewOf(s: ExperienceSnapshot): ExperienceView {
     categories: s.description?.categories ?? [],
     location: s.place ? { ...s.place } : null,
     access: s.access ? { ...s.access } : null,
+    openingHours: s.openingHours,
+    bestTimes: s.bestTimes,
     draftedAt: s.draftedAt,
     publishedAt: s.publishedAt,
   };
@@ -33,7 +75,8 @@ export function viewOf(s: ExperienceSnapshot): ExperienceView {
 /**
  * What the readers of experiences read, over the table the aggregates are saved to. A search bounds the box around its point with a
  * BETWEEN on the two columns of the point (no PostGIS), then measures the distance of each experience found and keeps those within the
- * radius, in the search's order.
+ * radius, in the search's order. A search on dates keeps, among the experiences of the box, those found on its days (ON_DATES), in the
+ * same query: the catalogue is never read whole.
  */
 export class PostgresExperienceQueries implements IExperienceQueries {
   constructor(private readonly database: PostgresDatabase) {
@@ -58,17 +101,20 @@ export class PostgresExperienceQueries implements IExperienceQueries {
   }
 
   async searchPublished(search: ExperienceSearch): Promise<ExperienceSearchPage> {
-    const { latitude, longitude, category, limit } = search.value;
+    const { latitude, longitude, category, dates, limit } = search.value;
     const box = search.box;
-    const rows = await this.database.all<ExperienceRow>(
-      `SELECT * FROM experiences
-        WHERE status = 'published' AND latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?
-        ${category ? 'AND EXISTS (SELECT 1 FROM json_array_elements_text(categories_json::json) c WHERE c = ?)' : ''}`,
+    const rows = await this.database.all<FoundRow>(
+      `SELECT e.*, EXISTS (SELECT 1 FROM experience_occurrences o WHERE o.experience_id = e.id) AS has_occurrences
+         FROM experiences e
+        WHERE e.status = 'published' AND e.latitude BETWEEN ? AND ? AND e.longitude BETWEEN ? AND ?
+        ${category ? 'AND EXISTS (SELECT 1 FROM json_array_elements_text(e.categories_json::json) c WHERE c = ?)' : ''}
+        ${dates ? ON_DATES : ''}`,
       box.south,
       box.north,
       box.west,
       box.east,
       ...(category ? [category] : []),
+      ...(dates ? [dates.to, dates.from, dates.from, dates.to] : []),
     );
     const found = rows
       .map(row => ({
@@ -84,9 +130,36 @@ export class PostgresExperienceQueries implements IExperienceQueries {
       nextCursor: found.length > limit && last ? cursorOf({ distanceKm: last.distance, id: last.row.id }) : null,
     };
   }
+
+  async findOccurrences(experienceId: string): Promise<OccurrenceView[]> {
+    const rows = await this.database.all<OccurrenceRow>(
+      `SELECT * FROM experience_occurrences WHERE experience_id = ?
+        ORDER BY starts_at::timestamptz ASC, id COLLATE "C" ASC`,
+      experienceId,
+    );
+    return rows.map(occurrenceViewOf);
+  }
+
+  async findNextOccurrences(experienceId: string, now: Date, limit: number): Promise<OccurrenceView[]> {
+    const rows = await this.database.all<OccurrenceRow>(
+      `SELECT * FROM experience_occurrences
+        WHERE experience_id = ? AND status = 'scheduled' AND ends_at::timestamptz > ?::timestamptz
+        ORDER BY starts_at::timestamptz ASC, id COLLATE "C" ASC
+        LIMIT ?`,
+      experienceId,
+      now.toISOString(),
+      limit,
+    );
+    return rows.map(occurrenceViewOf);
+  }
 }
 
-function cardOf(row: ExperienceRow, distance: number): ExperienceCardView {
+function scheduleOf(row: FoundRow): ScheduleKind {
+  if (row.has_occurrences) return 'occurrences';
+  return row.opening_hours_json === null ? 'none' : 'opening-hours';
+}
+
+function cardOf(row: FoundRow, distance: number): ExperienceCardView {
   return {
     id: row.id,
     title: row.title ?? '',
@@ -94,6 +167,7 @@ function cardOf(row: ExperienceRow, distance: number): ExperienceCardView {
     city: row.city ?? '',
     country: row.country ?? '',
     accessMode: row.access_mode ?? 'free',
+    schedule: scheduleOf(row),
     distanceKm: Math.round(distance * 100) / 100,
   };
 }

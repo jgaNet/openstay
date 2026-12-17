@@ -185,13 +185,16 @@ export class ExperienceDescriptionMissing extends Exception {
   }
 }
 
-/** An experience is published once it is placed (its checklist). */
+/**
+ * An experience is published once it is placed (its checklist), and its occurrences are scheduled once it is placed, in the time zone of
+ * its place.
+ */
 export class ExperienceLocationMissing extends Exception {
-  constructor() {
+  constructor(before = 'publishing it') {
     super({
       service: 'Experiences',
       type: 'ExperienceLocationMissing',
-      message: 'Place the experience before publishing it',
+      message: `Place the experience before ${before}`,
       context: {},
     });
   }
@@ -217,6 +220,51 @@ export class TermsNotAccepted extends Exception {
       type: 'TermsNotAccepted',
       message: 'Accept the current version of the terms before publishing an experience',
       context: { version },
+    });
+  }
+}
+
+/**
+ * An experience's opening hours (the experience-catalog storm): for days of the week among mon to sun, at most six ranges a day, each
+ * `HH:MM` to `HH:MM` in the time zone of its place, ending after it starts (at 24:00 at the latest, never past midnight), the ranges of
+ * a day not overlapping; and at least one range when closed dates are given.
+ */
+export class InvalidOpeningHours extends Exception {
+  constructor(reason: string, given: unknown) {
+    super({
+      service: 'Experiences',
+      type: 'InvalidOpeningHours',
+      message:
+        'Opening hours give, for days among mon to sun, at most six ranges HH:MM to HH:MM each, ending after they start and by 24:00, not overlapping',
+      context: { reason, given },
+    });
+  }
+}
+
+/** The dates an experience is closed are at most 366 distinct days of the calendar, each `YYYY-MM-DD`. */
+export class InvalidClosedDates extends Exception {
+  constructor(reason: string, given: unknown) {
+    super({
+      service: 'Experiences',
+      type: 'InvalidClosedDates',
+      message: 'The closed dates are at most 366 distinct days, each YYYY-MM-DD',
+      context: { reason, given },
+    });
+  }
+}
+
+/**
+ * An experience's best times to visit (the experience-catalog storm): at most 24, each for the whole year or for distinct months from 1
+ * to 12, a range `HH:MM` to `HH:MM` of the day ending after it starts (by 24:00), and a crowd of quiet, moderate or busy.
+ */
+export class InvalidBestTimes extends Exception {
+  constructor(reason: string, given: unknown) {
+    super({
+      service: 'Experiences',
+      type: 'InvalidBestTimes',
+      message:
+        'Best times are at most 24, each for the whole year or for months 1 to 12, a range HH:MM to HH:MM ending after it starts, and a crowd of quiet, moderate or busy',
+      context: { reason, given },
     });
   }
 }

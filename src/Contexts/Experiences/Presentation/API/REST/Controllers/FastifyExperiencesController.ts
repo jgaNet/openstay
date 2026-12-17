@@ -3,11 +3,16 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { Module } from '@Architecture/Application';
 import { IResult } from '@Architecture/Domain';
 
+import { CancelOccurrenceCommandEvent } from '@Contexts/Experiences/Application/Commands/CancelOccurrence/CancelOccurrenceCommandEvent';
 import { DescribeExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/DescribeExperience/DescribeExperienceCommandEvent';
 import { DraftExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/DraftExperience/DraftExperienceCommandEvent';
 import { LocateExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/LocateExperience/LocateExperienceCommandEvent';
 import { PublishExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/PublishExperience/PublishExperienceCommandEvent';
+import { ScheduleOccurrencesCommandEvent } from '@Contexts/Experiences/Application/Commands/ScheduleOccurrences/ScheduleOccurrencesCommandEvent';
+import { SetBestTimesCommandEvent } from '@Contexts/Experiences/Application/Commands/SetBestTimes/SetBestTimesCommandEvent';
 import { SetExperienceAccessCommandEvent } from '@Contexts/Experiences/Application/Commands/SetExperienceAccess/SetExperienceAccessCommandEvent';
+import { SetOpeningHoursCommandEvent } from '@Contexts/Experiences/Application/Commands/SetOpeningHours/SetOpeningHoursCommandEvent';
+import { GetExperienceOccurrencesQueryHandler } from '@Contexts/Experiences/Application/Queries/GetExperienceOccurrences/GetExperienceOccurrencesQueryHandler';
 import { GetExperienceQueryHandler } from '@Contexts/Experiences/Application/Queries/GetExperience/GetExperienceQueryHandler';
 import { GetMyExperiencesQueryHandler } from '@Contexts/Experiences/Application/Queries/GetMyExperiences/GetMyExperiencesQueryHandler';
 import {
@@ -94,6 +99,64 @@ export class FastifyExperiencesController {
     return reply.acceptCommand(PublishExperienceCommandEvent.set({ experienceId: req.params.id }));
   }
 
+  /** Sets, replaces or clears when an experience is open: the operation's result is `{ id }`. */
+  async setOpeningHours(
+    req: FastifyRequest<{
+      Params: { id: string };
+      Body: { week: Record<string, { from: string; to: string }[]>; closedDates?: string[] };
+    }>,
+    reply: FastifyReply,
+  ) {
+    const { week, closedDates } = req.body;
+    return reply.acceptCommand(
+      SetOpeningHoursCommandEvent.set({ experienceId: req.params.id, week, closedDates: closedDates ?? [] }),
+    );
+  }
+
+  /** Sets, replaces or clears the best times to visit an experience: the operation's result is `{ id }`. */
+  async setBestTimes(
+    req: FastifyRequest<{
+      Params: { id: string };
+      Body: { times: { months?: number[] | null; from: string; to: string; crowd: string }[] };
+    }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(SetBestTimesCommandEvent.set({ experienceId: req.params.id, times: req.body.times }));
+  }
+
+  /** Schedules occurrences of an experience: the operation's result is `{ ids }`, the first to start first. */
+  async scheduleOccurrences(
+    req: FastifyRequest<{
+      Params: { id: string };
+      Body: { start: string; end: string; capacity?: number | null; repeatWeeklyUntil?: string | null };
+    }>,
+    reply: FastifyReply,
+  ) {
+    const { start, end, capacity, repeatWeeklyUntil } = req.body;
+    return reply.acceptCommand(
+      ScheduleOccurrencesCommandEvent.set({
+        experienceId: req.params.id,
+        start,
+        end,
+        capacity: capacity ?? null,
+        repeatWeeklyUntil: repeatWeeklyUntil ?? null,
+      }),
+    );
+  }
+
+  /** Cancels an occurrence: the operation's result is `{ id }`. */
+  async cancelOccurrence(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(CancelOccurrenceCommandEvent.set({ occurrenceId: req.params.id }));
+  }
+
+  /** The occurrences of an experience, for whoever reads the experience. */
+  async readExperienceOccurrences(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const result = await this.#module
+      .getQuery(GetExperienceOccurrencesQueryHandler)
+      .handle({ experienceId: req.params.id }, req.executionContext);
+    return answer(result, reply);
+  }
+
   /** One experience: anyone reads a published one, its organiser side a draft. */
   async readExperience(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     const result = await this.#module
@@ -104,10 +167,10 @@ export class FastifyExperiencesController {
 
   /** A page of the published experiences around a point, for anyone. */
   async searchExperiences(req: FastifyRequest<{ Querystring: SearchExperiencesQuery }>, reply: FastifyReply) {
-    const { lat, lng, radiusKm, category, cursor, limit } = req.query;
+    const { lat, lng, radiusKm, category, from, to, cursor, limit } = req.query;
     const result = await this.#module
       .getQuery(SearchExperiencesQueryHandler)
-      .handle({ lat, lng, radiusKm, category, cursor, limit }, req.executionContext);
+      .handle({ lat, lng, radiusKm, category, from, to, cursor, limit }, req.executionContext);
     return answer(result, reply);
   }
 

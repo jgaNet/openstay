@@ -6,8 +6,11 @@ import {
   InvalidLimit,
   InvalidRadius,
   InvalidSearchCategory,
+  InvalidSearchDates,
   InvalidSearchPoint,
+  SearchDatesTooFarApart,
 } from './ExperienceSearchExceptions';
+import { isCalendarDay } from './OpeningHoursRules';
 
 /** A box of the map, in degrees: its southern and northern latitudes and its western and eastern longitudes, its edges inside it. */
 export interface SearchBox {
@@ -23,12 +26,19 @@ export interface SearchPosition {
   id: string;
 }
 
-/** What a search of published experiences asks: a point, a radius, a category or none, where its page starts, and its size. */
+/** The days a search is on, `YYYY-MM-DD`, both included: local days of each experience's place. */
+export interface SearchDates {
+  from: string;
+  to: string;
+}
+
+/** What a search of published experiences asks: a point, a radius, a category or none, days or none, where its page starts, and its size. */
 export interface ExperienceSearchDetails {
   latitude: number;
   longitude: number;
   radiusKm: number;
   category: Category | null;
+  dates: SearchDates | null;
   after: SearchPosition | null;
   limit: number;
 }
@@ -37,6 +47,8 @@ export const RADIUS_DEFAULT_KM = 25;
 export const RADIUS_MAX_KM = 100;
 export const LIMIT_DEFAULT = 20;
 export const LIMIT_MAX = 50;
+/** The last day of a search on dates is at most this many days after its first. */
+export const DATES_SPAN_MAX_DAYS = 31;
 const EARTH_RADIUS_KM = 6371.0088;
 /** The kilometres of one degree of a great circle, on the same Earth the distance is measured on. */
 const KM_PER_DEGREE = (EARTH_RADIUS_KM * Math.PI) / 180;
@@ -53,7 +65,8 @@ function numberOf(raw: unknown): number | null {
 
 /**
  * A search of the published experiences around a point (the experience-catalog storm): a latitude and a longitude, both given, in
- * degrees; a radius in kilometres, 25 when left out, at most 100; a category of the closed list or none; a cursor a previous page
+ * degrees; a radius in kilometres, 25 when left out, at most 100; a category of the closed list or none; days `from` and `to`, both
+ * given or neither, `to` on or after `from` and at most 31 days after it; a cursor a previous page
  * answered, or none for the first page; a page of 1 to 50, 20 when left out. Each wrong value is refused by its own name.
  */
 export class ExperienceSearch extends ValueObject<ExperienceSearchDetails> {
@@ -62,6 +75,8 @@ export class ExperienceSearch extends ValueObject<ExperienceSearchDetails> {
     lng?: unknown;
     radiusKm?: unknown;
     category?: unknown;
+    from?: unknown;
+    to?: unknown;
     cursor?: unknown;
     limit?: unknown;
   }): IResult<ExperienceSearch> {
@@ -80,6 +95,17 @@ export class ExperienceSearch extends ValueObject<ExperienceSearchDetails> {
       if (category === null) return Result.fail(new InvalidSearchCategory(raw.category));
     }
 
+    let dates: SearchDates | null = null;
+    if (raw.from !== undefined || raw.to !== undefined) {
+      const { from, to } = raw;
+      if (!isCalendarDay(from) || !isCalendarDay(to) || to < from) {
+        return Result.fail(new InvalidSearchDates({ from, to }));
+      }
+      const span = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
+      if (span > DATES_SPAN_MAX_DAYS) return Result.fail(new SearchDatesTooFarApart({ from, to }));
+      dates = { from, to };
+    }
+
     const limit = raw.limit === undefined ? LIMIT_DEFAULT : numberOf(raw.limit);
     if (limit === null || !Number.isInteger(limit) || limit < 1 || limit > LIMIT_MAX) {
       return Result.fail(new InvalidLimit(raw.limit));
@@ -88,7 +114,7 @@ export class ExperienceSearch extends ValueObject<ExperienceSearchDetails> {
     const after = raw.cursor === undefined ? null : positionOf(raw.cursor);
     if (raw.cursor !== undefined && after === null) return Result.fail(new InvalidCursor(raw.cursor));
 
-    return Result.ok(new ExperienceSearch({ latitude, longitude, radiusKm, category, after, limit }));
+    return Result.ok(new ExperienceSearch({ latitude, longitude, radiusKm, category, dates, after, limit }));
   }
 
   /** The box of the map the circle of the search is inside: the place a store looks first, before the distance is measured. */
@@ -119,6 +145,8 @@ export class ExperienceSearch extends ValueObject<ExperienceSearchDetails> {
       a.longitude === b.longitude &&
       a.radiusKm === b.radiusKm &&
       a.category === b.category &&
+      a.dates?.from === b.dates?.from &&
+      a.dates?.to === b.dates?.to &&
       a.limit === b.limit &&
       a.after?.distanceKm === b.after?.distanceKm &&
       a.after?.id === b.after?.id
