@@ -263,11 +263,20 @@ test('a payment approved goes on to the provider’s page, not back to the assis
       });
     });
     await page.click('#grant');
+    // While the page waits to send the person on, it shows it: the wheel beside the message, on the way to the provider.
+    await page.locator('#decision .alert.ok .spinner').waitFor();
+    assert.equal(await page.getAttribute('#decision a[data-leaves]', 'href'), 'https://checkout.stripe.com/c/pay/cs_1');
     await page.waitForURL(/checkout\.stripe\.com/, { timeout: 5000 });
 
-    // Back from the provider, paid: the booking is shown, with the way back to the assistant, and the page closes itself.
-    w.booking.payment = { status: 'paid', amount: 100, currency: 'EUR' };
+    // Back from the provider, the payment not yet confirmed: the page says it checks it, with the wheel.
+    w.booking.payment = { status: 'pending', amount: 100, currency: 'EUR' };
     await page.goto(`${origin}/bookings/?reference=b1`);
+    const checking = page.locator('.back-to-assistant .waiting');
+    await checking.waitFor();
+    assert.match(await checking.textContent(), /Nous vérifions le paiement auprès du prestataire/);
+    assert.equal(await checking.locator('.spinner').count(), 1);
+    // Then paid: the booking is shown, with the way back to the assistant, and the page closes itself.
+    w.booking.payment = { status: 'paid', amount: 100, currency: 'EUR' };
     const back = page.locator('#back-to');
     await back.waitFor();
     assert.equal(await back.getAttribute('href'), 'https://chatgpt.com/');
@@ -280,6 +289,72 @@ test('a payment approved goes on to the provider’s page, not back to the assis
     await page.locator('#one-body h1, #one-body h2').first().waitFor();
     await page.waitForTimeout(1000);
     assert.equal(await page.locator('.back-to-assistant').count(), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('every wait shows itself: the button at work, the operation under way, the page closing, the way back being followed', async () => {
+  const { page, context, errors } = await open('/approvals/#a1', { w: askedBy('ChatGPT'), wait: '#grant' });
+  const w = askedBy('ChatGPT');
+  try {
+    // The grant is answered only when the test says so: meanwhile the button is at work.
+    let answer;
+    const answered = new Promise(resolve => (answer = resolve));
+    await page.route('**/accounts/me/approvals/a1/grant', async route => {
+      await answered;
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{}' }); // prettier-ignore
+    });
+    await page.route(
+      '**/accounts/me/approvals',
+      route =>
+      route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(w.approvals) }), // prettier-ignore
+    );
+    await page.click('#grant');
+    const grant = page.locator('#grant');
+    assert.equal(await grant.getAttribute('aria-busy'), 'true');
+    assert.equal(await grant.isDisabled(), true);
+    assert.equal(await grant.locator('.spinner').count(), 1);
+    assert.match(await grant.textContent(), /Un instant/);
+
+    // Granted, the operation under way: the message says so, with the wheel.
+    w.approvals[0].status = 'granted';
+    answer();
+    const running = page.locator('#decision .waiting');
+    await running.waitFor();
+    assert.match(await running.textContent(), /l'opération est en cours/);
+    assert.equal(await running.getAttribute('role'), 'status');
+    assert.equal(await running.locator('.spinner').count(), 1);
+    assert.deepEqual(await axe(page, '#decision'), []);
+
+    // Done: the page says it closes, with the wheel, and stops it when the browser keeps the page open.
+    w.approvals[0].status = 'executed';
+    w.approvals[0].result = {};
+    await page.locator('.back-to-assistant .spinner').waitFor();
+    await page.waitForFunction(() => window.__closed === true, null, { timeout: 5000 });
+    await page.waitForFunction(() => !document.querySelector('.back-to-assistant .spinner'), null, { timeout: 2000 });
+
+    // The way back, followed: the assistant's page takes a moment to come, and the link shows the wheel until then.
+    let arrive;
+    const arrived = new Promise(resolve => (arrive = resolve));
+    await page.route('https://chatgpt.com/**', async route => {
+      await arrived;
+      return route.fulfill({ status: 200, contentType: 'text/html', body: '<title>mocked</title>' });
+    });
+    // Clicked from the page, and read at once: Playwright's own actions wait for the navigation the test holds back.
+    const followed = await page.evaluate(() => {
+      const a = document.getElementById('back');
+      a.click();
+      return {
+        busy: a.getAttribute('aria-busy'),
+        wheels: a.querySelectorAll('.spinner').length,
+        text: a.textContent.trim(),
+      };
+    });
+    assert.deepEqual(followed, { busy: 'true', wheels: 1, text: 'Retourner à ChatGPT' });
+    arrive();
+    await page.waitForURL(/chatgpt\.com/, { timeout: 5000 });
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
