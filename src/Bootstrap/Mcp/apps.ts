@@ -31,6 +31,11 @@ export interface View {
   pick?: string[];
   /** For an answer that is a list (`items`), the fields of each entry the view leaves out. */
   omitEach?: string[];
+  /**
+   * The other tools of the server the view calls through the host (`tools/call`), beside the tools that render it, which it asks
+   * again to refresh or to read another range: each is declared callable from a view, as every tool that renders one is.
+   */
+  calls?: string[];
 }
 
 /** Whether the view shows a field of the answer. */
@@ -39,7 +44,7 @@ const shows = (view: View, key: string): boolean => !view.omit.includes(key) && 
 export const VIEWS: View[] = [
   {
     name: 'listing-preview',
-    uri: 'ui://akoste/listing-preview-v5.html',
+    uri: 'ui://akoste/listing-preview-v6.html',
     title: 'Listing preview',
     description:
       'A listing as travellers will see it: its photos in a gallery, its description, prices, amenities and rules',
@@ -49,7 +54,7 @@ export const VIEWS: View[] = [
   },
   {
     name: 'listing-gallery',
-    uri: 'ui://akoste/listing-gallery-v5.html',
+    uri: 'ui://akoste/listing-gallery-v6.html',
     title: 'Listing photos',
     description: 'The photos of a listing in its order, the first the cover, in a gallery that opens each one',
     file: join('mcp-apps', 'listing-gallery.html'),
@@ -58,7 +63,7 @@ export const VIEWS: View[] = [
   },
   {
     name: 'search-results',
-    uri: 'ui://akoste/search-results-v5.html',
+    uri: 'ui://akoste/search-results-v6.html',
     title: 'Search results',
     description: 'The accommodations a search finds, as cards: cover, place, capacity, rating, price a night',
     file: join('mcp-apps', 'search-results.html'),
@@ -66,7 +71,7 @@ export const VIEWS: View[] = [
   },
   {
     name: 'booking-summary',
-    uri: 'ui://akoste/booking-summary-v5.html',
+    uri: 'ui://akoste/booking-summary-v6.html',
     title: 'Booking summary',
     description:
       'A quote or a booking as its reader may read it: the stay, each night, the lines and the total, its status and payment, what cancelling now would refund',
@@ -77,7 +82,7 @@ export const VIEWS: View[] = [
   },
   {
     name: 'availability-calendar',
-    uri: 'ui://akoste/availability-calendar-v5.html',
+    uri: 'ui://akoste/availability-calendar-v6.html',
     title: 'Availability calendar',
     description: 'The nights of a listing month by month, each free, taken or blocked by an outside calendar',
     file: join('mcp-apps', 'availability-calendar.html'),
@@ -85,7 +90,7 @@ export const VIEWS: View[] = [
   },
   {
     name: 'host-dashboard',
-    uri: 'ui://akoste/host-dashboard-v5.html',
+    uri: 'ui://akoste/host-dashboard-v6.html',
     title: 'Host dashboard',
     description:
       "A host's bookings over a range: the requests waiting, the arrivals and departures, the payments due, and each listing's occupancy",
@@ -93,6 +98,7 @@ export const VIEWS: View[] = [
     omit: [],
     // The traveller's contact is not a dashboard's to show.
     omitEach: ['contact'],
+    calls: ['get_my_listings', 'get_host_occupancy'],
   },
   {
     name: 'traveller-dashboard',
@@ -104,20 +110,28 @@ export const VIEWS: View[] = [
     // The digest binds an approval, read by get_booking, never shown; the host's contact is not a dashboard's to show.
     omit: [],
     omitEach: ['contact', 'digest'],
+    calls: [
+      'get_accommodation_details',
+      'get_booking_payment',
+      'get_arrival_instructions',
+      'get_my_favourites',
+      'get_unread_messages',
+    ],
   },
   {
     name: 'photo-manager',
-    uri: 'ui://akoste/photo-manager-v5.html',
+    uri: 'ui://akoste/photo-manager-v6.html',
     title: 'Photo manager',
     description:
       "A listing's photos in their order, each moved, made the cover or removed by the host, through the photo tools",
     file: join('mcp-apps', 'photo-manager.html'),
     omit: [],
     pick: ['id', 'title', 'status', 'photos'],
+    calls: ['remove_listing_photo', 'reorder_listing_photos'],
   },
   {
     name: 'listing-editor',
-    uri: 'ui://akoste/listing-editor-v5.html',
+    uri: 'ui://akoste/listing-editor-v6.html',
     title: 'Listing editor',
     description:
       "A listing's description and price, length of stay, house rules and amenities, each saved by the host through its tool",
@@ -144,24 +158,27 @@ export const VIEWS: View[] = [
       'houseRules',
       'amenities',
     ],
+    calls: ['describe_listing', 'set_stay_limits', 'declare_house_rules', 'declare_amenities'],
   },
   {
     name: 'traveller-passport',
-    uri: 'ui://akoste/traveller-passport-v2.html',
+    uri: 'ui://akoste/traveller-passport-v3.html',
     title: 'Traveller passport',
     description:
       "A traveller's passport as the host they ask sees it, with which elements are shown, the stamps of their stays and their travel preferences",
     file: join('mcp-apps', 'traveller-passport.html'),
     omit: [],
+    calls: ['set_passport_visibility'],
   },
   {
     name: 'host-traveller-passport',
-    uri: 'ui://akoste/host-traveller-passport-v2.html',
+    uri: 'ui://akoste/host-traveller-passport-v3.html',
     title: 'Traveller passport, for the host',
     description:
       'The passport of a traveller who asked to stay, as their host reads it: the name and the visas, each element the traveller shows, their stamps and the reviews hosts left on them',
     file: join('mcp-apps', 'host-traveller-passport.html'),
     omit: [],
+    calls: ['get_guest_reviews'],
   },
 ];
 
@@ -204,12 +221,26 @@ export function asViewed(data: Record<string, unknown>, view: View): Record<stri
   return data;
 }
 
-/** The tool's `_meta` that links it to its view: the standard key, and ChatGPT's alias for it. */
+/**
+ * The tool's `_meta` that links it to its view: the standard key, and ChatGPT's alias for it; and, since a view asks its tool again
+ * (a refresh, another range), the tool declared callable from the view, as ChatGPT reads it.
+ */
 export function viewMeta(view: View): Record<string, unknown> {
   return {
     ui: { resourceUri: view.uri, visibility: ['model', 'app'] },
     'openai/outputTemplate': view.uri,
+    'openai/widgetAccessible': true,
   };
+}
+
+/**
+ * What a tool that a view calls through the host, and that renders no view, declares: callable by the model and by a view, as MCP
+ * Apps says it (`ui.visibility`) and as ChatGPT reads it (`openai/widgetAccessible`, false when absent: ChatGPT does not pass on a
+ * view's call to a tool that does not say it). Undefined for a tool no view calls.
+ */
+export function calledByViewMeta(tool: string): Record<string, unknown> | undefined {
+  if (!VIEWS.some(view => view.calls?.includes(tool))) return undefined;
+  return { ui: { visibility: ['model', 'app'] }, 'openai/widgetAccessible': true };
 }
 
 /**

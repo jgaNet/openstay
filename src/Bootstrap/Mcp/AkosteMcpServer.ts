@@ -38,6 +38,7 @@ import {
   loadViewHtml,
   viewContent,
   viewMeta,
+  calledByViewMeta,
   viewNamed,
   viewOutput,
   viewResource,
@@ -731,7 +732,9 @@ export function toolMeta(exposure: Exposure): Record<string, unknown> {
     'akoste/operation': exposure.operation,
     'akoste/risk': exposure.mcp.risk,
     'akoste/approval': exposure.mcp.approval,
-    ...(exposure.mcp.ui && viewNamed(exposure.mcp.ui) && viewMeta(viewNamed(exposure.mcp.ui)!)),
+    ...(exposure.mcp.ui && viewNamed(exposure.mcp.ui)
+      ? viewMeta(viewNamed(exposure.mcp.ui)!)
+      : calledByViewMeta(exposure.mcp.name)),
   };
 }
 
