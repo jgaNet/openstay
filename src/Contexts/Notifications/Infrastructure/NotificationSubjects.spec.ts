@@ -6,7 +6,16 @@ import { NotificationSubjects } from './NotificationSubjects';
 
 const bookings = {
   findView: async (id: string) =>
-    id === 'b1' ? { id, listingId: 'l1', hostId: 'host-1', travellerId: 'traveller-1' } : null,
+    id === 'b1'
+      ? {
+          id,
+          listingId: 'l1',
+          hostId: 'host-1',
+          travellerId: 'traveller-1',
+          checkIn: '2027-01-14',
+          checkOut: '2027-01-15',
+        }
+      : null,
 } as unknown as IBookingQueries;
 const languages: string[] = [];
 const listings = {
@@ -37,10 +46,12 @@ describe('NotificationSubjects (ADR 168)', () => {
     expect(await subjects.ofBooking('b1', 'host-1', 'fr')).toEqual({
       listing: { id: 'l1', title: 'Cabane du port', photo: 'https://img.test/cover.jpg' },
       person: { name: 'marie D.', role: 'traveller' },
+      stay: { checkIn: '2027-01-14', checkOut: '2027-01-15' },
     });
     expect(await subjects.ofBooking('b1', 'traveller-1', 'en')).toEqual({
       listing: { id: 'l1', title: 'Harbour hut', photo: 'https://img.test/cover.jpg' },
       person: { name: 'Jo', role: 'host' },
+      stay: { checkIn: '2027-01-14', checkOut: '2027-01-15' },
     });
     expect(languages).toEqual(['fr', 'en']);
   });

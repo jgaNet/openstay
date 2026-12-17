@@ -151,7 +151,7 @@ describe('the notifications of an account', () => {
         body: expect.stringMatching(
           /^A stay was just booked at your place; it is not paid yet\. The traveller has until .+ \(.+\) to pay for it\.$/,
         ),
-        url: '/en/host/',
+        url: `/en/host-bookings/?from=2027-05-02&to=2027-05-05#${confirmed}`,
         at: expect.any(String),
         unread: true,
         bookingId: confirmed,

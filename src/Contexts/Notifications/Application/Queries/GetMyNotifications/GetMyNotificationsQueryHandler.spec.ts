@@ -53,6 +53,7 @@ describe('GetMyNotificationsQueryHandler (ADR 168)', () => {
         asked.push(`listing ${listingId} ${language}`);
         return { id: listingId, title: 'Studio', photo: null };
       },
+      ofConversation: async () => null,
     };
     const answer = await new GetMyNotificationsQueryHandler(queries, subjects).handle({}, context('host-1'));
 
@@ -89,7 +90,11 @@ describe('GetMyNotificationsQueryHandler (ADR 168)', () => {
   });
 
   it('refuses a caller who is not signed in', async () => {
-    const none: INotificationSubjects = { ofBooking: async () => null, ofListing: async () => null };
+    const none: INotificationSubjects = {
+      ofBooking: async () => null,
+      ofListing: async () => null,
+      ofConversation: async () => null,
+    };
     expect((await new GetMyNotificationsQueryHandler(queries, none).handle({}, context())).error?.type).toBe(
       'NotAllowed',
     );

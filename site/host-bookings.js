@@ -104,6 +104,9 @@
       ? `<a class="pill-btn primary" href="../request/${S.keep}#${encodeURIComponent(e.id)}">${T.answer}</a>`
       : '';
 
+  // The booking the address names, if any: the one a notice is about.
+  const named = decodeURIComponent(location.hash.replace(/^#/, ''));
+
   function render() {
     const wanted = form.elements.origin.value;
     const shown = entries.filter(e => wanted === 'all' || (wanted === 'elsewhere') === Boolean(e.elsewhere));
@@ -120,7 +123,7 @@
         <thead><tr><th scope="col">${T.columns.dates}</th><th scope="col">${T.columns.listing}</th><th scope="col">${T.columns.origin}</th><th scope="col">${T.columns.guest}</th><th scope="col">${T.columns.status}</th><th scope="col">${T.columns.amount}</th><th scope="col"><span class="sr-only">${T.columns.action}</span></th></tr></thead>
         <tbody>${shown
           .map(
-            e => `<tr data-id="${esc(e.id)}" class="${e.elsewhere ? 'elsewhere' : 'here'}">
+            e => `<tr data-id="${esc(e.id)}" class="${e.elsewhere ? 'elsewhere' : 'here'}${e.id === named ? ' named' : ''}"${e.id === named ? ' aria-current="true"' : ''}>
               <td data-label="${T.columns.dates}"><span class="stay-dates">${esc(range(short, e.checkIn, e.checkOut))}</span><br /><span class="muted small">${T.nights.replace('{n}', nightsOf(e))}</span></td>
               <td data-label="${T.columns.listing}"><a href="../listing/${S.keep}#${encodeURIComponent(e.listingId)}">${esc((titles && titles.get(e.listingId)) || T.aListing)}</a></td>
               <td class="origin"><span class="origin-badge${e.elsewhere ? ' away' : ''}">${origin(e)}</span></td>
@@ -132,5 +135,8 @@
           )
           .join('')}</tbody>
       </table></div>`;
+    // The booking a notice is about (`#<booking id>`, from an email, a push or the inbox): marked, and brought into view.
+    const row = named && body.querySelector('tr.named');
+    if (row) row.scrollIntoView({ block: 'center' });
   }
 })();

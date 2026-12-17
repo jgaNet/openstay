@@ -7,6 +7,7 @@ import {
   listingReinstatedWords,
   moderationDecidedWords,
 } from '@Contexts/Notifications/Infrastructure/ModerationNoticeWords';
+import { hostBookingsPath } from './hostBookingsPath';
 
 /** A notice as an email reads it: its subject, its plain text, and the same text laid out in the site's design. */
 export interface NoticeEmail {
@@ -76,17 +77,103 @@ const action = (label: string, url: string, sentence?: string): Block => ({ kind
  * instructions are told to the traveller the site shows them to, the day they become theirs (ADR 118). The HTML says the same,
  * in the site's colours and type (`site/home.css`), with the site's logo served from the site itself.
  */
-export function noticeEmail(notice: NoticeToSend, site: string, stampImage?: string): NoticeEmail {
+export function noticeEmail(
+  notice: NoticeToSend,
+  site: string,
+  stampImage?: string,
+  thread?: ThreadNamed,
+): NoticeEmail {
   const lang = languageOf(notice.lang);
   const root = site.replace(/\/+$/, '');
   const page = (path: string) => `${root}${lang === 'en' ? '/en' : ''}/${path}`;
   const written = contentOf(notice, lang, page);
   const content = lang === 'fr' ? typeset(written) : written;
+  const subject = thread ? threadSubject(thread, lang) : null;
+  if (!thread || !subject)
+    return {
+      subject: content.subject,
+      text: textOf(content, lang),
+      html: htmlOf(content, lang, root, page(''), stampImage),
+    };
+  // In a thread the subject names what the thread is about (a stay, a conversation), the same for every email of it, and what
+  // happened leads the preview a mailbox shows beside it (the HTML's hidden first line, the text's first line).
+  const lead = threadLead(thread, content, lang);
   return {
-    subject: content.subject,
-    text: textOf(content, lang),
-    html: htmlOf(content, lang, root, page(''), stampImage),
+    subject,
+    text: `${lead}\n\n${textOf(content, lang)}`,
+    html: htmlOf(content, lang, root, page(''), stampImage, lead),
   };
+}
+
+/**
+ * What a thread is named by, read as the email is sent: a booking's stay (its listing's title, its first night and its day of
+ * departure, YYYY-MM-DD), or a conversation (its listing's title and the other side's name, or the Akoste team).
+ */
+export type ThreadNamed =
+  | { kind: 'stay'; title: string; checkIn: string; checkOut: string }
+  | { kind: 'conversation'; title: string | null; name: string | null; team: boolean };
+
+/**
+ * The thread an email belongs to, so that a mailbox shows together what is about one thing: a booking (every notice that names one,
+ * to its host as to its traveller, each in their own mailbox) or a conversation; null for a notice about the account itself. It is
+ * the id of a root no email carries, which each email names as the one it follows (`In-Reply-To`, `References`): Apple Mail,
+ * Outlook and Thunderbird thread by it; Gmail threads by it only when the subject is the same, which a thread's subject is.
+ */
+export function threadKeyOf(notice: NoticeToSend): string | null {
+  if ('bookingId' in notice && typeof notice.bookingId === 'string' && notice.bookingId)
+    return `booking-${notice.bookingId}`;
+  if ('conversationId' in notice && typeof notice.conversationId === 'string' && notice.conversationId)
+    return `conversation-${notice.conversationId}`;
+  return null;
+}
+
+/** A thread's subject, the same for every email of it; null when nothing names it, and the email keeps its own. */
+export function threadSubject(thread: ThreadNamed, lang: string): string | null {
+  const fr = languageOf(lang) === 'fr';
+  const clean = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim();
+  if (thread.kind === 'stay') {
+    const title = clean(thread.title);
+    return `${title ? `${title} · ` : ''}${stayRange(thread.checkIn, thread.checkOut, lang)}`;
+  }
+  const name = clean(thread.name);
+  if (thread.team) return [fr ? 'Équipe Akoste' : 'Akoste team', name].filter(Boolean).join(' · ');
+  const title = clean(thread.title);
+  if (!title) return null;
+  return [name, title].filter(Boolean).join(' · ');
+}
+
+/**
+ * What leads a threaded email's preview, where the subject no longer says it: what happened, and the sentence that says it; for a
+ * message, who wrote.
+ */
+function threadLead(thread: ThreadNamed, content: NoticeContent, lang: Lang): string {
+  const fr = lang === 'fr';
+  if (thread.kind === 'conversation' && thread.name) {
+    const said = thread.team
+      ? fr
+        ? `${thread.name} a écrit à l’équipe Akoste.`
+        : `${thread.name} wrote to the Akoste team.`
+      : fr
+        ? `${thread.name} vous a écrit.`
+        : `${thread.name} wrote to you.`;
+    return fr ? frenchTypography(said) : said;
+  }
+  const first = content.blocks.find(block => block.kind === 'paragraph');
+  return first && first.kind === 'paragraph' ? `${content.subject} — ${first.text}` : content.subject;
+}
+
+/** A stay's days in few words, as the locale writes a range: « 14–15 janv. 2027 », "14–15 Jan 2027". */
+function stayRange(checkIn: string, checkOut: string, lang: string): string {
+  const day = (on: string) => {
+    const [y, m, d] = on.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d));
+  };
+  return new Intl.DateTimeFormat(languageOf(lang) === 'fr' ? 'fr-FR' : 'en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).formatRange(day(checkIn), day(checkOut));
 }
 
 /**
@@ -124,7 +211,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                     : '') +
                   `Vous n'avez rien à faire.`,
               ),
-              action('Voir la réservation', page('host/')),
+              action('Voir la réservation', page(hostBookingsPath(notice))),
             ],
           }
         : {
@@ -139,7 +226,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                     : '') +
                   `There is nothing for you to do.`,
               ),
-              action('See the booking', page('host/')),
+              action('See the booking', page(hostBookingsPath(notice))),
             ],
           };
     }
@@ -289,7 +376,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                   `Ses nuits vous sont retenues jusque-là. Vous n'avez rien à faire pour l'instant : nous vous écrirons dès que ` +
                     `le paiement est reçu, la réservation étant alors confirmée, ou si elle devient caduque faute de paiement.`,
                 ),
-                action('Voir la réservation', page('host/')),
+                action('Voir la réservation', page(hostBookingsPath(notice))),
               ],
             }
           : {
@@ -307,7 +394,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                   `Its nights are held for them until then. There is nothing for you to do for now: we will write to you as soon ` +
                     `as the payment is received, when the booking is confirmed, or if it lapses for want of payment.`,
                 ),
-                action('See the booking', page('host/')),
+                action('See the booking', page(hostBookingsPath(notice))),
               ],
             };
       }
@@ -316,12 +403,15 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             subject: 'Nouvelle réservation confirmée',
             blocks: [
               paragraph(`Un séjour vient d'être réservé dans votre logement.`),
-              action('Voir la réservation', page('host/')),
+              action('Voir la réservation', page(hostBookingsPath(notice))),
             ],
           }
         : {
             subject: 'New booking confirmed',
-            blocks: [paragraph(`A stay was just booked at your place.`), action('See the booking', page('host/'))],
+            blocks: [
+              paragraph(`A stay was just booked at your place.`),
+              action('See the booking', page(hostBookingsPath(notice))),
+            ],
           };
     }
 
@@ -334,7 +424,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 `Le voyageur n'a pas payé son séjour avant l'échéance : la réservation est caduque et ses nuits sont de nouveau ` +
                   `libres dans votre calendrier. Vous n'avez rien à faire.`,
               ),
-              action('Voir mes réservations', page('host/')),
+              action('Voir mes réservations', page(hostBookingsPath(notice))),
             ],
           }
         : {
@@ -344,7 +434,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 `The traveller did not pay for their stay by the deadline: the booking lapsed and its nights are free again in ` +
                   `your calendar. There is nothing for you to do.`,
               ),
-              action('See my bookings', page('host/')),
+              action('See my bookings', page(hostBookingsPath(notice))),
             ],
           };
 
@@ -465,7 +555,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                     ? `Ce que vous avez payé vous sera remboursé en totalité.`
                     : `Ce qui vous est dû vous sera remboursé.`),
               ),
-              action('Voir vos réservations', page(`bookings/#${encodeURIComponent(notice.bookingId)}`)),
+              action('Voir ma réservation', page(`bookings/#${encodeURIComponent(notice.bookingId)}`)),
             ],
           }
         : {
@@ -475,7 +565,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 `Your stay${days ? ` ${days}` : ''} was cancelled ${byHost ? 'by your host' : 'by Akoste'}. ` +
                   (byHost ? `What you paid will be refunded in full.` : `What you are owed will be refunded.`),
               ),
-              action('See your bookings', page(`bookings/#${encodeURIComponent(notice.bookingId)}`)),
+              action('See my booking', page(`bookings/#${encodeURIComponent(notice.bookingId)}`)),
             ],
           };
     }
@@ -494,7 +584,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                   ` Ses nuits sont de nouveau libres dans votre calendrier, et le voyageur est remboursé selon les ` +
                   `conditions d'annulation de la réservation. Vous n'avez rien à faire.`,
               ),
-              action('Voir mes réservations', page('host/')),
+              action('Voir mes réservations', page(hostBookingsPath(notice))),
             ],
           }
         : {
@@ -507,7 +597,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                   ` Its nights are free again in your calendar, and the traveller is refunded under the booking's ` +
                   `cancellation policy. There is nothing for you to do.`,
               ),
-              action('See my bookings', page('host/')),
+              action('See my bookings', page(hostBookingsPath(notice))),
             ],
           };
     }
@@ -635,7 +725,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 `Le prestataire de paiement n’a pas pu bloquer la caution de ${amount} sur la carte du voyageur, la veille de ` +
                   `l’événement. Le voyageur peut faire vérifier une autre carte ; vous pouvez aussi annuler, ou garder l’événement sans caution.`,
               ),
-              action('Voir la réservation', booking),
+              action('Voir la réservation', page(hostBookingsPath(notice))),
             ],
           }
         : {
@@ -645,7 +735,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 `The payment provider could not hold the deposit of ${amount} on the traveller's card, the day before the event. ` +
                   `The traveller may have another card verified; you may also cancel, or keep the event without a deposit.`,
               ),
-              action('See the booking', booking),
+              action('See the booking', page(hostBookingsPath(notice))),
             ],
           };
     }
@@ -1005,7 +1095,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
               {
                 kind: 'action',
                 label: 'Voir la réservation',
-                url: page('host/'),
+                url: page(hostBookingsPath(notice)),
                 reference: { label: 'Calendrier en cause', url: notice.url },
               },
             ],
@@ -1020,7 +1110,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
               {
                 kind: 'action',
                 label: 'See the booking',
-                url: page('host/'),
+                url: page(hostBookingsPath(notice)),
                 reference: { label: 'Calendar involved', url: notice.url },
               },
             ],
@@ -1173,11 +1263,12 @@ function htmlOf(
   root: string,
   home: string,
   stampImage?: string,
+  lead?: string,
 ): string {
   const c = COLOURS;
   const text = `margin:0 0 16px;font-family:${BODY_FONT};font-size:15px;line-height:1.6;color:${c.ink};`;
   const first = blocks.find(block => block.kind === 'paragraph');
-  const preview = first && first.kind === 'paragraph' ? first.text : subject;
+  const preview = lead ?? (first && first.kind === 'paragraph' ? first.text : subject);
   const body = blocks
     .map(block => {
       switch (block.kind) {

@@ -17,7 +17,7 @@ describe('a notice worded as a push', () => {
     ).toMatchObject({ title: 'Booking request', url: 'https://akoste.example.test/en/request/#b1', tag: 'n2' });
     expect(
       pushMessageOf({ id: 'n3', kind: 'booking-confirmed', hostId: 'h', bookingId: 'b1', lang: 'fr' }, site),
-    ).toMatchObject({ title: 'Réservation confirmée', url: 'https://akoste.example.test/host/' });
+    ).toMatchObject({ title: 'Réservation confirmée', url: 'https://akoste.example.test/host-bookings/#b1' });
     expect(
       pushMessageOf({ id: 'n4', kind: 'booking-cancelled', accountId: 'a', bookingId: 'b1', lang: 'en' }, site),
     ).toMatchObject({ title: 'Booking cancelled', url: 'https://akoste.example.test/en/bookings/#b1' });

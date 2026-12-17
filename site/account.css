@@ -1746,6 +1746,13 @@
 .host-bookings tr.elsewhere td:first-child {
   border-left-color: var(--sun);
 }
+/* The booking a notice links to (#<booking id>): outlined, so the host finds it at once. */
+.host-bookings tr.named td {
+  background: color-mix(in srgb, var(--teal) 14%, transparent);
+}
+.host-bookings tr.named td:first-child {
+  border-left-width: 6px;
+}
 .origin-legend {
   display: flex;
   flex-wrap: wrap;
