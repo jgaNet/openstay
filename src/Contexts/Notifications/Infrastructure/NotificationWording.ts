@@ -23,6 +23,7 @@ export const LISTED_KINDS = [
   'booking-lapsed',
   'payment-reminder',
   'booking-cancelled',
+  'host-booking-cancelled',
   'booking-accepted',
   'booking-declined',
   'booking-expired',

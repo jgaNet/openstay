@@ -109,7 +109,7 @@ async function untilOffered(bookingId: string, kind: string): Promise<Offer | un
 }
 
 describe('Booking → Notifications', () => {
-  it('tells the traveller of a stay the platform cancelled, by the booking id Booking answered, and of no other cancellation', async () => {
+  it('tells the traveller of a stay the platform cancelled, by the booking id Booking answered, and not of their own cancellation', async () => {
     const host = await account('booking-notices-host@example.com', ['host']);
     const traveller = await account('booking-notices-traveller@example.com', ['traveller']);
     const listingId = (
@@ -140,7 +140,7 @@ describe('Booking → Notifications', () => {
       )
     ).result!.id;
     const bookingId = (await command('POST', '/bookings', { quoteId }, traveller.token)).result!.id;
-    // A stay the traveller cancels themself is told to nobody.
+    // A stay the traveller cancels themself is not told to them (its host is told: the cancellation-notices storm).
     const otherQuoteId = (
       await command(
         'POST',
@@ -166,6 +166,9 @@ describe('Booking → Notifications', () => {
       kind: 'booking-cancelled',
       accountId: traveller.id,
       bookingId,
+      by: 'platform',
+      checkIn: '2027-05-02',
+      checkOut: '2027-05-05',
       lang: 'en',
     });
     expect(offers.filter(offer => offer.bookingId === bookingId && offer.kind === 'booking-cancelled')).toHaveLength(1);

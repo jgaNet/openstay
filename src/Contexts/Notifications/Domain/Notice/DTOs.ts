@@ -41,11 +41,33 @@ export interface PaymentReminderNoticeBody {
   lang: string;
 }
 
-/** A stay the platform cancelled, told to its traveller: the account is the traveller's, the booking is the stay. */
+/**
+ * A stay cancelled by its host or by the platform, told to its traveller: the account is the traveller's, the booking is the stay.
+ * `by` is who cancelled, and `checkIn` and `checkOut` the stay's days, YYYY-MM-DD (the cancellation-notices storm); a notice owed
+ * before them has none of the three, and was a cancellation by the platform. It cannot be turned off.
+ */
 export interface BookingCancelledNoticeBody {
   kind: 'booking-cancelled';
   accountId: string;
   bookingId: string;
+  by?: 'host' | 'platform';
+  checkIn?: string;
+  checkOut?: string;
+  lang: string;
+}
+
+/**
+ * A stay cancelled by its traveller or by the platform, told to the host of its listing, who was told it was booked: its nights are
+ * free again (the cancellation-notices storm). `checkIn` and `checkOut` are the stay's days, YYYY-MM-DD, when the fact said them.
+ * Owed once per booking; it cannot be turned off, as the notice of the booking it undoes could not be relied on without it.
+ */
+export interface HostBookingCancelledNoticeBody {
+  kind: 'host-booking-cancelled';
+  hostId: string;
+  bookingId: string;
+  by: 'traveller' | 'platform';
+  checkIn?: string;
+  checkOut?: string;
   lang: string;
 }
 
@@ -403,6 +425,7 @@ export type NoticeBody =
   | BookingLapsedNoticeBody
   | PaymentReminderNoticeBody
   | BookingCancelledNoticeBody
+  | HostBookingCancelledNoticeBody
   | RequestOutcomeNoticeBody
   | MessageNoticeBody
   | EmailVerificationNoticeBody
