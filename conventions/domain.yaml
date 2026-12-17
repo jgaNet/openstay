@@ -1107,8 +1107,10 @@ relationships:
       InvoiceIssued); Notifications owes each one notice under that id, in the recipient's language (the traveller-invoices storm,
       ADR 149). A host must also hear of every change of the IBAN travellers pay them on, whoever made it: Payments says it once per
       change, with the change's id and the new IBAN's last four characters (BankDetailsChanged), and Notifications owes the host one
-      security notice under that id (ADR 156). Carried by integration events in the SharedKernel, read by Notifications through
-      anti-corruption handlers.
+      security notice under that id (ADR 156). A host who owes back a refund made after their payout must hear why their next
+      payouts are lower: Payments says it once per refund, with the debt's movement id, the booking, the amount and what is owed in
+      all (HostDebtIncurred), and Notifications owes the host one notice under that id (ADR 161). Carried by integration events in
+      the SharedKernel, read by Notifications through anti-corruption handlers.
   - upstream: Pricing
     downstream: Backoffice
     patterns: [published-language, anti-corruption-layer]

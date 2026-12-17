@@ -143,7 +143,7 @@ async function webhook(event: unknown): Promise<number> {
 
 type Payout = { id: string; bookingIds: string[]; amount: number; currency: string; status: string; at: string };
 const readPayouts = async (token: string): Promise<Payout[]> =>
-  (await (await request('GET', '/hosts/me/payouts', undefined, token)).json()) as Payout[];
+  ((await (await request('GET', '/hosts/me/payouts', undefined, token)).json()) as { items: Payout[] }).items;
 
 const readSchedule = async (token: string) => {
   const response = await request('GET', '/hosts/me/payout-schedule', undefined, token);

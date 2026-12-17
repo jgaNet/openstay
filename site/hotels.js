@@ -291,7 +291,9 @@
 
   // ---- the channel manager (the hotel-distribution storm, ADR 151): the establishment's connection to its property in the channel
   // manager (GET and POST /establishments/{id}/channel-connection), the mapping of its room types (PUT /channel-connections/{id}/mapping),
-  // pause, resume and disconnect, and what was received and told (GET /channel-connections/{id}/activity).
+  // pause, resume and disconnect, and what was received and told (GET /channel-connections/{id}/activity). A connection is pending
+  // until Channex sends the hotel code Akoste gave it (ADR 162): the code, read by the owner and the managers, is shown with what to do
+  // with it, and an expired one is replaced by connecting again.
   function channelManager(e) {
     const C = T.channel;
     const box = document.createElement('details');
@@ -310,10 +312,17 @@
       const connection = r.status === 200 ? r.data : null;
       const state = connection ? C[connection.status] || connection.status : C.none;
       box.innerHTML = `<summary>${C.title} <span class="muted small">· ${esc(state)}</span></summary><p class="muted small">${C.hint}</p>`;
-      if (!connection || connection.status === 'disconnected') {
+      const pending = connection && connection.status === 'pending';
+      if (!connection || connection.status === 'disconnected' || (pending && connection.hotelCodeExpired)) {
+        if (pending) {
+          const expired = document.createElement('p');
+          expired.className = 'alert notice small';
+          expired.textContent = C.codeExpired;
+          box.appendChild(expired);
+        }
         box.appendChild(
           form(
-            `${field('propertyId', C.propertyId, `required value="${esc(connection ? connection.propertyId : '')}"`)}<button class="pill-btn primary" type="submit">${C.connect}</button>`,
+            `${field('propertyId', C.propertyId, `required value="${esc(connection ? connection.propertyId : '')}"`)}<button class="pill-btn primary" type="submit">${pending ? C.reconnect : C.connect}</button>`,
             async F => {
               const made = await command('/establishments/' + encodeURIComponent(e.id) + '/channel-connection', {
                 body: { propertyId: F.propertyId.value.trim() },
@@ -336,13 +345,27 @@
         .replace('{when}', S.when(connection.connectedAt, T.locale));
       box.appendChild(head);
 
+      // The hotel code: what to enter in Channex while pending, kept in sight once connected; never shown to a viewer (null).
+      const code = document.createElement('div');
+      if (connection.hotelCode === null) {
+        code.innerHTML = `<p class="muted small">${esc(C.codeHidden)}</p>`;
+      } else if (pending) {
+        code.className = 'alert notice small';
+        code.innerHTML = `<h4>${esc(C.codeTitle)}</h4><p><code>${esc(connection.hotelCode)}</code></p><p>${esc(
+          C.codeSteps.replace('{when}', S.when(connection.hotelCodeExpiresAt, T.locale)),
+        )}</p>`;
+      } else {
+        code.innerHTML = `<p class="muted small">${esc(C.codeKept.replace('{code}', connection.hotelCode))}</p>`;
+      }
+      box.appendChild(code);
+
       const mappingOf = typeId => connection.mappings.find(m => m.roomTypeId === typeId) || {};
       box.appendChild(
         form(
           `<h4>${C.mapping}</h4><p class="muted small">${C.mappingNote}</p>${e.roomTypes
             .map(
               (t, i) =>
-                `<div class="two"><div class="field"><label>${esc(t.name)} · ${C.channelRoomType}</label><input type="text" name="room-${i}" value="${esc(mappingOf(t.id).channelRoomTypeId || '')}" /></div><div class="field"><label>${C.channelRate}</label><input type="text" name="rate-${i}" value="${esc(mappingOf(t.id).channelRateId || '')}" /></div></div>`,
+                `<div class="two"><div class="field"><label>${esc(t.name)} · ${C.channelRoomType}</label><input type="text" name="room-${i}" aria-label="${esc(t.name)} · ${C.channelRoomType}" value="${esc(mappingOf(t.id).channelRoomTypeId || '')}" /></div><div class="field"><label>${C.channelRate}</label><input type="text" name="rate-${i}" aria-label="${esc(t.name)} · ${C.channelRate}" value="${esc(mappingOf(t.id).channelRateId || '')}" /></div></div>`,
             )
             .join('')}<button class="pill-btn" type="submit">${C.map}</button>`,
           async F => {
@@ -373,7 +396,7 @@
         }
       };
       if (connection.status === 'connected') actions.appendChild(button(C.pause, '', act('/pause', C.paused2)));
-      else actions.appendChild(button(C.resume, '', act('/resume', C.resumed)));
+      else if (connection.status === 'paused') actions.appendChild(button(C.resume, '', act('/resume', C.resumed)));
       const disconnect = act('/disconnect', C.disconnectedDone);
       actions.appendChild(
         button(C.disconnect, '', async () => (confirm(C.disconnectConfirm) ? disconnect() : undefined)),

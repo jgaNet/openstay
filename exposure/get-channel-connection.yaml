@@ -4,8 +4,10 @@ mcp:
   name: get_channel_connection
   description: >-
     An establishment's connection to its channel manager, to a member of its organisation: the channel manager, the
-    property's id there, whether it is connected, paused or disconnected, since when, and the mapping of each room type to
-    the channel manager's room type and rate. Changes nothing. Refused NotFound when the establishment was never connected,
+    property's id there, whether it is pending (waiting for Channex to send its hotel code), connected, paused or
+    disconnected, since when, and the mapping of each room type to the channel manager's room type and rate. To the owner and
+    the managers it also answers hotelCode, the secret they enter as the Hotel Code in Channex (null to other members), with
+    hotelCodeExpiresAt and hotelCodeExpired while pending (an expired one is connected again for a new code). Changes nothing. Refused NotFound when the establishment was never connected,
     NotAllowed to anyone who is not a member.
   read_only: true
   risk: L1

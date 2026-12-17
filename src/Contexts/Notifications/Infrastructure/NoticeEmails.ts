@@ -766,6 +766,34 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
           };
     }
 
+    // A refund made after the host's payout (ADR 161): the host hears why their next payouts are lower.
+    case 'host-debt-incurred': {
+      const amount = money(notice.amount, notice.currency, lang);
+      const owed = money(notice.owed, notice.currency, lang);
+      return lang === 'fr'
+        ? {
+            subject: 'Un remboursement sera retenu sur vos prochains reversements',
+            blocks: [
+              paragraph(
+                `Un remboursement de ${amount} a été accordé au voyageur d’une réservation que vous aviez déjà reçue en ` +
+                  `versement. Akoste l’a payé au voyageur : il sera retenu sur vos prochains reversements. Vous devez ` +
+                  `${owed} en tout.`,
+              ),
+              action('Voir mes reversements', page('host/payouts/')),
+            ],
+          }
+        : {
+            subject: 'A refund will be deducted from your next payouts',
+            blocks: [
+              paragraph(
+                `A refund of ${amount} was granted to the traveller of a booking you had already been paid out for. ` +
+                  `Akoste paid it to the traveller: it will be deducted from your next payouts. You owe ${owed} in all.`,
+              ),
+              action('See my payouts', page('host/payouts/')),
+            ],
+          };
+    }
+
     case 'bank-details-changed': {
       const at = arrivalTime(notice.at, 'UTC', lang);
       return lang === 'fr'
@@ -1112,6 +1140,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'password-reset':
     case 'password-changed':
     case 'bank-details-changed':
+    case 'host-debt-incurred':
     case 'monthly-donation-interrupted':
     case 'welcome':
     case 'terms-announced':

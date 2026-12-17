@@ -90,7 +90,9 @@ describe('Approval', () => {
 
   it('is used once, by its account, for the operation and the digest approved, while valid; a refused operation gives it back', () => {
     const { approval, accountId } = requested();
-    const use = (overrides: Partial<{ by: Id; operation: string; digest: string; at: Date }> = {}) =>
+    const use = (
+      overrides: Partial<{ by: Id; operation: string; intentionId: string; digest: string; at: Date }> = {},
+    ) =>
       approval.use({
         by: accountId,
         operation: 'BookStay',
@@ -111,6 +113,13 @@ describe('Approval', () => {
     expect(otherOperation.isFailure() && otherOperation.error.type).toBe('ApprovalMismatch');
     const changed = use({ digest: 'the-price-changed' });
     expect(changed.isFailure() && changed.error.type).toBe('ApprovalMismatch');
+    // The refusal names what differs, by the names request_approval takes, so that the asker knows what to read again.
+    expect(otherOperation.error?.context).toEqual({ differs: ['operation'] });
+    expect(changed.error?.context).toEqual({ differs: ['digest'] });
+    expect(changed.error?.message).toContain('what differs from the approval: digest');
+    expect(use({ intentionId: 'payment-1', digest: 'other' }).error?.context).toEqual({
+      differs: ['intentionId', 'digest'],
+    });
     const stranger = use({ by: Id.generate() });
     expect(stranger.isFailure() && stranger.error.type).toBe('NotYourApproval');
 
@@ -153,6 +162,8 @@ describe('Approval', () => {
     expect(unread.isFailure() && unread.error.type).toBe('ApprovalMismatch');
     const otherIntention = use('quote-2', { amount: 1000, reason: 'A night lost' });
     expect(otherIntention.isFailure() && otherIntention.error.type).toBe('ApprovalMismatch');
+    expect(moreMoney.error?.context).toEqual({ differs: ['arguments'] });
+    expect(otherIntention.error?.context).toEqual({ differs: ['intentionId'] });
     expect(approval.executing).toBe(false);
 
     // The arguments read, in any order, and one left unsaid by the operation, run.

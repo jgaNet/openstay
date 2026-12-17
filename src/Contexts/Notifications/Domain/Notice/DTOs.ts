@@ -351,6 +351,21 @@ export interface BankDetailsChangedNoticeBody {
 }
 
 /**
+ * A refund made after the host's payout of `bookingId` is owed back by the host (ADR 161): `amount`, in the minor unit of `currency`, is
+ * deducted from their next payouts, and `owed` is all they owe in the currency once it is counted. Told once per refund, under the id
+ * Payments announced. It is not switched off by a preference: it says why the next payouts are lower.
+ */
+export interface HostDebtIncurredNoticeBody {
+  kind: 'host-debt-incurred';
+  accountId: string;
+  bookingId: string;
+  amount: number;
+  currency: string;
+  owed: number;
+  lang: string;
+}
+
+/**
  * What a notice says, fixed when it is made: every attempt to deliver it sends this body under the notice's own id, so the
  * service recognises a repeat. The kind names which fields the body has.
  */
@@ -379,7 +394,8 @@ export type NoticeBody =
   | ModerationDecidedNoticeBody
   | AccountSuspensionNoticeBody
   | ListingReinstatedNoticeBody
-  | BankDetailsChangedNoticeBody;
+  | BankDetailsChangedNoticeBody
+  | HostDebtIncurredNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */
 export type WithoutLanguage<T> = T extends unknown ? Omit<T, 'lang'> : never;

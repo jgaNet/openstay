@@ -314,10 +314,13 @@ export class Approval extends AggregateRoot {
     if (!this.#accountId.equals(by)) return Result.fail(new NotYourApproval());
     if (this.#refusedAt) return Result.fail(new ApprovalRefused());
     if (this.#usedAt || this.#executedAt) return Result.fail(new ApprovalAlreadyUsed());
-    if (operation !== this.#operation || intentionId !== this.#intentionId || digest !== this.#digest) {
-      return Result.fail(new ApprovalMismatch());
-    }
-    if (!sameArguments(args, this.#arguments)) return Result.fail(new ApprovalMismatch());
+    const differs = [
+      ...(operation !== this.#operation ? ['operation'] : []),
+      ...(intentionId !== this.#intentionId ? ['intentionId'] : []),
+      ...(digest !== this.#digest ? ['digest'] : []),
+      ...(!sameArguments(args, this.#arguments) ? ['arguments'] : []),
+    ];
+    if (differs.length) return Result.fail(new ApprovalMismatch(differs));
     if (!this.#grantedAt) return Result.fail(new ApprovalNotGranted());
     if (this.expired(at)) return Result.fail(new ApprovalExpired(this.#expiresAt.toISOString()));
 

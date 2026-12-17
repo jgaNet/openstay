@@ -74,6 +74,30 @@ export class GoogleCloudStoragePhotoFiles implements IListingPhotoFiles {
     }
   }
 
+  /** The object under `key`, downloaded over the JSON API (`alt=media`) with the service account's token; a 404 is no object. */
+  async read(key: string): Promise<IResult<{ type: string; bytes: Uint8Array } | null>> {
+    try {
+      const token = await this.token();
+      const url = `${STORAGE}/storage/v1/b/${encodeURIComponent(this.#options.bucket)}/o/${encodeURIComponent(key)}?alt=media`;
+      const response = await this.#options.fetch(url, {
+        headers: { authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(this.#options.timeoutMs),
+      });
+      if (response.status === 404) {
+        await response.body?.cancel().catch(() => undefined);
+        return Result.ok(null);
+      }
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => undefined);
+        return Result.fail(new PhotoStoreUnavailable(`the bucket answered ${response.status} to the download`));
+      }
+      const type = response.headers.get('content-type') ?? 'application/octet-stream';
+      return Result.ok({ type, bytes: new Uint8Array(await response.arrayBuffer()) });
+    } catch (error) {
+      return Result.fail(new PhotoStoreUnavailable(error instanceof Error ? error.message : 'no answer'));
+    }
+  }
+
   async remove(key: string): Promise<IResult<undefined>> {
     try {
       const token = await this.token();

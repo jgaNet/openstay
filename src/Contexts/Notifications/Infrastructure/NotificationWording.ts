@@ -37,6 +37,7 @@ export const LISTED_KINDS = [
   'invoice-awaiting-host',
   'invoice-issued',
   'deposit-hold-failed',
+  'host-debt-incurred',
   'welcome',
   'terms-announced',
   'moderation-decided',
@@ -162,6 +163,15 @@ export function notificationWordsOf(notice: NoticeToSend): NotificationWords | n
         ['Caution non bloquée', 'Deposit not held'],
         ['La caution d’un séjour n’a pas pu être bloquée.', 'The deposit of a stay could not be held.'],
         page(notice.side === 'host' ? 'host/' : `bookings/#${encodeURIComponent(notice.bookingId)}`),
+      );
+    case 'host-debt-incurred':
+      return say(
+        ['Remboursement à retenir', 'Refund to deduct'],
+        [
+          'Un remboursement accordé après votre reversement sera retenu sur vos prochains reversements.',
+          'A refund granted after your payout will be deducted from your next payouts.',
+        ],
+        page('host/payouts/'),
       );
     case 'welcome':
       return say(

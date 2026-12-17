@@ -29,6 +29,8 @@ export const PAYOUTS_SCHEMA = `
     version INTEGER NOT NULL
   );
   ALTER TABLE payouts ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
+  -- What the host owed Akoste and the payout deducted (ADR 161): amount is what the provider is asked, the bookings less this.
+  ALTER TABLE payouts ADD COLUMN IF NOT EXISTS deducted INTEGER NOT NULL DEFAULT 0;
   CREATE TABLE IF NOT EXISTS payout_bookings (
     seq SERIAL PRIMARY KEY,
     payout_id TEXT NOT NULL,
@@ -52,6 +54,7 @@ type PayoutRow = {
   provider_account_id: string;
   owed_on: string;
   amount: number;
+  deducted: number;
   currency: string;
   status: PayoutStatus;
   attempt: number;
@@ -105,6 +108,16 @@ export class PostgresPayouts implements IPayoutRepository {
     return row !== undefined && row !== null;
   }
 
+  async findLiveByBooking(bookingId: string): Promise<Payout | null> {
+    const row = await this.database.get<PayoutRow>(
+      `SELECT o.* FROM payouts o JOIN payout_bookings b ON b.payout_id = o.id
+        WHERE b.booking_id = ? AND b.live = 1 LIMIT 1`,
+      bookingId,
+    );
+    const [payout] = await this.#hydrate(row ? [row] : []);
+    return payout ?? null;
+  }
+
   async findByReference(reference: string): Promise<Payout[]> {
     const rows = await this.database.all<PayoutRow>(
       'SELECT * FROM payouts WHERE reference = ? ORDER BY seq ASC',
@@ -127,14 +140,15 @@ export class PostgresPayouts implements IPayoutRepository {
     try {
       if (payout.version === 0) {
         await this.database.run(
-          `INSERT INTO payouts (id, reference, host_id, provider_account_id, owed_on, amount, currency, status, attempt, provider_payout_id, requested_at, paid_at, version)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+          `INSERT INTO payouts (id, reference, host_id, provider_account_id, owed_on, amount, deducted, currency, status, attempt, provider_payout_id, requested_at, paid_at, version)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
           s.id,
           s.reference,
           s.hostId,
           s.providerAccountId,
           s.owedOn,
           s.amount,
+          s.deducted,
           s.currency,
           s.status,
           s.attempt,
@@ -211,6 +225,7 @@ function toSnapshot(row: PayoutRow, bookings: PayoutSnapshot['bookings']): Payou
     owedOn: row.owed_on,
     bookings,
     amount: row.amount,
+    deducted: row.deducted ?? 0,
     currency: row.currency,
     status: row.status,
     attempt: row.attempt,

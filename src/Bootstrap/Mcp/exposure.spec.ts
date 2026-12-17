@@ -364,6 +364,8 @@ describe('the exposure fragments', () => {
       ['cancel_booking', 'required'],
       ['change_booking_dates', 'required'],
       ['confirm_appeal', 'required'],
+      // Confirming an arrival pays the host, waiving a deposit gives up the venue's cover: each runs on the person's approval.
+      ['confirm_arrival', 'required'],
       ['confirm_booking', 'required'],
       ['confirm_transfer', 'required'],
       ['declare_paid_directly', 'required'],
@@ -382,6 +384,7 @@ describe('the exposure fragments', () => {
       ['start_acting_as', 'required'],
       ['uphold_report', 'required'],
       ['verify_listing', 'required'],
+      ['waive_deposit', 'required'],
     ]);
   });
 

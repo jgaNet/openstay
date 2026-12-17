@@ -4,6 +4,8 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { Listing, ListingSnapshot } from '@Contexts/Listings/Domain/Listing/Listing';
 import { IListingRepository } from '@Contexts/Listings/Domain/Listing/Ports/IListingRepository';
 
+import { LISTING_PHOTO_REWRITES_SCHEMA } from './PostgresListingPhotoRewrites';
+
 /**
  * `seq` is the order the listings were created in: the host's list reads it newest first. The columns the later features
  * added are added with `ADD COLUMN IF NOT EXISTS`, so a database made before a feature gets them with the unset values
@@ -257,6 +259,8 @@ type PhotoRow = {
 export class PostgresListings implements IListingRepository {
   constructor(private readonly database: PostgresDatabase) {
     database.declare('listings', LISTINGS_SCHEMA);
+    // The read models read which photos the backfill refused (ADR 160): the table is there wherever the listings are.
+    database.declare('listings', LISTING_PHOTO_REWRITES_SCHEMA);
   }
 
   async findById(id: string): Promise<Listing | null> {

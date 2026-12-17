@@ -194,6 +194,7 @@ import { PostgresPromotionCodeUses } from '@Contexts/Pricing/Infrastructure/Post
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes';
 import { SignInAttempts } from '@Contexts/Accounts/Presentation/SignInAttempts';
+import { PostgresSignInFailures } from '@Contexts/Accounts/Infrastructure/PostgresSignInFailures';
 import { actingRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/acting.routes';
 import { traderRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/trader.routes';
 import { passportRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/passport.routes';
@@ -229,6 +230,7 @@ import { importedCalendarsRoutes } from '@Contexts/Booking/Presentation/API/REST
 import { outsideStaysRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/outside-stays.routes';
 import { calendarConflictsRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar-conflicts.routes';
 import { SyncOutsideCalendarsCommandEvent } from '@Contexts/Booking/Application/Commands/SyncOutsideCalendars/SyncOutsideCalendarsCommandEvent';
+import { RewriteListingPhotosCommandEvent } from '@Contexts/Listings/Application/Commands/RewriteListingPhotos/RewriteListingPhotosCommandEvent';
 import { EraseOutsideGuestsCommandEvent } from '@Contexts/Booking/Application/Commands/EraseOutsideGuests/EraseOutsideGuestsCommandEvent';
 import { holdRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/holds.routes';
 import { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes';
@@ -260,6 +262,7 @@ import { RequestOwedRefundsCommandEvent } from '@Contexts/Payments/Application/C
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { akosteRateLimits } from '@Bootstrap/Fastify/rateLimits';
+import { PostgresRateLimits } from '@Bootstrap/Fastify/PostgresRateLimits';
 
 /** How often the notices the outside service has not accepted are offered to it again (a retry comes within a second of a failure). */
 const NOTICE_DELIVERY_MS = 1_000;
@@ -330,7 +333,8 @@ export function trustProxyOf(value: string | undefined): number | string | undef
  * `APPROVAL_PAGE_URL`, with `{id}` for the approval's id (`<first web origin>/approvals/{id}` when not set), answered to the asker.
  * Every request is held to Akoste's limits (ADR 158, `rateLimits.ts`), counted by account or by the client's address, which is
  * read from `X-Forwarded-For` only behind the proxies `TRUST_PROXY` names (a hop count, or addresses and CIDRs; none when not set);
- * `RATE_LIMITS=off` turns them off, for the test run alone.
+ * `RATE_LIMITS=off` turns them off, for the test run alone. The requests are counted in the database, as the failed sign-ins and the
+ * wrong promotion codes are: every instance counts in the same rows, and a restart forgets nothing (ADR 159).
  * A new context is wired here as those are: its module after the others, its routes as full paths from the root, as
  * Booking's and Listings' are (docs/adr/0016-listings-mounts-its-routes-from-the-root.md).
  */
@@ -409,7 +413,7 @@ export async function createApplication({
   oauthSigningKeys = process.env.OAUTH_SIGNING_KEYS || undefined,
   mcpAuthorizationServer = process.env.MCP_AUTHORIZATION_SERVER || undefined,
   oauthFetch,
-  signInAttempts = new SignInAttempts(),
+  signInAttempts: givenSignInAttempts,
   openaiAppsChallenge = process.env.OPENAI_APPS_CHALLENGE || undefined,
   trustProxy = trustProxyOf(process.env.TRUST_PROXY),
   rateLimits = process.env.RATE_LIMITS !== 'off',
@@ -513,7 +517,10 @@ export async function createApplication({
   mcpAuthorizationServer?: string;
   /** What fetches a client's metadata document, for a suite that gives its own network. */
   oauthFetch?: typeof fetch;
-  /** The failed sign-ins counted against guessing, the API's and the authorization server's page alike (ADR 137). */
+  /**
+   * The failed sign-ins counted against guessing, the API's and the authorization server's page alike (ADR 137); when not given,
+   * counted in the database, for every instance and across a restart (ADR 159).
+   */
   signInAttempts?: SignInAttempts;
   /**
    * The proxies believed about the client's address (`TRUST_PROXY`, ADR 158): a hop count (`1`, the ingress in front), or addresses
@@ -535,6 +542,10 @@ export async function createApplication({
   // Akoste's date is the machine's time plus CLOCK_OFFSET_DAYS days, a whole number, 0 when not set (ADR 59).
   if (!Number.isInteger(clockOffsetDays)) throw new Error('CLOCK_OFFSET_DAYS is a whole number of days');
   const clock = akosteClock(clockOffsetDays, systemClock);
+  // The counters held against guessing and the requests' limits are kept in the database, written outside any request's transaction,
+  // so that every instance counts in the same rows and a restart or a deploy forgets nothing (ADR 159).
+  const signInAttempts = givenSignInAttempts ?? new SignInAttempts(new PostgresSignInFailures(database), clock);
+  const rateLimitCounts = new PostgresRateLimits(database, clock);
   // Who follows every operation is an administrator, whom Accounts decides (ADR 155): Accounts is wired below, on the Tracker's bus.
   const tracker = trackerWiring(database, clock, new TrackerAccountsAdministrators(() => accounts.accountQueries));
   // A proof of transfer nobody answered reads unconfirmed TRANSFER_CONFIRM_DAYS days after it was sent, 7 when not set (feature 73).
@@ -724,6 +735,7 @@ export async function createApplication({
         cardCheckReturnUrl: `${frontEnd}{path}`,
         feePercent: stripeFeePercent,
         feeFixed: stripeFeeFixed,
+        machineClock: systemClock,
       })
     : paymentProviderUrl
       ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey)
@@ -986,7 +998,7 @@ export async function createApplication({
     protectedResource,
     unitOfWork: () => new PostgresUnitOfWork(database),
     ...(trustProxy !== undefined ? { trustProxy } : {}),
-    ...(rateLimits ? { rateLimits: akosteRateLimits(apiPrefix) } : {}),
+    ...(rateLimits ? { rateLimits: akosteRateLimits(apiPrefix, rateLimitCounts.store()) } : {}),
   })
     .setEventBus(tracker.eventBus)
     .registerModule(tracker.module)
@@ -1139,7 +1151,8 @@ export async function createApplication({
   // The jobs send their commands on a timer, as nobody, every `jobsIntervalSeconds`: the requests whose time has passed expire, the
   // bookings not paid by their deadline lapse, the refunds owed are asked of the provider again, and the payouts owed to hosts are asked
   // of the provider (ADR 37), and the outside calendars the listings follow are fetched (feature 96); the event venues' deposits are held the
-  // day before their event and let go of after it (the event-venues storm). The Tracker records each run
+  // day before their event and let go of after it (the event-venues storm); the listing photos kept before ADR 157 are written again
+  // without their metadata, a few each time, until none is owed (ADR 160). The Tracker records each run
   // like any operation. The timer does not keep the process alive, and it is stopped before the file is closed (ADR 34).
   // Each command gets a context of its own: a context runs one transaction at a time, and the commands run concurrently.
   const jobs = setInterval(() => {
@@ -1154,9 +1167,14 @@ export async function createApplication({
       EraseOutsideGuestsCommandEvent.set({}),
       HoldDepositsCommandEvent.set({}),
       ReleaseDepositsCommandEvent.set({}),
+      RewriteListingPhotosCommandEvent.set({}),
     ]) {
       app.getEventBus().publish(command, app.executionContext('jobs'));
     }
+    // The limits' windows that have passed are forgotten (ADR 159): a key counted again opens a new one anyway.
+    rateLimitCounts
+      .forgetPast()
+      .catch(error => logger.error('The passed rate-limit windows could not be forgotten', error));
   }, jobsIntervalSeconds * 1000);
   jobs.unref();
   app.fastify.addHook('onClose', async () => clearInterval(jobs));

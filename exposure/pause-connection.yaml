@@ -5,7 +5,8 @@ mcp:
   description: >-
     Pauses an establishment's connection to its channel manager: what the channel manager sends is recorded on the
     connection's activity and applied to nothing until it is resumed; bookings are still told. Paused already, nothing
-    changes. Refused by name for a disconnected connection (ConnectionDisconnected) or anyone but the owner or a manager
+    changes. Refused by name for a disconnected connection (ConnectionDisconnected), a pending one (ConnectionPending:
+    Channex has not sent its hotel code yet) or anyone but the owner or a manager
     (NotAnEstablishmentManager).
   read_only: false
   risk: L2

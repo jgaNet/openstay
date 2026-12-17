@@ -478,7 +478,7 @@ const ArrivalSettledSchema = {
 export const GetArrivalInstructionsResSchema = {
   200: {
     type: 'object',
-    required: ['bookingId', 'checkIn', 'arrivesAt', 'timeZone', 'instructions', 'arrival', 'confirmable'],
+    required: ['bookingId', 'checkIn', 'arrivesAt', 'timeZone', 'instructions', 'arrival', 'confirmable', 'digest'],
     properties: {
       bookingId: { type: 'string' },
       checkIn: { type: 'string', description: 'The check-in day, YYYY-MM-DD' },
@@ -493,6 +493,11 @@ export const GetArrivalInstructionsResSchema = {
       },
       arrival: ArrivalSettledSchema,
       confirmable: { type: 'boolean', description: 'Whether the reader may confirm the arrival now' },
+      digest: {
+        type: 'string',
+        description:
+          'What binds an approval to confirming this arrival as it stands (ADR 100): request_approval is asked with it',
+      },
     },
   },
   401: RefusedSchema,

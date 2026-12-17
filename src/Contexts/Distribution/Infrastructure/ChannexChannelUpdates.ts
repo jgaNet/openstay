@@ -21,8 +21,11 @@ type Json = Record<string, unknown>;
  *
  * Channex holds the request with the key the channel gave it, sent in the `api-key` header: compared here with `secret`, the one Akoste
  * configured (CHANNEX_WEBHOOK_KEY). Without one nothing can be believed, and nothing is accepted. The Open Channel API signs no body
- * and dates no request: the key is the only proof, so what it carries is bounded in the domain (prices held to the room type's own,
- * request ids kept a week, ADR 156).
+ * and dates no request: the key says the request is Channex's, never which property's. The property is said by `hotel_code`, which
+ * Channex's docs call the channel's own property id and which the hotel enters in Channex when it adds the channel (for a certified
+ * Open Channel–based channel, the only setting it enters): Akoste draws it per connection, so that it proves the property is the host's
+ * who was given it (ADR 162). What the key carries is still bounded in the domain (prices held to the room type's own, request ids kept
+ * a week, ADR 156).
  *
  * What is not verified against a test property (ADR 151's open hot spot): whether `date_to` is the last night (read so here) or the day
  * after; whether each change item is the object itself or wraps it under its key (both are read); whether `fraction_size` is the number
@@ -53,11 +56,11 @@ export class ChannexChannelUpdates implements IChannelUpdates {
     for (const item of data as Json[]) {
       const attributes = item?.attributes as Json | undefined;
       if (item?.type !== 'changes_notification' || !attributes) return { outcome: 'unreadable' };
-      const { request_id: requestId, hotel_code: propertyId, changes } = attributes;
-      if (typeof requestId !== 'string' || typeof propertyId !== 'string' || !Array.isArray(changes)) {
+      const { request_id: requestId, hotel_code: hotelCode, changes } = attributes;
+      if (typeof requestId !== 'string' || typeof hotelCode !== 'string' || !Array.isArray(changes)) {
         return { outcome: 'unreadable' };
       }
-      updates.push({ requestId, propertyId, sentAt: null, changes: changes.flatMap(changesOf) });
+      updates.push({ requestId, hotelCode, sentAt: null, changes: changes.flatMap(changesOf) });
     }
     return { outcome: 'updates', updates };
   }

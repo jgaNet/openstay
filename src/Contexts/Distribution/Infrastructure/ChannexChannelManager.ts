@@ -59,7 +59,7 @@ export function bookingOf(reservation: ReservationMessage, providerCode: string)
   return {
     status: reservation.status,
     provider_code: providerCode,
-    hotel_code: reservation.propertyId,
+    hotel_code: reservation.hotelCode,
     reservation_id: reservation.bookingId,
     ota_name: 'Akoste',
     arrival_date: reservation.checkIn,

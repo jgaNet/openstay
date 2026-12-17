@@ -172,14 +172,17 @@ describe('Distribution → Hotels → Booking, and Booking → Distribution, wit
       await command('POST', `/establishments/${establishmentId}/room-types/${roomTypeId}/units`, { count: 2 }, owner)
     ).result!.unitIds as string[];
 
-    const connectionId = (
+    // The connection answers the hotel code the owner enters in Channex for the property (ADR 162).
+    const connection = (
       await command(
         'POST',
         `/establishments/${establishmentId}/channel-connection`,
         { propertyId: 'hotel-azul' },
         owner,
       )
-    ).result!.id as string;
+    ).result!;
+    const connectionId = connection.id as string;
+    const hotelCode = connection.hotelCode as string;
     expect(
       (
         await command(
@@ -202,7 +205,7 @@ describe('Distribution → Hotels → Booking, and Booking → Distribution, wit
             type: 'changes_notification',
             attributes: {
               request_id: 'req-1',
-              hotel_code: 'hotel-azul',
+              hotel_code: hotelCode,
               changes: [
                 {
                   availability_changes: {
@@ -259,7 +262,7 @@ describe('Distribution → Hotels → Booking, and Booking → Distribution, wit
       key: API_KEY,
       booking: {
         status: 'new',
-        hotel_code: 'hotel-azul',
+        hotel_code: hotelCode,
         reservation_id: bookingId,
         arrival_date: checkIn,
         departure_date: checkOut,

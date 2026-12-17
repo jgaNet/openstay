@@ -220,4 +220,67 @@ describe('Payout', () => {
     expect(restored.toSnapshot().paidAt).not.toBeNull();
     expect(restored.pullDomainEvents()).toEqual([]);
   });
+
+  describe('what the host owed (ADR 161)', () => {
+    it('is deducted as the payout is opened: the provider is asked for the rest, and the bookings keep what each earned', () => {
+      const payout = weekly();
+
+      expect(payout.deductDebt(3000, NOW).isSuccess()).toBe(true);
+
+      expect(payout.grossAmount).toBe(13000);
+      expect(payout.deducted).toBe(3000);
+      expect(payout.amount).toBe(10000);
+      expect(payout.status).toBe('owed');
+      expect(payout.bookings).toEqual([BOOKING, { bookingId: 'booking-2', amount: 4000 }]);
+      expect(payout.toSnapshot()).toMatchObject({ amount: 10000, deducted: 3000 });
+      expect(payout.pullDomainEvents()).toEqual([]);
+
+      // The provider's answer is checked against what is asked, the rest.
+      expect(payout.requestPayout(answer({ amount: 13000, reference: payout.reference }), NOW).isFailure()).toBe(true);
+      expect(payout.requestPayout(answer({ amount: 10000, reference: payout.reference }), NOW).isSuccess()).toBe(true);
+      expect(payout.status).toBe('pending');
+    });
+
+    it('moves no money when the debt takes it whole: it reads paid at once, and is never asked of the provider', () => {
+      const payout = owed();
+
+      expect(payout.deductDebt(9000, NOW).isSuccess()).toBe(true);
+
+      expect(payout.amount).toBe(0);
+      expect(payout.status).toBe('paid');
+      expect(payout.providerPayoutId).toBeNull();
+      expect(payout.toSnapshot()).toMatchObject({ requestedAt: NOW.toISOString(), paidAt: NOW.toISOString() });
+      const [event] = payout.pullDomainEvents();
+      expect(event?.name).toBe('PayoutPaidEvent');
+      expect(event?.payload).toMatchObject({ amount: 0, bookingIds: ['booking-1'] });
+    });
+
+    it('takes a deduction once, from 0 to what the bookings earned, while the payout is owed', () => {
+      for (const amount of [-1, 9001, 10.5, '100', null]) {
+        expect(owed().deductDebt(amount, NOW).isFailure()).toBe(true);
+      }
+
+      const payout = owed();
+      payout.deductDebt(0, NOW);
+      expect(payout.amount).toBe(9000);
+      payout.deductDebt(1000, NOW);
+      payout.deductDebt(2000, NOW);
+      expect(payout.deducted).toBe(1000);
+
+      const pending = owed();
+      pending.requestPayout(answer(), NOW);
+      pending.deductDebt(1000, NOW);
+      expect(pending.deducted).toBe(0);
+    });
+
+    it('is kept when the payout is rebuilt from storage', () => {
+      const payout = owed();
+      payout.deductDebt(2500, NOW);
+
+      const restored = Payout.fromSnapshot({ ...payout.toSnapshot(), version: 1 });
+
+      expect(restored.deducted).toBe(2500);
+      expect(restored.amount).toBe(6500);
+    });
+  });
 });

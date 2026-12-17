@@ -54,6 +54,10 @@ class FakeFiles implements IListingPhotoFiles {
     this.bytes.set(key, file.bytes);
     return Result.ok({ url: `https://photos.example/${key}` });
   }
+  async read(key: string): Promise<IResult<{ type: string; bytes: Uint8Array } | null>> {
+    const bytes = this.bytes.get(key);
+    return Result.ok(bytes ? { type: this.kept.get(key)!, bytes } : null);
+  }
   async remove(key: string): Promise<IResult<undefined>> {
     this.kept.delete(key);
     this.removed.push(key);

@@ -24,3 +24,8 @@ export interface DepositView {
   /** What an administrator decided the damage costs, taken from it; null until then. */
   captured: number | null;
 }
+
+/** A deposit as its read answers it: with what binds an approval to waiving it as it stands (ADR 100). */
+export interface DepositReadView extends DepositView {
+  digest: string;
+}
