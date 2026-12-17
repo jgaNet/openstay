@@ -10,7 +10,15 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  */
 
 /** An email as the stand-in mailer is given it. */
-type OutgoingEmail = { from: string; to: string; subject: string; text: string; messageId: string };
+type OutgoingEmail = {
+  from: string;
+  to: string;
+  subject: string;
+  text: string;
+  messageId: string;
+  inReplyTo?: string;
+  references?: string;
+};
 
 const FROM = 'Akoste <akoste@exostic.test>';
 const sent: OutgoingEmail[] = [];
