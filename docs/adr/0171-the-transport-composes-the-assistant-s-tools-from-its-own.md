@@ -1,8 +1,8 @@
-# 170. The transport composes the assistant's tools from its own
+# 171. The transport composes the assistant's tools from its own
 
 Date: 2026-12-17. **Accepted**, by the maintainer, who asked for everything an assistant would need to help more: what is due now,
 search on flexible dates, places side by side, advice on a host's prices, drafted and translated messages, and a measure of where
-the assistant fails. It extends ADR 169: the guide is no longer the only tool the transport answers itself.
+the assistant fails. It extends ADR 170: the guide is no longer the only tool the transport answers itself.
 
 ## Context
 
@@ -26,7 +26,7 @@ None of these decides a rule or keeps anything. Each is a reading of what the ca
   decides no rule, writes nothing and keeps nothing. It refuses only the shape of its own input, and a caller missing where its
   tools need one (401, before anything runs). When the first tool it needs refuses, that refusal is its own.
 - **They are listed in one file**, `src/Bootstrap/Mcp/composed.ts`, each with the tools it may use. A test holds every one of those
-  to a served tool, and the composed tool's name apart from them. They are published in the catalogue beside the guide (ADR 169).
+  to a served tool, and the composed tool's name apart from them. They are published in the catalogue beside the guide (ADR 170).
   Their `_meta` says `akoste/composed`, and there is no `akoste/operation`: they are not operations of the inventory (ADR 101).
 - **Four tools:**
   - `show_my_todo`: what is due now, as traveller and as host, most urgent first, each with its tool and, when it engages the

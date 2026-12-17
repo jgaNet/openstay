@@ -214,7 +214,7 @@ describe('the MCP channel', () => {
     expect(tools.filter(tool => tool._meta?.['openai/profile']).map(tool => tool.name)).toEqual(['get_my_account']);
     for (const tool of tools) {
       const exposure = exposures.find(exposure => exposure.mcp.name === tool.name);
-      // The guide is the transport's, not an operation's (ADR 169): its own test reads it.
+      // The guide is the transport's, not an operation's (ADR 170): its own test reads it.
       if (exposure) expect(tool.description).toBe(exposure.mcp.description);
       expect(tool.description).not.toMatch(/\[.*risk L[0-4].*\]$/);
       const meta = tool._meta as Record<string, string>;
@@ -224,7 +224,7 @@ describe('the MCP channel', () => {
     await close();
   });
 
-  it('answers Akoste’s guide to anyone, whole or by topic, as a tool and as a resource (ADR 169)', async () => {
+  it('answers Akoste’s guide to anyone, whole or by topic, as a tool and as a resource (ADR 170)', async () => {
     const { client, close } = await mcp();
     const whole = await client.callTool({ name: 'get_akoste_guide', arguments: {} });
     const text = (whole.content as { text: string }[])[0].text;
@@ -241,7 +241,7 @@ describe('the MCP channel', () => {
     await close();
   });
 
-  it('says beside an answer the steps the person may take next, never in its data (ADR 169)', async () => {
+  it('says beside an answer the steps the person may take next, never in its data (ADR 170)', async () => {
     const { client, close } = await mcp();
     const found = await client.callTool({ name: 'search_accommodations', arguments: { city: 'Nowhere-at-all' } });
     const content = found.content as { text: string }[];

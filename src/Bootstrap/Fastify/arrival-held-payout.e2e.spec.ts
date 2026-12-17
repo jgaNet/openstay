@@ -261,7 +261,9 @@ describe('A card payment waits for the arrival (ADR 118)', () => {
       async () => emailsTo(hostEmail),
       emails =>
         emails.some(email =>
-          /Réservation confirmée : le séjour est payé|Booking confirmed: the stay is paid/.test(email.subject),
+          /Réservation confirmée : le séjour est payé|Booking confirmed: the stay is paid/.test(
+            email.text.split('\n')[0],
+          ),
         ),
     );
     // The check-in is tomorrow: the sweep sends the traveller the instructions today, by email.

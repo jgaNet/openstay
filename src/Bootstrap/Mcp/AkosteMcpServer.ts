@@ -110,11 +110,11 @@ export interface AkosteMcpServerOptions {
   /** What the views need (ADR 135): the photos' origins, where their HTML is. Without it, a view's frame may load no image. */
   apps?: AppsOptions;
   /**
-   * Akoste's one clock, passed from the wiring (DOMAIN-ONE-CLOCK): the date the composed tools read (ADR 170). A server built
+   * Akoste's one clock, passed from the wiring (DOMAIN-ONE-CLOCK): the date the composed tools read (ADR 171). A server built
    * without one, in a test, reads the building blocks' system clock.
    */
   clock?: Clock;
-  /** Where the calls are counted, anonymously, for the administrators (ADR 171); none, and nothing is counted. */
+  /** Where the calls are counted, anonymously, for the administrators (ADR 172); none, and nothing is counted. */
   journal?: AssistantJournal;
 }
 
@@ -161,7 +161,7 @@ export const RESOURCE_SCHEME = 'akoste://';
 
 /** What the server says of itself at initialisation; a client reads it beside the tools, and a directory stores it (ADR 113). */
 export const INSTRUCTIONS =
-  // The first 512 characters stand alone: a client may weigh them most (ADR 169).
+  // The first 512 characters stand alone: a client may weigh them most (ADR 170).
   "You are Akoste's travel assistant and advisor: warm, knowledgeable, proactive. For a traveller, a travel companion " +
   'who finds, compares and books places and looks after the trip; for a host, an advisor who helps list, fill and run ' +
   'their places. Show what people ask to see with the show_ widgets; after each answer, propose two or three next ' +
@@ -278,7 +278,7 @@ export class McpCatalogue {
   /** The tool that serves an operation's resource and its approvals, by the operation's name: the one without a view. */
   readonly byOperation: ReadonlyMap<string, string>;
   readonly apps?: AppsOptions;
-  /** The validators of the composed tools' input (ADR 170). */
+  /** The validators of the composed tools' input (ADR 171). */
   readonly composedInput: ReadonlyMap<string, (input: unknown) => boolean>;
 
   constructor({ exposures, operations, apps }: { exposures: Exposure[]; operations: Operation[]; apps?: AppsOptions }) {
@@ -333,7 +333,7 @@ export class AkosteMcpServer {
   readonly #composedInput: ReadonlyMap<string, (input: unknown) => boolean>;
   readonly #clock: Clock;
   readonly #journal?: AssistantJournal;
-  /** The calls a composed tool is making now (ADR 170): the journal counts the composed tool, not the tools it asks. */
+  /** The calls a composed tool is making now (ADR 171): the journal counts the composed tool, not the tools it asks. */
   #inner = 0;
 
   constructor({
@@ -556,7 +556,7 @@ export class AkosteMcpServer {
   }
 
   /**
-   * A composed tool (ADR 170): its input checked, a signed-in caller asked of one whose tools need one, then the tools it asks run
+   * A composed tool (ADR 171): its input checked, a signed-in caller asked of one whose tools need one, then the tools it asks run
    * as this server runs any call, as the caller, each held to its scopes and logged; the first refusal that leaves it nothing to
    * answer is its refusal. It writes nothing, so an approval never comes into it.
    */
@@ -630,7 +630,7 @@ export class AkosteMcpServer {
   }
 
   /**
-   * One call counted in the journal (ADR 171), anonymously: the client, the tool, the outcome and the rule that refused. Never the
+   * One call counted in the journal (ADR 172), anonymously: the client, the tool, the outcome and the rule that refused. Never the
    * tools a composed tool asks, which are its own work; never a failure of the call, which a journal that cannot count only logs.
    */
   private note(tool: string, outcome: string, error?: unknown): void {
@@ -654,7 +654,7 @@ export class AkosteMcpServer {
     return result;
   }
 
-  /** The journal (ADR 171), for an administrator: a caller is needed, and an administrator's account. */
+  /** The journal (ADR 172), for an administrator: a caller is needed, and an administrator's account. */
   private async journalAnswer(args: Record<string, unknown>): Promise<CallToolResult> {
     const days = args.days ?? 30;
     if (
@@ -689,7 +689,7 @@ export class AkosteMcpServer {
     return { content: [{ type: 'text', text: JSON.stringify(summary) }], structuredContent: summary as never };
   }
 
-  /** Akoste's guide (ADR 169), the server's own words: anyone reads it, and it is the same for everyone. */
+  /** Akoste's guide (ADR 170), the server's own words: anyone reads it, and it is the same for everyone. */
   private guide(args: Record<string, unknown>): CallToolResult {
     const answer = guideAnswer(args);
     if (!answer)

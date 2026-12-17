@@ -93,12 +93,12 @@ describe('The notices of a payment deadline (the payment-deadline storm)', () =>
     const email = noticeEmail(notice, site);
     expect(email.subject).toBe('Réservation caduque\u00A0: le séjour n’a pas été payé');
     expect(email.text).toContain('ses nuits sont de nouveau libres');
-    expect(email.text).toContain('https://akoste.test/host/');
+    expect(email.text).toContain('https://akoste.test/host-bookings/#bk-1');
     expect(recipientOf(notice)).toEqual({ accountId: 'host-1' });
     expect(notificationWordsOf(notice)).toEqual({
       title: 'Réservation caduque',
       body: "Le voyageur n'a pas payé à temps\u00A0: la réservation est caduque et ses nuits sont de nouveau libres.",
-      url: '/host/',
+      url: '/host-bookings/#bk-1',
     });
   });
 

@@ -1,4 +1,4 @@
-# 169. The assistant is a travel advisor that reads Akoste's guide and proposes the next step
+# 170. The assistant is a travel advisor that reads Akoste's guide and proposes the next step
 
 Date: 2026-12-17. **Accepted**, by the maintainer, on the report that the assistant in ChatGPT advised poorly. It did not always show
 the widgets and did not propose the right actions. The maintainer asked for an assistant that knows the application in depth and helps

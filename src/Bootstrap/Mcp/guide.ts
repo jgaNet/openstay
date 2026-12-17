@@ -4,7 +4,7 @@ import { join } from 'path';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 
 /**
- * Akoste's guide for an assistant (ADR 169): how the application works and how to advise with it, by topic — what Akoste is, its
+ * Akoste's guide for an assistant (ADR 170): how the application works and how to advise with it, by topic — what Akoste is, its
  * widgets, a traveller's journey, a host's, the rules of bookings and money, what to propose when, an administrator's part, and what
  * to say of a refusal. It is the server's own words about its tools, as the instructions are, so the transport serves it itself: one
  * tool every client calls (ChatGPT reads tools, not resources) and one resource, read once at start from the Markdown file below.

@@ -104,6 +104,8 @@ import { reportRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
 import { AccountsAdministrators as NotificationsAccountsAdministrators } from '@Contexts/Notifications/Infrastructure/AccountsAdministrators';
 import { AccountsRecipientLanguages } from '@Contexts/Notifications/Infrastructure/AccountsRecipientLanguages';
+import { PostgresConversationQueries } from '@Contexts/Messaging/Infrastructure/PostgresConversationQueries';
+import { PostgresTeamConversationQueries } from '@Contexts/Messaging/Infrastructure/PostgresTeamConversationQueries';
 import { NotificationSubjects } from '@Contexts/Notifications/Infrastructure/NotificationSubjects';
 import { AccountsRecipientAddresses } from '@Contexts/Notifications/Infrastructure/AccountsRecipientAddresses';
 import { HttpNoticeService } from '@Contexts/Notifications/Infrastructure/HttpNoticeService';
@@ -973,12 +975,22 @@ export async function createApplication({
     (smtpHost ? smtpMailer({ host: smtpHost, port: smtpPort, user: smtpUser, password: smtpPassword }) : undefined);
   if (noticeMailer && !mailFrom)
     throw new Error('MAIL_FROM is required with SMTP_HOST: the address the notices are sent from');
+  // What a notice is about, read as the inbox reads it (ADR 168), and as a booking's email is named by (its thread).
+  const notificationSubjects = new NotificationSubjects(
+    new PostgresBookingQueries(database, clock),
+    listings.listingQueries,
+    new PostgresPassportQueries(database),
+    new PostgresConversationQueries(database),
+    new PostgresTeamConversationQueries(database),
+  );
   const noticeService = noticeMailer
     ? new SmtpNoticeService(
         noticeMailer,
         new AccountsRecipientAddresses(accounts.accountQueries),
         mailFrom as string,
         webOrigins[0] ?? publicUrl ?? `http://localhost:${port}`,
+        undefined,
+        notificationSubjects,
       )
     : notifyUrl
       ? new HttpNoticeService(notifyUrl)
@@ -1009,11 +1021,7 @@ export async function createApplication({
     messageNoticeWindowSeconds,
     push,
     new NotificationsAccountsAdministrators(accounts.accountQueries),
-    new NotificationSubjects(
-      new PostgresBookingQueries(database, clock),
-      listings.listingQueries,
-      new PostgresPassportQueries(database),
-    ),
+    notificationSubjects,
   );
 
   const app = new FastifyApplication({
@@ -1117,9 +1125,9 @@ export async function createApplication({
     exposures: loadExposures(process.cwd()),
     operations: mcpOperations,
     logger,
-    // The composed tools read Akoste's date from the one clock (ADR 170).
+    // The composed tools read Akoste's date from the one clock (ADR 171).
     clock,
-    // How assistants use the tools, counted anonymously for the administrators (ADR 171).
+    // How assistants use the tools, counted anonymously for the administrators (ADR 172).
     journal: new PostgresAssistantJournal(database, clock, id => accounts.accountQueries.isAdministrator(id)),
     info: { name: 'akoste', title: 'Akoste', version: process.env.npm_package_version ?? '0.1.0' },
     webOrigins,

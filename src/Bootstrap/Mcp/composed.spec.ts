@@ -4,7 +4,7 @@ import { addDays, adviceOf, areaAround, COMPOSED_TOOLS, gapsOf, mergePlaces, wid
 const nights = (from: string, free: boolean[]) =>
   free.map((available, index) => ({ date: addDays(from, index), available }));
 
-describe('the assistant’s composed tools (ADR 170)', () => {
+describe('the assistant’s composed tools (ADR 171)', () => {
   it('ask only tools the server serves, and are named apart from them', () => {
     const served = new Set(loadExposures(process.cwd()).map(exposure => exposure.mcp.name));
     for (const composed of COMPOSED_TOOLS) {

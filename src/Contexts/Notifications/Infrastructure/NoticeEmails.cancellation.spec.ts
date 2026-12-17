@@ -27,14 +27,14 @@ describe('The notices of a cancelled stay (the cancellation-notices storm)', () 
     expect(email.subject).toBe('Un voyageur a annulé son séjour');
     expect(email.text).toContain('Le voyageur a annulé son séjour du 3 mars au 5 mars 2027.');
     expect(email.text).toContain('Ses nuits sont de nouveau libres');
-    expect(email.text).toContain('https://akoste.test/host/');
+    expect(email.text).toContain('https://akoste.test/host-bookings/?from=2027-03-03&to=2027-03-05#bk-1');
     expect(recipientOf(notice)).toEqual({ accountId: 'host-1' });
     expect(pushMessageOf(notice, site)).toEqual({
       title: 'Séjour annulé',
       body: frenchTypography(
         'Le voyageur a annulé son séjour du 3 mars au 5 mars 2027 : ses nuits sont de nouveau libres.',
       ),
-      url: 'https://akoste.test/host/',
+      url: 'https://akoste.test/host-bookings/?from=2027-03-03&to=2027-03-05#bk-1',
       tag: 'n-1',
     });
     expect(notificationWordsOf(notice)?.title).toBe('Séjour annulé');

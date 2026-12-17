@@ -11,7 +11,7 @@ import { AkosteMcpServer, refusalOf, type McpSession } from './AkosteMcpServer';
 import { addDays } from './composed';
 
 /**
- * The assistant's composed tools, end to end (ADR 170): what is due for a person, the free dates of a period, places side by side
+ * The assistant's composed tools, end to end (ADR 171): what is due for a person, the free dates of a period, places side by side
  * and a host's prices, each answered by the transport from the server's own tools asked as the caller, over data made through the
  * REST API as any client makes it. The server reads Akoste's date from the clock it is given.
  */
@@ -111,7 +111,7 @@ const structured = (result: unknown) =>
   (result as { structuredContent?: unknown }).structuredContent as Record<string, unknown>;
 const refusal = (result: unknown) => refusalOf(result as { isError?: boolean; content?: unknown[] });
 
-describe('the assistant’s composed tools (ADR 170)', () => {
+describe('the assistant’s composed tools (ADR 171)', () => {
   const city = `Composeville-${Date.now()}`;
   let host: { token: string; id: string };
   let traveller: { token: string; id: string };

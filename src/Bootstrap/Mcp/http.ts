@@ -23,9 +23,9 @@ export interface McpOverHttpOptions {
   protectedResource?: ProtectedResource;
   /** What the views need (ADR 135): the photos' origins, the only ones their frames may load images from. */
   apps?: AkosteMcpServerOptions['apps'];
-  /** Akoste's one clock, for the composed tools (ADR 170). */
+  /** Akoste's one clock, for the composed tools (ADR 171). */
   clock?: AkosteMcpServerOptions['clock'];
-  /** Where the calls are counted for the administrators (ADR 171). */
+  /** Where the calls are counted for the administrators (ADR 172). */
   journal?: AkosteMcpServerOptions['journal'];
 }
 

@@ -181,7 +181,7 @@ describe('the plugin package', () => {
       instructions: string;
       tools: { name: string; _meta: Record<string, unknown> }[];
     };
-    // Every operation's tool, then the guide and the composed tools the transport answers itself (ADR 169, ADR 170).
+    // Every operation's tool, then the guide and the composed tools the transport answers itself (ADR 170, ADR 171).
     expect(contract.tools.map(tool => tool.name)).toEqual([
       ...exposures.map(exposure => exposure.mcp.name),
       'get_akoste_guide',

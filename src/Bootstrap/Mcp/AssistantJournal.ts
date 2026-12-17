@@ -5,7 +5,7 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 import { TRANSPORT_SCHEMA } from '@Bootstrap/Fastify/PostgresRateLimits';
 
 /**
- * The assistant's journal (ADR 171): how assistants use the MCP server, counted per day, client, tool, outcome and refusal, to see
+ * The assistant's journal (ADR 172): how assistants use the MCP server, counted per day, client, tool, outcome and refusal, to see
  * where they fail — a widget left for its data twin, an operation tried without its approval, an input of the wrong shape, a tool
  * that does not exist, a rule that keeps refusing. It is anonymous by construction: a count, never who called, with what, or what
  * was answered. An administrator reads it, summed over the last days.
@@ -161,7 +161,7 @@ export function summarise(
 
 export const JOURNAL_TOOL_NAME = 'get_assistant_journal';
 
-/** The journal as a tool for administrators (ADR 171): the transport's own, like the guide (ADR 169). */
+/** The journal as a tool for administrators (ADR 172): the transport's own, like the guide (ADR 170). */
 export const JOURNAL_TOOL: Tool = {
   name: JOURNAL_TOOL_NAME,
   title: 'get assistant journal',

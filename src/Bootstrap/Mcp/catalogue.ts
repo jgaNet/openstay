@@ -33,7 +33,7 @@ export function publishedContract(exposures: Exposure[], table: Operation[]): Pu
   const byName = new Map(table.map(operation => [operation.name, operation]));
   return {
     instructions: INSTRUCTIONS,
-    // Every operation's tool, then the guide, which the transport answers itself (ADR 169).
+    // Every operation's tool, then the guide, which the transport answers itself (ADR 170).
     tools: [
       ...exposures.map(exposure => toolOf(exposure, byName.get(exposure.operation)!)),
       GUIDE_TOOL,

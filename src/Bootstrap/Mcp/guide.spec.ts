@@ -15,7 +15,7 @@ const servedTools = () =>
     'get_assistant_journal',
   ]);
 
-describe('Akoste’s guide for an assistant (ADR 169)', () => {
+describe('Akoste’s guide for an assistant (ADR 170)', () => {
   it('has every topic, each a section of its own', () => {
     const { sections } = guide();
     for (const [topic, heading] of Object.entries(GUIDE_TOPICS))

@@ -123,7 +123,11 @@ import { DepositHoldFailedIntegrationEventHandler } from '@Contexts/Notification
 import { DepositHoldFailedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/DepositIntegrationEvents';
 
 /** What a notification is about, read from nothing: every notification is shown alone (ADR 168), where no other context is wired. */
-const NO_SUBJECTS: INotificationSubjects = { ofBooking: async () => null, ofListing: async () => null };
+const NO_SUBJECTS: INotificationSubjects = {
+  ofBooking: async () => null,
+  ofListing: async () => null,
+  ofConversation: async () => null,
+};
 
 /**
  * The Notifications context, wired to the database. Its notice preferences (request 75) are kept and read whether or not there is a

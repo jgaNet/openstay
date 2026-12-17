@@ -4,7 +4,7 @@ import { VIEWS, type View, viewMeta } from './apps';
 import type { ToolRefusal } from './AkosteMcpServer';
 
 /**
- * The assistant's composed tools (ADR 170): what an assistant would otherwise put together from several calls — what is due now,
+ * The assistant's composed tools (ADR 171): what an assistant would otherwise put together from several calls — what is due now,
  * the dates a place is free in a period, two or three places side by side, what a host could do about their prices — answered in
  * one call by the transport, from the server's own tools, each asked as the caller, held to the same scopes and refusals, and
  * logged as any call. A composed tool decides no rule, writes nothing and keeps nothing: the tools it asks decide, and the steps

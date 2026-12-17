@@ -1,6 +1,6 @@
 import { summarise } from './AssistantJournal';
 
-describe('the assistant’s journal (ADR 171)', () => {
+describe('the assistant’s journal (ADR 172)', () => {
   it('sums the calls by tool, says the refusals by rule, the calls an assistant got wrong, each widget beside its twin', () => {
     const summary = summarise(
       '2027-05-01',

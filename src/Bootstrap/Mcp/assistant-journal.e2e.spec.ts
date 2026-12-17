@@ -13,7 +13,7 @@ import { AkosteMcpServer, refusalOf, type McpSession } from './AkosteMcpServer';
 import { PostgresAssistantJournal, type JournalSummary } from './AssistantJournal';
 
 /**
- * The assistant's journal, end to end (ADR 171): each call a session makes is counted in the database, anonymously, by client, tool,
+ * The assistant's journal, end to end (ADR 172): each call a session makes is counted in the database, anonymously, by client, tool,
  * outcome and refusal; a composed tool counts once, not the tools it asks; an administrator reads the sum, anyone else is refused.
  * Who is an administrator is Accounts' answer in production; here the suite says it.
  */
@@ -76,7 +76,7 @@ async function read(client: Client, until: (summary: JournalSummary) => boolean)
   throw new Error('The journal never counted the calls');
 }
 
-describe('the assistant’s journal (ADR 171)', () => {
+describe('the assistant’s journal (ADR 172)', () => {
   it('counts each call anonymously, a composed tool once, and answers the sum to an administrator alone', async () => {
     const assistant = await mcp({ agent: { clientId: 'assistant-j', scopes: [] } });
     await assistant.client.callTool({ name: 'search_accommodations', arguments: { city: 'Nowhere-journal' } });

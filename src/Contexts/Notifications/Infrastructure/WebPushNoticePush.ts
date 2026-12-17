@@ -9,6 +9,7 @@ import { IPushKeyQueries } from '@Contexts/Notifications/Domain/PushSubscription
 import { frenchTypography } from '@Contexts/Notifications/Infrastructure/FrenchTypography';
 import { awaitsPayment } from '@Contexts/Notifications/Domain/Notice/DTOs';
 import { deadline, payWithin, recipientOf, stayDays } from '@Contexts/Notifications/Infrastructure/NoticeEmails';
+import { hostBookingsPath } from './hostBookingsPath';
 
 /** The VAPID key pair the pushes are signed with, and who sends them (a `mailto:` or an https address), from the configuration. */
 export interface VapidKeys {
@@ -112,14 +113,14 @@ function pushWordsOf(notice: NoticeToSend, site: string): PushMessage | null {
           body: fr
             ? `Un séjour vient d'être réservé dans votre logement ; il n'est pas encore payé.${until}`
             : `A stay was just booked at your place; it is not paid yet.${until}`,
-          url: page('host/'),
+          url: page(hostBookingsPath(notice)),
           tag,
         };
       }
       return {
         title: fr ? 'Réservation confirmée' : 'Booking confirmed',
         body: fr ? "Un séjour vient d'être réservé dans votre logement." : 'A stay was just booked at your place.',
-        url: page('host/'),
+        url: page(hostBookingsPath(notice)),
         tag,
       };
     }
@@ -129,7 +130,7 @@ function pushWordsOf(notice: NoticeToSend, site: string): PushMessage | null {
         body: fr
           ? "Le voyageur n'a pas payé à temps : la réservation est caduque et ses nuits sont de nouveau libres."
           : 'The traveller did not pay in time: the booking lapsed and its nights are free again.',
-        url: page('host/'),
+        url: page(hostBookingsPath(notice)),
         tag,
       };
     case 'payment-reminder': {
@@ -169,7 +170,7 @@ function pushWordsOf(notice: NoticeToSend, site: string): PushMessage | null {
             'ses nuits sont de nouveau libres.'
           : `${byTraveller ? 'The traveller cancelled their stay' : 'Akoste cancelled the stay'}${days ? ` ${days}` : ''}: ` +
             'its nights are free again.',
-        url: page('host/'),
+        url: page(hostBookingsPath(notice)),
         tag,
       };
     }
