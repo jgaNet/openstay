@@ -9,6 +9,7 @@ import { Exposure, loadExposures, validateExposures } from './exposure';
 import { Operation, operations } from './operations';
 import { INSTRUCTIONS, toolOf } from './AkosteMcpServer';
 import { GUIDE_TOOL } from './guide';
+import { COMPOSED_TOOLS } from './composed';
 
 /**
  * The published contract (ADR 114): what a plugin directory reads of the server at its scan and stores as the plugin's
@@ -32,7 +33,11 @@ export function publishedContract(exposures: Exposure[], table: Operation[]): Pu
   return {
     instructions: INSTRUCTIONS,
     // Every operation's tool, then the guide, which the transport answers itself (ADR 169).
-    tools: [...exposures.map(exposure => toolOf(exposure, byName.get(exposure.operation)!)), GUIDE_TOOL],
+    tools: [
+      ...exposures.map(exposure => toolOf(exposure, byName.get(exposure.operation)!)),
+      GUIDE_TOOL,
+      ...COMPOSED_TOOLS.map(each => each.tool),
+    ],
   };
 }
 

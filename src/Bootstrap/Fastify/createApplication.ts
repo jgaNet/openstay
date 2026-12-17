@@ -1116,6 +1116,8 @@ export async function createApplication({
     exposures: loadExposures(process.cwd()),
     operations: mcpOperations,
     logger,
+    // The composed tools read Akoste's date from the one clock (ADR 170).
+    clock,
     info: { name: 'akoste', title: 'Akoste', version: process.env.npm_package_version ?? '0.1.0' },
     webOrigins,
     protectedResource,

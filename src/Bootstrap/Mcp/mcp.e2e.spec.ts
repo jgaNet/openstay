@@ -145,7 +145,14 @@ describe('the MCP channel', () => {
     const second = await mcp();
     const tools = (await first.client.listTools()).tools;
     expect(tools.map(tool => tool.name).sort()).toEqual(
-      [...exposures.map(exposure => exposure.mcp.name), 'get_akoste_guide'].sort(),
+      [
+        ...exposures.map(exposure => exposure.mcp.name),
+        'get_akoste_guide',
+        'show_my_todo',
+        'search_flexible_dates',
+        'show_comparison',
+        'get_pricing_advice',
+      ].sort(),
     );
     expect(JSON.stringify(tools)).toBe(JSON.stringify((await second.client.listTools()).tools));
     const search = tools.find(tool => tool.name === 'search_accommodations')!;

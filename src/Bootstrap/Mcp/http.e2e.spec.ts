@@ -156,7 +156,14 @@ describe('the MCP server over Streamable HTTP (POST /mcp)', () => {
     const { client, close } = await connect();
     const tools = (await client.listTools()).tools;
     expect(tools.map(tool => tool.name).sort()).toEqual(
-      [...exposures.map(exposure => exposure.mcp.name), 'get_akoste_guide'].sort(),
+      [
+        ...exposures.map(exposure => exposure.mcp.name),
+        'get_akoste_guide',
+        'show_my_todo',
+        'search_flexible_dates',
+        'show_comparison',
+        'get_pricing_advice',
+      ].sort(),
     );
 
     const result = await client.callTool({ name: 'search_accommodations', arguments: { city } });

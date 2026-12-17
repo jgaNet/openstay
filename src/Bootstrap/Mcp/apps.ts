@@ -180,6 +180,24 @@ export const VIEWS: View[] = [
     omit: [],
     calls: ['get_guest_reviews'],
   },
+  {
+    name: 'my-todo',
+    uri: 'ui://akoste/my-todo-v1.html',
+    title: 'What is due',
+    description:
+      'What is due now for a person, as a traveller and as a host, the most urgent first: each with what to do, asked of the assistant in one gesture',
+    file: join('mcp-apps', 'my-todo.html'),
+    omit: [],
+  },
+  {
+    name: 'comparison',
+    uri: 'ui://akoste/comparison-v1.html',
+    title: 'Comparison',
+    description:
+      'Two or three accommodations side by side: what each offers, its terms, its rating and, with dates, the full price',
+    file: join('mcp-apps', 'comparison.html'),
+    omit: [],
+  },
 ];
 
 export const viewNamed = (name: string): View | undefined => VIEWS.find(view => view.name === name);

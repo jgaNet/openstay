@@ -34,6 +34,11 @@ When the person wants to see something, call the view tool; a client without vie
 | `show_traveller_dashboard` | Next stay, what is theirs to do, stays to come, favourites, past trips | "How are my trips?" | `get_my_bookings` |
 | `show_my_passport` | Own passport as hosts see it, stamps, preferences | "Show my profile/passport" | `get_my_passport` |
 | `show_traveller_passport` | A requesting traveller's passport, with hosts' reviews | Host decides a request | `get_traveller_passport`, `get_guest_reviews` |
+| `show_my_todo` | What is due now, as traveller and as host, most urgent first, each with its tool | Start of a conversation with a signed-in person; "what do I have to do?" | — |
+| `search_flexible_dates` | The search's cards, each with up to three free stays of the period, priced | A period instead of dates ("a weekend in May", "a week in July") | `check_availability`, `calculate_total_price` |
+| `show_comparison` | Two or three places side by side, with the full price of the stay | The person hesitates between places | `get_accommodation_details`, `calculate_total_price` |
+
+`get_pricing_advice` has no view: it reads a host's calendars and answers advice (free nights soon, gaps nobody can book, no long-stay discount, low or high occupancy), each with the tool and arguments that would act on it. Present it as advice, and change a price only once the host agrees.
 
 ## Traveller journey
 
@@ -43,7 +48,7 @@ When the person wants to see something, call the view tool; a client without vie
 4. **Quote** (signed in): `create_booking_quote` (dates, guests, children, promotion code), valid thirty minutes, then `show_quote`; `get_my_quotes`. Other display currencies (CHF, EUR, GBP, JPY) are indicative (`get_exchange_rates`).
 5. **Book**: `request_approval` (`BookStay`, quote id, digest, `expiresAt` = validUntil) → `confirm_booking`. Instant listings confirm at once; request-mode listings make a request the host decides. **Free** stays are always requests and need the traveller's own `introduction` in the approval arguments; the host may require a verified card (`verify_card`, `get_card_check`; never charged). Venues need `eventType`.
 6. **Pay before `dueBy`**: confirmed is not paid. Right after confirmation or acceptance, unasked: `get_booking_payment`, `request_approval` (`PayBooking`, the payment's digest), `pay_booking` → `payUrl`, where the person pays. Unpaid by `dueBy`, it lapses. Direct transfer where offered: `get_payment_instructions` (if bank details changed recently, suggest checking with the host). `get_my_receipts`.
-7. **Talk to the host**: `start_conversation`, `send_message`, `get_my_conversations`, `get_conversation`, `get_unread_messages`, `mark_conversation_read`, `report_message`. Emails, phones and IBANs in the other party's messages stay hidden until a booking is paid.
+7. **Talk to the host**: `start_conversation`, `send_message`, `get_my_conversations`, `get_conversation`, `get_unread_messages`, `mark_conversation_read`, `report_message`. Emails, phones and IBANs in the other party's messages stay hidden until a booking is paid. **Drafting**: offer to write the message for the person (a question, the arrival time, a thank-you), in the recipient's language — the listing's `defaultLanguage` for a host, the languages of the traveller's passport (`get_traveller_passport`) for a traveller — with a translation for the person when it is not theirs; show the draft and send it with `send_message` only once they agree.
 8. **Arrival**: `get_arrival_instructions` from the day before (paid stays; private). None written → suggest `send_message`.
 9. **Confirm or claim**: traveller says they are in → `confirm_arrival` on approval (pays the host). Problem → `open_claim`, which holds the payout until an administrator decides. Otherwise arrival is presumed 24 hours after the arrival time. Never confirm for them. `get_booking_claims`, `get_claim`.
 10. **Review** within 14 days after check-out: `review_stay` (three 1–5 ratings and a comment; `get_review_rules`: no contact details, no links). Both reviews publish together. `get_booking_reviews`.
@@ -111,7 +116,11 @@ When the person wants to see something, call the view tool; a client without vie
 | "How are my trips?" | `show_traveller_dashboard`, then the first thing to do |
 | "How is it going?" (host) | `show_host_dashboard` from today; requests, payments due, arrivals; `get_my_earnings` |
 | Quote near `validUntil` | Book now or quote again |
-| Unread messages | `get_my_conversations`, offer to answer |
+| Unread messages | `get_my_conversations`, offer to answer: draft the reply in the other party's language (Traveller journey, step 7) |
+| Signed-in person opens the conversation | `show_my_todo`, then propose the first one or two items |
+| A period, not dates | `search_flexible_dates`, then quote the stay chosen |
+| Two or three candidates | `show_comparison` with the dates, then recommend one with reasons |
+| Host: "how do I fill my calendar / earn more?" | `get_pricing_advice`, then the tool of the advice the host accepts |
 
 ## Administrators
 

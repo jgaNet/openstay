@@ -23,11 +23,13 @@ import { Exception } from '@Architecture/Domain';
 import {
   Application,
   awaitOperation,
+  Clock,
   CommandHandler,
   ExecutionContext,
   ExecutionContextOptions,
   Logger,
 } from '@Architecture/Application';
+import { systemClock } from '@Architecture/Infrastructure/Clock/SystemClock';
 import { UseAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/UseAgentAccess/UseAgentAccessCommandEvent';
 import { GetActingSessionQueryHandler } from '@Contexts/Accounts/Application/Queries/GetActingSession/GetActingSessionQueryHandler';
 import { GetMyApprovalsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyApprovals/GetMyApprovalsQueryHandler';
@@ -49,6 +51,7 @@ import { Operation, PendingOperation } from './operations';
 import { answerOfExecuted } from './approvalOperations';
 import { nextStepsOf, nextStepsText } from './nextSteps';
 import { GUIDE_RESOURCE_URI, GUIDE_TOOL, GUIDE_TOOL_NAME, guide, guideAnswer } from './guide';
+import { type Answer, COMPOSED_BY_NAME, COMPOSED_TOOLS } from './composed';
 
 /**
  * The MCP transport (ADR 99): a second inbound adapter beside Fastify, built by the same composition root from the
@@ -105,6 +108,11 @@ export interface AkosteMcpServerOptions {
   resourceMetadataUrl?: string;
   /** What the views need (ADR 135): the photos' origins, where their HTML is. Without it, a view's frame may load no image. */
   apps?: AppsOptions;
+  /**
+   * Akoste's one clock, passed from the wiring (DOMAIN-ONE-CLOCK): the date the composed tools read (ADR 170). A server built
+   * without one, in a test, reads the building blocks' system clock.
+   */
+  clock?: Clock;
 }
 
 /**
@@ -160,7 +168,13 @@ export const INSTRUCTIONS =
   'with your reasons (the full price of the stay, the reviews, the place, the cancellation policy) rather than listing ' +
   'everything; anticipate what comes next (a payment due before its deadline, the arrival instructions, the review ' +
   'window, a request that expires, a listing step left to do) and offer it; each answer carries, beside its data, ' +
-  'suggested next steps: propose the ones that fit, in your words. You may share general travel knowledge about a ' +
+  'suggested next steps: propose the ones that fit, in your words. With a signed-in person, start with show_my_todo ' +
+  'and offer its first items; a period instead of dates is searched with search_flexible_dates; two or three ' +
+  'candidates are put side by side with show_comparison before you recommend one; a host who wants to fill their ' +
+  'calendar or earn more reads get_pricing_advice, and a price changes only once they agree. A message to the other ' +
+  'party of a stay is drafted for the person in the recipient’s language (the languages of the traveller’s passport ' +
+  'for a host, the listing’s language for a traveller), shown to them, and sent with send_message only once they ' +
+  'agree. You may share general travel knowledge about a ' +
   'destination (what to see, the season, getting there), as your own advice and never as Akoste’s data; about Akoste ' +
   'itself, say only what the tools and the guide say, and never invent a listing, a price, a rule or an availability. ' +
   'Akoste: hosts let rooms and homes to travellers and the platform takes no commission. Every amount is in the minor ' +
@@ -258,6 +272,8 @@ export class McpCatalogue {
   /** The tool that serves an operation's resource and its approvals, by the operation's name: the one without a view. */
   readonly byOperation: ReadonlyMap<string, string>;
   readonly apps?: AppsOptions;
+  /** The validators of the composed tools' input (ADR 170). */
+  readonly composedInput: ReadonlyMap<string, (input: unknown) => boolean>;
 
   constructor({ exposures, operations, apps }: { exposures: Exposure[]; operations: Operation[]; apps?: AppsOptions }) {
     const problems = validateExposures(exposures, operations);
@@ -289,10 +305,12 @@ export class McpCatalogue {
     );
     this.apps = apps;
     this.views = new Map(
-      [...this.tools.values()]
-        .flatMap(tool => (tool.view ? [tool.view] : []))
-        .map(view => [view.uri, { view, html: loadViewHtml(view, apps?.root) }]),
+      [
+        ...[...this.tools.values()].flatMap(tool => (tool.view ? [tool.view] : [])),
+        ...COMPOSED_TOOLS.flatMap(each => (each.view ? [each.view] : [])),
+      ].map(view => [view.uri, { view, html: loadViewHtml(view, apps?.root) }]),
     );
+    this.composedInput = new Map(COMPOSED_TOOLS.map(each => [each.tool.name, ajv.compile(each.tool.inputSchema)]));
   }
 }
 
@@ -306,6 +324,8 @@ export class AkosteMcpServer {
   readonly #views: ReadonlyMap<string, { view: View; html: string }>;
   readonly #apps?: AppsOptions;
   readonly #byOperation: ReadonlyMap<string, string>;
+  readonly #composedInput: ReadonlyMap<string, (input: unknown) => boolean>;
+  readonly #clock: Clock;
 
   constructor({
     application,
@@ -317,6 +337,7 @@ export class AkosteMcpServer {
     info,
     resourceMetadataUrl,
     apps,
+    clock = systemClock,
   }: AkosteMcpServerOptions) {
     const served =
       catalogue ??
@@ -333,6 +354,8 @@ export class AkosteMcpServer {
     this.#byOperation = served.byOperation;
     this.#apps = served.apps;
     this.#views = served.views;
+    this.#composedInput = served.composedInput;
+    this.#clock = clock;
 
     this.server = new Server(info ?? { name: 'akoste', title: 'Akoste', version: '0.1.0' }, {
       capabilities: { tools: {}, resources: {}, prompts: {} },
@@ -367,7 +390,11 @@ export class AkosteMcpServer {
    * and under which scopes is data, in `_meta` (ADR 113), where a client reads it and a reviewer scans it.
    */
   tools(): Tool[] {
-    return [...[...this.#tools.values()].map(({ exposure, operation }) => toolOf(exposure, operation)), GUIDE_TOOL];
+    return [
+      ...[...this.#tools.values()].map(({ exposure, operation }) => toolOf(exposure, operation)),
+      GUIDE_TOOL,
+      ...COMPOSED_TOOLS.map(each => each.tool),
+    ];
   }
 
   /** One call: the shape checked, the caller checked, the operation run in a context of its own, the outcome logged. */
@@ -375,6 +402,7 @@ export class AkosteMcpServer {
     const started = Math.round(performance.now());
     const traceId = this.#session.traceId ?? randomUUID();
     if (name === GUIDE_TOOL_NAME) return this.guide(args);
+    if (COMPOSED_BY_NAME.has(name)) return this.composed(name, args, traceId, started);
     const tool = this.#tools.get(name);
     let audit = (outcome: string, meta: Record<string, unknown> = {}) =>
       this.#logger.info('mcp tool call', {
@@ -507,6 +535,77 @@ export class AkosteMcpServer {
       };
     } catch (error) {
       // A stray throw is a programming error, not a refusal (DOMAIN-RESULT): the server failed, and says so.
+      this.#logger.error('mcp tool call threw', error, { traceId, tool: name });
+      return refused({ error: 'Failed', message: 'The server failed to run the operation', status: 500 });
+    }
+  }
+
+  /**
+   * A composed tool (ADR 170): its input checked, a signed-in caller asked of one whose tools need one, then the tools it asks run
+   * as this server runs any call, as the caller, each held to its scopes and logged; the first refusal that leaves it nothing to
+   * answer is its refusal. It writes nothing, so an approval never comes into it.
+   */
+  private async composed(
+    name: string,
+    args: Record<string, unknown>,
+    traceId: string,
+    started: number,
+  ): Promise<CallToolResult> {
+    const composed = COMPOSED_BY_NAME.get(name)!;
+    const audit = (outcome: string, meta: Record<string, unknown> = {}) =>
+      this.#logger.info('mcp tool call', {
+        traceId,
+        tool: name,
+        caller: this.#session.auth?.subjectId ?? 'anonymous',
+        client: this.#session.agent?.clientId ?? null,
+        composed: true,
+        outcome,
+        ms: Math.round(performance.now()) - started,
+        ...meta,
+      });
+    const validate = this.#composedInput.get(name)!;
+    if (!validate(args)) {
+      audit('invalid-input');
+      return refused({
+        error: 'InvalidInput',
+        message: describe(validate as unknown as { errors?: ErrorObject[] }),
+        status: 400,
+      });
+    }
+    const schemes = composed.tool._meta?.securitySchemes as { type: string; scopes?: string[] }[];
+    const oauth = schemes.find(scheme => scheme.type === 'oauth2');
+    if (oauth && !this.#session.auth?.subjectId) {
+      audit('authentication-required');
+      return refused(
+        this.#resourceMetadataUrl
+          ? { ...AUTHENTICATION_REQUIRED, resource_metadata: this.#resourceMetadataUrl }
+          : AUTHENTICATION_REQUIRED,
+        this.challenge(oauth.scopes ?? [], 'Sign in to Akoste to continue'),
+      );
+    }
+    const ask = async (tool: string, input: Record<string, unknown>): Promise<Answer> => {
+      const result = await this.call(tool, input);
+      const refusal = refusalOf(result);
+      if (refusal) return { refusal };
+      return { data: (result.structuredContent ?? {}) as Record<string, unknown> };
+    };
+    try {
+      const today = this.#clock().toISOString().slice(0, 10);
+      const answer = await composed.compose(args, ask, today);
+      if ('refusal' in answer) {
+        audit('refused', { error: answer.refusal.error });
+        return refused(answer.refusal);
+      }
+      audit('ok');
+      const next = nextStepsText(nextStepsOf(name, answer.data));
+      return {
+        content: [
+          { type: 'text', text: JSON.stringify(answer.data) },
+          ...(next ? [{ type: 'text' as const, text: next }] : []),
+        ],
+        structuredContent: answer.data,
+      };
+    } catch (error) {
       this.#logger.error('mcp tool call threw', error, { traceId, tool: name });
       return refused({ error: 'Failed', message: 'The server failed to run the operation', status: 500 });
     }

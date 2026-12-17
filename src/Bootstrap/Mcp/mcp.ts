@@ -4,7 +4,9 @@ import 'dotenv/config';
 
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 
+import { systemClock } from '@Architecture/Infrastructure/Clock/SystemClock';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { akosteClock } from '@SharedKernel/Application/Clock';
 
 import { photoAddresses, photoOriginsOf } from './apps';
 import { loadExposures } from './exposure';
@@ -29,6 +31,8 @@ try {
     exposures: loadExposures(process.cwd()),
     operations,
     logger,
+    // Akoste's date, as the API server reads it: the machine's time plus CLOCK_OFFSET_DAYS days (ADR 59), for the composed tools.
+    clock: akosteClock(Number(process.env.CLOCK_OFFSET_DAYS || 0), systemClock),
     info: { name: 'akoste', title: 'Akoste', version: process.env.npm_package_version ?? '0.1.0' },
     // The photos as the application stores them: the bucket's address, or the stand-in's at the public address (ADR 135).
     apps: {

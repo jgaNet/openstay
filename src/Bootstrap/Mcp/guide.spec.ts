@@ -3,6 +3,7 @@ import { join } from 'path';
 
 import { INSTRUCTIONS } from './AkosteMcpServer';
 import { GUIDE_TOOL, GUIDE_TOPICS, guide, guideAnswer, parseGuide } from './guide';
+import { COMPOSED_TOOLS } from './composed';
 
 const servedTools = () =>
   new Set([
@@ -10,6 +11,7 @@ const servedTools = () =>
       .filter(file => file.endsWith('.yaml'))
       .map(file => /\n {2}name: (\S+)/.exec(readFileSync(join('exposure', file), 'utf8'))![1]),
     GUIDE_TOOL.name,
+    ...COMPOSED_TOOLS.map(composed => composed.tool.name),
   ]);
 
 describe('Akoste’s guide for an assistant (ADR 169)', () => {
