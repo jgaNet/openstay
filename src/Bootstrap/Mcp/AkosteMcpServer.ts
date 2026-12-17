@@ -52,6 +52,7 @@ import { answerOfExecuted } from './approvalOperations';
 import { nextStepsOf, nextStepsText } from './nextSteps';
 import { GUIDE_RESOURCE_URI, GUIDE_TOOL, GUIDE_TOOL_NAME, guide, guideAnswer } from './guide';
 import { type Answer, COMPOSED_BY_NAME, COMPOSED_TOOLS } from './composed';
+import { type AssistantJournal, JOURNAL_TOOL, JOURNAL_TOOL_NAME } from './AssistantJournal';
 
 /**
  * The MCP transport (ADR 99): a second inbound adapter beside Fastify, built by the same composition root from the
@@ -113,6 +114,8 @@ export interface AkosteMcpServerOptions {
    * without one, in a test, reads the building blocks' system clock.
    */
   clock?: Clock;
+  /** Where the calls are counted, anonymously, for the administrators (ADR 171); none, and nothing is counted. */
+  journal?: AssistantJournal;
 }
 
 /**
@@ -326,6 +329,9 @@ export class AkosteMcpServer {
   readonly #byOperation: ReadonlyMap<string, string>;
   readonly #composedInput: ReadonlyMap<string, (input: unknown) => boolean>;
   readonly #clock: Clock;
+  readonly #journal?: AssistantJournal;
+  /** The calls a composed tool is making now (ADR 170): the journal counts the composed tool, not the tools it asks. */
+  #inner = 0;
 
   constructor({
     application,
@@ -338,6 +344,7 @@ export class AkosteMcpServer {
     resourceMetadataUrl,
     apps,
     clock = systemClock,
+    journal,
   }: AkosteMcpServerOptions) {
     const served =
       catalogue ??
@@ -356,6 +363,7 @@ export class AkosteMcpServer {
     this.#views = served.views;
     this.#composedInput = served.composedInput;
     this.#clock = clock;
+    this.#journal = journal;
 
     this.server = new Server(info ?? { name: 'akoste', title: 'Akoste', version: '0.1.0' }, {
       capabilities: { tools: {}, resources: {}, prompts: {} },
@@ -394,6 +402,7 @@ export class AkosteMcpServer {
       ...[...this.#tools.values()].map(({ exposure, operation }) => toolOf(exposure, operation)),
       GUIDE_TOOL,
       ...COMPOSED_TOOLS.map(each => each.tool),
+      JOURNAL_TOOL,
     ];
   }
 
@@ -401,10 +410,12 @@ export class AkosteMcpServer {
   async call(name: string, args: Record<string, unknown>): Promise<CallToolResult> {
     const started = Math.round(performance.now());
     const traceId = this.#session.traceId ?? randomUUID();
-    if (name === GUIDE_TOOL_NAME) return this.guide(args);
+    if (name === GUIDE_TOOL_NAME) return this.noted(name, this.guide(args));
+    if (name === JOURNAL_TOOL_NAME) return this.noted(name, await this.journalAnswer(args));
     if (COMPOSED_BY_NAME.has(name)) return this.composed(name, args, traceId, started);
     const tool = this.#tools.get(name);
-    let audit = (outcome: string, meta: Record<string, unknown> = {}) =>
+    let audit = (outcome: string, meta: Record<string, unknown> = {}) => {
+      this.note(name, outcome, meta.error);
       this.#logger.info('mcp tool call', {
         traceId,
         tool: name,
@@ -417,6 +428,7 @@ export class AkosteMcpServer {
         ms: Math.round(performance.now()) - started,
         ...meta,
       });
+    };
     if (!tool) {
       audit('unknown-tool');
       return refused({ error: 'UnknownTool', message: `No tool is called ${name}`, status: 404 });
@@ -552,7 +564,8 @@ export class AkosteMcpServer {
     started: number,
   ): Promise<CallToolResult> {
     const composed = COMPOSED_BY_NAME.get(name)!;
-    const audit = (outcome: string, meta: Record<string, unknown> = {}) =>
+    const audit = (outcome: string, meta: Record<string, unknown> = {}) => {
+      this.note(name, outcome, meta.error);
       this.#logger.info('mcp tool call', {
         traceId,
         tool: name,
@@ -563,6 +576,7 @@ export class AkosteMcpServer {
         ms: Math.round(performance.now()) - started,
         ...meta,
       });
+    };
     const validate = this.#composedInput.get(name)!;
     if (!validate(args)) {
       audit('invalid-input');
@@ -584,7 +598,8 @@ export class AkosteMcpServer {
       );
     }
     const ask = async (tool: string, input: Record<string, unknown>): Promise<Answer> => {
-      const result = await this.call(tool, input);
+      this.#inner++;
+      const result = await this.call(tool, input).finally(() => this.#inner--);
       const refusal = refusalOf(result);
       if (refusal) return { refusal };
       return { data: (result.structuredContent ?? {}) as Record<string, unknown> };
@@ -609,6 +624,66 @@ export class AkosteMcpServer {
       this.#logger.error('mcp tool call threw', error, { traceId, tool: name });
       return refused({ error: 'Failed', message: 'The server failed to run the operation', status: 500 });
     }
+  }
+
+  /**
+   * One call counted in the journal (ADR 171), anonymously: the client, the tool, the outcome and the rule that refused. Never the
+   * tools a composed tool asks, which are its own work; never a failure of the call, which a journal that cannot count only logs.
+   */
+  private note(tool: string, outcome: string, error?: unknown): void {
+    if (!this.#journal || this.#inner > 0) return;
+    this.#journal
+      .note({
+        client: this.#session.agent?.clientId ?? 'direct',
+        tool,
+        outcome,
+        ...(typeof error === 'string' && { error }),
+      })
+      .catch(failure =>
+        this.#logger.warn('The assistant journal could not count a call', { tool, failure: String(failure) }),
+      );
+  }
+
+  /** A transport tool's answer, counted in the journal as any call is. */
+  private noted(tool: string, result: CallToolResult): CallToolResult {
+    const refusal = refusalOf(result);
+    this.note(tool, refusal ? (refusal.error === 'InvalidInput' ? 'invalid-input' : 'refused') : 'ok', refusal?.error);
+    return result;
+  }
+
+  /** The journal (ADR 171), for an administrator: a caller is needed, and an administrator's account. */
+  private async journalAnswer(args: Record<string, unknown>): Promise<CallToolResult> {
+    const days = args.days ?? 30;
+    if (
+      !Number.isInteger(days) ||
+      (days as number) < 1 ||
+      (days as number) > 90 ||
+      Object.keys(args).some(key => key !== 'days')
+    )
+      return refused({ error: 'InvalidInput', message: 'days is a whole number from 1 to 90', status: 400 });
+    const caller = this.#session.auth?.subjectId;
+    if (!caller)
+      return refused(
+        this.#resourceMetadataUrl
+          ? { ...AUTHENTICATION_REQUIRED, resource_metadata: this.#resourceMetadataUrl }
+          : AUTHENTICATION_REQUIRED,
+        this.challenge([], 'Sign in to Akoste to continue'),
+      );
+    if (!this.#journal)
+      return refused({ error: 'NotFound', message: 'This server keeps no assistant journal', status: 404 });
+    if (!(await this.#journal.mayRead(caller)))
+      return refused({
+        error: 'NotAllowed',
+        message: 'Only an administrator reads the assistant journal',
+        status: 403,
+      });
+    // Each widget beside the tool that reads the same operation without a view: its data twin.
+    const twins = [...this.#tools.values()].flatMap(tool => {
+      const data = tool.view ? this.#byOperation.get(tool.exposure.operation) : undefined;
+      return data ? [{ view: tool.exposure.mcp.name, data }] : [];
+    });
+    const summary = await this.#journal.summary(days as number, twins);
+    return { content: [{ type: 'text', text: JSON.stringify(summary) }], structuredContent: summary as never };
   }
 
   /** Akoste's guide (ADR 169), the server's own words: anyone reads it, and it is the same for everyone. */

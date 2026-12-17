@@ -12,6 +12,7 @@ const servedTools = () =>
       .map(file => /\n {2}name: (\S+)/.exec(readFileSync(join('exposure', file), 'utf8'))![1]),
     GUIDE_TOOL.name,
     ...COMPOSED_TOOLS.map(composed => composed.tool.name),
+    'get_assistant_journal',
   ]);
 
 describe('Akoste’s guide for an assistant (ADR 169)', () => {

@@ -49034,6 +49034,87 @@
         "akoste/risk": "L1",
         "akoste/approval": "none"
       }
+    },
+    {
+      "name": "get_assistant_journal",
+      "title": "get assistant journal",
+      "description": "For an administrator: how assistants used Akoste’s tools over the last `days` days (1 to 90, 30 by default), counted anonymously per tool, outcome and refusal — the calls of each tool, the refusals by the rule that refused, the calls an assistant got wrong (an input of the wrong shape, an operation tried without its approval, a tool that does not exist, a scope missing), each widget beside its data twin, and the calls by client. Anyone else is refused NotAllowed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "calls",
+          "tools",
+          "failures",
+          "twins",
+          "clients"
+        ],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "calls": {
+            "type": "integer"
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "failures": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "twins": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "clients": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": []
+          }
+        ],
+        "openai/toolInvocation/invoking": "Reading the assistant journal…",
+        "openai/toolInvocation/invoked": "Assistant journal read",
+        "akoste/risk": "L1",
+        "akoste/approval": "none"
+      }
     }
   ]
 }

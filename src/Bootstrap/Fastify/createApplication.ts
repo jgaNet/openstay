@@ -44,6 +44,7 @@ import { publicHalf, signingKeysOf } from '@Bootstrap/OAuth/signingKeys';
 import { ProtectedResource } from '@Bootstrap/Fastify/protectedResource';
 import { loadExposures } from '@Bootstrap/Mcp/exposure';
 import { serveMcpOverHttp } from '@Bootstrap/Mcp/http';
+import { PostgresAssistantJournal } from '@Bootstrap/Mcp/AssistantJournal';
 import { photoAddresses, photoOriginsOf } from '@Bootstrap/Mcp/apps';
 import { serveOpenAiAppsChallenge } from '@Bootstrap/Fastify/openaiAppsChallenge';
 import { operations as mcpOperations } from '@Bootstrap/Mcp/operations';
@@ -1118,6 +1119,8 @@ export async function createApplication({
     logger,
     // The composed tools read Akoste's date from the one clock (ADR 170).
     clock,
+    // How assistants use the tools, counted anonymously for the administrators (ADR 171).
+    journal: new PostgresAssistantJournal(database, clock, id => accounts.accountQueries.isAdministrator(id)),
     info: { name: 'akoste', title: 'Akoste', version: process.env.npm_package_version ?? '0.1.0' },
     webOrigins,
     protectedResource,

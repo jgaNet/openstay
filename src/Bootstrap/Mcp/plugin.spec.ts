@@ -189,6 +189,7 @@ describe('the plugin package', () => {
       'search_flexible_dates',
       'show_comparison',
       'get_pricing_advice',
+      'get_assistant_journal',
     ]);
     expect(contract.instructions.length).toBeGreaterThan(0);
     for (const tool of contract.tools) expect(tool._meta.securitySchemes).toBeDefined();

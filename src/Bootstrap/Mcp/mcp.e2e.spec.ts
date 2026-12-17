@@ -152,6 +152,7 @@ describe('the MCP channel', () => {
         'search_flexible_dates',
         'show_comparison',
         'get_pricing_advice',
+        'get_assistant_journal',
       ].sort(),
     );
     expect(JSON.stringify(tools)).toBe(JSON.stringify((await second.client.listTools()).tools));
