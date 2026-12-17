@@ -82,7 +82,8 @@ Set `STRIPE_SECRET_KEY` in `akoste-secrets` and Akoste pays through Stripe Conne
    embedded components (ADR 148), or on Stripe's pages from the assistant's link.
 2. **Developers → Webhooks**: two endpoints, both at `https://api.akoste.exostic.com/v1/payments/webhook` (every route is under `API_PREFIX`):
    - *Your account*: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
-     `checkout.session.async_payment_failed`, `checkout.session.expired`, `refund.created`, `refund.updated`,
+     `checkout.session.async_payment_failed`, `charge.updated` (it says the payment succeeded once Stripe knows its fee, which
+     it may make a little after the session completes), `checkout.session.expired`, `refund.created`, `refund.updated`,
      `refund.failed`, `charge.dispute.created`, `charge.dispute.closed`, `transfer.created`, and for the monthly donations
      (ADR 139) `invoice.paid` and `customer.subscription.deleted`;
    - *Connected accounts*: `account.updated`.
