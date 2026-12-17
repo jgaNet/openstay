@@ -20,10 +20,11 @@ French strings of the site's scripts all wrote it as an ordinary space.
 - **The site.** `yarn typo:apply` sets the French pages of the site (their text, the attributes a reader sees or hears, the strings
   of their inline scripts) and the French strings of the site's scripts; `<pre>`, `<code>`, `<style>`, a script's code, comments
   and regular expressions are left alone (the scripts are read with acorn), and a script's string is set only when it reads as
-  French prose. `yarn typo:check` refuses a page or a script that is not set so, in CI, as `nav`, `brand` and `csp` do for theirs.
+  French prose. The indexable pages written when the site is published set their own French words so in their generator.
+  `yarn typo:check` refuses a page or a script that is not set so, in CI, as `nav`, `brand` and `csp` do for theirs.
 
 ## Consequences
 
 A French sentence written with an ordinary space before its sign is refused by the check until `yarn typo:apply` is run; a test
-that reads French text from a page or a notice reads it with these spaces. The pages `yarn site:pages` writes when the site is
-published are not set by the tool.
+that reads French text from a page or a notice reads it with these spaces. The pages `yarn site:pages` writes when the site is published (listings, cities, hotels) carry their
+French words set so in their generator, and a test renders them to hold it; what a host wrote is shown as written.
