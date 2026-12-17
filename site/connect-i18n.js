@@ -16,9 +16,9 @@
     },
     copy: 'Copier',
     copied: 'Copié',
-    copyFailed: 'Copie impossible : sélectionnez le texte et copiez-le à la main.',
+    copyFailed: 'Copie impossible : sélectionnez le texte et copiez-le à la main.',
     copyLabel: 'Copier l’adresse du serveur MCP',
-    copyPromptLabel: 'Copier la demande : ',
+    copyPromptLabel: 'Copier la demande : ',
     copiedAnnounce: 'Copié dans le presse-papiers.',
     newTab: '(s’ouvre dans un nouvel onglet)',
     showSteps: 'Voir les étapes',
@@ -35,7 +35,7 @@
     discovery: 'Découverte OAuth',
     signIn: 'Avec votre compte',
     unavailable:
-      'L’adresse du serveur MCP n’est pas configurée sur cette page : cette intégration ne peut pas être proposée pour l’instant.',
+      'L’adresse du serveur MCP n’est pas configurée sur cette page : cette intégration ne peut pas être proposée pour l’instant.',
     signInNote:
       'Une connexion à Akoste n’est demandée que pour vos réservations, vos annonces ou un paiement, et un assistant ne réserve jamais sans votre approbation sur Akoste.',
     integrations: {
@@ -43,13 +43,13 @@
         description: 'Découvrez et réservez des logements directement dans vos conversations ChatGPT.',
         action: 'Ouvrir dans ChatGPT',
         pendingNote:
-          'L’application Akoste n’est pas encore publiée dans l’annuaire de ChatGPT. Vous pouvez déjà l’ajouter comme serveur MCP personnalisé :',
+          'L’application Akoste n’est pas encore publiée dans l’annuaire de ChatGPT. Vous pouvez déjà l’ajouter comme serveur MCP personnalisé :',
         steps: [
-          'Ouvrez ChatGPT sur le web, à la page Plugins : {setup}.',
-          'Sélectionnez le bouton +, puis « Add custom MCP server ».',
-          'Nommez-le Akoste et collez l’adresse du serveur dans « Server URL » : {mcp}',
-          'Comme authentification, choisissez « OAuth or no authentication ».',
-          'Lisez l’avertissement, confirmez avec « I understand and want to continue », puis « Create as a plugin ».',
+          'Ouvrez ChatGPT sur le web, à la page Plugins : {setup}.',
+          'Sélectionnez le bouton +, puis « Add custom MCP server ».',
+          'Nommez-le Akoste et collez l’adresse du serveur dans « Server URL » : {mcp}',
+          'Comme authentification, choisissez « OAuth or no authentication ».',
+          'Lisez l’avertissement, confirmez avec « I understand and want to continue », puis « Create as a plugin ».',
           'Installez le plugin, puis tapez @Akoste dans une conversation. ChatGPT vous demandera de vous connecter quand un outil en aura besoin.',
         ],
         requirements:
@@ -59,29 +59,29 @@
         description: 'Connectez Akoste à Claude et découvrez une réservation en conversation.',
         action: 'Connecter à Claude',
         actionNote:
-          'Le lien ouvre la fenêtre « Add custom connector » de Claude, déjà remplie : vous la vérifiez et la confirmez.',
+          'Le lien ouvre la fenêtre « Add custom connector » de Claude, déjà remplie : vous la vérifiez et la confirmez.',
         steps: [
-          'Ouvrez Claude, puis Customize › Connectors : {setup}.',
-          'Cliquez sur « + Add », puis « Add custom connector ».',
-          'Collez l’adresse du serveur Akoste, puis « Continue » : {mcp}',
-          'Gardez la connexion OAuth détectée, puis cliquez sur « Add ».',
-          'Cliquez sur « Connect » et connectez-vous à Akoste si on vous le demande.',
+          'Ouvrez Claude, puis Customize › Connectors : {setup}.',
+          'Cliquez sur « + Add », puis « Add custom connector ».',
+          'Collez l’adresse du serveur Akoste, puis « Continue » : {mcp}',
+          'Gardez la connexion OAuth détectée, puis cliquez sur « Add ».',
+          'Cliquez sur « Connect » et connectez-vous à Akoste si on vous le demande.',
         ],
         requirements:
-          'Plans Free (un seul connecteur personnalisé), Pro, Max, Team et Enterprise. Sur Team et Enterprise, un propriétaire de l’organisation l’ajoute dans Organization settings › Connectors, puis chacun clique sur « Connect ».',
+          'Plans Free (un seul connecteur personnalisé), Pro, Max, Team et Enterprise. Sur Team et Enterprise, un propriétaire de l’organisation l’ajoute dans Organization settings › Connectors, puis chacun clique sur « Connect ».',
       },
       gemini: {
         description: 'Akoste n’est pas encore disponible dans Gemini.',
         comingSoon: 'Bientôt',
-        comingSoonNote: 'Aucune intégration n’est publiée pour Gemini : nous l’annoncerons ici quand elle existera.',
+        comingSoonNote: 'Aucune intégration n’est publiée pour Gemini : nous l’annoncerons ici quand elle existera.',
       },
       mcp: {
         name: 'Autres assistants MCP',
         description:
           'Tout client compatible avec le Model Context Protocol et les serveurs distants peut se connecter à Akoste avec cette adresse.',
         steps: [
-          'Dans votre client, ajoutez un serveur MCP distant (Streamable HTTP) avec cette adresse : {mcp}',
-          'Laissez le client découvrir la connexion OAuth : le serveur la décrit lui-même.',
+          'Dans votre client, ajoutez un serveur MCP distant (Streamable HTTP) avec cette adresse : {mcp}',
+          'Laissez le client découvrir la connexion OAuth : le serveur la décrit lui-même.',
           'Connectez-vous à Akoste quand le client vous le demande, et seulement pour les outils qui en ont besoin.',
         ],
       },

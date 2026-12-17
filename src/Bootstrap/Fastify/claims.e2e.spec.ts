@@ -1,6 +1,9 @@
-import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
 
 /**
  * A claim after a stay (request 71): the stay takes place once its check-out passed, the claim is opened by one side and answered by the
@@ -21,6 +24,7 @@ async function start(clockOffsetDays: number) {
     adminEmails: ADMIN,
     paymentTtlSeconds: YEAR_SECONDS,
   });
+  administrators = administratorSignUp(databaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 }
@@ -73,8 +77,13 @@ async function act(method: string, path: string, body: unknown, token: string): 
 type Person = { token: string; id: string };
 
 async function account(email: string, roles: string[]): Promise<Person> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const token = ((await login.json()) as { token: string }).token;
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };

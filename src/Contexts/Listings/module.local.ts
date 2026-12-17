@@ -96,13 +96,18 @@ import { BoundariesTimeZoneLocator } from '@Contexts/Listings/Infrastructure/Bou
 import { PostgresListings } from '@Contexts/Listings/Infrastructure/PostgresListings';
 import { AccountClosedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/AccountClosedIntegrationEventHandler';
 import { AccountClosedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
-import { ReportUpheldIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ModerationIntegrationEvents';
+import {
+  ReportReversedIntegrationEvent,
+  ReportUpheldIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/ModerationIntegrationEvents';
 import { ReinstateListingCommandEvent } from '@Contexts/Listings/Application/Commands/ReinstateListing/ReinstateListingCommandEvent';
 import { VerifyListingCommandEvent } from '@Contexts/Listings/Application/Commands/VerifyListing/VerifyListingCommandEvent';
 import { VerifyListingCommandHandler } from '@Contexts/Listings/Application/Commands/VerifyListing/VerifyListingCommandHandler';
 import { ListingVerifiedHandler } from '@Contexts/Listings/Application/Events/ListingVerifiedHandler';
 import { ReinstateListingCommandHandler } from '@Contexts/Listings/Application/Commands/ReinstateListing/ReinstateListingCommandHandler';
 import { ReportUpheldIntegrationEventHandler } from '@Contexts/Listings/Application/Events/ReportUpheldIntegrationEventHandler';
+import { ReportReversedIntegrationEventHandler } from '@Contexts/Listings/Application/Events/ReportReversedIntegrationEventHandler';
+import { ListingReinstatedToldHandler } from '@Contexts/Listings/Application/Events/ListingReinstatedToldHandler';
 import { IAdministrators } from '@Contexts/Listings/Application/Ports/IAdministrators';
 import { ICityRegistrations } from '@Contexts/Listings/Application/Ports/ICityRegistrations';
 import { ICityTouristTaxes } from '@Contexts/Listings/Application/Ports/ICityTouristTaxes';
@@ -139,6 +144,7 @@ import { GetPhotoUploadLinkQueryHandler } from '@Contexts/Listings/Application/Q
 import { ImportListingPhotosCommandEvent } from '@Contexts/Listings/Application/Commands/ImportListingPhotos/ImportListingPhotosCommandEvent';
 import { ImportListingPhotosCommandHandler } from '@Contexts/Listings/Application/Commands/ImportListingPhotos/ImportListingPhotosCommandHandler';
 import { SharpPhotoNormaliser } from '@Contexts/Listings/Infrastructure/SharpPhotoNormaliser';
+import { PostgresListingPhotoRewrites } from '@Contexts/Listings/Infrastructure/PostgresListingPhotoRewrites';
 import { RandomPhotoUploadSecrets } from '@Contexts/Listings/Infrastructure/RandomPhotoUploadSecrets';
 import { AddListingPhotoFromUrlCommandEvent } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandEvent';
 import { AddListingPhotoFromUrlCommandHandler } from '@Contexts/Listings/Application/Commands/AddListingPhotoFromUrl/AddListingPhotoFromUrlCommandHandler';
@@ -146,6 +152,8 @@ import { ReorderListingPhotosCommandEvent } from '@Contexts/Listings/Application
 import { ReorderListingPhotosCommandHandler } from '@Contexts/Listings/Application/Commands/ReorderListingPhotos/ReorderListingPhotosCommandHandler';
 import { RemoveListingPhotoCommandEvent } from '@Contexts/Listings/Application/Commands/RemoveListingPhoto/RemoveListingPhotoCommandEvent';
 import { RemoveListingPhotoCommandHandler } from '@Contexts/Listings/Application/Commands/RemoveListingPhoto/RemoveListingPhotoCommandHandler';
+import { RewriteListingPhotosCommandEvent } from '@Contexts/Listings/Application/Commands/RewriteListingPhotos/RewriteListingPhotosCommandEvent';
+import { RewriteListingPhotosCommandHandler } from '@Contexts/Listings/Application/Commands/RewriteListingPhotos/RewriteListingPhotosCommandHandler';
 import { ListingPhotoRemovedHandler } from '@Contexts/Listings/Application/Events/ListingPhotoRemovedHandler';
 import { IListingPhotoFiles } from '@Contexts/Listings/Application/Ports/IListingPhotoFiles';
 import { IPhotoFetcher } from '@Contexts/Listings/Application/Ports/IPhotoFetcher';
@@ -214,6 +222,10 @@ export function listingsWiring(
   // A host's page, the direct channel (the direct-channel storm).
   const hostPages = new PostgresHostPages(database);
   const hostPageQueries = new PostgresHostPageQueries(database);
+  // Every photo kept, whichever way it came, is decoded, turned upright and written again with no metadata (ADR 157).
+  const photoNormaliser = new SharpPhotoNormaliser();
+  // The photos kept before that, written again once each by the jobs, a few at a time (ADR 160).
+  const photoRewrites = new PostgresListingPhotoRewrites(database);
 
   const module = new Module({
     name: 'Listings',
@@ -352,7 +364,7 @@ export function listingsWiring(
       },
       {
         event: AddListingPhotoCommandEvent,
-        handlers: [new AddListingPhotoCommandHandler(listings, collaborators, photoFiles, clock)],
+        handlers: [new AddListingPhotoCommandHandler(listings, collaborators, photoFiles, photoNormaliser, clock)],
       },
       {
         event: OpenPhotoUploadLinkCommandEvent,
@@ -366,12 +378,20 @@ export function listingsWiring(
       },
       {
         event: AddListingPhotoByLinkCommandEvent,
-        handlers: [new AddListingPhotoByLinkCommandHandler(listings, photoFiles, clock)],
+        handlers: [new AddListingPhotoByLinkCommandHandler(listings, photoFiles, photoNormaliser, clock)],
       },
       {
         event: AddListingPhotoFromUrlCommandEvent,
         handlers: [
-          new AddListingPhotoFromUrlCommandHandler(listings, collaborators, photoFiles, photoFetcher, clock, site),
+          new AddListingPhotoFromUrlCommandHandler(
+            listings,
+            collaborators,
+            photoFiles,
+            photoFetcher,
+            photoNormaliser,
+            clock,
+            site,
+          ),
         ],
       },
       {
@@ -382,7 +402,7 @@ export function listingsWiring(
             collaborators,
             photoFiles,
             photoFetcher,
-            new SharpPhotoNormaliser(),
+            photoNormaliser,
             clock,
             site,
           ),
@@ -395,6 +415,10 @@ export function listingsWiring(
       {
         event: RemoveListingPhotoCommandEvent,
         handlers: [new RemoveListingPhotoCommandHandler(listings, collaborators)],
+      },
+      {
+        event: RewriteListingPhotosCommandEvent,
+        handlers: [new RewriteListingPhotosCommandHandler(photoRewrites, photoFiles, photoNormaliser, clock)],
       },
       { event: OpenHostPageCommandEvent, handlers: [new OpenHostPageCommandHandler(hostPages, collaborators)] },
       { event: RenameHostPageCommandEvent, handlers: [new RenameHostPageCommandHandler(hostPages, collaborators)] },
@@ -445,6 +469,10 @@ export function listingsWiring(
         handlers: [new ReportUpheldIntegrationEventHandler(listings)],
       },
       {
+        event: ReportReversedIntegrationEvent,
+        handlers: [new ReportReversedIntegrationEventHandler(listings)],
+      },
+      {
         event: UnitsAddedIntegrationEvent,
         handlers: [
           new UnitsAddedIntegrationEventHandler(listings, cityRegistrations, termsAcceptances, clock, zones, hosts),
@@ -466,7 +494,7 @@ export function listingsWiring(
       },
     ],
     domainEvents: [
-      { event: ListingReinstatedEvent, handlers: [new ListingReinstatedHandler()] },
+      { event: ListingReinstatedEvent, handlers: [new ListingReinstatedHandler(), new ListingReinstatedToldHandler()] },
       { event: ListingVerifiedEvent, handlers: [new ListingVerifiedHandler()] },
       { event: ListingVerificationRefusedEvent, handlers: [new ListingVerificationRefusedHandler()] },
       { event: SettingProposedEvent, handlers: [new SettingProposedHandler(settingProposals, listings)] },

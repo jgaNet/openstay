@@ -15,12 +15,21 @@ const refusalOf = (result: IResult<unknown>): string => {
 const report = (
   moderationCase: ModerationCase,
   overrides: Partial<Parameters<ModerationCase['reportListing']>[0]> = {},
-) => moderationCase.reportListing({ reporterId: 'r1', reason: 'scam', at, reporter: stranger, ...overrides });
+) =>
+  moderationCase.reportListing({
+    reporterId: 'r1',
+    ownerId: 'host',
+    reason: 'scam',
+    at,
+    reporter: stranger,
+    ...overrides,
+  });
 
 const receive = (moderationCase: ModerationCase, overrides: Partial<{ id: string; reason: string }> = {}) =>
   moderationCase.receive({
     id: 'rep-1',
     reporterId: 'r1',
+    ownerId: 'author',
     reason: 'Rude',
     reportedAt: at.toISOString(),
     ...overrides,
@@ -110,7 +119,15 @@ const experience = (subjectId = 'e1') => ModerationCase.open({ kind: 'experience
 const reportOf = (
   moderationCase: ModerationCase,
   overrides: Partial<Parameters<ModerationCase['reportExperience']>[0]> = {},
-) => moderationCase.reportExperience({ reporterId: 'r1', reason: 'scam', at, reporter: shown, ...overrides });
+) =>
+  moderationCase.reportExperience({
+    reporterId: 'r1',
+    ownerId: 'organiser',
+    reason: 'scam',
+    at,
+    reporter: shown,
+    ...overrides,
+  });
 
 describe('ModerationCase: experiences (the experience-catalog storm)', () => {
   it('keeps an open report of the experience, with its id, and records that it was made, of kind experience', () => {
@@ -163,6 +180,38 @@ describe('ModerationCase: experiences (the experience-catalog storm)', () => {
       true,
     );
     expect(moderationCase.pullDomainEvents()[0].payload).toMatchObject({ kind: 'experience', subjectId: 'e1' });
+  });
+
+  it('keeps the account that drafted the experience as its owner, who appeals an upheld decision as a listing’s host does (ADR 154)', () => {
+    const moderationCase = experience();
+    const made = reportOf(moderationCase);
+    if (made.isFailure()) throw made.error;
+    expect(moderationCase.ownerId).toBe('organiser');
+    moderationCase.uphold({ reportId: made.data, note: 'A scam', by: 'admin', at: later });
+    moderationCase.pullDomainEvents();
+
+    expect(refusalOf(moderationCase.appeal({ reportId: made.data, by: 'r1', reason: 'Mine', at: later }))).toBe(
+      'NotTheOwner',
+    );
+    const appealed = moderationCase.appeal({ reportId: made.data, by: 'organiser', reason: 'It is real', at: later });
+    if (appealed.isFailure()) throw appealed.error;
+    moderationCase.pullDomainEvents();
+
+    const reversed = moderationCase.reverseAppeal({
+      reportId: made.data,
+      note: 'Checked again',
+      by: 'admin-2',
+      at: later,
+    });
+    if (reversed.isFailure()) throw reversed.error;
+    const [event] = moderationCase.pullDomainEvents();
+    expect(event.constructor.name).toBe('AppealReversedEvent');
+    expect(event.payload).toMatchObject({
+      kind: 'experience',
+      subjectId: 'e1',
+      ownerId: 'organiser',
+      reporterIds: ['r1'],
+    });
   });
 });
 
@@ -295,6 +344,7 @@ describe('ModerationCase: storage', () => {
       version: 2,
       kind: 'listing' as const,
       subjectId: 'l1',
+      ownerId: 'host',
       reports: [
         {
           id: 'x1',
@@ -329,6 +379,195 @@ describe('ModerationCase: storage', () => {
     ).toThrow('Corrupted moderation case');
     expect(() =>
       ModerationCase.fromSnapshot({ ...snapshot, reports: [{ ...snapshot.reports[1], closedAt: null }] }),
+    ).toThrow('Corrupted moderation case');
+  });
+});
+
+describe('ModerationCase: the people a decision concerns, and the appeal (ADR 154)', () => {
+  const sixMonthsLater = new Date('2027-05-11T09:00:00.000Z');
+
+  /** A message's case with two reports, upheld together by `admin`. */
+  const upheld = () => {
+    const moderationCase = ModerationCase.open({ kind: 'message', subjectId: 'm1' });
+    receive(moderationCase, { id: 'rep-1' });
+    moderationCase.receive({
+      id: 'rep-2',
+      reporterId: 'r2',
+      ownerId: 'author',
+      reason: 'Spam',
+      reportedAt: at.toISOString(),
+    });
+    const closed = close(moderationCase, { reportId: 'rep-1', decision: 'UPHELD', note: 'Insults' });
+    if (closed.isFailure()) throw closed.error;
+    moderationCase.pullDomainEvents();
+    return moderationCase;
+  };
+
+  const appeal = (moderationCase: ModerationCase, overrides: Partial<Parameters<ModerationCase['appeal']>[0]> = {}) =>
+    moderationCase.appeal({ reportId: 'rep-1', by: 'author', reason: 'It was a joke', at: later, ...overrides });
+
+  it('keeps the owner the reports name, and tells it with the reporters and the last day to appeal when upheld', () => {
+    const moderationCase = ModerationCase.open({ kind: 'message', subjectId: 'm1' });
+    receive(moderationCase, { id: 'rep-1' });
+    moderationCase.receive({
+      id: 'rep-2',
+      reporterId: 'r1',
+      ownerId: 'author',
+      reason: 'Again',
+      reportedAt: at.toISOString(),
+    });
+    expect(moderationCase.ownerId).toBe('author');
+    moderationCase.pullDomainEvents();
+
+    close(moderationCase, { reportId: 'rep-1', decision: 'UPHELD', note: 'Insults' });
+    const [event] = moderationCase.pullDomainEvents();
+    expect(event.payload).toMatchObject({
+      reportId: 'rep-1',
+      ownerId: 'author',
+      reporterIds: ['r1'],
+      appealUntil: '2027-05-11T09:00:00.000Z',
+    });
+  });
+
+  it('a listing report keeps the listing host as the owner; a dismissal has no last day to appeal', () => {
+    const moderationCase = listing();
+    const made = report(moderationCase);
+    if (made.isFailure()) throw made.error;
+    expect(moderationCase.toSnapshot().ownerId).toBe('host');
+    moderationCase.pullDomainEvents();
+    close(moderationCase, { reportId: made.data });
+    const [event] = moderationCase.pullDomainEvents();
+    expect(event.constructor.name).toBe('ReportDismissedEvent');
+    expect(event.payload).toMatchObject({ reportId: made.data, ownerId: 'host', reporterIds: ['r1'] });
+  });
+
+  it('a case kept before has no owner: its decision has no last day, and it cannot be appealed', () => {
+    const moderationCase = ModerationCase.fromSnapshot({
+      id: '3b241101-e2bb-4255-8caf-4136c566a962',
+      version: 1,
+      kind: 'review',
+      subjectId: 'v1',
+      ownerId: null,
+      reports: [
+        {
+          id: 'rep-1',
+          reporterId: 'r1',
+          reason: 'Rude',
+          details: null,
+          reportedAt: at.toISOString(),
+          status: 'OPEN',
+          note: null,
+          closedBy: null,
+          closedAt: null,
+        },
+      ],
+    });
+    close(moderationCase, { decision: 'UPHELD' });
+    expect(moderationCase.pullDomainEvents()[0].payload).toMatchObject({ ownerId: null, appealUntil: null });
+    expect(refusalOf(appeal(moderationCase))).toBe('NotTheOwner');
+  });
+
+  it('the owner appeals an upheld decision once, with a reason, and it is recorded', () => {
+    const moderationCase = upheld();
+    const made = appeal(moderationCase);
+    if (made.isFailure()) throw made.error;
+
+    expect(moderationCase.toSnapshot().reports[0].appeal).toEqual({
+      reason: 'It was a joke',
+      madeAt: later.toISOString(),
+      status: 'OPEN',
+      note: null,
+      answeredBy: null,
+      answeredAt: null,
+    });
+    const [event] = moderationCase.pullDomainEvents();
+    expect(event.constructor.name).toBe('ReportAppealedEvent');
+    expect(event.payload).toMatchObject({ reportId: 'rep-1', ownerId: 'author', reason: 'It was a joke' });
+
+    expect(refusalOf(appeal(moderationCase))).toBe('AlreadyAppealed');
+    expect(refusalOf(appeal(moderationCase, { reportId: 'rep-2' }))).toBe('AlreadyAppealed');
+  });
+
+  it('refuses anyone else, a dismissed or undecided report, a reason of the wrong length, and an appeal after six months', () => {
+    expect(refusalOf(appeal(upheld(), { by: 'r1' }))).toBe('NotTheOwner');
+
+    const dismissed = ModerationCase.open({ kind: 'message', subjectId: 'm1' });
+    receive(dismissed);
+    expect(refusalOf(appeal(dismissed))).toBe('DecisionNotUpheld');
+    close(dismissed);
+    expect(refusalOf(appeal(dismissed))).toBe('DecisionNotUpheld');
+
+    expect(refusalOf(appeal(upheld(), { reason: '' }))).toBe('InvalidAppealReason');
+    expect(refusalOf(appeal(upheld(), { reason: 'a'.repeat(2001) }))).toBe('InvalidAppealReason');
+
+    expect(appeal(upheld(), { at: sixMonthsLater }).isSuccess()).toBe(true);
+    expect(refusalOf(appeal(upheld(), { at: new Date(sixMonthsLater.getTime() + 1) }))).toBe('AppealPeriodOver');
+    expect(refusalOf(appeal(upheld(), { reportId: 'nope' }))).toBe('NotFound');
+  });
+
+  const answer = (
+    moderationCase: ModerationCase,
+    how: 'confirm' | 'reverse',
+    overrides: Partial<Parameters<ModerationCase['confirmAppeal']>[0]> = {},
+  ) => {
+    const input = { reportId: 'rep-1', note: 'Checked again', by: 'admin-2', at: sixMonthsLater, ...overrides };
+    return how === 'confirm' ? moderationCase.confirmAppeal(input) : moderationCase.reverseAppeal(input);
+  };
+
+  it('another administrator reverses the decision, from any report it closed, and it is told to owner and reporters', () => {
+    const moderationCase = upheld();
+    appeal(moderationCase);
+    moderationCase.pullDomainEvents();
+
+    const reversed = answer(moderationCase, 'reverse', { reportId: 'rep-2' });
+    if (reversed.isFailure()) throw reversed.error;
+    expect(moderationCase.toSnapshot().reports[0].appeal).toMatchObject({
+      status: 'REVERSED',
+      note: 'Checked again',
+      answeredBy: 'admin-2',
+      answeredAt: sixMonthsLater.toISOString(),
+    });
+    const [event] = moderationCase.pullDomainEvents();
+    expect(event.constructor.name).toBe('AppealReversedEvent');
+    expect(event.payload).toEqual({
+      reportId: 'rep-1',
+      kind: 'message',
+      subjectId: 'm1',
+      ownerId: 'author',
+      reporterIds: ['r1', 'r2'],
+      answeredBy: 'admin-2',
+      note: 'Checked again',
+      at: sixMonthsLater.toISOString(),
+    });
+    expect(refusalOf(answer(moderationCase, 'confirm'))).toBe('NoOpenAppeal');
+  });
+
+  it('confirms a decision; refuses the administrator who took it, a decision with no appeal, and a note of the wrong length', () => {
+    const moderationCase = upheld();
+    expect(refusalOf(answer(moderationCase, 'confirm'))).toBe('NoOpenAppeal');
+    appeal(moderationCase);
+    moderationCase.pullDomainEvents();
+
+    expect(refusalOf(answer(moderationCase, 'confirm', { by: 'admin' }))).toBe('CannotAnswerOwnDecision');
+    expect(refusalOf(answer(moderationCase, 'confirm', { note: '' }))).toBe('InvalidClosingNote');
+    expect(moderationCase.pullDomainEvents()).toEqual([]);
+
+    const confirmed = answer(moderationCase, 'confirm');
+    if (confirmed.isFailure()) throw confirmed.error;
+    expect(moderationCase.pullDomainEvents().map(each => each.constructor.name)).toEqual(['AppealConfirmedEvent']);
+    expect(moderationCase.toSnapshot().reports[0].appeal?.status).toBe('CONFIRMED');
+  });
+
+  it('rebuilds an appeal from storage, and refuses an appeal on a report that was not upheld', () => {
+    const moderationCase = upheld();
+    appeal(moderationCase);
+    const snapshot = moderationCase.toSnapshot();
+    expect(ModerationCase.fromSnapshot(snapshot).toSnapshot()).toEqual(snapshot);
+    expect(() =>
+      ModerationCase.fromSnapshot({
+        ...snapshot,
+        reports: snapshot.reports.map(each => ({ ...each, status: 'DISMISSED' as const })),
+      }),
     ).toThrow('Corrupted moderation case');
   });
 });

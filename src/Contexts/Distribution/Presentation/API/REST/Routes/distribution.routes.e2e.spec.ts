@@ -1,3 +1,4 @@
+import { createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
@@ -6,12 +7,15 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  * property in Channex and maps its room type; what Channex pushes to the webhook, held by the key Akoste configured
  * (CHANNEX_WEBHOOK_KEY), closes units, prices and restricts them through Hotels, Booking and Pricing; a host sets a listing's night
  * restrictions, and a hold that does not meet them is refused by name. With no key configured, the webhook refuses, never a 5xx.
+ * A connection is pending until Channex sends the hotel code it was given (ADR 162).
  */
 const KEY = 'channex-key-for-the-distribution-e2e';
 let app: FastifyApplication;
 let api: string;
+let databaseUrl: string;
 beforeAll(async () => {
-  app = await createApplication({ channexWebhookKey: KEY });
+  databaseUrl = await createEphemeralUrl();
+  app = await createApplication({ channexWebhookKey: KEY, databaseUrl });
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -108,8 +112,14 @@ async function hotel(units = 2) {
   return { token, organisationId, establishmentId, roomTypeId, unitIds };
 }
 
-/** The hotel connected to `propertyId` and its room type mapped to cm-room and cm-rate: the connection's id. */
-async function connected(h: Awaited<ReturnType<typeof hotel>>, propertyId: string): Promise<string> {
+/**
+ * The hotel connected to `propertyId`, proven by Channex sending the hotel code it was given (ADR 162), and its room type mapped to
+ * cm-room and cm-rate: the connection's id and its hotel code.
+ */
+async function connected(
+  h: Awaited<ReturnType<typeof hotel>>,
+  propertyId: string,
+): Promise<{ connectionId: string; hotelCode: string }> {
   const made = await command(
     'POST',
     `/establishments/${h.establishmentId}/channel-connection`,
@@ -118,6 +128,8 @@ async function connected(h: Awaited<ReturnType<typeof hotel>>, propertyId: strin
   );
   expect(made.status).toBe('SUCCESS');
   const connectionId = made.result!.id as string;
+  const hotelCode = made.result!.hotelCode as string;
+  expect((await webhook(pushed(hotelCode, `proof-${connectionId}`, []))).status).toBe(200);
   const mapped = await command(
     'PUT',
     `/channel-connections/${connectionId}/mapping`,
@@ -125,12 +137,12 @@ async function connected(h: Awaited<ReturnType<typeof hotel>>, propertyId: strin
     h.token,
   );
   expect(mapped.status).toBe('SUCCESS');
-  return connectionId;
+  return { connectionId, hotelCode };
 }
 
-/** What Channex pushes for a property: each change one of its `changes` items. */
-const pushed = (propertyId: string, requestId: string, changes: unknown[]) => ({
-  data: [{ type: 'changes_notification', attributes: { request_id: requestId, hotel_code: propertyId, changes } }],
+/** What Channex pushes for a property, by the hotel code entered for it there: each change one of its `changes` items. */
+const pushed = (hotelCode: string, requestId: string, changes: unknown[]) => ({
+  data: [{ type: 'changes_notification', attributes: { request_id: requestId, hotel_code: hotelCode, changes } }],
 });
 const webhook = (body: unknown, key: string | null = KEY) =>
   request('POST', '/channel-manager/webhook', body, undefined, key === null ? {} : { 'api-key': key });
@@ -152,7 +164,7 @@ describe('Distribution: the connection', () => {
   it('is connected and mapped by the owner, read by its members, paused, resumed and disconnected, and refused to others', async () => {
     const h = await hotel(1);
     const propertyId = property();
-    const connectionId = await connected(h, propertyId);
+    const { connectionId, hotelCode } = await connected(h, propertyId);
 
     const read1 = await read<Record<string, unknown>>(
       `/establishments/${h.establishmentId}/channel-connection`,
@@ -166,6 +178,9 @@ describe('Distribution: the connection', () => {
       propertyId,
       status: 'connected',
       mappings: [{ roomTypeId: h.roomTypeId, channelRoomTypeId: 'cm-room', channelRateId: 'cm-rate' }],
+      hotelCode,
+      hotelCodeExpiresAt: null,
+      hotelCodeExpired: false,
     });
     expect((await read(`/establishments/${h.establishmentId}/channel-connection`)).status).toBe(401);
     const stranger = await account(['host']);
@@ -184,6 +199,7 @@ describe('Distribution: the connection', () => {
     expect(
       (await command('POST', `/establishments/${h.establishmentId}/channel-connection`, { propertyId }, h.token)).error,
     ).toBe('ConnectionAlreadyThere');
+    // Another establishment naming the same property takes nothing from this one: it is pending on a code of its own (ADR 162).
     const other = await hotel(1);
     expect(
       (
@@ -193,8 +209,8 @@ describe('Distribution: the connection', () => {
           { propertyId },
           other.token,
         )
-      ).error,
-    ).toBe('PropertyAlreadyConnected');
+      ).status,
+    ).toBe('SUCCESS');
 
     expect((await command('POST', `/channel-connections/${connectionId}/disconnect`, undefined, h.token)).status).toBe(
       'SUCCESS',
@@ -227,11 +243,11 @@ describe('Distribution: the webhook', () => {
   it('closes a unit the channel manager says is not free, which no traveller may then hold, and opens it when disconnected', async () => {
     const h = await hotel(2);
     const propertyId = property();
-    const connectionId = await connected(h, propertyId);
+    const { connectionId, hotelCode } = await connected(h, propertyId);
     const [from, last, to] = [day(30), day(31), day(32)];
 
     const answered = await webhook(
-      pushed(propertyId, 'r-1', [
+      pushed(hotelCode, 'r-1', [
         {
           availability_changes: {
             room_type_id: 'cm-room',
@@ -272,7 +288,7 @@ describe('Distribution: the webhook', () => {
 
     // The same update sent again, and one for a type not mapped, change nothing more.
     await webhook(
-      pushed(propertyId, 'r-1', [
+      pushed(hotelCode, 'r-1', [
         {
           availability_changes: {
             room_type_id: 'cm-room',
@@ -286,7 +302,7 @@ describe('Distribution: the webhook', () => {
       ]),
     );
     await webhook(
-      pushed(propertyId, 'r-2', [
+      pushed(hotelCode, 'r-2', [
         { availability_changes: { room_type_id: 'unknown', date_from: from, date_to: last, availability: 0 } },
       ]),
     );
@@ -310,11 +326,11 @@ describe('Distribution: the webhook', () => {
   it('restricts the units, and a hold arriving on a night closed to arrival is refused by name', async () => {
     const h = await hotel(1);
     const propertyId = property();
-    await connected(h, propertyId);
+    const { hotelCode } = await connected(h, propertyId);
     const [from, to] = [day(40), day(42)];
 
     await webhook(
-      pushed(propertyId, 'r-1', [
+      pushed(hotelCode, 'r-1', [
         {
           restriction_changes: {
             room_type_id: 'cm-room',
@@ -359,6 +375,197 @@ describe('Distribution: the webhook', () => {
     };
     const priced = await eventually(quoted, nights => nights[0]?.price === 12000);
     expect(priced.map(night => night.price)).toEqual([12000, 9000]);
+  });
+  it("flags a price far from the room type's own and applies it to nothing (ADR 156)", async () => {
+    const h = await hotel(1);
+    const propertyId = property();
+    const { connectionId, hotelCode } = await connected(h, propertyId);
+    const [from, to] = [day(44), day(45)];
+    const rate = (requestId: string, amount: string) =>
+      webhook(
+        pushed(hotelCode, requestId, [
+          {
+            room_type_id: 'cm-room',
+            rate_plan_id: 'cm-rate',
+            date_from: from,
+            date_to: from,
+            rates: [{ rate: amount, currency: 'EUR', fraction_size: 2 }],
+          },
+        ]),
+      );
+    expect((await rate('r-1', '0.01')).status).toBe(200);
+    expect((await rate('r-2', '90000.00')).status).toBe(200);
+    const activity = await eventually(
+      () =>
+        read<{ entries: { kind: string; reason: string | null }[] }>(
+          `/channel-connections/${connectionId}/activity`,
+          h.token,
+        ),
+      each => each.body.entries.filter(entry => entry.reason === 'priceOutOfBounds').length === 2,
+    );
+    expect(activity.body.entries.filter(entry => entry.reason === 'priceOutOfBounds')).toHaveLength(2);
+
+    const traveller = await account(['traveller']);
+    const made = await command(
+      'POST',
+      '/quotes',
+      { listingId: h.unitIds[0], checkIn: from, checkOut: to, guests: 1 },
+      traveller,
+    );
+    const nights = (await read<{ nightlyPrices: { price: number }[] }>(`/quotes/${made.result!.id}`, traveller)).body
+      .nightlyPrices;
+    expect(nights.map(night => night.price)).toEqual([9000]);
+  });
+});
+
+describe('Distribution: proving the property is the host’s (ADR 162)', () => {
+  type View = {
+    status: string;
+    hotelCode: string | null;
+    hotelCodeExpiresAt: string | null;
+    hotelCodeExpired: boolean;
+  };
+  const connectTo = (h: Awaited<ReturnType<typeof hotel>>, propertyId: string) =>
+    command('POST', `/establishments/${h.establishmentId}/channel-connection`, { propertyId }, h.token);
+  const closing = (hotelCode: string, requestId: string, from: string) =>
+    pushed(hotelCode, requestId, [
+      {
+        availability_changes: {
+          room_type_id: 'cm-room',
+          rate_plan_id: 'cm-rate',
+          date_from: from,
+          date_to: from,
+          availability: 0,
+        },
+      },
+    ]);
+
+  it("applies nothing to a connection Channex has not sent the code of, lets the real owner connect beside another's claim, and works once proven", async () => {
+    const propertyId = property();
+    const [from, to] = [day(60), day(61)];
+
+    // Another host names the property first: their connection is pending, on a code of their own.
+    const intruder = await hotel(1);
+    const claimed = await connectTo(intruder, propertyId);
+    expect(claimed.status).toBe('SUCCESS');
+    const intruderCode = claimed.result!.hotelCode as string;
+
+    // The real owner is not blocked: pending too, with another code, answered to them and read by them.
+    const h = await hotel(1);
+    const made = await connectTo(h, propertyId);
+    expect(made.status).toBe('SUCCESS');
+    const hotelCode = made.result!.hotelCode as string;
+    expect(hotelCode).toMatch(/^[a-z0-9]{32,}$/);
+    expect(hotelCode).not.toBe(intruderCode);
+    expect(hotelCode).not.toContain(propertyId);
+    const connectionId = made.result!.id as string;
+    const pending = await read<View>(`/establishments/${h.establishmentId}/channel-connection`, h.token);
+    expect(pending.body).toMatchObject({ status: 'pending', hotelCode, hotelCodeExpired: false });
+    expect(Date.parse(pending.body.hotelCodeExpiresAt!) - Date.parse(made.result!.hotelCodeExpiresAt as string)).toBe(
+      0,
+    );
+    expect(
+      (
+        await command(
+          'PUT',
+          `/channel-connections/${connectionId}/mapping`,
+          {
+            mappings: [{ roomTypeId: h.roomTypeId, channelRoomTypeId: 'cm-room', channelRateId: 'cm-rate' }],
+          },
+          h.token,
+        )
+      ).status,
+    ).toBe('SUCCESS');
+    expect((await command('POST', `/channel-connections/${connectionId}/pause`, undefined, h.token)).error).toBe(
+      'ConnectionPending',
+    );
+
+    // What names the property by its id, as anyone could, reaches no connection and applies nothing.
+    expect((await webhook(closing(propertyId, 'r-guess', from))).status).toBe(200);
+    expect((await read<View>(`/establishments/${h.establishmentId}/channel-connection`, h.token)).body.status).toBe(
+      'pending',
+    );
+    expect((await calendar(h.unitIds[0], from, to, h.token)).body.every(night => night.available)).toBe(true);
+
+    // Channex sends the owner's code: the connection is proven, and what came with it is applied.
+    expect((await webhook(closing(hotelCode, 'r-proof', from))).status).toBe(200);
+    expect((await read<View>(`/establishments/${h.establishmentId}/channel-connection`, h.token)).body).toMatchObject({
+      status: 'connected',
+      hotelCode,
+      hotelCodeExpiresAt: null,
+    });
+    const closed = await eventually(
+      () => calendar(h.unitIds[0], from, to, h.token),
+      each => each.body.every(night => night.source === 'channel'),
+    );
+    expect(closed.body).toEqual([{ date: from, available: false, source: 'channel' }]);
+
+    // The other claim stays pending, and holds nothing of the owner's.
+    expect(
+      (await read<View>(`/establishments/${intruder.establishmentId}/channel-connection`, intruder.token)).body.status,
+    ).toBe('pending');
+    expect((await read(`/establishments/${h.establishmentId}/channel-connection`, intruder.token)).status).toBe(403);
+  });
+
+  it('applies nothing with a code past its 48 hours, and is connected again for a new one', async () => {
+    const h = await hotel(1);
+    const made = await connectTo(h, property());
+    const staleCode = made.result!.hotelCode as string;
+
+    // Three days later, on the same database.
+    const later = await createApplication({
+      channexWebhookKey: KEY,
+      databaseUrl,
+      clockOffsetDays: 3,
+      background: false,
+    });
+    await later.start(0);
+    try {
+      const laterApi = `${later.address}/${later.apiPrefix}`;
+      const call = (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) =>
+        fetch(`${laterApi}${path}`, {
+          method,
+          headers: {
+            ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+            authorization: `Bearer ${h.token}`,
+            ...headers,
+          },
+          body: body !== undefined ? JSON.stringify(body) : undefined,
+        });
+      const view = async () =>
+        (await (await call('GET', `/establishments/${h.establishmentId}/channel-connection`)).json()) as View;
+
+      const sent = await call('POST', '/channel-manager/webhook', closing(staleCode, 'r-late', day(60)), {
+        'api-key': KEY,
+      });
+      expect(sent.status).toBe(200);
+      expect(await view()).toMatchObject({ status: 'pending', hotelCode: staleCode, hotelCodeExpired: true });
+      const activity = (await (await call('GET', `/channel-connections/${made.result!.id}/activity`)).json()) as {
+        entries: { kind: string; reason: string | null }[];
+      };
+      expect(activity.entries[0]).toMatchObject({ kind: 'ignored', reason: 'codeExpired' });
+
+      const accepted = await call('POST', `/establishments/${h.establishmentId}/channel-connection`, {
+        propertyId: 'prop-again',
+      });
+      expect(accepted.status).toBe(202);
+      const { operationId } = (await accepted.json()) as { operationId: string };
+      let again: Settled = { status: 'PENDING' };
+      for (let attempt = 0; attempt < 400 && (again.status === 'PENDING' || again.status === 'SENT'); attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 5));
+        again = (await (await call('GET', `/operations/${operationId}`)).json()) as Settled;
+      }
+      expect(again.status).toBe('SUCCESS');
+      const freshCode = again.result!.hotelCode as string;
+      expect(freshCode).not.toBe(staleCode);
+
+      await call('POST', '/channel-manager/webhook', pushed(staleCode, 'r-stale', []), { 'api-key': KEY });
+      expect((await view()).status).toBe('pending');
+      await call('POST', '/channel-manager/webhook', pushed(freshCode, 'r-fresh', []), { 'api-key': KEY });
+      expect(await view()).toMatchObject({ status: 'connected', hotelCode: freshCode, hotelCodeExpired: false });
+    } finally {
+      await later.stop();
+    }
   });
 });
 

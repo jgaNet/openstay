@@ -90,6 +90,8 @@ describe('Listing suspended by moderation (feature 65)', () => {
       note: note.value,
       adminId: admin.value,
       at: '2026-05-02T10:15:00.000Z',
+      hostId: host.value,
+      title: 'A flat by the harbour',
     });
   });
 
@@ -130,5 +132,22 @@ describe('ReinstatementNote', () => {
     expect(ReinstatementNote.create('').isFailure()).toBe(true);
     expect(ReinstatementNote.create('a'.repeat(501)).isFailure()).toBe(true);
     expect(ReinstatementNote.create(42).isFailure()).toBe(true);
+  });
+});
+
+describe('Listing given back on appeal (ADR 154)', () => {
+  it('lifts a suspension by moderation once, publishing the listing again, and leaves any other state as it is', () => {
+    const listing = published();
+    expect(listing.liftModerationSuspension()).toBe(false);
+
+    listing.suspendByModeration();
+    listing.pullDomainEvents();
+    expect(listing.liftModerationSuspension()).toBe(true);
+    expect(listing.status).toBe(ListingStatus.PUBLISHED);
+    expect(listing.suspendedBy).toBeNull();
+    expect(listing.pullDomainEvents().map(event => event.name)).toEqual(['ListingModerationSuspensionLiftedEvent']);
+
+    expect(listing.liftModerationSuspension()).toBe(false);
+    expect(listing.pullDomainEvents()).toEqual([]);
   });
 });

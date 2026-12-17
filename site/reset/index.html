@@ -2,6 +2,7 @@
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://api.akoste.exostic.com http://localhost:* http://127.0.0.1:*; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Mot de passe oublié · Akoste</title>
     <meta name="description" content="Choisissez un nouveau mot de passe pour votre compte Akoste." />
@@ -119,7 +120,7 @@
     <main class="wrap auth">
       <section class="auth-card" aria-labelledby="title">
         <h1 id="title">Mot de passe oublié</h1>
-        <p class="lede" id="lede">Donnez l'e-mail de votre compte : nous vous envoyons un lien pour choisir un nouveau mot de passe.</p>
+        <p class="lede" id="lede">Donnez l'e-mail de votre compte : nous vous envoyons un lien pour choisir un nouveau mot de passe.</p>
         <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
         <form id="form-request" novalidate="">
           <div class="field">
@@ -140,11 +141,11 @@
           </div>
           <button class="submit" id="submit-reset" type="submit">Changer le mot de passe</button>
         </form>
-        <p class="switch">Vous vous en souvenez ? <a href="../login/">Se connecter</a></p>
+        <p class="switch">Vous vous en souvenez ? <a href="../login/">Se connecter</a></p>
       </section>
     </main>
     <script>
-      window.AKOSTE_UI = {"prelaunch": "Akoste est en pré-lancement : les comptes ouvriront avec les premières annonces.", "working": "Un instant…", "show": "Afficher", "hide": "Masquer", "mismatch": "Les deux mots de passe ne sont pas identiques.", "badShape": "Le formulaire est incomplet ou mal formé.", "stillPending": "Toujours en cours ; réessayez dans un instant.", "network": "Impossible de joindre Akoste. Vérifiez votre connexion et réessayez.", "sent": "Si un compte utilise cet e-mail, un lien vient de lui être envoyé. Il est valable une demi-heure ; regardez aussi vos indésirables.", "changed": "Votre mot de passe est changé. <a href=\"../login/\">Connectez-vous</a> avec le nouveau.", "errors": {"InvalidPasswordResetLink": "Ce lien ne fonctionne pas, ou a déjà servi. <a href=\"../reset/\">Demandez-en un nouveau.</a>", "PasswordResetLinkExpired": "Ce lien a expiré. <a href=\"../reset/\">Demandez-en un nouveau.</a>", "PasswordTooShort": "Le mot de passe a au moins 8 caractères.", "InvalidEmailFormat": "Cet e-mail n'a pas une forme valide.", "unknown": "Refusé : {name}."}, "setTitle": "Choisir un nouveau mot de passe", "setLede": "Il remplace l'ancien, et toutes vos sessions ouvertes sont déconnectées."};
+      window.AKOSTE_UI = {"prelaunch": "Akoste est en pré-lancement : les comptes ouvriront avec les premières annonces.", "working": "Un instant…", "show": "Afficher", "hide": "Masquer", "mismatch": "Les deux mots de passe ne sont pas identiques.", "badShape": "Le formulaire est incomplet ou mal formé.", "stillPending": "Toujours en cours ; réessayez dans un instant.", "network": "Impossible de joindre Akoste. Vérifiez votre connexion et réessayez.", "sent": "Si un compte utilise cet e-mail, un lien vient de lui être envoyé. Il est valable une demi-heure ; regardez aussi vos indésirables.", "changed": "Votre mot de passe est changé. <a href=\"../login/\">Connectez-vous</a> avec le nouveau.", "errors": {"InvalidPasswordResetLink": "Ce lien ne fonctionne pas, ou a déjà servi. <a href=\"../reset/\">Demandez-en un nouveau.</a>", "PasswordResetLinkExpired": "Ce lien a expiré. <a href=\"../reset/\">Demandez-en un nouveau.</a>", "PasswordTooShort": "Le mot de passe a au moins 8 caractères.", "InvalidEmailFormat": "Cet e-mail n'a pas une forme valide.", "unknown": "Refusé : {name}."}, "setTitle": "Choisir un nouveau mot de passe", "setLede": "Il remplace l'ancien, et toutes vos sessions ouvertes sont déconnectées."};
     </script>
     <script src="../api.js"></script>
     <script src="../account.js"></script>

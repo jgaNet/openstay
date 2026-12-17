@@ -1,0 +1,67 @@
+# A booking's payment deadline told to both sides, as the session of 17 December 2026 decided it.
+schemaVersion: 1
+feature: payment-deadline
+intent: >-
+  A stay booked at once is booked, not paid, until its traveller pays it by its deadline: its host is told it awaits its payment and
+  for how long, its traveller is reminded shortly before the deadline, and the host is told when it lapsed unpaid and its nights are
+  free again, so that the host's notices and the traveller's booking never tell two different stories.
+done: true
+hotSpots:
+- question: Why did a host see three bookings confirmed that the traveller saw lapsed?
+  decision: >-
+    The host was told « Réservation confirmée » when the stay was booked, before it was paid, and nothing when it lapsed unpaid an
+    hour later (ADR 34): the notice of the booking was never undone. Both facts are now told to the host.
+- question: What does the host hear when a stay is booked at once?
+  decision: >-
+    That it is booked and awaits its payment, and how long the traveller has to pay, in words (« 1 heure », « 15 minutes »):
+    the nights are held until then. A free stay owes nothing and is told confirmed, as before; a notice owed before keeps its words.
+    The notice still answers the host's preference for bookings.
+- question: Is the host told of a lapse?
+  decision: >-
+    Yes, once per booking, by email, push and in the inbox: the traveller did not pay in time, the booking lapsed and its nights are
+    free again; nothing is for the host to do. It cannot be turned off, since the notice of the booking it undoes could not be
+    trusted without it. A lapse published before the host was named in it tells nobody.
+- question: When is the traveller reminded?
+  decision: >-
+    Once, `PAYMENT_REMINDER_SECONDS` (fifteen minutes when not set) before the deadline, by a sweep of Booking, for a booking still
+    confirmed, not paid and whose lapse no proof of transfer holds; a deadline already passed is the lapse's, not a reminder's. The
+    reminder says how many minutes are left, from the deadline and Akoste's now, by email, push and in the inbox, and cannot be
+    turned off.
+- question: Fifteen minutes before a deadline of a day (an accepted request)?
+  decision: >-
+    The same lead for both deadlines in this version: the traveller of an accepted request was already told to pay when it was
+    accepted (ADR 120). A lead that follows the length of the deadline is a later decision.
+contexts:
+- id: Booking
+  commands: []
+  queries: []
+  events:
+  - PaymentReminderDue
+  policies:
+  - 'on': PaymentReminderDue
+    kind: domain-event
+    publishes:
+    - PaymentReminderDue
+    events: []
+- id: Notifications
+  commands: []
+  queries: []
+  events: []
+  policies:
+  - 'on': BookingLapsed
+    kind: integration-event
+    publishes: []
+    events:
+    - NoticeOwed
+  - 'on': PaymentReminderDue
+    kind: integration-event
+    publishes: []
+    events:
+    - NoticeOwed
+links:
+- mechanism: integration-event
+  upstream: Booking
+  downstream: Notifications
+  contracts:
+  - BookingLapsed
+  - PaymentReminderDue

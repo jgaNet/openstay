@@ -3,7 +3,7 @@ import { noticeEmail, recipientOf } from './NoticeEmails';
 const site = 'https://akoste.test';
 
 describe('The notices of a paid stay, as emails (ADR 118)', () => {
-  it('tells the host a card payment is received and that the payout follows the arrival', () => {
+  it('tells the host a card payment is received, that the booking is now confirmed, and that the payout follows the arrival', () => {
     const notice = {
       id: 'n-1',
       kind: 'stay-paid' as const,
@@ -14,7 +14,10 @@ describe('The notices of a paid stay, as emails (ADR 118)', () => {
       lang: 'fr',
     };
     const email = noticeEmail(notice, site);
-    expect(email.subject).toBe('Paiement reçu pour un séjour');
+    expect(email.subject).toBe('Réservation confirmée\u00A0: le séjour est payé');
+    expect(email.text).toContain(
+      'La réservation du 2 au 5 mars 2027 est confirmée\u00A0: le voyageur l’a payée par carte.'.replace('’', "'"),
+    );
     expect(email.text).toContain("une fois l'arrivée confirmée");
     expect(recipientOf(notice)).toEqual({ accountId: 'host-1' });
   });

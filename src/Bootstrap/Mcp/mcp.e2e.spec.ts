@@ -734,9 +734,9 @@ describe('the MCP channel', () => {
     ).toEqual([20000, 20000, 15000]);
     const codes = await client.callTool({
       name: 'create_promotion_code',
-      arguments: { listingId: listing.id, code: 'summer', percent: 10, uses: 3 },
+      arguments: { listingId: listing.id, code: 'summer2027', percent: 10, uses: 3 },
     });
-    expect((structured(codes).items as { code: string }[]).map(code => code.code)).toEqual(['SUMMER']);
+    expect((structured(codes).items as { code: string }[]).map(code => code.code)).toEqual(['SUMMER2027']);
 
     const mine = await client.callTool({ name: 'get_my_listings', arguments: {} });
     expect((structured(mine).items as { id: string }[]).map(each => each.id)).toContain(listing.id);
@@ -924,7 +924,10 @@ describe('the MCP channel', () => {
       arguments: { schedule: 'weekly', weekday: 'friday' },
     });
     expect(refusal(schedule)).toMatchObject({ error: 'NotFound' });
-    expect(structured(await client.callTool({ name: 'get_my_payouts', arguments: {} }))).toEqual({ items: [] });
+    expect(structured(await client.callTool({ name: 'get_my_payouts', arguments: {} }))).toEqual({
+      items: [],
+      debts: [],
+    });
     const earnings = await client.callTool({ name: 'get_my_earnings', arguments: { year: '2027' } });
     expect(earnings.isError).toBeFalsy();
     // A read of another scope is refused before anything runs.
@@ -1209,6 +1212,29 @@ describe('the MCP channel', () => {
       digest: string;
     };
     expect(payment.status).toBe('due');
+    // An approval asked with the booking's digest, not the payment's, is refused by name, and the refusal says what differs.
+    const booking = (await (await request('GET', `/bookings/${bookingId}`, undefined, traveller.token)).json()) as {
+      digest: string;
+    };
+    expect(booking.digest).not.toBe(payment.digest);
+    const misread = structured(
+      await client.callTool({
+        name: 'request_approval',
+        arguments: {
+          operation: 'PayBooking',
+          intentionId: bookingId,
+          digest: booking.digest,
+          expiresAt: new Date(Date.now() + 1800_000).toISOString(),
+        },
+      }),
+    ) as { id: string };
+    await command('POST', `/accounts/me/approvals/${misread.id}/grant`, undefined, traveller.token);
+    expect(
+      refusal(await client.callTool({ name: 'pay_booking', arguments: { bookingId, approvalId: misread.id } })),
+    ).toMatchObject({
+      error: 'ApprovalMismatch',
+      message: expect.stringContaining('what differs from the approval: digest'),
+    });
     const approval = structured(
       await client.callTool({
         name: 'request_approval',

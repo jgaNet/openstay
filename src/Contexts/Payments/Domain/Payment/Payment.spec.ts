@@ -164,6 +164,17 @@ describe('Payment', () => {
     expect(payment.refunds).toEqual([]);
   });
 
+  it('is asked of the provider only at the total Booking states now, never at one a move left behind (ADR 156)', () => {
+    const payment = due();
+    expect(payment.checkFollows(payment.amount).isSuccess()).toBe(true);
+    expect(payment.checkFollows(null).isSuccess()).toBe(true);
+    const moved = payment.checkFollows(payment.amount + 3000);
+    expect((moved.error as { type?: string }).type).toBe('PaymentTotalChanged');
+    expect((payment.checkFollows(payment.amount - 1).error as { type?: string }).type).toBe('PaymentTotalChanged');
+    payment.reprice(payment.amount + 3000, { checkIn: '2027-01-02', touristTax: 0 }, new Date());
+    expect(payment.checkFollows(payment.amount).isSuccess()).toBe(true);
+  });
+
   it('owes back what a stay moved to a lower total no longer costs, once its payment started succeeds (ADR 141)', () => {
     const underWay = due();
     underWay.reprice(15000, { checkIn: '2027-01-02', touristTax: 0 }, new Date());

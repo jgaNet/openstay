@@ -8,6 +8,7 @@ import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms
 import { readsThroughOrganisation } from '@Contexts/Booking/Application/ListingCallers';
 import { ArrivalInstructionsView } from '@Contexts/Booking/Domain/Booking/BookingReadModels';
 import { ArrivalInstructionsNotYet } from '@Contexts/Booking/Domain/Booking/BookingExceptions';
+import { digestOfArrival } from '@Contexts/Booking/Domain/Booking/ArrivalDigest';
 import { IBookingQueries } from '@Contexts/Booking/Domain/Booking/Ports/IBookingQueries';
 
 export type GetArrivalInstructionsQuery = { bookingId: string };
@@ -65,6 +66,12 @@ export class GetArrivalInstructionsQueryHandler extends QueryHandler<
       instructions: arrival.instructions,
       arrival: booking.arrival,
       confirmable: traveller && stay && booking.arrival === null && at.getTime() >= arrival.dayStarts.getTime(),
+      digest: digestOfArrival({
+        bookingId: booking.bookingId,
+        status: booking.status,
+        paid: booking.paid,
+        arrival: booking.arrival?.how ?? null,
+      }),
     });
   }
 }

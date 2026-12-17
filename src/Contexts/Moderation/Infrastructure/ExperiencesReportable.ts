@@ -26,6 +26,10 @@ export class ExperiencesReportable implements IReportableExperiences {
         (organisation.ownerId === accountId ||
           (await this.organisations.findPermission(experience.organisationId, accountId)) !== null);
     }
-    return { isShown: experience.status === 'published' && experience.suspendedAt === null, isOrganiser };
+    return {
+      isShown: experience.status === 'published' && experience.suspendedAt === null,
+      isOrganiser,
+      ownerId: experience.accountId,
+    };
   }
 }

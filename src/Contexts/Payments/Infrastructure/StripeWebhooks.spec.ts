@@ -78,14 +78,76 @@ describe("StripeWebhooks, Stripe's events in Akoste's words", () => {
     });
   });
 
-  it('is unavailable, to be sent again, when the fee is not known yet', async () => {
+  it("reads nothing yet of a session paid before its fee is known: the charge's update will say it", async () => {
     const webhooks = webhooksWith({ 'GET /v1/payment_intents/pi_1': { id: 'pi_1', latest_charge: 'ch_1' } });
+    for (const type of ['checkout.session.completed', 'checkout.session.async_payment_succeeded']) {
+      const { body, headers } = signed(
+        event(type, { id: 'cs_1', payment_status: 'paid', payment_intent: 'pi_1', amount_total: 1 }),
+      );
+      expect(await webhooks.read(body, headers, now)).toEqual({ outcome: 'events', events: [] });
+    }
+  });
+
+  it("reads a charge's update, once its balance transaction exists, as the payment of its session succeeded with the fee", async () => {
+    const webhooks = webhooksWith({
+      'GET /v1/checkout/sessions': {
+        data: [{ id: 'cs_1', mode: 'payment', payment_status: 'paid', payment_intent: 'pi_1', amount_total: 100 }],
+      },
+      'GET /v1/payment_intents/pi_1': { id: 'pi_1', latest_charge: { balance_transaction: { fee: 28 } } },
+    });
     const { body, headers } = signed(
-      event('checkout.session.async_payment_succeeded', { id: 'cs_1', payment_intent: 'pi_1', amount_total: 1 }),
+      event('charge.updated', {
+        id: 'ch_1',
+        status: 'succeeded',
+        payment_intent: 'pi_1',
+        balance_transaction: 'txn_1',
+      }),
+    );
+    expect(await webhooks.read(body, headers, now)).toEqual({
+      outcome: 'events',
+      events: [{ id: 'evt_1', type: 'payment.succeeded', created: at, data: { id: 'cs_1', amount: 100, fee: 28 } }],
+    });
+  });
+
+  it("reads nothing of a charge's update without its balance transaction, not succeeded, or paid outside a session", async () => {
+    const webhooks = webhooksWith({
+      'GET /v1/checkout/sessions': (request: { params: URLSearchParams }) => ({
+        data:
+          request.params.get('payment_intent') === 'pi_sub'
+            ? [{ id: 'cs_s', mode: 'subscription', payment_status: 'paid' }]
+            : [],
+      }),
+    });
+    const charges = [
+      { id: 'ch_1', status: 'succeeded', payment_intent: 'pi_1', balance_transaction: null },
+      { id: 'ch_2', status: 'pending', payment_intent: 'pi_1', balance_transaction: 'txn_2' },
+      { id: 'ch_3', status: 'succeeded', payment_intent: 'pi_deposit', balance_transaction: 'txn_3' },
+      { id: 'ch_4', status: 'succeeded', payment_intent: 'pi_sub', balance_transaction: 'txn_4' },
+    ];
+    for (const charge of charges) {
+      const { body, headers } = signed(event('charge.updated', charge));
+      expect(await webhooks.read(body, headers, now)).toEqual({ outcome: 'events', events: [] });
+    }
+  });
+
+  it("is unavailable, to be sent again, when a charge's update finds its fee still unknown", async () => {
+    const webhooks = webhooksWith({
+      'GET /v1/checkout/sessions': {
+        data: [{ id: 'cs_1', mode: 'payment', payment_status: 'paid', payment_intent: 'pi_1' }],
+      },
+      'GET /v1/payment_intents/pi_1': { id: 'pi_1', latest_charge: 'ch_1' },
+    });
+    const { body, headers } = signed(
+      event('charge.updated', {
+        id: 'ch_1',
+        status: 'succeeded',
+        payment_intent: 'pi_1',
+        balance_transaction: 'txn_1',
+      }),
     );
     expect(await webhooks.read(body, headers, now)).toEqual({
       outcome: 'unavailable',
-      reason: 'checkout.session.async_payment_succeeded evt_1: the fee of the PaymentIntent pi_1 is not known yet',
+      reason: 'charge.updated evt_1: the fee of the PaymentIntent pi_1 is not known yet',
     });
   });
 

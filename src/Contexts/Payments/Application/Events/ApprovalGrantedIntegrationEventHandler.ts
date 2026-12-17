@@ -9,6 +9,7 @@ import { RefundBookingCommandEvent } from '@Contexts/Payments/Application/Comman
 import { DeclarePaidDirectlyCommandEvent } from '@Contexts/Payments/Application/Commands/DeclarePaidDirectly/DeclarePaidDirectlyCommandEvent';
 import { ConfirmTransferCommandEvent } from '@Contexts/Payments/Application/Commands/ConfirmTransfer/ConfirmTransferCommandEvent';
 import { ApplyBankDetailsProposalCommandEvent } from '@Contexts/Payments/Application/Commands/ApplyBankDetailsProposal/ApplyBankDetailsProposalCommandEvent';
+import { WaiveDepositCommandEvent } from '@Contexts/Payments/Application/Commands/WaiveDeposit/WaiveDepositCommandEvent';
 import { IApprovals } from '@Contexts/Payments/Application/Ports/IApprovals';
 import { refusalOf } from '@SharedKernel/Application/Approvals';
 import { ApprovalArgumentsMissing } from '@Contexts/Payments/Domain/Payment/ApprovalExceptions';
@@ -49,6 +50,7 @@ const COMMANDS: Record<string, Build> = {
     Result.ok(ConfirmTransferCommandEvent.set({ bookingId, approvalId })),
   ApplyBankDetailsProposal: (proposalId, _args, approvalId) =>
     Result.ok(ApplyBankDetailsProposalCommandEvent.set({ proposalId, approvalId })),
+  WaiveDeposit: (bookingId, _args, approvalId) => Result.ok(WaiveDepositCommandEvent.set({ bookingId, approvalId })),
 };
 
 /**
@@ -68,7 +70,7 @@ const STANDING = new Set([
 const OUTCOME_TIMEOUT_MS = 120_000;
 
 /**
- * The anti-corruption reaction to Accounts' word that an approval was granted (ADR 119): when the operation is Payments' own (a payment, a refund, a declaration of a payment made directly, a confirmed transfer or bank details proposed),
+ * The anti-corruption reaction to Accounts' word that an approval was granted (ADR 119): when the operation is Payments' own (a payment, a refund, a declaration of a payment made directly, a confirmed transfer, bank details proposed or a deposit waived),
  * Payments runs its command on the intention, with the arguments the approval carries and the approval, as the account that granted it
  * and the client that asked for it, as the transport would; the command uses the approval as it does when the assistant calls, so
  * the operation runs once, whoever calls first, and settles it with its outcome. Any other operation is another context's.

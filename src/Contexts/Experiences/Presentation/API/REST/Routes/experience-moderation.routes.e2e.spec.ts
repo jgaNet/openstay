@@ -1,5 +1,6 @@
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
 
 /**
  * An experience reported, suspended, reinstated, and archived with its closed account, over HTTP against a real PostgreSQL (the
@@ -9,11 +10,17 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  * those of an organisation stay.
  */
 const ADMIN = `experience-moderation-admin-${Date.now()}@example.com`;
+/** The administrator who answers an appeal: another than the one who decided (ADR 154). */
+const SECOND_ADMIN = `experience-moderation-admin-2-${Date.now()}@example.com`;
 
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
 let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
-  app = await createApplication({ adminEmails: ADMIN });
+  const databaseUrl = await createEphemeralUrl();
+  app = await createApplication({ databaseUrl, adminEmails: `${ADMIN},${SECOND_ADMIN}` });
+  administrators = administratorSignUp(databaseUrl, `${ADMIN},${SECOND_ADMIN}`);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -57,8 +64,13 @@ type Person = { token: string; id: string };
 
 let accounts = 0;
 async function account(email = `experience-moderation-${++accounts}-${Date.now()}@example.com`): Promise<Person> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles: ['host'] });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles: ['host'],
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const token = ((await login.json()) as { token: string }).token;
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };
@@ -234,6 +246,63 @@ describe('Moderation → Experiences', () => {
   });
 });
 
+describe('Moderation → Experiences, on appeal (ADR 154)', () => {
+  it('is appealed by its organiser, reversed by another administrator, and shown again, found by the same id', async () => {
+    const organiser = await account();
+    const reporter = await account();
+    const admin = await account(ADMIN);
+    const second = await account(SECOND_ADMIN);
+    const where = nowhere();
+    const id = await experience(organiser.token, where);
+    const reportId = await reportedAndUpheld(id, reporter, admin);
+    await eventually(async () => (await read(`/experiences/${id}`)).status === 404);
+
+    // Only its organiser appeals the decision; the reporter may not.
+    const byReporter = await request('POST', `/reports/${reportId}/appeal`, { reason: 'Mine' }, reporter.token);
+    expect({ status: byReporter.status, body: await byReporter.json() }).toMatchObject({
+      status: 422,
+      body: { error: 'NotTheOwner' },
+    });
+    const appealed = await request('POST', `/reports/${reportId}/appeal`, { reason: 'It is real' }, organiser.token);
+    expect({ status: appealed.status, body: await appealed.json() }).toEqual({
+      status: 200,
+      body: { id: reportId, appeal: 'open' },
+    });
+    const appeals = (await read<Record<string, unknown>[]>('/admin/appeals', second.token)).body;
+    expect(appeals).toContainEqual(
+      expect.objectContaining({ reportId, kind: 'experience', subjectId: id, ownerId: organiser.id }),
+    );
+
+    // The administrator who decided does not answer; another reverses it, and Experiences shows it again.
+    const byDecider = await request(
+      'POST',
+      `/admin/reports/${reportId}/appeal/reverse`,
+      { note: 'Checked' },
+      admin.token,
+    );
+    expect({ status: byDecider.status, body: await byDecider.json() }).toMatchObject({
+      status: 422,
+      body: { error: 'CannotAnswerOwnDecision' },
+    });
+    const reversed = await request(
+      'POST',
+      `/admin/reports/${reportId}/appeal/reverse`,
+      { note: 'Checked' },
+      second.token,
+    );
+    expect({ status: reversed.status, body: await reversed.json() }).toEqual({
+      status: 200,
+      body: { id: reportId, appeal: 'reversed' },
+    });
+    await eventually(async () => (await read(`/experiences/${id}`)).status === 200);
+    expect((await read<{ status: string; suspendedAt: string | null }>(`/experiences/${id}`)).body).toMatchObject({
+      status: 'published',
+      suspendedAt: null,
+    });
+    expect(await found(where)).toEqual([id]);
+  });
+});
+
 describe('Experiences → Backoffice', () => {
   it('reinstates the experience by an administrator, shown again, the decision found in the audit log by the experience id', async () => {
     const organiser = await account();
@@ -295,7 +364,7 @@ describe('Accounts → Experiences', () => {
     const own = await experience(manager.token, nowhere());
     const organisations = await experience(manager.token, nowhere(), { organisationId });
 
-    expect((await command('POST', '/accounts/me/close', {}, manager.token)).status).toBe('SUCCESS');
+    expect((await request('POST', '/accounts/me/close', {}, manager.token)).status).toBe(200);
 
     // Its own published experience is archived: read by nobody but its organiser side, which is gone.
     await eventually(async () => (await read(`/experiences/${own}`)).status === 404);

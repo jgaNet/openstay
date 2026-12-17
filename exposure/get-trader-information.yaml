@@ -3,7 +3,7 @@ context: Accounts
 mcp:
   name: get_trader_information
   description: >-
-    The trader information the host declared (legal name, registration number, address), or none while private. Declaring it stays on Akoste's web.
+    The trader information the host declared (legal name, registration number, address, and the consumer mediator it adheres to, or null when it named none), or none while private. declare_trader_information declares or changes it.
   read_only: true
   risk: L1
   approval: none

@@ -101,6 +101,8 @@ function host({
   input = { listingId: 'listing-1' },
   messages = true,
   tools = {},
+  delivery = 'standard',
+  silent = [],
 }) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Host</title>
 <style>body{margin:0}iframe{border:0;width:100%;height:1400px;display:block}</style></head><body>
@@ -116,10 +118,16 @@ window.addEventListener('message', event => {
   window.__log.push(message);
   if (message.method === 'ui/initialize')
     post({ id: message.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test-host', version: '1' }, hostCapabilities: {}, hostContext: ${inline(context)} } });
+  // How the host hands the tool's arguments and answer: in the protocol's order, the answer first, the answer alone, or neither
+  // (a host that gives them on window.openai only).
   if (message.method === 'ui/notifications/initialized') {
-    post({ method: 'ui/notifications/tool-input', params: { arguments: ${inline(input)} } });
-    post({ method: 'ui/notifications/tool-result', params: ${inline(result)} });
+    const input = { method: 'ui/notifications/tool-input', params: { arguments: ${inline(input)} } };
+    const result = { method: 'ui/notifications/tool-result', params: ${inline(result)} };
+    const order = { standard: [input, result], 'result-first': [result, input], 'result-only': [result], none: [] }[${inline(delivery)}];
+    for (const each of order) post(each);
   }
+  // A tool the host never answers for the view (a call it does not pass on).
+  if (message.method === 'tools/call' && ${inline(silent)}.includes(message.params.name)) return;
   if (message.method === 'tools/call') {
     const others = ${inline(tools)};
     post({ id: message.id, result: others[message.params.name] ?? ${inline(refreshed ?? result)} });
@@ -174,15 +182,20 @@ async function open(config, { device = { viewport: { width: 1280, height: 900 } 
   const context = await browser.newContext({ ...device, colorScheme });
   const requests = [];
   context.on('request', request => requests.push(request.url()));
-  // ChatGPT gives the view's frame its own bridge, window.openai: a follow-up message goes to the host page's log.
+  // ChatGPT gives the view's frame its own bridge, window.openai: a follow-up message goes to the host page's log; the tool's
+  // arguments and answer, where a case gives them, under the names ChatGPT documents (toolInput, toolOutput).
   if (config.openai)
-    await context.addInitScript(() => {
-      if (!location.pathname.startsWith('/views/')) return;
-      window.openai = {
-        sendFollowUpMessage: async ({ prompt }) =>
-          window.parent.postMessage({ jsonrpc: '2.0', method: 'openai/followUp', params: { prompt } }, '*'),
-      };
-    });
+    await context.addInitScript(
+      globals => {
+        if (!location.pathname.startsWith('/views/')) return;
+        window.openai = {
+          ...globals,
+          sendFollowUpMessage: async ({ prompt }) =>
+            window.parent.postMessage({ jsonrpc: '2.0', method: 'openai/followUp', params: { prompt } }, '*'),
+        };
+      },
+      config.openai === true ? {} : config.openai,
+    );
   const page = await context.newPage();
   await page.goto(`${hostOrigin}/host.html?case=${id}`);
   const frame = page.frameLocator('#view');
@@ -1238,7 +1251,12 @@ test('the dashboard sends accepting, declining and opening as the person’s req
   const card = frame.locator('[data-booking="b-request"]');
   await card.getByRole('button', { name: 'Accept' }).click();
   await card.getByRole('button', { name: 'Decline' }).click();
-  await frame.locator('[data-booking="b-arrival"]').getByRole('button', { name: 'Open' }).click();
+  // A booking may be in several lists (arriving, leaving and owing in the same week): it is opened from the arrivals.
+  await frame
+    .getByRole('list', { name: 'Arrivals' })
+    .locator('[data-booking="b-arrival"]')
+    .getByRole('button', { name: 'Open' })
+    .click();
   await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 3);
   const log = await page.evaluate(() => window.__log);
   assert.deepEqual(
@@ -1269,9 +1287,183 @@ test('the dashboard shows the bookings by listing id when the listings cannot be
     input: WEEK,
     tools: { get_my_listings: refusal, get_host_occupancy: refusal },
   });
-  await frame.locator('.notice.warn').waitFor();
-  assert.equal(await frame.locator('.notice.warn').textContent(), 'The listings’ occupancy could not be read.');
+  await frame.locator('.notice.warn').nth(1).waitFor();
+  assert.deepEqual(await frame.locator('.notice.warn').allTextContents(), [
+    'Your listings could not be read.',
+    'The listings’ occupancy could not be read.',
+  ]);
   assert.equal(await frame.locator('[data-booking="b-request"] h3').textContent(), 'Listing l-1');
+  await context.close();
+});
+
+/** What every section of the dashboard shows for an empty range: its counts at zero and the sentence each empty list says. */
+async function emptyDashboard(frame) {
+  const counts = Object.fromEntries(
+    await frame
+      .locator('[data-count]')
+      .evaluateAll(tiles => tiles.map(tile => [tile.dataset.count, tile.querySelector('strong').textContent])),
+  );
+  assert.deepEqual(counts, { requests: '0', arrivals: '0', departures: '0', due: '0' });
+  const empty = Object.fromEntries(
+    await frame
+      .locator('[data-empty]:not([data-empty="listings"])')
+      .evaluateAll(nodes => nodes.map(node => [node.dataset.empty, node.textContent])),
+  );
+  assert.deepEqual(Object.keys(empty).sort(), ['arrivals', 'departures', 'due', 'elsewhere', 'requests']);
+  assert.equal(await frame.locator('.booking').count(), 0);
+  return empty;
+}
+
+const EMPTY_OCCUPANCY = answered({
+  items: OCCUPANCY.structuredContent.items.map(entry => ({
+    ...entry,
+    bookedNights: 0,
+    elsewhereNights: 0,
+    occupancy: 0,
+  })),
+});
+
+test('the dashboard of an empty range: the period, every count at zero, each list’s empty state, and the listings at 0 %', async () => {
+  const errors = [];
+  const { page, frame, view, context } = await open({
+    view: 'host-dashboard',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered({ items: [] }),
+    input: WEEK,
+    tools: { get_my_listings: MY_LISTINGS, get_host_occupancy: EMPTY_OCCUPANCY },
+  });
+  page.on('pageerror', error => errors.push(error.message));
+  await frame.locator('tr[data-listing="l-1"] .bar').waitFor();
+  assert.equal(await frame.locator('h1').textContent(), 'Tableau de bord');
+  assert.match(await frame.locator('#range').textContent(), /Du 5 juil\. au 11 juil\./);
+  assert.equal(await frame.getByRole('button', { name: /Période précédente/ }).count(), 1);
+  assert.equal(await frame.getByRole('button', { name: /Période suivante/ }).count(), 1);
+  assert.deepEqual(await emptyDashboard(frame), {
+    requests: 'Aucune demande en attente.',
+    arrivals: 'Aucune arrivée sur la période.',
+    departures: 'Aucun départ sur la période.',
+    due: 'Aucun paiement attendu.',
+    elsewhere: 'Aucun séjour pris ailleurs sur la période.',
+  });
+  // The listings stay visible without a booking, by name, each at 0 %.
+  assert.equal(await frame.locator('tbody tr').count(), MY_LISTINGS.structuredContent.items.length);
+  assert.equal(await frame.locator('tr[data-listing="l-2"] th .name').textContent(), 'Studio du port');
+  assert.match(await frame.locator('tr[data-listing="l-1"]').textContent(), /0 \/ 7.*0 %/);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'dashboard-empty');
+  await context.close();
+});
+
+test('the dashboard of a host without a listing says so, beside the empty lists', async () => {
+  const { frame, context } = await open({
+    view: 'host-dashboard',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered({ items: [] }),
+    input: WEEK,
+    tools: { get_my_listings: answered({ items: [] }), get_host_occupancy: answered({ items: [] }) },
+  });
+  await frame.locator('[data-empty="listings"]').waitFor();
+  assert.equal(await frame.locator('[data-empty="listings"]').textContent(), 'No listing yet.');
+  await emptyDashboard(frame);
+  assert.equal(await frame.locator('table').count(), 0);
+  await context.close();
+});
+
+test('the dashboard names the listings while their occupancy is still unanswered', async () => {
+  const { frame, context } = await open({
+    view: 'host-dashboard',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered({ items: [] }),
+    input: WEEK,
+    tools: { get_my_listings: MY_LISTINGS },
+    silent: ['get_host_occupancy'],
+  });
+  await frame.locator('tr[data-listing="l-2"]').waitFor();
+  assert.equal(await frame.locator('tr[data-listing="l-2"] th .name').textContent(), 'Studio du port');
+  assert.ok((await frame.locator('tr[data-listing="l-2"] .skeleton').count()) > 0);
+  await emptyDashboard(frame);
+  await context.close();
+});
+
+test('the dashboard draws its period and reads the occupancy when the host gives the arguments after the answer', async () => {
+  const { page, frame, context } = await open({
+    view: 'host-dashboard',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered({ items: [] }),
+    input: WEEK,
+    delivery: 'result-first',
+    tools: { get_my_listings: MY_LISTINGS, get_host_occupancy: EMPTY_OCCUPANCY },
+  });
+  await frame.locator('tr[data-listing="l-1"] .bar').waitFor();
+  assert.match(await frame.locator('#range').textContent(), /Jul 5 to Jul 11/);
+  const calls = (await page.evaluate(() => window.__log)).filter(message => message.method === 'tools/call');
+  assert.deepEqual(
+    calls.filter(message => message.params.name === 'get_host_occupancy').map(message => message.params.arguments),
+    [WEEK],
+  );
+  await emptyDashboard(frame);
+  await context.close();
+});
+
+test('the dashboard in ChatGPT: the arguments and the answer from window.openai, the period read through the host', async () => {
+  const errors = [];
+  const { page, frame, context } = await open({
+    view: 'host-dashboard',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered({ items: [] }),
+    refreshed: answered({ items: [] }),
+    input: WEEK,
+    delivery: 'none',
+    openai: { toolInput: WEEK, toolOutput: { items: [] } },
+    tools: { get_my_listings: MY_LISTINGS, get_host_occupancy: EMPTY_OCCUPANCY },
+  });
+  page.on('pageerror', error => errors.push(error.message));
+  await frame.locator('tr[data-listing="l-1"] .bar').waitFor();
+  assert.match(await frame.locator('#range').textContent(), /Jul 5 to Jul 11/);
+  await emptyDashboard(frame);
+  await frame.getByRole('button', { name: /Next period/ }).click();
+  await frame
+    .locator('#range')
+    .getByText(/Jul 12 to Jul 18/)
+    .waitFor();
+  const calls = (await page.evaluate(() => window.__log))
+    .filter(message => message.method === 'tools/call')
+    .map(message => [message.params.name, message.params.arguments]);
+  assert.deepEqual(
+    calls.find(([name]) => name === 'show_host_dashboard'),
+    ['show_host_dashboard', { from: '2027-07-12', to: '2027-07-19' }],
+  );
+  // A later change of ChatGPT's globals (the theme) does not take the period the person chose back to the first.
+  await frame
+    .locator('main')
+    .evaluate(() => window.dispatchEvent(new CustomEvent('openai:set_globals', { detail: { globals: {} } })));
+  assert.match(await frame.locator('#range').textContent(), /Jul 12 to Jul 18/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('the dashboard in ChatGPT renders an answer given after it loaded, when ChatGPT says its globals changed', async () => {
+  const { frame, context } = await open({
+    view: 'host-dashboard',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered({ items: [] }),
+    input: WEEK,
+    delivery: 'none',
+    openai: {},
+    tools: { get_my_listings: MY_LISTINGS, get_host_occupancy: EMPTY_OCCUPANCY },
+  });
+  await frame.getByText('Loading the dashboard…').waitFor();
+  await frame.locator('main').evaluate((main, week) => {
+    window.openai.toolInput = week;
+    window.openai.toolOutput = { items: [] };
+    window.dispatchEvent(
+      new CustomEvent('openai:set_globals', { detail: { globals: { toolInput: week, toolOutput: { items: [] } } } }),
+    );
+  }, WEEK);
+  await frame.locator('tr[data-listing="l-1"] .bar').waitFor();
+  assert.match(await frame.locator('#range').textContent(), /Jul 5 to Jul 11/);
+  await emptyDashboard(frame);
   await context.close();
 });
 
@@ -1321,6 +1513,194 @@ for (const theme of ['light', 'dark']) {
     assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
     assert.deepEqual(await axe(view), []);
     await shot(page, `dashboard-phone-${theme}`);
+    await context.close();
+  });
+}
+
+// ---- The traveller dashboard (show_traveller_dashboard): the traveller's bookings with their stay, what is theirs to do read beside. ----
+const trip = (id, listingId, overrides = {}) => ({
+  id,
+  listingId,
+  travellerId: 'traveller-1',
+  hostId: 'host-1',
+  checkIn: '2027-07-06',
+  checkOut: '2027-07-09',
+  guests: 2,
+  children: 0,
+  lines: [{ label: 'Nights', for: 'host', amount: 30000 }],
+  nightlyPrices: [],
+  total: 30000,
+  currency: 'EUR',
+  cancellationPolicy: 'flexible',
+  houseRules: { pets: false, smoking: false, events: false, checkInFrom: '16:00', checkOutBefore: '11:00' },
+  status: 'confirmed',
+  stay: 'upcoming',
+  ...overrides,
+});
+const TRIPS = [
+  trip('t-later', 'l-2', { checkIn: '2027-08-10', checkOut: '2027-08-12' }),
+  trip('t-request', 'l-1', {
+    status: 'requested',
+    checkIn: '2027-09-01',
+    checkOut: '2027-09-03',
+    expiresAt: '2027-07-07T12:00:00Z',
+  }),
+  trip('t-now', 'l-1', { stay: 'ongoing', checkIn: '2027-07-05', checkOut: '2027-07-08' }),
+  trip('t-gone', 'l-2', { stay: 'past', checkIn: '2027-05-01', checkOut: '2027-05-03' }),
+  trip('t-cancelled', 'l-2', { status: 'cancelled', checkIn: '2027-07-20', checkOut: '2027-07-22' }),
+];
+const TRIP_TOOLS = {
+  get_accommodation_details: answered({ id: 'l-1', title: 'Maison face à la mer', city: 'Châtelaillon-Plage' }),
+  get_booking_payment: answered({ status: 'due', amount: 30000, currency: 'EUR', dueBy: '2027-07-06T10:00:00Z' }),
+  get_arrival_instructions: answered({
+    bookingId: 't-now',
+    confirmable: true,
+    arrival: null,
+    instructions: 'code 2468',
+  }),
+  get_my_favourites: answered({
+    items: [
+      { id: 'f-1', title: 'Cabane du port', city: 'Porto', nightlyPrice: 9000, currency: 'EUR', status: 'published' },
+    ],
+  }),
+  get_unread_messages: answered({ total: 2 }),
+};
+
+test('the trips: the next stay, what is to do, the stays to come, the favourites and the past, as the server placed each stay', async () => {
+  const { page, frame, view, context } = await open({
+    view: 'traveller-dashboard',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered({ items: TRIPS }),
+    input: {},
+    tools: TRIP_TOOLS,
+  });
+  await frame.locator('#favourites [data-listing="f-1"]').waitFor();
+  await frame.locator('#todo [data-action="confirm"]').waitFor();
+  const counts = Object.fromEntries(
+    await frame
+      .locator('[data-count]')
+      .evaluateAll(tiles => tiles.map(tile => [tile.dataset.count, tile.querySelector('strong').textContent])),
+  );
+  // Two payments due, an arrival to confirm, a request waiting; the cancelled stay is nowhere.
+  assert.deepEqual(counts, { coming: '3', todo: '4', unread: '2', favourites: '1' });
+  // The next stay is the one under way, before those to come.
+  assert.equal(await frame.locator('.next').getAttribute('data-booking'), 't-now');
+  assert.match(await frame.locator('.next').textContent(), /Maison face à la mer.*En cours.*À payer/);
+  assert.equal(await frame.locator('#past [data-booking]').getAttribute('data-booking'), 't-gone');
+  assert.equal(await frame.locator('[data-booking="t-cancelled"]').count(), 0);
+  assert.match(await frame.locator('#todo').textContent(), /Paiement à faire avant le/);
+  assert.match(await frame.locator('#todo').textContent(), /En attente de la réponse de l’hôte/);
+  // Nothing an arrival's read answers is shown but whether it is to confirm.
+  assert.doesNotMatch(await frame.locator('main').textContent(), /2468/);
+  const called = (await page.evaluate(() => window.__log))
+    .filter(message => message.method === 'tools/call')
+    .map(message => message.params.name);
+  assert.deepEqual([...new Set(called)].sort(), [
+    'get_accommodation_details',
+    'get_arrival_instructions',
+    'get_booking_payment',
+    'get_my_favourites',
+    'get_unread_messages',
+  ]);
+  // The arrival is read for the stay under way only, the payments for the confirmed stays to come.
+  assert.equal(called.filter(name => name === 'get_arrival_instructions').length, 1);
+  assert.equal(called.filter(name => name === 'get_booking_payment').length, 2);
+  assert.deepEqual(await axe(view), []);
+  await shot(page, 'trips-desktop-light');
+  await context.close();
+});
+
+test('the trips send paying, confirming, opening and the passport as the person’s request, and pay nothing themselves', async () => {
+  const { page, frame, context } = await open({
+    view: 'traveller-dashboard',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered({ items: TRIPS }),
+    input: {},
+    tools: TRIP_TOOLS,
+  });
+  await frame.locator('#todo [data-action="confirm"]').waitFor();
+  await frame.locator('#todo [data-booking="t-later"] [data-action="pay"]').click();
+  await frame.locator('#todo [data-action="confirm"]').click();
+  await frame.locator('.next [data-action="instructions"]').click();
+  await frame.locator('#favourites [data-action="listing"]').click();
+  await frame.getByRole('button', { name: 'See my passport' }).click();
+  await page.waitForFunction(() => window.__log.filter(message => message.method === 'ui/message').length === 5);
+  const log = await page.evaluate(() => window.__log);
+  assert.deepEqual(
+    log.filter(message => message.method === 'ui/message').map(message => message.params.content[0].text),
+    [
+      'I want to pay for the booking t-later at “Maison face à la mer”.',
+      'I want to confirm my arrival for the booking t-now at “Maison face à la mer”.',
+      'Show me the arrival instructions of the booking t-now.',
+      'Show me the listing “Cabane du port” (f-1).',
+      'Show me my passport.',
+    ],
+  );
+  const called = log.filter(message => message.method === 'tools/call').map(message => message.params.name);
+  assert.ok(
+    called.every(name => name.startsWith('get_')),
+    called.join(),
+  );
+  await context.close();
+});
+
+test('the trips show what they have when the other reads are refused: places by id, nothing to pay they cannot know', async () => {
+  const refusal = {
+    isError: true,
+    content: [{ type: 'text', text: JSON.stringify({ error: 'InsufficientScope', message: 'no', status: 403 }) }],
+  };
+  const { frame, context } = await open({
+    view: 'traveller-dashboard',
+    context: { theme: 'light', locale: 'en-GB' },
+    result: answered({ items: TRIPS }),
+    input: {},
+    tools: Object.fromEntries(Object.keys(TRIP_TOOLS).map(name => [name, refusal])),
+  });
+  await frame.getByText('The favourites could not be read.').waitFor();
+  assert.equal(await frame.locator('.next h3').textContent(), 'Place l-1');
+  const counts = Object.fromEntries(
+    await frame
+      .locator('[data-count]')
+      .evaluateAll(tiles => tiles.map(tile => [tile.dataset.count, tile.querySelector('strong').textContent])),
+  );
+  // Only the request waiting is known to be to do; the unread and the favourites are not known.
+  assert.deepEqual(counts, { coming: '3', todo: '1', unread: '—', favourites: '—' });
+  await context.close();
+});
+
+test('the trips say so when there is no stay to come and nothing past', async () => {
+  const { frame, context } = await open({
+    view: 'traveller-dashboard',
+    context: { theme: 'light', locale: 'fr-FR' },
+    result: answered({ items: [] }),
+    input: {},
+    tools: TRIP_TOOLS,
+  });
+  await frame.getByText('Aucun séjour à venir. Demandez à l’assistant de chercher un logement.').waitFor();
+  await frame.getByText('Rien à faire pour l’instant.').waitFor();
+  await frame.getByText('Aucun voyage passé pour l’instant.').waitFor();
+  await context.close();
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`the trips on a phone, ${theme}: fit the width, and pass axe`, async () => {
+    const { page, frame, view, context } = await open(
+      {
+        view: 'traveller-dashboard',
+        context: { theme, locale: 'fr-FR' },
+        result: answered({ items: TRIPS }),
+        input: {},
+        tools: TRIP_TOOLS,
+      },
+      { device: { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } },
+    );
+    await frame.locator('#favourites [data-listing="f-1"]').waitFor();
+    const overflow = await view.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(overflow <= 0, `the view is ${overflow}px wider than its frame`);
+    assert.deepEqual(await axe(view), []);
+    await shot(page, `trips-phone-${theme}`);
     await context.close();
   });
 }

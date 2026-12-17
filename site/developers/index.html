@@ -2,9 +2,10 @@
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://api.akoste.exostic.com http://localhost:* http://127.0.0.1:*; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Akoste pour les développeurs et les assistants IA — serveur MCP, API, architecture</title>
-    <meta name="description" content="Comment un assistant IA ou un programme accède à Akoste : le serveur Model Context Protocol (MCP) et ses neuf outils, le branchement dans Claude Desktop, les faits lisibles par machine, l'architecture ouverte et les décisions publiques." />
+    <meta name="description" content="Comment un assistant IA ou un programme accède à Akoste : le serveur Model Context Protocol (MCP) et ses neuf outils, le branchement dans Claude Desktop, les faits lisibles par machine, l'architecture ouverte et les décisions publiques." />
     <link rel="canonical" href="https://akoste.exostic.com/developers/" />
     <link rel="alternate" hreflang="fr" href="https://akoste.exostic.com/developers/" />
     <link rel="alternate" hreflang="en" href="https://akoste.exostic.com/en/developers/" />
@@ -21,7 +22,7 @@
     <meta property="og:site_name" content="Akoste" />
     <meta property="og:locale" content="fr_FR" />
     <meta property="og:title" content="Akoste pour les développeurs et les assistants IA — serveur MCP, API, architecture" />
-    <meta property="og:description" content="Comment un assistant IA ou un programme accède à Akoste : le serveur Model Context Protocol (MCP) et ses neuf outils, le branchement dans Claude Desktop, les faits lisibles par machine, l'architecture ouverte et les décisions publiques." />
+    <meta property="og:description" content="Comment un assistant IA ou un programme accède à Akoste : le serveur Model Context Protocol (MCP) et ses neuf outils, le branchement dans Claude Desktop, les faits lisibles par machine, l'architecture ouverte et les décisions publiques." />
     <meta property="og:url" content="https://akoste.exostic.com/developers/" />
     <meta property="og:image" content="https://akoste.exostic.com/og.png" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -61,12 +62,12 @@
         <div class="hero" style="grid-template-columns: 1fr; padding-bottom: 8px">
           <div>
             <h1>Pour les développeurs et les assistants IA</h1>
-            <p class="lede" style="max-width: 70ch">Tout ce qu'Akoste fait pour une personne, il le fait pour un programme : par une API REST, et par un serveur MCP construit sur les mêmes modules. Cette page dit comment s'y brancher, ce que les outils répondent, et comment c'est construit.</p>
+            <p class="lede" style="max-width: 70ch">Tout ce qu'Akoste fait pour une personne, il le fait pour un programme : par une API REST, et par un serveur MCP construit sur les mêmes modules. Cette page dit comment s'y brancher, ce que les outils répondent, et comment c'est construit.</p>
           </div>
         </div>
 
         <section id="mcp">
-          <h2>Pour les assistants IA : un serveur MCP, pas du scraping</h2>
+          <h2>Pour les assistants IA : un serveur MCP, pas du scraping</h2>
           <p class="sub">
             Akoste sert ses opérations aux assistants par le Model Context Protocol, depuis les mêmes modules que son API.
             Un agent cherche, vérifie une disponibilité, calcule un prix complet et obtient un devis à partir des mêmes règles
@@ -79,7 +80,7 @@
             </li>
             <li>
               <code>get_accommodation_details</code>
-              <span>Un logement par son identifiant : capacité, prix, règles, politique d'annulation, note.</span>
+              <span>Un logement par son identifiant : capacité, prix, règles, politique d'annulation, note.</span>
             </li>
             <li>
               <code>check_availability</code>
@@ -103,7 +104,7 @@
             </li>
             <li>
               <code>get_platform_fees</code>
-              <span>Ce que la plateforme a coûté et reçu dans un mois : où est allé chaque euro.</span>
+              <span>Ce que la plateforme a coûté et reçu dans un mois : où est allé chaque euro.</span>
             </li>
             <li>
               <code>create_booking_quote <span class="tag locked">connecté</span></code>
@@ -113,8 +114,8 @@
 
           <div class="grid two" style="margin-top: 22px">
             <article class="card">
-              <h3>Aujourd'hui : en local, par STDIO</h3>
-              <p>Depuis le dépôt, avec une base PostgreSQL :</p>
+              <h3>Aujourd'hui : en local, par STDIO</h3>
+              <p>Depuis le dépôt, avec une base PostgreSQL :</p>
               <pre><code>git clone https://github.com/jgaNet/openstay
 cd akoste &amp;&amp; yarn install
 DATABASE_URL=postgresql://… yarn start:mcp</code></pre>
@@ -124,7 +125,7 @@ DATABASE_URL=postgresql://… yarn start:mcp</code></pre>
               </p>
             </article>
             <article class="card">
-              <h3>Ensuite : à distance, avec votre consentement</h3>
+              <h3>Ensuite : à distance, avec votre consentement</h3>
               <p>
                 Un endpoint Streamable HTTP sur le même serveur que l'API, OAuth 2.1 avec un fournisseur d'identité externe, des
                 portées (<code>booking:write</code>, <code>message:read</code>…) que vous accordez et révoquez, et une approbation
@@ -132,7 +133,7 @@ DATABASE_URL=postgresql://… yarn start:mcp</code></pre>
                 ayez lu et approuvé l'intention.
               </p>
               <p style="margin-top: 10px">
-                Les décisions sont publiques :
+                Les décisions sont publiques :
                 <a href="https://github.com/jgaNet/openstay/tree/main/docs/adr">ADR 99 à 105</a>.
               </p>
             </article>
@@ -160,7 +161,7 @@ DATABASE_URL=postgresql://… yarn start:mcp</code></pre>
         <section id="claude-desktop">
           <h2>Brancher le serveur dans Claude Desktop</h2>
           <p class="sub">
-            Claude Desktop lance la commande lui-même, avec un PATH minimal et sans répertoire de travail : d'où le shell de
+            Claude Desktop lance la commande lui-même, avec un PATH minimal et sans répertoire de travail : d'où le shell de
             login et le <code>cd</code>. Le serveur lit <code>exposure/</code> et <code>.env</code> depuis le répertoire courant.
           </p>
           <pre><code>{
@@ -174,7 +175,7 @@ DATABASE_URL=postgresql://… yarn start:mcp</code></pre>
 }</code></pre>
           <p class="sub" style="margin-top: 14px">
             Le fichier est <code>claude_desktop_config.json</code> (Settings, Developer, Edit Config). Le schéma de la base est
-            migré au démarrage ; une base PostgreSQL vide suffit. La session STDIO est anonyme : les huit outils de lecture
+            migré au démarrage ; une base PostgreSQL vide suffit. La session STDIO est anonyme : les huit outils de lecture
             répondent, <code>create_booking_quote</code> répond <code>AuthenticationRequired</code> jusqu'à la phase 2.
           </p>
         </section>
@@ -182,7 +183,7 @@ DATABASE_URL=postgresql://… yarn start:mcp</code></pre>
         <section id="architecture">
           <h2>Comment c'est construit</h2>
           <p class="sub">
-            Le serveur MCP n'est pas une application à part : c'est un second adaptateur d'entrée, à côté de l'API HTTP,
+            Le serveur MCP n'est pas une application à part : c'est un second adaptateur d'entrée, à côté de l'API HTTP,
             construit par la même racine de composition sur les mêmes modules. Un outil est une opération de l'inventaire et
             rien d'autre.
           </p>
@@ -190,7 +191,7 @@ DATABASE_URL=postgresql://… yarn start:mcp</code></pre>
             <article class="card">
               <h3>Une architecture comme donnée</h3>
               <p>
-                Akoste est écrit en TypeScript sur <a href="https://github.com/jgaNet/clean-ddd">clean-ddd</a> : Clean
+                Akoste est écrit en TypeScript sur <a href="https://github.com/jgaNet/clean-ddd">clean-ddd</a> : Clean
                 Architecture et Domain-Driven Design, quatorze contextes bornés, des règles d'import générées depuis un contrat
                 YAML et vérifiées à chaque build.
               </p>
@@ -199,7 +200,7 @@ DATABASE_URL=postgresql://… yarn start:mcp</code></pre>
               <h3>Un outil par fragment</h3>
               <p>
                 Un fichier sous <a href="https://github.com/jgaNet/openstay/tree/main/exposure">exposure/</a> déclare ce que le
-                code ne sait pas dire : le nom public, la description, le niveau de risque, l'appelant, les portées. Les schémas
+                code ne sait pas dire : le nom public, la description, le niveau de risque, l'appelant, les portées. Les schémas
                 d'entrée et de sortie sont ceux des routes REST, jamais recopiés. Une contradiction empêche le serveur de démarrer.
               </p>
             </article>
@@ -207,7 +208,7 @@ DATABASE_URL=postgresql://… yarn start:mcp</code></pre>
               <h3>Des décisions publiques</h3>
               <p>
                 Chaque choix est un enregistrement dans
-                <a href="https://github.com/jgaNet/openstay/tree/main/docs/adr">docs/adr</a> : ADR 99 (le serveur MCP est un
+                <a href="https://github.com/jgaNet/openstay/tree/main/docs/adr">docs/adr</a> : ADR 99 (le serveur MCP est un
                 transport), 100 (l'approbation des opérations engageantes), 101 (l'exposition est de la donnée), 103 (OAuth 2.1),
                 104 (délégation et portées), 105 (Streamable HTTP).
               </p>

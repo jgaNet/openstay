@@ -1,5 +1,11 @@
 import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
+import { frenchTypography } from '@Contexts/Notifications/Infrastructure/FrenchTypography';
 import { pushMessageOf } from '@Contexts/Notifications/Infrastructure/WebPushNoticePush';
+import {
+  accountSuspensionWords,
+  listingReinstatedWords,
+  moderationDecidedWords,
+} from '@Contexts/Notifications/Infrastructure/ModerationNoticeWords';
 
 /** A notification as the inbox words it: a title, a line, and the page of the site where the account acts on it. */
 export interface NotificationWords {
@@ -15,7 +21,10 @@ export interface NotificationWords {
 export const LISTED_KINDS = [
   'booking-requested',
   'booking-confirmed',
+  'booking-lapsed',
+  'payment-reminder',
   'booking-cancelled',
+  'host-booking-cancelled',
   'booking-accepted',
   'booking-declined',
   'booking-expired',
@@ -32,7 +41,13 @@ export const LISTED_KINDS = [
   'invoice-awaiting-host',
   'invoice-issued',
   'deposit-hold-failed',
+  'host-debt-incurred',
   'welcome',
+  'terms-announced',
+  'moderation-decided',
+  'account-suspended',
+  'account-reinstated',
+  'listing-reinstated',
 ] as const;
 
 /**
@@ -48,8 +63,8 @@ export function notificationWordsOf(notice: NoticeToSend): NotificationWords | n
   const fr = notice.lang.toLowerCase().startsWith('fr');
   const page = (path: string) => `${fr ? '' : '/en'}/${path}`;
   const say = (title: [string, string], body: [string, string], url: string): NotificationWords => ({
-    title: fr ? title[0] : title[1],
-    body: fr ? body[0] : body[1],
+    title: fr ? frenchTypography(title[0]) : title[1],
+    body: fr ? frenchTypography(body[0]) : body[1],
     url,
   });
 
@@ -89,8 +104,11 @@ export function notificationWordsOf(notice: NoticeToSend): NotificationWords | n
       );
     case 'stay-paid':
       return say(
-        ['Séjour payé', 'Stay paid'],
-        ['Un séjour dans votre logement est payé.', 'A stay at your place is paid.'],
+        ['Réservation confirmée', 'Booking confirmed'],
+        [
+          'Un séjour dans votre logement est payé : sa réservation est confirmée.',
+          'A stay at your place is paid: its booking is confirmed.',
+        ],
         page('host/'),
       );
     case 'payment-confirmed':
@@ -153,12 +171,49 @@ export function notificationWordsOf(notice: NoticeToSend): NotificationWords | n
         ['La caution d’un séjour n’a pas pu être bloquée.', 'The deposit of a stay could not be held.'],
         page(notice.side === 'host' ? 'host/' : `bookings/#${encodeURIComponent(notice.bookingId)}`),
       );
+    case 'host-debt-incurred':
+      return say(
+        ['Remboursement à retenir', 'Refund to deduct'],
+        [
+          'Un remboursement accordé après votre reversement sera retenu sur vos prochains reversements.',
+          'A refund granted after your payout will be deducted from your next payouts.',
+        ],
+        page('host/payouts/'),
+      );
     case 'welcome':
       return say(
         ['Bienvenue sur Akoste', 'Welcome to Akoste'],
         ['Votre passeport a reçu son premier tampon.', 'Your passport got its first stamp.'],
         page('passport/'),
       );
+    case 'terms-announced': {
+      const day = new Date(notice.effectiveAt).toLocaleDateString(fr ? 'fr-FR' : 'en-GB', {
+        dateStyle: 'long',
+        timeZone: 'UTC',
+      });
+      return say(
+        ['Nouvelles conditions d’utilisation', 'New terms of use'],
+        [
+          `La version ${notice.termsVersion} des conditions d’utilisation s’appliquera le ${day}.`,
+          `Version ${notice.termsVersion} of the terms of use takes effect on ${day}.`,
+        ],
+        page('terms/'),
+      );
+    }
+    case 'moderation-decided':
+    case 'account-suspended':
+    case 'account-reinstated':
+    case 'listing-reinstated': {
+      // A decision told to the person it concerns (ADR 154): the same words as its email, the line the inbox shows.
+      const lang = fr ? 'fr' : 'en';
+      const words =
+        notice.kind === 'moderation-decided'
+          ? moderationDecidedWords(notice, lang)
+          : notice.kind === 'listing-reinstated'
+            ? listingReinstatedWords(notice, lang)
+            : accountSuspensionWords(notice, lang);
+      return { title: words.title, body: words.line, url: page(words.action.path) };
+    }
     default:
       return null;
   }

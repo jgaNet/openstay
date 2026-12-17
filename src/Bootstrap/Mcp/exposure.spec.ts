@@ -1,5 +1,6 @@
 import { loadExposures, parseExposure, validateExposures } from './exposure';
 import { operations } from './operations';
+import { INSTRUCTIONS } from './AkosteMcpServer';
 
 /**
  * The check of ADR 101: the fragments under `exposure/` are held to the transport's table, and a fragment that
@@ -35,6 +36,7 @@ describe('the exposure fragments', () => {
       'add_units',
       'allot_rooms',
       'answer_claim',
+      'appeal_report',
       'archive_experience',
       'archive_listing',
       'block_nights',
@@ -47,7 +49,9 @@ describe('the exposure fragments', () => {
       'change_booking_dates',
       'check_availability',
       'clear_seasonal_prices',
+      'clear_trader_information',
       'complete_outside_stay',
+      'confirm_appeal',
       'confirm_arrival',
       'confirm_booking',
       'confirm_transfer',
@@ -63,6 +67,7 @@ describe('the exposure fragments', () => {
       'declare_paid_directly',
       'declare_settings',
       'declare_tourist_tax',
+      'declare_trader_information',
       'decline_booking_request',
       'describe_experience',
       'describe_listing',
@@ -156,6 +161,7 @@ describe('the exposure fragments', () => {
       'get_unread_messages',
       'hold_nights',
       'link_outside_calendars',
+      'list_appeals',
       'list_reports',
       'list_setting_proposals',
       'list_team_conversations',
@@ -208,6 +214,7 @@ describe('the exposure fragments', () => {
       'request_invoice',
       'resume_channel_connection',
       'retry_deposit_hold',
+      'reverse_appeal',
       'review_guest',
       'review_stay',
       'rotate_calendar_link',
@@ -256,6 +263,7 @@ describe('the exposure fragments', () => {
       'show_my_passport',
       'show_quote',
       'show_search_results',
+      'show_traveller_dashboard',
       'show_traveller_passport',
       'start_acting_as',
       'start_conversation',
@@ -384,6 +392,9 @@ describe('the exposure fragments', () => {
       ['archive_listing', 'required'],
       ['cancel_booking', 'required'],
       ['change_booking_dates', 'required'],
+      ['confirm_appeal', 'required'],
+      // Confirming an arrival pays the host, waiving a deposit gives up the venue's cover: each runs on the person's approval.
+      ['confirm_arrival', 'required'],
       ['confirm_booking', 'required'],
       ['confirm_transfer', 'required'],
       ['declare_paid_directly', 'required'],
@@ -398,9 +409,13 @@ describe('the exposure fragments', () => {
       ['refuse_setting_proposal', 'required'],
       ['reinstate_experience', 'required'],
       ['reinstate_listing', 'required'],
+      ['reverse_appeal', 'required'],
       ['set_bank_details', 'required'],
+      // Acting as an account runs on the administrator's approval (ADR 158).
+      ['start_acting_as', 'required'],
       ['uphold_report', 'required'],
       ['verify_listing', 'required'],
+      ['waive_deposit', 'required'],
     ]);
   });
 
@@ -586,6 +601,7 @@ describe('the exposure fragments', () => {
       'show_my_passport',
       'show_quote',
       'show_search_results',
+      'show_traveller_dashboard',
       'show_traveller_passport',
     ]);
   });
@@ -607,9 +623,21 @@ describe('the exposure fragments', () => {
       get_traveller_passport: 'show_traveller_passport',
       search_experiences: 'show_experiences',
       get_experience: 'show_experience',
+      get_my_bookings: 'show_traveller_dashboard',
     };
     const described = Object.fromEntries(exposures.map(exposure => [exposure.mcp.name, exposure.mcp.description]));
     for (const [tool, view] of Object.entries(twins))
       expect([tool, described[tool]]).toEqual([tool, expect.stringContaining(view)]);
+  });
+
+  it('tell the assistant that a stay confirmed is not paid yet, and to ask for the payment at once, before it lapses', () => {
+    const confirm = exposures.find(exposure => exposure.mcp.name === 'confirm_booking')!.mcp.description;
+    expect(confirm).toContain('not paid yet');
+    expect(confirm).toContain('get_booking_payment');
+    expect(confirm).toContain('"PayBooking"');
+    expect(confirm).toContain('without waiting to be asked');
+    // The server's instructions say it too, for a client that reads them before any tool.
+    expect(INSTRUCTIONS).toContain('A booking confirmed is not paid yet');
+    expect(INSTRUCTIONS).toContain('(PayBooking) in the same turn');
   });
 });

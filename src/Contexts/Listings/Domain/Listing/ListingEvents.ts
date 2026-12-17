@@ -98,14 +98,23 @@ export class ListingSuspendedByModerationEvent extends DomainEvent<{ listingId: 
 
 /**
  * An administrator reinstated a listing that moderation suspended: it is published again, with the note that says why, and the
- * administrator who decided it and when (the audit log, feature 67). `at` is an ISO 8601 instant.
+ * administrator who decided it and when (the audit log, feature 67). `at` is an ISO 8601 instant. Its host and title are those the host
+ * is told with (ADR 154).
  */
 export class ListingReinstatedEvent extends DomainEvent<{
   listingId: string;
   note: string;
   adminId: string;
   at: string;
+  hostId: string;
+  title: string;
 }> {}
+
+/**
+ * The upheld decision that suspended a listing by moderation was reversed on appeal (ADR 154): it is published again, found and booked
+ * as before, as a reinstatement makes it. Moderation told its host; nothing is told here.
+ */
+export class ListingModerationSuspensionLiftedEvent extends DomainEvent<{ listingId: string }> {}
 
 /**
  * An administrator verified a listing: it is where it says it is, as the note says it was checked, and the administrator who

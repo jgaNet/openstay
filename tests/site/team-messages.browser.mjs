@@ -355,7 +355,8 @@ test('an administrator chooses accounts by their email', async () => {
     await page.fill('#team-text', 'Une question sur votre annonce');
     await page.click('#send');
     await page.waitForFunction(() => location.hash === '#t1');
-    assert.deepEqual(w.sent.at(-1), {
+    // Opening the new conversation marks it read too, sometimes before this line: the message is the last one sent.
+    assert.deepEqual(w.sent.filter(each => !('read' in each)).at(-1), {
       audience: { kind: 'accounts', accountIds: ['a1'] },
       text: 'Une question sur votre annonce',
     });

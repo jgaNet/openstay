@@ -5,6 +5,7 @@ import {
   photoOriginsOf,
   viewContent,
   viewMeta,
+  calledByViewMeta,
   viewOutput,
   viewResource,
   asViewed,
@@ -46,7 +47,16 @@ describe('the MCP Apps views', () => {
     expect(viewMeta(preview)).toEqual({
       ui: { resourceUri: preview.uri, visibility: ['model', 'app'] },
       'openai/outputTemplate': preview.uri,
+      'openai/widgetAccessible': true,
     });
+  });
+
+  it('declare a tool a view calls callable from a view, without a view of its own, and say nothing of one no view calls', () => {
+    expect(calledByViewMeta('get_host_occupancy')).toEqual({
+      ui: { visibility: ['model', 'app'] },
+      'openai/widgetAccessible': true,
+    });
+    expect(calledByViewMeta('get_host_bookings')).toBeUndefined();
   });
 
   it('let a frame load images from the photos’ origins and nowhere else, connect nowhere, frame nothing', () => {

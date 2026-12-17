@@ -11,12 +11,18 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 import { loadExposures } from './exposure';
 import { operations } from './operations';
 import { AkosteMcpServer, refusalOf, type McpSession } from './AkosteMcpServer';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * An administrator acting as an account through their assistant (ADR 125): the account found by its email, a session started with
- * start_acting_as, and from then on a host's tool, called with the token the administrator signed in with, runs as the account on its
- * listing; stop_acting_as and get_acting_session run as the administrator; once stopped, the same tool is the administrator's again,
- * and refused.
+ * start_acting_as on the administrator's approval (ADR 158), and from then on a host's tool, called with the token the administrator
+ * signed in with, runs as the account on its listing; stop_acting_as and get_acting_session run as the administrator; once stopped,
+ * the same tool is the administrator's again, and refused. A session the administrator started elsewhere, or for another assistant,
+ * leaves an assistant's calls the administrator's own.
  */
 let app: FastifyApplication;
 let api: string;
@@ -26,7 +32,8 @@ const REASON = 'The owner asked us to add the settings to their listing';
 const exposures = loadExposures(process.cwd());
 
 beforeAll(async () => {
-  app = await createApplication({ adminEmails: ADMIN });
+  app = await createApplication({ databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()), adminEmails: ADMIN });
+  administrators = administratorSignUp(suiteDatabaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -61,8 +68,13 @@ async function command(method: string, path: string, body: unknown, token: strin
 }
 
 async function account(email: string, roles: string[]): Promise<{ token: string; id: string }> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const { token } = (await login.json()) as { token: string };
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };
@@ -114,6 +126,31 @@ async function mcp(session: McpSession): Promise<{ client: Client; close(): Prom
   };
 }
 
+/** The administrator asks for the approval through the assistant, and grants it on the page: the session starts then (ADR 158). */
+async function approvedActing(
+  client: Client,
+  token: string,
+  account: { id: string; digest: string },
+  reason = REASON,
+): Promise<string> {
+  const asked = await client.callTool({
+    name: 'request_approval',
+    arguments: {
+      operation: 'StartActingAs',
+      intentionId: account.id,
+      digest: account.digest,
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      arguments: { reason },
+    },
+  });
+  expect(asked.isError).toBeFalsy();
+  const { id } = structured(asked) as { id: string };
+  expect((await command('POST', `/accounts/me/approvals/${id}/grant`, undefined, token)).status).toBe('SUCCESS');
+  const waited = structured(await client.callTool({ name: 'wait_for_approval', arguments: { approvalId: id } }));
+  expect(waited).toMatchObject({ status: 'executed' });
+  return id;
+}
+
 const structured = (result: unknown) => (result as { structuredContent?: Record<string, unknown> }).structuredContent!;
 const refusal = (result: unknown) => refusalOf(result as { isError?: boolean; content?: unknown[] });
 
@@ -129,7 +166,10 @@ describe('acting as an account over MCP (ADR 125)', () => {
     const { secret } = (await (await request('POST', '/accounts/me/2fa', {}, admin.token)).json()) as {
       secret: string;
     };
-    expect((await request('POST', '/accounts/me/2fa/confirm', { code: codeOf(secret) }, admin.token)).status).toBe(200);
+    const confirmed = await request('POST', '/accounts/me/2fa/confirm', { code: codeOf(secret) }, admin.token);
+    expect(confirmed.status).toBe(200);
+    // Every session before ended with it: the administrator goes on with the token it was answered (ADR 155).
+    admin.token = ((await confirmed.json()) as { token: string }).token;
     const listingId = (
       await command(
         'POST',
@@ -167,11 +207,20 @@ describe('acting as an account over MCP (ADR 125)', () => {
       roles: ['host'],
       twoFactor: false,
       suspended: false,
+      digest: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
 
+    // Without the administrator's approval, nothing starts.
+    expect(
+      refusal(await client.callTool({ name: 'start_acting_as', arguments: { accountId: host.id, reason: REASON } })),
+    ).toMatchObject({ error: 'ApprovalRequired', status: 403 });
+    expect((await declare()).isError).toBe(true);
+
+    // Granting starts it; the call with the approval answers the session without starting another.
+    const approvalId = await approvedActing(client, admin.token, found as { id: string; digest: string });
     const started = await client.callTool({
       name: 'start_acting_as',
-      arguments: { accountId: host.id, reason: REASON },
+      arguments: { accountId: host.id, reason: REASON, approvalId },
     });
     expect(started.isError).toBeFalsy();
     const session = structured(started) as { id: string; accountId: string; endsAt: string };
@@ -181,10 +230,19 @@ describe('acting as an account over MCP (ADR 125)', () => {
     const declared = await declare();
     expect(declared.isError).toBeFalsy();
     expect((structured(declared) as { settings?: string[] }).settings).toEqual(['seaside']);
-    // Starting again runs as the host too, naming the administrator: one session at a time.
+    // Another assistant of the same administrator does not act through this session: its calls stay the administrator's.
+    const other = await mcp({
+      auth: { subjectId: admin.id, role: 'USER' },
+      agent: { clientId: 'another-assistant', scopes: SCOPES },
+    });
     expect(
-      refusal(await client.callTool({ name: 'start_acting_as', arguments: { accountId: host.id, reason: REASON } })),
-    ).toMatchObject({ error: 'AlreadyActing', status: 422 });
+      (await other.client.callTool({ name: 'declare_settings', arguments: { listingId, settings: ['quiet'] } }))
+        .isError,
+    ).toBe(true);
+    expect(structured(await other.client.callTool({ name: 'get_my_account', arguments: {} }))).toMatchObject({
+      id: admin.id,
+    });
+    await other.close();
 
     // Reading and stopping the session run as the administrator.
     expect(structured(await client.callTool({ name: 'get_acting_session', arguments: {} }))).toMatchObject({
@@ -244,6 +302,29 @@ describe('acting as an account over MCP (ADR 125)', () => {
     expect(((await refused.json()) as { error: string }).error).toBe('ActingSessionEnded');
   });
 
+  it('leaves an assistant’s calls the administrator’s while a session they started elsewhere is open (ADR 158)', async () => {
+    const admin = administrator!;
+    const host = await account(`mcp-acting-web-${Date.now()}@example.com`, ['host']);
+    const started = await request('POST', '/admin/acting', { accountId: host.id, reason: REASON }, admin.token);
+    expect(started.status).toBe(201);
+    const session = (await started.json()) as { id: string };
+
+    const { client, close } = await mcp({
+      auth: { subjectId: admin.id, role: 'USER' },
+      agent: { clientId: 'assistant-admin', scopes: SCOPES },
+    });
+    expect(structured(await client.callTool({ name: 'get_my_account', arguments: {} }))).toMatchObject({
+      id: admin.id,
+    });
+    // The session itself is the administrator's to read and stop, as always.
+    expect(structured(await client.callTool({ name: 'get_acting_session', arguments: {} }))).toMatchObject({
+      id: session.id,
+      accountId: host.id,
+    });
+    expect((await client.callTool({ name: 'stop_acting_as', arguments: {} })).isError).toBeFalsy();
+    await close();
+  });
+
   it('refuses the acting tools to anyone who is not an administrator, and runs nobody else’s calls as another account', async () => {
     const host = await account(`mcp-acting-other-${Date.now()}@example.com`, ['host']);
     const { client, close } = await mcp({
@@ -253,7 +334,6 @@ describe('acting as an account over MCP (ADR 125)', () => {
 
     for (const [name, args] of [
       ['find_account_by_email', { email: ADMIN }],
-      ['start_acting_as', { accountId: host.id, reason: REASON }],
       ['get_acting_session', {}],
       ['stop_acting_as', {}],
     ] as const) {
@@ -262,6 +342,10 @@ describe('acting as an account over MCP (ADR 125)', () => {
         status: 403,
       });
     }
+    // Starting needs an approval first; one the host grants themselves is still refused by the rule.
+    expect(
+      refusal(await client.callTool({ name: 'start_acting_as', arguments: { accountId: host.id, reason: REASON } })),
+    ).toMatchObject({ error: 'ApprovalRequired', status: 403 });
     const mine = structured(await client.callTool({ name: 'get_my_account', arguments: {} }));
     expect(mine).toMatchObject({ id: host.id });
     await close();

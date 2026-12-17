@@ -56,6 +56,11 @@
     const first = units.length ? await S.call('/listings/' + encodeURIComponent(units[0])) : null;
     const unit = first && first.status === 200 ? first.data : null;
     const photos = (unit && unit.photos) || [];
+    // The consumer mediator the unit's professional host names (terms, article 6.9), shown only as an https link.
+    const mediator =
+      unit && unit.trader && unit.trader.mediator && /^https:\/\//.test(unit.trader.mediator.website)
+        ? unit.trader.mediator
+        : null;
     document.title = `${type.name} — ${establishment.name} — Akoste`;
     // A hotel's address is public: its exact point, the establishment's, or its first room's when the API has only that.
     const place = type.location || establishment.location || (unit && unit.location) || null;
@@ -75,13 +80,13 @@
       ${establishment.status !== 'published' ? `<p class="alert notice">${T.notPublished}</p>` : ''}
       ${
         photos.length
-          ? `<div class="gallery"><a class="gallery-main" href="${esc(photos[0].url)}" target="_blank" rel="noopener"><img src="${esc(photos[0].url)}" alt="${esc(type.name)}" /></a>${
+          ? `<div class="gallery"><a class="gallery-main" href="${esc(S.followable(photos[0].url) || '#')}" target="_blank" rel="noopener"><img src="${esc(photos[0].url)}" alt="${esc(type.name)}" /></a>${
               photos.length > 1
                 ? `<div class="gallery-thumbs">${photos
                     .slice(1)
                     .map(
                       ph =>
-                        `<a href="${esc(ph.url)}" target="_blank" rel="noopener"><img src="${esc(ph.url)}" alt="" loading="lazy" /></a>`,
+                        `<a href="${esc(S.followable(ph.url) || '#')}" target="_blank" rel="noopener"><img src="${esc(ph.url)}" alt="" loading="lazy" /></a>`,
                     )
                     .join('')}</div>`
                 : ''
@@ -109,6 +114,7 @@
           <li class="ok">${T.trust.held}</li>
           <li class="ok">${T.trust.hidden}</li>
           <li class="${unit && unit.trader ? 'ok' : 'no'}">${unit && unit.trader ? T.trust.trader.replace('{name}', esc(unit.trader.legalName)).replace('{number}', esc(unit.trader.registrationNumber)) : T.trust.traderUnknown}</li>
+          ${mediator ? `<li class="ok">${T.trust.mediator.replace('{name}', () => esc(mediator.name)).replace('{website}', () => `<a href="${esc(mediator.website)}" target="_blank" rel="noopener">${esc(mediator.website)}</a>`)}</li>` : ''}
           <li class="ok">${T.trust.claim}</li>
         </ul>
         <p class="alert notice trust-rule">${T.trust.never}</p>
@@ -179,7 +185,7 @@
     if (!F.checkIn.value || !F.checkOut.value) return show('error', T.needDates);
     if (F.checkOut.value <= F.checkIn.value) return show('error', T.badDates);
     if (Number(F.rooms.value) > MAX_ROOMS) F.rooms.value = MAX_ROOMS;
-    const q = new URLSearchParams([...S.params.entries()].filter(([k]) => k === 'api'));
+    const q = new URLSearchParams(S.override ? { api: S.override } : {});
     for (const k of ['checkIn', 'checkOut', 'guests', 'rooms']) q.set(k, F[k].value);
     history.replaceState(null, '', '?' + q + location.hash);
     price();

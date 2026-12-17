@@ -7,6 +7,7 @@ import type { Configuration, KoaContextWithOIDC } from 'oidc-provider';
 
 import { awaitOperation, Logger } from '@Architecture/Application';
 import { Exception } from '@Architecture/Domain';
+import { GuardedFetch } from '@Architecture/Infrastructure/Http/GuardedFetch';
 import { Role } from '@SharedKernel/Domain';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
@@ -55,9 +56,14 @@ export interface AuthorizationServerOptions {
   store: PostgresOAuthStore;
   accounts: IAccountQueries;
   logger: Logger;
-  /** What fetches a client's metadata document: the platform's, behind the library's own guards; a suite gives its own. */
+  /**
+   * What fetches a client's metadata document, its `jwks_uri` and its `sector_identifier_uri`, addresses an anonymous caller gives:
+   * the building blocks' guarded fetch when not given (ADR 157) — https, a public host checked before connecting and at the
+   * connection, each redirect checked — never the platform's own; a suite gives its own.
+   */
   fetch?: typeof fetch;
-  attempts?: SignInAttempts;
+  /** The failed sign-ins counted against guessing, the API's sign-in alike (ADR 137, ADR 159). */
+  attempts: SignInAttempts;
   /** The site's origin: the pages' mark links to it, and a forgotten password is reset there. */
   site?: string;
 }
@@ -71,7 +77,7 @@ export interface AuthorizationServerOptions {
  * The provider is built on the first request, once the issuer is known (a suite's server listens on a port of its own).
  */
 export function serveAuthorizationServer(app: FastifyApplication, options: AuthorizationServerOptions): void {
-  const attempts = options.attempts ?? new SignInAttempts();
+  const { attempts } = options;
   const pending = new PendingSignIns();
   const site = options.site;
   let built: Provider | undefined;
@@ -198,7 +204,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
       const proof = codeStep ? String(form.code ?? '').trim() : '';
       if (codeStep && !proof) return secondStep(email, 'wrongCode', 400);
 
-      if (!attempts.allowed(email)) {
+      if (!(await attempts.allowed(email))) {
         pending.drop(uid);
         return firstStep(email, 'refused');
       }
@@ -217,7 +223,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
           pending.hold(uid, { email, password });
           return secondStep(email);
         }
-        attempts.failed(email);
+        await attempts.failed(email);
         // A code that does not prove the sign-in is asked again, for the same account.
         if (codeStep && (error instanceof TwoFactorRequired || error instanceof WrongTwoFactorCode)) {
           return secondStep(email, 'wrongCode', 401);
@@ -229,7 +235,7 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
         return firstStep(email, 'refused');
       }
       pending.drop(uid);
-      attempts.succeeded(email);
+      await attempts.succeeded(email);
       const signedIn = result.data as { accountId: string; sessionEpoch: number };
       // Nothing is remembered (ADR 137): a sign-in this browser made a moment ago for another account is ended here. The
       // library would otherwise answer with its own sign-out form, posted to a page Akoste does not serve, and the person
@@ -456,7 +462,13 @@ export function serveAuthorizationServer(app: FastifyApplication, options: Autho
           },
         },
       } as Configuration['features'],
-      ...(fetchImpl ? { fetch: fetchImpl } : {}),
+      fetch: fetchImpl ?? new GuardedFetch({ timeoutMs: 2500 }).asFetch(),
+      // The library reads a client's metadata document to 5 KB; its keys and its sector identifier are bounded too (ADR 157).
+      fetchResponseBodyLimits: {
+        'client_id metadata document': 5 * 1024,
+        jwks_uri: 64 * 1024,
+        sector_identifier_uri: 64 * 1024,
+      },
       renderError: async (ctx, out) => {
         ctx.type = 'html';
         ctx.body = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Akoste</title></head><body><h1>Akoste</h1><p>${String(

@@ -4,7 +4,8 @@ mcp:
   name: find_account_by_email
   description: >-
     For an administrator: finds an account by its email, to act as it with start_acting_as — its id, its roles (traveller,
-    host), whether two-factor authentication is on and whether it is suspended. Changes nothing. Refused NotAllowed to anyone who
+    host), whether two-factor authentication is on, whether it is suspended, and the digest the approval to act as it is asked
+    with. Changes nothing. Refused NotAllowed to anyone who
     is not an administrator, NotFound when no account has the email.
   read_only: true
   risk: L1

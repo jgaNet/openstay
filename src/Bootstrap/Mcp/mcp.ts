@@ -14,14 +14,16 @@ import { StderrLogger } from './StderrLogger';
 
 // The MCP entry point over STDIO (ADR 99, phase 1): the same application as the HTTP one, built by the same
 // composition root on the database DATABASE_URL names, serving its tools to one local client, anonymous. It does
-// not listen on HTTP: the modules, the bus and the relay at start are the application's; only the channel differs.
+// not listen on HTTP, and does none of the work nobody asks for (ADR 158): no migration, no relay at start, no sweep, no
+// notice sent, no account marked — those are the API server's, and a client started against a database pays, refunds and
+// emails nobody by itself. The modules and the bus are the application's; only the channel differs.
 // Logs go to standard error, since standard output is the protocol's.
 const logger = new StderrLogger({ debug: process.env.MCP_DEBUG === 'true' });
 
 try {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error('DATABASE_URL is required: the PostgreSQL database the state is kept in');
-  const application = await createApplication({ logger, databaseUrl });
+  const application = await createApplication({ logger, databaseUrl, background: false });
   const server = new AkosteMcpServer({
     application,
     exposures: loadExposures(process.cwd()),

@@ -32,6 +32,12 @@ describe('HmacWebhookSignatures', () => {
     expect(signatures.verify(body, header(body, SECRET, at - 300), now)).toBe(true);
   });
 
+  it('refuses a body dated more than five minutes ahead, which would stay replayable until then, and accepts one at the edge', () => {
+    expect(signatures.verify(body, header(body, SECRET, at + 301), now)).toBe(false);
+    expect(signatures.verify(body, header(body, SECRET, at + 86_400), now)).toBe(false);
+    expect(signatures.verify(body, header(body, SECRET, at + 300), now)).toBe(true);
+  });
+
   it('accepts nothing when no secret is configured', () => {
     expect(new HmacWebhookSignatures(undefined).verify(body, header(body), now)).toBe(false);
   });

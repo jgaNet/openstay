@@ -16,6 +16,12 @@ export class ReviewRepliedEvent extends DomainEvent<{ reviewId: string; bookingI
 export class ReviewRemovedEvent extends DomainEvent<{ reviewId: string; bookingId: string; authorId: string }> {}
 
 /**
+ * A review removed by an upheld report is shown again, with its reply, because the decision was reversed on appeal (ADR 154): the ratings
+ * of its listing and its host count it again.
+ */
+export class ReviewRestoredEvent extends DomainEvent<{ reviewId: string; bookingId: string; authorId: string }> {}
+
+/**
  * An account other than its author reported a published review of a stay. The report has its own id, born here, and is the one the
  * integration event carries to Moderation (ADR 63): `reviewKind` is `stay` for the traveller's review and `guest` for the host's.
  */

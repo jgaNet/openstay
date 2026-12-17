@@ -412,16 +412,23 @@ export const travellerOperations: Operation[] = [
     context: 'Booking',
     anonymous: false,
     idempotent: false,
-    input: ONE('bookingId'),
+    approvable: true,
+    input: APPROVED_ACTION_INPUT(
+      'bookingId',
+      'The paid stay whose traveller says they are in',
+      'confirmation of arrival',
+    ),
     output: answer(GetArrivalInstructionsResSchema as unknown as Answers),
-    command: input => ConfirmArrivalCommandEvent.set({ bookingId: String(input.bookingId) }),
+    command: input =>
+      ConfirmArrivalCommandEvent.set({ bookingId: String(input.bookingId), approvalId: str(input.approvalId) }),
     async run(input, context, application) {
-      return publishThen(this.command!, input, context, () =>
-        application
-          .getModule('Booking')
-          .getQuery(GetArrivalInstructionsQueryHandler)
-          .handle({ bookingId: String(input.bookingId) }, context),
-      );
+      return publishThen(this.command!, input, context, result => this.answer!(input, result, context, application));
+    },
+    async answer(input, _result, context, application) {
+      return application
+        .getModule('Booking')
+        .getQuery(GetArrivalInstructionsQueryHandler)
+        .handle({ bookingId: String(input.bookingId) }, context);
     },
   },
 ];

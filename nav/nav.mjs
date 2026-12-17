@@ -55,6 +55,9 @@ const PAGES = [
   'admin/messages/',
   'admin/settings/',
   'admin/moderation/',
+  'admin/reports/',
+  'admin/terms/',
+  'appeal/',
 ];
 
 const WORDS = {
@@ -185,6 +188,8 @@ const ACCOUNT = [
       'admin/messages/',
       'admin/settings/',
       'admin/moderation/',
+      'admin/reports/',
+      'admin/terms/',
       'approvals/',
     ],
   },

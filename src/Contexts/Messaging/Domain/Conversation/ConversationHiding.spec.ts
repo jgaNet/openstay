@@ -1,7 +1,7 @@
 import { Id } from '@Architecture/Domain';
 
 import { Conversation, ConversationAccess } from './Conversation';
-import { MessageHiddenEvent } from './ConversationEvents';
+import { MessageHiddenEvent, MessageShownAgainEvent } from './ConversationEvents';
 import { MessageText } from './MessageText';
 import { ReportReason } from './ReportReason';
 
@@ -79,5 +79,20 @@ describe('Conversation hiding (an upheld report)', () => {
     const reported = conversation.report(access(host), fromTraveller, ReportReason.create('Scam').data!, new Date());
 
     expect(reported.isFailure()).toBe(true);
+  });
+
+  it('shows a hidden message again when its decision is reversed, once (ADR 154)', () => {
+    const { conversation, fromTraveller } = setup();
+    conversation.hide(fromTraveller);
+    conversation.pullDomainEvents();
+
+    expect(conversation.showAgain(fromTraveller).isSuccess()).toBe(true);
+    const [event] = conversation.pullDomainEvents();
+    expect(event).toBeInstanceOf(MessageShownAgainEvent);
+    expect(conversation.toSnapshot().hiddenMessageIds).toEqual([]);
+
+    expect(conversation.showAgain(fromTraveller).isSuccess()).toBe(true);
+    expect(conversation.pullDomainEvents()).toEqual([]);
+    expect(conversation.showAgain(Id.generate().value).isFailure()).toBe(true);
   });
 });

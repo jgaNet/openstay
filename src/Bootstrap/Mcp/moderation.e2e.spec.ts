@@ -8,6 +8,11 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 import { loadExposures } from './exposure';
 import { operations } from './operations';
 import { AkosteMcpServer, refusalOf, type McpSession } from './AkosteMcpServer';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * An administrator's decisions through an assistant (ADR 117): the queues read under moderation:read, a verification request named
@@ -18,11 +23,18 @@ import { AkosteMcpServer, refusalOf, type McpSession } from './AkosteMcpServer';
 let app: FastifyApplication;
 let api: string;
 const ADMIN = `mcp-moderation-admin-${Date.now()}@example.com`;
+/** A second administrator, who answers the appeal of a decision the first took (ADR 154). */
+const SECOND_ADMIN = `mcp-moderation-admin-2-${Date.now()}@example.com`;
 const SITE = 'https://site.example';
 const exposures = loadExposures(process.cwd());
 
 beforeAll(async () => {
-  app = await createApplication({ adminEmails: ADMIN, webOrigins: [SITE] });
+  app = await createApplication({
+    databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()),
+    adminEmails: `${ADMIN},${SECOND_ADMIN}`,
+    webOrigins: [SITE],
+  });
+  administrators = administratorSignUp(suiteDatabaseUrl, `${ADMIN},${SECOND_ADMIN}`);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -58,8 +70,13 @@ async function command(method: string, path: string, body: unknown, token: strin
 }
 
 async function account(email: string, roles: string[]): Promise<{ token: string; id: string }> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const { token } = (await login.json()) as { token: string };
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };
@@ -353,6 +370,56 @@ describe('the administrators’ decisions over MCP (ADR 117)', () => {
       arguments: { listingId, note: 'The host proved the photos are theirs', approvalId: reinstatement },
     });
     expect(structured(reinstated)).toEqual({ id: listingId, status: 'published' });
+    await close();
+  });
+
+  it('lets the host appeal an upheld decision, and another administrator reverse it on the approval (ADR 154)', async () => {
+    const login = await request('POST', '/accounts/login', { email: ADMIN, password: 'a-long-password' });
+    const adminToken = login.ok
+      ? ((await login.json()) as { token: string }).token
+      : (await account(ADMIN, ['traveller'])).token;
+    const second = await account(SECOND_ADMIN, ['traveller']);
+    const host = await account(`mcp-appeal-host-${Date.now()}@example.com`, ['host']);
+    const traveller = await account(`mcp-appeal-traveller-${Date.now()}@example.com`, ['traveller']);
+    const listingId = await listing(host.token, true);
+    const made = await request('POST', `/listings/${listingId}/report`, { reason: 'scam' }, traveller.token);
+    const { id: reportId } = (await made.json()) as { id: string };
+    expect(
+      (await request('POST', `/admin/reports/${reportId}/uphold`, { note: 'Not as shown' }, adminToken)).status,
+    ).toBe(200);
+
+    const owner = await mcp({
+      auth: { subjectId: host.id, role: 'USER' },
+      agent: { clientId: 'assistant-host', scopes: ['profile:write'] },
+    });
+    const appealed = await owner.client.callTool({
+      name: 'appeal_report',
+      arguments: { reportId, reason: 'The photos are of my flat' },
+    });
+    expect(structured(appealed)).toEqual({ id: reportId, appeal: 'open' });
+    await owner.close();
+
+    const { client, close } = await mcp({
+      auth: { subjectId: second.id, role: 'USER' },
+      agent: { clientId: 'assistant-admin-2', scopes: MODERATION },
+    });
+    const appeals = structured(await client.callTool({ name: 'list_appeals', arguments: {} })) as {
+      items: { reportId: string; digest: string }[];
+    };
+    const appeal = appeals.items.find(each => each.reportId === reportId)!;
+    expect(appeal).toBeDefined();
+    expect(
+      refusal(await client.callTool({ name: 'reverse_appeal', arguments: { reportId, note: 'They are his' } })),
+    ).toMatchObject({ error: expect.any(String) });
+
+    const reversal = await approved(client, second.token, 'ReverseAppeal', reportId, appeal.digest, {
+      note: 'The host showed the photos are of the flat',
+    });
+    const reversed = await client.callTool({
+      name: 'reverse_appeal',
+      arguments: { reportId, note: 'The host showed the photos are of the flat', approvalId: reversal },
+    });
+    expect(structured(reversed)).toEqual({ id: reportId, appeal: 'reversed' });
     await close();
   });
 

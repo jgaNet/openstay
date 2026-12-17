@@ -6,7 +6,9 @@ import { INoticePush } from '@Contexts/Notifications/Application/Ports/INoticePu
 import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
 import { PushKeyView } from '@Contexts/Notifications/Domain/PushSubscription/ReadModels';
 import { IPushKeyQueries } from '@Contexts/Notifications/Domain/PushSubscription/Ports/IPushKeyQueries';
-import { recipientOf } from '@Contexts/Notifications/Infrastructure/NoticeEmails';
+import { frenchTypography } from '@Contexts/Notifications/Infrastructure/FrenchTypography';
+import { awaitsPayment } from '@Contexts/Notifications/Domain/Notice/DTOs';
+import { deadline, payWithin, recipientOf, stayDays } from '@Contexts/Notifications/Infrastructure/NoticeEmails';
 
 /** The VAPID key pair the pushes are signed with, and who sends them (a `mailto:` or an https address), from the configuration. */
 export interface VapidKeys {
@@ -35,9 +37,13 @@ const PUSHED = new Set([
   'team-message',
   'booking-requested',
   'booking-confirmed',
+  'booking-lapsed',
+  'payment-reminder',
   'booking-cancelled',
+  'host-booking-cancelled',
   'outside-calendar-stopped',
   'outside-calendar-answering',
+  'bank-details-changed',
 ]);
 
 /** A day: a push the device has not fetched by then is dropped by the push service; the email still says it. */
@@ -49,6 +55,13 @@ const TTL_SECONDS = 86_400;
  * that is not pushed.
  */
 export function pushMessageOf(notice: NoticeToSend, site: string): PushMessage | null {
+  const message = pushWordsOf(notice, site);
+  if (!message || !notice.lang.toLowerCase().startsWith('fr')) return message;
+  return { ...message, title: frenchTypography(message.title), body: frenchTypography(message.body) };
+}
+
+/** The push's words as they are written, before French typography holds their signs to their words. */
+function pushWordsOf(notice: NoticeToSend, site: string): PushMessage | null {
   if (!PUSHED.has(notice.kind)) return null;
   const fr = notice.lang.toLowerCase().startsWith('fr');
   const root = site.replace(/\/+$/, '');
@@ -79,22 +92,87 @@ export function pushMessageOf(notice: NoticeToSend, site: string): PushMessage |
         url: page(`request/#${encodeURIComponent(notice.bookingId)}`),
         tag,
       };
-    case 'booking-confirmed':
+    case 'booking-confirmed': {
+      // A stay that owes a payment is booked, not confirmed: it awaits its payment (the payment-deadline storm, ADR 165).
+      if (awaitsPayment(notice)) {
+        const by = notice.dueBy ? deadline(notice.dueBy, notice.timeZone ?? null, notice.lang) : null;
+        const within =
+          typeof notice.payWithinMinutes === 'number' ? payWithin(notice.payWithinMinutes, notice.lang) : null;
+        const until = by
+          ? fr
+            ? ` Le voyageur a jusqu'au ${by} pour le payer.`
+            : ` The traveller has until ${by} to pay for it.`
+          : within
+            ? fr
+              ? ` Le voyageur a ${within} pour le payer.`
+              : ` The traveller has ${within} to pay for it.`
+            : '';
+        return {
+          title: fr ? 'Nouvelle réservation – en attente de paiement' : 'New booking – awaiting payment',
+          body: fr
+            ? `Un séjour vient d'être réservé dans votre logement ; il n'est pas encore payé.${until}`
+            : `A stay was just booked at your place; it is not paid yet.${until}`,
+          url: page('host/'),
+          tag,
+        };
+      }
       return {
         title: fr ? 'Réservation confirmée' : 'Booking confirmed',
         body: fr ? "Un séjour vient d'être réservé dans votre logement." : 'A stay was just booked at your place.',
         url: page('host/'),
         tag,
       };
-    case 'booking-cancelled':
+    }
+    case 'booking-lapsed':
       return {
-        title: fr ? 'Réservation annulée' : 'Booking cancelled',
+        title: fr ? 'Réservation caduque' : 'Booking lapsed',
         body: fr
-          ? 'Votre séjour a été annulé par Akoste. Ce qui vous est dû vous sera remboursé.'
-          : 'Your stay was cancelled by Akoste. What you are owed will be refunded.',
+          ? "Le voyageur n'a pas payé à temps : la réservation est caduque et ses nuits sont de nouveau libres."
+          : 'The traveller did not pay in time: the booking lapsed and its nights are free again.',
+        url: page('host/'),
+        tag,
+      };
+    case 'payment-reminder': {
+      const within = payWithin(notice.payWithinMinutes, notice.lang);
+      return {
+        title: fr ? 'Payez votre séjour' : 'Pay for your stay',
+        body: fr
+          ? `Plus que ${within} pour payer votre réservation, sinon elle devient caduque.`
+          : `${within} left to pay for your booking, or it lapses.`.replace(/^./, c => c.toUpperCase()),
         url: page(`bookings/#${encodeURIComponent(notice.bookingId)}`),
         tag,
       };
+    }
+    case 'booking-cancelled': {
+      const days = stayDays(notice.checkIn, notice.checkOut, notice.lang);
+      const byHost = notice.by === 'host';
+      return {
+        title: fr ? 'Réservation annulée' : 'Booking cancelled',
+        body: fr
+          ? `Votre séjour${days ? ` ${days}` : ''} a été annulé ${byHost ? 'par votre hôte' : 'par Akoste'}. ` +
+            (byHost
+              ? 'Ce que vous avez payé vous sera remboursé en totalité.'
+              : 'Ce qui vous est dû vous sera remboursé.')
+          : `Your stay${days ? ` ${days}` : ''} was cancelled ${byHost ? 'by your host' : 'by Akoste'}. ` +
+            (byHost ? 'What you paid will be refunded in full.' : 'What you are owed will be refunded.'),
+        url: page(`bookings/#${encodeURIComponent(notice.bookingId)}`),
+        tag,
+      };
+    }
+    case 'host-booking-cancelled': {
+      const days = stayDays(notice.checkIn, notice.checkOut, notice.lang);
+      const byTraveller = notice.by === 'traveller';
+      return {
+        title: fr ? 'Séjour annulé' : 'Stay cancelled',
+        body: fr
+          ? `${byTraveller ? 'Le voyageur a annulé son séjour' : 'Akoste a annulé le séjour'}${days ? ` ${days}` : ''} : ` +
+            'ses nuits sont de nouveau libres.'
+          : `${byTraveller ? 'The traveller cancelled their stay' : 'Akoste cancelled the stay'}${days ? ` ${days}` : ''}: ` +
+            'its nights are free again.',
+        url: page('host/'),
+        tag,
+      };
+    }
     // An outside calendar's health (the calendar-sync-health storm): nights booked elsewhere are not blocked while it is silent.
     case 'outside-calendar-stopped':
       return {
@@ -113,6 +191,16 @@ export function pushMessageOf(notice: NoticeToSend, site: string): PushMessage |
           : 'The calendar your place follows answers again.',
         url: page(`host/#${encodeURIComponent(notice.listingId)}`),
         tag: `outside-calendar-${notice.listingId}`,
+      };
+    // A change of IBAN (ADR 156): a host who did not make it must hear it before travellers pay to it.
+    case 'bank-details-changed':
+      return {
+        title: fr ? 'IBAN changé' : 'IBAN changed',
+        body: fr
+          ? `L'IBAN sur lequel les voyageurs vous paient se termine maintenant par ${notice.ibanEnding}. Si ce n'est pas vous, écrivez au support.`
+          : `The IBAN travellers pay you on now ends in ${notice.ibanEnding}. If it was not you, write to support.`,
+        url: page('support/'),
+        tag,
       };
     default:
       return null;

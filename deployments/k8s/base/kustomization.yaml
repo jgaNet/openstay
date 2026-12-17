@@ -9,3 +9,4 @@ labels:
 resources:
   - postgres.yaml
   - api.yaml
+  - network-policies.yaml

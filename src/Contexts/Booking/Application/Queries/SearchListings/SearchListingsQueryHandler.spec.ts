@@ -113,6 +113,9 @@ class FakeListingTerms implements IListingTerms {
   async arrivalOf(): Promise<null> {
     return null;
   }
+  async timeZoneOf(): Promise<null> {
+    return null;
+  }
 
   async findByHost(hostId: string): Promise<ListingTerms[]> {
     return this.answer.filter(listing => listing.hostId === hostId);

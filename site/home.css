@@ -1965,6 +1965,10 @@ html:not(.is-admin) [data-when='admin'] {
   html.signed-in body {
     padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   }
+  /* The menu ends above the shortcuts, which would otherwise cover its last links and the sign-out button. */
+  html.signed-in .nav-panel {
+    max-height: calc(100dvh - 64px - env(safe-area-inset-top, 0px) - 64px - env(safe-area-inset-bottom, 0px));
+  }
 }
 @media (max-width: 760px) and (display-mode: standalone) {
   .tabbar a {
@@ -2531,4 +2535,35 @@ html.has-avatar-photo .avatar {
   .hp-chat {
     padding: 16px;
   }
+}
+
+/* The wheel a page shows while it waits (api.js): on a button at work, on a link to another site being followed, beside
+   a message that says what is awaited. It turns only for a person who has not asked for less motion. */
+.spinner {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin-inline-end: 0.5em;
+  vertical-align: -0.15em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  opacity: 0.8;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spinner {
+    animation: spinner-turn 0.8s linear infinite;
+  }
+}
+@keyframes spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.is-busy {
+  cursor: progress;
+}
+a.is-busy {
+  pointer-events: none;
 }

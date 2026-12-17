@@ -1,6 +1,8 @@
 // The front end's client of the Akoste API, shared by the account and booking pages: on another origin, with a
 // bearer token, never a cookie (FastifyApplication.ts, CORS for WEB_ORIGINS). The API's address comes from
-// <meta name="akoste-api">, or from ?api= for a local try; with neither the pages say pre-launch and send nothing.
+// <meta name="akoste-api">, or from ?api= for a local try (only on a page served from this machine, and only an http(s)
+// address: anywhere else the parameter is ignored, so that a link cannot send the token or a password elsewhere); with
+// neither the pages say pre-launch and send nothing.
 // A command is accepted at once (202) and followed at /operations/{id} by the account that made it; a refusal is
 // the name of the rule, which each page translates.
 window.Akoste = (() => {
@@ -19,9 +21,29 @@ window.Akoste = (() => {
     }
   }
   const params = new URLSearchParams(location.search);
+  // A page served from this machine (local development, the browser tests): the only place ?api= is heard.
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  /** The address `value` names, when the page may go to it: https, or http on a local page; null otherwise. */
+  const followable = value => {
+    if (typeof value !== 'string' || !value) return null;
+    try {
+      const url = new URL(value, location.href);
+      return url.protocol === 'https:' || (local && url.protocol === 'http:') ? url.href : null;
+    } catch {
+      return null;
+    }
+  };
+  const override = local && followable(params.get('api')) ? params.get('api') : '';
   const meta = document.querySelector('meta[name="akoste-api"]');
-  const api = (params.get('api') || (meta && meta.content) || '').replace(/\/$/, '');
-  const keep = params.get('api') ? '?api=' + encodeURIComponent(params.get('api')) : '';
+  const api = (override || (meta && meta.content) || '').replace(/\/$/, '');
+  const keep = override ? '?api=' + encodeURIComponent(override) : '';
+  /** The page's own query, as a link to another page carries it on: without an ?api= this page does not hear. */
+  const search = (() => {
+    if (override || !params.has('api')) return location.search;
+    const rest = new URLSearchParams(params);
+    rest.delete('api');
+    return rest.size ? '?' + rest : '';
+  })();
   // No API yet, but the examples: the reads are answered from them, so that the pages show the pre-launch site.
   const demo = !api && !!window.AKOSTE_EXAMPLES;
   const TOKEN = 'akoste.token';
@@ -56,6 +78,9 @@ window.Akoste = (() => {
 
   async function call(path, { method = 'GET', body, auth, raw, language } = {}) {
     if (demo) return window.AKOSTE_EXAMPLES.answer(path, method);
+    // A path of the API, never an address: what is appended to `api` cannot name another host (the token goes there only).
+    if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//'))
+      throw new Error('Not a path of the API');
     const headers = { accept: 'application/json' };
     if (raw) headers['content-type'] = 'application/octet-stream';
     else if (body !== undefined) headers['content-type'] = 'application/json';
@@ -246,16 +271,22 @@ window.Akoste = (() => {
       if (outcome.status !== 'SUCCESS') return refuse('error', outcome.error, reason(outcome.error));
       return outcome;
     }
+    // A button at work shows it: disabled, a turning wheel beside "One moment…", aria-busy for a screen reader.
     const busy = async (button, work) => {
       const label = button.textContent;
       button.disabled = true;
+      button.classList.add('is-busy');
+      button.setAttribute('aria-busy', 'true');
       button.textContent = T.working;
+      button.prepend(wheel());
       try {
         await work();
       } catch {
         show('error', T.network);
       } finally {
         button.disabled = false;
+        button.classList.remove('is-busy');
+        button.removeAttribute('aria-busy');
         button.textContent = label;
       }
     };
@@ -264,6 +295,52 @@ window.Akoste = (() => {
 
   const money = (cents, currency, locale) =>
     new Intl.NumberFormat(locale, { style: 'currency', currency: currency || 'EUR' }).format((cents || 0) / 100);
+  // A price line's label, as the API answers it (in English), in the reader's language; a label it does not know is shown as is.
+  const LINE_LABELS = {
+    fr: {
+      Nights: 'Nuits',
+      'Cleaning fee': 'Frais de ménage',
+      'Tourist tax': 'Taxe de séjour',
+      'Platform share': 'Part de la plateforme',
+      'Extra guests': 'Voyageurs supplémentaires',
+      'Weekly discount': 'Réduction à la semaine',
+      'Monthly discount': 'Réduction au mois',
+      'Last-minute discount': 'Réduction de dernière minute',
+      'Promotion code': 'Code promotionnel',
+    },
+  };
+  // The assistants whose own home a page sends the person back to, by the name the client gave when it connected: only these
+  // addresses are ever linked, never one a client says, so a client naming itself after one only sends the person to that
+  // assistant's own home.
+  const ASSISTANTS = [
+    { match: /chatgpt|openai/i, name: 'ChatGPT', home: 'https://chatgpt.com/' },
+    { match: /claude|anthropic/i, name: 'Claude', home: 'https://claude.ai/' },
+  ];
+  const assistantOf = name => ASSISTANTS.find(x => x.match.test(name || '')) || null;
+  // An approved payment leaves for the provider's page and comes back to the bookings page: the assistant that asked for it is
+  // kept in the tab for that booking, so that the person is sent back to it once they have paid.
+  const RETURN_TO = 'akoste.returnTo';
+  const returnTo = {
+    keep(booking, client) {
+      try {
+        sessionStorage.setItem(RETURN_TO, JSON.stringify({ booking, client: client || null }));
+      } catch {
+        /* no storage: the person goes back on their own */
+      }
+    },
+    /** The assistant to go back to after paying for `booking`, once: null when none was kept for it. */
+    take(booking) {
+      try {
+        const kept = JSON.parse(sessionStorage.getItem(RETURN_TO) || 'null');
+        if (!kept || !booking || kept.booking !== booking) return null;
+        sessionStorage.removeItem(RETURN_TO);
+        return { client: typeof kept.client === 'string' ? kept.client : null };
+      } catch {
+        return null;
+      }
+    },
+  };
+  const lineLabel = (label, locale) => (LINE_LABELS[String(locale || '').slice(0, 2)] || {})[label] || label;
   const day = (iso, locale) =>
     new Date(iso + (iso.length === 10 ? 'T00:00:00' : '')).toLocaleDateString(locale, { dateStyle: 'long' });
   const when = (iso, locale) => new Date(iso).toLocaleString(locale, { dateStyle: 'long', timeStyle: 'short' });
@@ -325,6 +402,36 @@ window.Akoste = (() => {
       : Promise.resolve(null);
   if ('serviceWorker' in navigator && !demo) worker().catch(() => null);
 
+  // The wheel a page shows while it waits: on a button at work, beside a message that says what is awaited.
+  const wheel = () => {
+    const el = document.createElement('span');
+    el.className = 'spinner';
+    el.setAttribute('aria-hidden', 'true');
+    return el;
+  };
+  /** A message of the page that says what it waits for, with the wheel: `text` is HTML the caller escaped. */
+  const waiting = (text, extra = '') =>
+    `<p class="alert notice waiting${extra ? ' ' + extra : ''}" role="status"><span class="spinner" aria-hidden="true"></span>${text}</p>`;
+  // A link marked data-leaves goes to another site (the payment provider, the assistant), which can take a moment to
+  // load: once followed in this tab, it shows the wheel until the page is left. Back to this page (the browser's own
+  // cache), it is as it was.
+  document.addEventListener('click', e => {
+    const a = e.target instanceof Element && e.target.closest('a[data-leaves]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (a.target && a.target !== '_self') return;
+    if (a.classList.contains('is-busy')) return;
+    a.classList.add('is-busy');
+    a.setAttribute('aria-busy', 'true');
+    a.prepend(wheel());
+  });
+  window.addEventListener('pageshow', () => {
+    for (const a of document.querySelectorAll('a[data-leaves].is-busy')) {
+      a.classList.remove('is-busy');
+      a.removeAttribute('aria-busy');
+      a.querySelector(':scope > .spinner')?.remove();
+    }
+  });
+
   const start = () => {
     actingBanner();
     unreadBadge();
@@ -336,6 +443,10 @@ window.Akoste = (() => {
     api,
     demo,
     keep,
+    search,
+    override,
+    local,
+    followable,
     token,
     call,
     callKept,
@@ -343,6 +454,10 @@ window.Akoste = (() => {
     settled,
     page,
     money,
+    lineLabel,
+    assistantOf,
+    returnTo,
+    waiting,
     day,
     when,
     esc,

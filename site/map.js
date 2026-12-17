@@ -23,7 +23,7 @@ window.AkosteMap = (() => {
   }
   const TEXTS = {
     fr: {
-      approximate: "Position à {m} m près : l'hôte vous donne l'adresse exacte une fois le séjour réservé.",
+      approximate: "Position à {m} m près : l'hôte vous donne l'adresse exacte une fois le séjour réservé.",
       searchHere: 'Chercher dans cette zone',
       find: 'Trouver',
       address: 'Une adresse',

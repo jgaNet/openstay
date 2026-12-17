@@ -5,7 +5,9 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
  * Two-factor sign-in over HTTP (request 77): a secret is asked for and confirmed with a code, ten recovery codes come back, sign-in
- * asks for a second proof, a code and a recovery code are each used once, and turning it off spends the recovery codes. The codes the
+ * asks for a second proof, a code and a recovery code are each used once, and turning it off, with the password, spends the recovery
+ * codes. Turning it on or off ends every other session and answers the caller's new token; wrong codes and passwords given to it are
+ * counted, and five within a quarter of an hour refuse every proof (ADR 155). The codes the
  * test gives are the RFC 6238 codes of the machine's clock, as an authenticator app shows them: computed here, apart from the code
  * under test, so that the test checks it against the standard rather than against itself.
  */
@@ -70,14 +72,20 @@ async function signedIn(email: string): Promise<string> {
   return ((await login.json()) as { token: string }).token;
 }
 
-/** Turns two-factor sign-in on for the token's account; answers the secret and the recovery codes. */
-async function turnedOn(token: string): Promise<{ secret: string; recoveryCodes: string[] }> {
+/**
+ * Turns two-factor sign-in on for the token's account; answers the secret, the recovery codes, and the caller's new token: every
+ * other session ended, the one the token was issued for among them (ADR 155).
+ */
+async function turnedOn(token: string): Promise<{ secret: string; recoveryCodes: string[]; token: string }> {
   const { secret } = (await (await post('/accounts/me/2fa', {}, token)).json()) as { secret: string };
   const confirmed = await post('/accounts/me/2fa/confirm', { code: codeOf(secret) }, token);
   expect(confirmed.status).toBe(200);
-  const { recoveryCodes } = (await confirmed.json()) as { recoveryCodes: string[] };
-  return { secret, recoveryCodes };
+  const answer = (await confirmed.json()) as { recoveryCodes: string[]; token: string };
+  return { secret, recoveryCodes: answer.recoveryCodes, token: answer.token };
 }
+
+const refusedToken = async (token: string) =>
+  (await fetch(`${api}/accounts/me`, { headers: { authorization: `Bearer ${token}` } })).status === 401;
 
 describe('POST /v1/accounts/me/2fa', () => {
   it('refuses a request with no one signed in', async () => {
@@ -108,11 +116,27 @@ describe('POST /v1/accounts/me/2fa/confirm', () => {
 
   it('answers ten different recovery codes and turns two-factor sign-in on', async () => {
     const token = await signedIn('confirmed@example.com');
-    const { recoveryCodes } = await turnedOn(token);
+    const { recoveryCodes, token: renewed } = await turnedOn(token);
 
     expect(recoveryCodes).toHaveLength(10);
     expect(new Set(recoveryCodes).size).toBe(10);
-    expect((await me(token)).twoFactor).toBe(true);
+    expect((await me(renewed)).twoFactor).toBe(true);
+    // Every session from before ends: the caller goes on with the token it was answered (ADR 155).
+    expect(await refusedToken(token)).toBe(true);
+  });
+
+  it('counts wrong codes, and five within a quarter of an hour refuse even the right one', async () => {
+    const token = await signedIn('confirm-guessed@example.com');
+    const { secret } = (await (await post('/accounts/me/2fa', {}, token)).json()) as { secret: string };
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const wrong = await post('/accounts/me/2fa/confirm', { code: '00000' + attempt }, token);
+      expect(((await wrong.json()) as { error: string }).error).toBe('WrongTwoFactorCode');
+    }
+
+    const right = await post('/accounts/me/2fa/confirm', { code: codeOf(secret) }, token);
+    expect(right.status).toBe(422);
+    expect(((await right.json()) as { error: string }).error).toBe('TooManyWrongProofs');
+    expect((await me(token)).twoFactor).toBe(false);
   });
 });
 
@@ -211,27 +235,48 @@ describe('POST /v1/accounts/login held against guessing (ADR 137)', () => {
 });
 
 describe('POST /v1/accounts/me/2fa/disable', () => {
-  it('turns it off with an unused recovery code, and the token from before still works', async () => {
+  it('turns it off with the password and an unused recovery code, and answers the new token: the one from before is refused', async () => {
     const email = 'turned-off@example.com';
-    const token = await signedIn(email);
-    const { recoveryCodes } = await turnedOn(token);
+    const { recoveryCodes, token } = await turnedOn(await signedIn(email));
 
-    const off = await post('/accounts/me/2fa/disable', { recoveryCode: recoveryCodes[1] }, token);
+    const off = await post(
+      '/accounts/me/2fa/disable',
+      { password: 'a-long-password', recoveryCode: recoveryCodes[1] },
+      token,
+    );
     expect(off.status).toBe(200);
-    expect((await me(token)).twoFactor).toBe(false);
-    expect((await me(token)).id).toEqual(expect.any(String));
+    const renewed = ((await off.json()) as { token: string }).token;
+    expect((await me(renewed)).twoFactor).toBe(false);
+    expect(await refusedToken(token)).toBe(true);
 
     const login = await post('/accounts/login', { email, password: 'a-long-password' });
     expect(login.status).toBe(200);
   });
 
-  it('refuses a wrong code, and a recovery code spent by the turning off cannot be used again', async () => {
-    const email = 'disable-wrong@example.com';
-    const token = await signedIn(email);
-    await turnedOn(token);
+  it('asks for the password: none is a refusal of its shape, a wrong one is refused by name, and the code alone does not do', async () => {
+    const { secret, token } = await turnedOn(await signedIn('disable-password@example.com'));
 
-    const wrong = await post('/accounts/me/2fa/disable', { code: '000000' }, token);
+    expect((await post('/accounts/me/2fa/disable', { code: codeOf(secret, 1) }, token)).status).toBe(400);
+    const wrong = await post('/accounts/me/2fa/disable', { password: 'not-it', code: codeOf(secret, 1) }, token);
     expect(wrong.status).toBe(422);
+    expect(((await wrong.json()) as { error: string }).error).toBe('WrongPassword');
+    expect((await me(token)).twoFactor).toBe(true);
+  });
+
+  it('refuses a wrong code, counts it, and five wrong proofs refuse even the right ones for a quarter of an hour', async () => {
+    const { recoveryCodes, token } = await turnedOn(await signedIn('disable-wrong@example.com'));
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const wrong = await post('/accounts/me/2fa/disable', { password: 'a-long-password', code: '000000' }, token);
+      expect(wrong.status).toBe(422);
+      expect(((await wrong.json()) as { error: string }).error).toBe('WrongTwoFactorCode');
+    }
+    const right = await post(
+      '/accounts/me/2fa/disable',
+      { password: 'a-long-password', recoveryCode: recoveryCodes[0] },
+      token,
+    );
+    expect(((await right.json()) as { error: string }).error).toBe('TooManyWrongProofs');
     expect((await me(token)).twoFactor).toBe(true);
   });
 });

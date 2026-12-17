@@ -12,8 +12,9 @@ import { PublishTermsCommandEvent } from './PublishTermsCommandEvent';
 
 /**
  * An administrator publishes a version of the terms (request 98). Only an administrator may, and the guard refuses anyone else at once.
- * The aggregate refuses a malformed name or text; a version already published is refused, since a version never changes. The version
- * published last is the current one, by the order it is saved in.
+ * The aggregate refuses a malformed name or text, and decides when the version takes effect from the version in force now, on the one
+ * clock (terms, article 4.2): at once for the first, fifteen days later at the earliest for any other, whose publication then tells
+ * every open account. A version already published is refused, since a version never changes.
  */
 export class PublishTermsCommandHandler extends CommandHandler<PublishTermsCommandEvent> {
   constructor(
@@ -37,11 +38,15 @@ export class PublishTermsCommandHandler extends CommandHandler<PublishTermsComma
     const by = requireSignedIn(context, 'Accounts');
     if (by.isFailure()) return by;
 
+    const now = this.clock();
+    const inForce = await this.terms.findInForce(now);
     const published = TermsVersion.publish({
       versionName: payload.version,
       text: payload.text,
       by: by.data.value,
-      at: this.clock(),
+      at: now,
+      effectiveAt: payload.effectiveAt,
+      inForce: inForce ? inForce.versionName : null,
     });
     if (published.isFailure()) return published;
 

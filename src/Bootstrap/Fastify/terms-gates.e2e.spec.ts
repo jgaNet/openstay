@@ -1,24 +1,38 @@
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * The terms in force gate a booking and a publication, and a booking keeps the version it was made under (request 98). Before any
  * version exists nothing is asked and a booking shows `termsVersion: null`. Once one is published, a host who has not accepted it
  * cannot publish a listing and a traveller who has not accepted it cannot book; accepting lets them through. A version published
- * later asks everyone again, and leaves the bookings already made as they were.
+ * later is announced fifteen days ahead (terms, article 4.2): until it takes effect the one in force still gates, and an account that
+ * accepted the new one in advance stands on it; once it does, it asks everyone else again, and leaves the bookings already made as they
+ * were. The server is restarted on the same database with a later `CLOCK_OFFSET_DAYS` to reach that day.
  */
 
 const ADMIN = 'terms-gates-admin@example.com';
 
+let databaseUrl: string;
 let app: FastifyApplication;
 let api: string;
 /** A listing published before any version existed: a traveller books it once the terms are in force. */
 let earlyListing: string;
 
-beforeAll(async () => {
-  app = await createApplication({ adminEmails: ADMIN });
+async function start(clockOffsetDays: number) {
+  app = await createApplication({ databaseUrl, adminEmails: ADMIN, clockOffsetDays });
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
+}
+
+beforeAll(async () => {
+  databaseUrl = suiteDatabaseUrl = await createEphemeralUrl();
+  administrators = administratorSignUp(suiteDatabaseUrl, ADMIN);
+  await start(0);
 });
 
 afterAll(() => app.stop());
@@ -59,8 +73,14 @@ async function succeeded(method: string, path: string, body: unknown, token: str
 }
 
 async function account(email: string, roles: string[]): Promise<string> {
-  const made = await command('POST', '/accounts', { email, password: 'a-long-password', roles }, '');
+  const made = await command(
+    'POST',
+    '/accounts',
+    { email: administrators.address(email), password: 'a-long-password', roles },
+    '',
+  );
   expect(made.status).toBe('SUCCESS');
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   return ((await login.json()) as { token: string }).token;
 }
@@ -145,10 +165,11 @@ describe('The terms in force (request 98)', () => {
     expect(view.termsVersion).toBe('gates-1');
   });
 
-  it('asks everyone again when a newer version is published, and keeps the version of the bookings already made', async () => {
+  it('keeps the version in force until a newer one takes effect, then asks everyone again but who accepted it in advance', async () => {
     const admin = await adminToken();
     const host = await account('gates-host-3@example.com', ['host']);
     const traveller = await account('gates-traveller-3@example.com', ['traveller']);
+    const early = await account('gates-traveller-4@example.com', ['traveller']);
     await succeeded('POST', '/accounts/me/terms/accept', { version: 'gates-1' }, host);
     await succeeded('POST', '/accounts/me/terms/accept', { version: 'gates-1' }, traveller);
     const listing = await publishedListing(host);
@@ -158,9 +179,40 @@ describe('The terms in force (request 98)', () => {
 
     expect((await command('POST', '/admin/terms', termsBody('gates-2'), admin)).status).toBe('SUCCESS');
 
-    const refused = await book(listing, traveller, 30);
+    // Announced, not in force yet: the version in force still gates, and a booking is made under it.
+    const meanwhile = await book(listing, traveller, 30);
+    expect(meanwhile.status).toBe('SUCCESS');
+    // An account that accepted the version to come in advance stands on the one in force until then.
+    await succeeded('POST', '/accounts/me/terms/accept', { version: 'gates-2' }, early);
+    const inAdvance = await book(listing, early, 34);
+    expect(inAdvance.status).toBe('SUCCESS');
+    for (const [booking, token] of [
+      [meanwhile, traveller],
+      [inAdvance, early],
+    ] as const) {
+      const view = (await (await request('GET', `/bookings/${booking.result!.id}`, undefined, token)).json()) as {
+        termsVersion: string;
+      };
+      expect(view.termsVersion).toBe('gates-1');
+    }
+
+    // Sixteen days later, the new version is in force.
+    await app.stop();
+    await start(16);
+    expect(await (await request('GET', '/terms')).json()).toMatchObject({ version: 'gates-2', upcoming: null });
+
+    const refused = await book(listing, traveller, 40);
     expect(refused.status).toBe('ERROR');
     expect(refused.error).toBe('TermsNotAccepted');
+    const refusedPublish = await command('POST', `/listings/${await draftedListing(host)}/publish`, undefined, host);
+    expect(refusedPublish.error).toBe('TermsNotAccepted');
+
+    const accepted = await book(listing, early, 44);
+    expect(accepted.status).toBe('SUCCESS');
+    const underNew = (await (await request('GET', `/bookings/${accepted.result!.id}`, undefined, early)).json()) as {
+      termsVersion: string;
+    };
+    expect(underNew.termsVersion).toBe('gates-2');
 
     const kept = (await (await request('GET', `/bookings/${first.result!.id}`, undefined, traveller)).json()) as {
       termsVersion: string;

@@ -143,6 +143,14 @@ describe('Notifying the host', () => {
       hostId: expect.any(String),
       bookingId,
       lang: 'en',
+      // A stay booked at once awaits its payment: the host is told how long the traveller has (ADR 163), its dates and its
+      // deadline, in the listing's time zone (ADR 165).
+      awaitingPayment: true,
+      checkIn: expect.any(String),
+      checkOut: expect.any(String),
+      dueBy: expect.any(String),
+      timeZone: expect.any(String),
+      payWithinMinutes: 60,
       answered: 503,
     });
   }, 20_000);

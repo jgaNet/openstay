@@ -2,7 +2,7 @@ import { TermsStanding } from '@Contexts/Experiences/Domain/Experience/AcceptedT
 import { Permission } from '@Contexts/Experiences/Domain/Experience/Organiser';
 
 /**
- * Who organises an experience, whether they may publish one, and who is an administrator: Accounts' facts (ADR 26, ADR 96, ADR 154), asked in Experiences' words
+ * Who organises an experience, whether they may publish one, and who is an administrator: Accounts' facts (ADR 26, ADR 96, ADR 167), asked in Experiences' words
  * through this port Experiences owns, answered by an adapter over Accounts' read model (the experience-catalog storm), as Listings asks
  * of its collaborators. Each answer is read when the command or the query runs, never cached (ADR 27).
  */

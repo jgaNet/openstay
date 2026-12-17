@@ -125,7 +125,8 @@ const ContactSchema = {
   type: 'object',
   required: ['email'],
   properties: { email: { type: 'string', description: "The other party's email" } },
-  description: "Only a booking confirmed, or cancelled once confirmed, has one: the other party's email",
+  description:
+    "Only a booking confirmed, or cancelled once confirmed, and settled (its payment paid or declared, or a stay that owes nothing) has one: the other party's email",
 } as const;
 
 export const BookingSchema = {
@@ -166,6 +167,26 @@ export const BookingSchema = {
     cancellationPolicy: { type: 'string' },
     houseRules: HouseRulesSchema,
     status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'lapsed'] },
+    stay: {
+      type: 'string',
+      enum: ['upcoming', 'ongoing', 'past'],
+      description:
+        "Only the traveller's list (GET /bookings/mine) has one: the stay before its check-in, from it to the day before its check-out, or from its check-out on, on Akoste's date",
+    },
+    madeAt: {
+      type: 'string',
+      description: 'When the booking was made, an ISO instant; a list is ordered by it, the latest first',
+    },
+    paidAt: {
+      type: ['string', 'null'],
+      description:
+        'When Payments said the booking was paid, an ISO instant; null until then (and for a stay that owes nothing)',
+    },
+    paidBy: {
+      type: ['string', 'null'],
+      enum: ['card', 'direct', null],
+      description: 'How it was paid: by card through the provider, or directly to the host; null until it is paid',
+    },
     expiresAt: { type: 'string', description: 'Only a request waiting for its host has one' },
     payment: {
       type: ['object', 'null'],
@@ -477,7 +498,7 @@ const ArrivalSettledSchema = {
 export const GetArrivalInstructionsResSchema = {
   200: {
     type: 'object',
-    required: ['bookingId', 'checkIn', 'arrivesAt', 'timeZone', 'instructions', 'arrival', 'confirmable'],
+    required: ['bookingId', 'checkIn', 'arrivesAt', 'timeZone', 'instructions', 'arrival', 'confirmable', 'digest'],
     properties: {
       bookingId: { type: 'string' },
       checkIn: { type: 'string', description: 'The check-in day, YYYY-MM-DD' },
@@ -492,6 +513,11 @@ export const GetArrivalInstructionsResSchema = {
       },
       arrival: ArrivalSettledSchema,
       confirmable: { type: 'boolean', description: 'Whether the reader may confirm the arrival now' },
+      digest: {
+        type: 'string',
+        description:
+          'What binds an approval to confirming this arrival as it stands (ADR 100): request_approval is asked with it',
+      },
     },
   },
   401: RefusedSchema,

@@ -10,6 +10,8 @@ import { IQuoteRepository } from '@Contexts/Booking/Domain/Quote/Ports/IQuoteRep
 import { Quote } from '@Contexts/Booking/Domain/Quote/Quote';
 import { QuoteStay } from '@Contexts/Booking/Domain/Quote/QuoteStay';
 import { stayPricesOf } from '@Contexts/Booking/Application/StayPricesOf';
+import { pricedWithCode } from '@Contexts/Booking/Application/PromotionCodeTries';
+import { IPromotionCodeMisses } from '@Contexts/Booking/Domain/Quote/Ports/IPromotionCodeMisses';
 import { ITravellers } from '@Contexts/Booking/Application/Ports/ITravellers';
 import { IListingTerms } from '@Contexts/Booking/Application/Ports/IListingTerms';
 import { IStayPrices } from '@Contexts/Booking/Application/Ports/IStayPrices';
@@ -21,7 +23,8 @@ import { QuoteStayCommandEvent } from './QuoteStayCommandEvent';
 
 /**
  * Gives a traveller a quote for a stay at a listing, with a promotion code of the listing when one is given (ADR 47). The caller must be a traveller (Accounts' answer, through a port);
- * the listing's terms and its calendar are read, and the quote decides the rest. The quote is saved once, and its
+ * the listing's terms and its calendar are read, and the quote decides the rest. A traveller who gave too many wrong codes at the listing
+ * today is not tried with another (ADR 156). The quote is saved once, and its
  * answer is its id, which the caller follows to the quote.
  */
 export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEvent> {
@@ -35,6 +38,7 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     private readonly suspended: ISuspendedHosts,
     private readonly demoHosts: IDemoHosts,
     private readonly clock: Clock,
+    private readonly codeMisses: IPromotionCodeMisses,
   ) {
     super();
   }
@@ -58,21 +62,24 @@ export class QuoteStayCommandHandler extends CommandHandler<QuoteStayCommandEven
     // The nights the caller's own hold keeps are free for them, and for them only.
     const nightsFree = calendar ? calendar.givesEveryNight(stay.data.nightList, at, { for: by.data }) : true;
 
-    const priced = await stayPricesOf(
-      this.stayPrices,
-      listing,
-      {
-        nights: stay.data.nightList,
-        checkIn: stay.data.checkIn,
-        checkOut: stay.data.checkOut,
-        guests: stay.data.guests,
-        children: stay.data.children,
-        sleepers: stay.data.sleepers,
-        city: listing.city,
-        touristTax: listing.touristTax,
-      },
-      at,
-      payload.code ?? null,
+    const code = payload.code ?? null;
+    const priced = await pricedWithCode(this.codeMisses, { listingId: listing.id, by: by.data.value, at, code }, () =>
+      stayPricesOf(
+        this.stayPrices,
+        listing,
+        {
+          nights: stay.data.nightList,
+          checkIn: stay.data.checkIn,
+          checkOut: stay.data.checkOut,
+          guests: stay.data.guests,
+          children: stay.data.children,
+          sleepers: stay.data.sleepers,
+          city: listing.city,
+          touristTax: listing.touristTax,
+        },
+        at,
+        code,
+      ),
     );
     if (priced.isFailure()) return priced;
 

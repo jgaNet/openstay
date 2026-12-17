@@ -784,11 +784,17 @@ const RatingSchema = {
 /** A host's trader information as a listing shows it: who the business is; `null` while the host is private (request 78). */
 const TraderSchema = {
   type: ['object', 'null'],
-  required: ['legalName', 'registrationNumber', 'address'],
+  required: ['legalName', 'registrationNumber', 'address', 'mediator'],
   properties: {
     legalName: { type: 'string' },
     registrationNumber: { type: 'string' },
     address: { type: 'string' },
+    mediator: {
+      type: ['object', 'null'],
+      description: 'The consumer mediator the host adheres to (terms, article 6.9); null when it named none',
+      required: ['name', 'website'],
+      properties: { name: { type: 'string' }, website: { type: 'string' } },
+    },
   },
 } as const;
 

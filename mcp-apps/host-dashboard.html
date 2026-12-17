@@ -66,6 +66,10 @@
             due: 'Paiements attendus',
             noRequest: 'Aucune demande en attente.',
             noArrival: 'Aucune arrivée sur la période.',
+            noDeparture: 'Aucun départ sur la période.',
+            noDue: 'Aucun paiement attendu.',
+            noListing: 'Aucune annonce pour l’instant.',
+            noListings: 'Vos annonces n’ont pas pu être lues.',
             elsewhere: 'Séjours pris ailleurs',
             elsewhereBadge: channel => `Ailleurs${channel ? ` · ${channel}` : ''}`,
             elsewhereStay: (from, to, guests) => `${from} → ${to}${guests ? ` · ${guests} voyageur${guests > 1 ? 's' : ''}` : ''}`,
@@ -118,6 +122,10 @@
             due: 'Payments due',
             noRequest: 'No request waiting.',
             noArrival: 'No arrival in this period.',
+            noDeparture: 'No departure in this period.',
+            noDue: 'No payment due.',
+            noListing: 'No listing yet.',
+            noListings: 'Your listings could not be read.',
             elsewhere: 'Stays taken elsewhere',
             elsewhereBadge: channel => `Elsewhere${channel ? ` · ${channel}` : ''}`,
             elsewhereStay: (from, to, guests) => `${from} → ${to}${guests ? ` · ${guests} guest${guests > 1 ? 's' : ''}` : ''}`,
@@ -181,7 +189,7 @@
 
           const requests = bookings.filter(booking => booking.status === 'requested');
           const arrivals = bookings.filter(booking => booking.status === 'confirmed' && inRange(booking.checkIn));
-          const departures = bookings.filter(booking => booking.status === 'confirmed' && booking.checkOut > from && booking.checkOut <= to);
+          const departures = bookings.filter(booking => booking.status === 'confirmed' && typeof from === 'string' && booking.checkOut > from && booking.checkOut <= to);
           const due = bookings.filter(booking => booking.payment && (booking.payment.status === 'due' || booking.payment.status === 'requires_action'));
 
           const item = (booking, actions) =>
@@ -216,13 +224,24 @@
             );
           const open = booking => el('button', { type: 'button', 'data-action': 'open', onclick: () => ask(t.ask.open(booking.id)), text: t.open });
 
+          // The listings are shown as soon as either read answers: each row's occupancy once it is read, a dash where it is not.
           function table() {
-            const known = occupancy.get(key);
-            if (known === false) return el('p', { class: 'notice warn', role: 'status', text: t.noOccupancy });
-            if (!known) return el('div', { class: 'skeleton', style: 'height: 80px' });
+            const known = from && to ? occupancy.get(key) : false;
+            const counted = known instanceof Map ? known : null;
+            if (listings === undefined && known === undefined) return el('div', { class: 'skeleton', style: 'height: 80px' });
             const ids = listings ? [...listings.keys()] : [];
-            for (const id of known.keys()) if (!ids.includes(id)) ids.push(id);
-            return el(
+            if (counted) for (const id of counted.keys()) if (!ids.includes(id)) ids.push(id);
+            const notices = [
+              listings === false ? el('p', { class: 'notice warn', role: 'status', text: t.noListings }) : null,
+              known === false && from && to ? el('p', { class: 'notice warn', role: 'status', text: t.noOccupancy }) : null,
+            ].filter(Boolean);
+            if (!ids.length)
+              return [
+                ...notices,
+                listings === false && known === false ? null : el('p', { class: 'muted', 'data-empty': 'listings', text: t.noListing }),
+              ];
+            const pending = () => el('span', { class: 'skeleton', style: 'display: inline-block; width: 48px; height: 1em' });
+            return [...notices, el(
               'table',
               {},
               el('thead', {}, el('tr', {},
@@ -231,7 +250,7 @@
                 el('th', { scope: 'col', class: 'num', text: t.nights }),
                 el('th', { scope: 'col', class: 'num', text: t.occupancy }))),
               el('tbody', {}, ids.map(id => {
-                const entry = known.get(id);
+                const entry = counted && counted.get(id);
                 const listing = listings && listings.get(id);
                 return el('tr', { 'data-listing': id },
                   el(
@@ -246,14 +265,16 @@
                           })
                         : null,
                     ),
-                    el('td', { class: 'num', text: entry ? t.ofNights(entry.bookedNights + (entry.elsewhereNights || 0), entry.availableNights) + (entry.elsewhereNights ? t.ofElsewhere(entry.elsewhereNights) : '') : '—' }),
+                    entry
+                      ? el('td', { class: 'num', text: t.ofNights(entry.bookedNights + (entry.elsewhereNights || 0), entry.availableNights) + (entry.elsewhereNights ? t.ofElsewhere(entry.elsewhereNights) : '') })
+                      : el('td', { class: 'num' }, known === undefined ? pending() : '—'),
                   el('td', { class: 'num' }, entry
                     ? el('div', { class: 'row', style: 'justify-content: flex-end' },
                         el('div', { class: 'bar', role: 'img', 'aria-label': t.percent(entry.occupancy) }, el('span', { style: `width: ${Math.max(0, Math.min(100, entry.occupancy))}%` })),
                         el('span', { text: t.percent(entry.occupancy) }))
-                    : '—'));
+                    : known === undefined ? pending() : '—'));
               })),
-            );
+            )];
           }
 
           const shift = sign => () => {
@@ -281,16 +302,24 @@
                     el('button', { type: 'button', 'data-action': 'decline', onclick: () => ask(t.ask.decline(booking.id, titleOf(booking.listingId))), text: t.decline }),
                     open(booking),
                   ])))
-                : el('p', { class: 'muted', text: t.noRequest }),
+                : el('p', { class: 'muted', 'data-empty': 'requests', text: t.noRequest }),
               requests.length ? el('p', { class: 'muted', text: t.approval }) : null,
               el('h2', { text: t.arrivals }),
               arrivals.length
                 ? el('ul', { class: 'bookings', 'aria-label': t.arrivals }, arrivals.map(booking => item(booking, [open(booking)])))
-                : el('p', { class: 'muted', text: t.noArrival }),
+                : el('p', { class: 'muted', 'data-empty': 'arrivals', text: t.noArrival }),
+              el('h2', { text: t.departures }),
+              departures.length
+                ? el('ul', { class: 'bookings', 'aria-label': t.departures }, departures.map(booking => item(booking, [open(booking)])))
+                : el('p', { class: 'muted', 'data-empty': 'departures', text: t.noDeparture }),
+              el('h2', { text: t.due }),
+              due.length
+                ? el('ul', { class: 'bookings', 'aria-label': t.due }, due.map(booking => item(booking, [open(booking)])))
+                : el('p', { class: 'muted', 'data-empty': 'due', text: t.noDue }),
               el('h2', { text: t.elsewhere }),
               elsewhere.length
                 ? el('ul', { class: 'bookings', 'aria-label': t.elsewhere }, elsewhere.map(away))
-                : el('p', { class: 'muted', text: t.noElsewhere }),
+                : el('p', { class: 'muted', 'data-empty': 'elsewhere', text: t.noElsewhere }),
               el('h2', { text: t.listings }),
               table(),
               toolbar(),

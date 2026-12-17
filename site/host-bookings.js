@@ -77,7 +77,11 @@
   const nightsOf = e =>
     typeof e.nights === 'number' ? e.nights : Math.round((new Date(e.checkOut) - new Date(e.checkIn)) / 86400000);
   const origin = e => (e.elsewhere ? (e.channel ? T.channels[e.channel] || esc(e.channel) : T.elsewhere) : T.akoste);
-  const status = e => (e.elsewhere ? T.elsewhereStatus[e.status] : T.status[e.status]) || esc(e.status);
+  // A stay booked here that costs something and is not paid yet (`paidAt` null) is booked, not confirmed: it is confirmed once
+  // paid, by card or directly (ADR 165). A free stay is confirmed.
+  const awaiting = e => !e.elsewhere && e.status === 'confirmed' && e.total > 0 && !e.paidAt;
+  const status = e =>
+    (e.elsewhere ? T.elsewhereStatus[e.status] : T.status[awaiting(e) ? 'awaitingPayment' : e.status]) || esc(e.status);
   const guest = e => {
     if (!e.elsewhere) {
       // A booking made on Akoste: its traveller's passport, as the host reads it.

@@ -1,9 +1,12 @@
 import { Client } from 'pg';
 import sharp from 'sharp';
 
-import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
 
 /**
  * A traveller's passport (ADR 145), through the API alone: described and shown element by element by its traveller, read by the
@@ -19,6 +22,7 @@ let api: string;
 
 async function start(clockOffsetDays: number) {
   app = await createApplication({ databaseUrl, clockOffsetDays, paymentTtlSeconds: YEAR_SECONDS, adminEmails: ADMIN });
+  administrators = administratorSignUp(databaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 }
@@ -70,8 +74,13 @@ async function upload(bytes: Uint8Array, token: string): Promise<Settled> {
 type Person = { token: string; id: string };
 
 async function account(email: string, roles: string[]): Promise<Person> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const token = ((await login.json()) as { token: string }).token;
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };
@@ -358,7 +367,7 @@ describe('A traveller passport (ADR 145)', () => {
     const asAdmin = () => fetch(`${api}${url}`, { headers: { authorization: `Bearer ${admin.token}` } });
     expect((await asAdmin()).status).toBe(200);
 
-    expect((await command('POST', '/accounts/me/close', undefined, traveller.token)).status).toBe('SUCCESS');
+    expect((await request('POST', '/accounts/me/close', {}, traveller.token)).status).toBe(200);
     await until(async () => (await asAdmin()).status === 404, 'the photo was not erased');
     expect((await request('GET', `/accounts/${traveller.id}/passport`, undefined, admin.token)).status).toBe(404);
   });

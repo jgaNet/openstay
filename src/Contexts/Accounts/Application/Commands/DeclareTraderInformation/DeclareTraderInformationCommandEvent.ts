@@ -5,4 +5,6 @@ export class DeclareTraderInformationCommandEvent extends CommandEvent<{
   legalName: string;
   registrationNumber: string;
   address: string;
+  /** The consumer mediator the host adheres to (terms, article 6.9); left out or null, none. */
+  mediator?: { name: string; website: string } | null;
 }> {}

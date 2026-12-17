@@ -98,6 +98,12 @@ export class ExperienceArchivedEvent extends DomainEvent<{ experienceId: string;
 export class ExperienceSuspendedEvent extends DomainEvent<{ experienceId: string; reportId: string; at: string }> {}
 
 /**
+ * The upheld decision that suspended an experience by moderation was reversed on appeal (ADR 154, Moderation's ReportReversed): it is
+ * shown again as its status says, as a reinstatement makes it. Moderation told its organiser; nothing is told here.
+ */
+export class ExperienceModerationSuspensionLiftedEvent extends DomainEvent<{ experienceId: string; at: string }> {}
+
+/**
  * An administrator reinstated an experience moderation suspended, with the note saying why: it is shown again as its status says. The
  * administrator, the note and the time of the decision are kept with the fact, for the audit log.
  */

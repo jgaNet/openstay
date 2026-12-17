@@ -25,6 +25,7 @@ globalThis.akosteView = function akosteView({
   let t = texts[locale.startsWith('en') ? 'en' : 'fr'];
   let data = null;
   let toolInput = {};
+  let inputKnown = false; // the tool's arguments, once a source gave them: the host's notification, ChatGPT's alias or a read
   let displayModes = [];
   let displayMode = 'inline';
   let nextId = 1;
@@ -32,12 +33,20 @@ globalThis.akosteView = function akosteView({
 
   // ---- The bridge: from the parent frame only. ----
   const send = message => window.parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
-  const request = (method, params) =>
+  /** A request to the host; with `timeout`, one the host never answers fails after it instead of waiting for ever. */
+  const request = (method, params, timeout) =>
     new Promise((resolve, reject) => {
       const id = nextId++;
       pending.set(id, { resolve, reject });
       send({ id, method, params });
+      if (timeout)
+        setTimeout(() => {
+          if (!pending.delete(id)) return;
+          reject(new Error(`${method}: no answer`));
+        }, timeout);
     });
+  /** How long a read through the host may wait for its answer: a host that does not pass the call on never answers it. */
+  const READ_TIMEOUT = 30_000;
   const notify = (method, params = {}) => send({ method, params });
 
   window.addEventListener('message', event => {
@@ -54,8 +63,7 @@ globalThis.akosteView = function akosteView({
     }
     switch (message.method) {
       case 'ui/notifications/tool-input':
-        toolInput = (message.params && message.params.arguments) || {};
-        if (!data) renderLoading();
+        given((message.params && message.params.arguments) || {});
         break;
       case 'ui/notifications/tool-result':
         receive(message.params);
@@ -89,6 +97,33 @@ globalThis.akosteView = function akosteView({
     }
     if (data) draw();
   }
+
+  /**
+   * The tool's arguments, as the host gives them: what a view reads its range or its listing from. They may come after the answer
+   * (a host is not held to an order between the two), and the view is then drawn again with them.
+   */
+  function given(args) {
+    const changed = JSON.stringify(args) !== JSON.stringify(toolInput);
+    toolInput = args;
+    inputKnown = true;
+    if (!data) renderLoading();
+    else if (changed) draw();
+  }
+
+  /**
+   * ChatGPT gives the frame the same things under its own names too (`window.openai.toolInput`, `toolOutput`, the compatibility
+   * aliases it documents for MCP Apps), and tells it they changed with `openai:set_globals`. They are read only for what the
+   * standard bridge has not given yet: the arguments before any notification or read, the answer before any result, so that a
+   * view shows what was answered wherever the host gives it, and a read the person made is never undone by an older alias.
+   */
+  function fromOpenAi() {
+    const openai = window.openai;
+    if (!openai) return;
+    if (!inputKnown && openai.toolInput && typeof openai.toolInput === 'object') given(openai.toolInput);
+    if (!data && openai.toolOutput && typeof openai.toolOutput === 'object')
+      receive({ structuredContent: openai.toolOutput });
+  }
+  window.addEventListener('openai:set_globals', fromOpenAi, { passive: true });
 
   // ---- What the tool answered: the data, or the rule that refused it. ----
   const textOf = result => result && result.content && result.content[0] && result.content[0].text;
@@ -130,8 +165,11 @@ globalThis.akosteView = function akosteView({
     app.setAttribute('aria-busy', 'true');
     try {
       const name = typeof tool === 'function' ? tool(data, toolInput) : tool;
-      const answer = await request('tools/call', { name, arguments: args });
-      if (!(answer && answer.isError)) toolInput = args;
+      const answer = await request('tools/call', { name, arguments: args }, READ_TIMEOUT);
+      if (!(answer && answer.isError)) {
+        toolInput = args;
+        inputKnown = true;
+      }
       receive(answer, { refreshed: true });
     } catch (error) {
       renderNotice('error', `${t.failed} ${(error && error.message) || ''}`);
@@ -141,11 +179,11 @@ globalThis.akosteView = function akosteView({
   /**
    * Reads another tool of the server through the host, beside the one the view renders (the names of the listings a dashboard
    * counts): the same caller, the same scopes as the model's call. Answers what it answered, or null when it was refused or the
-   * host did not pass the call on; the view then shows what it has without it.
+   * host did not pass the call on, or did not answer it in time; the view then shows what it has without it.
    */
   async function call(name, args = {}) {
     try {
-      const answer = await request('tools/call', { name, arguments: args });
+      const answer = await request('tools/call', { name, arguments: args }, READ_TIMEOUT);
       if (!answer || answer.isError) return null;
       return answer.structuredContent || parsed(textOf(answer)) || null;
     } catch {
@@ -595,7 +633,12 @@ globalThis.akosteView = function akosteView({
     .then(result => {
       if (result && result.hostContext) applyContext(result.hostContext);
       notify('ui/notifications/initialized');
+      fromOpenAi();
     })
-    .catch(() => notify('ui/notifications/initialized'));
+    .catch(() => {
+      notify('ui/notifications/initialized');
+      fromOpenAi();
+    });
   renderLoading();
+  fromOpenAi();
 };

@@ -13,6 +13,7 @@ import { TwoFactorRequired } from '@Contexts/Accounts/Domain/Account/TwoFactorEx
 import { SignInAttempts } from '@Contexts/Accounts/Presentation/SignInAttempts';
 import { SignUpCommandEvent } from '@Contexts/Accounts/Application/Commands/SignUp/SignUpCommandEvent';
 import { CloseAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/CloseAccount/CloseAccountCommandEvent';
+import { EndSessionsCommandEvent } from '@Contexts/Accounts/Application/Commands/EndSessions/EndSessionsCommandEvent';
 import { SuspendAccountCommandEvent } from '@Contexts/Accounts/Application/Commands/SuspendAccount/SuspendAccountCommandEvent';
 import { MarkAccountAsDemoCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkAccountAsDemo/MarkAccountAsDemoCommandEvent';
 import { UnmarkAccountAsDemoCommandEvent } from '@Contexts/Accounts/Application/Commands/UnmarkAccountAsDemo/UnmarkAccountAsDemoCommandEvent';
@@ -42,10 +43,10 @@ export class FastifyAccountController {
   #tokens: ITokens;
   #attempts: SignInAttempts;
 
-  constructor({ module, tokens, attempts }: { module: Module; tokens: ITokens; attempts?: SignInAttempts }) {
+  constructor({ module, tokens, attempts }: { module: Module; tokens: ITokens; attempts: SignInAttempts }) {
     this.#module = module;
     this.#tokens = tokens;
-    this.#attempts = attempts ?? new SignInAttempts();
+    this.#attempts = attempts;
   }
 
   /** Accepted at once; the new account's id is the operation's result. The language is `en` when it is left out (feature 86). */
@@ -68,7 +69,7 @@ export class FastifyAccountController {
     reply: FastifyReply,
   ) {
     const { email, password, code, recoveryCode } = req.body;
-    if (!this.#attempts.allowed(email)) {
+    if (!(await this.#attempts.allowed(email))) {
       const refused = new SignInRefused();
       return reply.code(401).send({ error: refused.type, message: refused.message });
     }
@@ -81,18 +82,18 @@ export class FastifyAccountController {
 
     if (operation.status === OperationStatus.SUCCESS && operation.result?.isSuccess()) {
       const signedIn = operation.result.data as SignedInAccount;
-      this.#attempts.succeeded(email);
+      await this.#attempts.succeeded(email);
       return { token: await this.#tokens.issue(signedIn.accountId, signedIn.sessionEpoch) };
     }
     if (operation.status === OperationStatus.ERROR && operation.result?.isFailure()) {
       const error = operation.result.error;
       // The password was right: asked for the second proof alone, nothing is counted; a proof given that does not prove it is.
       if (error instanceof TwoFactorRequired) {
-        if (code !== undefined || recoveryCode !== undefined) this.#attempts.failed(email);
+        if (code !== undefined || recoveryCode !== undefined) await this.#attempts.failed(email);
         return reply.code(401).send({ twoFactorRequired: true });
       }
       if (error instanceof SignInRefused) {
-        this.#attempts.failed(email);
+        await this.#attempts.failed(email);
         return reply.code(401).send({ error: error.type, message: error.message });
       }
       if (!Exception.isException(error)) return reply.code(500).send({ message: 'The command failed' });
@@ -106,15 +107,40 @@ export class FastifyAccountController {
     return reply.awaitCommand(StartTwoFactorCommandEvent.set({}));
   }
 
-  /** Answered at once with the ten recovery codes, `{ recoveryCodes }`: the code confirms the pending secret (request 77). */
+  /**
+   * Answered at once with the ten recovery codes and the caller's new token, `{ recoveryCodes, token }`: the code confirms the pending
+   * secret (request 77), and every other session ends (ADR 155). The token is issued here from the operation's result, never kept in it.
+   */
   async confirmTwoFactor(req: FastifyRequest<{ Body: { code: string } }>, reply: FastifyReply) {
-    return reply.awaitCommand(ConfirmTwoFactorCommandEvent.set({ code: req.body.code }));
+    return reply.awaitCommand(ConfirmTwoFactorCommandEvent.set({ code: req.body.code }), {
+      present: async result => {
+        const confirmed = result as SignedInAccount & { recoveryCodes: string[] };
+        return {
+          recoveryCodes: confirmed.recoveryCodes,
+          token: await this.#tokens.issue(confirmed.accountId, confirmed.sessionEpoch),
+        };
+      },
+    });
   }
 
-  /** Answered at once: two-factor sign-in is off, with a code or an unused recovery code (request 77). */
-  async disableTwoFactor(req: FastifyRequest<{ Body: { code?: string; recoveryCode?: string } }>, reply: FastifyReply) {
-    const { code, recoveryCode } = req.body;
-    return reply.awaitCommand(DisableTwoFactorCommandEvent.set({ code, recoveryCode }));
+  /**
+   * Answered at once with the caller's new token, `{ token }`: two-factor sign-in is off, with the password and a code or an unused
+   * recovery code (request 77, ADR 155), and every other session ends.
+   */
+  async disableTwoFactor(
+    req: FastifyRequest<{ Body: { password: string; code?: string; recoveryCode?: string } }>,
+    reply: FastifyReply,
+  ) {
+    const { password, code, recoveryCode } = req.body;
+    return reply.awaitCommand(DisableTwoFactorCommandEvent.set({ password, code, recoveryCode }), {
+      present: async result => this.#renewed(result),
+    });
+  }
+
+  /** The caller's new token, `{ token }`, after a command that ended every session of the account but the caller's (ADR 155). */
+  async #renewed(result: unknown): Promise<{ token: string }> {
+    const { accountId, sessionEpoch } = result as SignedInAccount;
+    return { token: await this.#tokens.issue(accountId, sessionEpoch) };
   }
 
   async getMyAccount(req: FastifyRequest, reply: FastifyReply) {
@@ -159,14 +185,34 @@ export class FastifyAccountController {
     return reply.acceptCommand(SetLanguageCommandEvent.set({ language: req.body.language }));
   }
 
-  /** Accepted at once: the signed-in account changes its email; the new one is not verified (request 76). */
-  async changeEmail(req: FastifyRequest<{ Body: { email: string } }>, reply: FastifyReply) {
-    return reply.acceptCommand(ChangeEmailCommandEvent.set({ email: req.body.email }));
+  /**
+   * Answered at once with the caller's new token, `{ token }`: the signed-in account changes its email, with its password and, with
+   * two-factor sign-in on, a code (ADR 155). The new address is not verified (request 76), the old one is told, and every other
+   * session ends; a refusal is its rule, by name.
+   */
+  async changeEmail(
+    req: FastifyRequest<{ Body: { email: string; password: string; code?: string; recoveryCode?: string } }>,
+    reply: FastifyReply,
+  ) {
+    const { email, password, code, recoveryCode } = req.body;
+    return reply.awaitCommand(ChangeEmailCommandEvent.set({ email, password, code, recoveryCode }), {
+      present: async result => this.#renewed(result),
+    });
   }
 
-  /** Accepted at once: the account closes itself, and the outcome is followed at the operation (request 50). */
+  /**
+   * Answered at once, 200 with no body: every session of the account ends, the caller's too (ADR 155); the person signs in again.
+   */
+  async endSessions(_: FastifyRequest, reply: FastifyReply) {
+    return reply.awaitCommand(EndSessionsCommandEvent.set({}), { present: () => undefined });
+  }
+
+  /**
+   * Answered at once: the account closes itself (request 50). A closed account's token is refused at once (ADR 155), so the
+   * outcome could not be read later at the operation with it: the refusal is the rule's, by name, and a success answers 200.
+   */
   async closeMyAccount(_: FastifyRequest, reply: FastifyReply) {
-    return reply.acceptCommand(CloseAccountCommandEvent.set({}));
+    return reply.awaitCommand(CloseAccountCommandEvent.set({}), { present: () => undefined });
   }
 
   /** Accepted at once: an administrator suspends the account; anyone else is refused at once, as a 403 (request 66). */
@@ -197,19 +243,31 @@ export class FastifyAccountController {
     return reply.acceptCommand(UnmarkAccountAsDemoCommandEvent.set({ accountId: req.params.id }));
   }
 
-  /** Accepted at once: an administrator publishes a version of the terms; anyone else is refused at once, as a 403 (request 98). */
-  async publishTerms(req: FastifyRequest<{ Body: { version: string; text: string } }>, reply: FastifyReply) {
+  /**
+   * Accepted at once: an administrator publishes a version of the terms, taking effect at `effectiveAt` or as early as the notice
+   * allows (terms, article 4.2); anyone else is refused at once, as a 403 (request 98).
+   */
+  async publishTerms(
+    req: FastifyRequest<{ Body: { version: string; text: string; effectiveAt?: string } }>,
+    reply: FastifyReply,
+  ) {
     const refused = await this.#refusedAtOnce(req, req.auth.subjectId ?? '');
     if (refused) return reply.code(refused.status).send({ message: refused.message });
-    return reply.acceptCommand(PublishTermsCommandEvent.set({ version: req.body.version, text: req.body.text }));
+    const { version, text, effectiveAt } = req.body;
+    return reply.acceptCommand(
+      PublishTermsCommandEvent.set({ version, text, ...(effectiveAt !== undefined ? { effectiveAt } : {}) }),
+    );
   }
 
-  /** Accepted at once: the signed-in account accepts a version of the terms; only the current one is accepted (request 98). */
+  /**
+   * Accepted at once: the signed-in account accepts a version of the terms; only the one in force, or the next one announced, is
+   * accepted (request 98).
+   */
   async acceptTerms(req: FastifyRequest<{ Body: { version: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(AcceptTermsCommandEvent.set({ version: req.body.version }));
   }
 
-  /** Anyone reads the current version of the terms; 404 while none is published (request 98). */
+  /** Anyone reads the version of the terms in force and the next one announced; 404 while none is in force (request 98). */
   async getCurrentTerms(req: FastifyRequest, reply: FastifyReply) {
     const result = await this.#module.getQuery(GetCurrentTermsQueryHandler).handle(undefined, req.executionContext);
     return result.isSuccess() ? result.data : reply.code(404).send({ message: result.error.message });

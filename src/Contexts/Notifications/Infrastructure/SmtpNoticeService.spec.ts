@@ -1,6 +1,6 @@
 import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
 
-import { noticeEmail } from './NoticeEmails';
+import { noticeEmail, recipientOf } from './NoticeEmails';
 import { OutgoingEmail, SmtpNoticeService } from './SmtpNoticeService';
 import { StampImage } from './WelcomeStampImage';
 
@@ -41,7 +41,7 @@ describe('SmtpNoticeService', () => {
     expect(sent[0]).toMatchObject({
       from: FROM,
       to: 'new@example.com',
-      subject: 'Votre code Akoste : 424242',
+      subject: 'Votre code Akoste\u00A0: 424242',
       messageId: '<req-1@exostic.test>',
     });
     expect(sent[0].text).toContain('    424242');
@@ -164,6 +164,15 @@ describe('noticeEmail', () => {
       lang: 'fr',
     },
     { id: 'j', kind: 'password-changed', accountId: 'a', at: '2027-06-02T10:00:00.000Z', lang: 'fr' },
+    {
+      id: 'k',
+      kind: 'email-changed',
+      accountId: 'a',
+      previousEmail: 'old@example.com',
+      email: 'jane.new@example.org',
+      at: '2027-06-02T10:00:00.000Z',
+      lang: 'fr',
+    },
   ];
 
   it('writes every kind in French and in English, each with a subject and a signed text', () => {
@@ -286,5 +295,20 @@ describe('noticeEmail', () => {
     const changed = noticeEmail({ ...kinds.find(each => each.kind === 'password-changed')!, lang: 'en' }, SITE);
     expect(changed.subject).toBe('Your password was changed');
     expect(changed.text).toContain('Every session opened before was signed out.');
+  });
+
+  it('tells the address an email left, with the new one told only in part (ADR 155)', () => {
+    const notice = kinds.find(each => each.kind === 'email-changed')!;
+    expect(recipientOf(notice)).toEqual({
+      accountId: 'a',
+      address: 'old@example.com',
+    });
+    const fr = noticeEmail(notice, SITE);
+    expect(fr.subject).toBe('L’adresse email de votre compte a été changée');
+    expect(fr.text).toContain('j•••@example.org');
+    expect(fr.text).not.toContain('jane.new@example.org');
+    const en = noticeEmail({ ...notice, lang: 'en' }, SITE);
+    expect(en.subject).toBe('The email of your account was changed');
+    expect(en.text).toContain('Every session opened before was signed out.');
   });
 });

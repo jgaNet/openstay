@@ -6,6 +6,11 @@ import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 import { OutgoingEmail } from '@Contexts/Notifications/Infrastructure/SmtpNoticeService';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * A card payment waits for the traveller's arrival (ADR 118, the storm arrival-held-payout): the host is told the payment is received,
@@ -79,6 +84,7 @@ let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
   app = await createApplication({
+    databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()),
     paymentProviderUrl: providerUrl,
     paymentProviderKey: PROVIDER_KEY,
     paymentWebhookSecret: WEBHOOK_SECRET,
@@ -89,6 +95,7 @@ beforeAll(async () => {
       sent.push(email);
     },
   });
+  administrators = administratorSignUp(suiteDatabaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -126,8 +133,13 @@ async function command(method: string, path: string, body: unknown, token: strin
 }
 
 async function account(email: string, roles: string[]): Promise<string> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   return ((await login.json()) as { token: string }).token;
 }
@@ -167,10 +179,11 @@ async function act(method: string, path: string, body: unknown, token: string): 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const dayFromNow = (days: number) => new Date(Date.now() + days * 86400_000).toISOString().slice(0, 10);
 const readPayouts = async (token: string) =>
-  (await (await request('GET', '/hosts/me/payouts', undefined, token)).json()) as {
-    status: string;
-    bookingIds: string[];
-  }[];
+  (
+    (await (await request('GET', '/hosts/me/payouts', undefined, token)).json()) as {
+      items: { status: string; bookingIds: string[] }[];
+    }
+  ).items;
 const emailsTo = (address: string) => sent.filter(email => email.to === address);
 
 const INSTRUCTIONS = 'The key box is left of the door, code 2468.';
@@ -242,10 +255,14 @@ describe('A card payment waits for the arrival (ADR 118)', () => {
     const stranger = await account('stranger-arrival-e2e@example.com', ['traveller']);
     const bookingId = await paidStay('tomorrow', listingId, traveller, dayFromNow(1));
 
-    // The host is told, once, that the card payment is received and that the payout follows the arrival.
+    // The host is told, once, that the card payment is received, which confirms the booking (ADR 165), and that the payout
+    // follows the arrival.
     await waitFor(
       async () => emailsTo(hostEmail),
-      emails => emails.some(email => /Paiement reçu|Payment received/.test(email.subject)),
+      emails =>
+        emails.some(email =>
+          /Réservation confirmée : le séjour est payé|Booking confirmed: the stay is paid/.test(email.subject),
+        ),
     );
     // The check-in is tomorrow: the sweep sends the traveller the instructions today, by email.
     const [instructions] = await waitFor(
@@ -310,6 +327,67 @@ describe('A card payment waits for the arrival (ADR 118)', () => {
         )
       ).status,
     ).toBe('SUCCESS');
+    const payouts = await waitFor(
+      () => readPayouts(host),
+      listed => listed.length === 1,
+    );
+    expect(payouts[0]).toMatchObject({ bookingIds: [bookingId] });
+  });
+
+  it('confirms the arrival on the traveller’s approval, bound to the arrival as it stands, and only once granted', async () => {
+    const { host, traveller, listingId } = await hostAndListing('approved');
+    const bookingId = await paidStay('approved', listingId, traveller, dayFromNow(0));
+    type Arrival = { confirmable: boolean; digest: string; arrival: { how: string } | null };
+    const readArrival = async () =>
+      (await (
+        await request('GET', `/bookings/${bookingId}/arrival-instructions`, undefined, traveller)
+      ).json()) as Arrival;
+    const before = await waitFor(readArrival, arrival => arrival.confirmable);
+    expect(before.digest).toMatch(/^[0-9a-f]{64}$/);
+
+    const ask = async (digest: string) => {
+      const asked = await act(
+        'POST',
+        '/accounts/me/approvals',
+        {
+          operation: 'ConfirmArrival',
+          intentionId: bookingId,
+          digest,
+          expiresAt: new Date(Date.now() + 1800_000).toISOString(),
+        },
+        traveller,
+      );
+      expect(asked.status).toBe('SUCCESS');
+      return asked.result!.id as string;
+    };
+    const approval = async (id: string) =>
+      (await (await request('GET', `/accounts/me/approvals/${id}`, undefined, traveller)).json()) as {
+        status: string;
+        error: { name: string } | string | null;
+      };
+
+    // An approval asked with another digest than the arrival's is refused once granted, and nothing is settled.
+    const stale = await ask('0'.repeat(64));
+    expect((await command('POST', `/accounts/me/approvals/${stale}/grant`, undefined, traveller)).status).toBe(
+      'SUCCESS',
+    );
+    const refused = await waitFor(
+      () => approval(stale),
+      view => view.status === 'failed',
+    );
+    expect(JSON.stringify(refused.error)).toContain('ApprovalMismatch');
+    expect((await readArrival()).arrival).toBeNull();
+
+    // Granted on the page with the arrival's digest, the confirmation runs: the arrival is settled, and the host is paid.
+    const granted = await ask(before.digest);
+    expect((await command('POST', `/accounts/me/approvals/${granted}/grant`, undefined, traveller)).status).toBe(
+      'SUCCESS',
+    );
+    await waitFor(
+      () => approval(granted),
+      view => view.status === 'executed',
+    );
+    expect((await readArrival()).arrival).toMatchObject({ how: 'confirmed' });
     const payouts = await waitFor(
       () => readPayouts(host),
       listed => listed.length === 1,

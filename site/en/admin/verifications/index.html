@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://api.akoste.exostic.com http://localhost:* http://127.0.0.1:*; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Pending verifications — Akoste administration</title>
     <meta name="description" content="The queue of listing verification requests, for Akoste's administrators." />
@@ -116,7 +117,10 @@
       <div class="account-col">
         <h1>Pending verifications</h1>
         <p class="lede">Each request with its documents. Verify the listing with a note of what you checked, or refuse with a reason the host will read. The documents are deleted at the decision.</p>
-        <p><a class="link" href="../acting/" data-keep>Act as an account →</a> · <a class="link" href="../moderation/" data-keep>Reports and moderation →</a></p>
+        <p><a class="link" href="../acting/" data-keep>Act as an account →</a></p>
+        <p><a class="link" href="../reports/" data-keep>Reports and appeals →</a></p>
+        <p><a class="link" href="../moderation/" data-keep>Suspended experiences →</a></p>
+        <p><a class="link" href="../terms/" data-keep>Terms of use →</a></p>
         <p class="muted" id="count"></p>
         <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
         <div id="queue"></div>

@@ -403,17 +403,17 @@ Aucun LLM n'est autorité : le classement et l'optimiseur proposent, le domaine 
 
 ## 14. Décisions écrites en ADR
 
-*D0, D1 et D2 validées le 15 décembre 2026 ; les ADR 154 à 160 sont écrites dans `docs/adr`. D3 et D6 y restent ouvertes, à trancher dans les storms des milestones 6 et 5.*
+*D0, D1 et D2 validées le 15 décembre 2026 ; les ADR 167 à 173 sont écrites dans `docs/adr`. D3 et D6 y restent ouvertes, à trancher dans les storms des milestones 6 et 5.*
 
 | ADR proposée | Décision |
 |---|---|
-| 154 | Akoste s'étend par quatre contextes (Experiences, Trips, Tickets, Access) dans le même monolithe ; passeport et organisations restent dans Accounts |
-| 155 | Un événement est une expérience à occurrences datées ; une occurrence porte sa capacité |
-| 156 | Discovery vit dans Trips ; un vote n'engage rien ; classement déterministe et explicable derrière un port |
-| 157 | Les billets sont un contexte à part de Booking ; Payments paie un « objet payé » générique, sans commission |
-| 158 | Un droit d'accès est un agrégat qui tient seul sa consommation ; vérifier ne consomme pas ; état invérifiable = refus `VerificationUnavailable` |
-| 159 | Le QR présente un jeton opaque à courte durée, jamais visible dans une conversation ; le contrôle se fait dans une page Akoste |
-| 160 | Rôles d'organisation à périmètre (événement, ressource) et expirants |
+| 167 | Akoste s'étend par quatre contextes (Experiences, Trips, Tickets, Access) dans le même monolithe ; passeport et organisations restent dans Accounts |
+| 168 | Un événement est une expérience à occurrences datées ; une occurrence porte sa capacité |
+| 169 | Discovery vit dans Trips ; un vote n'engage rien ; classement déterministe et explicable derrière un port |
+| 170 | Les billets sont un contexte à part de Booking ; Payments paie un « objet payé » générique, sans commission |
+| 171 | Un droit d'accès est un agrégat qui tient seul sa consommation ; vérifier ne consomme pas ; état invérifiable = refus `VerificationUnavailable` |
+| 172 | Le QR présente un jeton opaque à courte durée, jamais visible dans une conversation ; le contrôle se fait dans une page Akoste |
+| 173 | Rôles d'organisation à périmètre (événement, ressource) et expirants |
 
 ---
 
@@ -421,7 +421,7 @@ Aucun LLM n'est autorité : le classement et l'optimiseur proposent, le domaine 
 
 | Prio | Lot | Contenu | Dépend de |
 |---|---|---|---|
-| P0 | Contrat | ADR 154–160 ; contextes déclarés dans `typescript.yaml` et `domain.yaml` (relations `planned`) ; storms M1 | validation |
+| P0 | Contrat | ADR 167–173 ; contextes déclarés dans `typescript.yaml` et `domain.yaml` (relations `planned`) ; storms M1 | validation |
 | P1 | M1 Experiences | Experience + occurrences, publication avec checklist, photos, recherche géo, pages web, outils MCP organisateur | P0 |
 | P1 | M2 Discovery | DiscoverySession, votes, classement v1 (distance, dates, budget, préférences, diversité), widget swipe web + MCP, bandeau après réservation | M1 |
 | P1 | M3 Trips | Trip, séjour associé, éléments externes, calendrier liste, conflits, export ICS | M1 (M2 pour « ajouter depuis mes likes ») |

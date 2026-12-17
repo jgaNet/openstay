@@ -10,6 +10,7 @@ import Fastify, {
   FastifyRequest,
 } from 'fastify';
 import fastifyCors from '@fastify/cors';
+import fastifyRateLimit, { FastifyRateLimitStoreCtor } from '@fastify/rate-limit';
 
 import { Role } from '@SharedKernel/Domain';
 import { CommandEvent, Exception, IResult } from '@Architecture/Domain';
@@ -34,6 +35,65 @@ import {
 } from '@Bootstrap/Fastify/protectedResource';
 
 const ANONYMOUS = { subjectId: '', role: Role.GUEST };
+
+/**
+ * A trace a request may bring in `x-trace-id` (ADR 158): a UUID, or letters, digits and dashes, 64 at most. Anything else (a
+ * header injected, a log line forged, a megabyte) is not taken: the request gets a trace of its own.
+ */
+const TRACE_ID = /^[A-Za-z0-9-]{1,64}$/;
+
+/** The trace the header carries when it is one the server keeps, undefined otherwise. */
+export function acceptedTraceId(header: unknown): string | undefined {
+  return typeof header === 'string' && TRACE_ID.test(header) ? header : undefined;
+}
+
+/**
+ * The headers every answer carries (ADR 158), the API's, the MCP endpoint's and the authorization server's pages alike: no
+ * content sniffing, no referrer, and no frame may show a page of this server (its sign-in and consent pages above all). Set
+ * on the raw response at the start, so that an answer a route writes itself (the MCP endpoint, the authorization server's
+ * protocol) carries them too. HSTS is the ingress's (ingress-nginx sets it on every TLS host).
+ */
+export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'x-frame-options': 'DENY',
+  'content-security-policy': "frame-ancestors 'none'",
+};
+
+/** The limit a request is held to (ADR 158): the bucket it counts in, how many in a window, and whether a caller counts by account. */
+export interface RateLimit {
+  bucket: string;
+  max: number;
+  /** True when a signed-in caller counts by account rather than by address: an assistant's server calls for many people. */
+  byAccount?: boolean;
+}
+
+/** Which limit each request is held to, over one window; undefined for a request that is not limited (a provider's webhook). */
+export interface RateLimits {
+  windowMs: number;
+  limitOf(request: FastifyRequest): RateLimit | undefined;
+  /** Where the requests are counted (ADR 159): the database's rows in production; none, this process's memory. */
+  store?: FastifyRateLimitStoreCtor;
+}
+
+/** A request over its limit (ADR 158): `429` with `Retry-After`, named. */
+class TooManyRequests extends Error {
+  readonly statusCode = 429;
+  constructor(readonly retryAfterSeconds: number) {
+    super(`Too many requests: try again in ${retryAfterSeconds} second(s)`);
+  }
+  get body() {
+    return { error: 'TooManyRequests', message: this.message };
+  }
+}
+
+/** What an HTML fragment may carry of a text: its characters, never its markup. */
+function escapeHtml(text: string): string {
+  return text.replace(
+    /[&<>"']/g,
+    char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!,
+  );
+}
 
 /** What a caller nobody signed in is answered, at once, for a command its handler does not open to anyone. */
 const AUTHENTICATION_REQUIRED = { message: 'Authentication required' };
@@ -124,6 +184,13 @@ export interface FastifyApplicationOptions {
    * Without one, the in-memory unit of work (the tests' and the reference's default).
    */
   unitOfWork?: () => UnitOfWork;
+  /**
+   * Which proxies are believed about the client's address (ADR 158), as Fastify's `trustProxy` takes it: a hop count (`1` for
+   * the ingress in front), or addresses and CIDRs. None: the client's address is the connection's, and `X-Forwarded-For` is ignored.
+   */
+  trustProxy?: number | string;
+  /** The limits requests are held to (ADR 158); none: nothing is limited. */
+  rateLimits?: RateLimits;
 }
 
 /**
@@ -149,6 +216,8 @@ export class FastifyApplication extends Application {
     authenticate,
     protectedResource,
     unitOfWork = () => new InMemoryUnitOfWork(),
+    trustProxy,
+    rateLimits,
   }: FastifyApplicationOptions) {
     super();
     this.logger = logger;
@@ -158,7 +227,23 @@ export class FastifyApplication extends Application {
     this.#unitOfWork = unitOfWork;
     // Bodies are checked for their shape only: a number sent for a string is a 400, not a string
     // (the value rules are the domain's, and answer with its own exception).
-    this.fastify = Fastify({ logger: false, ajv: { customOptions: { coerceTypes: false } } });
+    // The request's id is its trace: the one it came with when the server keeps it (`acceptedTraceId`), a new one otherwise.
+    this.fastify = Fastify({
+      logger: false,
+      ajv: { customOptions: { coerceTypes: false } },
+      requestIdHeader: false,
+      genReqId: request => acceptedTraceId(request.headers['x-trace-id']) ?? uuidv4(),
+      // A hop count believes that many proxies, nearest first, as proxy-addr reads a number.
+      ...(trustProxy !== undefined
+        ? { trustProxy: typeof trustProxy === 'number' ? (_: string, hop: number) => hop < trustProxy : trustProxy }
+        : {}),
+    });
+
+    // The security headers and the trace, on every answer, set first: a refusal of a hook below carries them too.
+    this.fastify.addHook('onRequest', async (request, reply) => {
+      for (const [name, value] of Object.entries(SECURITY_HEADERS)) reply.raw.setHeader(name, value);
+      reply.raw.setHeader('x-trace-id', request.id);
+    });
 
     // Anonymous until the authentication says otherwise; without one, anonymous throughout.
     // A refusal of the authentication's own (a revoked client) is answered at once, under its name; so is an agent's token
@@ -175,6 +260,35 @@ export class FastifyApplication extends Application {
       if (refusal) return reply.code(refusal.status).type('application/json').send(JSON.stringify(refusal.body));
     });
 
+    // The limits (ADR 158), once the caller is known: a signed-in caller counts by account where the limit says so, anyone else
+    // by address. Counted in the store the limits name (the database, ADR 159), else in this process; a request over its limit is
+    // answered 429 with Retry-After.
+    if (rateLimits) {
+      const limitOf = new WeakMap<FastifyRequest, RateLimit | undefined>();
+      const limit = (request: FastifyRequest) => {
+        if (!limitOf.has(request)) limitOf.set(request, rateLimits.limitOf(request));
+        return limitOf.get(request);
+      };
+      this.fastify.register(fastifyRateLimit, {
+        global: false,
+        timeWindow: rateLimits.windowMs,
+        ...(rateLimits.store ? { store: rateLimits.store } : {}),
+        keyGenerator: request => {
+          const { bucket = 'none', byAccount = false } = limit(request) ?? {};
+          const who = byAccount && request.auth?.subjectId ? `account:${request.auth.subjectId}` : `ip:${request.ip}`;
+          return `${bucket}|${who}`;
+        },
+        max: request => limit(request)?.max ?? Number.MAX_SAFE_INTEGER,
+        allowList: request => limit(request) === undefined,
+        errorResponseBuilder: (_request, context) => new TooManyRequests(Math.max(1, Math.ceil(context.ttl / 1000))),
+      });
+      let limiter: ReturnType<FastifyInstance['rateLimit']> | undefined;
+      this.fastify.addHook('onRequest', async (request, reply) => {
+        limiter ??= this.fastify.rateLimit();
+        await limiter.call(this.fastify, request, reply);
+      });
+    }
+
     // A resource server says where its tokens come from (ADR 103): the document at its well-known
     // paths, and its URL on every 401, whoever answered it.
     if (protectedResource) {
@@ -188,8 +302,8 @@ export class FastifyApplication extends Application {
     // One execution context per request: its trace, its caller, and its own unit of work.
     // A unit of work is a request-scoped thing; sharing one instance across requests would
     // make concurrent commands join each other's transaction.
-    this.fastify.addHook('preHandler', (request, reply, done) => {
-      const traceId = (request.headers['x-trace-id'] as string) || uuidv4();
+    this.fastify.addHook('preHandler', (request, _reply, done) => {
+      const traceId = request.id;
 
       // The administrator acting as the subject, when the token is an acting session's (ADR 125): named beside the caller, for the record.
       request.executionContext = this.executionContext(traceId, {
@@ -198,7 +312,6 @@ export class FastifyApplication extends Application {
         ...(request.auth.actingAdministratorId ? { actingAdministratorId: request.auth.actingAdministratorId } : {}),
       });
 
-      reply.header('x-trace-id', traceId);
       done();
     });
 
@@ -248,13 +361,37 @@ export class FastifyApplication extends Application {
         exposedHeaders: ['x-trace-id', 'mcp-session-id', 'mcp-protocol-version'],
       });
     }
-    // Only programming errors and schema violations get here: expected failures are Results.
-    this.fastify.setErrorHandler((error: FastifyError, req, reply) => {
-      const format = req.headers['hx-request'] ? 'htmx' : 'json';
-      if (format === 'htmx') {
-        return reply.code(error.statusCode || 500).send(`<div>${error.message}</div>`);
+    // Only programming errors, schema violations and the limits get here: expected failures are Results. A 5xx says the
+    // server failed and names the trace, never what failed inside it (ADR 158): that is logged, under the same trace.
+    this.fastify.setErrorHandler((error: FastifyError | TooManyRequests, request, reply) => {
+      const format = request.headers['hx-request'] ? 'htmx' : 'json';
+      const status = error.statusCode && error.statusCode >= 400 ? error.statusCode : 500;
+      if (error instanceof TooManyRequests) {
+        reply.header('retry-after', String(error.retryAfterSeconds));
+        return format === 'htmx'
+          ? reply
+              .code(429)
+              .type('text/html; charset=utf-8')
+              .send(`<div>${escapeHtml(error.message)}</div>`)
+          : reply.code(429).send(error.body);
       }
-      return reply.code(error.statusCode || 500).send(error);
+      if (status >= 500) {
+        this.logger.error('The request failed', error, { traceId: request.id, url: request.url });
+        const message = 'The server failed to answer this request';
+        return format === 'htmx'
+          ? reply
+              .code(status)
+              .type('text/html; charset=utf-8')
+              .send(`<div>${escapeHtml(message)} (trace ${escapeHtml(request.id)})</div>`)
+          : reply.code(status).send({ error: 'InternalServerError', message, traceId: request.id });
+      }
+      if (format === 'htmx') {
+        return reply
+          .code(status)
+          .type('text/html; charset=utf-8')
+          .send(`<div>${escapeHtml(error.message)}</div>`);
+      }
+      return reply.code(status).send(error);
     });
   }
 
@@ -341,8 +478,7 @@ export class FastifyApplication extends Application {
   ): Promise<IResult<unknown> | undefined> {
     const handler = this.commandHandlerOf(command);
     if (handler === undefined || !CommandHandler.isAnonymous(handler)) return undefined;
-    const traceId = (request.headers['x-trace-id'] as string) || uuidv4();
-    const context = this.executionContext(traceId);
+    const context = this.executionContext(request.id);
     const operation = await awaitOperation(context.eventBus.publish(command, context));
     return operation.result ?? undefined;
   }

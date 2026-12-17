@@ -143,6 +143,37 @@ const CHANNEL_SCHEMA = `
   );
 `;
 
+/** The rows of a calendar that name an outside calendar's address, with what else tells two of them apart (their primary key). */
+const ROWS_NAMING_AN_OUTSIDE_CALENDAR: [table: string, twin: string][] = [
+  ['outside_calendar_events', 'm.position = n.position'],
+  ['imported_nights', 'm.night = n.night'],
+  ['calendar_conflicts', 'm.uid = n.uid AND m.booking_id = n.booking_id'],
+  ['announced_conflicts', 'm.uid = n.uid AND m.booking_id = n.booking_id'],
+];
+const HTTPS = `'https://' || substr(n.url, 8)`;
+/**
+ * The outside calendars linked as `http://` before ADR 157 are followed at their `https://` address from then on (ADR 160): the
+ * providers hosts link (Airbnb, Booking.com, VRBO, Google) serve the same path over https, and the sweep fetches https only. The
+ * address is rewritten wherever the calendar's rows name it — its events, its imported nights, its conflicts, the conflicts announced —
+ * so that what was read and announced under the old address stays the same calendar's. A listing that already follows the https
+ * address keeps the http one as it was, read as `unreachable`, and so does a row whose https twin is already there: the statements
+ * are run on every start, and change nothing the second time. A link the https address does not answer stays `unreachable`, as
+ * before, until its host gives another.
+ */
+const HTTPS_OUTSIDE_CALENDARS = [
+  ...ROWS_NAMING_AN_OUTSIDE_CALENDAR.map(
+    ([table, twin]) => `UPDATE ${table} n SET url = ${HTTPS}
+     WHERE n.url ILIKE 'http://%'
+       AND EXISTS (SELECT 1 FROM outside_calendars o WHERE o.listing_id = n.listing_id AND o.url = n.url)
+       AND NOT EXISTS (SELECT 1 FROM outside_calendars o WHERE o.listing_id = n.listing_id AND o.url = ${HTTPS})
+       AND NOT EXISTS (SELECT 1 FROM ${table} m WHERE m.listing_id = n.listing_id AND m.url = ${HTTPS} AND ${twin});`,
+  ),
+  // The links themselves last: the statements above read which http links are rewritten from them.
+  `UPDATE outside_calendars n SET url = ${HTTPS}
+     WHERE n.url ILIKE 'http://%'
+       AND NOT EXISTS (SELECT 1 FROM outside_calendars o WHERE o.listing_id = n.listing_id AND o.url = ${HTTPS});`,
+].join('\n');
+
 type Row = { id: string; listing_id: string; host_id: string; version: number; calendar_link: string | null };
 
 /**
@@ -165,6 +196,7 @@ export class PostgresListingCalendars implements IListingCalendarRepository {
         OUTSIDE_CALENDAR_HEALTH_COLUMNS,
         ELSEWHERE_NIGHTS_SCHEMA,
         CHANNEL_SCHEMA,
+        HTTPS_OUTSIDE_CALENDARS,
       ].join('\n'),
     );
   }

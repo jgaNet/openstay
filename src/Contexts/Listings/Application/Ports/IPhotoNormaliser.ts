@@ -14,8 +14,9 @@ export interface NormalisedPhoto {
  * What a photo becomes before it is kept (feature import-listing-photos), the port an image library answers. Given bytes whose type
  * the listing already read from them, it reads the image's size from its header and refuses one past the limits the listing sets
  * (`InvalidPhotoDimensions`, `ListingPhotoFile.dimensionsAllowed`) before decoding a pixel, refuses bytes that do not decode
- * (`InvalidPhotoContent`), turns the image upright when it carries an orientation, and strips its metadata (EXIF, GPS, XMP), in its
- * own type. Bytes with no orientation and no metadata are answered as they were given: they are not compressed again.
+ * (`InvalidPhotoContent`), turns the image upright when it carries an orientation, and writes it again in its own type with no
+ * metadata (EXIF, GPS, XMP): always, whatever the header says (ADR 157), so the bytes given are never kept as they were. Every way a
+ * listing's photo comes in goes through it: the site's bytes, the upload link, an address, an import.
  */
 export interface IPhotoNormaliser {
   normalise(file: { type: ListingPhotoType; bytes: Uint8Array }): Promise<IResult<NormalisedPhoto>>;

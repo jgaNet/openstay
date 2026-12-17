@@ -456,3 +456,55 @@ nav.menu a.lang {
     height: 36px;
   }
 }
+
+/* A terms version, read as it is written (terms-text.js): articles, paragraphs, tables, and their contents above. */
+.terms-doc {
+  max-width: 75ch;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--line, rgba(0, 0, 0, 0.08));
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 3%, transparent);
+  line-height: 1.6;
+}
+.terms-doc .terms-title {
+  margin: 0 0 1rem;
+  font-size: 1.35rem;
+}
+.terms-doc h3 {
+  margin: 2rem 0 0.5rem;
+  font-size: 1.15rem;
+  scroll-margin-top: 90px;
+}
+.terms-doc h4 {
+  margin: 1.25rem 0 0.25rem;
+  font-size: 1rem;
+}
+.terms-doc p {
+  margin: 0 0 0.75rem;
+}
+.terms-doc ul {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+}
+.terms-doc .terms-table {
+  overflow-x: auto;
+  margin: 0 0 0.75rem;
+}
+.terms-contents {
+  margin: 0 0 1.25rem;
+}
+.terms-contents summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.terms-contents ul {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  columns: 2 18rem;
+  column-gap: 2rem;
+}
+.terms-contents li {
+  break-inside: avoid;
+  margin: 0 0 0.35rem;
+}

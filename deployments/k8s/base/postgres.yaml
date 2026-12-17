@@ -32,11 +32,25 @@ spec:
       labels:
         app.kubernetes.io/name: postgres
     spec:
+      # PostgreSQL calls no Kubernetes API: no token is mounted (ADR 158).
+      automountServiceAccountToken: false
+      # The official image runs as the user postgres (999) when started as it: no root step, no gosu, no capability needed. Its
+      # data directory and /var/run/postgresql are the user's already; the root filesystem stays writable, as the image's
+      # entrypoint writes outside the volume.
       securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
         fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: postgres
-          image: postgres:16
+          image: postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
           ports:
             - name: postgres
               containerPort: 5432

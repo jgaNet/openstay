@@ -47,6 +47,36 @@ export interface TransferContestedPayload {
 export class TransferContestedIntegrationEvent extends IntegrationEvent<TransferContestedPayload> {}
 
 /**
+ * The traveller started paying a booking at the provider, through Akoste (ADR 34, ADR 76): the payment is under way, and Booking holds
+ * the booking's lapse until the provider says it succeeded or failed, when it was started before the booking's deadline.
+ */
+export interface BookingPaymentStartedPayload {
+  /** The payment's id, born in Payments: what holds the lapse. */
+  paymentId: string;
+  bookingId: string;
+  /** When the payment was started, ISO 8601, on Akoste's clock. */
+  startedAt: string;
+}
+
+/** Published by Payments when a booking's payment is under way at the provider: Booking holds the booking's lapse. */
+export class BookingPaymentStartedIntegrationEvent extends IntegrationEvent<BookingPaymentStartedPayload> {}
+
+/**
+ * The provider said the payment under way failed, or the traveller left its page until it expired: the payment is due again, and the
+ * lapse resumes under the booking's original deadline — a booking whose deadline has passed lapses at the next sweep.
+ */
+export interface BookingPaymentFailedPayload {
+  /** The payment's id, as BookingPaymentStarted gave it. */
+  paymentId: string;
+  bookingId: string;
+  /** When Payments heard of the failure, ISO 8601, on Akoste's clock. */
+  failedAt: string;
+}
+
+/** Published by Payments when a booking's payment under way failed: Booking resumes the booking's lapse. */
+export class BookingPaymentFailedIntegrationEvent extends IntegrationEvent<BookingPaymentFailedPayload> {}
+
+/**
  * A donation was paid at the provider (feature 80). `donationId` is the id the donation was born with in Sustainability: the thing this
  * event announces. `fee` is the provider's fee, which Sustainability shows once paid; a donation is never a booking's money.
  */
@@ -98,3 +128,40 @@ export interface MonthlyDonationLapsedPayload {
 
 /** Published by Payments once the provider ends a monthly donation's subscription that nobody stopped; Sustainability marks it lapsed. */
 export class MonthlyDonationLapsedIntegrationEvent extends IntegrationEvent<MonthlyDonationLapsedPayload> {}
+
+/**
+ * The IBAN a host is paid on directly changed, set for the first time included (ADR 156): travellers who pay by transfer now pay to it,
+ * so the host is told at once, whoever changed it — a stolen session would otherwise move the money unseen. `changeId` is the change's
+ * own id, born in Payments: the thing this event announces, told once. `ibanEnding` is the new IBAN's last four characters, never more;
+ * `changedAt` is when it changed, ISO 8601, on Akoste's clock. Delivery is at least once.
+ */
+export interface BankDetailsChangedPayload {
+  changeId: string;
+  /** The host whose IBAN changed, who is told. */
+  hostId: string;
+  ibanEnding: string;
+  changedAt: string;
+}
+
+/** Published by Payments when a host's IBAN changed: Notifications tells the host, by email and push. */
+export class BankDetailsChangedIntegrationEvent extends IntegrationEvent<BankDetailsChangedPayload> {}
+
+/**
+ * A refund made after a booking's payout was opened is owed back by the host (ADR 161): the traveller was refunded from Akoste's balance,
+ * and the host's next payouts in `currency` are reduced by `amount`, in its minor unit. `movementId` is the debt's movement, born in
+ * Payments: the thing this event announces, told once. `owed` is what the host owes in the currency once it is counted; `incurredAt` is
+ * when, ISO 8601. Delivery is at least once.
+ */
+export interface HostDebtIncurredPayload {
+  movementId: string;
+  /** The host who owes it, who is told. */
+  hostId: string;
+  bookingId: string;
+  amount: number;
+  currency: string;
+  owed: number;
+  incurredAt: string;
+}
+
+/** Published by Payments when a host owes a refund made after their payout: Notifications tells the host, by email. */
+export class HostDebtIncurredIntegrationEvent extends IntegrationEvent<HostDebtIncurredPayload> {}

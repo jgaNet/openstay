@@ -8,6 +8,7 @@ import { PostgresUnitOfWork } from '@Architecture/Infrastructure/Postgres/Postgr
 import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
 
 import { trackerWiring } from '@Contexts/Tracker/module.local';
+import { AccountsAdministrators as TrackerAccountsAdministrators } from '@Contexts/Tracker/Infrastructure/AccountsAdministrators';
 import { CardFees } from '@Contexts/Pricing/Domain/CardFee/CardFees';
 import { RegulationsPassThroughCountries } from '@Contexts/Pricing/Infrastructure/RegulationsPassThroughCountries';
 import { CityTouristTax } from '@Contexts/Pricing/Domain/CityTouristTax/CityTouristTax';
@@ -28,6 +29,8 @@ import { PostgresApprovalUses } from '@Contexts/Accounts/Infrastructure/Postgres
 import { AccountsApprovals as BookingAccountsApprovals } from '@Contexts/Booking/Infrastructure/AccountsApprovals';
 import { AccountsApprovals as ListingsAccountsApprovals } from '@Contexts/Listings/Infrastructure/AccountsApprovals';
 import { AccountsApprovals as PaymentsAccountsApprovals } from '@Contexts/Payments/Infrastructure/AccountsApprovals';
+import { AccountsPasswordConfirmations } from '@Contexts/Payments/Infrastructure/AccountsPasswordConfirmations';
+import { ScryptPasswordHasher } from '@Contexts/Accounts/Infrastructure/ScryptPasswordHasher';
 import { IProviderGrants } from '@Contexts/Accounts/Application/Ports/IProviderGrants';
 import { Auth0ProviderGrants } from '@Contexts/Accounts/Infrastructure/Auth0ProviderGrants';
 import { NoProviderGrants } from '@Contexts/Accounts/Infrastructure/NoProviderGrants';
@@ -90,6 +93,7 @@ import { BookingStayFacts } from '@Contexts/Booking/Infrastructure/BookingStayFa
 import { BookingStays } from '@Contexts/Reviews/Infrastructure/BookingStays';
 import { akosteClock } from '@SharedKernel/Application/Clock';
 import { systemClock } from '@Architecture/Infrastructure/Clock/SystemClock';
+import { HostResolver } from '@Architecture/Infrastructure/Http/GuardedFetch';
 import { flagRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/flags.routes';
 import { reportRoutes } from '@Contexts/Moderation/Presentation/API/REST/Routes/reports.routes';
 import { notificationsWiring } from '@Contexts/Notifications/module.local';
@@ -114,6 +118,7 @@ import { AccountsAdministrators as SustainabilityAccountsAdministrators } from '
 import { ListingsActors } from '@Contexts/Payments/Infrastructure/ListingsActors';
 import { BookingStayInvoiceLines } from '@Contexts/Payments/Infrastructure/BookingStayInvoiceLines';
 import { BookingStayNights } from '@Contexts/Payments/Infrastructure/BookingStayNights';
+import { BookingTotals } from '@Contexts/Payments/Infrastructure/BookingTotals';
 import { ListingsCountries } from '@Contexts/Payments/Infrastructure/ListingsCountries';
 import { ListingsVerification } from '@Contexts/Payments/Infrastructure/ListingsVerification';
 import { PricingExchangeRates as PaymentsExchangeRates } from '@Contexts/Payments/Infrastructure/PricingExchangeRates';
@@ -194,6 +199,7 @@ import { PostgresPromotionCodeUses } from '@Contexts/Pricing/Infrastructure/Post
 import { operationRoutes } from '@Contexts/Tracker/Presentation/API/REST/Routes';
 import { accountRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/accounts.routes';
 import { SignInAttempts } from '@Contexts/Accounts/Presentation/SignInAttempts';
+import { PostgresSignInFailures } from '@Contexts/Accounts/Infrastructure/PostgresSignInFailures';
 import { actingRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/acting.routes';
 import { traderRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/trader.routes';
 import { passportRoutes } from '@Contexts/Accounts/Presentation/API/REST/Routes/passport.routes';
@@ -229,6 +235,7 @@ import { importedCalendarsRoutes } from '@Contexts/Booking/Presentation/API/REST
 import { outsideStaysRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/outside-stays.routes';
 import { calendarConflictsRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/calendar-conflicts.routes';
 import { SyncOutsideCalendarsCommandEvent } from '@Contexts/Booking/Application/Commands/SyncOutsideCalendars/SyncOutsideCalendarsCommandEvent';
+import { RewriteListingPhotosCommandEvent } from '@Contexts/Listings/Application/Commands/RewriteListingPhotos/RewriteListingPhotosCommandEvent';
 import { EraseOutsideGuestsCommandEvent } from '@Contexts/Booking/Application/Commands/EraseOutsideGuests/EraseOutsideGuestsCommandEvent';
 import { holdRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/holds.routes';
 import { quoteRoutes } from '@Contexts/Booking/Presentation/API/REST/Routes/quotes.routes';
@@ -240,7 +247,8 @@ import { AccountsTermsAcceptances as ListingsAccountsTermsAcceptances } from '@C
 import { IListingPhotoFiles } from '@Contexts/Listings/Application/Ports/IListingPhotoFiles';
 import { IPhotoFetcher } from '@Contexts/Listings/Application/Ports/IPhotoFetcher';
 import { GoogleCloudStoragePhotoFiles } from '@Contexts/Listings/Infrastructure/GoogleCloudStoragePhotoFiles';
-import { HostResolver, HttpPhotoFetcher } from '@Contexts/Listings/Infrastructure/HttpPhotoFetcher';
+import { HttpPhotoFetcher } from '@Contexts/Listings/Infrastructure/HttpPhotoFetcher';
+import { HttpOutsideCalendars } from '@Contexts/Booking/Infrastructure/HttpOutsideCalendars';
 import { BanAddressGeocoder } from '@Contexts/Listings/Infrastructure/BanAddressGeocoder';
 import { IAddressGeocoder } from '@Contexts/Listings/Application/Ports/IAddressGeocoder';
 import { NoListingPhotoFiles } from '@Contexts/Listings/Infrastructure/NoListingPhotoFiles';
@@ -258,15 +266,30 @@ import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application
 import { MarkDemoAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/MarkDemoAccounts/MarkDemoAccountsCommandEvent';
 import { WelcomeAccountsCommandEvent } from '@Contexts/Accounts/Application/Commands/WelcomeAccounts/WelcomeAccountsCommandEvent';
 import { LapseUnpaidBookingsCommandEvent } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandEvent';
+import { RemindPaymentsCommandEvent } from '@Contexts/Booking/Application/Commands/RemindPayments/RemindPaymentsCommandEvent';
 import { SendArrivalInstructionsCommandEvent } from '@Contexts/Booking/Application/Commands/SendArrivalInstructions/SendArrivalInstructionsCommandEvent';
 import { PresumeArrivalsCommandEvent } from '@Contexts/Booking/Application/Commands/PresumeArrivals/PresumeArrivalsCommandEvent';
 import { RequestOwedPayoutsCommandEvent } from '@Contexts/Payments/Application/Commands/RequestOwedPayouts/RequestOwedPayoutsCommandEvent';
 import { RequestOwedRefundsCommandEvent } from '@Contexts/Payments/Application/Commands/RequestOwedRefunds/RequestOwedRefundsCommandEvent';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
+import { akosteRateLimits } from '@Bootstrap/Fastify/rateLimits';
+import { PostgresRateLimits } from '@Bootstrap/Fastify/PostgresRateLimits';
 
 /** How often the notices the outside service has not accepted are offered to it again (a retry comes within a second of a failure). */
 const NOTICE_DELIVERY_MS = 1_000;
+
+/**
+ * `TRUST_PROXY` as Fastify takes it (ADR 158): a whole number is a hop count, anything else the addresses and CIDRs believed,
+ * comma-separated; not set, or empty, believes none. `true` is refused: it would believe any address a client writes.
+ */
+export function trustProxyOf(value: string | undefined): number | string | undefined {
+  const given = value?.trim();
+  if (!given) return undefined;
+  if (/^\d+$/.test(given)) return Number(given);
+  if (given === 'true') throw new Error("TRUST_PROXY is a hop count or the proxies' addresses, never true");
+  return given;
+}
 
 /**
  * The composition root an application starts from (ADR 27): every context is wired here to the one
@@ -283,7 +306,8 @@ const NOTICE_DELIVERY_MS = 1_000;
  * A traveller's hold of nights runs for `HOLD_TTL_SECONDS` (900 when not set), and ends by itself with no sweep (ADR 23).
  * A confirmed booking owes its payment by `PAYMENT_TTL_SECONDS` (3600 when not set), a request its host accepts by
  * `ACCEPTED_PAYMENT_TTL_SECONDS` (86400 when not set, ADR 120), and a sweep lapses the ones not paid by then
- * (docs/adr/0034-an-unpaid-booking-lapses-and-a-late-payment-is-refunded.md). The work nobody asks for runs every `JOBS_INTERVAL_SECONDS` (60 when not set).
+ * (docs/adr/0034-an-unpaid-booking-lapses-and-a-late-payment-is-refunded.md). Its traveller is reminded once `PAYMENT_REMINDER_SECONDS`
+ * (900 when not set) before the deadline (the payment-deadline storm). The work nobody asks for runs every `JOBS_INTERVAL_SECONDS` (60 when not set).
  * ADMIN_EMAILS names the administrators, a comma-separated list of emails; Accounts decides who they are, and Payments reconciles
  * the provider's transactions with the ledger for them alone (docs/adr/0041).
  * DEMO_EMAILS names the demo accounts, a comma-separated list of emails: at each start, once the tables exist and the outbox is
@@ -322,6 +346,10 @@ const NOTICE_DELIVERY_MS = 1_000;
  * (ADR 105); the STDIO entry builds the same server over the same application.
  * An engaging operation an agent asks for runs on an approval the person grants on the front end's page (ADR 100): its address is
  * `APPROVAL_PAGE_URL`, with `{id}` for the approval's id (`<first web origin>/approvals/{id}` when not set), answered to the asker.
+ * Every request is held to Akoste's limits (ADR 158, `rateLimits.ts`), counted by account or by the client's address, which is
+ * read from `X-Forwarded-For` only behind the proxies `TRUST_PROXY` names (a hop count, or addresses and CIDRs; none when not set);
+ * `RATE_LIMITS=off` turns them off, for the test run alone. The requests are counted in the database, as the failed sign-ins and the
+ * wrong promotion codes are: every instance counts in the same rows, and a restart forgets nothing (ADR 159).
  * A new context is wired here as those are: its module after the others, its routes as full paths from the root, as
  * Booking's and Listings' are (docs/adr/0016-listings-mounts-its-routes-from-the-root.md).
  */
@@ -339,6 +367,7 @@ export async function createApplication({
   holdTtlSeconds = Number(process.env.HOLD_TTL_SECONDS || 900),
   paymentTtlSeconds = Number(process.env.PAYMENT_TTL_SECONDS || 3600),
   acceptedPaymentTtlSeconds = Number(process.env.ACCEPTED_PAYMENT_TTL_SECONDS || 86400),
+  paymentReminderSeconds = Number(process.env.PAYMENT_REMINDER_SECONDS || 900),
   jobsIntervalSeconds = Number(process.env.JOBS_INTERVAL_SECONDS || 60),
   notifyUrl = process.env.NOTIFY_URL || undefined,
   smtpHost = process.env.SMTP_HOST || undefined,
@@ -387,6 +416,7 @@ export async function createApplication({
   photoFetcher = new HttpPhotoFetcher(photoNetwork),
   experiencePhotoFiles,
   experiencePhotoFetcher = new HttpExperiencePhotoFetcher(photoNetwork),
+  calendarNetwork = {},
   geocoder = new BanAddressGeocoder(),
   authorizationServerDomain = process.env.AUTH0_DOMAIN || undefined,
   mcpResource = process.env.MCP_RESOURCE || undefined,
@@ -396,12 +426,16 @@ export async function createApplication({
   managementClientSecret = process.env.AUTH0_MGMT_CLIENT_SECRET || undefined,
   providerGrants,
   approvalPageUrl = process.env.APPROVAL_PAGE_URL || undefined,
+  accountTokenKey = process.env.ACCOUNT_TOKEN_KEY || undefined,
   oauthIssuer = process.env.OAUTH_ISSUER || undefined,
   oauthSigningKeys = process.env.OAUTH_SIGNING_KEYS || undefined,
   mcpAuthorizationServer = process.env.MCP_AUTHORIZATION_SERVER || undefined,
   oauthFetch,
-  signInAttempts = new SignInAttempts(),
+  signInAttempts: givenSignInAttempts,
   openaiAppsChallenge = process.env.OPENAI_APPS_CHALLENGE || undefined,
+  trustProxy = trustProxyOf(process.env.TRUST_PROXY),
+  rateLimits = process.env.RATE_LIMITS !== 'off',
+  background = true,
 }: {
   logger?: Logger;
   apiPrefix?: string;
@@ -415,6 +449,8 @@ export async function createApplication({
   paymentTtlSeconds?: number;
   /** The time a traveller has to pay a request its host accepted (ACCEPTED_PAYMENT_TTL_SECONDS, ADR 120). */
   acceptedPaymentTtlSeconds?: number;
+  /** How long before its deadline the traveller of a booking not paid yet is reminded (PAYMENT_REMINDER_SECONDS). */
+  paymentReminderSeconds?: number;
   jobsIntervalSeconds?: number;
   notifyUrl?: string;
   smtpHost?: string;
@@ -473,6 +509,8 @@ export async function createApplication({
   experiencePhotoFiles?: IExperiencePhotoFiles;
   /** What an address holds for an experience's photo, for a suite that gives its own: Experiences' guarded fetcher otherwise. */
   experiencePhotoFetcher?: IExperiencePhotoFetcher;
+  /** The network the guarded fetch of the outside calendars uses (ADR 157): the suites give their own `fetch` and resolver, the machine's otherwise. */
+  calendarNetwork?: { fetch?: typeof fetch; resolve?: HostResolver };
   /** Where an address is, for a listing placed from its address: the Base Adresse Nationale when not given; a test gives a fake. */
   geocoder?: IAddressGeocoder;
   /** The authorization server's domain (`<tenant>.eu.auth0.com`), with `mcpResource` (ADR 103); none: no delegated token is accepted. */
@@ -490,6 +528,11 @@ export async function createApplication({
   providerGrants?: IProviderGrants;
   /** Where the person grants an approval (ADR 100): the front end's page, `{id}` standing for the approval's id. */
   approvalPageUrl?: string;
+  /**
+   * The key Akoste's own tokens are signed with (ADR 155), ACCOUNT_TOKEN_KEY: 64 hexadecimal characters or more (32 bytes). Without
+   * it, the key the database keeps is used, made once.
+   */
+  accountTokenKey?: string;
   /** Akoste's own issuer (ADR 137), the API's origin; a function when a suite knows it only once the server listens. */
   oauthIssuer?: string | (() => string);
   /** The JSON Web Key Set of the private keys Akoste's tokens are signed with (ADR 137). */
@@ -498,8 +541,24 @@ export async function createApplication({
   mcpAuthorizationServer?: string;
   /** What fetches a client's metadata document, for a suite that gives its own network. */
   oauthFetch?: typeof fetch;
-  /** The failed sign-ins counted against guessing, the API's and the authorization server's page alike (ADR 137). */
+  /**
+   * The failed sign-ins counted against guessing, the API's and the authorization server's page alike (ADR 137); when not given,
+   * counted in the database, for every instance and across a restart (ADR 159).
+   */
   signInAttempts?: SignInAttempts;
+  /**
+   * The proxies believed about the client's address (`TRUST_PROXY`, ADR 158): a hop count (`1`, the ingress in front), or addresses
+   * and CIDRs, comma-separated. Not set: none is, and the limits count by the connection's address.
+   */
+  trustProxy?: number | string;
+  /** Whether the requests are held to Akoste's limits (ADR 158): always, unless `RATE_LIMITS=off` (the test run's). */
+  rateLimits?: boolean;
+  /**
+   * Whether this process does the application's work nobody asks for (ADR 158): it migrates the database, relays what a previous
+   * run left in the outbox, runs the sweeps and the notice sender, and marks the demo and welcomed accounts. The API's server
+   * does; the STDIO entry does not, so that a client started against a database never pays, refunds or emails anyone by itself.
+   */
+  background?: boolean;
 } = {}): Promise<FastifyApplication> {
   // The state is kept in the PostgreSQL database `databaseUrl` names; without one, the application gets a database of its own
   // on the test server (the tests give none). Every adapter is constructed before the database is migrated (ADR 44).
@@ -507,7 +566,12 @@ export async function createApplication({
   // Akoste's date is the machine's time plus CLOCK_OFFSET_DAYS days, a whole number, 0 when not set (ADR 59).
   if (!Number.isInteger(clockOffsetDays)) throw new Error('CLOCK_OFFSET_DAYS is a whole number of days');
   const clock = akosteClock(clockOffsetDays, systemClock);
-  const tracker = trackerWiring(database, clock);
+  // The counters held against guessing and the requests' limits are kept in the database, written outside any request's transaction,
+  // so that every instance counts in the same rows and a restart or a deploy forgets nothing (ADR 159).
+  const signInAttempts = givenSignInAttempts ?? new SignInAttempts(new PostgresSignInFailures(database), clock);
+  const rateLimitCounts = new PostgresRateLimits(database, clock);
+  // Who follows every operation is an administrator, whom Accounts decides (ADR 155): Accounts is wired below, on the Tracker's bus.
+  const tracker = trackerWiring(database, clock, new TrackerAccountsAdministrators(() => accounts.accountQueries));
   // A proof of transfer nobody answered reads unconfirmed TRANSFER_CONFIRM_DAYS days after it was sent, 7 when not set (feature 73).
   if (!Number.isInteger(transferConfirmDays) || transferConfirmDays < 0) {
     throw new Error('TRANSFER_CONFIRM_DAYS is a whole number of days, 0 or more');
@@ -615,6 +679,8 @@ export async function createApplication({
     tokensOfProvider,
     grantsOfProvider,
     approvalPage,
+    undefined,
+    accountTokenKey,
   );
   // Listings shows the discounts and the extra guest fee of a listing from Pricing's read model, which is stateless over the one database (ADR 45).
   const collaborators = new AccountsCollaborators(accounts.organisationQueries);
@@ -658,7 +724,7 @@ export async function createApplication({
     // Changing a listing's currency asks Booking whether it has a booking or a quote still valid (feature 87, ADR 86).
     new BookingCommitments(new PostgresBookingQueries(database, clock), new PostgresQuoteQueries(database)),
     // Publishing a listing needs the caller to have accepted the terms in force, which Accounts keeps (request 98, ADR 96).
-    new ListingsAccountsTermsAcceptances(accounts.accountQueries),
+    new ListingsAccountsTermsAcceptances(accounts.accountQueries, clock),
     photoFiles,
     photoFetcher,
     // Publishing a listing an agent asks for runs on the person's approval, used once in a transaction of Accounts' own (ADR 100).
@@ -693,6 +759,7 @@ export async function createApplication({
         cardCheckReturnUrl: `${frontEnd}{path}`,
         feePercent: stripeFeePercent,
         feeFixed: stripeFeeFixed,
+        machineClock: systemClock,
       })
     : paymentProviderUrl
       ? new HttpPaymentProvider(paymentProviderUrl, paymentProviderKey)
@@ -713,7 +780,7 @@ export async function createApplication({
     clock,
     new AccountsExampleHosts(accounts.accountQueries),
   );
-  // Experiences (ADR 154, ADR 155, the experience-catalog storm) asks Accounts what an account is to an organisation and whether it
+  // Experiences (ADR 167, ADR 168, the experience-catalog storm) asks Accounts what an account is to an organisation and whether it
   // accepted the terms in force, and who is an administrator, through the port it owns (ExperienceOrganisers), answered over Accounts'
   // read models.
   // Its photos are kept as the listings' are: in the same bucket, under the experiences' own prefix, with the same configuration
@@ -724,7 +791,7 @@ export async function createApplication({
       : undefined;
   const experiences = experiencesWiring(
     database,
-    new AccountsExperienceOrganisers(accounts.organisationQueries, accounts.accountQueries),
+    new AccountsExperienceOrganisers(accounts.organisationQueries, accounts.accountQueries, clock),
     clock,
     experiencePhotoFiles ??
       (gcsPhotosBucket
@@ -792,6 +859,7 @@ export async function createApplication({
     holdTtlSeconds,
     paymentTtlSeconds,
     acceptedPaymentTtlSeconds,
+    paymentReminderSeconds,
     // A search shows each listing's rating from Reviews' read model (ADR 61).
     new BookingRatings(new PostgresStayReviewQueries(database)),
     clock,
@@ -801,7 +869,7 @@ export async function createApplication({
     // Regulations for the cap, from Regulations' read model (feature 93, ADR 92).
     new CityNightCapsOfRegulations(regulations.queries),
     // Booking needs the traveller to have accepted the terms in force, and keeps the version a booking is made under (request 98, ADR 96).
-    new BookingAccountsTermsAcceptances(accounts.accountQueries),
+    new BookingAccountsTermsAcceptances(accounts.accountQueries, clock),
     // A booking an agent asks for runs on the person's approval, used once in a transaction of Accounts' own (ADR 100, after ADR 47).
     new BookingAccountsApprovals(new PostgresApprovalUses(database)),
     // A free stay is asked for by a traveller whose card Payments verified, never charged; Booking asks from Payments' read model
@@ -810,6 +878,8 @@ export async function createApplication({
     // The tax a host has to declare for the stays taken elsewhere is read at the city's rate, which Booking asks Regulations for, from
     // Regulations' read model (the outside-stays storm).
     new CityTouristTaxesOfRegulations(regulations.queries),
+    // The outside calendars a host links are fetched through the guarded fetch of an address a person gave (ADR 157).
+    new HttpOutsideCalendars(calendarNetwork),
   );
   // Payments believes the provider, and asks Accounts whether the caller is a host (docs/adr/0031). Without a provider URL
   // it is wired all the same: what needs the provider is refused, and the rest runs as before.
@@ -836,6 +906,16 @@ export async function createApplication({
     transferConfirmDays,
     // A refund an agent asks for runs on the person's approval, used once in a transaction of Accounts' own (ADR 100).
     new PaymentsAccountsApprovals(new PostgresApprovalUses(database)),
+    // Bank details change only with the host's current password (ADR 156), checked as a sign-in checks it, and a wrong one counted
+    // in the same sign-in attempts, so that this is no way around them.
+    new AccountsPasswordConfirmations(
+      accounts.accountQueries,
+      (password, hash) => new ScryptPasswordHasher().verify(password, hash),
+      signInAttempts,
+    ),
+    // A payment is asked of the provider at the total Booking states now, read from Booking's read model through a port Payments owns,
+    // so that a move Payments has not heard yet is never paid at the old total (ADR 156).
+    new BookingTotals(new PostgresBookingQueries(database, clock)),
   );
   // Sustainability asks Booking whether a booking named with a donation is the donor's, and Payments whether a provider is configured and
   // the provider's page of a donation: each through its own port (feature 80, ADR 82).
@@ -970,6 +1050,8 @@ export async function createApplication({
     authenticate: accounts.authenticate,
     protectedResource,
     unitOfWork: () => new PostgresUnitOfWork(database),
+    ...(trustProxy !== undefined ? { trustProxy } : {}),
+    ...(rateLimits ? { rateLimits: akosteRateLimits(apiPrefix, rateLimitCounts.store()) } : {}),
   })
     .setEventBus(tracker.eventBus)
     .registerModule(tracker.module)
@@ -1112,23 +1194,28 @@ export async function createApplication({
   const { reactions, delivery } = notifications;
   if (reactions && delivery) app.registerModule(reactions);
 
-  await database.migrate();
+  // A process that does no background work (the STDIO entry) migrates nothing either: it finds the tables the server made.
+  if (background) await database.migrate();
+  else await database.attach();
   // The key the authorization server's cookies and forms are signed with, kept by the database across restarts and instances.
   if (oauthStore) oauthCookieKey = await database.setting('oauth.cookie-key', () => randomBytes(32).toString('hex'));
   await app.startModules();
+  if (!background) return app;
   // The sweeps and the notice sender start only now, once the tables exist: the sender reads the notices on the
   // database's connection without the write lock, and a tick that fired during the migration's transaction, on a
   // slow machine, found no table yet and aborted that transaction (CI, 28 November).
   // The jobs send their commands on a timer, as nobody, every `jobsIntervalSeconds`: the requests whose time has passed expire, the
-  // bookings not paid by their deadline lapse, the refunds owed are asked of the provider again, and the payouts owed to hosts are asked
+  // bookings not paid by their deadline lapse and their travellers are reminded before, the refunds owed are asked of the provider again, and the payouts owed to hosts are asked
   // of the provider (ADR 37), and the outside calendars the listings follow are fetched (feature 96); the event venues' deposits are held the
-  // day before their event and let go of after it (the event-venues storm). The Tracker records each run
+  // day before their event and let go of after it (the event-venues storm); the listing photos kept before ADR 157 are written again
+  // without their metadata, a few each time, until none is owed (ADR 160). The Tracker records each run
   // like any operation. The timer does not keep the process alive, and it is stopped before the file is closed (ADR 34).
   // Each command gets a context of its own: a context runs one transaction at a time, and the commands run concurrently.
   const jobs = setInterval(() => {
     for (const command of [
       ExpireBookingRequestsCommandEvent.set({}),
       LapseUnpaidBookingsCommandEvent.set({}),
+      RemindPaymentsCommandEvent.set({}),
       SendArrivalInstructionsCommandEvent.set({}),
       PresumeArrivalsCommandEvent.set({}),
       RequestOwedRefundsCommandEvent.set({}),
@@ -1137,9 +1224,14 @@ export async function createApplication({
       EraseOutsideGuestsCommandEvent.set({}),
       HoldDepositsCommandEvent.set({}),
       ReleaseDepositsCommandEvent.set({}),
+      RewriteListingPhotosCommandEvent.set({}),
     ]) {
       app.getEventBus().publish(command, app.executionContext('jobs'));
     }
+    // The limits' windows that have passed are forgotten (ADR 159): a key counted again opens a new one anyway.
+    rateLimitCounts
+      .forgetPast()
+      .catch(error => logger.error('The passed rate-limit windows could not be forgotten', error));
   }, jobsIntervalSeconds * 1000);
   jobs.unref();
   app.fastify.addHook('onClose', async () => clearInterval(jobs));

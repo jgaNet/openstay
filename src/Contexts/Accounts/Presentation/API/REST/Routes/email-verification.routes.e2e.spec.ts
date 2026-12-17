@@ -3,8 +3,10 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
 
 /**
  * Verifying an email over HTTP (request 76): a code is asked for and given back, a wrong code is refused and counted, five of them
- * spend the code, a new email is unverified, and every refusal is the operation's ERROR behind the 202. The codes come from a queue
- * this test fills, so that it knows the code an account is sent.
+ * spend the code, a new code is sent a minute after the last one at the soonest (ADR 155), and every refusal is the operation's ERROR
+ * behind the 202. Changing the email asks for the password, is answered at once with the caller's new token, ends every other session,
+ * and makes the new address unverified (ADR 155). The codes come from a queue this test fills, so that it knows the code an account is
+ * sent.
  */
 const codes: string[] = [];
 const queuedCodes = {
@@ -139,14 +141,14 @@ describe('POST /v1/accounts/me/email/verify', () => {
     expect((await verify(token, '000000')).result).toEqual({ status: 'ERROR', error: 'NoValidEmailCode' });
   });
 
-  it('refuses a wrong code, and asking again makes the older code no longer work', async () => {
+  it('refuses a new code within a minute of the last one, by name, and the code sent stays good', async () => {
     const { token } = await signUpAndSignIn('replaced@example.com');
     codes.push('111222', '333444');
     await requestCode(token);
-    await requestCode(token);
+    expect((await requestCode(token)).result).toEqual({ status: 'ERROR', error: 'EmailCodeAskedTooSoon' });
 
-    expect((await verify(token, '111222')).result).toEqual({ status: 'ERROR', error: 'WrongEmailCode' });
-    expect((await verify(token, '333444')).result).toEqual({ status: 'SUCCESS' });
+    expect((await verify(token, '333444')).result).toEqual({ status: 'ERROR', error: 'WrongEmailCode' });
+    expect((await verify(token, '111222')).result).toEqual({ status: 'SUCCESS' });
   });
 
   it('counts wrong codes, even when two arrive at the same moment, and five spend the code', async () => {
@@ -166,30 +168,48 @@ describe('POST /v1/accounts/me/email/verify', () => {
   });
 });
 
+/** Changes the email, answered at once: the status, and the body (the new token, or the refusal by name). */
+async function changeEmail(
+  token: string,
+  body: { email: string; password?: string; code?: string },
+): Promise<{ status: number; body: { token?: string; error?: string } }> {
+  const response = await put('/accounts/me/email', { password: 'a-long-password', ...body }, token);
+  return { status: response.status, body: (await response.json()) as { token?: string; error?: string } };
+}
+
 describe('PUT /v1/accounts/me/email', () => {
   it('refuses a change without a signed-in account', async () => {
     const response = await fetch(`${api}/accounts/me/email`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'nobody@example.com' }),
+      body: JSON.stringify({ email: 'nobody@example.com', password: 'a-long-password' }),
     });
     expect(response.status).toBe(401);
   });
 
-  it('changes the email: unverified, the account signs in with the new one and no longer with the old', async () => {
+  it('refuses a change without the password, by its shape, and with a wrong one, by name', async () => {
+    const { token } = await signUpAndSignIn('no-password@example.com');
+
+    expect((await put('/accounts/me/email', { email: 'elsewhere@example.com' }, token)).status).toBe(400);
+    expect(await changeEmail(token, { email: 'elsewhere@example.com', password: 'not-the-password' })).toEqual({
+      status: 422,
+      body: { error: 'WrongPassword', message: expect.any(String) },
+    });
+    expect((await me(token)).email).toBe('no-password@example.com');
+  });
+
+  it('changes the email: unverified, the account signs in with the new one, and every other session ends', async () => {
     const { token } = await signUpAndSignIn('old-address@example.com');
     codes.push('777000');
     await requestCode(token);
     await verify(token, '777000');
     expect((await me(token)).emailVerified).toBe(true);
 
-    expect(
-      (await outcome(put('/accounts/me/email', { email: 'New-Address@Example.com' }, token), token)).result,
-    ).toEqual({
-      status: 'SUCCESS',
-    });
-    const account = await me(token);
-    expect(account).toMatchObject({ email: 'new-address@example.com', emailVerified: false });
+    const changed = await changeEmail(token, { email: 'New-Address@Example.com' });
+    expect(changed).toEqual({ status: 200, body: { token: expect.any(String) } });
+    const renewed = changed.body.token!;
+    expect(await me(renewed)).toMatchObject({ email: 'new-address@example.com', emailVerified: false });
+    expect((await fetch(`${api}/accounts/me`, { headers: { authorization: `Bearer ${token}` } })).status).toBe(401);
 
     expect(
       (await post('/accounts/login', { email: 'new-address@example.com', password: 'a-long-password' })).status,
@@ -203,20 +223,19 @@ describe('PUT /v1/accounts/me/email', () => {
     await signUpAndSignIn('taken-already@example.com');
     const { token } = await signUpAndSignIn('wants-taken@example.com');
 
-    expect(
-      (await outcome(put('/accounts/me/email', { email: 'TAKEN-ALREADY@example.com' }, token), token)).result,
-    ).toEqual({ status: 'ERROR', error: 'EmailAlreadyUsed' });
+    expect(await changeEmail(token, { email: 'TAKEN-ALREADY@example.com' })).toMatchObject({
+      status: 422,
+      body: { error: 'EmailAlreadyUsed' },
+    });
     expect((await me(token)).email).toBe('wants-taken@example.com');
   });
 
   it('refuses an email that does not look like one', async () => {
     const { token } = await signUpAndSignIn('not-an-address@example.com');
 
-    expect(
-      (await outcome(put('/accounts/me/email', { email: 'no-at-sign.example.com' }, token), token)).result,
-    ).toEqual({
-      status: 'ERROR',
-      error: 'InvalidEmailFormat',
+    expect(await changeEmail(token, { email: 'no-at-sign.example.com' })).toMatchObject({
+      status: 422,
+      body: { error: 'InvalidEmailFormat' },
     });
   });
 
@@ -224,9 +243,21 @@ describe('PUT /v1/accounts/me/email', () => {
     const { token } = await signUpAndSignIn('stale-code@example.com');
     codes.push('424242');
     await requestCode(token);
-    await put('/accounts/me/email', { email: 'changed-after@example.com' }, token);
+    const renewed = (await changeEmail(token, { email: 'changed-after@example.com' })).body.token!;
 
-    expect((await verify(token, '424242')).result).toEqual({ status: 'ERROR', error: 'NoValidEmailCode' });
+    expect((await verify(renewed, '424242')).result).toEqual({ status: 'ERROR', error: 'NoValidEmailCode' });
+  });
+
+  it('refuses every proof, even the right password, once five were wrong within a quarter of an hour', async () => {
+    const { token } = await signUpAndSignIn('guessing@example.com');
+    for (let wrong = 0; wrong < 5; wrong++) {
+      expect((await changeEmail(token, { email: 'guessed@example.com', password: `wrong-${wrong}` })).body.error).toBe(
+        'WrongPassword',
+      );
+    }
+
+    expect((await changeEmail(token, { email: 'guessed@example.com' })).body.error).toBe('TooManyWrongProofs');
+    expect((await me(token)).email).toBe('guessing@example.com');
   });
 });
 

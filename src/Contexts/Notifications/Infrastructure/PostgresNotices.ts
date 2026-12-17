@@ -2,6 +2,8 @@ import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Dom
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 
 import {
+  AccountSuspensionNoticeBody,
+  awaitsPayment,
   NoticeBody,
   NoticeKind,
   NoticeSnapshot,
@@ -13,7 +15,7 @@ import { INoticeRepository } from '@Contexts/Notifications/Domain/Notice/Ports/I
 
 /**
  * One row a notice. A booking notice has `host_id` and `booking_id`; a cancellation notice has `account_id` (the traveller)
- * and `booking_id`; a message notice has `account_id` and `conversation_id`; an email verification has `account_id`, `email`
+ * and `booking_id`, or `host_id` and `booking_id` when it is told to the host, with who cancelled and the stay's days as JSON; a message notice has `account_id` and `conversation_id`; an email verification has `account_id`, `email`
  * and `code`. The columns a kind does not have are null.
  *
  * A booking owes one notice per kind (a confirmed stay's host notice and its cancellation's traveller notice are two notices
@@ -259,8 +261,53 @@ function columnsOf(body: NoticeBody) {
     const rest = { accountId: body.accountId, on: body.on };
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
   }
+  if (body.kind === 'terms-announced') {
+    const rest = { accountId: body.accountId, termsVersion: body.termsVersion, effectiveAt: body.effectiveAt };
+    return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
+  }
+  // A decision of Moderation's, a suspension and a reinstatement keep their fields as JSON, as the newer kinds do (ADR 154).
+  if (body.kind === 'moderation-decided') {
+    const rest = {
+      accountId: body.accountId,
+      role: body.role,
+      reportId: body.reportId,
+      subject: body.subject,
+      subjectId: body.subjectId,
+      outcome: body.outcome,
+      note: body.note,
+      appealUntil: body.appealUntil,
+    };
+    return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
+  }
+  if (isAccountSuspensionNotice(body)) {
+    const rest = { accountId: body.accountId, reason: body.reason, at: body.at };
+    return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
+  }
+  if (body.kind === 'listing-reinstated') {
+    const rest = { hostId: body.hostId, listingId: body.listingId, title: body.title, note: body.note, at: body.at };
+    return { ...none, hostId: body.hostId, listingId: body.listingId, bodyJson: JSON.stringify(rest) };
+  }
   if (body.kind === 'password-changed') {
     const rest = { accountId: body.accountId, at: body.at };
+    return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
+  }
+  if (body.kind === 'bank-details-changed') {
+    const rest = { accountId: body.accountId, ibanEnding: body.ibanEnding, at: body.at };
+    return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
+  }
+  if (body.kind === 'host-debt-incurred') {
+    const rest = {
+      accountId: body.accountId,
+      bookingId: body.bookingId,
+      amount: body.amount,
+      currency: body.currency,
+      owed: body.owed,
+    };
+    // Its booking stays in the JSON alone: a booking may owe one per refund, not one per kind.
+    return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
+  }
+  if (body.kind === 'email-changed') {
+    const rest = { accountId: body.accountId, previousEmail: body.previousEmail, email: body.email, at: body.at };
     return { ...none, accountId: body.accountId, bodyJson: JSON.stringify(rest) };
   }
   // An outside calendar's health keeps its fields as JSON, as the newer kinds do (the calendar-sync-health storm).
@@ -286,6 +333,45 @@ function columnsOf(body: NoticeBody) {
       reason: body.reason,
     };
     return { ...none, hostId: body.hostId, listingId: body.listingId, bodyJson: JSON.stringify(rest) };
+  }
+  // Who cancelled a stay and its days, told to the party that did not cancel, are kept as JSON (the cancellation-notices storm).
+  if (body.kind === 'booking-cancelled' && body.by) {
+    const rest = {
+      accountId: body.accountId,
+      bookingId: body.bookingId,
+      by: body.by,
+      checkIn: body.checkIn,
+      checkOut: body.checkOut,
+    };
+    return { ...none, accountId: body.accountId, bookingId: body.bookingId, bodyJson: JSON.stringify(rest) };
+  }
+  if (body.kind === 'host-booking-cancelled') {
+    const rest = {
+      hostId: body.hostId,
+      bookingId: body.bookingId,
+      by: body.by,
+      checkIn: body.checkIn,
+      checkOut: body.checkOut,
+    };
+    return { ...none, hostId: body.hostId, bookingId: body.bookingId, bodyJson: JSON.stringify(rest) };
+  }
+  // The reminder to pay, and the time left to pay of a stay confirmed at once, are kept as JSON (the payment-deadline storm).
+  if (body.kind === 'payment-reminder') {
+    const rest = { accountId: body.accountId, bookingId: body.bookingId, payWithinMinutes: body.payWithinMinutes };
+    return { ...none, accountId: body.accountId, bookingId: body.bookingId, bodyJson: JSON.stringify(rest) };
+  }
+  if (body.kind === 'booking-confirmed' && awaitsPayment(body)) {
+    const rest = {
+      hostId: body.hostId,
+      bookingId: body.bookingId,
+      ...(typeof body.payWithinMinutes === 'number' && { payWithinMinutes: body.payWithinMinutes }),
+      ...(body.awaitingPayment && { awaitingPayment: true }),
+      ...(body.checkIn && { checkIn: body.checkIn }),
+      ...(body.checkOut && { checkOut: body.checkOut }),
+      ...(body.dueBy && { dueBy: body.dueBy }),
+      ...(body.timeZone && { timeZone: body.timeZone }),
+    };
+    return { ...none, hostId: body.hostId, bookingId: body.bookingId, bodyJson: JSON.stringify(rest) };
   }
   if (body.kind === 'stay-paid') {
     return {
@@ -347,6 +433,11 @@ function columnsOf(body: NoticeBody) {
   return { ...none, hostId: body.hostId, bookingId: body.bookingId };
 }
 
+/** A suspension's notice or a reinstatement's: a guard, since a kind of two values does not narrow the body by itself. */
+function isAccountSuspensionNotice(body: NoticeBody): body is AccountSuspensionNoticeBody {
+  return body.kind === 'account-suspended' || body.kind === 'account-reinstated';
+}
+
 /** An outside calendar's notice, of either kind: a guard, since a kind of two values does not narrow the body by itself. */
 function isOutsideCalendarNotice(body: NoticeBody): body is OutsideCalendarNoticeBody {
   return body.kind === 'outside-calendar-stopped' || body.kind === 'outside-calendar-answering';
@@ -358,15 +449,27 @@ export function toSnapshot(row: NoticeRow): NoticeSnapshot {
   if (
     row.kind === 'password-reset' ||
     row.kind === 'password-changed' ||
+    row.kind === 'bank-details-changed' ||
+    row.kind === 'host-debt-incurred' ||
+    row.kind === 'email-changed' ||
     row.kind === 'monthly-donation-interrupted' ||
     row.kind === 'invoice-awaiting-host' ||
     row.kind === 'invoice-issued' ||
+    row.kind === 'payment-reminder' ||
+    (row.kind === 'booking-confirmed' && row.body_json !== null) ||
+    (row.kind === 'booking-cancelled' && row.body_json !== null) ||
+    row.kind === 'host-booking-cancelled' ||
     row.kind === 'deposit-hold-failed' ||
     row.kind === 'welcome' ||
+    row.kind === 'terms-announced' ||
+    row.kind === 'moderation-decided' ||
+    row.kind === 'account-suspended' ||
+    row.kind === 'account-reinstated' ||
+    row.kind === 'listing-reinstated' ||
     row.kind === 'outside-calendar-stopped' ||
     row.kind === 'outside-calendar-answering'
   ) {
-    const fields = JSON.parse(row.body_json!) as Record<string, string | number | null>;
+    const fields = JSON.parse(row.body_json!) as Record<string, string | number | boolean | null>;
     return {
       id: row.id,
       kind: row.kind,
@@ -453,7 +556,12 @@ export function toSnapshot(row: NoticeRow): NoticeSnapshot {
                         to: row.ends_on!,
                         lang,
                       }
-                    : { kind: row.kind, hostId: row.host_id!, bookingId: row.booking_id!, lang };
+                    : {
+                        kind: row.kind as 'booking-confirmed' | 'booking-requested' | 'booking-lapsed',
+                        hostId: row.host_id!,
+                        bookingId: row.booking_id!,
+                        lang,
+                      };
   return {
     id: row.id,
     ...body,

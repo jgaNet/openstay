@@ -29,7 +29,9 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        # Docker Hub's official image, through Google's mirror of it: Docker Hub refuses the runners' anonymous pulls at times
+        # (an authentication error, then 429), which stopped the job before it started.
+        image: mirror.gcr.io/library/postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
@@ -39,10 +41,9 @@ jobs:
       TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
-
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Use Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: yarn
@@ -64,6 +65,14 @@ jobs:
       # The navigation is one file (nav/nav.mjs): every page carries the header and the account shortcuts it writes.
       - name: Navigation
         run: yarn nav:check
+
+      # The site's Content-Security-Policy is one file (csp/csp.mjs): every page carries the policy it writes.
+      - name: Content-Security-Policy
+        run: yarn csp:check
+
+      # French typography on the site is one file (typo/typo.mjs): a sign never starts a line on its own.
+      - name: French typography
+        run: yarn typo:check
 
       - name: Format
         run: yarn format:check

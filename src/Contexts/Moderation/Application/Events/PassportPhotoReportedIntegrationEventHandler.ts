@@ -28,6 +28,7 @@ export class PassportPhotoReportedIntegrationEventHandler extends EventHandler<P
       const received = moderationCase.receive({
         id: p.reportId,
         reporterId: p.reporterId,
+        ownerId: p.accountId,
         reason: p.reason,
         reportedAt: p.reportedAt,
       });

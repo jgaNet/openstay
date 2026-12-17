@@ -5,8 +5,10 @@ import { DAY_MS, nightOf, parseDay } from '@Contexts/Booking/Domain/Night';
 import { InvalidOutsideCalendarUrl, TooManyOutsideCalendars } from './CalendarExceptions';
 
 /**
- * The addresses of the outside calendars a listing follows (feature 96): at most 10, each an `http://` or `https://` URL, in
- * the order the host gave them. An address given twice is followed once, at its first place.
+ * The addresses of the outside calendars a listing follows (feature 96): at most 10, each an `https://` URL (ADR 157: an address a
+ * person gives is fetched over https only), in the order the host gave them. An address given twice is followed once, at its first
+ * place. A link kept before ADR 157 as `http://` is followed at its `https://` address from the next start (ADR 160); one whose
+ * listing already follows that https address is kept as it was, never fetched, and read as `unreachable`.
  */
 export class OutsideCalendarUrls extends ValueObject<string[]> {
   static readonly MAX = 10;
@@ -28,10 +30,10 @@ export class OutsideCalendarUrls extends ValueObject<string[]> {
 }
 
 function isOutsideCalendarUrl(raw: unknown): raw is string {
-  if (typeof raw !== 'string' || !/^https?:\/\//i.test(raw)) return false;
+  if (typeof raw !== 'string' || !/^https:\/\//i.test(raw)) return false;
   try {
     const url = new URL(raw);
-    return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname !== '';
+    return url.protocol === 'https:' && url.hostname !== '';
   } catch {
     return false;
   }

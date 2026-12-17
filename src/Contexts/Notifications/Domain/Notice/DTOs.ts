@@ -4,19 +4,83 @@
  * sent again in the language it was owed in (docs/adr/0085-the-language-of-an-account-is-accounts-fact-and-each-notice-keeps-the-language-it-was-owed-in.md).
  */
 
-/** A notice about a stay, told to its host: a stay confirmed at once, or a request waiting for them. */
+/**
+ * A notice about a stay, told to its host: a stay booked at once, or a request waiting for them. A stay booked at once that owes a
+ * payment is booked, not confirmed: it carries `awaitingPayment`, its dates, the moment it is due by (`dueBy`, read in the listing's
+ * `timeZone` when it is known) and `payWithinMinutes`, how long its traveller had left to pay when it was owed; it lapses if it is
+ * not paid (the payment-deadline storm, ADR 165). A notice owed before ADR 165 carries `payWithinMinutes` alone, and is read as
+ * awaiting its payment too. A free stay carries none of them: it is confirmed.
+ */
 export interface BookingNoticeBody {
   kind: 'booking-confirmed' | 'booking-requested';
+  hostId: string;
+  bookingId: string;
+  payWithinMinutes?: number | null;
+  awaitingPayment?: boolean;
+  checkIn?: string;
+  checkOut?: string;
+  dueBy?: string;
+  timeZone?: string | null;
+  lang: string;
+}
+
+/** Whether a notice of a stay booked at once tells a stay that is not paid yet (ADR 165). */
+export const awaitsPayment = (
+  body: Pick<BookingNoticeBody, 'kind' | 'awaitingPayment' | 'payWithinMinutes'>,
+): boolean =>
+  body.kind === 'booking-confirmed' && (body.awaitingPayment === true || typeof body.payWithinMinutes === 'number');
+
+/**
+ * A stay confirmed at its host's listing was not paid by its deadline and lapsed: the host is told that its nights are free again
+ * (the payment-deadline storm). Owed once per booking; it cannot be turned off, as the notice of the booking it undoes could not be
+ * relied on without it.
+ */
+export interface BookingLapsedNoticeBody {
+  kind: 'booking-lapsed';
   hostId: string;
   bookingId: string;
   lang: string;
 }
 
-/** A stay the platform cancelled, told to its traveller: the account is the traveller's, the booking is the stay. */
+/**
+ * The traveller of a booking not paid yet is reminded that it lapses unless paid within `payWithinMinutes` (the payment-deadline
+ * storm). Owed once per booking; it cannot be turned off.
+ */
+export interface PaymentReminderNoticeBody {
+  kind: 'payment-reminder';
+  accountId: string;
+  bookingId: string;
+  payWithinMinutes: number;
+  lang: string;
+}
+
+/**
+ * A stay cancelled by its host or by the platform, told to its traveller: the account is the traveller's, the booking is the stay.
+ * `by` is who cancelled, and `checkIn` and `checkOut` the stay's days, YYYY-MM-DD (the cancellation-notices storm); a notice owed
+ * before them has none of the three, and was a cancellation by the platform. It cannot be turned off.
+ */
 export interface BookingCancelledNoticeBody {
   kind: 'booking-cancelled';
   accountId: string;
   bookingId: string;
+  by?: 'host' | 'platform';
+  checkIn?: string;
+  checkOut?: string;
+  lang: string;
+}
+
+/**
+ * A stay cancelled by its traveller or by the platform, told to the host of its listing, who was told it was booked: its nights are
+ * free again (the cancellation-notices storm). `checkIn` and `checkOut` are the stay's days, YYYY-MM-DD, when the fact said them.
+ * Owed once per booking; it cannot be turned off, as the notice of the booking it undoes could not be relied on without it.
+ */
+export interface HostBookingCancelledNoticeBody {
+  kind: 'host-booking-cancelled';
+  hostId: string;
+  bookingId: string;
+  by: 'traveller' | 'platform';
+  checkIn?: string;
+  checkOut?: string;
   lang: string;
 }
 
@@ -201,6 +265,20 @@ export interface PasswordChangedNoticeBody {
 }
 
 /**
+ * The account's email changed, at `at`, an ISO instant, from `previousEmail` to `email`, and every session before was signed out
+ * (ADR 155). Told to the address it left, which is where its owner still reads if the change was not theirs; its id is the change's,
+ * which Accounts announced. It cannot be turned off.
+ */
+export interface EmailChangedNoticeBody {
+  kind: 'email-changed';
+  accountId: string;
+  previousEmail: string;
+  email: string;
+  at: string;
+  lang: string;
+}
+
+/**
  * A monthly donation that lapsed, told to its donor (ADR 139): the provider could not take a month of `amount` (cents of euro) and gave
  * up, so no month is taken any more. Its id is the monthly donation's, which Sustainability announced: a pledge owes one notice ever.
  * It cannot be turned off: the donor did not ask for it to end.
@@ -263,12 +341,104 @@ export interface WelcomeNoticeBody {
 }
 
 /**
+ * A new version of the terms announced before it takes effect (terms, article 4.2), told to each open account: its version (`termsVersion`; `version` is the notice's own), and when
+ * it takes effect (`effectiveAt`, an ISO instant). Owed once per version and account. It is not a preference: the terms bind the
+ * account from that day.
+ */
+export interface TermsAnnouncedNoticeBody {
+  kind: 'terms-announced';
+  accountId: string;
+  termsVersion: string;
+  effectiveAt: string;
+  lang: string;
+}
+
+/** What a decision of Moderation's was about: a message, a review, a listing or a passport photo (ADR 154). */
+export type ModerationSubject = 'message' | 'review' | 'listing' | 'passport-photo' | 'experience';
+
+/**
+ * A decision on a report told to a person it concerns (ADR 154, DSA art. 16, 17 and 20). `role` says who they are: a `reporter` reads
+ * the `outcome` only, and its `note` is null; the `owner` of the subject reads what was removed or suspended, the administrator's note
+ * as the statement of reasons, and, for an upheld decision, until when (`appealUntil`) and how to appeal it, on the report `reportId`.
+ * Owed once per decision and person. It is not a preference: the law owes it.
+ */
+export interface ModerationDecidedNoticeBody {
+  kind: 'moderation-decided';
+  accountId: string;
+  role: 'reporter' | 'owner';
+  reportId: string;
+  subject: ModerationSubject;
+  subjectId: string;
+  outcome: 'upheld' | 'dismissed' | 'appeal-confirmed' | 'appeal-reversed';
+  note: string | null;
+  appealUntil: string | null;
+  lang: string;
+}
+
+/**
+ * An administrator suspended the account, with the reason given (`reason`), or reinstated it with a note (`reason` holds the note), at
+ * `at` (ADR 154, P2B art. 4). Owed once per decision. It is not a preference.
+ */
+export interface AccountSuspensionNoticeBody {
+  kind: 'account-suspended' | 'account-reinstated';
+  accountId: string;
+  reason: string;
+  at: string;
+  lang: string;
+}
+
+/**
+ * An administrator reinstated a listing that moderation suspended, with a note, told to its host (ADR 154): the listing and its title,
+ * the note, and when. Owed once per decision. It is not a preference.
+ */
+export interface ListingReinstatedNoticeBody {
+  kind: 'listing-reinstated';
+  hostId: string;
+  listingId: string;
+  title: string;
+  note: string;
+  at: string;
+  lang: string;
+}
+
+/**
+ * The IBAN the account is paid on directly changed, at `at`, an ISO instant, to one that ends in `ibanEnding` (ADR 156): told to the host
+ * at every change, the first included. Its id is the change's, which Payments announced. It cannot be turned off: it is how a host sees
+ * a change they did not make, before travellers pay to it.
+ */
+export interface BankDetailsChangedNoticeBody {
+  kind: 'bank-details-changed';
+  accountId: string;
+  ibanEnding: string;
+  at: string;
+  lang: string;
+}
+
+/**
+ * A refund made after the host's payout of `bookingId` is owed back by the host (ADR 161): `amount`, in the minor unit of `currency`, is
+ * deducted from their next payouts, and `owed` is all they owe in the currency once it is counted. Told once per refund, under the id
+ * Payments announced. It is not switched off by a preference: it says why the next payouts are lower.
+ */
+export interface HostDebtIncurredNoticeBody {
+  kind: 'host-debt-incurred';
+  accountId: string;
+  bookingId: string;
+  amount: number;
+  currency: string;
+  owed: number;
+  lang: string;
+}
+
+/**
  * What a notice says, fixed when it is made: every attempt to deliver it sends this body under the notice's own id, so the
  * service recognises a repeat. The kind names which fields the body has.
  */
 export type NoticeBody =
   | BookingNoticeBody
+  | BookingLapsedNoticeBody
+  | PaymentReminderNoticeBody
   | BookingCancelledNoticeBody
+  | HostBookingCancelledNoticeBody
   | RequestOutcomeNoticeBody
   | MessageNoticeBody
   | EmailVerificationNoticeBody
@@ -281,11 +451,18 @@ export type NoticeBody =
   | SettingProposalNoticeBody
   | PasswordResetNoticeBody
   | PasswordChangedNoticeBody
+  | EmailChangedNoticeBody
   | MonthlyDonationInterruptedNoticeBody
   | InvoiceAwaitingHostNoticeBody
   | InvoiceIssuedNoticeBody
   | DepositHoldFailedNoticeBody
-  | WelcomeNoticeBody;
+  | WelcomeNoticeBody
+  | TermsAnnouncedNoticeBody
+  | ModerationDecidedNoticeBody
+  | AccountSuspensionNoticeBody
+  | ListingReinstatedNoticeBody
+  | BankDetailsChangedNoticeBody
+  | HostDebtIncurredNoticeBody;
 
 /** A body without its language: what the rules decide, before the language of its recipient is asked for. */
 export type WithoutLanguage<T> = T extends unknown ? Omit<T, 'lang'> : never;

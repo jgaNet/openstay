@@ -2,6 +2,7 @@
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://api.akoste.exostic.com http://localhost:* http://127.0.0.1:*; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Ma photo de passeport — Akoste</title>
     <meta name="robots" content="noindex, nofollow" />
@@ -116,13 +117,13 @@
     <main class="wrap auth account">
       <div class="account-col">
         <h1>Ma photo de passeport</h1>
-        <p class="lede">Choisissez votre photo depuis cet appareil : elle devient la photo de votre passeport, sans vous connecter.</p>
+        <p class="lede">Choisissez votre photo depuis cet appareil : elle devient la photo de votre passeport, sans vous connecter.</p>
         <div id="alert" class="alert" role="status" aria-live="polite" tabindex="-1" hidden></div>
         <div id="upload"></div>
       </div>
     </main>
     <script>
-      window.AKOSTE_UI = {"locale": "fr-FR", "prelaunch": "Akoste est en pré-lancement : l'envoi de photos ouvrira avec les premiers voyageurs.", "loading": "Chargement…", "working": "Un instant…", "network": "Impossible de joindre Akoste. Vérifiez votre connexion et réessayez.", "badShape": "La demande est mal formée.", "stillPending": "Toujours en cours ; rechargez dans un instant.", "until": "Ce lien est valable jusqu'au {when}, pour une photo.", "replaces": "Elle remplacera la photo actuelle de votre passeport.", "choose": "Choisir ma photo", "hint": "JPEG, PNG ou WebP, 5 Mo au plus. Akoste la remet droite, la réduit et retire ses métadonnées (GPS compris).", "sending": "Envoi de la photo…", "done": "Votre photo est sur votre passeport. Ce lien est maintenant fermé.", "see": "Voir mon passeport", "errors": {"PassportPhotoUploadLinkNotFound": "Ce lien d'envoi n'existe pas. Demandez un nouveau lien à votre assistant.", "PassportPhotoUploadLinkExpired": "Ce lien d'envoi a expiré (il vaut 30 minutes). Demandez un nouveau lien à votre assistant.", "PassportPhotoUploadLinkClosed": "Ce lien d'envoi a déjà servi, ou a été remplacé par un plus récent. Demandez un nouveau lien à votre assistant.", "PassportPhotoRefused": "Ce fichier n'est pas une photo JPEG, PNG ou WebP de 5 Mo au plus (une photo HEIC d'iPhone doit d'abord être exportée en JPEG).", "unknown": "Refusé : {name}."}};
+      window.AKOSTE_UI = {"locale": "fr-FR", "prelaunch": "Akoste est en pré-lancement : l'envoi de photos ouvrira avec les premiers voyageurs.", "loading": "Chargement…", "working": "Un instant…", "network": "Impossible de joindre Akoste. Vérifiez votre connexion et réessayez.", "badShape": "La demande est mal formée.", "stillPending": "Toujours en cours ; rechargez dans un instant.", "until": "Ce lien est valable jusqu'au {when}, pour une photo.", "replaces": "Elle remplacera la photo actuelle de votre passeport.", "choose": "Choisir ma photo", "hint": "JPEG, PNG ou WebP, 5 Mo au plus. Akoste la remet droite, la réduit et retire ses métadonnées (GPS compris).", "sending": "Envoi de la photo…", "done": "Votre photo est sur votre passeport. Ce lien est maintenant fermé.", "see": "Voir mon passeport", "errors": {"PassportPhotoUploadLinkNotFound": "Ce lien d'envoi n'existe pas. Demandez un nouveau lien à votre assistant.", "PassportPhotoUploadLinkExpired": "Ce lien d'envoi a expiré (il vaut 30 minutes). Demandez un nouveau lien à votre assistant.", "PassportPhotoUploadLinkClosed": "Ce lien d'envoi a déjà servi, ou a été remplacé par un plus récent. Demandez un nouveau lien à votre assistant.", "PassportPhotoRefused": "Ce fichier n'est pas une photo JPEG, PNG ou WebP de 5 Mo au plus (une photo HEIC d'iPhone doit d'abord être exportée en JPEG).", "unknown": "Refusé : {name}."}};
     </script>
     <script src="../api.js"></script>
     <script src="../passport-photo-upload.js"></script>

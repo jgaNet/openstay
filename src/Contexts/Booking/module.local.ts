@@ -77,6 +77,7 @@ import {
   BookingConfirmedEvent,
   BookingDatesChangedEvent,
   BookingLapsedEvent,
+  PaymentReminderDueEvent,
   BookingRequestAcceptedEvent,
   BookingDeclinedEvent,
   BookingRequestExpiredEvent,
@@ -89,6 +90,8 @@ import { BookingCancelledHandler } from '@Contexts/Booking/Application/Events/Bo
 import { BookingDatesChangedHandler } from '@Contexts/Booking/Application/Events/BookingDatesChangedHandler';
 import { BookingPaidIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingPaidIntegrationEventHandler';
 import { BookingLapsedHandler } from '@Contexts/Booking/Application/Events/BookingLapsedHandler';
+import { RemindPaymentsCommandEvent } from '@Contexts/Booking/Application/Commands/RemindPayments/RemindPaymentsCommandEvent';
+import { RemindPaymentsCommandHandler } from '@Contexts/Booking/Application/Commands/RemindPayments/RemindPaymentsCommandHandler';
 import { LapseUnpaidBookingsCommandEvent } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandEvent';
 import { LapseUnpaidBookingsCommandHandler } from '@Contexts/Booking/Application/Commands/LapseUnpaidBookings/LapseUnpaidBookingsCommandHandler';
 import {
@@ -96,8 +99,12 @@ import {
   BookingPaidIntegrationEvent,
   TransferContestedIntegrationEvent,
   TransferProofSentIntegrationEvent,
+  BookingPaymentStartedIntegrationEvent,
+  BookingPaymentFailedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
 import { TransferProofSentIntegrationEventHandler } from '@Contexts/Booking/Application/Events/TransferProofSentIntegrationEventHandler';
+import { BookingPaymentStartedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingPaymentStartedIntegrationEventHandler';
+import { BookingPaymentFailedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingPaymentFailedIntegrationEventHandler';
 import { TransferContestedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/TransferContestedIntegrationEventHandler';
 import { BookingDeclaredPaidIntegrationEventHandler } from '@Contexts/Booking/Application/Events/BookingDeclaredPaidIntegrationEventHandler';
 import { AccountClosedIntegrationEventHandler } from '@Contexts/Booking/Application/Events/AccountClosedIntegrationEventHandler';
@@ -143,6 +150,7 @@ import { SendArrivalInstructionsCommandHandler } from '@Contexts/Booking/Applica
 import { PresumeArrivalsCommandEvent } from '@Contexts/Booking/Application/Commands/PresumeArrivals/PresumeArrivalsCommandEvent';
 import { PresumeArrivalsCommandHandler } from '@Contexts/Booking/Application/Commands/PresumeArrivals/PresumeArrivalsCommandHandler';
 import { StayPaidHandler } from '@Contexts/Booking/Application/Events/StayPaidHandler';
+import { PaymentReminderDueHandler } from '@Contexts/Booking/Application/Events/PaymentReminderDueHandler';
 import { ArrivalInstructionsDueHandler } from '@Contexts/Booking/Application/Events/ArrivalInstructionsDueHandler';
 import { ArrivalConfirmedHandler } from '@Contexts/Booking/Application/Events/ArrivalConfirmedHandler';
 import { ArrivalPresumedHandler } from '@Contexts/Booking/Application/Events/ArrivalPresumedHandler';
@@ -187,6 +195,7 @@ import { GetChannelTouristTaxesQueryHandler } from '@Contexts/Booking/Applicatio
 import { ICityTouristTaxes } from '@Contexts/Booking/Application/Ports/ICityTouristTaxes';
 import { PostgresOutsideStays } from '@Contexts/Booking/Infrastructure/PostgresOutsideStays';
 import { PostgresHostChannels } from '@Contexts/Booking/Infrastructure/PostgresHostChannels';
+import { PostgresPromotionCodeMisses } from '@Contexts/Booking/Infrastructure/PostgresPromotionCodeMisses';
 import {
   ImportedNightsBlockedEvent,
   ImportedNightsReleasedEvent,
@@ -210,6 +219,8 @@ import {
  * A confirmed booking owes its payment by `paymentTtlSeconds` (ADR 34), decided here at confirmation; a sweep lapses the bookings not paid
  * by then, with nobody acting, and frees their nights (docs/adr/0034-an-unpaid-booking-lapses-and-a-late-payment-is-refunded.md). A request
  * its host accepts owes it by `acceptedPaymentTtlSeconds` instead: its traveller is not on the page when it is confirmed (ADR 120).
+ * A sweep reminds the traveller of a booking not paid yet `paymentReminderSeconds` before its deadline, once, and the host is told
+ * of a lapse (the payment-deadline storm).
  * A host's dashboard reads the bookings of all their listings and each listing's occupancy over a range of nights; who is
  * a host is asked of Accounts through `hosts`, and the listings come through `listingTerms` (docs/adr/0024-a-host-reads-the-bookings-and-occupancy-of-their-listings.md).
  * Booking keeps the hosts an administrator suspended, from Accounts' words (request 66): their listings leave search and cannot be quoted,
@@ -241,6 +252,7 @@ export function bookingWiring(
   holdTtlSeconds: number,
   paymentTtlSeconds: number,
   acceptedPaymentTtlSeconds: number,
+  paymentReminderSeconds: number,
   ratings: IListingRatings,
   clock: Clock,
   exchangeRates: IExchangeRates,
@@ -268,6 +280,9 @@ export function bookingWiring(
   if (!Number.isInteger(acceptedPaymentTtlSeconds) || acceptedPaymentTtlSeconds < 1) {
     throw new Error('ACCEPTED_PAYMENT_TTL_SECONDS is a whole number of seconds, 1 or more');
   }
+  if (!Number.isInteger(paymentReminderSeconds) || paymentReminderSeconds < 1) {
+    throw new Error('PAYMENT_REMINDER_SECONDS is a whole number of seconds, 1 or more');
+  }
 
   const calendars = new PostgresListingCalendars(database);
   const holds = new PostgresHolds(database);
@@ -281,6 +296,11 @@ export function bookingWiring(
   const linkSecrets: ICalendarLinkSecrets = new RandomCalendarLinkSecrets();
   const outsideStays = new PostgresOutsideStays(database);
   const hostChannels = new PostgresHostChannels(database);
+  /**
+   * The wrong promotion codes of the day, shared by the quote and the price, so one is no way around the other (ADR 156), kept in the
+   * database outside the refused quote's transaction, for every instance and across a restart (ADR 159).
+   */
+  const codeMisses = new PostgresPromotionCodeMisses(database);
   /** What a change of dates reads, for the command and for its preview alike (ADR 100). */
   const dateChange = new DateChange({
     listings: listingTerms,
@@ -323,6 +343,7 @@ export function bookingWiring(
             suspended,
             demoHosts,
             clock,
+            codeMisses,
           ),
         ],
       },
@@ -426,12 +447,16 @@ export function bookingWiring(
         handlers: [new ExpireBookingRequestsCommandHandler(bookings, calendars, clock)],
       },
       {
+        event: RemindPaymentsCommandEvent,
+        handlers: [new RemindPaymentsCommandHandler(bookings, paymentReminderSeconds, clock)],
+      },
+      {
         event: LapseUnpaidBookingsCommandEvent,
         handlers: [new LapseUnpaidBookingsCommandHandler(bookings, calendars, clock)],
       },
       {
         event: ConfirmArrivalCommandEvent,
-        handlers: [new ConfirmArrivalCommandHandler(bookings, listingTerms, clock)],
+        handlers: [new ConfirmArrivalCommandHandler(bookings, listingTerms, clock, approvals)],
       },
       {
         event: SendArrivalInstructionsCommandEvent,
@@ -465,7 +490,7 @@ export function bookingWiring(
     domainEvents: [
       {
         event: BookingConfirmedEvent,
-        handlers: [new BookingConfirmedHandler()],
+        handlers: [new BookingConfirmedHandler(listingTerms)],
       },
       {
         event: BookingRequestedEvent,
@@ -513,6 +538,10 @@ export function bookingWiring(
         handlers: [new StayPaidHandler(listingTerms)],
       },
       {
+        event: PaymentReminderDueEvent,
+        handlers: [new PaymentReminderDueHandler()],
+      },
+      {
         event: ArrivalInstructionsDueEvent,
         handlers: [new ArrivalInstructionsDueHandler()],
       },
@@ -554,6 +583,14 @@ export function bookingWiring(
       {
         event: TransferContestedIntegrationEvent,
         handlers: [new TransferContestedIntegrationEventHandler(bookings, clock)],
+      },
+      {
+        event: BookingPaymentStartedIntegrationEvent,
+        handlers: [new BookingPaymentStartedIntegrationEventHandler(bookings, clock)],
+      },
+      {
+        event: BookingPaymentFailedIntegrationEvent,
+        handlers: [new BookingPaymentFailedIntegrationEventHandler(bookings, clock)],
       },
       {
         event: AccountClosedIntegrationEvent,
@@ -605,14 +642,14 @@ export function bookingWiring(
       new GetListingIndexQueryHandler(listingTerms, ratings, suspended, demoHosts, clock),
       new GetCalendarQueryHandler(listingTerms, calendars, collaborators, clock),
       new GetQuoteQueryHandler(quoteQueries, exchangeRates),
-      new GetStayPriceQueryHandler(listingTerms, calendars, stayPrices, suspended, clock),
+      new GetStayPriceQueryHandler(listingTerms, calendars, stayPrices, suspended, clock, codeMisses),
       new GetMyQuotesQueryHandler(quoteQueries, clock),
       new GetBookingQueryHandler(bookingQueries, contacts, listingTerms, collaborators, payments, clock),
       new GetDateChangePreviewQueryHandler(bookings, dateChange, clock),
       new GetBookingHistoryQueryHandler(bookingQueries, listingTerms, collaborators),
       new GetArrivalInstructionsQueryHandler(bookingQueries, listingTerms, collaborators, clock),
       new GetBookingConditionsQueryHandler(bookingQueries, listingTerms, collaborators),
-      new GetMyBookingsQueryHandler(bookingQueries),
+      new GetMyBookingsQueryHandler(bookingQueries, clock),
       new GetListingBookingsQueryHandler(bookingQueries, listingTerms, collaborators),
       new GetMyHoldsQueryHandler(new PostgresHoldQueries(database), clock),
       new GetHostBookingsQueryHandler(bookingQueries, hosts, outsideStays),

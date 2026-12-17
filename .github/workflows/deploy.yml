@@ -4,6 +4,7 @@ name: deploy
 # sha, and the production overlay (deployments/k8s/production) applied with that tag. ci.yml calls it as its job
 # "deploy", once "checks" has passed on a push to main, so a deploy is a step of the pipeline and nothing else starts
 # one; run it by hand (workflow_dispatch) to redeploy the head of main.
+# The third-party actions are pinned by commit (the tag in a comment): a tag moved upstream changes nothing here (ADR 158).
 #
 # Needs, in the GitHub environment "production": the secret OVH_KUBECONFIG, the kubeconfig of the service account
 # github-deployer (deployments/k8s/access). The cluster's own secrets are created once by hand: see
@@ -24,34 +25,36 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - name: Commit to deploy
         id: sha
         run: echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ steps.sha.outputs.sha }}
 
       - name: Set up Buildx
-        uses: docker/setup-buildx-action@v3
-
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push
-        uses: docker/build-push-action@v6
+        id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           push: true
+          # latest is main's alone: a run by hand from another branch pushes its sha, never latest (ADR 158).
           tags: |
             ${{ env.IMAGE }}:${{ steps.sha.outputs.sha }}
-            ${{ env.IMAGE }}:latest
+            ${{ github.ref == 'refs/heads/main' && format('{0}:latest', env.IMAGE) || '' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -66,7 +69,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.image.outputs.sha }}
 
@@ -96,8 +99,7 @@ jobs:
 
       - name: Set up kubectl
         if: steps.latest.outputs.current == 'true'
-        uses: azure/setup-kubectl@v4
-
+        uses: azure/setup-kubectl@776406bce94f63e41d621b960d78ee25c8b76ede # v4
       - name: Kubeconfig
         if: steps.latest.outputs.current == 'true'
         run: |
@@ -111,8 +113,12 @@ jobs:
         if: steps.latest.outputs.current == 'true'
         working-directory: deployments/k8s/production
         run: |
-          sed -i "s|newTag: .*|newTag: ${{ needs.image.outputs.sha }}|" kustomization.yaml
-          grep -n newTag kustomization.yaml
+          # The image is run by the digest the build pushed, not by a tag that could be pushed again (ADR 158): the tag
+          # names the commit for a person reading the cluster, the digest is what the nodes pull.
+          digest='${{ needs.image.outputs.digest }}'
+          case "$digest" in sha256:*) ;; *) echo "::error::The build answered no digest: '$digest'"; exit 1 ;; esac
+          sed -i "s|newTag: .*|newTag: ${{ needs.image.outputs.sha }}\n    digest: $digest|" kustomization.yaml
+          grep -n 'newTag\|digest' kustomization.yaml
 
       - name: Apply
         if: steps.latest.outputs.current == 'true'

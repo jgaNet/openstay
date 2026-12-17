@@ -1,4 +1,4 @@
-import sharp from 'sharp';
+import sharp, { type Metadata } from 'sharp';
 
 import { IResult, Result } from '@Architecture/Domain';
 
@@ -29,7 +29,7 @@ export class SharpPassportPhotoNormaliser implements IPassportPhotoNormaliser {
     const max = PassportPhotoFile.MAX_SIDE;
     const options = { limitInputPixels: max * max, failOn: 'error' as const };
 
-    let header: sharp.Metadata;
+    let header: Metadata;
     try {
       header = await sharp(input, options).metadata();
     } catch {

@@ -121,13 +121,20 @@ describe('A booking', () => {
     });
     expect(seen.body).toHaveProperty('travellerId');
     expect(seen.body).toHaveProperty('hostId');
-    // The host reads the same booking, with the traveller's contact; what cancelling now would refund is theirs as the party cancelling (ADR 100).
+    // The host reads the same booking; what cancelling now would refund is theirs as the party cancelling (ADR 100). Neither party
+    // reads the other's email while the booking is not paid.
+    expect(seen.body).not.toHaveProperty('contact');
     expect((await read(`/bookings/${bookingId}`, host)).body).toEqual({
       ...(seen.body as object),
-      contact: { email: 'traveller-book-1@example.com' },
       cancellationNow: { by: 'host', refundable: 32000 },
       digest: expect.any(String),
     });
+    // Once it is paid (here declared paid by the host), each reads the other's.
+    expect((await command('POST', `/bookings/${bookingId}/declare-paid`, undefined, host)).status).toBe('SUCCESS');
+    expect((await read(`/bookings/${bookingId}`, host)).body).toMatchObject({
+      contact: { email: 'traveller-book-1@example.com' },
+    });
+    expect((await read(`/bookings/${bookingId}`, traveller)).body).toHaveProperty('contact.email');
     expect((await read(`/bookings/${bookingId}`, someoneElse)).status).toBe(404);
     expect((await read(`/bookings/${bookingId}`)).status).toBe(401);
   });
@@ -230,10 +237,25 @@ describe('A booking', () => {
     const first = (await book(traveller, await quote(traveller, id, '2027-08-02', '2027-08-04'))).result!.id;
     const second = (await book(traveller, await quote(traveller, id, '2027-08-10', '2027-08-12'))).result!.id;
 
-    const mine = (await read('/bookings/mine', traveller)).body as { id: string }[];
+    const mine = (await read('/bookings/mine', traveller)).body as {
+      id: string;
+      madeAt: string;
+      paidAt: string | null;
+      paidBy: string | null;
+      stay?: string;
+    }[];
     expect(mine.map(booking => booking.id)).toEqual([second, first]);
-    const ofListing = (await read(`/listings/${id}/bookings`, host)).body as { id: string }[];
+    // Each says when it was made, so a screen may order them otherwise, and whether it is paid yet.
+    expect(Date.parse(mine[1].madeAt)).toBeLessThanOrEqual(Date.parse(mine[0].madeAt));
+    expect(mine.map(booking => [booking.paidAt, booking.paidBy])).toEqual([
+      [null, null],
+      [null, null],
+    ]);
+    // The traveller's list says where each stay stands on Akoste's date; the host's says nothing of it.
+    expect(mine.map(booking => booking.stay)).toEqual(['upcoming', 'upcoming']);
+    const ofListing = (await read(`/listings/${id}/bookings`, host)).body as { id: string; stay?: string }[];
     expect(ofListing.map(booking => booking.id)).toEqual([second, first]);
+    expect(ofListing.map(booking => booking.stay)).toEqual([undefined, undefined]);
 
     expect((await read(`/listings/${id}/bookings`, other)).status).toBe(404);
     expect((await read(`/listings/${id}/bookings`, traveller)).status).toBe(404);

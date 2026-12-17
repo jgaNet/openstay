@@ -58,6 +58,14 @@ export interface BookingView {
    */
   event?: { type: string; attendees: number; sleepers: number; deposit: number } | null;
   status: BookingStatus;
+  /** When the booking was made, an ISO instant: what a list of bookings is ordered by, the latest first. */
+  madeAt: string;
+  /**
+   * When Payments said the booking was paid, an ISO instant, and how: by card through the provider, or directly to the host
+   * (ADR 40); null until then. Read with the list, so a screen can tell a paid stay from one still to pay without reading each.
+   */
+  paidAt: string | null;
+  paidBy: 'card' | 'direct' | null;
   /** Only a request waiting for its host has one: the moment it expires if nobody decides. */
   expiresAt?: string;
   /** Only a cancelled booking has one: who cancelled it, when, and what is refundable. */
@@ -66,6 +74,12 @@ export interface BookingView {
   refund?: { amount: number; status: RefundStatus };
   /** Only a booking confirmed, or cancelled once confirmed, has one: the other party's email, read from Accounts. */
   contact?: { email: string };
+  /**
+   * Only the traveller's list has one (GET /bookings/mine): where the stay stands on Akoste's date, the UTC day of the one clock —
+   * `upcoming` before its check-in, `ongoing` from its check-in to the day before its check-out, `past` from its check-out on.
+   * It says the dates against today, whatever the booking's status.
+   */
+  stay?: 'upcoming' | 'ongoing' | 'past';
   /** Read by one booking (GET): what the booking's payment is, or null for a booking Payments owes nothing for (ADR 32). */
   payment?: PaymentStatusView | null;
   /** Read by one booking (GET): what cancelling it now would refund the traveller, for the reader as the party cancelling (ADR 100). */
@@ -102,6 +116,8 @@ export interface ArrivalInstructionsView {
   instructions: string | null;
   arrival: { how: 'confirmed' | 'presumed'; at: string } | null;
   confirmable: boolean;
+  /** What binds an approval to confirming this arrival (ADR 100): request_approval is asked with it. */
+  digest: string;
 }
 
 /** One change of a booking's state as its history shows it: where it became, who made it (null for nobody), and when. */

@@ -12,6 +12,10 @@ mcp:
     request: the traveller's own introduction to the host (their words, at most 2000 characters) goes in the approval's
     arguments (introduction), or it is refused with IntroductionMissing; an event venue's event (eventType) goes there too,
     or it is refused with EventTypeNotTaken. Send the same idempotencyKey to retry safely: it books once.
+    A stay confirmed is not paid yet: it owes its payment before the deadline get_booking_payment answers (dueBy), and lapses
+    unpaid past it. As soon as it is confirmed, without waiting to be asked, read get_booking_payment and ask the person's
+    approval to pay (request_approval, operation "PayBooking"), then hand them the page pay_booking answers. A request owes its
+    payment once its host accepts it; a stay that owes nothing (hosted for free) has no payment.
   read_only: false
   risk: L3
   approval: required

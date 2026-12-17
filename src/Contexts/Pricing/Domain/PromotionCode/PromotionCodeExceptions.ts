@@ -6,7 +6,7 @@ export class InvalidPromotionCode extends Exception {
     super({
       service: 'Pricing',
       type: 'InvalidPromotionCode',
-      message: 'A promotion code is 4 to 20 letters and digits',
+      message: 'A new promotion code is 8 to 20 letters and digits',
       context: { code },
     });
   }

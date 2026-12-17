@@ -182,21 +182,39 @@ describe('Account: recovery codes', () => {
 describe('Account: turning it off', () => {
   it('is refused with a wrong code, and is off with a recovery code, which spends them all', () => {
     const account = enabled();
-    const wrong = account.disableTwoFactor({ code: '000001', at: AT, currentStep: STEP, codeAt });
+    const wrong = account.disableTwoFactor({
+      passwordMatches: true,
+      code: '000001',
+      at: AT,
+      currentStep: STEP,
+      codeAt,
+    });
     expect(wrong.isFailure() && wrong.error).toBeInstanceOf(WrongTwoFactorCode);
 
-    const off = account.disableTwoFactor({ recoveryCode: RECOVERY_CODES[0], at: AT, currentStep: STEP, codeAt });
+    const off = account.disableTwoFactor({
+      passwordMatches: true,
+      recoveryCode: RECOVERY_CODES[0],
+      at: AT,
+      currentStep: STEP,
+      codeAt,
+    });
     expect(off.isSuccess()).toBe(true);
     expect(account.twoFactorEnabled).toBe(false);
     expect(account.toSnapshot().twoFactor).toBeNull();
 
-    const again = account.disableTwoFactor({ recoveryCode: RECOVERY_CODES[1], at: AT, currentStep: STEP, codeAt });
+    const again = account.disableTwoFactor({
+      passwordMatches: true,
+      recoveryCode: RECOVERY_CODES[1],
+      at: AT,
+      currentStep: STEP,
+      codeAt,
+    });
     expect(again.isFailure() && again.error).toBeInstanceOf(TwoFactorNotOn);
   });
 
   it('is on again with a new secret: the old recovery codes are gone', () => {
     const account = enabled();
-    account.disableTwoFactor({ code: codeOf(STEP + 1), at: AT, currentStep: STEP + 1, codeAt });
+    account.disableTwoFactor({ passwordMatches: true, code: codeOf(STEP + 1), at: AT, currentStep: STEP + 1, codeAt });
     account.startTwoFactor({ secret: 'M'.repeat(32), at: AT });
     expect(account.toSnapshot().twoFactorPendingSecret).toBe('M'.repeat(32));
     expect(account.toSnapshot().twoFactor).toBeNull();

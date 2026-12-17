@@ -12,13 +12,25 @@ export class AccountClosedIntegrationEvent extends IntegrationEvent<{ accountId:
  * Accounts for Booking, which keeps the host's listings out of search and cancels its stays to come by the platform. `accountId`
  * is the id of the suspended account.
  */
-export class AccountSuspendedIntegrationEvent extends IntegrationEvent<{ accountId: string }> {}
+export class AccountSuspendedIntegrationEvent extends IntegrationEvent<{
+  accountId: string;
+  /** The reason the administrator gave, told to the account's holder (ADR 154); absent from a fact published before. */
+  reason?: string;
+  /** When it was decided, in ISO 8601 (ADR 154); absent from a fact published before. */
+  at?: string;
+}> {}
 
 /**
  * An administrator reinstated a suspended account: it signs in again and its published listings are found and booked again
  * (request 66). Published by Accounts for Booking. `accountId` is the id of the reinstated account.
  */
-export class AccountReinstatedIntegrationEvent extends IntegrationEvent<{ accountId: string }> {}
+export class AccountReinstatedIntegrationEvent extends IntegrationEvent<{
+  accountId: string;
+  /** The administrator's note, told to the account's holder (ADR 154); absent from a fact published before. */
+  note?: string;
+  /** When it was decided, in ISO 8601 (ADR 154); absent from a fact published before. */
+  at?: string;
+}> {}
 
 /**
  * An account asked for a code to verify its email (request 76): Notifications sends the code to `email`, as a security notice
@@ -56,11 +68,38 @@ export class PasswordResetRequestedIntegrationEvent extends IntegrationEvent<{
 export class PasswordChangedIntegrationEvent extends IntegrationEvent<{ id: string; accountId: string; at: string }> {}
 
 /**
+ * An account changed its email, and every session before was signed out (ADR 155): Notifications tells the address it left, as a
+ * security notice that is always sent, so that a change its owner did not make is seen where they still read. `id` is the change's
+ * own id, made by the Account aggregate, which the notice is built on; `previousEmail` the address told, `email` the new one; `at`
+ * is when it changed, an ISO-8601 string.
+ */
+export class EmailChangedIntegrationEvent extends IntegrationEvent<{
+  id: string;
+  accountId: string;
+  previousEmail: string;
+  email: string;
+  at: string;
+}> {}
+
+/**
  * An account's passport was given its welcome stamp, when its email was first verified (ADR 145): Notifications sends it the welcome
  * email, which says simply how Akoste works. `id` is the stamping's own id, made by the Account aggregate, which the email is built
  * on, so a redelivered event sends no second one; `accountId` is the account, `on` the day the stamp is dated, `YYYY-MM-DD`.
  */
 export class AccountWelcomedIntegrationEvent extends IntegrationEvent<{ id: string; accountId: string; on: string }> {}
+
+/**
+ * A new version of the terms was announced to an open account, before it takes effect (terms, article 4.2): Notifications tells the
+ * account, in the app and by email. Accounts says it once per account: `termsId` is the version's own id, born in Accounts, `version`
+ * its public name (the one GET /terms/{version} reads), `accountId` the account told and `effectiveAt` when the version takes effect, an
+ * ISO 8601 instant.
+ */
+export class TermsAnnouncedIntegrationEvent extends IntegrationEvent<{
+  termsId: string;
+  version: string;
+  accountId: string;
+  effectiveAt: string;
+}> {}
 
 /**
  * A host reported the photo of a traveller's passport (ADR 145). `reportId` is the report's id, born in Accounts and kept by

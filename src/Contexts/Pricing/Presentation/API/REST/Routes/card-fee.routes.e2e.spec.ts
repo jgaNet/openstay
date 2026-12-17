@@ -4,6 +4,12 @@ import { AddressInfo } from 'node:net';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let bareAdministrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * The card fee, passed on to the traveller where an administrator says the law allows it (feature 90, ADR 89). The provider is a fake
@@ -78,16 +84,20 @@ let bareApi: string;
 
 beforeAll(async () => {
   app = await createApplication({
+    databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()),
     adminEmails: ADMIN,
     paymentTtlSeconds: YEAR_SECONDS,
     paymentProviderUrl: providerUrl,
     paymentProviderKey: PROVIDER_KEY,
     paymentWebhookSecret: WEBHOOK_SECRET,
   });
+  administrators = administratorSignUp(suiteDatabaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
   // A server with no provider at all.
-  bare = await createApplication({ adminEmails: ADMIN });
+  const bareDatabaseUrl = await createEphemeralUrl();
+  bare = await createApplication({ databaseUrl: bareDatabaseUrl, adminEmails: ADMIN });
+  bareAdministrators = administratorSignUp(bareDatabaseUrl, ADMIN);
   await bare.start(0);
   bareApi = `${bare.address}/${bare.apiPrefix}`;
 });
@@ -132,8 +142,16 @@ async function command(method: string, path: string, body: unknown, token: strin
 }
 
 async function account(email: string, roles: string[], on: Api = onMain): Promise<string> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles }, undefined, on);
+  const listing = on === onBare ? bareAdministrators : administrators;
+  const accepted = await request(
+    'POST',
+    '/accounts',
+    { email: listing.address(email), password: 'a-long-password', roles },
+    undefined,
+    on,
+  );
   await settled(((await accepted.json()) as { operationId: string }).operationId, undefined, on);
+  await listing.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' }, undefined, on);
   return ((await login.json()) as { token: string }).token;
 }

@@ -10,7 +10,7 @@ export const DEFAULT_CURRENCY = 'EUR';
 
 /**
  * Tells the channel manager one message about a booking of the connection, and answers what the connection is to note: told, or not told
- * with why (a type not mapped, no channel manager configured). A channel manager that did not take it is a failed Result: the reaction
+ * with why (a connection not proven yet, a type not mapped, no channel manager configured). A channel manager that did not take it is a failed Result: the reaction
  * fails, the failure is noted beside the transaction (TellingFailures), and the fact is tried again from the outbox.
  */
 export async function tell(
@@ -18,10 +18,12 @@ export async function tell(
   failures: ITellingFailures,
   connection: Connection,
   subject: 'reservation' | 'change' | 'cancellation',
-  message: Omit<ReservationMessage, 'propertyId' | 'channelRoomTypeId' | 'channelRateId'> & { roomTypeId: string },
+  message: Omit<ReservationMessage, 'hotelCode' | 'channelRoomTypeId' | 'channelRateId'> & { roomTypeId: string },
   at: Date,
   context: ExecutionContext,
 ): Promise<IResult<TellingOutcome>> {
+  // A pending connection's code is known to no property of the channel manager yet (ADR 162): nothing is told until it is proven.
+  if (connection.status === 'pending') return Result.ok({ told: false, reason: 'notProven' });
   const mapping = connection.mappingOf(message.roomTypeId);
   if (!mapping) return Result.ok({ told: false, reason: 'notMapped' });
 
@@ -32,7 +34,7 @@ export async function tell(
     checkOut: message.checkOut,
     total: message.total,
     currency: message.currency,
-    propertyId: connection.propertyId,
+    hotelCode: connection.hotelCode,
     channelRoomTypeId: mapping.channelRoomTypeId,
     channelRateId: mapping.channelRateId,
   });

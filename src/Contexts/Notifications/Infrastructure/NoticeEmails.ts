@@ -1,5 +1,12 @@
 import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
+import { frenchTypography } from '@Contexts/Notifications/Infrastructure/FrenchTypography';
+import { awaitsPayment } from '@Contexts/Notifications/Domain/Notice/DTOs';
 import { WelcomeStamp } from '@Contexts/Notifications/Infrastructure/WelcomeStampImage';
+import {
+  accountSuspensionWords,
+  listingReinstatedWords,
+  moderationDecidedWords,
+} from '@Contexts/Notifications/Infrastructure/ModerationNoticeWords';
 
 /** A notice as an email reads it: its subject, its plain text, and the same text laid out in the site's design. */
 export interface NoticeEmail {
@@ -12,6 +19,31 @@ type Lang = 'fr' | 'en';
 
 /** The language a notice is written in: French when the account reads French, English otherwise (feature 86). */
 const languageOf = (lang: string): Lang => (lang.toLowerCase().startsWith('fr') ? 'fr' : 'en');
+
+/** An email's own words set as French sets them (`frenchTypography`); a quote of what someone wrote, a code and a link stay as they are. */
+function typeset({ subject, blocks }: NoticeContent): NoticeContent {
+  const t = frenchTypography;
+  return {
+    subject: t(subject),
+    blocks: blocks.map(block => {
+      switch (block.kind) {
+        case 'paragraph':
+          return { ...block, text: t(block.text) };
+        case 'action':
+          return {
+            ...block,
+            label: t(block.label),
+            ...(block.sentence ? { sentence: t(block.sentence) } : {}),
+            ...(block.reference ? { reference: { ...block.reference, label: t(block.reference.label) } } : {}),
+          };
+        case 'stamp':
+          return { ...block, words: t(block.words) };
+        default:
+          return block;
+      }
+    }),
+  };
+}
 
 /**
  * What an email says, once, as blocks both of its forms are rendered from, so that the text and the HTML never say two
@@ -48,7 +80,8 @@ export function noticeEmail(notice: NoticeToSend, site: string, stampImage?: str
   const lang = languageOf(notice.lang);
   const root = site.replace(/\/+$/, '');
   const page = (path: string) => `${root}${lang === 'en' ? '/en' : ''}/${path}`;
-  const content = contentOf(notice, lang, page);
+  const written = contentOf(notice, lang, page);
+  const content = lang === 'fr' ? typeset(written) : written;
   return {
     subject: content.subject,
     text: textOf(content, lang),
@@ -80,10 +113,10 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
       const releasedBy = notice.releasedBy ? arrivalTime(notice.releasedBy, notice.timeZone ?? 'UTC', lang) : null;
       return lang === 'fr'
         ? {
-            subject: 'Paiement reçu pour un séjour',
+            subject: 'Réservation confirmée : le séjour est payé',
             blocks: [
               paragraph(
-                `Le voyageur a payé par carte son séjour du ${notice.checkIn} au ${notice.checkOut}. ` +
+                `La réservation ${stayDates(notice.checkIn, notice.checkOut, lang)} est confirmée : le voyageur l'a payée par carte. ` +
                   `Le paiement est reçu par Akoste ; il vous sera versé une fois l'arrivée confirmée par le voyageur, ` +
                   `ou 24 heures après l'heure d'arrivée s'il ne signale rien. ` +
                   (releasedBy
@@ -95,10 +128,10 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             ],
           }
         : {
-            subject: 'Payment received for a stay',
+            subject: 'Booking confirmed: the stay is paid',
             blocks: [
               paragraph(
-                `The traveller paid by card for their stay from ${notice.checkIn} to ${notice.checkOut}. ` +
+                `The booking ${stayDates(notice.checkIn, notice.checkOut, lang)} is confirmed: the traveller paid for it by card. ` +
                   `Akoste has received the payment; it will be paid out to you once the traveller confirms their arrival, ` +
                   `or 24 hours after the arrival time if they report nothing. ` +
                   (releasedBy
@@ -232,7 +265,52 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             ],
           };
 
-    case 'booking-confirmed':
+    case 'booking-confirmed': {
+      // A stay that owes a payment is booked, not confirmed: the host learns it awaits its payment, until when its nights are held
+      // for the traveller, and that they will be told when it is paid or when it lapses (the payment-deadline storm, ADR 165). A
+      // free stay is confirmed.
+      if (awaitsPayment(notice)) {
+        const stay = notice.checkIn && notice.checkOut ? stayDates(notice.checkIn, notice.checkOut, lang) : null;
+        const by = notice.dueBy ? deadline(notice.dueBy, notice.timeZone ?? null, lang) : null;
+        const within = typeof notice.payWithinMinutes === 'number' ? payWithin(notice.payWithinMinutes, lang) : null;
+        return lang === 'fr'
+          ? {
+              subject: 'Nouvelle réservation – en attente de paiement',
+              blocks: [
+                paragraph(
+                  `Un séjour${stay ? ` ${stay}` : ''} vient d'être réservé dans votre logement. Il n'est pas encore payé : ` +
+                    (by
+                      ? `le voyageur a jusqu'au ${by}${within ? ` (dans ${within})` : ''} pour le payer.`
+                      : within
+                        ? `le voyageur a ${within} pour le payer.`
+                        : `le voyageur doit encore le payer.`),
+                ),
+                paragraph(
+                  `Ses nuits vous sont retenues jusque-là. Vous n'avez rien à faire pour l'instant : nous vous écrirons dès que ` +
+                    `le paiement est reçu, la réservation étant alors confirmée, ou si elle devient caduque faute de paiement.`,
+                ),
+                action('Voir la réservation', page('host/')),
+              ],
+            }
+          : {
+              subject: 'New booking – awaiting payment',
+              blocks: [
+                paragraph(
+                  `A stay${stay ? ` ${stay}` : ''} was just booked at your place. It is not paid yet: ` +
+                    (by
+                      ? `the traveller has until ${by}${within ? ` (within ${within})` : ''} to pay for it.`
+                      : within
+                        ? `the traveller has ${within} to pay for it.`
+                        : `the traveller still has to pay for it.`),
+                ),
+                paragraph(
+                  `Its nights are held for them until then. There is nothing for you to do for now: we will write to you as soon ` +
+                    `as the payment is received, when the booking is confirmed, or if it lapses for want of payment.`,
+                ),
+                action('See the booking', page('host/')),
+              ],
+            };
+      }
       return lang === 'fr'
         ? {
             subject: 'Nouvelle réservation confirmée',
@@ -245,6 +323,56 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
             subject: 'New booking confirmed',
             blocks: [paragraph(`A stay was just booked at your place.`), action('See the booking', page('host/'))],
           };
+    }
+
+    case 'booking-lapsed':
+      return lang === 'fr'
+        ? {
+            subject: 'Réservation caduque : le séjour n’a pas été payé',
+            blocks: [
+              paragraph(
+                `Le voyageur n'a pas payé son séjour avant l'échéance : la réservation est caduque et ses nuits sont de nouveau ` +
+                  `libres dans votre calendrier. Vous n'avez rien à faire.`,
+              ),
+              action('Voir mes réservations', page('host/')),
+            ],
+          }
+        : {
+            subject: 'Booking lapsed: the stay was not paid',
+            blocks: [
+              paragraph(
+                `The traveller did not pay for their stay by the deadline: the booking lapsed and its nights are free again in ` +
+                  `your calendar. There is nothing for you to do.`,
+              ),
+              action('See my bookings', page('host/')),
+            ],
+          };
+
+    case 'payment-reminder': {
+      const booking = page(`bookings/#${encodeURIComponent(notice.bookingId)}`);
+      const within = payWithin(notice.payWithinMinutes, lang);
+      return lang === 'fr'
+        ? {
+            subject: `Plus que ${within} pour payer votre séjour`,
+            blocks: [
+              paragraph(
+                `Votre réservation n'est pas encore payée. Payez-la dans les ${within} qui viennent : ` +
+                  `sinon elle devient caduque et ses nuits sont libérées pour d'autres voyageurs.`,
+              ),
+              action('Payer le séjour', booking),
+            ],
+          }
+        : {
+            subject: `${within} left to pay for your stay`.replace(/^./, c => c.toUpperCase()),
+            blocks: [
+              paragraph(
+                `Your booking is not paid yet. Pay for it within the next ${within}: ` +
+                  `otherwise it lapses and its nights are released to other travellers.`,
+              ),
+              action('Pay for the stay', booking),
+            ],
+          };
+    }
 
     case 'booking-requested': {
       const request = page(`request/#${encodeURIComponent(notice.bookingId)}`);
@@ -324,22 +452,65 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
           };
     }
 
-    case 'booking-cancelled':
+    case 'booking-cancelled': {
+      const days = stayDays(notice.checkIn, notice.checkOut, lang);
+      const byHost = notice.by === 'host';
       return lang === 'fr'
         ? {
             subject: 'Votre séjour a été annulé',
             blocks: [
-              paragraph(`Votre séjour a été annulé par Akoste. Ce qui vous est dû vous sera remboursé.`),
-              action('Voir vos réservations', page('bookings/')),
+              paragraph(
+                `Votre séjour${days ? ` ${days}` : ''} a été annulé ${byHost ? 'par votre hôte' : 'par Akoste'}. ` +
+                  (byHost
+                    ? `Ce que vous avez payé vous sera remboursé en totalité.`
+                    : `Ce qui vous est dû vous sera remboursé.`),
+              ),
+              action('Voir vos réservations', page(`bookings/#${encodeURIComponent(notice.bookingId)}`)),
             ],
           }
         : {
             subject: 'Your stay was cancelled',
             blocks: [
-              paragraph(`Your stay was cancelled by Akoste. What you are owed will be refunded.`),
-              action('See your bookings', page('bookings/')),
+              paragraph(
+                `Your stay${days ? ` ${days}` : ''} was cancelled ${byHost ? 'by your host' : 'by Akoste'}. ` +
+                  (byHost ? `What you paid will be refunded in full.` : `What you are owed will be refunded.`),
+              ),
+              action('See your bookings', page(`bookings/#${encodeURIComponent(notice.bookingId)}`)),
             ],
           };
+    }
+
+    case 'host-booking-cancelled': {
+      const days = stayDays(notice.checkIn, notice.checkOut, lang);
+      const byTraveller = notice.by === 'traveller';
+      return lang === 'fr'
+        ? {
+            subject: byTraveller ? 'Un voyageur a annulé son séjour' : 'Un séjour dans votre logement a été annulé',
+            blocks: [
+              paragraph(
+                (byTraveller
+                  ? `Le voyageur a annulé son séjour${days ? ` ${days}` : ''}.`
+                  : `Akoste a annulé le séjour${days ? ` ${days}` : ''}.`) +
+                  ` Ses nuits sont de nouveau libres dans votre calendrier, et le voyageur est remboursé selon les ` +
+                  `conditions d'annulation de la réservation. Vous n'avez rien à faire.`,
+              ),
+              action('Voir mes réservations', page('host/')),
+            ],
+          }
+        : {
+            subject: byTraveller ? 'A traveller cancelled their stay' : 'A stay at your place was cancelled',
+            blocks: [
+              paragraph(
+                (byTraveller
+                  ? `The traveller cancelled their stay${days ? ` ${days}` : ''}.`
+                  : `Akoste cancelled the stay${days ? ` ${days}` : ''}.`) +
+                  ` Its nights are free again in your calendar, and the traveller is refunded under the booking's ` +
+                  `cancellation policy. There is nothing for you to do.`,
+              ),
+              action('See my bookings', page('host/')),
+            ],
+          };
+    }
 
     case 'message': {
       const conversation = page(`messages/#${encodeURIComponent(notice.conversationId)}`);
@@ -632,6 +803,102 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
           };
     }
 
+    // A moderation decision, a suspension or a reinstatement (ADR 154): the words are ModerationNoticeWords', the administrator's
+    // note quoted as the statement of reasons.
+    case 'moderation-decided':
+    case 'account-suspended':
+    case 'account-reinstated':
+    case 'listing-reinstated': {
+      const words =
+        notice.kind === 'moderation-decided'
+          ? moderationDecidedWords(notice, lang)
+          : notice.kind === 'listing-reinstated'
+            ? listingReinstatedWords(notice, lang)
+            : accountSuspensionWords(notice, lang);
+      return {
+        subject: words.title,
+        blocks: [
+          ...words.paragraphs.map(paragraph),
+          ...(words.quote !== null ? [{ kind: 'quote', text: words.quote, indented: true } as Block] : []),
+          ...words.after.map(paragraph),
+          action(words.action.label, page(words.action.path)),
+        ],
+      };
+    }
+
+    case 'terms-announced': {
+      // A new version announced before it takes effect (terms, article 4.2): which one, from when, and where to read it.
+      const day = new Date(notice.effectiveAt).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      });
+      return lang === 'fr'
+        ? {
+            subject: `Nouvelles conditions d’utilisation : version ${notice.termsVersion}`,
+            blocks: [
+              paragraph(
+                `Akoste publie une nouvelle version de ses conditions d’utilisation, la version ${notice.termsVersion}. ` +
+                  `Elle s’appliquera à partir du ${day} ; d’ici là, la version en vigueur continue de s’appliquer.`,
+              ),
+              paragraph(
+                'Pour réserver ou publier une annonce après cette date, vous l’accepterez depuis votre compte. ' +
+                  'Si vous la refusez, vous pouvez fermer votre compte avant cette date, sans frais.',
+              ),
+              action('Lire les conditions', page('terms/')),
+            ],
+          }
+        : {
+            subject: `New terms of use: version ${notice.termsVersion}`,
+            blocks: [
+              paragraph(
+                `Akoste is publishing a new version of its terms of use, version ${notice.termsVersion}. ` +
+                  `It takes effect on ${day}; until then, the version in force still applies.`,
+              ),
+              paragraph(
+                'To book or publish a listing after that date, you will accept it from your account. ' +
+                  'If you refuse it, you may close your account before that date, free of charge.',
+              ),
+              action('Read the terms', page('terms/')),
+            ],
+          };
+    }
+
+    case 'email-changed': {
+      const at = arrivalTime(notice.at, 'UTC', lang);
+      const to = masked(notice.email);
+      return lang === 'fr'
+        ? {
+            subject: 'L’adresse email de votre compte a été changée',
+            blocks: [
+              paragraph(
+                `L’adresse email de votre compte Akoste a été changée le ${at}, pour ${to}. ` +
+                  `Ce message est envoyé à l’ancienne adresse. Toutes les sessions ouvertes avant ont été déconnectées.`,
+              ),
+              action(
+                'Écrire au support',
+                page('support/'),
+                `Si ce n'est pas vous, écrivez tout de suite au support d’Akoste depuis cette adresse`,
+              ),
+            ],
+          }
+        : {
+            subject: 'The email of your account was changed',
+            blocks: [
+              paragraph(
+                `The email address of your Akoste account was changed on ${at}, to ${to}. ` +
+                  `This message is sent to the old address. Every session opened before was signed out.`,
+              ),
+              action(
+                'Write to support',
+                page('support/'),
+                `If it was not you, write to Akoste's support at once from this address`,
+              ),
+            ],
+          };
+    }
+
     case 'password-changed': {
       const at = arrivalTime(notice.at, 'UTC', lang);
       return lang === 'fr'
@@ -660,6 +927,67 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
                 'Write to support',
                 page('support/'),
                 `If it was not you, ask for a new password at once, then write to Akoste's support`,
+              ),
+            ],
+          };
+    }
+
+    // A refund made after the host's payout (ADR 161): the host hears why their next payouts are lower.
+    case 'host-debt-incurred': {
+      const amount = money(notice.amount, notice.currency, lang);
+      const owed = money(notice.owed, notice.currency, lang);
+      return lang === 'fr'
+        ? {
+            subject: 'Un remboursement sera retenu sur vos prochains reversements',
+            blocks: [
+              paragraph(
+                `Un remboursement de ${amount} a été accordé au voyageur d’une réservation que vous aviez déjà reçue en ` +
+                  `versement. Akoste l’a payé au voyageur : il sera retenu sur vos prochains reversements. Vous devez ` +
+                  `${owed} en tout.`,
+              ),
+              action('Voir mes reversements', page('host/payouts/')),
+            ],
+          }
+        : {
+            subject: 'A refund will be deducted from your next payouts',
+            blocks: [
+              paragraph(
+                `A refund of ${amount} was granted to the traveller of a booking you had already been paid out for. ` +
+                  `Akoste paid it to the traveller: it will be deducted from your next payouts. You owe ${owed} in all.`,
+              ),
+              action('See my payouts', page('host/payouts/')),
+            ],
+          };
+    }
+
+    case 'bank-details-changed': {
+      const at = arrivalTime(notice.at, 'UTC', lang);
+      return lang === 'fr'
+        ? {
+            subject: 'Votre IBAN a été changé',
+            blocks: [
+              paragraph(
+                `L'IBAN sur lequel les voyageurs vous paient par virement a été changé le ${at}. ` +
+                  `Le nouvel IBAN se termine par ${notice.ibanEnding}.`,
+              ),
+              action(
+                'Écrire au support',
+                page('support/'),
+                `Si ce n'est pas vous, changez tout de suite votre mot de passe, puis écrivez au support d’Akoste avant que des voyageurs vous paient`,
+              ),
+            ],
+          }
+        : {
+            subject: 'Your IBAN was changed',
+            blocks: [
+              paragraph(
+                `The IBAN travellers pay you on by transfer was changed on ${at}. ` +
+                  `The new IBAN ends in ${notice.ibanEnding}.`,
+              ),
+              action(
+                'Write to support',
+                page('support/'),
+                `If it was not you, change your password at once, then write to Akoste's support before travellers pay you`,
               ),
             ],
           };
@@ -786,7 +1114,7 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
 
 /** The plain text: a greeting, each block a paragraph, a link as its label and its address, and the signature. */
 function textOf({ blocks }: NoticeContent, lang: Lang): string {
-  const colon = lang === 'fr' ? ' : ' : ': ';
+  const colon = lang === 'fr' ? '\u00A0: ' : ': ';
   const said = blocks.map(block => {
     switch (block.kind) {
       case 'paragraph':
@@ -902,7 +1230,7 @@ function htmlOf(
             `</td></tr></table>` +
             (block.reference
               ? `<p style="margin:0 0 16px;font-family:${BODY_FONT};font-size:13px;line-height:1.5;color:${c.muted};">` +
-                `${escape(block.reference.label)}${lang === 'fr' ? ' : ' : ': '}` +
+                `${escape(block.reference.label)}${lang === 'fr' ? '\u00A0: ' : ': '}` +
                 `<a href="${escape(block.reference.url)}" style="color:${c.teal};word-break:break-all;">${escape(block.reference.url)}</a></p>`
               : '')
           );
@@ -939,6 +1267,77 @@ function htmlOf(
   );
 }
 
+/**
+ * How long a traveller has to pay, said in words (the payment-deadline storm): minutes under an hour, then hours, rounded to the
+ * nearest; one minute at least.
+ */
+/**
+ * A stay's days as a notice says them, « du 3 mars au 5 mars 2027 » or "from 3 March to 5 March 2027", from its first night and day of
+ * departure (YYYY-MM-DD); null when a notice owed before them has none.
+ */
+export function stayDays(checkIn: string | undefined, checkOut: string | undefined, lang: string): string | null {
+  if (!checkIn || !checkOut) return null;
+  const fr = lang.toLowerCase().startsWith('fr');
+  const day = (on: string, year: boolean) => {
+    const [y, m, d] = on.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(fr ? 'fr-FR' : 'en-GB', {
+      day: 'numeric',
+      month: 'long',
+      ...(year ? { year: 'numeric' } : {}),
+      timeZone: 'UTC',
+    });
+  };
+  return fr
+    ? `du ${day(checkIn, false)} au ${day(checkOut, true)}`
+    : `from ${day(checkIn, false)} to ${day(checkOut, true)}`;
+}
+
+export function payWithin(minutes: number, lang: string): string {
+  const fr = lang.toLowerCase().startsWith('fr');
+  const m = Math.max(1, Math.round(minutes));
+  if (m < 60) return fr ? `${m} minute${m > 1 ? 's' : ''}` : `${m} minute${m > 1 ? 's' : ''}`;
+  const h = Math.round(m / 60);
+  return fr ? `${h} heure${h > 1 ? 's' : ''}` : `${h} hour${h > 1 ? 's' : ''}`;
+}
+
+/**
+ * A stay's dates as its host reads them, its first night to its day of departure (YYYY-MM-DD, calendar days): « du 18 au 21 décembre
+ * 2026 », "from 18 to 21 December 2026"; the month and the year said once where they are the same.
+ */
+export function stayDates(checkIn: string, checkOut: string, lang: string): string {
+  const fr = lang.toLowerCase().startsWith('fr');
+  const day = (date: string, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(fr ? 'fr-FR' : 'en-GB', { timeZone: 'UTC', ...options }).format(
+      new Date(`${date}T00:00:00Z`),
+    );
+  if (
+    Number.isNaN(new Date(`${checkIn}T00:00:00Z`).getTime()) ||
+    Number.isNaN(new Date(`${checkOut}T00:00:00Z`).getTime())
+  )
+    return fr ? `du ${checkIn} au ${checkOut}` : `from ${checkIn} to ${checkOut}`;
+  const last = day(checkOut, { day: 'numeric', month: 'long', year: 'numeric' });
+  const sameYear = checkIn.slice(0, 4) === checkOut.slice(0, 4);
+  const sameMonth = sameYear && checkIn.slice(0, 7) === checkOut.slice(0, 7);
+  const first = day(
+    checkIn,
+    sameMonth
+      ? { day: 'numeric' }
+      : sameYear
+        ? { day: 'numeric', month: 'long' }
+        : { day: 'numeric', month: 'long', year: 'numeric' },
+  );
+  return fr ? `du ${first} au ${last}` : `from ${first} to ${last}`;
+}
+
+/**
+ * The moment a payment is due by, as its host reads it: the day and the hour in the listing's time zone, named, or in UTC when the
+ * zone is not known (ADR 165).
+ */
+export function deadline(dueBy: string, timeZone: string | null, lang: string): string | null {
+  if (Number.isNaN(new Date(dueBy).getTime())) return null;
+  return arrivalTime(dueBy, timeZone ?? 'UTC', languageOf(lang));
+}
+
 /** When the traveller may arrive, told in the listing's time zone, or when a session acting on an account starts and ends, in UTC: the day and the hour, and the zone's name. */
 function arrivalTime(arrivesAt: string, timeZone: string, lang: Lang): string {
   const at = new Date(arrivesAt);
@@ -953,6 +1352,13 @@ function arrivalTime(arrivesAt: string, timeZone: string, lang: Lang): string {
   return `${parts} (${timeZone})`;
 }
 
+/** An address told only in part, as the old one reads the new: its first letter and its domain, `j•••@example.com` (ADR 155). */
+function masked(email: string): string {
+  const at = email.lastIndexOf('@');
+  if (at <= 0) return '•••';
+  return `${email[0]}•••${email.slice(at)}`;
+}
+
 /** An amount in the minor unit of its currency, written as the reader writes money: 32000 EUR is « 320,00 € » in French. */
 function money(amount: number, currency: string, lang: Lang): string {
   const format = new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', { style: 'currency', currency });
@@ -965,25 +1371,38 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
   switch (notice.kind) {
     case 'email-verification':
       return { accountId: notice.accountId, address: notice.email };
+    // The change of an email is told to the address it left, where its owner still reads if it was not theirs (ADR 155).
+    case 'email-changed':
+      return { accountId: notice.accountId, address: notice.previousEmail };
     case 'password-reset':
     case 'password-changed':
+    case 'bank-details-changed':
+    case 'host-debt-incurred':
     case 'monthly-donation-interrupted':
     case 'welcome':
+    case 'terms-announced':
+    case 'moderation-decided':
+    case 'account-suspended':
+    case 'account-reinstated':
     case 'invoice-issued':
     case 'deposit-hold-failed':
       return { accountId: notice.accountId };
     case 'booking-confirmed':
     case 'booking-requested':
+    case 'booking-lapsed':
+    case 'host-booking-cancelled':
     case 'calendar-conflict':
     case 'outside-calendar-stopped':
     case 'outside-calendar-answering':
     case 'stay-paid':
     case 'setting-proposal-decided':
     case 'invoice-awaiting-host':
+    case 'listing-reinstated':
       return { accountId: notice.hostId };
     case 'arrival-instructions':
     case 'administrator-acting':
     case 'payment-confirmed':
+    case 'payment-reminder':
     case 'booking-accepted':
     case 'booking-declined':
     case 'booking-expired':

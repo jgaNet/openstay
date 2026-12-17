@@ -6,6 +6,8 @@ import {
   BookingRequestExpiredIntegrationEvent,
   BookingCancelledIntegrationEvent,
   BookingConfirmedIntegrationEvent,
+  BookingLapsedIntegrationEvent,
+  PaymentReminderDueIntegrationEvent,
   BookingRequestedIntegrationEvent,
   StayPaidIntegrationEvent,
   ArrivalInstructionsDueIntegrationEvent,
@@ -15,12 +17,26 @@ import { ArrivalInstructionsDueIntegrationEventHandler } from '@Contexts/Notific
 import { ArrivalNoticeOwing } from '@Contexts/Notifications/Domain/ArrivalNotice/ArrivalNoticeOwing';
 import {
   AccountWelcomedIntegrationEvent,
+  EmailChangedIntegrationEvent,
   EmailVerificationRequestedIntegrationEvent,
   PasswordChangedIntegrationEvent,
   PasswordResetRequestedIntegrationEvent,
+  TermsAnnouncedIntegrationEvent,
+  AccountSuspendedIntegrationEvent,
+  AccountReinstatedIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { ModerationDecidedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ModerationIntegrationEvents';
+import { ListingReinstatedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ListingIntegrationEvents';
+import { ModerationNoticeOwing } from '@Contexts/Notifications/Domain/ModerationNotice/ModerationNoticeOwing';
+import { ModerationDecidedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/ModerationDecidedIntegrationEventHandler';
+import { AccountSuspendedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/AccountSuspendedIntegrationEventHandler';
+import { AccountReinstatedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/AccountReinstatedIntegrationEventHandler';
+import { ListingReinstatedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/ListingReinstatedIntegrationEventHandler';
+import { TermsAnnouncedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/TermsAnnouncedIntegrationEventHandler';
+import { TermsNoticeOwing } from '@Contexts/Notifications/Domain/TermsNotice/TermsNoticeOwing';
 import { PasswordResetRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/PasswordResetRequestedIntegrationEventHandler';
 import { PasswordChangedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/PasswordChangedIntegrationEventHandler';
+import { EmailChangedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/EmailChangedIntegrationEventHandler';
 import { PasswordNoticeOwing } from '@Contexts/Notifications/Domain/PasswordNotice/PasswordNoticeOwing';
 import { AccountWelcomedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/AccountWelcomedIntegrationEventHandler';
 import { WelcomeNoticeOwing } from '@Contexts/Notifications/Domain/WelcomeNotice/WelcomeNoticeOwing';
@@ -45,6 +61,8 @@ import { BookingDeclinedIntegrationEventHandler } from '@Contexts/Notifications/
 import { BookingRequestExpiredIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingRequestExpiredIntegrationEventHandler';
 import { BookingCancelledIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingCancelledIntegrationEventHandler';
 import { CalendarConflictFoundIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/CalendarConflictFoundIntegrationEventHandler';
+import { BookingLapsedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingLapsedIntegrationEventHandler';
+import { PaymentReminderDueIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/PaymentReminderDueIntegrationEventHandler';
 import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingConfirmedIntegrationEventHandler';
 import { BookingRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BookingRequestedIntegrationEventHandler';
 import { EmailVerificationRequestedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/EmailVerificationRequestedIntegrationEventHandler';
@@ -92,6 +110,12 @@ import {
 import { InvoiceAwaitingHostIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/InvoiceAwaitingHostIntegrationEventHandler';
 import { InvoiceIssuedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/InvoiceIssuedIntegrationEventHandler';
 import { InvoiceNoticeOwing } from '@Contexts/Notifications/Domain/InvoiceNotice/InvoiceNoticeOwing';
+import { BankDetailsChangedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
+import { BankDetailsChangedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/BankDetailsChangedIntegrationEventHandler';
+import { BankDetailsNoticeOwing } from '@Contexts/Notifications/Domain/BankDetailsNotice/BankDetailsNoticeOwing';
+import { HostDebtIncurredIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/PaymentIntegrationEvents';
+import { HostDebtIncurredIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/HostDebtIncurredIntegrationEventHandler';
+import { HostDebtNoticeOwing } from '@Contexts/Notifications/Domain/HostDebtNotice/HostDebtNoticeOwing';
 import { MonthlyDonationNoticeOwing } from '@Contexts/Notifications/Domain/MonthlyDonationNotice/MonthlyDonationNoticeOwing';
 import { DepositNoticeOwing } from '@Contexts/Notifications/Domain/DepositNotice/DepositNoticeOwing';
 import { DepositHoldFailedIntegrationEventHandler } from '@Contexts/Notifications/Application/Events/DepositHoldFailedIntegrationEventHandler';
@@ -118,6 +142,15 @@ import { DepositHoldFailedIntegrationEvent } from '@SharedKernel/Application/Int
  *
  * A monthly donation that lapsed owes its donor one notice, under the monthly donation's id, from the fact Sustainability publishes,
  * whatever the account's preferences say: the donor did not ask for it to end (ADR 139). Without the service nothing is owed.
+ *
+ * A version of the terms announced before it takes effect owes each account Accounts told one notice, in the app and by email, under
+ * an id derived from the version's and the account's, whatever its preferences say (terms, article 4.2). Without the service nothing
+ * is owed.
+ *
+ * A decision on a report owes each reporter a notice of its outcome and the owner of an upheld subject a notice of what was taken
+ * away, why and until when to appeal; an appeal's answer is told to both; a suspension or a reinstatement of an account, or a
+ * reinstatement of a listing, owes its holder a notice with the reason or the note. None is switched off by a preference (ADR 154).
+ * Without the service nothing is owed.
  *
  * `reactions` is a module of its own because a module's name is its key in the application: it is named for the notices it owes.
  *
@@ -149,9 +182,13 @@ export function notificationsWiring(
   const actingOwing = new ActingNoticeOwing(notices, languages);
   const passwordOwing = new PasswordNoticeOwing(notices, languages);
   const welcomeOwing = new WelcomeNoticeOwing(notices, languages);
+  const termsOwing = new TermsNoticeOwing(notices, languages);
+  const moderationOwing = new ModerationNoticeOwing(notices, languages);
   const monthlyDonationOwing = new MonthlyDonationNoticeOwing(notices, languages);
   const depositOwing = new DepositNoticeOwing(notices, languages);
   const invoiceOwing = new InvoiceNoticeOwing(notices, languages);
+  const bankDetailsOwing = new BankDetailsNoticeOwing(notices, languages);
+  const hostDebtOwing = new HostDebtNoticeOwing(notices, languages);
   const subscriptions = new PostgresPushSubscriptions(database);
   const inboxes = new PostgresNotificationInboxes(database);
   const notificationQueries = new PostgresNotificationQueries(database);
@@ -188,7 +225,15 @@ export function notificationsWiring(
     integrationEvents: [
       {
         event: BookingConfirmedIntegrationEvent,
-        handlers: [new BookingConfirmedIntegrationEventHandler(owing)],
+        handlers: [new BookingConfirmedIntegrationEventHandler(owing, clock)],
+      },
+      {
+        event: BookingLapsedIntegrationEvent,
+        handlers: [new BookingLapsedIntegrationEventHandler(owing)],
+      },
+      {
+        event: PaymentReminderDueIntegrationEvent,
+        handlers: [new PaymentReminderDueIntegrationEventHandler(owing, clock)],
       },
       {
         event: BookingRequestedIntegrationEvent,
@@ -238,10 +283,38 @@ export function notificationsWiring(
         event: PasswordChangedIntegrationEvent,
         handlers: [new PasswordChangedIntegrationEventHandler(passwordOwing)],
       },
+      // A changed email owes the address it left the notice that tells it (ADR 155).
+      {
+        event: EmailChangedIntegrationEvent,
+        handlers: [new EmailChangedIntegrationEventHandler(passwordOwing)],
+      },
       // The welcome stamp owes the account the welcome email (ADR 145).
       {
         event: AccountWelcomedIntegrationEvent,
         handlers: [new AccountWelcomedIntegrationEventHandler(welcomeOwing)],
+      },
+      // A version of the terms announced before it takes effect owes each account told one notice (terms, article 4.2).
+      {
+        event: TermsAnnouncedIntegrationEvent,
+        handlers: [new TermsAnnouncedIntegrationEventHandler(termsOwing)],
+      },
+      // A decision on a report owes each person it concerns a notice, and a suspension or a reinstatement its holder, whatever
+      // their preferences say (ADR 154).
+      {
+        event: ModerationDecidedIntegrationEvent,
+        handlers: [new ModerationDecidedIntegrationEventHandler(moderationOwing)],
+      },
+      {
+        event: AccountSuspendedIntegrationEvent,
+        handlers: [new AccountSuspendedIntegrationEventHandler(moderationOwing)],
+      },
+      {
+        event: AccountReinstatedIntegrationEvent,
+        handlers: [new AccountReinstatedIntegrationEventHandler(moderationOwing)],
+      },
+      {
+        event: ListingReinstatedIntegrationEvent,
+        handlers: [new ListingReinstatedIntegrationEventHandler(moderationOwing)],
       },
       {
         event: CalendarConflictFoundIntegrationEvent,
@@ -279,6 +352,14 @@ export function notificationsWiring(
       {
         event: InvoiceIssuedIntegrationEvent,
         handlers: [new InvoiceIssuedIntegrationEventHandler(invoiceOwing)],
+      },
+      {
+        event: BankDetailsChangedIntegrationEvent,
+        handlers: [new BankDetailsChangedIntegrationEventHandler(bankDetailsOwing)],
+      },
+      {
+        event: HostDebtIncurredIntegrationEvent,
+        handlers: [new HostDebtIncurredIntegrationEventHandler(hostDebtOwing)],
       },
     ],
   });

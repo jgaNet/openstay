@@ -1,4 +1,4 @@
-# The experience catalogue, as the session of 16 December 2026 decided it (milestone 1 of Akoste 2.0, ADR 154, ADR 155): anyone
+# The experience catalogue, as the session of 16 December 2026 decided it (milestone 1 of Akoste 2.0, ADR 167, ADR 168): anyone
 # signed in drafts an experience — an activity, an event, a place to see — for themselves or an organisation they manage, describes
 # and illustrates it, says when it takes place, and publishes it; anyone finds the published ones near a place and on dates.
 # Nothing is booked on Akoste yet: an experience is free to attend or booked at its organiser's.
@@ -27,18 +27,19 @@ hot_spots:
     repeated every week until a date, expanded at once and never more than six months ahead (ScheduleTooFar); each has a start and
     an end in the time zone of the place (EndBeforeStart) and an optional declared capacity. A permanent experience gives opening
     hours by day of the week and the dates it is closed. A search on dates finds both. Recurrence rules evaluated at reading are
-    not kept (ADR 155).
+    not kept (ADR 168).
 - question: Who is the organiser?
   decision: >-
     The account that drafts it, or an organisation that account owns or manages (the owner, 16 December 2026), asked of Accounts
     through a port Experiences owns, as Listings asks of collaborators; a manager acts on it as its organiser. The roles scoped to an
-    experience (ADR 160) come later.
+    experience (ADR 173) come later.
 - question: How is an experience moderated?
   decision: >-
     By report and suspension (the owner, 16 December 2026): any signed-in account other than its organiser reports a published
     experience in Moderation (ReportExperience), as a listing is reported; an administrator who upholds it suspends it by
     moderation (ReportUpheld, kind experience), apart from its organiser's own choices, and it leaves the search; an administrator
-    reinstates it (ReinstateExperience), which the audit log keeps (AdministratorDecided).
+    reinstates it (ReinstateExperience), which the audit log keeps (AdministratorDecided). Its organiser appeals the decision as a
+    listing's host does (ADR 154): an appeal reversed shows it again (ReportReversed, ExperienceModerationSuspensionLifted).
 - question: What does the price say?
   decision: >-
     Free, or an indicative price per adult and optionally per child (the owner, 16 December 2026), in the minor unit of a known
@@ -229,6 +230,7 @@ contexts:
   - ExperienceArchived
   - ExperienceSuspended
   - ExperienceReinstated
+  - ExperienceModerationSuspensionLifted
   policies:
   - 'on': ExperiencePhotoRemoved
     kind: domain-event
@@ -244,6 +246,11 @@ contexts:
     publishes: []
     events:
     - ExperienceSuspended
+  - 'on': ReportReversed
+    kind: integration-event
+    publishes: []
+    events:
+    - ExperienceModerationSuspensionLifted
   - 'on': AccountClosed
     kind: integration-event
     publishes: []
@@ -266,6 +273,7 @@ links:
   downstream: Experiences
   contracts:
   - ReportUpheld
+  - ReportReversed
 - mechanism: integration-event
   upstream: Accounts
   downstream: Experiences

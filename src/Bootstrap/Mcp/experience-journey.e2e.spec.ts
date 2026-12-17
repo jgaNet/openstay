@@ -4,6 +4,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { ConsoleLogger } from '@Architecture/Infrastructure/Logging/ConsoleLogger';
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
 
 import { loadExposures } from './exposure';
 import { operations } from './operations';
@@ -21,8 +22,13 @@ let api: string;
 const exposures = loadExposures(process.cwd());
 const ADMIN = `mcp-experiences-admin-${Date.now()}@example.com`;
 
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+
 beforeAll(async () => {
-  app = await createApplication({ adminEmails: ADMIN });
+  const databaseUrl = await createEphemeralUrl();
+  app = await createApplication({ databaseUrl, adminEmails: ADMIN });
+  administrators = administratorSignUp(databaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -50,8 +56,13 @@ async function settled(operationId: string, token?: string): Promise<{ status: s
 }
 
 async function account(email: string, roles: string[]): Promise<{ token: string; id: string }> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const { token } = (await login.json()) as { token: string };
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };

@@ -12,8 +12,12 @@ import { ReplyToReviewCommandHandler } from '@Contexts/Reviews/Application/Comma
 import { ReportReviewCommandEvent } from '@Contexts/Reviews/Application/Commands/ReportReview/ReportReviewCommandEvent';
 import { ReportReviewCommandHandler } from '@Contexts/Reviews/Application/Commands/ReportReview/ReportReviewCommandHandler';
 import { ReportUpheldIntegrationEventHandler } from '@Contexts/Reviews/Application/Events/ReportUpheldIntegrationEventHandler';
+import { ReportReversedIntegrationEventHandler } from '@Contexts/Reviews/Application/Events/ReportReversedIntegrationEventHandler';
 import { ReviewReportedHandler } from '@Contexts/Reviews/Application/Events/ReviewReportedHandler';
-import { ReportUpheldIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ModerationIntegrationEvents';
+import {
+  ReportReversedIntegrationEvent,
+  ReportUpheldIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/ModerationIntegrationEvents';
 import { ReviewReportedEvent } from '@Contexts/Reviews/Domain/StayReview/StayReviewEvents';
 import { ReviewGuestCommandEvent } from '@Contexts/Reviews/Application/Commands/ReviewGuest/ReviewGuestCommandEvent';
 import { ReviewGuestCommandHandler } from '@Contexts/Reviews/Application/Commands/ReviewGuest/ReviewGuestCommandHandler';
@@ -72,6 +76,10 @@ export function reviewsWiring(
       {
         event: ReportUpheldIntegrationEvent,
         handlers: [new ReportUpheldIntegrationEventHandler(reviews)],
+      },
+      {
+        event: ReportReversedIntegrationEvent,
+        handlers: [new ReportReversedIntegrationEventHandler(reviews)],
       },
     ],
   });

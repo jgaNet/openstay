@@ -3,6 +3,7 @@ import { Id } from '@Architecture/Domain';
 import { AccountClosedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
 import {
   AdministratorDecidedIntegrationEvent,
+  ReportReversedIntegrationEvent,
   ReportUpheldIntegrationEvent,
 } from '@SharedKernel/Application/IntegrationEvents/ModerationIntegrationEvents';
 
@@ -12,6 +13,7 @@ import { InMemoryExperiences } from '@Contexts/Experiences/Infrastructure/InMemo
 
 import { AccountClosedIntegrationEventHandler } from './AccountClosedIntegrationEventHandler';
 import { ExperienceReinstatedHandler } from './ExperienceReinstatedHandler';
+import { ReportReversedIntegrationEventHandler } from './ReportReversedIntegrationEventHandler';
 import { ReportUpheldIntegrationEventHandler } from './ReportUpheldIntegrationEventHandler';
 
 const NOW = new Date('2026-12-17T10:00:00.000Z');
@@ -64,6 +66,49 @@ describe('ReportUpheldIntegrationEventHandler (Moderation → Experiences)', () 
     expect((await handler.execute(upheld(id, 'listing'), contextKeeping(published))).isSuccess()).toBe(true);
     expect((await handler.execute(upheld('unknown'), contextKeeping(published))).isSuccess()).toBe(true);
     expect(experiences.kept.get(id)).toMatchObject({ suspendedAt: null, version: 1 });
+    expect(published).toEqual([]);
+  });
+});
+
+describe('ReportReversedIntegrationEventHandler (Moderation → Experiences, ADR 154)', () => {
+  const reversed = (subjectId: string, kind: 'experience' | 'listing' = 'experience') =>
+    ReportReversedIntegrationEvent.set({ reportId: 'rep-1', kind, subjectId });
+
+  it('shows again the experience an appeal reversed, once: a fact delivered twice changes nothing the second time', async () => {
+    const experiences = new InMemoryExperiences();
+    const id = await drafted(experiences, 'alice');
+    const published: { constructor: { name: string }; payload: unknown }[] = [];
+    await new ReportUpheldIntegrationEventHandler(experiences, clock).execute(upheld(id), contextKeeping(published));
+    published.length = 0;
+    const handler = new ReportReversedIntegrationEventHandler(experiences, clock);
+
+    expect((await handler.execute(reversed(id), contextKeeping(published))).isSuccess()).toBe(true);
+    expect(experiences.kept.get(id)).toMatchObject({ status: 'draft', suspendedAt: null, version: 3 });
+    expect(published.map(event => event.constructor.name)).toEqual(['ExperienceModerationSuspensionLiftedEvent']);
+    expect(published[0].payload).toEqual({ experienceId: id, at: NOW.toISOString() });
+
+    expect((await handler.execute(reversed(id), contextKeeping(published))).isSuccess()).toBe(true);
+    expect(experiences.kept.get(id)?.version).toBe(3);
+    expect(published).toHaveLength(1);
+  });
+
+  it('leaves alone a reversal of another kind, an experience not suspended, and one it does not know', async () => {
+    const experiences = new InMemoryExperiences();
+    const id = await drafted(experiences, 'alice');
+    const suspended = await drafted(experiences, 'bob');
+    const published: { constructor: { name: string }; payload: unknown }[] = [];
+    await new ReportUpheldIntegrationEventHandler(experiences, clock).execute(
+      upheld(suspended),
+      contextKeeping(published),
+    );
+    published.length = 0;
+    const handler = new ReportReversedIntegrationEventHandler(experiences, clock);
+
+    expect((await handler.execute(reversed(suspended, 'listing'), contextKeeping(published))).isSuccess()).toBe(true);
+    expect((await handler.execute(reversed(id), contextKeeping(published))).isSuccess()).toBe(true);
+    expect((await handler.execute(reversed('unknown'), contextKeeping(published))).isSuccess()).toBe(true);
+    expect(experiences.kept.get(id)).toMatchObject({ suspendedAt: null, version: 1 });
+    expect(experiences.kept.get(suspended)).toMatchObject({ suspendedAt: NOW.toISOString(), version: 2 });
     expect(published).toEqual([]);
   });
 });

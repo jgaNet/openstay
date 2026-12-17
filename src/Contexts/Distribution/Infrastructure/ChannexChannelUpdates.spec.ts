@@ -51,7 +51,7 @@ describe('ChannexChannelUpdates (the hotel-distribution storm)', () => {
       updates: [
         {
           requestId: 'req-1',
-          propertyId: 'prop-1',
+          hotelCode: 'prop-1',
           sentAt: null,
           changes: [
             { kind: 'availability', channelRoomTypeId: 'cm-room', from: '2027-03-02', to: '2027-03-04', rooms: 0 },
@@ -84,5 +84,40 @@ describe('ChannexChannelUpdates (the hotel-distribution storm)', () => {
     const updates = new ChannexChannelUpdates(KEY);
     expect(updates.read('not json', { 'api-key': KEY }).outcome).toBe('unreadable');
     expect(updates.read(JSON.stringify({ data: [{ type: 'other' }] }), { 'api-key': KEY }).outcome).toBe('unreadable');
+  });
+  it('reads a fraction_size of 0 to 3 only, and says any other as a price not accepted (ADR 156)', () => {
+    const priced = (fractionSize: unknown): number | undefined => {
+      const one = JSON.stringify({
+        data: [
+          {
+            type: 'changes_notification',
+            attributes: {
+              request_id: 'req-1',
+              hotel_code: 'prop-1',
+              changes: [
+                {
+                  room_type_id: 'cm-room',
+                  rate_plan_id: 'cm-rate',
+                  date_from: '2027-03-02',
+                  date_to: '2027-03-02',
+                  rates: [{ rate: '95', currency: 'EUR', fraction_size: fractionSize }],
+                },
+              ],
+            },
+          },
+        ],
+      });
+      const reading = new ChannexChannelUpdates(KEY).read(one, { 'api-key': KEY });
+      if (reading.outcome !== 'updates') return undefined;
+      const change = reading.updates[0].changes.find(each => each.kind === 'rates');
+      return change && change.kind === 'rates' ? change.price : undefined;
+    };
+    expect(priced(0)).toBe(95);
+    expect(priced(3)).toBe(95000);
+    expect(priced(undefined)).toBe(9500);
+    expect(priced(4)).toBeNaN();
+    expect(priced(300)).toBeNaN();
+    expect(priced(-1)).toBeNaN();
+    expect(priced(1.5)).toBeNaN();
   });
 });

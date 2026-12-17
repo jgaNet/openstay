@@ -4,6 +4,11 @@ import { AddressInfo } from 'node:net';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * An administrator pauses every payout and resumes them (feature 100, ADR 98): while paused the sweep sends nothing to the provider, a
@@ -83,12 +88,14 @@ let app: FastifyApplication;
 let api: string;
 beforeAll(async () => {
   app = await createApplication({
+    databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()),
     paymentProviderUrl: providerUrl,
     paymentProviderKey: PROVIDER_KEY,
     paymentWebhookSecret: WEBHOOK_SECRET,
     jobsIntervalSeconds: 1,
     adminEmails: ADMIN,
   });
+  administrators = administratorSignUp(suiteDatabaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 });
@@ -126,8 +133,13 @@ async function command(method: string, path: string, body: unknown, token: strin
 }
 
 async function account(email: string, roles: string[]): Promise<string> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   return ((await login.json()) as { token: string }).token;
 }
@@ -148,7 +160,8 @@ async function webhook(event: unknown): Promise<number> {
 type Payout = { id: string; bookingIds: string[]; amount: number; status: string; at: string };
 const readPayouts = async (token: string): Promise<{ status: number; body: Payout[] | { message: string } }> => {
   const response = await request('GET', '/hosts/me/payouts', undefined, token);
-  return { status: response.status, body: (await response.json()) as Payout[] };
+  const body = (await response.json()) as { items: Payout[] } | { message: string };
+  return { status: response.status, body: 'items' in body ? body.items : body };
 };
 
 /** Waits until `done` holds of the condition's reading, or fails once the time runs out. */

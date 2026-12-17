@@ -30,6 +30,7 @@ import {
 } from '@Architecture/Application';
 import { UseAgentAccessCommandEvent } from '@Contexts/Accounts/Application/Commands/UseAgentAccess/UseAgentAccessCommandEvent';
 import { GetActingSessionQueryHandler } from '@Contexts/Accounts/Application/Queries/GetActingSession/GetActingSessionQueryHandler';
+import { GetMyApprovalsQueryHandler } from '@Contexts/Accounts/Application/Queries/GetMyApprovals/GetMyApprovalsQueryHandler';
 
 import {
   AppsOptions,
@@ -37,6 +38,7 @@ import {
   loadViewHtml,
   viewContent,
   viewMeta,
+  calledByViewMeta,
   viewNamed,
   viewOutput,
   viewResource,
@@ -85,8 +87,13 @@ export interface AkosteMcpServerOptions {
   application: Application & {
     executionContext(traceId: string, auth?: ExecutionContextOptions['auth']): ExecutionContext;
   };
-  exposures: Exposure[];
-  operations: Operation[];
+  /**
+   * The catalogue the server serves, built once (H2): the remote transport builds one at start and a server per request over it,
+   * bound to that request's caller. Without one, the server builds its own from `exposures` and `operations`.
+   */
+  catalogue?: McpCatalogue;
+  exposures?: Exposure[];
+  operations?: Operation[];
   logger: Logger;
   session?: McpSession;
   /** What the server says it is; the catalogue's version is the application's. */
@@ -147,14 +154,16 @@ export const INSTRUCTIONS =
   'status the same refusal has over the REST API. Where the client renders views, show the person what they ask ' +
   'to see with the show_ tool that answers the same thing as a view (show_search_results for a search, ' +
   'show_availability for nights, show_quote, show_booking, show_listing_preview, show_listing_photos, ' +
-  'show_host_dashboard, show_experiences for a search of experiences, show_experience for one), and keep the other tools for what you read and chain. An operation that engages the person (booking, cancelling, ' +
+  'show_host_dashboard, show_traveller_dashboard, show_experiences for a search of experiences, show_experience for one), and keep the other tools for what you read and chain. An operation that engages the person (booking, cancelling, ' +
   'publishing, paying) runs on their approval: request_approval, with the arguments the operation needs beside its ' +
   'intention, answers the page where they grant it; granting runs the operation, on Akoste, with those arguments. ' +
   'Hand the person the link first, then call wait_for_approval; while it answers pending, call it again, a few times; ' +
   'past that, tell the person the operation will run when they approve, and read get_approval when the conversation ' +
   'resumes. executed carries the result, failed the rule that refused it (the person may try again on the page), ' +
   'refused means they said no. Calling the operation with an executed approvalId answers its result without running ' +
-  'it again. ' +
+  'it again. A booking confirmed is not paid yet: right after confirm_booking answers it confirmed, or once its host ' +
+  'accepted a request, read get_booking_payment and ask the approval to pay it (PayBooking) in the same turn, without ' +
+  'waiting to be asked: unpaid by its dueBy, the booking lapses. ' +
   'Creating or completing a listing follows get_listing_checklist: call it as soon as the host wants to create or ' +
   'complete one, and again after every change; ask the question of next as it is given, one step at a time, with ' +
   'its options; send the tools only values taken from options[].value, never guessed ones; present a suggested value ' +
@@ -189,17 +198,19 @@ export const INSTRUCTIONS =
   'show_experiences shows the same as cards; nothing is booked or paid for one on Akoste. ' +
   'For an administrator (moderation:read, moderation:write): a verification document is never read, opened or ' +
   'summarised here; send the administrator to documentsPage and decide only on what they say they read there; each ' +
-  'decision (verify_listing, refuse_listing_verification, reinstate_listing, reinstate_experience, dismiss_report, uphold_report) runs on ' +
-  'their approval, asked with the digest the read answers, after showing them the decision and its note. ' +
+  'decision (verify_listing, refuse_listing_verification, reinstate_listing, reinstate_experience, dismiss_report, uphold_report, ' +
+  'confirm_appeal, reverse_appeal) runs on their approval, asked with the digest the read answers, after showing them ' +
+  'the decision and its note; a note on a report or an appeal is sent to the person the decision concerns. ' +
   'A message to accounts as the Akoste team (message_accounts) runs on their approval too: show them the text and how ' +
   'many accounts count_audience says it reaches, and ask with the digest count_audience answers for that audience and text. ' +
-  'An administrator who starts acting as an account (start_acting_as, on their explicit request, with their reason) is that ' +
-  'account in every other tool until stop_acting_as or the end of the hour: say so to them before acting, and stop when done. ' +
+  'An administrator who starts acting as an account (start_acting_as, on their explicit request, with their reason, and on ' +
+  'their approval, asked with the digest find_account_by_email answers) is that account in every other tool until ' +
+  'stop_acting_as or the end of the hour: say so to them before acting, and stop when done. ' +
   'A photo the person sends for their passport, their avatar, goes to set_passport_photo (a file where the client passes ' +
   'files, else a public https address); send only a photo they chose for it, and remove_passport_photo removes it on their ' +
   'request; a photo it cannot take goes through open_passport_photo_upload_link, whose url (valid thirty minutes, one ' +
   'photo) you give the person, as a refusal that carries uploadPage is answered. ' +
-  "At a paid stay's arrival, a traveller who says they are in confirms it with confirm_arrival, which pays the host; " +
+  "At a paid stay's arrival, a traveller who says they are in confirms it with confirm_arrival, on their approval, which pays the host; " +
   'one who reports a problem opens a claim with open_claim instead, which holds the payout; never confirm an arrival ' +
   "the traveller did not confirm. get_arrival_instructions gives the host's instructions to get in, private to that " +
   'traveller. show_listing_preview shows a listing as travellers will see it, and show_listing_photos its photos in a ' +
@@ -210,10 +221,72 @@ export const INSTRUCTIONS =
   'person asks for it from a view, read the digest with get_quote or get_booking and ask for their approval as usual. ' +
   'show_availability shows the nights of a listing as a calendar, with the range of check_availability (a month reads best). ' +
   "show_host_dashboard shows a host's requests, arrivals, departures, payments due and occupancy over a range: call it " +
-  'when the host asks how things stand, with a range that starts today. manage_listing_photos lets the host reorder, make ' +
+  'when the host asks how things stand, with a range that starts today. show_traveller_dashboard shows a traveller their ' +
+  'next stay, what is theirs to do, their stays to come, their favourites and their past trips: call it when the traveller ' +
+  'asks how their trips stand. manage_listing_photos lets the host reorder, make ' +
   'the cover and remove photos in a view, which runs the photo tools itself on their gesture; adding photos stays yours. ' +
   "edit_listing lets the host edit a listing's description and price, length of stay, house rules and amenities in a " +
   'view, each saved by its tool on their gesture; call get_listing_checklist afterwards, and publishing stays yours.';
+
+/** A tool of the catalogue: its fragment, its operation, its input's validator, its answer's projector and its view. */
+interface CatalogueTool {
+  exposure: Exposure;
+  operation: Operation;
+  validate: (input: unknown) => boolean;
+  project?: (data: unknown) => boolean;
+  view?: View;
+}
+
+/**
+ * What the server serves, whoever calls (H2): the fragments held to the table, each tool's validator and projector compiled,
+ * the views' HTML read. It is built once, at start, and shared by every server built over it: a server per request is then
+ * only what is bound to its caller. Nothing in it changes once built; a compiled validator keeps its last errors, read
+ * synchronously right after it ran, so two calls never see each other's.
+ */
+export class McpCatalogue {
+  readonly tools: ReadonlyMap<string, CatalogueTool>;
+  /** The views the catalogue's tools render in, with their HTML, read once at start (ADR 135). */
+  readonly views: ReadonlyMap<string, { view: View; html: string }>;
+  /** The tool that serves an operation's resource and its approvals, by the operation's name: the one without a view. */
+  readonly byOperation: ReadonlyMap<string, string>;
+  readonly apps?: AppsOptions;
+
+  constructor({ exposures, operations, apps }: { exposures: Exposure[]; operations: Operation[]; apps?: AppsOptions }) {
+    const problems = validateExposures(exposures, operations);
+    if (problems.length)
+      throw new Error(`The exposure fragments contradict the transport's table:\n${problems.join('\n')}`);
+    const ajv = new Ajv({ allErrors: true, coerceTypes: false, strict: false });
+    // The answer is projected through the route's schema, as Fastify serialises only the fields a response schema lists
+    // (CLAUDE.md, "Add the JSON schema"): the tool answers the same shape as the route, which is what API-ONE-SURFACE asks.
+    const projector = new Ajv({ removeAdditional: 'all', coerceTypes: false, strict: false, allErrors: true });
+    const table = new Map(operations.map(operation => [operation.name, operation]));
+    this.tools = new Map(
+      exposures.map(exposure => {
+        const operation = table.get(exposure.operation)!;
+        return [
+          exposure.mcp.name,
+          {
+            exposure,
+            operation,
+            validate: ajv.compile(operation.input),
+            ...(operation.output && { project: projector.compile(operation.output) }),
+            ...(exposure.mcp.ui && { view: viewNamed(exposure.mcp.ui) }),
+          },
+        ];
+      }),
+    );
+    // An operation's resource and its approvals are served by its tool without a view: the view's tool is a second way to read it.
+    this.byOperation = new Map(
+      exposures.filter(exposure => !exposure.mcp.ui).map(exposure => [exposure.operation, exposure.mcp.name]),
+    );
+    this.apps = apps;
+    this.views = new Map(
+      [...this.tools.values()]
+        .flatMap(tool => (tool.view ? [tool.view] : []))
+        .map(view => [view.uri, { view, html: loadViewHtml(view, apps?.root) }]),
+    );
+  }
+}
 
 export class AkosteMcpServer {
   readonly server: Server;
@@ -221,27 +294,14 @@ export class AkosteMcpServer {
   readonly #logger: Logger;
   readonly #session: McpSession;
   readonly #resourceMetadataUrl?: string;
-  readonly #tools: Map<
-    string,
-    {
-      exposure: Exposure;
-      operation: Operation;
-      validate: (input: unknown) => boolean;
-      project?: (data: unknown) => boolean;
-      view?: View;
-    }
-  >;
-  /** The views the catalogue's tools render in, with their HTML, read once at start (ADR 135). */
-  readonly #views: Map<string, { view: View; html: string }>;
+  readonly #tools: ReadonlyMap<string, CatalogueTool>;
+  readonly #views: ReadonlyMap<string, { view: View; html: string }>;
   readonly #apps?: AppsOptions;
-  readonly #byOperation: Map<string, string>;
-  readonly #ajv = new Ajv({ allErrors: true, coerceTypes: false, strict: false });
-  // The answer is projected through the route's schema, as Fastify serialises only the fields a response schema lists
-  // (CLAUDE.md, "Add the JSON schema"): the tool answers the same shape as the route, which is what API-ONE-SURFACE asks.
-  readonly #projector = new Ajv({ removeAdditional: 'all', coerceTypes: false, strict: false, allErrors: true });
+  readonly #byOperation: ReadonlyMap<string, string>;
 
   constructor({
     application,
+    catalogue,
     exposures,
     operations,
     logger,
@@ -250,39 +310,21 @@ export class AkosteMcpServer {
     resourceMetadataUrl,
     apps,
   }: AkosteMcpServerOptions) {
-    const problems = validateExposures(exposures, operations);
-    if (problems.length)
-      throw new Error(`The exposure fragments contradict the transport's table:\n${problems.join('\n')}`);
+    const served =
+      catalogue ??
+      (exposures && operations
+        ? new McpCatalogue({ exposures, operations, apps })
+        : (() => {
+            throw new Error('An MCP server serves a catalogue, or the fragments and the table to build one from');
+          })());
     this.#application = application;
     this.#logger = logger;
     this.#session = session;
     this.#resourceMetadataUrl = resourceMetadataUrl;
-    const table = new Map(operations.map(operation => [operation.name, operation]));
-    this.#tools = new Map(
-      exposures.map(exposure => {
-        const operation = table.get(exposure.operation)!;
-        return [
-          exposure.mcp.name,
-          {
-            exposure,
-            operation,
-            validate: this.#ajv.compile(operation.input),
-            ...(operation.output && { project: this.#projector.compile(operation.output) }),
-            ...(exposure.mcp.ui && { view: viewNamed(exposure.mcp.ui) }),
-          },
-        ];
-      }),
-    );
-    // An operation's resource and its approvals are served by its tool without a view: the view's tool is a second way to read it.
-    this.#byOperation = new Map(
-      exposures.filter(exposure => !exposure.mcp.ui).map(exposure => [exposure.operation, exposure.mcp.name]),
-    );
-    this.#apps = apps;
-    this.#views = new Map(
-      [...this.#tools.values()]
-        .flatMap(tool => (tool.view ? [tool.view] : []))
-        .map(view => [view.uri, { view, html: loadViewHtml(view, apps?.root) }]),
-    );
+    this.#tools = served.tools;
+    this.#byOperation = served.byOperation;
+    this.#apps = served.apps;
+    this.#views = served.views;
 
     this.server = new Server(info ?? { name: 'akoste', title: 'Akoste', version: '0.1.0' }, {
       capabilities: { tools: {}, resources: {}, prompts: {} },
@@ -511,14 +553,30 @@ export class AkosteMcpServer {
   /**
    * The account the caller acts as, when they are an administrator with a session open now (ADR 125), asked of Accounts at each
    * call, as the caller: nothing for an anonymous session, for one whose token is a session's already (it is the account's), and
-   * for anyone Accounts does not answer a session for.
+   * for anyone Accounts does not answer a session for. An assistant acting for the administrator (a delegated token) acts through
+   * the session only when it was started on an approval that assistant asked for (ADR 158): a session the administrator opened
+   * elsewhere, or another assistant's, leaves its calls the administrator's own.
    */
   private async actingAs(caller: ExecutionContext): Promise<string | undefined> {
     if (!caller.auth.subjectId || caller.auth.actingAdministratorId) return undefined;
     // Asked without the logger: a caller who is no administrator, or acts as nobody, is the common case, not a refusal to log.
     const quiet = new ExecutionContext({ traceId: caller.traceId, auth: caller.auth, eventBus: caller.eventBus });
-    const open = await this.#application.getModule('Accounts').getQuery(GetActingSessionQueryHandler).handle({}, quiet);
-    return open.isSuccess() ? open.data.accountId : undefined;
+    const accounts = this.#application.getModule('Accounts');
+    const open = await accounts.getQuery(GetActingSessionQueryHandler).handle({}, quiet);
+    if (!open.isSuccess()) return undefined;
+    const agent = this.#session.agent;
+    if (!agent) return open.data.accountId;
+    const approvals = await accounts.getQuery(GetMyApprovalsQueryHandler).handle(undefined, quiet);
+    const startedForThisAgent =
+      approvals.isSuccess() &&
+      approvals.data.some(
+        approval =>
+          approval.operation === 'StartActingAs' &&
+          approval.status === 'executed' &&
+          approval.client?.id === agent.clientId &&
+          (approval.result as { id?: unknown } | null)?.id === open.data.id,
+      );
+    return startedForThisAgent ? open.data.accountId : undefined;
   }
 
   /** The contract's rule at the transport: a signed-in caller, or an operation its handler opens to anyone. */
@@ -683,7 +741,9 @@ export function toolMeta(exposure: Exposure): Record<string, unknown> {
     'akoste/operation': exposure.operation,
     'akoste/risk': exposure.mcp.risk,
     'akoste/approval': exposure.mcp.approval,
-    ...(exposure.mcp.ui && viewNamed(exposure.mcp.ui) && viewMeta(viewNamed(exposure.mcp.ui)!)),
+    ...(exposure.mcp.ui && viewNamed(exposure.mcp.ui)
+      ? viewMeta(viewNamed(exposure.mcp.ui)!)
+      : calledByViewMeta(exposure.mcp.name)),
   };
 }
 

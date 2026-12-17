@@ -7,6 +7,7 @@ import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/Integ
 import { BookStayCommandEvent } from '@Contexts/Booking/Application/Commands/BookStay/BookStayCommandEvent';
 import { CancelBookingCommandEvent } from '@Contexts/Booking/Application/Commands/CancelBooking/CancelBookingCommandEvent';
 import { ChangeBookingDatesCommandEvent } from '@Contexts/Booking/Application/Commands/ChangeBookingDates/ChangeBookingDatesCommandEvent';
+import { ConfirmArrivalCommandEvent } from '@Contexts/Booking/Application/Commands/ConfirmArrival/ConfirmArrivalCommandEvent';
 import { AcceptBookingRequestCommandEvent } from '@Contexts/Booking/Application/Commands/AcceptBookingRequest/AcceptBookingRequestCommandEvent';
 import { IApprovals } from '@Contexts/Booking/Application/Ports/IApprovals';
 import { refusalOf } from '@SharedKernel/Application/Approvals';
@@ -55,6 +56,8 @@ const COMMANDS: Record<string, Build> = {
     ),
   AcceptBookingRequest: (bookingId, _args, approvalId) =>
     Result.ok(AcceptBookingRequestCommandEvent.set({ bookingId, approvalId })),
+  ConfirmArrival: (bookingId, _args, approvalId) =>
+    Result.ok(ConfirmArrivalCommandEvent.set({ bookingId, approvalId })),
 };
 
 /**

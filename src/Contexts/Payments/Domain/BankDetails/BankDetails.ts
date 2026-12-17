@@ -48,7 +48,14 @@ export class BankDetails extends AggregateRoot {
       0,
     );
     details.record(
-      BankDetailsSetEvent.set({ bankDetailsId: details._id.value, hostId: set.hostId, ibanChanged: true }),
+      BankDetailsSetEvent.set({
+        bankDetailsId: details._id.value,
+        hostId: set.hostId,
+        ibanChanged: true,
+        changeId: Id.generate().value,
+        ibanEnding: iban.data.slice(-4),
+        at: at.toISOString(),
+      }),
     );
     return Result.ok(details);
   }
@@ -80,7 +87,16 @@ export class BankDetails extends AggregateRoot {
     this.#iban = nextIban.data;
     this.#holder = nextHolder.data;
     if (ibanChanged) this.#ibanChangedAt = at.toISOString();
-    this.record(BankDetailsSetEvent.set({ bankDetailsId: this._id.value, hostId: this.#hostId, ibanChanged }));
+    this.record(
+      BankDetailsSetEvent.set({
+        bankDetailsId: this._id.value,
+        hostId: this.#hostId,
+        ibanChanged,
+        changeId: Id.generate().value,
+        ibanEnding: this.#iban.slice(-4),
+        at: at.toISOString(),
+      }),
+    );
     return Result.ok();
   }
 

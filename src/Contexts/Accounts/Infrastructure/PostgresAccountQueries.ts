@@ -12,6 +12,7 @@ import {
 } from '@Contexts/Accounts/Domain/Account/AccountReadModels';
 import { Administrators } from '@Contexts/Accounts/Domain/Account/Administrators';
 import { AccountRole } from '@Contexts/Accounts/Domain/Account/AccountRoles';
+import { digestOfActing } from '@Contexts/Accounts/Domain/ActingSession/ActingDigest';
 
 type ViewRow = {
   id: string;
@@ -77,6 +78,7 @@ export class PostgresAccountQueries implements IAccountQueries {
       roles: JSON.parse(row.roles) as AccountRole[],
       twoFactor: row.two_factor_secret !== null,
       suspended: row.suspended === 1,
+      digest: digestOfActing({ accountId: row.id, email: row.email }),
     };
   }
 
@@ -101,8 +103,9 @@ export class PostgresAccountQueries implements IAccountQueries {
   }
 
   async isCurrentSession(id: string, sessionEpoch: number): Promise<boolean> {
+    // A closed account has no email: its tokens prove nothing any more, whatever their epoch (ADR 155).
     const row = await this.database.get<{ id: string }>(
-      'SELECT id FROM accounts WHERE id = ? AND session_epoch = ? AND suspended = 0',
+      'SELECT id FROM accounts WHERE id = ? AND session_epoch = ? AND suspended = 0 AND email IS NOT NULL',
       id,
       sessionEpoch,
     );
@@ -136,19 +139,27 @@ export class PostgresAccountQueries implements IAccountQueries {
     return emails;
   }
 
+  /** An administrator's account is open, not suspended, and its address in ADMIN_EMAILS is verified (ADR 41, ADR 155). */
   async findAdministratorIds(): Promise<string[]> {
     const emails = this.administrators.all();
     if (!emails.length) return [];
     const rows = await this.database.all<{ id: string }>(
-      `SELECT id FROM accounts WHERE email IS NOT NULL AND LOWER(email) IN (${emails.map(() => '?').join(', ')}) ORDER BY id`,
+      `SELECT id FROM accounts WHERE email IS NOT NULL AND email_verified = 1 AND suspended = 0 AND LOWER(email) IN (${emails.map(() => '?').join(', ')}) ORDER BY id`,
       ...emails,
     );
     return rows.map(each => each.id);
   }
 
+  /**
+   * Whether the account is an administrator: its address is in ADMIN_EMAILS and verified, it is open and not suspended (ADR 155).
+   * An address on the list that nobody proved is nobody's: whoever signed up with it is no administrator.
+   */
   async isAdministrator(id: string): Promise<boolean> {
-    const view = await this.findView(id);
-    return view !== null && this.administrators.includes(view.email);
+    const row = await this.database.get<{ email: string }>(
+      'SELECT email FROM accounts WHERE id = ? AND email IS NOT NULL AND email_verified = 1 AND suspended = 0',
+      id,
+    );
+    return row !== undefined && this.administrators.includes(row.email);
   }
 
   async findTraderInformation(id: string): Promise<TraderInformationView | null> {
@@ -156,7 +167,12 @@ export class PostgresAccountQueries implements IAccountQueries {
       trader_legal_name: string | null;
       trader_registration_number: string | null;
       trader_address: string | null;
-    }>('SELECT trader_legal_name, trader_registration_number, trader_address FROM accounts WHERE id = ?', id);
+      trader_mediator_name: string | null;
+      trader_mediator_website: string | null;
+    }>(
+      'SELECT trader_legal_name, trader_registration_number, trader_address, trader_mediator_name, trader_mediator_website FROM accounts WHERE id = ?',
+      id,
+    );
     if (
       !row ||
       row.trader_legal_name === null ||
@@ -169,6 +185,10 @@ export class PostgresAccountQueries implements IAccountQueries {
       legalName: row.trader_legal_name,
       registrationNumber: row.trader_registration_number,
       address: row.trader_address,
+      mediator:
+        row.trader_mediator_name === null || row.trader_mediator_website === null
+          ? null
+          : { name: row.trader_mediator_name, website: row.trader_mediator_website },
     };
   }
 
@@ -177,18 +197,43 @@ export class PostgresAccountQueries implements IAccountQueries {
     return row ? row.language : null;
   }
 
-  async findTermsAcceptance(id: string): Promise<TermsAcceptanceView> {
+  async findTermsAcceptance(id: string, at: Date): Promise<TermsAcceptanceView> {
     const account = await this.database.get<{ terms_accepted: string | null }>(
       'SELECT terms_accepted FROM accounts WHERE id = ?',
       id,
     );
-    const current = await this.database.get<{ version_name: string }>(
-      'SELECT version_name FROM terms_versions ORDER BY seq DESC LIMIT 1',
+    // The version in force at `at`: the one that took effect last, of two at the same instant the one published last.
+    const current = await this.database.get<{ version_name: string; effective_at: string; seq: string }>(
+      'SELECT version_name, effective_at, seq FROM terms_versions WHERE effective_at <= ? ORDER BY effective_at DESC, seq DESC LIMIT 1',
+      at.toISOString(),
     );
+    const accepted = account ? account.terms_accepted : null;
+    // The version accepted covers the one in force when it is that one or one ordered after it: accepted in advance.
+    const acceptedRow =
+      accepted !== null
+        ? await this.database.get<{ effective_at: string; seq: string }>(
+            'SELECT effective_at, seq FROM terms_versions WHERE version_name = ?',
+            accepted,
+          )
+        : undefined;
+    const coversCurrent =
+      !!current &&
+      !!acceptedRow &&
+      (acceptedRow.effective_at > current.effective_at ||
+        (acceptedRow.effective_at === current.effective_at && Number(acceptedRow.seq) >= Number(current.seq)));
     return {
       current: current ? current.version_name : null,
-      accepted: account ? account.terms_accepted : null,
+      accepted,
+      coversCurrent,
     };
+  }
+
+  async findTermsAccepted(id: string): Promise<string | null> {
+    const row = await this.database.get<{ terms_accepted: string | null }>(
+      'SELECT terms_accepted FROM accounts WHERE id = ?',
+      id,
+    );
+    return row ? row.terms_accepted : null;
   }
 
   async findCredentials(email: Email): Promise<AccountCredentials | null> {

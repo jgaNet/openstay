@@ -249,6 +249,29 @@ test('signing out from the mobile menu forgets the session and goes home', async
   }
 });
 
+test('on a small phone, an administrator who lets homes reaches the sign-out button at the end of the menu, above the shortcuts', async () => {
+  const { page, context } = await open('/search/', {
+    device: { ...PHONE, viewport: { width: 375, height: 667 } },
+    roles: ['host'],
+    admin: true,
+  });
+  try {
+    await page.locator('.menu-btn').click();
+    const signOut = page.locator('#nav-panel [data-signout]');
+    await signOut.evaluate(button => button.scrollIntoView({ block: 'end' }));
+    const box = await signOut.boundingBox();
+    const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-signout]') !== null, {
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+    });
+    assert.ok(hit, 'the shortcuts at the bottom cover the sign-out button');
+    const tabbarTop = await page.locator('.tabbar').evaluate(bar => bar.getBoundingClientRect().top);
+    assert.ok(box.y + box.height <= tabbarTop, 'the end of the menu is under the shortcuts');
+  } finally {
+    await context.close();
+  }
+});
+
 test('the page in the other language is the same page: it keeps what the address asks', async () => {
   const { page, context } = await open('/listing/?id=listing-1');
   try {

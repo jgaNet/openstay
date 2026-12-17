@@ -12,8 +12,9 @@ import { AddMemberCommandEvent } from './AddMemberCommandEvent';
 
 /**
  * Brings the account with the email into the organisation as a manager or a viewer, or changes the permission of a member
- * it already has. The caller must be the owner, which the organisation decides; the role and the email are checked here
- * first, and an email no account has is refused.
+ * it already has. The caller must be the owner, which the organisation decides before the email is looked up, so that no one
+ * else learns whether an address has an account (ADR 155); the role and the email are checked here first, and an email no
+ * account has is refused.
  */
 export class AddMemberCommandHandler extends CommandHandler<AddMemberCommandEvent> {
   constructor(
@@ -35,6 +36,8 @@ export class AddMemberCommandHandler extends CommandHandler<AddMemberCommandEven
 
     const organisation = await this.organisations.findById(payload.organisationId);
     if (!organisation) return Result.fail(new NotFoundException('Accounts', 'Organisation not found'));
+    const owner = organisation.mayAddMembers(by.data);
+    if (owner.isFailure()) return owner;
 
     const member = await this.accounts.findViewByEmail(email.data);
     if (!member) return Result.fail(new NoAccountWithEmail(payload.email));

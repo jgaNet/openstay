@@ -2,9 +2,12 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http';
 import { AddressInfo } from 'node:net';
 
-import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
 
 /**
  * Event venues over HTTP (the event-venues storm): a host makes a listing an event venue, let by the day on request with a deposit; a
@@ -24,6 +27,7 @@ const CITY = 'Vila Festa';
 type Settled = { status: string; result?: Record<string, unknown> & { id: string }; error?: string };
 type Deposit = {
   bookingId: string;
+  digest: string;
   amount: number;
   currency: string;
   status: string;
@@ -139,6 +143,7 @@ async function at(clockOffsetDays: number) {
     notifyUrl,
     jobsIntervalSeconds: 1,
   });
+  administrators = administratorSignUp(databaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
 }
@@ -185,8 +190,13 @@ const read = async <T = Record<string, unknown>>(path: string, token?: string) =
 
 type Person = { token: string; id: string };
 async function account(email: string, roles: string[]): Promise<Person> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const token = ((await login.json()) as { token: string }).token;
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };
@@ -436,6 +446,7 @@ describe('Booking → Payments', () => {
       claimed: false,
       claimId: null,
       captured: null,
+      digest: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
     // Its host side reads it too; nobody else does.
     expect((await read(`/bookings/${claimedBooking}/deposit`, host.token)).status).toBe(200);
@@ -750,9 +761,36 @@ describe('Listings → Payments', () => {
     expect(await command('POST', `/bookings/${refusedBooking}/deposit/waive`, undefined, stranger.token)).toMatchObject(
       { status: 'ERROR' },
     );
+    // The host asks for it on their approval (ADR 100), bound to the deposit as it reads it: granted on the page, the waiver runs.
+    const { digest } = await deposit(refusedBooking, secondHost.token);
+    expect(digest).toMatch(/^[0-9a-f]{64}$/);
+    const asked = await request(
+      'POST',
+      '/accounts/me/approvals',
+      {
+        operation: 'WaiveDeposit',
+        intentionId: refusedBooking,
+        digest,
+        // Akoste's clock is 41 days ahead here: the approval expires half an hour after its now.
+        expiresAt: new Date(Date.now() + 41 * 86_400_000 + 1800_000).toISOString(),
+      },
+      secondHost.token,
+    );
+    expect(asked.status).toBe(201);
+    const approvalId = ((await asked.json()) as { id: string }).id;
     expect(
-      await command('POST', `/bookings/${refusedBooking}/deposit/waive`, undefined, secondHost.token),
-    ).toMatchObject({ status: 'SUCCESS', result: { bookingId: refusedBooking, status: 'waived' } });
+      (await command('POST', `/accounts/me/approvals/${approvalId}/grant`, undefined, secondHost.token)).status,
+    ).toBe('SUCCESS');
+    await waitFor(
+      async () => (await read<{ status: string }>(`/accounts/me/approvals/${approvalId}`, secondHost.token)).body,
+      approval => approval.status === 'executed',
+    );
+    expect(await deposit(refusedBooking, secondHost.token)).toMatchObject({
+      bookingId: refusedBooking,
+      status: 'waived',
+    });
+    // The deposit moved: its digest is another, and an approval bound to the earlier one would be void.
+    expect((await deposit(refusedBooking, secondHost.token)).digest).not.toBe(digest);
   });
 });
 

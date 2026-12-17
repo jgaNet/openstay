@@ -48,7 +48,7 @@ export interface ScheduleRequest {
 }
 
 /**
- * A dated occurrence of an experience (ADR 155, the experience-catalog storm): a start and an end on a clock of the place, kept with
+ * A dated occurrence of an experience (ADR 168, the experience-catalog storm): a start and an end on a clock of the place, kept with
  * the instants they are in UTC and the zone they were read in, an optional capacity its organiser declares, and a status, scheduled
  * or cancelled. An aggregate of its own: Tickets will count against its capacity. Its id is born here, when it is scheduled; a weekly
  * schedule is expanded at once into occurrences, never kept as a rule a reader must evaluate.

@@ -50,6 +50,7 @@ export const GetReportResSchema = {
       'note',
       'closedBy',
       'closedAt',
+      'appeal',
       'digest',
     ],
     properties: {
@@ -58,6 +59,19 @@ export const GetReportResSchema = {
       note: { type: ['string', 'null'] },
       closedBy: { type: ['string', 'null'] },
       closedAt: { type: ['string', 'null'] },
+      appeal: {
+        type: ['object', 'null'],
+        description: 'The appeal made on this report by the person the decision concerns (ADR 154), or null',
+        required: ['status', 'reason', 'madeAt', 'note', 'answeredBy', 'answeredAt'],
+        properties: {
+          status: { type: 'string', enum: ['open', 'confirmed', 'reversed'] },
+          reason: { type: 'string' },
+          madeAt: { type: 'string' },
+          note: { type: ['string', 'null'] },
+          answeredBy: { type: ['string', 'null'] },
+          answeredAt: { type: ['string', 'null'] },
+        },
+      },
       digest: DigestProperty,
     },
   },
@@ -115,3 +129,71 @@ export const ReportExperienceBodySchema = ReportListingBodySchema;
 
 /** The report's id, once the operation has run; a refusal is named by the rule that refused it. */
 export const ReportExperienceResSchema = ReportListingResSchema;
+/** The appeals waiting for an answer, the oldest first (ADR 154): the report, its subject and owner, the reason and the decision contested. */
+export const ListOpenAppealsResSchema = {
+  200: {
+    type: 'array',
+    items: {
+      type: 'object',
+      required: [
+        'reportId',
+        'kind',
+        'subjectId',
+        'ownerId',
+        'reason',
+        'madeAt',
+        'decisionNote',
+        'decidedBy',
+        'decidedAt',
+        'digest',
+      ],
+      properties: {
+        reportId: { type: 'string' },
+        kind: { type: 'string', enum: ['message', 'review', 'listing', 'passport-photo', 'experience'] },
+        subjectId: { type: 'string' },
+        ownerId: { type: 'string' },
+        reason: { type: 'string' },
+        madeAt: { type: 'string' },
+        decisionNote: { type: 'string' },
+        decidedBy: { type: 'string' },
+        decidedAt: { type: 'string' },
+        digest: { type: 'string', description: 'What an approval of an answer to the appeal binds (ADR 117)' },
+      },
+    },
+  },
+} as const;
+
+/** The shape only: a reason is text. Its length, 1 to 2,000 characters, is the case's to refuse (API-BODY-SHAPE). */
+export const AppealReportBodySchema = {
+  type: 'object',
+  required: ['reason'],
+  properties: { reason: { type: 'string' } },
+} as const;
+
+/** The report's id and that its appeal is open, once the operation has run; a refusal is named by the rule that refused it. */
+export const AppealReportResSchema = {
+  200: {
+    type: 'object',
+    required: ['id', 'appeal'],
+    properties: { id: { type: 'string' }, appeal: { type: 'string', enum: ['open'] } },
+  },
+  401: { type: 'object', properties: { message: { type: 'string' } } },
+  403: { type: 'object', properties: { error: { type: 'string' }, message: { type: 'string' } } },
+  404: { type: 'object', properties: { error: { type: 'string' }, message: { type: 'string' } } },
+  409: { type: 'object', properties: { error: { type: 'string' }, message: { type: 'string' } } },
+  422: { type: 'object', properties: { error: { type: 'string' }, message: { type: 'string' } } },
+} as const;
+
+/** The report's id and how its appeal was answered, once the operation has run; a refusal is named by the rule that refused it. */
+export const AnswerAppealResSchema = {
+  200: {
+    type: 'object',
+    required: ['id', 'appeal'],
+    properties: { id: { type: 'string' }, appeal: { type: 'string', enum: ['confirmed', 'reversed'] } },
+  },
+  401: { type: 'object', properties: { message: { type: 'string' } } },
+  403: { type: 'object', properties: { error: { type: 'string' }, message: { type: 'string' } } },
+  404: { type: 'object', properties: { error: { type: 'string' }, message: { type: 'string' } } },
+  409: { type: 'object', properties: { error: { type: 'string' }, message: { type: 'string' } } },
+  422: { type: 'object', properties: { error: { type: 'string' }, message: { type: 'string' } } },
+} as const;

@@ -27,6 +27,7 @@ export class ReviewReportedIntegrationEventHandler extends EventHandler<ReviewRe
       const received = moderationCase.receive({
         id: p.reportId,
         reporterId: p.reporterId,
+        ownerId: p.authorId,
         reason: p.reason,
         reportedAt: p.reportedAt,
       });

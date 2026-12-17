@@ -3,6 +3,8 @@ export interface HostTrader {
   legalName: string;
   registrationNumber: string;
   address: string;
+  /** The consumer mediator the host adheres to, which a consumer traveller may turn to (terms, article 6.9); null when none is named. */
+  mediator: { name: string; website: string } | null;
 }
 
 /**

@@ -1,5 +1,6 @@
 // My establishments, for an organisation that runs a hotel (ADR 109): the organisation and its trader information first
-// (GET /organisations/mine, POST /organisations, GET and PUT /hosts/me/trader), then each establishment
+// (GET /organisations/mine, POST /organisations, GET and PUT /hosts/me/trader, with the consumer mediator of article 6.9 of the
+// terms), then each establishment
 // (GET /establishments/mine): opened, described, published; its room types, each priced once for all its units, given
 // units in a batch or attached from a listing the organisation has, blocked a few units at a time, and read night by
 // night. A unit is an ordinary listing: its own page sets what the type does not (a registration number, photos). The
@@ -38,9 +39,12 @@
     });
     return f;
   };
-  // A field with no type of its own is a text field, styled as one.
-  const field = (name, label, attrs = '') =>
-    `<div class="field"><label>${label}</label><input name="${name}" ${/\btype=/.test(attrs) ? '' : 'type="text" '}${attrs} /></div>`;
+  // A field with no type of its own is a text field, styled as one; its label names it (an id of its own on the page).
+  let fields = 0;
+  const field = (name, label, attrs = '') => {
+    const id = `field-${name}-${++fields}`;
+    return `<div class="field"><label for="${id}">${label}</label><input id="${id}" name="${name}" ${/\btype=/.test(attrs) ? '' : 'type="text" '}${attrs} /></div>`;
+  };
   const area = (name, label, value = '') =>
     `<div class="field"><label>${label}</label><textarea name="${name}" rows="3">${esc(value)}</textarea></div>`;
   const today = new Date().toISOString().slice(0, 10);
@@ -62,6 +66,7 @@
       <ul class="trust-list">
         <li class="${organisations.length ? 'ok' : 'no'}">${organisations.length ? T.setup.organisations.replace('{names}', organisations.map(x => esc(x.name)).join(', ')) : T.setup.noOrganisation}</li>
         <li class="${trader ? 'ok' : 'no'}">${trader ? T.setup.trader.replace('{name}', esc(trader.legalName)).replace('{number}', esc(trader.registrationNumber)) : T.setup.noTrader}</li>
+        ${trader ? `<li class="${trader.mediator ? 'ok' : 'no'}">${trader.mediator ? T.setup.mediator.replace('{name}', () => esc(trader.mediator.name)) : T.setup.noMediator}</li>` : ''}
       </ul>`;
     if (!organisations.length)
       setup.appendChild(
@@ -76,31 +81,37 @@
           },
         ),
       );
-    if (!trader) {
-      const d = document.createElement('details');
-      d.innerHTML = `<summary>${T.setup.declareTrader}</summary>`;
-      d.appendChild(
-        form(
-          `${field('legalName', T.setup.legalName, 'required')}${field('registrationNumber', T.setup.registrationNumber, 'required')}${field('address', T.setup.address, 'required')}<button class="pill-btn" type="submit">${T.setup.declare}</button>`,
-          async F => {
-            const made = await command('/hosts/me/trader', {
-              method: 'PUT',
-              body: {
-                legalName: F.legalName.value.trim(),
-                registrationNumber: F.registrationNumber.value.trim(),
-                address: F.address.value.trim(),
-              },
-              auth,
-            });
-            if (made) {
-              show('ok', T.setup.traderDeclared);
-              start();
-            }
-          },
-        ),
-      );
-      setup.appendChild(d);
-    }
+    // Declared or not, the host gives it here: again to change it, or to name the consumer mediator it adheres to
+    // (terms, article 6.9), both of whose texts are left empty for none.
+    const d = document.createElement('details');
+    d.innerHTML = `<summary>${trader ? T.setup.updateTrader : T.setup.declareTrader}</summary>`;
+    const value = text => `value="${esc(text || '')}"`;
+    const mediator = (trader && trader.mediator) || null;
+    d.appendChild(
+      form(
+        `${field('legalName', T.setup.legalName, `required ${value(trader && trader.legalName)}`)}${field('registrationNumber', T.setup.registrationNumber, `required ${value(trader && trader.registrationNumber)}`)}${field('address', T.setup.address, `required ${value(trader && trader.address)}`)}${field('mediatorName', T.setup.mediatorName, `maxlength="200" ${value(mediator && mediator.name)}`)}${field('mediatorWebsite', T.setup.mediatorWebsite, `type="url" placeholder="https://" maxlength="300" ${value(mediator && mediator.website)}`)}<p class="muted small">${T.setup.mediatorHint}</p><button class="pill-btn" type="submit">${T.setup.declare}</button>`,
+        async F => {
+          const mediatorName = F.mediatorName.value.trim();
+          const mediatorWebsite = F.mediatorWebsite.value.trim();
+          const made = await command('/hosts/me/trader', {
+            method: 'PUT',
+            body: {
+              legalName: F.legalName.value.trim(),
+              registrationNumber: F.registrationNumber.value.trim(),
+              address: F.address.value.trim(),
+              mediator: mediatorName || mediatorWebsite ? { name: mediatorName, website: mediatorWebsite } : null,
+            },
+            auth,
+          });
+          if (made) {
+            show('ok', T.setup.traderDeclared);
+            start();
+          }
+        },
+        'trader-form',
+      ),
+    );
+    setup.appendChild(d);
   }
 
   // ---- my establishments ----------------------------------------------------------------------------------------
@@ -280,7 +291,9 @@
 
   // ---- the channel manager (the hotel-distribution storm, ADR 151): the establishment's connection to its property in the channel
   // manager (GET and POST /establishments/{id}/channel-connection), the mapping of its room types (PUT /channel-connections/{id}/mapping),
-  // pause, resume and disconnect, and what was received and told (GET /channel-connections/{id}/activity).
+  // pause, resume and disconnect, and what was received and told (GET /channel-connections/{id}/activity). A connection is pending
+  // until Channex sends the hotel code Akoste gave it (ADR 162): the code, read by the owner and the managers, is shown with what to do
+  // with it, and an expired one is replaced by connecting again.
   function channelManager(e) {
     const C = T.channel;
     const box = document.createElement('details');
@@ -299,10 +312,17 @@
       const connection = r.status === 200 ? r.data : null;
       const state = connection ? C[connection.status] || connection.status : C.none;
       box.innerHTML = `<summary>${C.title} <span class="muted small">· ${esc(state)}</span></summary><p class="muted small">${C.hint}</p>`;
-      if (!connection || connection.status === 'disconnected') {
+      const pending = connection && connection.status === 'pending';
+      if (!connection || connection.status === 'disconnected' || (pending && connection.hotelCodeExpired)) {
+        if (pending) {
+          const expired = document.createElement('p');
+          expired.className = 'alert notice small';
+          expired.textContent = C.codeExpired;
+          box.appendChild(expired);
+        }
         box.appendChild(
           form(
-            `${field('propertyId', C.propertyId, `required value="${esc(connection ? connection.propertyId : '')}"`)}<button class="pill-btn primary" type="submit">${C.connect}</button>`,
+            `${field('propertyId', C.propertyId, `required value="${esc(connection ? connection.propertyId : '')}"`)}<button class="pill-btn primary" type="submit">${pending ? C.reconnect : C.connect}</button>`,
             async F => {
               const made = await command('/establishments/' + encodeURIComponent(e.id) + '/channel-connection', {
                 body: { propertyId: F.propertyId.value.trim() },
@@ -325,13 +345,27 @@
         .replace('{when}', S.when(connection.connectedAt, T.locale));
       box.appendChild(head);
 
+      // The hotel code: what to enter in Channex while pending, kept in sight once connected; never shown to a viewer (null).
+      const code = document.createElement('div');
+      if (connection.hotelCode === null) {
+        code.innerHTML = `<p class="muted small">${esc(C.codeHidden)}</p>`;
+      } else if (pending) {
+        code.className = 'alert notice small';
+        code.innerHTML = `<h4>${esc(C.codeTitle)}</h4><p><code>${esc(connection.hotelCode)}</code></p><p>${esc(
+          C.codeSteps.replace('{when}', S.when(connection.hotelCodeExpiresAt, T.locale)),
+        )}</p>`;
+      } else {
+        code.innerHTML = `<p class="muted small">${esc(C.codeKept.replace('{code}', connection.hotelCode))}</p>`;
+      }
+      box.appendChild(code);
+
       const mappingOf = typeId => connection.mappings.find(m => m.roomTypeId === typeId) || {};
       box.appendChild(
         form(
           `<h4>${C.mapping}</h4><p class="muted small">${C.mappingNote}</p>${e.roomTypes
             .map(
               (t, i) =>
-                `<div class="two"><div class="field"><label>${esc(t.name)} · ${C.channelRoomType}</label><input type="text" name="room-${i}" value="${esc(mappingOf(t.id).channelRoomTypeId || '')}" /></div><div class="field"><label>${C.channelRate}</label><input type="text" name="rate-${i}" value="${esc(mappingOf(t.id).channelRateId || '')}" /></div></div>`,
+                `<div class="two"><div class="field"><label>${esc(t.name)} · ${C.channelRoomType}</label><input type="text" name="room-${i}" aria-label="${esc(t.name)} · ${C.channelRoomType}" value="${esc(mappingOf(t.id).channelRoomTypeId || '')}" /></div><div class="field"><label>${C.channelRate}</label><input type="text" name="rate-${i}" aria-label="${esc(t.name)} · ${C.channelRate}" value="${esc(mappingOf(t.id).channelRateId || '')}" /></div></div>`,
             )
             .join('')}<button class="pill-btn" type="submit">${C.map}</button>`,
           async F => {
@@ -362,7 +396,7 @@
         }
       };
       if (connection.status === 'connected') actions.appendChild(button(C.pause, '', act('/pause', C.paused2)));
-      else actions.appendChild(button(C.resume, '', act('/resume', C.resumed)));
+      else if (connection.status === 'paused') actions.appendChild(button(C.resume, '', act('/resume', C.resumed)));
       const disconnect = act('/disconnect', C.disconnectedDone);
       actions.appendChild(
         button(C.disconnect, '', async () => (confirm(C.disconnectConfirm) ? disconnect() : undefined)),

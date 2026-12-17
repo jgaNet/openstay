@@ -4,6 +4,8 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { Clock } from '@SharedKernel/Application/Clock';
 
 import { IHosts } from '@Contexts/Payments/Application/Ports/IHosts';
+import { IPasswordConfirmations } from '@Contexts/Payments/Application/Ports/IPasswordConfirmations';
+import { WrongPassword } from '@Contexts/Payments/Domain/BankDetails/BankDetailsExceptions';
 import { BankDetails } from '@Contexts/Payments/Domain/BankDetails/BankDetails';
 import { NotAHost } from '@Contexts/Payments/Domain/PayoutAccount/PayoutAccountExceptions';
 import { BankDetailsView, toBankDetailsView } from '@Contexts/Payments/Domain/BankDetails/BankDetailsReadModels';
@@ -12,14 +14,16 @@ import { IBankDetailsRepository } from '@Contexts/Payments/Domain/BankDetails/Po
 import { SetBankDetailsCommandEvent } from './SetBankDetailsCommandEvent';
 
 /**
- * Sets the bank details the signed-in host is paid on directly (ADR 72). Only a host has them. The first time they are created; after
- * that they are replaced. The answer is the details that are now kept.
+ * Sets the bank details the signed-in host is paid on directly (ADR 72). Only a host has them, and only with their current password
+ * (ADR 156): a session alone must not send travellers' money elsewhere. The first time they are created; after that they are replaced,
+ * and the host is told of every change of IBAN. The answer is the details that are now kept.
  */
 export class SetBankDetailsCommandHandler extends CommandHandler<SetBankDetailsCommandEvent> {
   constructor(
     private readonly bankDetails: IBankDetailsRepository,
     private readonly hosts: IHosts,
     private readonly clock: Clock,
+    private readonly passwords: IPasswordConfirmations,
   ) {
     super();
   }
@@ -29,6 +33,7 @@ export class SetBankDetailsCommandHandler extends CommandHandler<SetBankDetailsC
     if (hostId.isFailure()) return hostId;
 
     if (!(await this.hosts.isHost(hostId.data.value))) return Result.fail(new NotAHost());
+    if (!(await this.passwords.confirms(hostId.data.value, payload.password))) return Result.fail(new WrongPassword());
 
     const at = this.clock();
     const existing = await this.bankDetails.findByHost(hostId.data.value);

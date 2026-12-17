@@ -20,6 +20,27 @@ const POLL_MS = 250;
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
+/**
+ * How many `wait_for_approval` calls of one caller may wait at once (ADR 158): each holds a connection for up to a minute, so a
+ * caller past it is answered the approval as it stands, without waiting, and calls again as it would on `pending`.
+ */
+export const MAX_WAITS_PER_CALLER = 3;
+const waiting = new Map<string, number>();
+
+/** Runs `wait` as one of the caller's waits when they have fewer than the cap open; `undefined` when they have as many already. */
+export async function asOneOfTheCallersWaits<T>(caller: string, wait: () => Promise<T>): Promise<T | undefined> {
+  const open = waiting.get(caller) ?? 0;
+  if (open >= MAX_WAITS_PER_CALLER) return undefined;
+  waiting.set(caller, open + 1);
+  try {
+    return await wait();
+  } finally {
+    const left = (waiting.get(caller) ?? 1) - 1;
+    if (left > 0) waiting.set(caller, left);
+    else waiting.delete(caller);
+  }
+}
+
 /** The caller's approval, as `GET /accounts/me/approvals/{id}` answers it; another account's, or none, is not found. */
 export function readApproval(
   application: Application,
@@ -61,6 +82,8 @@ export const approvalOperations: Operation[] = [
     context: 'Accounts',
     anonymous: false,
     idempotent: true,
+    // The approval is the administrator's own while they act as an account, as it was asked (ADR 158).
+    asAdministrator: true,
     input: { type: 'object', required: ['approvalId'], properties: APPROVAL_ID },
     output: answer(GetApprovalResSchema as unknown as Answers),
     async run(input, context, application) {
@@ -74,6 +97,7 @@ export const approvalOperations: Operation[] = [
     context: 'Accounts',
     anonymous: false,
     idempotent: true,
+    asAdministrator: true,
     input: {
       type: 'object',
       required: ['approvalId'],
@@ -89,13 +113,12 @@ export const approvalOperations: Operation[] = [
     async run(input, context, application) {
       const asked = typeof input.timeoutSeconds === 'number' ? input.timeoutSeconds : WAIT_DEFAULT_SECONDS;
       const seconds = Math.min(WAIT_MAX_SECONDS, Math.max(0, asked));
-      const read = await approvalOnceSettled(
-        application,
-        context,
-        String(input.approvalId),
-        view => !stillToAct(view),
-        seconds,
-      );
+      const approvalId = String(input.approvalId);
+      const caller = context.auth.subjectId ?? '';
+      const read =
+        (await asOneOfTheCallersWaits(caller, () =>
+          approvalOnceSettled(application, context, approvalId, view => !stillToAct(view), seconds),
+        )) ?? (await readApproval(application, context, approvalId));
       return read.isFailure() ? read : Result.ok(read.data);
     },
   },

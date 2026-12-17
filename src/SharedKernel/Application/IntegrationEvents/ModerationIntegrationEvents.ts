@@ -24,6 +24,48 @@ export interface ReportUpheldPayload {
 export class ReportUpheldIntegrationEvent extends IntegrationEvent<ReportUpheldPayload> {}
 
 /**
+ * An upheld decision was reversed on appeal, as Moderation says it to the other contexts (ADR 154): each gives back what it took away
+ * for `reportId`'s decision — Listings lifts the suspension by moderation, Reviews shows the review again, Messaging shows the message
+ * again; a passport photo was deleted and is not given back. `subjectId` is the id of the thing, the one ReportUpheld named, and
+ * `kind` which of the four it is. A consumer must tolerate the same fact twice and changes nothing a second time.
+ */
+export interface ReportReversedPayload {
+  reportId: string;
+  kind: UpheldSubjectKind;
+  subjectId: string;
+}
+
+export class ReportReversedIntegrationEvent extends IntegrationEvent<ReportReversedPayload> {}
+
+/**
+ * How a decision on a report ended, as Moderation tells it to the people it concerns (ADR 154): `upheld` or `dismissed` when the reports
+ * of the subject are closed, `appeal-confirmed` or `appeal-reversed` when an appeal of an upheld decision is answered.
+ */
+export type ModerationOutcome = 'upheld' | 'dismissed' | 'appeal-confirmed' | 'appeal-reversed';
+
+/**
+ * A decision on a report, said to the people it concerns (ADR 154, DSA art. 16, 17 and 20). `reportId` is the report the decision was
+ * asked for (or the appeal made on), the thing it announces; `kind` and `subjectId` what it is about. `ownerId` is the account the
+ * subject belongs to, or null when Moderation does not know it (a case kept before ADR 154); `reporterIds` are the accounts whose reports
+ * the decision closed, each once. `note` is the administrator's note — the statement of reasons for the owner, never for a reporter.
+ * `at` is when it was decided and `appealUntil` the last instant the owner may appeal an upheld decision, null otherwise, both in ISO
+ * 8601. Published once per decision; a consumer must tolerate the same fact twice.
+ */
+export interface ModerationDecidedPayload {
+  reportId: string;
+  kind: UpheldSubjectKind;
+  subjectId: string;
+  outcome: ModerationOutcome;
+  ownerId: string | null;
+  reporterIds: string[];
+  note: string;
+  at: string;
+  appealUntil: string | null;
+}
+
+export class ModerationDecidedIntegrationEvent extends IntegrationEvent<ModerationDecidedPayload> {}
+
+/**
  * What an administrator decided, as the deciding context says it to the audit log. Every context that takes an
  * administrator's decision publishes this one payload, and Backoffice writes one audit entry per announcement. `subjectId` is the id of
  * the thing decided about (the reported message, review or listing, the listing, the account); a decision that closes several reports of
@@ -33,6 +75,8 @@ export class ReportUpheldIntegrationEvent extends IntegrationEvent<ReportUpheldP
 export type AdministratorAction =
   | 'report-dismissed'
   | 'report-upheld'
+  | 'appeal-confirmed'
+  | 'appeal-reversed'
   | 'listing-reinstated'
   | 'experience-reinstated'
   | 'listing-verified'

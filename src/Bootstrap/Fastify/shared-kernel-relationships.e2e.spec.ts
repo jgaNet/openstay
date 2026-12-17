@@ -2,10 +2,12 @@ import { randomUUID } from 'node:crypto';
 
 import { Client } from 'pg';
 
-import { createEphemeralUrl } from '@Architecture/Infrastructure/Postgres/ephemeral';
-
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
 
 /**
  * The relationships that carry a shared integration event (the contracts AdministratorDecided and ReportUpheld in the shared kernel).
@@ -22,10 +24,13 @@ const GUEST_COMMENT = 'The traveller arrived on time, left the flat tidy and was
 let app: FastifyApplication;
 let api: string;
 
-/** Starts a server for the describe that calls this: each one has its own database, made by the server on start. */
+/** Starts a server for the describe that calls this: each one has its own database, made here unless the options name one. */
 function useApplication(options: () => Parameters<typeof createApplication>[0]): void {
   beforeAll(async () => {
-    app = await createApplication(options());
+    const databaseUrl = await createEphemeralUrl();
+    const given = options();
+    app = await createApplication({ databaseUrl, ...given });
+    administrators = administratorSignUp(given?.databaseUrl ?? databaseUrl, given?.adminEmails ?? '');
     await app.start(0);
     api = `${app.address}/${app.apiPrefix}`;
   });
@@ -64,8 +69,13 @@ async function command(method: string, path: string, body: unknown, token: strin
 type Person = { token: string; id: string };
 
 async function account(email: string, roles: string[]): Promise<Person> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const token = ((await login.json()) as { token: string }).token;
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };
@@ -77,9 +87,14 @@ async function account(email: string, roles: string[]): Promise<Person> {
  * /accounts/me. The sign-up answers only its operation id, not the account's id, so the id is the account's own, as the other tests read it.
  */
 async function signedUp(email: string, roles: string[]): Promise<Person> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   expect(accepted.status).toBe(202);
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const token = ((await login.json()) as { token: string }).token;
   const me = (await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string };
@@ -620,6 +635,7 @@ describe('Moderation → Reviews', () => {
       paymentTtlSeconds: YEAR_SECONDS,
       adminEmails: ADMIN,
     });
+    administrators = administratorSignUp(databaseUrl, ADMIN);
     await app.start(0);
     api = `${app.address}/${app.apiPrefix}`;
   }
@@ -984,6 +1000,7 @@ describe('Support → Backoffice', () => {
       adminEmails: ADMIN,
       paymentTtlSeconds: YEAR_SECONDS,
     });
+    administrators = administratorSignUp(databaseUrl, ADMIN);
     await app.start(0);
     api = `${app.address}/${app.apiPrefix}`;
   };

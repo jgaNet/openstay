@@ -18,8 +18,8 @@ export class InMemoryConnections implements IConnectionRepository {
     return kept ? Connection.fromSnapshot(kept) : null;
   }
 
-  async findByProperty(channel: string, propertyId: string): Promise<Connection | null> {
-    const all = [...this.kept.values()].filter(each => each.channel === channel && each.propertyId === propertyId);
+  async findByHotelCode(channel: string, hotelCode: string): Promise<Connection | null> {
+    const all = [...this.kept.values()].filter(each => each.channel === channel && each.hotelCode === hotelCode);
     const kept = all.find(each => each.status !== 'disconnected') ?? all[0];
     return kept ? Connection.fromSnapshot(kept) : null;
   }

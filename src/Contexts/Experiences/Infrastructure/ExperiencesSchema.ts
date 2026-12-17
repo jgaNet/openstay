@@ -1,5 +1,5 @@
 /**
- * The Experiences tables (ADR 154, ADR 155). An experience is one row: its organiser, its status, what it says of itself (its
+ * The Experiences tables (ADR 167, ADR 168). An experience is one row: its organiser, its status, what it says of itself (its
  * categories one JSON array, kept as text), its place (its point in two columns, null until it is placed, which the search bounds a box
  * on) and its access mode, its opening hours, its best times, its photos in order and its translations (each one JSON document, kept as
  * text), its indicative price in four columns (whether it is free, per adult, per child and its currency, which a search on price

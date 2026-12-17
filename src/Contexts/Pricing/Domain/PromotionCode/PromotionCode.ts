@@ -11,7 +11,17 @@ import {
 export const PROMOTION_CODE_PERCENT_MIN = 1;
 export const PROMOTION_CODE_PERCENT_MAX = 50;
 
-/** The name of a code as the listing keeps it: 4 to 20 letters and digits, in capitals. `null` when the text is not one. */
+/**
+ * The shortest name a new code may have. A code is a secret a traveller types: a short one is guessed by trying names until a
+ * quote takes one, so a new code is 8 letters and digits at least (36^8 names). Codes created before this rule had 4 to 7 and
+ * stay as they are: they are still read and still taken; the rule is applied when a code is created, never when one is read.
+ */
+export const PROMOTION_CODE_MIN_LENGTH = 8;
+
+/**
+ * The name of a code as the listing keeps it: 4 to 20 letters and digits, in capitals. `null` when the text is not one. This is
+ * the shape of every stored code, old ones included; a new code is longer (`PROMOTION_CODE_MIN_LENGTH`).
+ */
 export function normaliseCode(raw: unknown): string | null {
   if (typeof raw !== 'string' || !/^[A-Za-z0-9]{4,20}$/.test(raw)) return null;
   return raw.toUpperCase();
@@ -63,7 +73,10 @@ export class PromotionCode extends AggregateRoot {
     this.#used = used;
   }
 
-  /** Creates a code on a listing, and records that it was created. The name, the percentage and the uses are validated here. */
+  /**
+   * Creates a code on a listing, and records that it was created. The name (8 to 20 letters and digits), the percentage and the
+   * uses are validated here.
+   */
   static create({
     listingId,
     code,
@@ -76,7 +89,7 @@ export class PromotionCode extends AggregateRoot {
     uses: unknown;
   }): IResult<PromotionCode> {
     const name = normaliseCode(code);
-    if (name === null) return Result.fail(new InvalidPromotionCode(code));
+    if (name === null || name.length < PROMOTION_CODE_MIN_LENGTH) return Result.fail(new InvalidPromotionCode(code));
     if (!isWhole(percent, PROMOTION_CODE_PERCENT_MIN, PROMOTION_CODE_PERCENT_MAX)) {
       return Result.fail(new InvalidPromotionCodePercent(percent));
     }

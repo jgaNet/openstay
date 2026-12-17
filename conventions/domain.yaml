@@ -153,7 +153,7 @@ subdomains:
     kind: core
     why: >-
       What a traveller can do around a stay, or without one — an activity, an event, a place to see — published by anyone who
-      organises it, found near a place and on dates: the first step of Akoste beyond stays (ADR 154), and where it means to differ.
+      organises it, found near a place and on dates: the first step of Akoste beyond stays (ADR 167), and where it means to differ.
     contexts:
       - Experiences
 contexts:
@@ -481,7 +481,7 @@ contexts:
       language and its translations, its photos, its place and time zone, its indicative price, its access mode — and when it
       takes place: dated occurrences, or weekly opening hours with exceptional closures. Anyone finds the published ones near a
       place and on dates. Nothing is booked here: an experience is free to attend or booked elsewhere until Tickets exists
-      (ADR 154, ADR 155).
+      (ADR 167, ADR 168).
     language:
       - term: Experience
         meaning: >-
@@ -672,6 +672,16 @@ relationships:
       account is a member of the organisation a listing is in, which a listing report needs, is Accounts' fact too, answered by the same
       adapter (ADR 65). An administrator's approval of a dismissal or an upholding an assistant asks for is Accounts' to keep: Moderation
       uses it and gives it back through the port IApprovals it owns, answered by Accounts' approval uses (ADR 100, ADR 117).
+  - upstream: Moderation
+    downstream: Notifications
+    patterns: [published-language, anti-corruption-layer]
+    mechanism: integration-event
+    why: >-
+      A decision on a report must be told to the people it concerns: each reporter learns its outcome, and the account the
+      subject belongs to learns what was removed and why, and until when it can appeal (Digital Services Act, art. 16, 17 and 20).
+      Moderation says the decision once, in its own words, with the owner, the reporters and the administrator's note;
+      Notifications owes each of them the notice and delivers it (ADR 154). Carried by the integration event ModerationDecided
+      (SharedKernel), read by Notifications through an anti-corruption handler.
   - upstream: Moderation
     downstream: Listings
     patterns: [published-language, anti-corruption-layer]
@@ -1131,7 +1141,12 @@ relationships:
       invoicing details must hear that a traveller waits for one, and the traveller that it was issued once it waited. Payments says
       each once, in its public words, with the invoice's id, the booking, the host and the traveller (InvoiceAwaitingHost,
       InvoiceIssued); Notifications owes each one notice under that id, in the recipient's language (the traveller-invoices storm,
-      ADR 149). Carried by integration events in the SharedKernel, read by Notifications through anti-corruption handlers.
+      ADR 149). A host must also hear of every change of the IBAN travellers pay them on, whoever made it: Payments says it once per
+      change, with the change's id and the new IBAN's last four characters (BankDetailsChanged), and Notifications owes the host one
+      security notice under that id (ADR 156). A host who owes back a refund made after their payout must hear why their next
+      payouts are lower: Payments says it once per refund, with the debt's movement id, the booking, the amount and what is owed in
+      all (HostDebtIncurred), and Notifications owes the host one notice under that id (ADR 161). Carried by integration events in
+      the SharedKernel, read by Notifications through anti-corruption handlers.
   - upstream: Pricing
     downstream: Backoffice
     patterns: [published-language, anti-corruption-layer]
@@ -1294,7 +1309,7 @@ relationships:
     why: >-
       Whether the caller owns or manages the organisation an experience is drafted for, whether they accepted the terms in force,
       and who is an administrator are Accounts' facts: Experiences asks in its own words, through ports it owns, answered from
-      Accounts' read model, as Listings does (ADR 26, ADR 96, ADR 154).
+      Accounts' read model, as Listings does (ADR 26, ADR 96, ADR 167).
   - upstream: Accounts
     downstream: Experiences
     patterns: [published-language, anti-corruption-layer]
@@ -1319,7 +1334,7 @@ relationships:
     why: >-
       An upheld report of an experience must stop it being shown, and only Experiences knows what is shown. Moderation says the
       report was upheld, once per subject; Experiences suspends the experience by moderation, apart from its organiser's own
-      choices (ADR 67). Carried by ReportUpheld.
+      choices (ADR 67); an appeal that reverses the decision shows it again (ADR 154). Carried by ReportUpheld and ReportReversed.
   - upstream: Experiences
     downstream: Backoffice
     patterns: [published-language, anti-corruption-layer]
@@ -1328,3 +1343,11 @@ relationships:
     why: >-
       An administrator who reinstates a suspended experience takes a decision the audit log keeps: Experiences says it with
       AdministratorDecided, as every context does (V5).
+  - upstream: Accounts
+    downstream: Tracker
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      An administrator reads the operations every account made, and who is an administrator is Accounts' fact (an account whose address
+      is listed, verified, open and not suspended), never a role the token carries: Tracker asks through the port IAdministrators it
+      owns, answered from Accounts' read model (ADR 155).

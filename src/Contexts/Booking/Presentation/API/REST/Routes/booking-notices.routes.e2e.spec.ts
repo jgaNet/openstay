@@ -3,6 +3,11 @@ import { AddressInfo } from 'node:net';
 
 import { FastifyApplication } from '@Bootstrap/Fastify/FastifyApplication';
 import { createApplication } from '@Bootstrap/Fastify/createApplication';
+import { administratorSignUp, createEphemeralUrl } from '@Bootstrap/Fastify/administrators.testing';
+
+/** Administrators sign up before their address is listed, and verify it (ADR 155): see administrators.testing. */
+let administrators: ReturnType<typeof administratorSignUp>;
+let suiteDatabaseUrl: string;
 
 /**
  * Booking → Notifications, over HTTP (request 66): a stay the platform cancels because its host was suspended is told to its
@@ -32,7 +37,12 @@ beforeAll(async () => {
   await new Promise<void>(resolve => service.listen(0, '127.0.0.1', resolve));
   notifyUrl = `http://127.0.0.1:${(service.address() as AddressInfo).port}/notify`;
 
-  app = await createApplication({ notifyUrl, adminEmails: ADMIN });
+  app = await createApplication({
+    databaseUrl: (suiteDatabaseUrl = await createEphemeralUrl()),
+    notifyUrl,
+    adminEmails: ADMIN,
+  });
+  administrators = administratorSignUp(suiteDatabaseUrl, ADMIN);
   await app.start(0);
   api = `${app.address}/${app.apiPrefix}`;
   adminToken = (await account(ADMIN, ['host'])).token;
@@ -75,8 +85,13 @@ async function command(method: string, path: string, body: unknown, token: strin
 }
 
 async function account(email: string, roles: string[]): Promise<{ token: string; id: string }> {
-  const accepted = await request('POST', '/accounts', { email, password: 'a-long-password', roles });
+  const accepted = await request('POST', '/accounts', {
+    email: administrators.address(email),
+    password: 'a-long-password',
+    roles,
+  });
   await settled(((await accepted.json()) as { operationId: string }).operationId);
+  await administrators.listed(email);
   const login = await request('POST', '/accounts/login', { email, password: 'a-long-password' });
   const token = ((await login.json()) as { token: string }).token;
   const id = ((await (await request('GET', '/accounts/me', undefined, token)).json()) as { id: string }).id;
@@ -94,7 +109,7 @@ async function untilOffered(bookingId: string, kind: string): Promise<Offer | un
 }
 
 describe('Booking → Notifications', () => {
-  it('tells the traveller of a stay the platform cancelled, by the booking id Booking answered, and of no other cancellation', async () => {
+  it('tells the traveller of a stay the platform cancelled, by the booking id Booking answered, and not of their own cancellation', async () => {
     const host = await account('booking-notices-host@example.com', ['host']);
     const traveller = await account('booking-notices-traveller@example.com', ['traveller']);
     const listingId = (
@@ -125,7 +140,7 @@ describe('Booking → Notifications', () => {
       )
     ).result!.id;
     const bookingId = (await command('POST', '/bookings', { quoteId }, traveller.token)).result!.id;
-    // A stay the traveller cancels themself is told to nobody.
+    // A stay the traveller cancels themself is not told to them (its host is told: the cancellation-notices storm).
     const otherQuoteId = (
       await command(
         'POST',
@@ -151,6 +166,9 @@ describe('Booking → Notifications', () => {
       kind: 'booking-cancelled',
       accountId: traveller.id,
       bookingId,
+      by: 'platform',
+      checkIn: '2027-05-02',
+      checkOut: '2027-05-05',
       lang: 'en',
     });
     expect(offers.filter(offer => offer.bookingId === bookingId && offer.kind === 'booking-cancelled')).toHaveLength(1);

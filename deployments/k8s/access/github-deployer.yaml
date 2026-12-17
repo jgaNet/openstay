@@ -1,5 +1,6 @@
 # The account .github/workflows/deploy.yml deploys as: allowed what kubectl apply -k deployments/k8s/production and its
-# rollout status need in the namespace akoste, and nothing else. Applied once, by an administrator of the cluster:
+# rollout status need in the namespace akoste, on the objects it already holds, and nothing else; no Secret, no Pod it makes
+# itself, no other namespace. Applied once, by an administrator of the cluster:
 #   kubectl apply -f deployments/k8s/access/github-deployer.yaml
 # Its token (the Secret github-deployer-token) goes into the kubeconfig GitHub holds as OVH_KUBECONFIG; see README.md.
 apiVersion: v1
@@ -13,22 +14,49 @@ kind: Role
 metadata:
   name: github-deployer
   namespace: akoste
+# As narrow as RBAC goes (ADR 158): the objects the overlay makes are changed by name and never created, except the ConfigMaps,
+# whose name kustomize derives from their content (akoste-config-<hash>), so a new one is made at each change of config.env. A
+# new kind of object, or a new name, is applied once by an administrator of the cluster. What RBAC cannot hold — the pod template
+# of a Deployment it may patch can name any Secret of the namespace, any image, any command — is said in README.md.
 rules:
   - apiGroups: ['']
-    resources: [configmaps, services]
+    resources: [configmaps]
     verbs: [get, list, watch, create, update, patch]
+  - apiGroups: ['']
+    resources: [services]
+    verbs: [get, list, watch]
+  - apiGroups: ['']
+    resources: [services]
+    resourceNames: [akoste-api, postgres]
+    verbs: [update, patch]
   - apiGroups: ['']
     resources: [pods, events]
     verbs: [get, list, watch]
   - apiGroups: [apps]
     resources: [deployments, statefulsets]
-    verbs: [get, list, watch, create, update, patch]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [akoste-api]
+    verbs: [update, patch]
+  - apiGroups: [apps]
+    resources: [statefulsets]
+    resourceNames: [postgres]
+    verbs: [update, patch]
   - apiGroups: [apps]
     resources: [replicasets, controllerrevisions]
     verbs: [get, list, watch]
   - apiGroups: [networking.k8s.io]
+    resources: [ingresses, networkpolicies]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
     resources: [ingresses]
-    verbs: [get, list, watch, create, update, patch]
+    resourceNames: [akoste-api]
+    verbs: [update, patch]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    resourceNames: [default-deny, allow-dns, akoste-api, postgres, acme-http01-solver]
+    verbs: [update, patch]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

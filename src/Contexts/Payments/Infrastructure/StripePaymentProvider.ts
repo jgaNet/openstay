@@ -30,7 +30,16 @@ export interface StripePaymentProviderOptions {
   /** The published fee of a card payment: a share of the amount, in percent, and a fixed part in minor units (feature 90). */
   feePercent: number;
   feeFixed: number;
+  /**
+   * The machine's time, as Stripe counts it: a booking's Checkout page expires an hour after it was opened, so that a payment left
+   * there fails within the hour (`checkout.session.expired`) and the booking's lapse it held resumes (ADR 34). Not Akoste's clock,
+   * which an offset moves: Stripe refuses an expiry outside its own next 24 hours. Without it, Stripe's default of 24 hours holds.
+   */
+  machineClock?: () => Date;
 }
+
+/** How long a booking's Checkout page stays open: Stripe takes 30 minutes to 24 hours. */
+const CHECKOUT_TTL_SECONDS = 3600;
 
 /**
  * Stripe Connect as Akoste's payment provider (docs/brief.md §4.7, ADR 31). Stripe holds the money, Akoste never does (brief §4.7):
@@ -163,6 +172,9 @@ export class StripePaymentProvider implements IPaymentProvider {
         payment_intent_data: { metadata: { reference }, transfer_group: reference },
         success_url: returnUrl,
         cancel_url: returnUrl,
+        ...(this.options.machineClock
+          ? { expires_at: Math.floor(this.options.machineClock().getTime() / 1000) + CHECKOUT_TTL_SECONDS }
+          : {}),
       },
       idempotencyKey,
     );

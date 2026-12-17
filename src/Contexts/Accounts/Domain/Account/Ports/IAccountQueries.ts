@@ -31,18 +31,21 @@ export interface IAccountQueries {
    */
   findLanguage(id: string): Promise<string | null>;
   /**
-   * The current version of the terms and the one the account accepted, each or null (request 98). `accepted` is null when there is no
-   * such account. Booking and Listings read it through their own ports, and decide what it refuses.
+   * The version of the terms in force at `at` and the one the account accepted last, each or null (request 98), and whether that one
+   * covers the version in force: it is that version, or the next one announced, accepted in advance (terms, article 4.2). `accepted` is
+   * null when there is no such account. Booking and Listings read it through their own ports, and decide what it refuses.
    */
-  findTermsAcceptance(id: string): Promise<TermsAcceptanceView>;
+  findTermsAcceptance(id: string, at: Date): Promise<TermsAcceptanceView>;
+  /** The version of the terms the account accepted last, or null (request 98). */
+  findTermsAccepted(id: string): Promise<string | null>;
   /**
    * The trader information the account declared, or null while it is private or there is no such account (request 78). Whether
    * the account is a host is the caller's to read from its view: this answers the stored information only.
    */
   findTraderInformation(id: string): Promise<TraderInformationView | null>;
   /**
-   * Whether a token issued at `sessionEpoch` to the account still proves it: the account is not suspended, and nothing
-   * moved its session epoch on since (request 66, ADR 68).
+   * Whether a token issued at `sessionEpoch` to the account still proves it: the account is open and not suspended, and nothing
+   * moved its session epoch on since (request 66, ADR 68, ADR 155).
    */
   isCurrentSession(id: string, sessionEpoch: number): Promise<boolean>;
   /**
@@ -56,8 +59,11 @@ export interface IAccountQueries {
   findOpenAmong(ids: string[]): Promise<string[]>;
   /** The email of each open account among the ids given, by id (ADR 133). */
   findEmails(ids: string[]): Promise<Map<string, string>>;
-  /** Whether the account is one of Akoste's administrators: Accounts decides it, from ADMIN_EMAILS (ADR 41). */
+  /**
+   * Whether the account is one of Akoste's administrators: Accounts decides it, from ADMIN_EMAILS (ADR 41), for an open account, not
+   * suspended, whose address is verified (ADR 155).
+   */
   isAdministrator(id: string): Promise<boolean>;
-  /** The ids of the open accounts of Akoste's administrators, whom Accounts decides from ADMIN_EMAILS (ADR 41). */
+  /** The ids of the accounts of Akoste's administrators, whom Accounts decides from ADMIN_EMAILS, as `isAdministrator` does (ADR 155). */
   findAdministratorIds(): Promise<string[]>;
 }

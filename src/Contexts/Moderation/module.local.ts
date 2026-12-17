@@ -1,6 +1,8 @@
 import { Module } from '@Architecture/Application';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
 import {
+  AppealConfirmedEvent,
+  AppealReversedEvent,
   ReportDismissedEvent,
   ReportUpheldEvent,
 } from '@Contexts/Moderation/Domain/ModerationCase/ModerationCaseEvents';
@@ -29,6 +31,17 @@ import { PassportPhotoReportedIntegrationEventHandler } from '@Contexts/Moderati
 import { ReportUpheldHandler } from '@Contexts/Moderation/Application/Events/ReportUpheldHandler';
 import { ReportUpheldDecisionHandler } from '@Contexts/Moderation/Application/Events/ReportUpheldDecisionHandler';
 import { ReportDismissedHandler } from '@Contexts/Moderation/Application/Events/ReportDismissedHandler';
+import { ReportUpheldToldHandler } from '@Contexts/Moderation/Application/Events/ReportUpheldToldHandler';
+import { ReportDismissedToldHandler } from '@Contexts/Moderation/Application/Events/ReportDismissedToldHandler';
+import { AppealConfirmedHandler } from '@Contexts/Moderation/Application/Events/AppealConfirmedHandler';
+import { AppealReversedHandler } from '@Contexts/Moderation/Application/Events/AppealReversedHandler';
+import { AppealReportCommandEvent } from '@Contexts/Moderation/Application/Commands/AppealReport/AppealReportCommandEvent';
+import { AppealReportCommandHandler } from '@Contexts/Moderation/Application/Commands/AppealReport/AppealReportCommandHandler';
+import { ConfirmAppealCommandEvent } from '@Contexts/Moderation/Application/Commands/ConfirmAppeal/ConfirmAppealCommandEvent';
+import { ConfirmAppealCommandHandler } from '@Contexts/Moderation/Application/Commands/ConfirmAppeal/ConfirmAppealCommandHandler';
+import { ReverseAppealCommandEvent } from '@Contexts/Moderation/Application/Commands/ReverseAppeal/ReverseAppealCommandEvent';
+import { ReverseAppealCommandHandler } from '@Contexts/Moderation/Application/Commands/ReverseAppeal/ReverseAppealCommandHandler';
+import { GetOpenAppealsQueryHandler } from '@Contexts/Moderation/Application/Queries/GetOpenAppeals/GetOpenAppealsQueryHandler';
 import { IAdministrators } from '@Contexts/Moderation/Application/Ports/IAdministrators';
 import { IApprovals } from '@Contexts/Moderation/Application/Ports/IApprovals';
 import { IListingHosts } from '@Contexts/Moderation/Application/Ports/IListingHosts';
@@ -51,6 +64,10 @@ import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/Integ
  * says when a report is made and closed. `approvals` uses and gives back an administrator's approval of a dismissal or an upholding,
  * when an agent asks for one (ADR 117). Each account's watch counts its cancellations as a traveller (Booking's BookingCancelled) and the
  * first messages of the conversations it starts (Messaging's ConversationStarted), and flags it for the administrators (ADR 71).
+ *
+ * A decision is told to the people it concerns as ModerationDecided; the owner of an upheld subject appeals it once within six months,
+ * and another administrator confirms or reverses it, a reversal said as ReportReversed to the contexts that give the subject back
+ * (ADR 154).
  */
 export function moderationWiring(
   database: PostgresDatabase,
@@ -84,15 +101,30 @@ export function moderationWiring(
         event: UpholdReportCommandEvent,
         handlers: [new UpholdReportCommandHandler(cases, administrators, clock, approvals)],
       },
+      { event: AppealReportCommandEvent, handlers: [new AppealReportCommandHandler(cases, clock)] },
+      {
+        event: ConfirmAppealCommandEvent,
+        handlers: [new ConfirmAppealCommandHandler(cases, administrators, clock, approvals)],
+      },
+      {
+        event: ReverseAppealCommandEvent,
+        handlers: [new ReverseAppealCommandHandler(cases, administrators, clock, approvals)],
+      },
     ],
     queries: [
       new GetReportQueryHandler(queries, administrators),
       new GetOpenReportsQueryHandler(queries, administrators),
+      new GetOpenAppealsQueryHandler(queries, administrators),
       new GetFlagsQueryHandler(flags, administrators),
     ],
     domainEvents: [
-      { event: ReportUpheldEvent, handlers: [new ReportUpheldHandler(), new ReportUpheldDecisionHandler()] },
-      { event: ReportDismissedEvent, handlers: [new ReportDismissedHandler()] },
+      {
+        event: ReportUpheldEvent,
+        handlers: [new ReportUpheldHandler(), new ReportUpheldDecisionHandler(), new ReportUpheldToldHandler()],
+      },
+      { event: ReportDismissedEvent, handlers: [new ReportDismissedHandler(), new ReportDismissedToldHandler()] },
+      { event: AppealConfirmedEvent, handlers: [new AppealConfirmedHandler()] },
+      { event: AppealReversedEvent, handlers: [new AppealReversedHandler()] },
     ],
     integrationEvents: [
       {

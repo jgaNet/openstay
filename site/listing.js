@@ -108,13 +108,13 @@
       ${l.status === 'draft' ? `<p class="alert notice">${T.preview}</p>` : l.status !== 'published' ? `<p class="alert notice">${T.notPublished}</p>` : ''}
       ${
         l.photos && l.photos.length
-          ? `<div class="gallery"><a class="gallery-main" href="${esc(l.photos[0].url)}" target="_blank" rel="noopener"><img src="${esc(l.photos[0].url)}" alt="${esc(l.title)}" /></a>${
+          ? `<div class="gallery"><a class="gallery-main" href="${esc(S.followable(l.photos[0].url) || '#')}" target="_blank" rel="noopener"><img src="${esc(l.photos[0].url)}" alt="${esc(l.title)}" /></a>${
               l.photos.length > 1
                 ? `<div class="gallery-thumbs">${l.photos
                     .slice(1)
                     .map(
                       ph =>
-                        `<a href="${esc(ph.url)}" target="_blank" rel="noopener"><img src="${esc(ph.url)}" alt="" loading="lazy" /></a>`,
+                        `<a href="${esc(S.followable(ph.url) || '#')}" target="_blank" rel="noopener"><img src="${esc(ph.url)}" alt="" loading="lazy" /></a>`,
                     )
                     .join('')}</div>`
                 : ''
@@ -195,6 +195,21 @@
               .replace('{number}', esc(l.trader.registrationNumber))
           : T.trust.privateHost,
       },
+      // The consumer mediator a professional host names (terms, article 6.9): a link to its own site, in a new tab.
+      ...(l.trader && l.trader.mediator && /^https:\/\//.test(l.trader.mediator.website)
+        ? [
+            {
+              ok: true,
+              text: T.trust.mediator
+                .replace('{name}', () => esc(l.trader.mediator.name))
+                .replace(
+                  '{website}',
+                  () =>
+                    `<a href="${esc(l.trader.mediator.website)}" target="_blank" rel="noopener">${esc(l.trader.mediator.website)}</a>`,
+                ),
+            },
+          ]
+        : []),
       ...(l.registrationNumber
         ? [{ ok: true, text: T.trust.registered.replace('{number}', esc(l.registrationNumber)) }]
         : []),
@@ -305,7 +320,7 @@
       '',
       '?' +
         new URLSearchParams(
-          [...S.params.entries()].filter(([k]) => k === 'api' || k === 'source'),
+          [...S.params.entries()].filter(([k]) => (k === 'api' && S.override) || k === 'source'),
           ...q.entries(),
         ).toString() +
         '#' +
@@ -399,7 +414,9 @@
         const started = await command('/travellers/me/card-check', { body: { returnTo }, auth });
         if (!started) return;
         if (started.result.status === 'verified') return cardCheck(auth);
-        location.href = started.result.checkUrl;
+        const checkUrl = S.followable(started.result.checkUrl);
+        if (!checkUrl) return show('error', T.network);
+        location.href = checkUrl;
       }),
     );
   }

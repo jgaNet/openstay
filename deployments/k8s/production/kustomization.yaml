@@ -1,6 +1,7 @@
 # What main deploys to (.github/workflows/deploy.yml): the base in the namespace akoste, its settings, the ingress,
 # applied by the service account github-deployer, which may touch nothing outside that namespace (it exists already),
-# and the image the workflow just built — the workflow sets newTag to the commit's sha before applying.
+# and the image the workflow just built — the workflow sets newTag to the commit's sha and digest to what the build pushed
+# before applying, so the nodes pull that very image (kustomize writes ghcr.io/jganet/akoste:<sha>@<digest>).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 

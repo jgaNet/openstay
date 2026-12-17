@@ -14,6 +14,8 @@ export type ConnectionRow = {
   organisation_id: string;
   channel: string;
   property_id: string;
+  /** Null only in a row kept before the hotel codes, until the schema gives it its property's id (DistributionSchema). */
+  hotel_code: string | null;
   status: ConnectionStatus;
   connected_at: string;
   mappings_json: string;
@@ -68,13 +70,13 @@ export class PostgresConnections implements IConnectionRepository {
     );
   }
 
-  async findByProperty(channel: string, propertyId: string): Promise<Connection | null> {
+  async findByHotelCode(channel: string, hotelCode: string): Promise<Connection | null> {
     return this.load(
       await this.database.get<ConnectionRow>(
-        `SELECT * FROM channel_connections WHERE channel = ? AND property_id = ?
+        `SELECT * FROM channel_connections WHERE channel = ? AND hotel_code = ?
          ORDER BY (status = 'disconnected'), connected_at DESC LIMIT 1`,
         channel,
-        propertyId,
+        hotelCode,
       ),
     );
   }
@@ -99,14 +101,15 @@ export class PostgresConnections implements IConnectionRepository {
     if (s.version === 0) {
       try {
         changes = await this.database.run(
-          `INSERT INTO channel_connections (id, establishment_id, organisation_id, channel, property_id, status, connected_at,
-             mappings_json, applied_json, request_ids_json, activity_json, version)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+          `INSERT INTO channel_connections (id, establishment_id, organisation_id, channel, property_id, hotel_code, status,
+             connected_at, mappings_json, applied_json, request_ids_json, activity_json, version)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
           s.id,
           s.establishmentId,
           s.organisationId,
           s.channel,
           s.propertyId,
+          s.hotelCode,
           s.status,
           s.connectedAt,
           ...json,
@@ -118,10 +121,11 @@ export class PostgresConnections implements IConnectionRepository {
       }
     } else {
       changes = await this.database.run(
-        `UPDATE channel_connections SET property_id = ?, status = ?, connected_at = ?, mappings_json = ?, applied_json = ?,
-           request_ids_json = ?, activity_json = ?, version = ?
+        `UPDATE channel_connections SET property_id = ?, hotel_code = ?, status = ?, connected_at = ?, mappings_json = ?,
+           applied_json = ?, request_ids_json = ?, activity_json = ?, version = ?
          WHERE id = ? AND version = ?`,
         s.propertyId,
+        s.hotelCode,
         s.status,
         s.connectedAt,
         ...json,
@@ -176,6 +180,7 @@ export function snapshotOf(row: ConnectionRow, reservations: Reservation[]): Con
     organisationId: row.organisation_id,
     channel: row.channel,
     propertyId: row.property_id,
+    hotelCode: row.hotel_code ?? row.property_id,
     status: row.status,
     connectedAt: row.connected_at,
     mappings: JSON.parse(row.mappings_json),

@@ -219,3 +219,96 @@ describe('A proof of transfer holds the lapse while the host side checks it (fea
     expect(read.toSnapshot().lapseHeldBy).toBe('proof-1');
   });
 });
+
+describe('A payment under way at the provider holds the lapse until it succeeds or fails (ADR 34)', () => {
+  const started = new Date(due.getTime() - 60_000);
+
+  it('does not lapse past its deadline while a payment started before it is under way', () => {
+    const booking = confirmed();
+    booking.pullDomainEvents();
+
+    booking.holdLapseWhilePaying('payment-1', started, started);
+    expect(booking.lapseHeld).toBe(true);
+    expect(booking.dueBy).toEqual(due);
+    expect(booking.pullDomainEvents().map(event => event.constructor.name)).toEqual(['BookingLapseHeldEvent']);
+
+    const lapsed = booking.lapse(later);
+    expect(lapsed.error).toBeInstanceOf(BookingLapseHeld);
+    expect(booking.toSnapshot().status).toBe('confirmed');
+  });
+
+  it('holds nothing for a payment started after the deadline', () => {
+    const booking = confirmed();
+    booking.pullDomainEvents();
+
+    booking.holdLapseWhilePaying('payment-1', new Date(due.getTime() + 1), later);
+    expect(booking.lapseHeld).toBe(false);
+    expect(booking.pullDomainEvents()).toEqual([]);
+    expect(booking.lapse(later).isSuccess()).toBe(true);
+  });
+
+  it('lapses under its original deadline once the payment failed', () => {
+    const booking = confirmed();
+    booking.holdLapseWhilePaying('payment-1', started, started);
+    booking.pullDomainEvents();
+
+    booking.resumeLapse('payment-1', later);
+    expect(booking.lapseHeld).toBe(false);
+    expect(booking.lapse(later).isSuccess()).toBe(true);
+    expect(booking.changes().at(-1)).toEqual({ status: 'lapsed', by: null, at: due.toISOString() });
+  });
+});
+
+describe('The traveller is reminded before the deadline, and the host is told of a lapse (the payment-deadline storm)', () => {
+  const LEAD = 900;
+  const early = new Date(due.getTime() - LEAD * 1000 - 1000);
+  const close = new Date(due.getTime() - LEAD * 1000 + 1000);
+
+  it('reminds the traveller once, within the lead before the deadline, and records it', () => {
+    const booking = confirmed();
+    booking.pullDomainEvents();
+
+    expect(booking.remindPayment(early, LEAD)).toBe(false);
+    expect(booking.remindPayment(close, LEAD)).toBe(true);
+    const [reminder] = booking.pullDomainEvents();
+    expect(reminder.constructor.name).toBe('PaymentReminderDueEvent');
+    expect(reminder.payload).toEqual({
+      bookingId: booking.id,
+      listingId: 'listing-1',
+      travellerId: 'traveller-1',
+      hostId: 'host-1',
+      dueBy: due.toISOString(),
+    });
+
+    expect(booking.remindPayment(new Date(close.getTime() + 1000), LEAD)).toBe(false);
+    expect(Booking.fromSnapshot(booking.toSnapshot()).remindPayment(close, LEAD)).toBe(false);
+  });
+
+  it('reminds nobody of a booking paid, held by a proof, lapsed, or past its deadline', () => {
+    const paid = confirmed();
+    paid.markPaid(at, 'card');
+    expect(paid.remindPayment(close, LEAD)).toBe(false);
+
+    const held = confirmed();
+    held.holdLapse('proof-1', at);
+    expect(held.remindPayment(close, LEAD)).toBe(false);
+
+    expect(confirmed().remindPayment(later, LEAD)).toBe(false);
+
+    const lapsed = confirmed();
+    lapsed.lapse(later);
+    expect(lapsed.remindPayment(close, LEAD)).toBe(false);
+  });
+
+  it('names the traveller and the host in the lapse, so the host is told', () => {
+    const booking = confirmed();
+    booking.pullDomainEvents();
+    booking.lapse(later);
+    expect(booking.pullDomainEvents()[0].payload).toEqual({
+      bookingId: booking.id,
+      listingId: 'listing-1',
+      travellerId: 'traveller-1',
+      hostId: 'host-1',
+    });
+  });
+});

@@ -5,7 +5,8 @@ import { createApplication } from '@Bootstrap/Fastify/createApplication';
  * Bank details set on an approval, over HTTP (ADR 100): the host proposes the details, Payments keeps the proposal it validated and
  * answers it in clear with the digest an approval binds to; an application asked for with the approval waits for the person;
  * granting runs it (ADR 119), sets the details from the stored proposal, spends both, and the approval reads executed with the
- * details set; another proposal's approval is a mismatch; from the web, applying needs none. The host Accounts made is the one Payments lets propose (Hosts).
+ * details set; another proposal's approval is a mismatch; from the web, applying needs none but takes the account's current password
+ * instead (ADR 156). The host Accounts made is the one Payments lets propose (Hosts).
  */
 const GB = 'GB82WEST12345698765432';
 const DE = 'DE89370400440532013000';
@@ -67,8 +68,9 @@ const readProposal = async (token: string, id: string) => {
   const response = await request('GET', `/hosts/me/bank-details/proposals/${id}`, undefined, token);
   return { status: response.status, body: (await response.json()) as Proposal };
 };
-const apply = (token: string, id: string, approvalId?: string) =>
-  command('POST', `/hosts/me/bank-details/proposals/${id}/apply`, approvalId ? { approvalId } : undefined, token);
+/** Applies with the approval when one is given, else with the account's password (ADR 156). */
+const apply = (token: string, id: string, approvalId?: string, password = 'a-long-password') =>
+  command('POST', `/hosts/me/bank-details/proposals/${id}/apply`, approvalId ? { approvalId } : { password }, token);
 const details = async (token: string) => (await request('GET', '/hosts/me/bank-details', undefined, token)).json();
 
 const soon = () => new Date(Date.now() + 30 * 60_000).toISOString();
@@ -151,10 +153,23 @@ describe('Accounts → Payments (Approvals, Hosts: bank details from a stored pr
     await grant(host, approvalId);
     expect(await details(host)).toMatchObject({ iban: GB, holder: 'Ana' });
 
-    // From the web, under the person's own session, applying needs no approval; a body of the wrong shape is a 400.
+    // From the web, under the person's own session, applying needs no approval but the account's current password (ADR 156); a body
+    // of the wrong shape, or with neither, is a 400.
     expect(
       (await request('POST', `/hosts/me/bank-details/proposals/${second}/apply`, { approvalId: 3 }, host)).status,
     ).toBe(400);
+    expect((await request('POST', `/hosts/me/bank-details/proposals/${second}/apply`, undefined, host)).status).toBe(
+      400,
+    );
+    expect((await request('POST', `/hosts/me/bank-details/proposals/${second}/apply`, {}, host)).status).toBe(400);
+    expect(
+      (await request('POST', `/hosts/me/bank-details/proposals/${second}/apply`, { password: 7 }, host)).status,
+    ).toBe(400);
+    expect(await apply(host, second, undefined, 'not-the-password')).toMatchObject({
+      status: 'ERROR',
+      error: 'WrongPassword',
+    });
+    expect(await details(host)).toMatchObject({ iban: GB, holder: 'Ana' });
     expect((await apply(host, second)).status).toBe('SUCCESS');
     expect(await details(host)).toMatchObject({ iban: DE, holder: 'Ana B' });
     expect((await readProposal(host, second)).body.current).toMatchObject({ iban: DE, holder: 'Ana B' });

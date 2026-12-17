@@ -121,11 +121,30 @@ export class ArrivalPresumedEvent extends DomainEvent<{ bookingId: string; listi
  * A confirmed booking was not paid by its deadline: it lapsed, with nobody acting. Its nights are free again, and Payments
  * refunds it in full if its payment succeeds later (ADR 34). Recorded by the sweep that finds it, by nobody.
  */
-export class BookingLapsedEvent extends DomainEvent<{ bookingId: string; listingId: string }> {}
+export class BookingLapsedEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  /** The traveller who did not pay, and the host whose nights are freed: the host is told (the payment-deadline storm). */
+  travellerId: string;
+  hostId: string;
+}> {}
+
+/**
+ * A confirmed booking not paid yet is close to its deadline: its traveller is reminded, once, `PAYMENT_REMINDER_SECONDS` before it
+ * (the payment-deadline storm). Recorded by the sweep, by nobody. `dueBy` is the deadline, an ISO instant.
+ */
+export class PaymentReminderDueEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  travellerId: string;
+  hostId: string;
+  dueBy: string;
+}> {}
 
 /**
  * The traveller sent a proof of transfer, as Payments says: the booking does not lapse while the host side checks it, and keeps its
- * deadline (feature 73). `proofId` is the proof's id as Payments made it; `at` when Booking heard it, an ISO instant.
+ * deadline (feature 73), or a payment is under way at the provider (ADR 76). `proofId` is what holds it, as Payments made it: the
+ * proof's id, or the payment's; `at` when Booking heard it, an ISO instant.
  */
 export class BookingLapseHeldEvent extends DomainEvent<{
   bookingId: string;
@@ -135,8 +154,8 @@ export class BookingLapseHeldEvent extends DomainEvent<{
 }> {}
 
 /**
- * The host side contested the proof that held the lapse, as Payments says: the booking lapses again under its original deadline, at
- * the next sweep once it has passed (feature 73).
+ * The host side contested the proof that held the lapse, or the payment that held it failed, as Payments says: the booking lapses
+ * again under its original deadline, at the next sweep once it has passed (feature 73, ADR 76).
  */
 export class BookingLapseResumedEvent extends DomainEvent<{
   bookingId: string;
@@ -186,8 +205,12 @@ export class BookingDatesChangedEvent extends DomainEvent<{
 export class BookingCancelledEvent extends DomainEvent<{
   bookingId: string;
   listingId: string;
-  /** The traveller the booking is theirs: the account a notice of a platform cancellation is for. */
+  /** The traveller the booking is theirs, and the host of its listing: the party that did not cancel is told. */
   travellerId: string;
+  hostId: string;
+  /** The stay's first night and day of departure, YYYY-MM-DD, as a notice of the cancellation says them. */
+  checkIn: string;
+  checkOut: string;
   by: CancelledBy;
   refundable: number;
   /** When it was cancelled, as an ISO 8601 instant. */

@@ -166,7 +166,8 @@ const readBooking = async (bookingId: string, token: string) =>
     payment: { disputed: boolean; dispute?: { outcome: string } };
   };
 const readPayouts = async (token: string) =>
-  (await (await request('GET', '/hosts/me/payouts', undefined, token)).json()) as { status: string }[];
+  ((await (await request('GET', '/hosts/me/payouts', undefined, token)).json()) as { items: { status: string }[] })
+    .items;
 type Line = { at: string; type: string; bookingId: string; amount: number };
 type Statement = { lines: Line[]; balance: number };
 const readStatement = async (from: string, to: string, token: string) =>

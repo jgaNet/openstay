@@ -14,6 +14,7 @@ import { ReorderExperiencePhotosCommandEvent } from '@Contexts/Experiences/Appli
 import { ReorderExperiencePhotosCommandHandler } from '@Contexts/Experiences/Application/Commands/ReorderExperiencePhotos/ReorderExperiencePhotosCommandHandler';
 import { ExperiencePhotoRemovedHandler } from '@Contexts/Experiences/Application/Events/ExperiencePhotoRemovedHandler';
 import { ExperienceReinstatedHandler } from '@Contexts/Experiences/Application/Events/ExperienceReinstatedHandler';
+import { ReportReversedIntegrationEventHandler } from '@Contexts/Experiences/Application/Events/ReportReversedIntegrationEventHandler';
 import { ReportUpheldIntegrationEventHandler } from '@Contexts/Experiences/Application/Events/ReportUpheldIntegrationEventHandler';
 import { AccountClosedIntegrationEventHandler } from '@Contexts/Experiences/Application/Events/AccountClosedIntegrationEventHandler';
 import { ReinstateExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/ReinstateExperience/ReinstateExperienceCommandEvent';
@@ -28,7 +29,10 @@ import {
   ExperienceReinstatedEvent,
 } from '@Contexts/Experiences/Domain/Experience/ExperienceEvents';
 import { AccountClosedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
-import { ReportUpheldIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ModerationIntegrationEvents';
+import {
+  ReportReversedIntegrationEvent,
+  ReportUpheldIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/ModerationIntegrationEvents';
 import { SharpExperiencePhotoNormaliser } from '@Contexts/Experiences/Infrastructure/SharpExperiencePhotoNormaliser';
 import { CancelOccurrenceCommandEvent } from '@Contexts/Experiences/Application/Commands/CancelOccurrence/CancelOccurrenceCommandEvent';
 import { CancelOccurrenceCommandHandler } from '@Contexts/Experiences/Application/Commands/CancelOccurrence/CancelOccurrenceCommandHandler';
@@ -67,7 +71,7 @@ import { PostgresExperienceQueries } from '@Contexts/Experiences/Infrastructure/
 import { PostgresExperiences } from '@Contexts/Experiences/Infrastructure/PostgresExperiences';
 
 /**
- * Experiences (ADR 154, ADR 155, the experience-catalog storm), wired to the database: what can be done somewhere, drafted, described
+ * Experiences (ADR 167, ADR 168, the experience-catalog storm), wired to the database: what can be done somewhere, drafted, described
  * and translated, placed, given an access mode, an indicative price, opening hours, best times to visit and dated occurrences, published,
  * unpublished and archived by its organiser, its checklist read by its organiser side, and found near a place, on dates and by price by
  * anyone. `organisers` answers, from Accounts,
@@ -75,9 +79,10 @@ import { PostgresExperiences } from '@Contexts/Experiences/Infrastructure/Postgr
  * `clock` is Akoste's one now.
  * `photoFiles` is the object store the photos' bytes are kept in — the listings' bucket under the experiences' prefix, the local
  * stand-in, or the one that refuses `PhotosNotConfigured` — and `photoFetcher` answers what an address holds, with the guards of a
- * listing photo's; both come from the composition root. Every photo is normalised with sharp before it is kept.
+ * listing photo's, through the building blocks' guarded fetch (ADR 157); both come from the composition root. Every photo is written
+ * again with sharp before it is kept (ADR 157).
  * An upheld report of an experience (Moderation's ReportUpheld) suspends it by moderation, an administrator reinstates it, which the
- * audit log keeps (AdministratorDecided), and a closed account's own experiences are archived (Accounts' AccountClosed). `queries` is
+ * audit log keeps (AdministratorDecided), an appeal that reverses the decision shows it again (Moderation's ReportReversed, ADR 154), and a closed account's own experiences are archived (Accounts' AccountClosed). `queries` is
  * exported for the adapter that answers Moderation's ReportableExperiences over this read model.
  * `approvals` is the person's approval of an engaging operation, asked of Accounts (ADR 100): a publication, an archiving and a
  * reinstatement asked with one use it, and Experiences runs its own when the person grants it on Akoste's page (Accounts'
@@ -207,6 +212,10 @@ export function experiencesWiring(
     ],
     integrationEvents: [
       { event: ReportUpheldIntegrationEvent, handlers: [new ReportUpheldIntegrationEventHandler(experiences, clock)] },
+      {
+        event: ReportReversedIntegrationEvent,
+        handlers: [new ReportReversedIntegrationEventHandler(experiences, clock)],
+      },
       {
         event: AccountClosedIntegrationEvent,
         handlers: [new AccountClosedIntegrationEventHandler(experiences, clock)],

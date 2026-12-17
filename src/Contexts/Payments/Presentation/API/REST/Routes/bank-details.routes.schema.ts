@@ -1,10 +1,12 @@
 /** A host sets the IBAN and the holder they are paid on directly. Which values are allowed is the domain's (ADR 72). */
+/** Setting the details takes the account's current password beside them (ADR 156): a session alone does not move the money. */
 export const SetBankDetailsBodySchema = {
   type: 'object',
-  required: ['iban', 'holder'],
+  required: ['iban', 'holder', 'password'],
   properties: {
     iban: { type: 'string' },
     holder: { type: 'string' },
+    password: { type: 'string', description: "The account's current password" },
   },
 } as const;
 
@@ -18,7 +20,15 @@ export const SetBankDetailsResSchema = {
 } as const;
 
 /** A host proposes the IBAN and the holder, to be set once the person approved the proposal (ADR 100). The shape only. */
-export const ProposeBankDetailsBodySchema = SetBankDetailsBodySchema;
+/** A proposal sets nothing yet, so it takes no password: the approval of the person, or the password at applying, is the proof. */
+export const ProposeBankDetailsBodySchema = {
+  type: 'object',
+  required: ['iban', 'holder'],
+  properties: {
+    iban: { type: 'string' },
+    holder: { type: 'string' },
+  },
+} as const;
 
 export const ProposeBankDetailsResSchema = {
   202: {
@@ -29,7 +39,10 @@ export const ProposeBankDetailsResSchema = {
   },
 } as const;
 
-/** Applying a proposal is accepted at once; the details are the operation result. The body, optional, carries the approval (ADR 100). */
+/**
+ * Applying a proposal is accepted at once; the details are the operation result. The body carries the account's current password
+ * (ADR 156), or, from a channel that requires the person's approval, the approval (ADR 100).
+ */
 export const ApplyBankDetailsProposalResSchema = {
   202: {
     description: 'Accepted: the details are the operation result at GET /v1/operations/{operationId}',

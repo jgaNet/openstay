@@ -54,8 +54,12 @@ the same at every start.
   decide who is an administrator. While the administrator's session is open, the transport runs their calls as the account: it
   asks Accounts for the caller's open session at each call (`GetActingSession`, as the caller) and builds the call's context with
   the account as its subject, the administrator as `auth.actingAdministratorId` and the client of ADR 111 kept; the audit line
-  names the account (`actingAs`). An operation marked `asAdministrator` in the table (stopping and reading the session) keeps
-  running as the administrator. A session opened over HTTP with an acting session's own token is the account's already.
+  names the account (`actingAs`). An operation marked `asAdministrator` in the table (starting, stopping and reading the session,
+  and asking for, reading and waiting for an approval) keeps running as the administrator. A session opened over HTTP with an
+  acting session's own token is the account's already. Over MCP a session starts on the administrator's approval (ADR 158):
+  `find_account_by_email` answers the digest it is asked with, and granting starts it (Accounts' `RunApprovedActingHandler`). An
+  agent (a delegated token) acts through the session only when it was started on an approval that same client asked for; a
+  session the administrator opened elsewhere, or another assistant's, leaves its calls the administrator's own.
 - **An engaging operation runs on an approval** (ADR 100): a fragment at L3 or L4 says `approval: required`, and the check
   holds it to a command that takes one (`approvable` in the table); a call without `approvalId` is refused by name
   (`ApprovalRequired`, 403) before anything is published. The agent asks for the approval with `request_approval` (Accounts'

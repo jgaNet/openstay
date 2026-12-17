@@ -39,6 +39,24 @@
   // Statuses as the API answers them (ADR 119), and the earlier words of ADR 100 read the same way.
   const statusOf = a => ({ requested: 'pending', used: 'executed' })[a.status] || a.status;
 
+  const assistantOf = a => (a.client ? S.assistantOf(a.client.name) : null);
+
+  // Once the person has decided here and the outcome is settled, the conversation goes on in the assistant: the page says so,
+  // offers the way back to it, and closes itself where the browser lets a page close (a tab the assistant opened).
+  function backToAssistant(a) {
+    if (!a.client) return '';
+    const known = assistantOf(a);
+    setTimeout(() => {
+      window.close();
+      // A browser that keeps the page open: nothing more is awaited here, the wheel stops.
+      setTimeout(() => document.querySelectorAll('.back-to-assistant > .spinner').forEach(el => el.remove()), 500);
+    }, 2500);
+    return known
+      ? `<p class="muted back-to-assistant" role="status"><span class="spinner" aria-hidden="true"></span>${esc(T.closing.replace('{client}', known.name))}</p>
+        <div class="actions"><a class="pill-btn primary" id="back" data-leaves href="${known.home}">${esc(T.backTo.replace('{client}', known.name))}</a></div>`
+      : `<p class="muted back-to-assistant" role="status"><span class="spinner" aria-hidden="true"></span>${T.closingAny}</p>`;
+  }
+
   async function load() {
     box.innerHTML = `<p class="muted">${T.loading}</p>`;
     const a = await read();
@@ -76,15 +94,22 @@
 
   // Where the approval stands, and what the person may do: approve or say no; follow the operation once approved; see its
   // outcome; try again after a rule refused it.
-  function decide(a) {
+  function decide(a, justDecided = false) {
     const decision = document.getElementById('decision');
     const status = statusOf(a);
+    const back = () => (justDecided ? backToAssistant(a) : '');
     const expired = status === 'expired' || (status === 'pending' && new Date(a.expiresAt) < new Date());
     if (expired) return void (decision.innerHTML = `<p class="alert error">${T.expired}</p>`);
-    if (status === 'refused') return void (decision.innerHTML = `<p class="alert notice">${T.refusedDone}</p>`);
-    if (status === 'executed') return void (decision.innerHTML = done(a));
+    if (status === 'refused')
+      return void (decision.innerHTML = `<p class="alert notice">${T.refusedDone}</p>` + back());
+    if (status === 'executed') {
+      // A payment goes on at the provider's page (done() sends the person there): they come back to the assistant after paying.
+      const r = a.result || {};
+      const paying = a.operation === 'PayBooking' && (r.actionUrl || r.payUrl);
+      return void (decision.innerHTML = done(a, paying ? '' : back()));
+    }
     if (status === 'granted') {
-      decision.innerHTML = `<p class="alert notice">${T.running}</p>`;
+      decision.innerHTML = S.waiting(T.running);
       return void follow(decision);
     }
     if (status === 'failed') {
@@ -92,7 +117,7 @@
       const reason = `<p class="alert error">${T.failed} ${esc(name ? T.errors[name] || name : '')}</p>`;
       // What was approved changed, or the request lacks what the operation needs: only a new request can help.
       if (T.final_refusals.includes(name))
-        return void (decision.innerHTML = reason + `<p class="muted">${T.askAgain}</p>`);
+        return void (decision.innerHTML = reason + `<p class="muted">${T.askAgain}</p>` + back());
       decision.innerHTML = `${reason}
         <p class="muted">${T.failedHow}</p>
         <div class="actions"><button class="pill-btn primary" id="retry" type="button">${T.retry}</button></div>`;
@@ -104,7 +129,7 @@
             auth,
           });
           if (!sent) return;
-          decision.innerHTML = `<p class="alert notice">${T.running}</p>`;
+          decision.innerHTML = S.waiting(T.running);
           follow(decision);
         }),
       );
@@ -122,7 +147,7 @@
           auth,
         });
         if (!sent) return;
-        decision.innerHTML = `<p class="alert notice">${T.running}</p>`;
+        decision.innerHTML = S.waiting(T.running);
         follow(decision);
       }),
     );
@@ -134,7 +159,7 @@
           auth,
         });
         if (!sent) return;
-        decision.innerHTML = `<p class="alert notice">${T.refusedDone}</p>`;
+        decision.innerHTML = `<p class="alert notice">${T.refusedDone}</p>` + backToAssistant(a);
       }),
     );
   }
@@ -146,24 +171,28 @@
       const a = await read();
       if (!a || a.network || a.missing) continue;
       const status = statusOf(a);
-      if (status !== 'granted' && status !== 'pending') return decide(a);
+      if (status !== 'granted' && status !== 'pending') return decide(a, true);
     }
-    decision.innerHTML = `<p class="alert notice">${T.stillRunning}</p>`;
+    decision.innerHTML = `<p class="alert notice" role="status">${T.stillRunning}</p>`;
   }
 
   // The outcome, in the person's words; a payment's is the provider's page, where the person pays.
-  function done(a) {
+  function done(a, back = '') {
     const r = a.result || {};
     if (a.operation === 'PayBooking' && (r.actionUrl || r.payUrl)) {
-      const url = r.actionUrl || r.payUrl;
+      // The provider's page, followed only at an https address (S.followable): anything else is not a page to go to.
+      const url = S.followable(r.actionUrl || r.payUrl);
+      if (!url) return `<p class="alert error">${T.network}</p>`;
+      // Back from the provider's page, the bookings page sends the person back to the assistant that asked.
+      if (a.client) S.returnTo.keep(a.intentionId, a.client.name);
       setTimeout(() => (location.href = url), 1500);
-      return `<p class="alert ok">${T.toProvider}</p><div class="actions"><a class="pill-btn primary" href="${esc(url)}">${T.payAtProvider}</a></div>`;
+      return `<p class="alert ok" role="status"><span class="spinner" aria-hidden="true"></span>${T.toProvider}</p><div class="actions"><a class="pill-btn primary" data-leaves href="${esc(url)}">${T.payAtProvider}</a></div>`;
     }
     const where =
       a.operation === 'BookStay' && r.id
         ? `<div class="actions"><a class="pill-btn primary" href="../bookings/${S.keep}#${encodeURIComponent(r.id)}">${T.seeBooking}</a></div>`
         : '';
-    return `<p class="alert ok">${T.dones[a.operation] || T.doneGeneric}</p>${where}<p class="muted">${T.backToAssistant}</p>`;
+    return `<p class="alert ok">${T.dones[a.operation] || T.doneGeneric}</p>${where}${back || `<p class="muted">${T.backToAssistant}</p>`}`;
   }
 
   // What the approval is about, read as the person reads it: the quote of a booking, the listing of a publication or a
@@ -174,7 +203,7 @@
     const kind = T.kinds[a.operation];
     const id = encodeURIComponent(a.intentionId);
     const ledger = (lines, total, cur) =>
-      `<table class="ledger-table tabular"><tbody>${(lines || []).map(l => `<tr class="${l.for === 'platform' ? 'zero' : ''}"><td>${esc(l.label)}</td><td>${money(l.amount, cur)}</td></tr>`).join('')}<tr class="total"><td>${T.total}</td><td>${money(total, cur)}</td></tr></tbody></table>`;
+      `<table class="ledger-table tabular"><tbody>${(lines || []).map(l => `<tr class="${l.for === 'platform' ? 'zero' : ''}"><td>${esc(S.lineLabel(l.label, T.locale))}</td><td>${money(l.amount, cur)}</td></tr>`).join('')}<tr class="total"><td>${T.total}</td><td>${money(total, cur)}</td></tr></tbody></table>`;
     const titleOf = async listingId => {
       const l = await S.call('/listings/' + encodeURIComponent(listingId), { auth });
       return l.status === 200 ? l.data : null;
@@ -250,6 +279,14 @@
         if (r.status !== 200) throw new Error();
         el.innerHTML = `<h2>${esc(T.audiences[a.intentionId] || a.intentionId)}</h2>
           <p class="muted">${T.reach.replace('{n}', r.data.recipients)}</p>`;
+        return;
+      }
+      if (kind === 'account') {
+        const r = await S.call('/admin/accounts/' + id, { auth });
+        if (r.status !== 200) throw new Error();
+        const x = r.data;
+        el.innerHTML = `<h2>${esc(x.email || a.intentionId)}</h2>
+          <p class="muted">${esc((T.accountStatus && T.accountStatus[x.status]) || x.status)}</p>`;
         return;
       }
       if (kind === 'moderation') {

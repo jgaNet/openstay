@@ -2,6 +2,7 @@
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://api.akoste.exostic.com http://localhost:* http://127.0.0.1:*; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Mes notifications Akoste</title>
     <meta name="description" content="Ce qui s’est passé sur vos séjours, vos logements et votre compte Akoste." />
@@ -126,7 +127,7 @@
       </div>
     </main>
     <script>
-      window.AKOSTE_UI = {"locale": "fr-FR", "prelaunch": "Akoste est en pré-lancement : les notifications arriveront avec les premières réservations.", "network": "Impossible de joindre Akoste. Vérifiez votre connexion et réessayez.", "loading": "Chargement…", "none": "Rien pour l’instant. Les nouvelles de vos séjours, de vos logements et de votre compte s’afficheront ici.", "messages": {"one": "Vous avez 1 message non lu", "many": "Vous avez {n} messages non lus"}, "openMessages": "Ouvrir les messages", "new": "Nouveau", "sending": "En cours d’envoi", "errors": {"unknown": "Refusé : {name}."}};
+      window.AKOSTE_UI = {"locale": "fr-FR", "prelaunch": "Akoste est en pré-lancement : les notifications arriveront avec les premières réservations.", "network": "Impossible de joindre Akoste. Vérifiez votre connexion et réessayez.", "loading": "Chargement…", "none": "Rien pour l’instant. Les nouvelles de vos séjours, de vos logements et de votre compte s’afficheront ici.", "messages": {"one": "Vous avez 1 message non lu", "many": "Vous avez {n} messages non lus"}, "openMessages": "Ouvrir les messages", "new": "Nouveau", "sending": "En cours d’envoi", "errors": {"unknown": "Refusé : {name}."}};
     </script>
     <script src="../api.js"></script>
     <script src="../notifications.js"></script>

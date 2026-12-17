@@ -16,6 +16,7 @@ import {
 import {
   ExperienceAccessSetEvent,
   ExperienceArchivedEvent,
+  ExperienceModerationSuspensionLiftedEvent,
   ExperienceReinstatedEvent,
   ExperienceSuspendedEvent,
   ExperienceDescribedEvent,
@@ -51,7 +52,7 @@ import { ExperienceActor, ExperienceOrganiser, mayChange } from './Organiser';
 import { ReinstatementNote } from './ReinstatementNote';
 
 /**
- * An experience — an activity, an event, a place to see — of the catalogue (ADR 154, ADR 155, the experience-catalog storm): drafted by
+ * An experience — an activity, an event, a place to see — of the catalogue (ADR 167, ADR 168, the experience-catalog storm): drafted by
  * an account for itself or for an organisation it owns or manages, described in a language, placed on the map with the time zone of its
  * place, given an access mode, and published once its checklist is complete and its publisher accepted the terms in force. Its id is
  * born here. A permanent one says when it is open (its opening hours and the dates it is closed) and when it is best visited; an event's
@@ -397,6 +398,20 @@ export class Experience extends AggregateRoot {
 
     this.#suspendedAt = at.toISOString();
     this.record(ExperienceSuspendedEvent.set({ experienceId: this._id.value, reportId, at: this.#suspendedAt }));
+    return true;
+  }
+
+  /**
+   * Moderation reversed on appeal the upheld decision that suspended the experience (ADR 154), at `at`: it is shown again as its status
+   * says, as a reinstatement makes it. One not suspended, or archived since, is left as it is. Says whether the experience changed, so
+   * that a reaction saves only what it changed and a fact delivered twice changes nothing the second time.
+   */
+  liftModerationSuspension(at: Date): boolean {
+    if (this.#status === 'archived') return false;
+    if (this.#suspendedAt === null) return false;
+
+    this.#suspendedAt = null;
+    this.record(ExperienceModerationSuspensionLiftedEvent.set({ experienceId: this._id.value, at: at.toISOString() }));
     return true;
   }
 

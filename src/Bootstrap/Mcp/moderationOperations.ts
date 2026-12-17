@@ -28,8 +28,16 @@ import {
 import { DismissReportCommandEvent } from '@Contexts/Moderation/Application/Commands/DismissReport/DismissReportCommandEvent';
 import { UpholdReportCommandEvent } from '@Contexts/Moderation/Application/Commands/UpholdReport/UpholdReportCommandEvent';
 import { GetOpenReportsQueryHandler } from '@Contexts/Moderation/Application/Queries/GetOpenReports/GetOpenReportsQueryHandler';
+import { GetOpenAppealsQueryHandler } from '@Contexts/Moderation/Application/Queries/GetOpenAppeals/GetOpenAppealsQueryHandler';
+import { AppealReportCommandEvent } from '@Contexts/Moderation/Application/Commands/AppealReport/AppealReportCommandEvent';
+import { ConfirmAppealCommandEvent } from '@Contexts/Moderation/Application/Commands/ConfirmAppeal/ConfirmAppealCommandEvent';
+import { ReverseAppealCommandEvent } from '@Contexts/Moderation/Application/Commands/ReverseAppeal/ReverseAppealCommandEvent';
 import { GetReportQueryHandler } from '@Contexts/Moderation/Application/Queries/GetReport/GetReportQueryHandler';
 import {
+  AnswerAppealResSchema,
+  AppealReportBodySchema,
+  AppealReportResSchema,
+  ListOpenAppealsResSchema,
   CloseReportBodySchema,
   CloseReportResSchema,
   GetReportResSchema,
@@ -58,7 +66,8 @@ const body = (schemas: unknown): JsonSchema => schemas as JsonSchema;
 /**
  * The administrators' decisions over MCP (ADR 117): the queues of verification requests and of reports, a listing and a report as an
  * administrator decides on them, and each decision — a verification, its refusal, a reinstatement, a report dismissed or upheld — on
- * the administrator's approval, bound to the digest the read answers. The handlers decide who is an administrator; the documents of a
+ * the administrator's approval, bound to the digest the read answers. The appeal of an upheld decision by the person it concerns, the
+ * appeals waiting for an answer, and the answer to one — confirmed or reversed by another administrator, on approval (ADR 154). The handlers decide who is an administrator; the documents of a
  * verification request are never read here: the reads name them and answer the page where the administrator reads them.
  */
 export const moderationOperations: Operation[] = [
@@ -304,6 +313,79 @@ export const moderationOperations: Operation[] = [
     output: answer(CloseReportResSchema as unknown as Answers),
     command: input =>
       UpholdReportCommandEvent.set({
+        reportId: String(input.reportId),
+        note: String(input.note),
+        approvalId: str(input.approvalId),
+      }),
+    async run(input, context) {
+      return decided(this.command, input, context);
+    },
+    async answer(_input, result) {
+      return Result.ok(result);
+    },
+  },
+  {
+    name: 'AppealReport',
+    kind: 'command',
+    context: 'Moderation',
+    anonymous: false,
+    idempotent: false,
+    input: withId('reportId', body(AppealReportBodySchema)),
+    output: answer(AppealReportResSchema as unknown as Answers),
+    command: input => AppealReportCommandEvent.set({ reportId: String(input.reportId), reason: String(input.reason) }),
+    async run(input, context) {
+      return decided(this.command, input, context);
+    },
+    async answer(_input, result) {
+      return Result.ok(result);
+    },
+  },
+  {
+    name: 'GetOpenAppeals',
+    kind: 'query',
+    context: 'Moderation',
+    anonymous: false,
+    idempotent: true,
+    input: { type: 'object', properties: {} },
+    output: answer(ListOpenAppealsResSchema as unknown as Answers),
+    async run(_input, context, application) {
+      const result = await application.getModule('Moderation').getQuery(GetOpenAppealsQueryHandler).handle({}, context);
+      return result.isFailure() ? result : Result.ok({ items: result.data });
+    },
+  },
+  {
+    name: 'ConfirmAppeal',
+    kind: 'command',
+    context: 'Moderation',
+    anonymous: false,
+    idempotent: false,
+    approvable: true,
+    input: withId('reportId', body(CloseReportBodySchema)),
+    output: answer(AnswerAppealResSchema as unknown as Answers),
+    command: input =>
+      ConfirmAppealCommandEvent.set({
+        reportId: String(input.reportId),
+        note: String(input.note),
+        approvalId: str(input.approvalId),
+      }),
+    async run(input, context) {
+      return decided(this.command, input, context);
+    },
+    async answer(_input, result) {
+      return Result.ok(result);
+    },
+  },
+  {
+    name: 'ReverseAppeal',
+    kind: 'command',
+    context: 'Moderation',
+    anonymous: false,
+    idempotent: false,
+    approvable: true,
+    input: withId('reportId', body(CloseReportBodySchema)),
+    output: answer(AnswerAppealResSchema as unknown as Answers),
+    command: input =>
+      ReverseAppealCommandEvent.set({
         reportId: String(input.reportId),
         note: String(input.note),
         approvalId: str(input.approvalId),

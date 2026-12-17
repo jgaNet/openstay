@@ -106,25 +106,28 @@ describe('A promotion code of a listing', () => {
     ]);
   });
 
-  it('is refused for a name the listing already has, a name that is not 4 to 20 letters and digits, and a value out of range', async () => {
+  it('is refused for a name the listing already has, a new name that is not 8 to 20 letters and digits, and a value out of range', async () => {
     const host = await account('host-codes-2@example.com', ['host']);
     const id = await listing(host);
-    await command('POST', `/listings/${id}/codes`, { code: 'FRIENDS', percent: 10, uses: 1 }, host);
+    await command('POST', `/listings/${id}/codes`, { code: 'FRIENDSOF', percent: 10, uses: 1 }, host);
 
     expect(
-      (await command('POST', `/listings/${id}/codes`, { code: 'friends', percent: 10, uses: 1 }, host)).status,
+      (await command('POST', `/listings/${id}/codes`, { code: 'friendsof', percent: 10, uses: 1 }, host)).status,
     ).toBe('ERROR');
     expect((await command('POST', `/listings/${id}/codes`, { code: 'ABC', percent: 10, uses: 1 }, host)).status).toBe(
       'ERROR',
     );
+    // Seven letters was a name once; a new code is 8 at least, so it is not guessed by trying names.
+    const short = await command('POST', `/listings/${id}/codes`, { code: 'ABCDEFG', percent: 10, uses: 1 }, host);
+    expect(short).toMatchObject({ status: 'ERROR', error: 'InvalidPromotionCode' });
     expect(
       (await command('POST', `/listings/${id}/codes`, { code: 'ABCDE-F', percent: 10, uses: 1 }, host)).status,
     ).toBe('ERROR');
     expect(
-      (await command('POST', `/listings/${id}/codes`, { code: 'NEWCODE', percent: 51, uses: 1 }, host)).status,
+      (await command('POST', `/listings/${id}/codes`, { code: 'NEWCODE1', percent: 51, uses: 1 }, host)).status,
     ).toBe('ERROR');
     expect(
-      (await command('POST', `/listings/${id}/codes`, { code: 'NEWCODE', percent: 10, uses: 0 }, host)).status,
+      (await command('POST', `/listings/${id}/codes`, { code: 'NEWCODE1', percent: 10, uses: 0 }, host)).status,
     ).toBe('ERROR');
   });
 
@@ -134,7 +137,7 @@ describe('A promotion code of a listing', () => {
     const id = await listing(host);
 
     expect(
-      (await command('POST', `/listings/${id}/codes`, { code: 'NOTMINE', percent: 10, uses: 1 }, someoneElse)).status,
+      (await command('POST', `/listings/${id}/codes`, { code: 'NOTMINE1', percent: 10, uses: 1 }, someoneElse)).status,
     ).toBe('ERROR');
     expect((await request('GET', `/listings/${id}/codes`, undefined, someoneElse)).status).toBe(404);
     expect((await request('GET', `/listings/${id}/codes`)).status).toBe(401);
@@ -164,12 +167,12 @@ describe('A promotion code of a listing', () => {
     const traveller = await account('traveller-codes-5@example.com', ['traveller']);
     const id = await listing(host);
     await command('PUT', `/listings/${id}/discounts`, { weeklyPercent: 20, monthlyPercent: 0 }, host);
-    await command('POST', `/listings/${id}/codes`, { code: 'SMALLER', percent: 10, uses: 5 }, host);
+    await command('POST', `/listings/${id}/codes`, { code: 'SMALLER1', percent: 10, uses: 5 }, host);
 
     const given = await command(
       'POST',
       '/quotes',
-      { listingId: id, checkIn: dayFromToday(10), checkOut: dayFromToday(17), guests: 2, code: 'SMALLER' },
+      { listingId: id, checkIn: dayFromToday(10), checkOut: dayFromToday(17), guests: 2, code: 'SMALLER1' },
       traveller,
     );
     const quote = await quoteOf(given.result!.id, traveller);
@@ -181,7 +184,7 @@ describe('A promotion code of a listing', () => {
     const host = await account('host-codes-6@example.com', ['host']);
     const traveller = await account('traveller-codes-6@example.com', ['traveller']);
     const id = await listing(host);
-    await command('POST', `/listings/${id}/codes`, { code: 'ONCE', percent: 10, uses: 1 }, host);
+    await command('POST', `/listings/${id}/codes`, { code: 'ONCEONLY', percent: 10, uses: 1 }, host);
 
     const unknown = await command(
       'POST',
@@ -194,7 +197,7 @@ describe('A promotion code of a listing', () => {
     const first = await command(
       'POST',
       '/quotes',
-      { listingId: id, checkIn: dayFromToday(10), checkOut: dayFromToday(12), guests: 2, code: 'ONCE' },
+      { listingId: id, checkIn: dayFromToday(10), checkOut: dayFromToday(12), guests: 2, code: 'ONCEONLY' },
       traveller,
     );
     expect(first.status).toBe('SUCCESS');
@@ -203,7 +206,7 @@ describe('A promotion code of a listing', () => {
     const spent = await command(
       'POST',
       '/quotes',
-      { listingId: id, checkIn: dayFromToday(20), checkOut: dayFromToday(22), guests: 2, code: 'ONCE' },
+      { listingId: id, checkIn: dayFromToday(20), checkOut: dayFromToday(22), guests: 2, code: 'ONCEONLY' },
       traveller,
     );
     expect(spent.status).toBe('ERROR');
@@ -213,18 +216,18 @@ describe('A promotion code of a listing', () => {
     const host = await account('host-codes-7@example.com', ['host']);
     const traveller = await account('traveller-codes-7@example.com', ['traveller']);
     const id = await listing(host);
-    await command('POST', `/listings/${id}/codes`, { code: 'LASTONE', percent: 10, uses: 2 }, host);
+    await command('POST', `/listings/${id}/codes`, { code: 'LASTONE1', percent: 10, uses: 2 }, host);
 
     const quoteA = await command(
       'POST',
       '/quotes',
-      { listingId: id, checkIn: dayFromToday(30), checkOut: dayFromToday(32), guests: 2, code: 'LASTONE' },
+      { listingId: id, checkIn: dayFromToday(30), checkOut: dayFromToday(32), guests: 2, code: 'LASTONE1' },
       traveller,
     );
     const quoteB = await command(
       'POST',
       '/quotes',
-      { listingId: id, checkIn: dayFromToday(40), checkOut: dayFromToday(42), guests: 2, code: 'LASTONE' },
+      { listingId: id, checkIn: dayFromToday(40), checkOut: dayFromToday(42), guests: 2, code: 'LASTONE1' },
       traveller,
     );
 
@@ -239,12 +242,12 @@ describe('A promotion code of a listing', () => {
     const host = await account('host-codes-8@example.com', ['host']);
     const traveller = await account('traveller-codes-8@example.com', ['traveller']);
     const id = await listing(host);
-    await command('POST', `/listings/${id}/codes`, { code: 'TWICE', percent: 10, uses: 3 }, host);
+    await command('POST', `/listings/${id}/codes`, { code: 'TWICETWO', percent: 10, uses: 3 }, host);
 
     const quote = await command(
       'POST',
       '/quotes',
-      { listingId: id, checkIn: dayFromToday(50), checkOut: dayFromToday(52), guests: 2, code: 'TWICE' },
+      { listingId: id, checkIn: dayFromToday(50), checkOut: dayFromToday(52), guests: 2, code: 'TWICETWO' },
       traveller,
     );
     expect((await command('POST', '/bookings', { quoteId: quote.result!.id }, traveller)).status).toBe('SUCCESS');
@@ -259,11 +262,11 @@ describe('A promotion code of a listing', () => {
     const host = await account('host-codes-9@example.com', ['host']);
     const traveller = await account('traveller-codes-9@example.com', ['traveller']);
     const id = await listing(host);
-    await command('POST', `/listings/${id}/codes`, { code: 'RETRIED', percent: 10, uses: 3 }, host);
+    await command('POST', `/listings/${id}/codes`, { code: 'RETRIED1', percent: 10, uses: 3 }, host);
     const quote = await command(
       'POST',
       '/quotes',
-      { listingId: id, checkIn: dayFromToday(60), checkOut: dayFromToday(62), guests: 2, code: 'RETRIED' },
+      { listingId: id, checkIn: dayFromToday(60), checkOut: dayFromToday(62), guests: 2, code: 'RETRIED1' },
       traveller,
     );
 
@@ -288,5 +291,43 @@ describe('A promotion code of a listing', () => {
     ]);
     expect(second.result!.id).toBe(first.result!.id);
     expect((await codesOf(id, host))[0].usesLeft).toBe(2);
+  });
+
+  it('is not guessed: past 10 wrong codes at a listing today, a traveller is not tried with another, the right one included (ADR 156)', async () => {
+    const host = await account('host-codes-10@example.com', ['host']);
+    const traveller = await account('traveller-codes-10@example.com', ['traveller']);
+    const another = await account('another-codes-10@example.com', ['traveller']);
+    const id = await listing(host);
+    await command('POST', `/listings/${id}/codes`, { code: 'GUESSME2027', percent: 10, uses: 5 }, host);
+    const stay = (code?: string) => ({
+      listingId: id,
+      checkIn: dayFromToday(70),
+      checkOut: dayFromToday(72),
+      guests: 2,
+      ...(code ? { code } : {}),
+    });
+
+    for (let i = 0; i < 10; i++) {
+      expect(await command('POST', '/quotes', stay(`WRONGCODE${i}`), traveller)).toMatchObject({
+        status: 'ERROR',
+        error: 'PromotionCodeNotAvailable',
+      });
+    }
+    // The right code is not tried now: the answer says nothing about it.
+    expect(await command('POST', '/quotes', stay('GUESSME2027'), traveller)).toMatchObject({
+      status: 'ERROR',
+      error: 'TooManyPromotionCodeTries',
+    });
+    const price = await request(
+      'GET',
+      `/listings/${id}/price?checkIn=${dayFromToday(70)}&checkOut=${dayFromToday(72)}&guests=2&code=GUESSME2027`,
+      undefined,
+      traveller,
+    );
+    expect(price.status).toBe(400);
+    expect(await price.json()).toMatchObject({ error: 'TooManyPromotionCodeTries' });
+    // The stay is still quoted without a code, and another traveller still quotes with the code.
+    expect((await command('POST', '/quotes', stay(), traveller)).status).toBe('SUCCESS');
+    expect((await command('POST', '/quotes', stay('GUESSME2027'), another)).status).toBe('SUCCESS');
   });
 });
