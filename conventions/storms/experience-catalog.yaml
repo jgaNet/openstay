@@ -71,6 +71,12 @@ hot_spots:
     One to three of a closed list (the owner, 16 December 2026): nature, culture, heritage, gastronomy, sport, relaxation, family,
     nightlife, workshops, shows and concerts; none or more than three, or one off the list, is refused by name
     (InvalidCategories). A search may name one. Free tags come later.
+- question: What does a search on dates do with an experience that has neither occurrences nor opening hours?
+  decision: >-
+    It is found on every date (the owner, 17 December 2026), and its organiser may give it a calendar of the best times to visit
+    (SetBestTimes): for the whole year or for given months, the hours of the day worth coming, each with the crowd expected
+    (quiet, moderate, busy) as the organiser knows it; shown with the experience, never a reason to hide it. The crowd measured by
+    an outside source comes later, behind a port named for what it decides, when one is available.
 contexts:
 - id: Experiences
   commands:
@@ -116,6 +122,12 @@ contexts:
     aggregate: Experience
     events:
     - OpeningHoursSet
+  - name: SetBestTimes
+    actor: a signed-in account
+    route: PUT /experiences/{param}/best-times
+    aggregate: Experience
+    events:
+    - BestTimesSet
   - name: AddExperiencePhoto
     actor: a signed-in account
     route: POST /experiences/{param}/photos
@@ -206,6 +218,7 @@ contexts:
   - ExperienceAccessSet
   - ExperiencePriced
   - OpeningHoursSet
+  - BestTimesSet
   - ExperiencePhotoAdded
   - ExperiencePhotosReordered
   - ExperiencePhotoRemoved
