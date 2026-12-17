@@ -58,6 +58,14 @@ export interface BookingView {
    */
   event?: { type: string; attendees: number; sleepers: number; deposit: number } | null;
   status: BookingStatus;
+  /** When the booking was made, an ISO instant: what a list of bookings is ordered by, the latest first. */
+  madeAt: string;
+  /**
+   * When Payments said the booking was paid, an ISO instant, and how: by card through the provider, or directly to the host
+   * (ADR 40); null until then. Read with the list, so a screen can tell a paid stay from one still to pay without reading each.
+   */
+  paidAt: string | null;
+  paidBy: 'card' | 'direct' | null;
   /** Only a request waiting for its host has one: the moment it expires if nobody decides. */
   expiresAt?: string;
   /** Only a cancelled booking has one: who cancelled it, when, and what is refundable. */

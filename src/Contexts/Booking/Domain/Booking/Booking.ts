@@ -21,6 +21,7 @@ import {
   BookingDatesChangedEvent,
   ArrivalConfirmedEvent,
   ArrivalInstructionsDueEvent,
+  PaymentReminderDueEvent,
   ArrivalPresumedEvent,
   PaidBy,
   BookingDeclinedEvent,
@@ -179,6 +180,11 @@ export interface BookingSnapshot {
    * for its host, and for a booking made before deadlines were kept (ADR 34).
    */
   dueBy: string | null;
+  /**
+   * When its traveller was reminded that the payment is close to its deadline, an ISO instant; null or left out until then, and for
+   * a booking made before reminders (once per booking, the payment-deadline storm).
+   */
+  paymentRemindedAt?: string | null;
   /** Set once a confirmed booking is cancelled; null for any other booking. */
   cancellation: Cancellation | null;
   /** Every version of the conditions the booking was under, oldest first: the first is its own (ADR 28). */
@@ -494,8 +500,42 @@ export class Booking extends AggregateRoot {
     this.#snapshot = { ...this.#snapshot, status: 'lapsed' };
     // The booking lapsed at its deadline, whenever the sweep got to it: that is when the change happened.
     this.#changes.push({ status: 'lapsed', by: null, at: dueBy });
-    this.record(BookingLapsedEvent.set({ bookingId: this._id.value, listingId: this.listingId }));
+    this.record(
+      BookingLapsedEvent.set({
+        bookingId: this._id.value,
+        listingId: this.listingId,
+        travellerId: this.#snapshot.travellerId,
+        hostId: this.#snapshot.hostId,
+      }),
+    );
     return Result.ok();
+  }
+
+  /**
+   * The sweep reminds the traveller of a confirmed booking not paid yet that its payment is close to its deadline: once `at` is within
+   * `leadSeconds` of `dueBy` and before it, once per booking, by nobody (the payment-deadline storm). A booking whose lapse a proof of
+   * transfer holds is not reminded: the traveller paid, and the host side checks it. Records `PaymentReminderDue` and answers true;
+   * any other booking changes nothing and answers false.
+   */
+  remindPayment(at: Date, leadSeconds: number): boolean {
+    if (this.#snapshot.status !== 'confirmed' || this.settled) return false;
+    if (this.#snapshot.lapseHeldBy !== null || this.#snapshot.paymentRemindedAt) return false;
+    const dueBy = this.#snapshot.dueBy;
+    if (dueBy === null) return false;
+    const left = new Date(dueBy).getTime() - at.getTime();
+    if (left <= 0 || left > leadSeconds * 1000) return false;
+
+    this.#snapshot = { ...this.#snapshot, paymentRemindedAt: at.toISOString() };
+    this.record(
+      PaymentReminderDueEvent.set({
+        bookingId: this._id.value,
+        listingId: this.listingId,
+        travellerId: this.#snapshot.travellerId,
+        hostId: this.#snapshot.hostId,
+        dueBy,
+      }),
+    );
+    return true;
   }
 
   /**

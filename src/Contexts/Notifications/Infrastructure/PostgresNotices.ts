@@ -333,6 +333,15 @@ function columnsOf(body: NoticeBody) {
     };
     return { ...none, hostId: body.hostId, listingId: body.listingId, bodyJson: JSON.stringify(rest) };
   }
+  // The reminder to pay, and the time left to pay of a stay confirmed at once, are kept as JSON (the payment-deadline storm).
+  if (body.kind === 'payment-reminder') {
+    const rest = { accountId: body.accountId, bookingId: body.bookingId, payWithinMinutes: body.payWithinMinutes };
+    return { ...none, accountId: body.accountId, bookingId: body.bookingId, bodyJson: JSON.stringify(rest) };
+  }
+  if (body.kind === 'booking-confirmed' && typeof body.payWithinMinutes === 'number') {
+    const rest = { hostId: body.hostId, bookingId: body.bookingId, payWithinMinutes: body.payWithinMinutes };
+    return { ...none, hostId: body.hostId, bookingId: body.bookingId, bodyJson: JSON.stringify(rest) };
+  }
   if (body.kind === 'stay-paid') {
     return {
       ...none,
@@ -415,6 +424,8 @@ export function toSnapshot(row: NoticeRow): NoticeSnapshot {
     row.kind === 'monthly-donation-interrupted' ||
     row.kind === 'invoice-awaiting-host' ||
     row.kind === 'invoice-issued' ||
+    row.kind === 'payment-reminder' ||
+    (row.kind === 'booking-confirmed' && row.body_json !== null) ||
     row.kind === 'deposit-hold-failed' ||
     row.kind === 'welcome' ||
     row.kind === 'terms-announced' ||
@@ -512,7 +523,12 @@ export function toSnapshot(row: NoticeRow): NoticeSnapshot {
                         to: row.ends_on!,
                         lang,
                       }
-                    : { kind: row.kind, hostId: row.host_id!, bookingId: row.booking_id!, lang };
+                    : {
+                        kind: row.kind as 'booking-confirmed' | 'booking-requested' | 'booking-lapsed',
+                        hostId: row.host_id!,
+                        bookingId: row.booking_id!,
+                        lang,
+                      };
   return {
     id: row.id,
     ...body,

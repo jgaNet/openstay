@@ -6,7 +6,7 @@ import { INoticePush } from '@Contexts/Notifications/Application/Ports/INoticePu
 import { NoticeToSend } from '@Contexts/Notifications/Application/Ports/INoticeService';
 import { PushKeyView } from '@Contexts/Notifications/Domain/PushSubscription/ReadModels';
 import { IPushKeyQueries } from '@Contexts/Notifications/Domain/PushSubscription/Ports/IPushKeyQueries';
-import { recipientOf } from '@Contexts/Notifications/Infrastructure/NoticeEmails';
+import { payWithin, recipientOf } from '@Contexts/Notifications/Infrastructure/NoticeEmails';
 
 /** The VAPID key pair the pushes are signed with, and who sends them (a `mailto:` or an https address), from the configuration. */
 export interface VapidKeys {
@@ -35,6 +35,8 @@ const PUSHED = new Set([
   'team-message',
   'booking-requested',
   'booking-confirmed',
+  'booking-lapsed',
+  'payment-reminder',
   'booking-cancelled',
   'outside-calendar-stopped',
   'outside-calendar-answering',
@@ -80,13 +82,47 @@ export function pushMessageOf(notice: NoticeToSend, site: string): PushMessage |
         url: page(`request/#${encodeURIComponent(notice.bookingId)}`),
         tag,
       };
-    case 'booking-confirmed':
+    case 'booking-confirmed': {
+      // A stay that owes a payment is booked, not paid yet (the payment-deadline storm).
+      const within =
+        typeof notice.payWithinMinutes === 'number' ? payWithin(notice.payWithinMinutes, notice.lang) : null;
+      if (within) {
+        return {
+          title: fr ? 'Nouvelle réservation, en attente de paiement' : 'New booking, awaiting payment',
+          body: fr
+            ? `Un séjour vient d'être réservé dans votre logement. Le voyageur a ${within} pour le payer.`
+            : `A stay was just booked at your place. The traveller has ${within} to pay for it.`,
+          url: page('host/'),
+          tag,
+        };
+      }
       return {
         title: fr ? 'Réservation confirmée' : 'Booking confirmed',
         body: fr ? "Un séjour vient d'être réservé dans votre logement." : 'A stay was just booked at your place.',
         url: page('host/'),
         tag,
       };
+    }
+    case 'booking-lapsed':
+      return {
+        title: fr ? 'Réservation caduque' : 'Booking lapsed',
+        body: fr
+          ? "Le voyageur n'a pas payé à temps : la réservation est caduque et ses nuits sont de nouveau libres."
+          : 'The traveller did not pay in time: the booking lapsed and its nights are free again.',
+        url: page('host/'),
+        tag,
+      };
+    case 'payment-reminder': {
+      const within = payWithin(notice.payWithinMinutes, notice.lang);
+      return {
+        title: fr ? 'Payez votre séjour' : 'Pay for your stay',
+        body: fr
+          ? `Plus que ${within} pour payer votre réservation, sinon elle devient caduque.`
+          : `${within} left to pay for your booking, or it lapses.`.replace(/^./, c => c.toUpperCase()),
+        url: page(`bookings/#${encodeURIComponent(notice.bookingId)}`),
+        tag,
+      };
+    }
     case 'booking-cancelled':
       return {
         title: fr ? 'Réservation annulée' : 'Booking cancelled',

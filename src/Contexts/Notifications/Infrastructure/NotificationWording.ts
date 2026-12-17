@@ -20,6 +20,8 @@ export interface NotificationWords {
 export const LISTED_KINDS = [
   'booking-requested',
   'booking-confirmed',
+  'booking-lapsed',
+  'payment-reminder',
   'booking-cancelled',
   'booking-accepted',
   'booking-declined',

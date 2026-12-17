@@ -121,7 +121,25 @@ export class ArrivalPresumedEvent extends DomainEvent<{ bookingId: string; listi
  * A confirmed booking was not paid by its deadline: it lapsed, with nobody acting. Its nights are free again, and Payments
  * refunds it in full if its payment succeeds later (ADR 34). Recorded by the sweep that finds it, by nobody.
  */
-export class BookingLapsedEvent extends DomainEvent<{ bookingId: string; listingId: string }> {}
+export class BookingLapsedEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  /** The traveller who did not pay, and the host whose nights are freed: the host is told (the payment-deadline storm). */
+  travellerId: string;
+  hostId: string;
+}> {}
+
+/**
+ * A confirmed booking not paid yet is close to its deadline: its traveller is reminded, once, `PAYMENT_REMINDER_SECONDS` before it
+ * (the payment-deadline storm). Recorded by the sweep, by nobody. `dueBy` is the deadline, an ISO instant.
+ */
+export class PaymentReminderDueEvent extends DomainEvent<{
+  bookingId: string;
+  listingId: string;
+  travellerId: string;
+  hostId: string;
+  dueBy: string;
+}> {}
 
 /**
  * The traveller sent a proof of transfer, as Payments says: the booking does not lapse while the host side checks it, and keeps its

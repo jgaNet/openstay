@@ -167,6 +167,20 @@ export const BookingSchema = {
     cancellationPolicy: { type: 'string' },
     houseRules: HouseRulesSchema,
     status: { type: 'string', enum: ['requested', 'confirmed', 'declined', 'expired', 'cancelled', 'lapsed'] },
+    madeAt: {
+      type: 'string',
+      description: 'When the booking was made, an ISO instant; a list is ordered by it, the latest first',
+    },
+    paidAt: {
+      type: ['string', 'null'],
+      description:
+        'When Payments said the booking was paid, an ISO instant; null until then (and for a stay that owes nothing)',
+    },
+    paidBy: {
+      type: ['string', 'null'],
+      enum: ['card', 'direct', null],
+      description: 'How it was paid: by card through the provider, or directly to the host; null until it is paid',
+    },
     expiresAt: { type: 'string', description: 'Only a request waiting for its host has one' },
     payment: {
       type: ['object', 'null'],
