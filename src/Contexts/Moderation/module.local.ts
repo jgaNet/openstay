@@ -15,6 +15,8 @@ import { Clock } from '@SharedKernel/Application/Clock';
 
 import { ReportListingCommandEvent } from '@Contexts/Moderation/Application/Commands/ReportListing/ReportListingCommandEvent';
 import { ReportListingCommandHandler } from '@Contexts/Moderation/Application/Commands/ReportListing/ReportListingCommandHandler';
+import { ReportExperienceCommandEvent } from '@Contexts/Moderation/Application/Commands/ReportExperience/ReportExperienceCommandEvent';
+import { ReportExperienceCommandHandler } from '@Contexts/Moderation/Application/Commands/ReportExperience/ReportExperienceCommandHandler';
 import { DismissReportCommandEvent } from '@Contexts/Moderation/Application/Commands/DismissReport/DismissReportCommandEvent';
 import { DismissReportCommandHandler } from '@Contexts/Moderation/Application/Commands/DismissReport/DismissReportCommandHandler';
 import { UpholdReportCommandEvent } from '@Contexts/Moderation/Application/Commands/UpholdReport/UpholdReportCommandEvent';
@@ -30,6 +32,7 @@ import { ReportDismissedHandler } from '@Contexts/Moderation/Application/Events/
 import { IAdministrators } from '@Contexts/Moderation/Application/Ports/IAdministrators';
 import { IApprovals } from '@Contexts/Moderation/Application/Ports/IApprovals';
 import { IListingHosts } from '@Contexts/Moderation/Application/Ports/IListingHosts';
+import { IReportableExperiences } from '@Contexts/Moderation/Application/Ports/IReportableExperiences';
 import { GetOpenReportsQueryHandler } from '@Contexts/Moderation/Application/Queries/GetOpenReports/GetOpenReportsQueryHandler';
 import { GetFlagsQueryHandler } from '@Contexts/Moderation/Application/Queries/GetFlags/GetFlagsQueryHandler';
 import { GetReportQueryHandler } from '@Contexts/Moderation/Application/Queries/GetReport/GetReportQueryHandler';
@@ -41,9 +44,10 @@ import { ApprovalGrantedIntegrationEventHandler } from '@Contexts/Moderation/App
 import { ApprovalGrantedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ApprovalIntegrationEvents';
 
 /**
- * The Moderation context, wired to the database (ADR 66). The reports of a message, a review or a listing are kept on the case of their
+ * The Moderation context, wired to the database (ADR 66). The reports of a message, a review, a listing or an experience are kept on the case of their
  * subject; an administrator reads the queue, dismisses or upholds a report, and reads any report. `administrators` answers, from Accounts,
- * who one is; `listings` answers whether the caller can see a listing and is its host or a member of its organisation (ADR 65); `clock`
+ * who one is; `listings` answers whether the caller can see a listing and is its host or a member of its organisation (ADR 65); `experiences` whether an experience is shown and whether the caller is on its
+ * organiser side (ReportableExperiences, the experience-catalog storm); `clock`
  * says when a report is made and closed. `approvals` uses and gives back an administrator's approval of a dismissal or an upholding,
  * when an agent asks for one (ADR 117). Each account's watch counts its cancellations as a traveller (Booking's BookingCancelled) and the
  * first messages of the conversations it starts (Messaging's ConversationStarted), and flags it for the administrators (ADR 71).
@@ -54,6 +58,7 @@ export function moderationWiring(
   listings: IListingHosts,
   clock: Clock,
   approvals: IApprovals,
+  experiences: IReportableExperiences,
 ) {
   const cases = new PostgresModerationCases(database);
   const queries = new PostgresReportQueries(database);
@@ -66,6 +71,10 @@ export function moderationWiring(
       {
         event: ReportListingCommandEvent,
         handlers: [new ReportListingCommandHandler(cases, listings, clock)],
+      },
+      {
+        event: ReportExperienceCommandEvent,
+        handlers: [new ReportExperienceCommandHandler(cases, experiences, clock)],
       },
       {
         event: DismissReportCommandEvent,

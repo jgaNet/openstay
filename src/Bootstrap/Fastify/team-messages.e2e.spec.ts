@@ -120,11 +120,14 @@ async function untilOffered(conversationId: string, count: number): Promise<Offe
   throw new Error(`The conversation ${conversationId} was never offered ${count} notices`);
 }
 
-async function auditEntries(subjectId: string, token: string): Promise<{ action: string; note: string | null }[]> {
+async function auditEntries(
+  subjectId: string,
+  token: string,
+): Promise<{ action: string; subjectId: string; adminId: string; note: string | null }[]> {
   for (let attempt = 0; attempt < 200; attempt++) {
     const entries = (await (
       await request('GET', `/admin/audit?subjectId=${encodeURIComponent(subjectId)}`, undefined, token)
-    ).json()) as { action: string; note: string | null }[];
+    ).json()) as { action: string; subjectId: string; adminId: string; note: string | null }[];
     if (Array.isArray(entries) && entries.length) return entries;
     await sleep(25);
   }
@@ -294,5 +297,31 @@ describe('The Akoste team writes to accounts (ADR 133)', () => {
     expect(
       (await get<ListItem[]>('/team-conversations', admin.token)).body.find(each => each.id === conversationId),
     ).toEqual(expect.objectContaining({ unread: 0 }));
+  });
+});
+
+describe('Messaging → Backoffice', () => {
+  it('writes the entry of a message to chosen accounts, found by the broadcast id it answered, the accounts named in its note', async () => {
+    const admin = await account(ADMIN);
+    const chosen = await account('team-audit-chosen@example.com');
+
+    const sent = await command(
+      'POST',
+      '/team-messages',
+      { audience: { kind: 'accounts', accountIds: [chosen.id] }, text: 'Your listing is back online' },
+      admin.token,
+    );
+    expect(sent.status).toBe('SUCCESS');
+    const broadcastId = sent.result!.broadcastId as string;
+
+    const [entry] = await auditEntries(broadcastId, admin.token);
+    expect(entry).toEqual(
+      expect.objectContaining({
+        action: 'accounts-messaged',
+        subjectId: broadcastId,
+        adminId: admin.id,
+        note: `accounts (${chosen.id}): 1 account(s)`,
+      }),
+    );
   });
 });

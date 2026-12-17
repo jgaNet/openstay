@@ -22,6 +22,7 @@ import {
   GetExperienceResSchema,
   GetExperienceChecklistResSchema,
   PriceExperienceBodySchema,
+  ReinstateExperienceBodySchema,
   TranslateExperienceBodySchema,
   TranslationParamsSchema,
   GetMyExperiencesResSchema,
@@ -33,7 +34,8 @@ import {
 
 /**
  * Mounted at the root, with the full paths: the experiences, their translations, their price, their life (published, unpublished,
- * archived), their checklist, their photos, their occurrences, their search, and the signed-in account's own.
+ * archived), their checklist, their photos, their occurrences, their search, the signed-in account's own, and an administrator's
+ * reinstatement of one moderation suspended.
  */
 export const experienceRoutes = function (
   fastify: FastifyInstance,
@@ -279,6 +281,19 @@ export const experienceRoutes = function (
     '/experiences/:id/photos/:photo/remove',
     { schema: { tags: ['experiences'], params: ExperiencePhotoParamsSchema, response: AcceptedResSchema } },
     experiences.removeExperiencePhoto.bind(experiences),
+  );
+
+  fastify.post(
+    '/admin/experiences/:id/reinstate',
+    {
+      schema: {
+        tags: ['experiences'],
+        params: ExperienceParamsSchema,
+        body: ReinstateExperienceBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    experiences.reinstateExperience.bind(experiences),
   );
 
   done();

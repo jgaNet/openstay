@@ -6,7 +6,8 @@ import { Permission } from '@Contexts/Experiences/Domain/Experience/Organiser';
 
 /**
  * Answers Experiences' ExperienceOrganisers from Accounts' read models (ADR 26, ADR 96, ADR 154): the owner of an organisation has
- * every permission, a member the one it was given; the terms in force and the version an account accepted, as Accounts keeps them.
+ * every permission, a member the one it was given; the terms in force and the version an account accepted, as Accounts keeps them;
+ * whether an account is an administrator, as Accounts decides it from ADMIN_EMAILS.
  * Accounts owns the organisations and the terms; this is the only place Experiences reads them.
  */
 export class AccountsExperienceOrganisers implements IExperienceOrganisers {
@@ -30,5 +31,9 @@ export class AccountsExperienceOrganisers implements IExperienceOrganisers {
 
   termsOf(accountId: string): Promise<TermsStanding> {
     return this.accounts.findTermsAcceptance(accountId);
+  }
+
+  isAdministrator(accountId: string): Promise<boolean> {
+    return this.accounts.isAdministrator(accountId);
   }
 }

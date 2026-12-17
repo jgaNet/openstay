@@ -1,7 +1,10 @@
-/** What a report is about: a message of a conversation, a published review, a listing, or a passport photo (ADR 145). */
-export type ReportKind = 'message' | 'review' | 'listing' | 'passport-photo';
+/**
+ * What a report is about: a message of a conversation, a published review, a listing, a passport photo (ADR 145), or an experience of
+ * the catalogue (the experience-catalog storm).
+ */
+export type ReportKind = 'message' | 'review' | 'listing' | 'passport-photo' | 'experience';
 
-/** The subject of a case: its kind and the id of the message, the review or the listing. */
+/** The subject of a case: its kind and the id of the message, the review, the listing, the passport photo or the experience. */
 export interface CaseSubject {
   kind: ReportKind;
   subjectId: string;
@@ -47,6 +50,24 @@ export interface ListingReportInput {
   details?: string;
   at: Date;
   reporter: ListingReporter;
+}
+
+/**
+ * What the reporting side says of an experience to the caller: whether it is shown to anyone (published, and not suspended by
+ * moderation), and whether the caller is on its organiser side.
+ */
+export interface ExperienceReporter {
+  isShown: boolean;
+  isOrganiser: boolean;
+}
+
+/** One report of an experience, as the command asks for it. `at` is when it is made, read from the clock. */
+export interface ExperienceReportInput {
+  reporterId: string;
+  reason: string;
+  details?: string;
+  at: Date;
+  reporter: ExperienceReporter;
 }
 
 /** One report of a message or a review, as the context that holds the thing announced it. `id` is the one it was born with. */

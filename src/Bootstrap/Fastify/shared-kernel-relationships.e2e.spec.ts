@@ -109,6 +109,26 @@ async function publishedListing(host: Person, title = 'A place'): Promise<string
   return id;
 }
 
+/** An experience drafted, described, placed, given free access, priced free and published by `organiser`: the id its draft answered. */
+async function publishedExperience(organiser: Person): Promise<string> {
+  const id = (await command('POST', '/experiences', {}, organiser.token)).result!.id;
+  const description = { defaultLanguage: 'fr', title: 'Balade', description: 'Le port', categories: ['nature'] };
+  const place = {
+    latitude: 46.1591,
+    longitude: -1.1517,
+    address: 'Quai Duperré',
+    city: 'La Rochelle',
+    country: 'FR',
+    timeZone: 'Europe/Paris',
+  };
+  await command('PUT', `/experiences/${id}`, description, organiser.token);
+  await command('PUT', `/experiences/${id}/location`, place, organiser.token);
+  await command('PUT', `/experiences/${id}/access`, { mode: 'free' }, organiser.token);
+  await command('PUT', `/experiences/${id}/price`, { free: true }, organiser.token);
+  expect((await command('POST', `/experiences/${id}/publish`, undefined, organiser.token)).status).toBe('SUCCESS');
+  return id;
+}
+
 /** Waits until a read through the API shows what the reaction to a decision saves: the reaction runs after the decision commits. */
 async function eventually(check: () => Promise<boolean>, message: string): Promise<void> {
   for (let attempt = 0; attempt < 400; attempt++) {
@@ -356,6 +376,25 @@ describe('Moderation → Backoffice', () => {
       adminId: admin.id,
       subjectId: upheldListing,
       note: 'Confirmed',
+    });
+  });
+
+  it('finds the entry of a report of an experience upheld by the experience id its draft answered (the experience-catalog storm)', async () => {
+    const organiser = await signedUp('shared-kernel-moderation-organiser-1@example.com', ['host']);
+    const reporter = await signedUp('shared-kernel-moderation-reporter-5@example.com', ['traveller']);
+    const admin = await signedUp(ADMIN, ['traveller']);
+    const experienceId = await publishedExperience(organiser);
+
+    const made = await request('POST', `/experiences/${experienceId}/report`, { reason: 'scam' }, reporter.token);
+    expect(made.status).toBe(201);
+    const reportId = ((await made.json()) as { id: string }).id;
+    await decided('POST', `/admin/reports/${reportId}/uphold`, { note: 'Cash only, no activity' }, admin.token);
+
+    const entries = await entriesOf(experienceId, admin.token, 'report-upheld');
+    expect(entries.find(each => each.action === 'report-upheld')).toMatchObject({
+      adminId: admin.id,
+      subjectId: experienceId,
+      note: 'Cash only, no activity',
     });
   });
 });

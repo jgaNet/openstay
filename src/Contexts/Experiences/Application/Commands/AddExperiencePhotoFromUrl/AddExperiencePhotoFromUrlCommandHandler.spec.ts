@@ -52,6 +52,7 @@ async function setUp() {
     permissionIn: async () => null,
     organisationIdsOf: async () => [],
     termsOf: async () => ({ current: null, accepted: null }),
+    isAdministrator: async () => false,
   };
   const experience = Experience.draft({
     by: { id: new Id('alice'), permission: null },

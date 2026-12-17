@@ -350,3 +350,39 @@ export class InvalidBestTimes extends Exception {
     });
   }
 }
+
+/** An experience moderation suspended is not published by its organiser: only an administrator reinstates it. */
+export class ExperienceIsSuspendedByModeration extends Exception {
+  constructor() {
+    super({
+      service: 'Experiences',
+      type: 'ExperienceIsSuspendedByModeration',
+      message: 'The experience is suspended by moderation, and only an administrator reinstates it',
+      context: {},
+    });
+  }
+}
+
+/** Only an experience moderation suspended is reinstated. */
+export class ExperienceNotSuspendedByModeration extends Exception {
+  constructor() {
+    super({
+      service: 'Experiences',
+      type: 'ExperienceNotSuspendedByModeration',
+      message: 'Only an experience suspended by moderation is reinstated',
+      context: {},
+    });
+  }
+}
+
+/** The note that reinstates an experience is 1 to 500 characters. */
+export class InvalidReinstatementNote extends Exception {
+  constructor(length: number | null) {
+    super({
+      service: 'Experiences',
+      type: 'InvalidReinstatementNote',
+      message: 'A note is 1 to 500 characters',
+      context: { length },
+    });
+  }
+}

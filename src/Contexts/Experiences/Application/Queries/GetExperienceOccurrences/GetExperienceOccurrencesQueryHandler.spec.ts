@@ -34,6 +34,7 @@ const view = (change: Partial<ExperienceView>): ExperienceView => ({
   publishedAt: null,
   unpublishedAt: null,
   archivedAt: null,
+  suspendedAt: null,
   ...change,
 });
 
@@ -59,6 +60,7 @@ function handler(stored: ExperienceView | null, permissions: Record<string, Perm
     permissionIn: async accountId => permissions[accountId] ?? null,
     organisationIdsOf: async () => [],
     termsOf: async () => ({ current: null, accepted: null }),
+    isAdministrator: async () => false,
   };
   return new GetExperienceOccurrencesQueryHandler(queries, organisers);
 }

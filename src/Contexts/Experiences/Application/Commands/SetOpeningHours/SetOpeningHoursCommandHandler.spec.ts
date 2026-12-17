@@ -28,6 +28,7 @@ async function handlers(permissions: Record<string, Permission> = {}) {
     permissionIn: async accountId => permissions[accountId] ?? null,
     organisationIdsOf: async () => [],
     termsOf: async () => ({ current: null, accepted: null }),
+    isAdministrator: async () => false,
   };
   const experience = Experience.draft({
     by: { id: new Id('alice'), permission: 'owner' },

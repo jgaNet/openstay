@@ -3,12 +3,13 @@ import { FastifyReply, FastifyRequest } from 'fastify';
 import { Module } from '@Architecture/Application';
 
 import { ReportListingCommandEvent } from '@Contexts/Moderation/Application/Commands/ReportListing/ReportListingCommandEvent';
+import { ReportExperienceCommandEvent } from '@Contexts/Moderation/Application/Commands/ReportExperience/ReportExperienceCommandEvent';
 import { DismissReportCommandEvent } from '@Contexts/Moderation/Application/Commands/DismissReport/DismissReportCommandEvent';
 import { UpholdReportCommandEvent } from '@Contexts/Moderation/Application/Commands/UpholdReport/UpholdReportCommandEvent';
 import { GetOpenReportsQueryHandler } from '@Contexts/Moderation/Application/Queries/GetOpenReports/GetOpenReportsQueryHandler';
 import { GetReportQueryHandler } from '@Contexts/Moderation/Application/Queries/GetReport/GetReportQueryHandler';
 
-/** The administrators' reports over HTTP, and a signed-in account's report of a listing (ADR 65, ADR 66). */
+/** The administrators' reports over HTTP, and a signed-in account's report of a listing or an experience (ADR 65, ADR 66). */
 export class FastifyReportsController {
   #module: Module;
 
@@ -24,6 +25,21 @@ export class FastifyReportsController {
     return reply.awaitCommand(
       ReportListingCommandEvent.set({
         listingId: req.params.id,
+        reason: req.body.reason,
+        details: req.body.details,
+      }),
+      { status: 201 },
+    );
+  }
+
+  /** Answered at once, as a listing's report: whether the caller may report the experience is decided when the operation runs; `{ id }` is the report's. */
+  async reportExperience(
+    req: FastifyRequest<{ Params: { id: string }; Body: { reason: string; details?: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.awaitCommand(
+      ReportExperienceCommandEvent.set({
+        experienceId: req.params.id,
         reason: req.body.reason,
         details: req.body.details,
       }),

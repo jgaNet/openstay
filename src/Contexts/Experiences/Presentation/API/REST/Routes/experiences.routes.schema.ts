@@ -345,6 +345,7 @@ const ExperienceSchema = {
     'publishedAt',
     'unpublishedAt',
     'archivedAt',
+    'suspendedAt',
   ],
   properties: {
     id: { type: 'string' },
@@ -385,6 +386,7 @@ const ExperienceSchema = {
     publishedAt: { type: ['string', 'null'] },
     unpublishedAt: { type: ['string', 'null'] },
     archivedAt: { type: ['string', 'null'] },
+    suspendedAt: { type: ['string', 'null'] },
   },
 } as const;
 
@@ -484,4 +486,11 @@ export const GetExperienceChecklistResSchema = {
   },
   401: ErrorSchema,
   404: ErrorSchema,
+} as const;
+
+/** The shape only: a note is text. Its length, 1 to 500 characters, is the experience's to refuse (API-BODY-SHAPE). */
+export const ReinstateExperienceBodySchema = {
+  type: 'object',
+  required: ['note'],
+  properties: { note: { type: 'string' } },
 } as const;

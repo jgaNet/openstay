@@ -47,6 +47,7 @@ export type ExperienceRow = {
   published_at: string | null;
   unpublished_at: string | null;
   archived_at: string | null;
+  suspended_at: string | null;
   version: number;
 };
 
@@ -105,6 +106,7 @@ export function experienceSnapshotOf(row: ExperienceRow): ExperienceSnapshot {
     publishedAt: row.published_at,
     unpublishedAt: row.unpublished_at,
     archivedAt: row.archived_at,
+    suspendedAt: row.suspended_at,
   };
 }
 
@@ -135,6 +137,7 @@ function columnsOf(s: ExperienceSnapshot): unknown[] {
     s.publishedAt,
     s.unpublishedAt,
     s.archivedAt,
+    s.suspendedAt,
   ];
 }
 
@@ -149,6 +152,14 @@ export class PostgresExperiences implements IExperienceRepository {
     return row ? Experience.fromSnapshot(experienceSnapshotOf(row)) : null;
   }
 
+  async findOwnBy(accountId: string): Promise<Experience[]> {
+    const rows = await this.database.all<ExperienceRow>(
+      'SELECT * FROM experiences WHERE account_id = ? AND organisation_id IS NULL ORDER BY seq',
+      accountId,
+    );
+    return rows.map(row => Experience.fromSnapshot(experienceSnapshotOf(row)));
+  }
+
   async save(experience: Experience): Promise<IResult<undefined>> {
     const s = experience.toSnapshot();
     const changes =
@@ -157,8 +168,8 @@ export class PostgresExperiences implements IExperienceRepository {
             `INSERT INTO experiences (id, account_id, organisation_id, drafted_at, status, default_language, title, description,
                categories_json, latitude, longitude, address, city, country, time_zone, access_mode, booking_url, opening_hours_json,
                best_times_json, photos_json, translations_json, price_free, price_per_adult, price_per_child, price_currency,
-               published_at, unpublished_at, archived_at, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+               published_at, unpublished_at, archived_at, suspended_at, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
              ON CONFLICT (id) DO NOTHING`,
             s.id,
             s.accountId,
@@ -170,7 +181,7 @@ export class PostgresExperiences implements IExperienceRepository {
             `UPDATE experiences SET status = ?, default_language = ?, title = ?, description = ?, categories_json = ?, latitude = ?,
                longitude = ?, address = ?, city = ?, country = ?, time_zone = ?, access_mode = ?, booking_url = ?, opening_hours_json = ?,
                best_times_json = ?, photos_json = ?, translations_json = ?, price_free = ?, price_per_adult = ?, price_per_child = ?,
-               price_currency = ?, published_at = ?, unpublished_at = ?, archived_at = ?,
+               price_currency = ?, published_at = ?, unpublished_at = ?, archived_at = ?, suspended_at = ?,
                version = ? WHERE id = ? AND version = ?`,
             ...columnsOf(s),
             s.version + 1,

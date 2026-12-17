@@ -13,9 +13,19 @@ import { RemoveExperiencePhotoCommandHandler } from '@Contexts/Experiences/Appli
 import { ReorderExperiencePhotosCommandEvent } from '@Contexts/Experiences/Application/Commands/ReorderExperiencePhotos/ReorderExperiencePhotosCommandEvent';
 import { ReorderExperiencePhotosCommandHandler } from '@Contexts/Experiences/Application/Commands/ReorderExperiencePhotos/ReorderExperiencePhotosCommandHandler';
 import { ExperiencePhotoRemovedHandler } from '@Contexts/Experiences/Application/Events/ExperiencePhotoRemovedHandler';
+import { ExperienceReinstatedHandler } from '@Contexts/Experiences/Application/Events/ExperienceReinstatedHandler';
+import { ReportUpheldIntegrationEventHandler } from '@Contexts/Experiences/Application/Events/ReportUpheldIntegrationEventHandler';
+import { AccountClosedIntegrationEventHandler } from '@Contexts/Experiences/Application/Events/AccountClosedIntegrationEventHandler';
+import { ReinstateExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/ReinstateExperience/ReinstateExperienceCommandEvent';
+import { ReinstateExperienceCommandHandler } from '@Contexts/Experiences/Application/Commands/ReinstateExperience/ReinstateExperienceCommandHandler';
 import { IExperiencePhotoFetcher } from '@Contexts/Experiences/Application/Ports/IExperiencePhotoFetcher';
 import { IExperiencePhotoFiles } from '@Contexts/Experiences/Application/Ports/IExperiencePhotoFiles';
-import { ExperiencePhotoRemovedEvent } from '@Contexts/Experiences/Domain/Experience/ExperienceEvents';
+import {
+  ExperiencePhotoRemovedEvent,
+  ExperienceReinstatedEvent,
+} from '@Contexts/Experiences/Domain/Experience/ExperienceEvents';
+import { AccountClosedIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/AccountIntegrationEvents';
+import { ReportUpheldIntegrationEvent } from '@SharedKernel/Application/IntegrationEvents/ModerationIntegrationEvents';
 import { SharpExperiencePhotoNormaliser } from '@Contexts/Experiences/Infrastructure/SharpExperiencePhotoNormaliser';
 import { CancelOccurrenceCommandEvent } from '@Contexts/Experiences/Application/Commands/CancelOccurrence/CancelOccurrenceCommandEvent';
 import { CancelOccurrenceCommandHandler } from '@Contexts/Experiences/Application/Commands/CancelOccurrence/CancelOccurrenceCommandHandler';
@@ -58,11 +68,14 @@ import { PostgresExperiences } from '@Contexts/Experiences/Infrastructure/Postgr
  * and translated, placed, given an access mode, an indicative price, opening hours, best times to visit and dated occurrences, published,
  * unpublished and archived by its organiser, its checklist read by its organiser side, and found near a place, on dates and by price by
  * anyone. `organisers` answers, from Accounts,
- * what an account is to an organisation and whether it accepted the terms in force (ExperienceOrganisers); `clock` is Akoste's one now.
+ * what an account is to an organisation, whether it accepted the terms in force and who is an administrator (ExperienceOrganisers);
+ * `clock` is Akoste's one now.
  * `photoFiles` is the object store the photos' bytes are kept in — the listings' bucket under the experiences' prefix, the local
  * stand-in, or the one that refuses `PhotosNotConfigured` — and `photoFetcher` answers what an address holds, with the guards of a
  * listing photo's; both come from the composition root. Every photo is normalised with sharp before it is kept.
- * Moderation and the reactions to other contexts come with the next slices of the storm.
+ * An upheld report of an experience (Moderation's ReportUpheld) suspends it by moderation, an administrator reinstates it, which the
+ * audit log keeps (AdministratorDecided), and a closed account's own experiences are archived (Accounts' AccountClosed). `queries` is
+ * exported for the adapter that answers Moderation's ReportableExperiences over this read model.
  */
 export function experiencesWiring(
   database: PostgresDatabase,
@@ -169,6 +182,10 @@ export function experiencesWiring(
         event: RemoveExperiencePhotoCommandEvent,
         handlers: [new RemoveExperiencePhotoCommandHandler(experiences, organisers, clock)],
       },
+      {
+        event: ReinstateExperienceCommandEvent,
+        handlers: [new ReinstateExperienceCommandHandler(experiences, organisers, clock)],
+      },
     ],
     queries: [
       new GetExperienceQueryHandler(queries, organisers, clock),
@@ -177,8 +194,18 @@ export function experiencesWiring(
       new GetMyExperiencesQueryHandler(queries, organisers),
       new GetExperienceChecklistQueryHandler(queries, organisers, clock),
     ],
-    domainEvents: [{ event: ExperiencePhotoRemovedEvent, handlers: [new ExperiencePhotoRemovedHandler(photoFiles)] }],
+    domainEvents: [
+      { event: ExperiencePhotoRemovedEvent, handlers: [new ExperiencePhotoRemovedHandler(photoFiles)] },
+      { event: ExperienceReinstatedEvent, handlers: [new ExperienceReinstatedHandler()] },
+    ],
+    integrationEvents: [
+      { event: ReportUpheldIntegrationEvent, handlers: [new ReportUpheldIntegrationEventHandler(experiences, clock)] },
+      {
+        event: AccountClosedIntegrationEvent,
+        handlers: [new AccountClosedIntegrationEventHandler(experiences, clock)],
+      },
+    ],
   });
 
-  return { module };
+  return { module, queries };
 }

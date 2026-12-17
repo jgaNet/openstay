@@ -16,6 +16,12 @@ export class InMemoryExperiences implements IExperienceRepository {
     return stored ? Experience.fromSnapshot(structuredClone(stored)) : null;
   }
 
+  async findOwnBy(accountId: string): Promise<Experience[]> {
+    return [...this.kept.values()]
+      .filter(each => each.accountId === accountId && each.organisationId === null)
+      .map(each => Experience.fromSnapshot(structuredClone(each)));
+  }
+
   async save(experience: Experience): Promise<IResult<undefined>> {
     const snapshot = experience.toSnapshot();
     const stored = this.kept.get(snapshot.id);

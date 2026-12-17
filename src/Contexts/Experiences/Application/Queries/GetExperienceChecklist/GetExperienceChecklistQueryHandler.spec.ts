@@ -35,6 +35,7 @@ const draft: ExperienceView = {
   publishedAt: null,
   unpublishedAt: null,
   archivedAt: null,
+  suspendedAt: null,
 };
 
 const occurrence = { id: 'occ-1' } as OccurrenceView;
@@ -56,6 +57,7 @@ function handler(
     permissionIn: async accountId => permissions[accountId] ?? null,
     organisationIdsOf: async () => [],
     termsOf: async () => ({ current: null, accepted: null }),
+    isAdministrator: async () => false,
   };
   return new GetExperienceChecklistQueryHandler(queries, organisers, () => NOW);
 }

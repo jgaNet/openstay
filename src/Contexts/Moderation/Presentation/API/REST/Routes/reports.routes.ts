@@ -8,12 +8,17 @@ import {
   CloseReportResSchema,
   GetReportResSchema,
   ListOpenReportsResSchema,
+  ReportExperienceBodySchema,
+  ReportExperienceResSchema,
   ReportListingBodySchema,
   ReportListingResSchema,
   ReportParamsSchema,
 } from '@Contexts/Moderation/Presentation/API/REST/Routes/reports.routes.schema';
 
-/** Mounted at the root, with the full path: the administrators' queue and reports, and a signed-in account's report of a listing (ADR 65, 66). */
+/**
+ * Mounted at the root, with the full path: the administrators' queue and reports, and a signed-in account's report of a listing
+ * (ADR 65, 66) or of an experience (the experience-catalog storm).
+ */
 export const reportRoutes = function (
   fastify: FastifyInstance,
   { moderationModule }: { moderationModule: Module },
@@ -63,6 +68,12 @@ export const reportRoutes = function (
     '/listings/:id/report',
     { schema: { tags: ['moderation'], body: ReportListingBodySchema, response: ReportListingResSchema } },
     reports.reportListing.bind(reports),
+  );
+
+  fastify.post(
+    '/experiences/:id/report',
+    { schema: { tags: ['moderation'], body: ReportExperienceBodySchema, response: ReportExperienceResSchema } },
+    reports.reportExperience.bind(reports),
   );
 
   done();

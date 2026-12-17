@@ -2,7 +2,7 @@ import { TermsStanding } from '@Contexts/Experiences/Domain/Experience/AcceptedT
 import { Permission } from '@Contexts/Experiences/Domain/Experience/Organiser';
 
 /**
- * Who organises an experience, and whether they may publish one: Accounts' facts (ADR 26, ADR 96, ADR 154), asked in Experiences' words
+ * Who organises an experience, whether they may publish one, and who is an administrator: Accounts' facts (ADR 26, ADR 96, ADR 154), asked in Experiences' words
  * through this port Experiences owns, answered by an adapter over Accounts' read model (the experience-catalog storm), as Listings asks
  * of its collaborators. Each answer is read when the command or the query runs, never cached (ADR 27).
  */
@@ -13,4 +13,6 @@ export interface IExperienceOrganisers {
   organisationIdsOf(accountId: string): Promise<string[]>;
   /** The terms in force and the version the account accepted (request 98). */
   termsOf(accountId: string): Promise<TermsStanding>;
+  /** Whether the account is an administrator, who reinstates an experience moderation suspended and reads it while it is. */
+  isAdministrator(accountId: string): Promise<boolean>;
 }

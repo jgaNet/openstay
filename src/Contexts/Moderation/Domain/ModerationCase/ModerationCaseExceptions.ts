@@ -97,3 +97,51 @@ export class ReportNotFound extends Exception {
     super({ service: 'Moderation', type: 'ReportNotFound', message: 'No report has this id', context: { id } });
   }
 }
+
+/** A reason of an experience report is one of inaccurate, scam, offensive, unsafe, asked-for-money or other, as a listing's. */
+export class InvalidExperienceReportReason extends Exception {
+  constructor(reason: string | null) {
+    super({
+      service: 'Moderation',
+      type: 'InvalidExperienceReportReason',
+      message: 'A reason is one of inaccurate, scam, offensive, unsafe, asked-for-money, other',
+      context: { reason },
+    });
+  }
+}
+
+/** The details of an experience report are at most 1,000 characters. */
+export class InvalidExperienceReportDetails extends Exception {
+  constructor(length: number | null) {
+    super({
+      service: 'Moderation',
+      type: 'InvalidExperienceReportDetails',
+      message: 'The details of a report are at most 1,000 characters',
+      context: { length },
+    });
+  }
+}
+
+/** The organiser side of an experience — the account that drafted it for itself, or its organisation's members — do not report it. */
+export class CannotReportThisExperience extends Exception {
+  constructor(experienceId: string) {
+    super({
+      service: 'Moderation',
+      type: 'CannotReportThisExperience',
+      message: 'The organiser side of an experience does not report it',
+      context: { experienceId },
+    });
+  }
+}
+
+/** The account has an open report of this experience already: it waits for the administrators. */
+export class ExperienceAlreadyReported extends Exception {
+  constructor(experienceId: string) {
+    super({
+      service: 'Moderation',
+      type: 'ExperienceAlreadyReported',
+      message: 'You have an open report of this experience already',
+      context: { experienceId },
+    });
+  }
+}

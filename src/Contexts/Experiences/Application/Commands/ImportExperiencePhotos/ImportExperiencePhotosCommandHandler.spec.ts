@@ -77,6 +77,7 @@ async function setUp(files: Record<string, Uint8Array | 'private' | 'gone'>, pho
     permissionIn: async () => null,
     organisationIdsOf: async () => [],
     termsOf: async () => ({ current: null, accepted: null }),
+    isAdministrator: async () => false,
   };
   const alice = { id: new Id('alice'), permission: null };
   const experience = Experience.draft({ by: alice, organisationId: null, at: NOW }).data!;

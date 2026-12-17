@@ -15,9 +15,10 @@ import {
 export type GetExperienceQuery = { experienceId: string; acceptLanguage?: string | null };
 
 /**
- * The experience a reader may read, in the reader's language when it is translated into it, or null: a published one by anyone; a
- * draft, an unpublished or an archived one by its organiser side only — the account that drafted it for itself, or the owner, a
- * manager or a viewer of its organisation, as Accounts says it now — and to anyone else it does not exist. Its occurrences are read by
+ * The experience a reader may read, in the reader's language when it is translated into it, or null: a published one moderation did
+ * not suspend by anyone; a draft, an unpublished or an archived one by its organiser side only — the account that drafted it for
+ * itself, or the owner, a manager or a viewer of its organisation, as Accounts says it now — and one moderation suspended by its
+ * organiser side and the administrators, as Accounts says who is one; to anyone else it does not exist. Its occurrences are read by
  * the same readers.
  */
 export async function readableExperience(
@@ -29,9 +30,11 @@ export async function readableExperience(
 ): Promise<ExperienceView | null> {
   const view = await queries.findView(experienceId, acceptLanguage);
   if (!view) return null;
-  if (view.status === 'published') return view;
+  if (view.status === 'published' && view.suspendedAt === null) return view;
   const caller = await callerIn(view.organisationId, context, organisers);
-  return caller !== null && mayRead(view, caller) ? view : null;
+  if (caller === null) return null;
+  if (mayRead(view, caller)) return view;
+  return view.suspendedAt !== null && (await organisers.isAdministrator(caller.id.value)) ? view : null;
 }
 
 /**

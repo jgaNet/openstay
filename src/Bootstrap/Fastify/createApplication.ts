@@ -52,6 +52,7 @@ import { CityNightCapsOfRegulations } from '@Contexts/Booking/Infrastructure/Cit
 import { CityTouristTaxesOfRegulations } from '@Contexts/Booking/Infrastructure/CityTouristTaxesOfRegulations';
 import { AccountsAdministrators as ModerationAccountsAdministrators } from '@Contexts/Moderation/Infrastructure/AccountsAdministrators';
 import { ListingsHosts as ModerationListingsHosts } from '@Contexts/Moderation/Infrastructure/ListingsHosts';
+import { ExperiencesReportable } from '@Contexts/Moderation/Infrastructure/ExperiencesReportable';
 import { moderationWiring } from '@Contexts/Moderation/module.local';
 import { AccountsApprovals as ModerationAccountsApprovals } from '@Contexts/Moderation/Infrastructure/AccountsApprovals';
 import { AccountsApprovals as MessagingAccountsApprovals } from '@Contexts/Messaging/Infrastructure/AccountsApprovals';
@@ -712,7 +713,8 @@ export async function createApplication({
     new AccountsExampleHosts(accounts.accountQueries),
   );
   // Experiences (ADR 154, ADR 155, the experience-catalog storm) asks Accounts what an account is to an organisation and whether it
-  // accepted the terms in force, through the port it owns (ExperienceOrganisers), answered over Accounts' read models.
+  // accepted the terms in force, and who is an administrator, through the port it owns (ExperienceOrganisers), answered over Accounts'
+  // read models.
   // Its photos are kept as the listings' are: in the same bucket, under the experiences' own prefix, with the same configuration
   // (GCS_*), in the database with the local stand-in, and nowhere otherwise, an add then refused by name (the experience-catalog storm).
   const localExperiencePhotoFiles =
@@ -854,6 +856,9 @@ export async function createApplication({
     clock,
     // An administrator's decision an agent asks for runs on their approval, used once in a transaction of Accounts' own (ADR 117).
     new ModerationAccountsApprovals(new PostgresApprovalUses(database)),
+    // Whether an experience is shown and whether the caller is on its organiser side, from Experiences' and Accounts' read models
+    // (ReportableExperiences, the experience-catalog storm).
+    new ExperiencesReportable(experiences.queries, accounts.organisationQueries),
   );
   // Reviews asks Booking whether a stay took place and who may read its booking, through Booking's own read models (ADR 59).
   // Reviews asks Listings whose listing a stay is and who manages its organisation, over their read models, for the host's review (ADR 60).

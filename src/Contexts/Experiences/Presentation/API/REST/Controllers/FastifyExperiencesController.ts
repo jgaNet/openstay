@@ -21,6 +21,7 @@ import { SetBestTimesCommandEvent } from '@Contexts/Experiences/Application/Comm
 import { SetExperienceAccessCommandEvent } from '@Contexts/Experiences/Application/Commands/SetExperienceAccess/SetExperienceAccessCommandEvent';
 import { SetOpeningHoursCommandEvent } from '@Contexts/Experiences/Application/Commands/SetOpeningHours/SetOpeningHoursCommandEvent';
 import { ArchiveExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/ArchiveExperience/ArchiveExperienceCommandEvent';
+import { ReinstateExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/ReinstateExperience/ReinstateExperienceCommandEvent';
 import { PriceExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/PriceExperience/PriceExperienceCommandEvent';
 import { TranslateExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/TranslateExperience/TranslateExperienceCommandEvent';
 import { UnpublishExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/UnpublishExperience/UnpublishExperienceCommandEvent';
@@ -151,6 +152,19 @@ export class FastifyExperiencesController {
   /** Unpublishes a published experience: the operation's result is `{ id }`. */
   async unpublishExperience(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(UnpublishExperienceCommandEvent.set({ experienceId: req.params.id }));
+  }
+
+  /**
+   * Reinstates an experience moderation suspended, as an administrator, with the note saying why: the operation's result is
+   * `{ id, status }`, its status as its organiser left it.
+   */
+  async reinstateExperience(
+    req: FastifyRequest<{ Params: { id: string }; Body: { note: string } }>,
+    reply: FastifyReply,
+  ) {
+    return reply.acceptCommand(
+      ReinstateExperienceCommandEvent.set({ experienceId: req.params.id, note: req.body.note }),
+    );
   }
 
   /** Archives an experience, for good: the operation's result is `{ id }`. */

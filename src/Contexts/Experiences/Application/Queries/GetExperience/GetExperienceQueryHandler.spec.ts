@@ -34,6 +34,7 @@ const view = (change: Partial<ExperienceView>): ExperienceView => ({
   publishedAt: null,
   unpublishedAt: null,
   archivedAt: null,
+  suspendedAt: null,
   ...change,
 });
 
@@ -64,6 +65,7 @@ function handler(stored: ExperienceView | null, permissions: Record<string, Perm
     permissionIn: async accountId => permissions[accountId] ?? null,
     organisationIdsOf: async () => [],
     termsOf: async () => ({ current: null, accepted: null }),
+    isAdministrator: async accountId => accountId === 'admin',
   };
   return new GetExperienceQueryHandler(queries, organisers, () => NOW);
 }
@@ -105,5 +107,19 @@ describe('GetExperienceQueryHandler (the experience-catalog storm)', () => {
       expect(typeOf((await instance.execute({ experienceId: 'exp-1' }, context('bob'))).error)).toBe('NotFound');
       expect(typeOf((await instance.execute({ experienceId: 'exp-1' }, context())).error)).toBe('NotFound');
     }
+  });
+
+  it('answers an experience moderation suspended to its organiser side and the administrators only, whatever its status', async () => {
+    const instance = handler(view({ status: 'published', suspendedAt: '2026-12-16T09:00:00.000Z' }));
+    expect((await instance.execute({ experienceId: 'exp-1' }, context('alice'))).isSuccess()).toBe(true);
+    expect((await instance.execute({ experienceId: 'exp-1' }, context('admin'))).data).toMatchObject({
+      suspendedAt: '2026-12-16T09:00:00.000Z',
+    });
+    expect(typeOf((await instance.execute({ experienceId: 'exp-1' }, context('bob'))).error)).toBe('NotFound');
+    expect(typeOf((await instance.execute({ experienceId: 'exp-1' }, context())).error)).toBe('NotFound');
+    // An administrator reads no draft that is not suspended.
+    expect(typeOf((await handler(view({})).execute({ experienceId: 'exp-1' }, context('admin'))).error)).toBe(
+      'NotFound',
+    );
   });
 });

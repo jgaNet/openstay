@@ -98,6 +98,7 @@ export function viewOf(s: ExperienceSnapshot, acceptLanguage: string | null = nu
     publishedAt: s.publishedAt,
     unpublishedAt: s.unpublishedAt,
     archivedAt: s.archivedAt,
+    suspendedAt: s.suspendedAt,
   };
 }
 
@@ -139,7 +140,7 @@ export class PostgresExperienceQueries implements IExperienceQueries {
     const rows = await this.database.all<FoundRow>(
       `SELECT e.*, EXISTS (SELECT 1 FROM experience_occurrences o WHERE o.experience_id = e.id) AS has_occurrences
          FROM experiences e
-        WHERE e.status = 'published' AND e.latitude BETWEEN ? AND ? AND e.longitude BETWEEN ? AND ?
+        WHERE e.status = 'published' AND e.suspended_at IS NULL AND e.latitude BETWEEN ? AND ? AND e.longitude BETWEEN ? AND ?
         ${category ? 'AND EXISTS (SELECT 1 FROM json_array_elements_text(e.categories_json::json) c WHERE c = ?)' : ''}
         ${dates ? ON_DATES : ''}
         ${free ? 'AND e.price_free = true' : ''}

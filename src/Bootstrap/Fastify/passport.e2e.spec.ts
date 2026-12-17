@@ -429,6 +429,12 @@ describe('Moderation → Accounts', () => {
         200,
       'the report was never upheld',
     );
+    // Moderation names the subject upheld by its kind, which Accounts reads among the others (a listing, an experience…).
+    expect(await (await request('GET', `/admin/reports/${reportId}`, undefined, admin.token)).json()).toMatchObject({
+      id: reportId,
+      kind: 'passport-photo',
+      status: 'upheld',
+    });
 
     await until(async () => {
       const mine = (await (await request('GET', '/accounts/me/passport', undefined, traveller.token)).json()) as {

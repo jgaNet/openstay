@@ -140,4 +140,9 @@ export interface ExperienceSnapshot {
   unpublishedAt: string | null;
   /** When it was archived; null until it is. */
   archivedAt: string | null;
+  /**
+   * When moderation suspended it, upholding a report of it, apart from its organiser's own status; null while it is not suspended,
+   * and again once an administrator reinstates it.
+   */
+  suspendedAt: string | null;
 }

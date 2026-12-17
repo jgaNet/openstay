@@ -1,17 +1,17 @@
 import { IntegrationEvent } from '@Architecture/Domain/EventTypes';
 
 /**
- * What an upheld report is about, as Moderation says it: a message of a conversation, a published review, a listing, or the photo
- * of a traveller's passport (ADR 145). The kind is Moderation's word for the subject; each consumer reads it in its own words
- * (ADR 67).
+ * What an upheld report is about, as Moderation says it: a message of a conversation, a published review, a listing, the photo
+ * of a traveller's passport (ADR 145), or an experience of the catalogue (the experience-catalog storm). The kind is Moderation's
+ * word for the subject; each consumer reads it in its own words (ADR 67).
  */
-export type UpheldSubjectKind = 'message' | 'review' | 'listing' | 'passport-photo';
+export type UpheldSubjectKind = 'message' | 'review' | 'listing' | 'passport-photo' | 'experience';
 
 /**
  * An administrator upheld a report, as Moderation says it to the other contexts (ADR 67). It is published once per subject per decision,
- * not once per report: `subjectId` is the id of the thing upheld (the listing, the published review, the message or the passport photo), the thing it
- * announces, and `kind` says which of the four it is. A consumer names what it changes by `subjectId`, never by an id of its own.
- * `reportId` is the report the administrator upheld, the one the decision was asked for; every other open report of the subject was
+ * not once per report: `subjectId` is the id of the thing upheld (the listing, the published review, the message, the passport photo or
+ * the experience), the thing it announces, and `kind` says which of the five it is. A consumer names what it changes by `subjectId`,
+ * never by an id of its own. `reportId` is the report the administrator upheld, the one the decision was asked for; every other open report of the subject was
  * closed with it. A consumer must tolerate the same fact twice (at-least-once delivery) and changes nothing a second time. Moderation
  * keeps no conversation for a message (ADR 66): a message's consumer finds the message's conversation in its own words, by `subjectId`.
  */
@@ -34,6 +34,7 @@ export type AdministratorAction =
   | 'report-dismissed'
   | 'report-upheld'
   | 'listing-reinstated'
+  | 'experience-reinstated'
   | 'listing-verified'
   | 'listing-verification-refused'
   | 'setting-proposal-accepted'

@@ -39,6 +39,7 @@ function handlers(
     permissionIn: async accountId => permissions[accountId] ?? null,
     organisationIdsOf: async () => [],
     termsOf: async () => terms,
+    isAdministrator: async () => false,
   };
   return {
     experiences,

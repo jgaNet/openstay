@@ -73,6 +73,8 @@ export interface ExperienceView {
   publishedAt: string | null;
   unpublishedAt: string | null;
   archivedAt: string | null;
+  /** When moderation suspended it, apart from its status; null while it is not suspended. */
+  suspendedAt: string | null;
 }
 
 /** How many of an experience's next occurrences its page shows; the rest are read on its occurrences. */

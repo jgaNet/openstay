@@ -90,3 +90,20 @@ export class ExperienceUnpublishedEvent extends DomainEvent<{ experienceId: stri
 
 /** An experience was archived, for good: no longer found nor read by anyone but its organiser side, and changed by nobody. */
 export class ExperienceArchivedEvent extends DomainEvent<{ experienceId: string; by: string; at: string }> {}
+
+/**
+ * Moderation suspended an experience, upholding a report of it (ReportUpheld): apart from its organiser's own status, it is no longer
+ * found nor read by anyone but its organiser side and the administrators, until an administrator reinstates it.
+ */
+export class ExperienceSuspendedEvent extends DomainEvent<{ experienceId: string; reportId: string; at: string }> {}
+
+/**
+ * An administrator reinstated an experience moderation suspended, with the note saying why: it is shown again as its status says. The
+ * administrator, the note and the time of the decision are kept with the fact, for the audit log.
+ */
+export class ExperienceReinstatedEvent extends DomainEvent<{
+  experienceId: string;
+  note: string;
+  adminId: string;
+  at: string;
+}> {}

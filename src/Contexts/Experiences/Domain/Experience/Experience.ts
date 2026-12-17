@@ -16,6 +16,8 @@ import {
 import {
   ExperienceAccessSetEvent,
   ExperienceArchivedEvent,
+  ExperienceReinstatedEvent,
+  ExperienceSuspendedEvent,
   ExperienceDescribedEvent,
   ExperienceDraftedEvent,
   ExperienceLocatedEvent,
@@ -34,7 +36,9 @@ import {
   ExperienceCannotBePublished,
   ExperienceDescriptionMissing,
   ExperienceIsArchived,
+  ExperienceIsSuspendedByModeration,
   ExperienceNotPublished,
+  ExperienceNotSuspendedByModeration,
   NotAnExperienceOrganiser,
   TranslationInDefaultLanguage,
 } from './ExperienceExceptions';
@@ -44,6 +48,7 @@ import { ExperiencePhotoFile } from './ExperiencePhotoFile';
 import { checkAccess, checkDescription, checkPlace, checkPrice, checkTranslation } from './ExperienceRules';
 import { checkBestTimes, checkOpeningHours } from './OpeningHoursRules';
 import { ExperienceActor, ExperienceOrganiser, mayChange } from './Organiser';
+import { ReinstatementNote } from './ReinstatementNote';
 
 /**
  * An experience — an activity, an event, a place to see — of the catalogue (ADR 154, ADR 155, the experience-catalog storm): drafted by
@@ -54,7 +59,8 @@ import { ExperienceActor, ExperienceOrganiser, mayChange } from './Organiser';
  * order, the first the cover, their bytes in the object store. Its title and description are translated into other languages, read in
  * the reader's when there is one; it has an indicative price, free or per person, which publishing requires. Its organiser unpublishes
  * it and publishes it again, or archives it for good: an archived experience refuses every change, its occurrences' included.
- * Moderation comes with a later slice of the storm.
+ * Moderation suspends it when a report of it is upheld, apart from its organiser's own status: while it is suspended it is shown to
+ * nobody but its organiser side and the administrators, and its organiser does not publish it, until an administrator reinstates it.
  */
 export class Experience extends AggregateRoot {
   readonly #organiser: ExperienceOrganiser;
@@ -71,6 +77,7 @@ export class Experience extends AggregateRoot {
   #publishedAt: string | null;
   #unpublishedAt: string | null;
   #archivedAt: string | null;
+  #suspendedAt: string | null;
 
   private constructor(id: Id, version: number, s: Omit<ExperienceSnapshot, 'id' | 'version'>) {
     super(id, version);
@@ -88,6 +95,7 @@ export class Experience extends AggregateRoot {
     this.#publishedAt = s.publishedAt;
     this.#unpublishedAt = s.unpublishedAt;
     this.#archivedAt = s.archivedAt;
+    this.#suspendedAt = s.suspendedAt;
   }
 
   /**
@@ -114,6 +122,7 @@ export class Experience extends AggregateRoot {
       publishedAt: null,
       unpublishedAt: null,
       archivedAt: null,
+      suspendedAt: null,
     });
     experience.record(
       ExperienceDraftedEvent.set({
@@ -148,6 +157,12 @@ export class Experience extends AggregateRoot {
       throw corrupted('published without its checklist');
     }
     if (rest.status === 'archived' && !rest.archivedAt) throw corrupted('archived without its time');
+    if (
+      rest.suspendedAt !== null &&
+      (typeof rest.suspendedAt !== 'string' || Number.isNaN(Date.parse(rest.suspendedAt)))
+    ) {
+      throw corrupted('suspension');
+    }
     return new Experience(new Id(id), version, rest);
   }
 
@@ -157,6 +172,11 @@ export class Experience extends AggregateRoot {
 
   get status(): ExperienceStatus {
     return this.#status;
+  }
+
+  /** Whether moderation suspended it, apart from its status, until an administrator reinstates it. */
+  get suspended(): boolean {
+    return this.#suspendedAt !== null;
   }
 
   /** The time zone of its place, its occurrences' times are read in; null until it is placed. */
@@ -317,6 +337,7 @@ export class Experience extends AggregateRoot {
     const changeable = this.#changeableBy(by);
     if (changeable.isFailure()) return Result.fail(changeable.error);
     if (this.#status === 'published') return Result.fail(new ExperienceCannotBePublished(this.#status));
+    if (this.#suspendedAt !== null) return Result.fail(new ExperienceIsSuspendedByModeration());
     const [blocker] = publishBlockers({
       description: this.#description !== null,
       location: this.#place !== null,
@@ -361,6 +382,42 @@ export class Experience extends AggregateRoot {
     this.#status = 'archived';
     this.#archivedAt = at.toISOString();
     this.record(ExperienceArchivedEvent.set({ experienceId: this._id.value, by: by.id.value, at: this.#archivedAt }));
+    return Result.ok(this._id.value);
+  }
+
+  /**
+   * Moderation suspends the experience, an administrator having upheld a report of it (`reportId`), at `at`: apart from its
+   * organiser's status, which it keeps, it is shown to nobody but its organiser side and the administrators from then on. One already
+   * suspended, or archived, is left as it is. Says whether the experience changed, so that a reaction saves only what it changed and a
+   * fact delivered twice changes nothing the second time.
+   */
+  suspendByModeration(reportId: string, at: Date): boolean {
+    if (this.#status === 'archived') return false;
+    if (this.#suspendedAt !== null) return false;
+
+    this.#suspendedAt = at.toISOString();
+    this.record(ExperienceSuspendedEvent.set({ experienceId: this._id.value, reportId, at: this.#suspendedAt }));
+    return true;
+  }
+
+  /**
+   * An administrator (`by`, as Accounts said it when the command ran) reinstates an experience moderation suspended, with a note
+   * saying why: it is shown again as its status says. One that is not suspended is refused (`ExperienceNotSuspendedByModeration`), and
+   * an archived one too (`ExperienceIsArchived`). The note, the administrator and the time of the decision are recorded with the fact.
+   */
+  reinstate(note: ReinstatementNote, by: Id, at: Date): IResult<string> {
+    if (this.#status === 'archived') return Result.fail(new ExperienceIsArchived());
+    if (this.#suspendedAt === null) return Result.fail(new ExperienceNotSuspendedByModeration());
+
+    this.#suspendedAt = null;
+    this.record(
+      ExperienceReinstatedEvent.set({
+        experienceId: this._id.value,
+        note: note.value,
+        adminId: by.value,
+        at: at.toISOString(),
+      }),
+    );
     return Result.ok(this._id.value);
   }
 
@@ -513,6 +570,7 @@ export class Experience extends AggregateRoot {
       publishedAt: this.#publishedAt,
       unpublishedAt: this.#unpublishedAt,
       archivedAt: this.#archivedAt,
+      suspendedAt: this.#suspendedAt,
     };
   }
 }
