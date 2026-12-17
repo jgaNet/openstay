@@ -26,6 +26,7 @@ import { PublishListingCommandEvent } from '@Contexts/Listings/Application/Comma
 import { LocateListingCommandEvent } from '@Contexts/Listings/Application/Commands/LocateListing/LocateListingCommandEvent';
 import { SetListingTimeZoneCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingTimeZone/SetListingTimeZoneCommandEvent';
 import { SetArrivalInstructionsCommandEvent } from '@Contexts/Listings/Application/Commands/SetArrivalInstructions/SetArrivalInstructionsCommandEvent';
+import { SetLocalTipsCommandEvent } from '@Contexts/Listings/Application/Commands/SetLocalTips/SetLocalTipsCommandEvent';
 import { SetListingCountryCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingCountry/SetListingCountryCommandEvent';
 import { TranslateListingCommandEvent } from '@Contexts/Listings/Application/Commands/TranslateListing/TranslateListingCommandEvent';
 import { SetListingCurrencyCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingCurrency/SetListingCurrencyCommandEvent';
@@ -118,6 +119,11 @@ export class FastifyListingController {
     return reply.acceptCommand(
       SetArrivalInstructionsCommandEvent.set({ listingId: req.params.id, instructions: req.body.instructions }),
     );
+  }
+
+  /** Accepted at once: the tips' length is checked by the domain when the operation runs. */
+  async setLocalTips(req: FastifyRequest<{ Params: { id: string }; Body: { tips: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(SetLocalTipsCommandEvent.set({ listingId: req.params.id, tips: req.body.tips }));
   }
 
   /** Accepted at once: the language, the title's length and the description's are checked by the domain when the operation runs. */

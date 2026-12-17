@@ -24,6 +24,7 @@ import { SetListingVisibilityCommandEvent } from '@Contexts/Listings/Application
 import { SetBookingWindowCommandEvent } from '@Contexts/Listings/Application/Commands/SetBookingWindow/SetBookingWindowCommandEvent';
 import { SetListingTimeZoneCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingTimeZone/SetListingTimeZoneCommandEvent';
 import { SetArrivalInstructionsCommandEvent } from '@Contexts/Listings/Application/Commands/SetArrivalInstructions/SetArrivalInstructionsCommandEvent';
+import { SetLocalTipsCommandEvent } from '@Contexts/Listings/Application/Commands/SetLocalTips/SetLocalTipsCommandEvent';
 import { SetListingCountryCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingCountry/SetListingCountryCommandEvent';
 import { SetListingCurrencyCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingCurrency/SetListingCurrencyCommandEvent';
 import { SetListingDefaultLanguageCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingDefaultLanguage/SetListingDefaultLanguageCommandEvent';
@@ -70,6 +71,7 @@ import {
   SetListingCountryBodySchema,
   SetListingTimeZoneBodySchema,
   SetArrivalInstructionsBodySchema,
+  SetLocalTipsBodySchema,
   SetListingCurrencyBodySchema,
   SetListingDefaultLanguageBodySchema,
   SetRegistrationNumberBodySchema,
@@ -291,6 +293,12 @@ export const listingOperations: Operation[] = [
     'Listings',
     SetArrivalInstructionsBodySchema as unknown as JsonSchema,
     bodyWith(SetArrivalInstructionsCommandEvent),
+  ),
+  onListing(
+    'SetLocalTips',
+    'Listings',
+    SetLocalTipsBodySchema as unknown as JsonSchema,
+    bodyWith(SetLocalTipsCommandEvent),
   ),
   onListing(
     'SetListingCurrency',

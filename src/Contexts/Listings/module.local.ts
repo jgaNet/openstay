@@ -60,6 +60,8 @@ import { SetListingTimeZoneCommandEvent } from '@Contexts/Listings/Application/C
 import { SetListingTimeZoneCommandHandler } from '@Contexts/Listings/Application/Commands/SetListingTimeZone/SetListingTimeZoneCommandHandler';
 import { SetArrivalInstructionsCommandEvent } from '@Contexts/Listings/Application/Commands/SetArrivalInstructions/SetArrivalInstructionsCommandEvent';
 import { SetArrivalInstructionsCommandHandler } from '@Contexts/Listings/Application/Commands/SetArrivalInstructions/SetArrivalInstructionsCommandHandler';
+import { SetLocalTipsCommandEvent } from '@Contexts/Listings/Application/Commands/SetLocalTips/SetLocalTipsCommandEvent';
+import { SetLocalTipsCommandHandler } from '@Contexts/Listings/Application/Commands/SetLocalTips/SetLocalTipsCommandHandler';
 import { SetListingCountryCommandEvent } from '@Contexts/Listings/Application/Commands/SetListingCountry/SetListingCountryCommandEvent';
 import { SetListingCountryCommandHandler } from '@Contexts/Listings/Application/Commands/SetListingCountry/SetListingCountryCommandHandler';
 import { TranslateListingCommandEvent } from '@Contexts/Listings/Application/Commands/TranslateListing/TranslateListingCommandEvent';
@@ -309,6 +311,10 @@ export function listingsWiring(
       {
         event: SetArrivalInstructionsCommandEvent,
         handlers: [new SetArrivalInstructionsCommandHandler(listings, collaborators)],
+      },
+      {
+        event: SetLocalTipsCommandEvent,
+        handlers: [new SetLocalTipsCommandHandler(listings, collaborators)],
       },
       {
         event: TranslateListingCommandEvent,

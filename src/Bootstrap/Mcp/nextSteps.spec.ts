@@ -34,6 +34,14 @@ describe('The steps an assistant may propose after an answer', () => {
     );
   });
 
+  it('asks the host of a paid stay to come for the arrival instructions and the local tips', () => {
+    const [step] = nextStepsOf('get_host_bookings', {
+      items: [booking({ paidAt: '2027-01-01T00:00:00.000Z' })],
+    });
+    expect(step).toContain('set_arrival_instructions');
+    expect(step).toContain('set_local_tips');
+  });
+
   it('proposes a search to a traveller with no booking, and to one whose booking did not become a stay', () => {
     expect(nextStepsOf('get_my_bookings', { items: [] })[0]).toContain('show_search_results');
     expect(nextStepsOf('get_my_bookings', { items: [booking({ status: 'lapsed' })] })[0]).toContain(

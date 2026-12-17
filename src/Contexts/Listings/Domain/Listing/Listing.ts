@@ -74,6 +74,7 @@ import {
   ListingCountrySetEvent,
   ListingTimeZoneSetEvent,
   ArrivalInstructionsSetEvent,
+  LocalTipsSetEvent,
   ListingDefaultLanguageSetEvent,
   ListingCurrencySetEvent,
   ListingDescribedEvent,
@@ -113,6 +114,7 @@ import { StayLimits } from './StayLimits';
 import { TouristTax } from './TouristTax';
 import { TimeZone, TimeZoneSource } from './TimeZone';
 import { ArrivalInstructions } from './ArrivalInstructions';
+import { LocalTips } from './LocalTips';
 
 export interface ListingSnapshot {
   id: string;
@@ -220,6 +222,11 @@ export interface ListingSnapshot {
   timeZoneBy: TimeZoneSource | null;
   /** What a traveller needs to get in, as its host side wrote it; `null` until then. Private (feature arrival-held-payout). */
   arrivalInstructions: string | null;
+  /**
+   * The host's local tips (restaurants, transport, what to see nearby), as its host side wrote them; `null` or left out until then.
+   * Private, as the arrival instructions (feature local-tips).
+   */
+  localTips?: string | null;
   /** The longest stay of a free listing, in nights; `null` for a paid one, and for every listing made before free hosting. */
   freeMaxNights?: number | null;
   /** Whether the host of a free listing asks the traveller for a card verified at the provider, never charged; false otherwise. */
@@ -291,6 +298,7 @@ export class Listing extends AggregateRoot {
   #timeZone: TimeZone | null = null;
   #timeZoneBy: TimeZoneSource | null = null;
   #arrivalInstructions: ArrivalInstructions | null = null;
+  #localTips: LocalTips | null = null;
   #proposedSettings: ProposedSetting[] = [];
   #photoUploadLink: { secret: string; expiresAt: Date } | null = null;
   #freeHosting: FreeHosting | null = null;
@@ -622,6 +630,11 @@ export class Listing extends AggregateRoot {
       if (instructions.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid arrival instructions`);
       listing.#arrivalInstructions = instructions.data;
     }
+    if (snapshot.localTips !== undefined && snapshot.localTips !== null) {
+      const tips = LocalTips.create(snapshot.localTips);
+      if (tips.isFailure()) throw new Error(`Listing ${snapshot.id} holds invalid local tips`);
+      listing.#localTips = tips.data;
+    }
     return listing;
   }
 
@@ -822,6 +835,11 @@ export class Listing extends AggregateRoot {
     return this.#arrivalInstructions;
   }
 
+  /** The host's local tips; `null` until its host side writes them. */
+  get localTips(): LocalTips | null {
+    return this.#localTips;
+  }
+
   /** The host side sets the time zone the listing's times are read in, at any time until the listing is archived. */
   setTimeZone(by: ListingCaller, raw: string): IResult<undefined> {
     const owned = this.ownedBy(by);
@@ -849,6 +867,22 @@ export class Listing extends AggregateRoot {
 
     this.#arrivalInstructions = instructions.data;
     this.record(ArrivalInstructionsSetEvent.set({ listingId: this._id.value }));
+    return Result.ok();
+  }
+
+  /**
+   * The host side writes its local tips (restaurants, transport, what to see nearby), at any time until the listing is archived.
+   * Private, as the arrival instructions: the traveller of a paid booking reads them with those, from the day before the arrival.
+   */
+  setLocalTips(by: ListingCaller, raw: string): IResult<undefined> {
+    const owned = this.ownedBy(by);
+    if (owned.isFailure()) return owned;
+    if (this.#status === ListingStatus.ARCHIVED) return Result.fail(new ListingIsArchived());
+    const tips = LocalTips.create(raw);
+    if (tips.isFailure()) return Result.fail(tips.error);
+
+    this.#localTips = tips.data;
+    this.record(LocalTipsSetEvent.set({ listingId: this._id.value }));
     return Result.ok();
   }
 
@@ -1755,6 +1789,7 @@ export class Listing extends AggregateRoot {
       timeZone: this.#timeZone?.name ?? null,
       timeZoneBy: this.#timeZoneBy,
       arrivalInstructions: this.#arrivalInstructions?.text ?? null,
+      localTips: this.#localTips?.text ?? null,
       freeMaxNights: this.#freeHosting?.maxNights ?? null,
       freeCardRequired: this.#freeHosting?.cardRequired ?? false,
       eventVenue: this.#eventVenue

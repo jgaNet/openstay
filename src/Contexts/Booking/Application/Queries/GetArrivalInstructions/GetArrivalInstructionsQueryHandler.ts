@@ -14,7 +14,7 @@ import { IBookingQueries } from '@Contexts/Booking/Domain/Booking/Ports/IBooking
 export type GetArrivalInstructionsQuery = { bookingId: string };
 
 /**
- * The arrival of a stay with its instructions: for the host of its listing and the members of the listing's organisation at any
+ * The arrival of a stay with its instructions and the host's local tips: for the host of its listing and the members of the listing's organisation at any
  * time; for the traveller who made it once the booking is confirmed and paid, from the day before the arrival in the listing's time
  * zone on (ArrivalInstructionsNotYet before). Any other caller, and an id that is not there, is the same refusal: not found.
  */
@@ -64,6 +64,7 @@ export class GetArrivalInstructionsQueryHandler extends QueryHandler<
       arrivesAt: arrival.arrivesAt.toISOString(),
       timeZone: arrival.timeZone,
       instructions: arrival.instructions,
+      localTips: arrival.localTips,
       arrival: booking.arrival,
       confirmable: traveller && stay && booking.arrival === null && at.getTime() >= arrival.dayStarts.getTime(),
       digest: digestOfArrival({

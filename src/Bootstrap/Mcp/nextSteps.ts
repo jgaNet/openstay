@@ -62,7 +62,9 @@ function bookingSteps(booking: Row, reader: 'traveller' | 'host' | undefined): s
           ? [`${name} is over: review_guest to review the traveller while the review window is open.`]
           : [`${name} is over: review_stay to review it while the review window is open (14 days after check-out).`];
       return reader === 'host'
-        ? [`${name} is to come and paid: set_arrival_instructions if the arrival instructions are not written yet.`]
+        ? [
+            `${name} is to come and paid: set_arrival_instructions if the arrival instructions are not written yet, and set_local_tips to share the host's local tips.`,
+          ]
         : [
             `${name} is to come and paid: get_arrival_instructions before the arrival, send_message to the host for any question.`,
           ];

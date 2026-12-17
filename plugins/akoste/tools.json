@@ -1177,6 +1177,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -1423,6 +1424,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -3357,6 +3365,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -3603,6 +3612,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -4142,6 +4158,7 @@
           "arrivesAt",
           "timeZone",
           "instructions",
+          "localTips",
           "arrival",
           "confirmable",
           "digest"
@@ -4168,6 +4185,13 @@
               "null"
             ],
             "description": "What the traveller needs to get in, or null when the host wrote none"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby), to share before the trip, or null when the host wrote none"
           },
           "arrival": {
             "type": [
@@ -6251,6 +6275,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -6497,6 +6522,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -6893,6 +6925,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -7139,6 +7172,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -7807,6 +7847,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -8053,6 +8094,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -8426,6 +8474,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -8672,6 +8721,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -9652,6 +9708,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -9898,6 +9955,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -10681,6 +10745,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -10927,6 +10992,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -11639,6 +11711,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -11885,6 +11958,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -12457,7 +12537,7 @@
     {
       "name": "get_arrival_instructions",
       "title": "get arrival instructions",
-      "description": "The arrival of a paid stay: when the traveller may arrive (arrivesAt, an instant, and timeZone, the listing's), the host's instructions to get in (null when the host wrote none: suggest writing to the host with send_message), how the arrival was settled (confirmed or presumed, or null), and confirmable, whether the traveller may confirm it now. The traveller reads it once the stay is paid, from the day before the arrival (refused ArrivalInstructionsNotYet before); the host side at any time. The instructions are private: tell them to the person they are for, never elsewhere. Changes nothing.",
+      "description": "The arrival of a paid stay: when the traveller may arrive (arrivesAt, an instant, and timeZone, the listing's), the host's instructions to get in (null when the host wrote none: suggest writing to the host with send_message), the host's local tips (localTips: restaurants, transport, what to see nearby, null when none; share them with the traveller before the trip), how the arrival was settled (confirmed or presumed, or null), and confirmable, whether the traveller may confirm it now. The traveller reads it once the stay is paid, from the day before the arrival (refused ArrivalInstructionsNotYet before); the host side at any time. The instructions and the tips are private: tell them to the person they are for, never elsewhere. Changes nothing.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -12477,6 +12557,7 @@
           "arrivesAt",
           "timeZone",
           "instructions",
+          "localTips",
           "arrival",
           "confirmable",
           "digest"
@@ -12503,6 +12584,13 @@
               "null"
             ],
             "description": "What the traveller needs to get in, or null when the host wrote none"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby), to share before the trip, or null when the host wrote none"
           },
           "arrival": {
             "type": [
@@ -19226,6 +19314,7 @@
                 "timeZoneSet",
                 "timeZoneFrom",
                 "arrivalInstructions",
+                "localTips",
                 "visibility",
                 "visibilitySet",
                 "location",
@@ -19467,6 +19556,13 @@
                     "null"
                   ],
                   "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+                },
+                "localTips": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
                 },
                 "visibility": {
                   "type": [
@@ -23211,6 +23307,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -23457,6 +23554,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -24298,6 +24402,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -24544,6 +24649,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -26151,6 +26263,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -26397,6 +26510,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -26771,6 +26891,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -27017,6 +27138,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -30484,6 +30612,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -30730,6 +30859,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -31104,6 +31240,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -31350,6 +31487,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -31800,6 +31944,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -32046,6 +32191,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -32423,6 +32575,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -32669,6 +32822,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -33124,6 +33284,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -33370,6 +33531,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -33763,6 +33931,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -34009,6 +34178,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -34386,6 +34562,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -34632,6 +34809,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -35015,6 +35199,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -35261,6 +35446,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -35638,6 +35830,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -35884,6 +36077,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -36257,6 +36457,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -36503,6 +36704,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -36876,6 +37084,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -37122,6 +37331,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -37491,6 +37707,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -37737,6 +37954,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -38111,6 +38335,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -38357,6 +38582,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -38730,6 +38962,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -38976,6 +39209,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -39289,155 +39529,22 @@
       }
     },
     {
-      "name": "set_night_restrictions",
-      "title": "set night restrictions",
-      "description": "Sets the restrictions of the nights of a range (from included, to excluded, YYYY-MM-DD) at a listing of the host's: the least number of nights of a stay arriving on each (minNightsFromArrival, 1 to 365, null for none), and whether no stay may arrive (closedToArrival) or leave (closedToDeparture) on that day. A restriction left out keeps what each night had. A stay, a hold or a change of dates that does not meet them is refused by name (StayTooShortFromArrival, ClosedToArrival, ClosedToDeparture), beside the listing's own stay limits. Refused InvalidNightRestriction for a least number of nights out of bounds. Answers the calendar of the range, each night with its restrictions.",
+      "name": "set_local_tips",
+      "title": "set local tips",
+      "description": "Writes the host's local tips to a listing of theirs — restaurants, bakeries, transport, what to see nearby, practical advice — as the host gives them, 1 to 4,000 characters. Private, like the arrival instructions: never shown on the listing's page; the traveller of a paid booking reads them with the arrival instructions, from the day before the arrival. Write only what the host said; invent nothing. Answers the listing afterwards, with the tips to the host. Refused InvalidLocalTips for an empty or too long text.",
       "inputSchema": {
         "type": "object",
         "required": [
           "listingId",
-          "from",
-          "to"
+          "tips"
         ],
         "properties": {
           "listingId": {
             "type": "string"
           },
-          "from": {
-            "type": "string"
-          },
-          "to": {
-            "type": "string"
-          },
-          "minNightsFromArrival": {
-            "type": [
-              "number",
-              "null"
-            ]
-          },
-          "closedToArrival": {
-            "type": "boolean"
-          },
-          "closedToDeparture": {
-            "type": "boolean"
-          }
-        }
-      },
-      "outputSchema": {
-        "type": "object",
-        "required": [
-          "items"
-        ],
-        "properties": {
-          "items": {
-            "type": "array",
-            "description": "One night per entry, from the first night to the night before the last, in date order",
-            "items": {
-              "type": "object",
-              "required": [
-                "date",
-                "available",
-                "source"
-              ],
-              "properties": {
-                "date": {
-                  "type": "string"
-                },
-                "available": {
-                  "type": "boolean"
-                },
-                "source": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "enum": [
-                    "import",
-                    "channel",
-                    null
-                  ]
-                },
-                "restrictions": {
-                  "type": "object",
-                  "required": [
-                    "minNightsFromArrival",
-                    "closedToArrival",
-                    "closedToDeparture"
-                  ],
-                  "properties": {
-                    "minNightsFromArrival": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
-                    },
-                    "closedToArrival": {
-                      "type": "boolean"
-                    },
-                    "closedToDeparture": {
-                      "type": "boolean"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false,
-        "idempotentHint": false,
-        "openWorldHint": false
-      },
-      "_meta": {
-        "securitySchemes": [
-          {
-            "type": "oauth2",
-            "scopes": [
-              "accommodation:write"
-            ]
-          }
-        ],
-        "openai/toolInvocation/invoking": "Set night restrictions…",
-        "openai/toolInvocation/invoked": "Set night restrictions: done",
-        "akoste/context": "Booking",
-        "akoste/operation": "SetNightRestrictions",
-        "akoste/risk": "L2",
-        "akoste/approval": "none"
-      }
-    },
-    {
-      "name": "set_nightly_prices",
-      "title": "set nightly prices",
-      "description": "Sets the price of given nights at a listing of the host's: prices is a list of { date (YYYY-MM-DD), nightlyPrice in cents }. A night with none keeps the listing's price or its season's. Answers the listing; read the nights with get_nightly_prices.",
-      "inputSchema": {
-        "type": "object",
-        "required": [
-          "listingId",
-          "prices"
-        ],
-        "properties": {
-          "listingId": {
-            "type": "string"
-          },
-          "prices": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "date",
-                "nightlyPrice"
-              ],
-              "properties": {
-                "date": {
-                  "type": "string"
-                },
-                "nightlyPrice": {
-                  "type": "number"
-                }
-              }
-            }
+          "tips": {
+            "type": "string",
+            "description": "The host’s local tips: restaurants, transport, what to see nearby, practical advice. Private to the host side and the paid stays"
           },
           "language": {
             "type": "string",
@@ -39483,6 +39590,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -39729,6 +39837,774 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
+          },
+          "visibility": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "listed",
+              "unlisted",
+              null
+            ],
+            "description": "Whether the search shows it, listed or unlisted: to the host side only, null to anyone else"
+          },
+          "visibilitySet": {
+            "type": "boolean",
+            "description": "Whether its host chose the visibility: to the host side only"
+          },
+          "location": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "latitude",
+              "longitude",
+              "withinMetres"
+            ],
+            "properties": {
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "withinMetres": {
+                "type": "integer"
+              }
+            }
+          },
+          "discounts": {
+            "type": "object",
+            "required": [
+              "weeklyPercent",
+              "monthlyPercent"
+            ],
+            "properties": {
+              "weeklyPercent": {
+                "type": "number"
+              },
+              "monthlyPercent": {
+                "type": "number"
+              }
+            }
+          },
+          "extraGuests": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "fromGuests",
+              "perGuestPerNight"
+            ],
+            "properties": {
+              "fromGuests": {
+                "type": "number"
+              },
+              "perGuestPerNight": {
+                "type": "number"
+              }
+            }
+          },
+          "lastMinute": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "withinDays",
+              "percent"
+            ],
+            "properties": {
+              "withinDays": {
+                "type": "number"
+              },
+              "percent": {
+                "type": "number"
+              }
+            }
+          },
+          "bookingWindow": {
+            "type": "object",
+            "required": [
+              "minNoticeDays",
+              "maxAdvanceDays"
+            ],
+            "properties": {
+              "minNoticeDays": {
+                "type": "number"
+              },
+              "maxAdvanceDays": {
+                "type": "number"
+              }
+            }
+          },
+          "arrivalDays": {
+            "type": "object",
+            "required": [
+              "checkInDays",
+              "checkOutDays"
+            ],
+            "properties": {
+              "checkInDays": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "checkOutDays": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "organisationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "verifiedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "registrationNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "url",
+                "type",
+                "size",
+                "addedAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer"
+                },
+                "addedAt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rating": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "cleanliness",
+              "accuracy",
+              "communication",
+              "overall",
+              "count"
+            ],
+            "properties": {
+              "cleanliness": {
+                "type": "number"
+              },
+              "accuracy": {
+                "type": "number"
+              },
+              "communication": {
+                "type": "number"
+              },
+              "overall": {
+                "type": "number"
+              },
+              "count": {
+                "type": "integer"
+              }
+            }
+          },
+          "trader": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "legalName",
+              "registrationNumber",
+              "address",
+              "mediator"
+            ],
+            "properties": {
+              "legalName": {
+                "type": "string"
+              },
+              "registrationNumber": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              },
+              "mediator": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The consumer mediator the host adheres to (terms, article 6.9); null when it named none",
+                "required": [
+                  "name",
+                  "website"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "cityTouristTax": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "per-guest-night",
+                  "percent"
+                ]
+              },
+              "amount": {
+                "type": "number"
+              },
+              "percent": {
+                "type": "number"
+              },
+              "capPerGuestNight": {
+                "type": "number"
+              },
+              "childrenUnder": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          },
+          "example": {
+            "type": "boolean",
+            "description": "Whether its host’s account is a demo account: the listing is shown, and quoted, held or booked by nobody"
+          },
+          "digest": {
+            "type": "string",
+            "description": "What binds an approval of the listing’s publication to its terms as they are now (ADR 100): a SHA-256"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "accommodation:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Set local tips…",
+        "openai/toolInvocation/invoked": "Set local tips: done",
+        "akoste/context": "Listings",
+        "akoste/operation": "SetLocalTips",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
+      }
+    },
+    {
+      "name": "set_night_restrictions",
+      "title": "set night restrictions",
+      "description": "Sets the restrictions of the nights of a range (from included, to excluded, YYYY-MM-DD) at a listing of the host's: the least number of nights of a stay arriving on each (minNightsFromArrival, 1 to 365, null for none), and whether no stay may arrive (closedToArrival) or leave (closedToDeparture) on that day. A restriction left out keeps what each night had. A stay, a hold or a change of dates that does not meet them is refused by name (StayTooShortFromArrival, ClosedToArrival, ClosedToDeparture), beside the listing's own stay limits. Refused InvalidNightRestriction for a least number of nights out of bounds. Answers the calendar of the range, each night with its restrictions.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "listingId",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "listingId": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "minNightsFromArrival": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "closedToArrival": {
+            "type": "boolean"
+          },
+          "closedToDeparture": {
+            "type": "boolean"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "One night per entry, from the first night to the night before the last, in date order",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "available",
+                "source"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "available": {
+                  "type": "boolean"
+                },
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "import",
+                    "channel",
+                    null
+                  ]
+                },
+                "restrictions": {
+                  "type": "object",
+                  "required": [
+                    "minNightsFromArrival",
+                    "closedToArrival",
+                    "closedToDeparture"
+                  ],
+                  "properties": {
+                    "minNightsFromArrival": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "closedToArrival": {
+                      "type": "boolean"
+                    },
+                    "closedToDeparture": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "accommodation:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Set night restrictions…",
+        "openai/toolInvocation/invoked": "Set night restrictions: done",
+        "akoste/context": "Booking",
+        "akoste/operation": "SetNightRestrictions",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
+      }
+    },
+    {
+      "name": "set_nightly_prices",
+      "title": "set nightly prices",
+      "description": "Sets the price of given nights at a listing of the host's: prices is a list of { date (YYYY-MM-DD), nightlyPrice in cents }. A night with none keeps the listing's price or its season's. Answers the listing; read the nights with get_nightly_prices.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "listingId",
+          "prices"
+        ],
+        "properties": {
+          "listingId": {
+            "type": "string"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "nightlyPrice"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "nightlyPrice": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "language": {
+            "type": "string",
+            "description": "The language the texts are wanted in (an Accept-Language value)"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "hostId",
+          "title",
+          "description",
+          "language",
+          "defaultLanguage",
+          "city",
+          "country",
+          "capacity",
+          "bedrooms",
+          "beds",
+          "bathrooms",
+          "nightlyPrice",
+          "free",
+          "freeMaxNights",
+          "freeCardRequired",
+          "eventVenue",
+          "cleaningFee",
+          "currency",
+          "cancellationPolicy",
+          "status",
+          "suspendedBy",
+          "minNights",
+          "maxNights",
+          "touristTax",
+          "bookingMode",
+          "amenities",
+          "settings",
+          "proposedSettings",
+          "houseRules",
+          "houseRulesDeclared",
+          "timeZone",
+          "timeZoneSet",
+          "timeZoneFrom",
+          "arrivalInstructions",
+          "localTips",
+          "visibility",
+          "visibilitySet",
+          "location",
+          "discounts",
+          "extraGuests",
+          "lastMinute",
+          "bookingWindow",
+          "arrivalDays",
+          "organisationId",
+          "verified",
+          "verifiedAt",
+          "registrationNumber",
+          "photos",
+          "rating",
+          "trader",
+          "cityTouristTax",
+          "example",
+          "digest"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "hostId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "defaultLanguage": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "number"
+          },
+          "bedrooms": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "beds": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "bathrooms": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "nightlyPrice": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "In cents; null while the listing is hosted for free and asks no price"
+          },
+          "free": {
+            "type": "boolean",
+            "description": "Whether the host hosts for free: nothing is paid, a stay is on request (the free-hosting storm)"
+          },
+          "freeMaxNights": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The longest free stay, in nights; null for a paid listing"
+          },
+          "freeCardRequired": {
+            "type": "boolean",
+            "description": "Whether the host of a free listing asks the traveller for a card verified at the provider, never charged"
+          },
+          "eventVenue": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "What the listing is as an event venue: the people it receives, those it sleeps, the events it takes, the deposit; null for a home",
+            "required": [
+              "attendees",
+              "sleeps",
+              "eventTypes",
+              "deposit"
+            ],
+            "properties": {
+              "attendees": {
+                "type": "integer"
+              },
+              "sleeps": {
+                "type": "integer"
+              },
+              "eventTypes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "deposit": {
+                "type": "integer"
+              }
+            }
+          },
+          "cleaningFee": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "cancellationPolicy": {
+            "type": "string",
+            "enum": [
+              "flexible",
+              "moderate",
+              "strict"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published",
+              "suspended",
+              "archived"
+            ]
+          },
+          "suspendedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "host",
+              "moderation",
+              null
+            ]
+          },
+          "minNights": {
+            "type": "number"
+          },
+          "maxNights": {
+            "type": "number"
+          },
+          "touristTax": {
+            "type": "number"
+          },
+          "bookingMode": {
+            "type": "string"
+          },
+          "amenities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it is and what kind of place it is, from the list of settings (ADR 122, ADR 124)"
+          },
+          "proposedSettings": {
+            "type": "array",
+            "description": "The settings its host proposed that wait for an administrator, searched by no one yet (ADR 124)",
+            "items": {
+              "type": "object",
+              "required": [
+                "wording",
+                "family"
+              ],
+              "properties": {
+                "wording": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "houseRules": {
+            "type": "object",
+            "required": [
+              "pets",
+              "smoking",
+              "events",
+              "checkInFrom",
+              "checkOutBefore"
+            ],
+            "properties": {
+              "pets": {
+                "type": "boolean"
+              },
+              "smoking": {
+                "type": "boolean"
+              },
+              "events": {
+                "type": "boolean"
+              },
+              "checkInFrom": {
+                "type": "string"
+              },
+              "checkOutBefore": {
+                "type": "string"
+              }
+            }
+          },
+          "houseRulesDeclared": {
+            "type": "boolean"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The tz database zone its times are read in: its host’s, else the one where it is placed, else its country’s"
+          },
+          "timeZoneSet": {
+            "type": "boolean"
+          },
+          "timeZoneFrom": {
+            "type": "string",
+            "enum": [
+              "host",
+              "location",
+              "country"
+            ]
+          },
+          "arrivalInstructions": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -40664,6 +41540,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -40910,6 +41787,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -41419,6 +42303,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -41665,6 +42550,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -42042,6 +42934,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -42288,6 +43181,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -46369,6 +47269,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -46615,6 +47516,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [
@@ -47049,6 +47957,7 @@
           "timeZoneSet",
           "timeZoneFrom",
           "arrivalInstructions",
+          "localTips",
           "visibility",
           "visibilitySet",
           "location",
@@ -47295,6 +48204,13 @@
               "null"
             ],
             "description": "What a traveller needs to get in: to the host side only, null to anyone else"
+          },
+          "localTips": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host’s local tips (restaurants, transport, what to see nearby): to the host side only, null to anyone else"
           },
           "visibility": {
             "type": [

@@ -222,6 +222,7 @@ describe('the exposure fragments', () => {
       'set_listing_default_language',
       'set_listing_time_zone',
       'set_listing_visibility',
+      'set_local_tips',
       'set_night_restrictions',
       'set_nightly_prices',
       'set_passport_photo',
