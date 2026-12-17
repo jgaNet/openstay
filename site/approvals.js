@@ -39,6 +39,26 @@
   // Statuses as the API answers them (ADR 119), and the earlier words of ADR 100 read the same way.
   const statusOf = a => ({ requested: 'pending', used: 'executed' })[a.status] || a.status;
 
+  // The assistants whose own app or site the person goes back to, by the name the client gave: only these addresses are ever
+  // linked, never one a client says, so a client naming itself after one only sends the person to that assistant's own home.
+  const ASSISTANTS = [
+    { match: /chatgpt|openai/i, name: 'ChatGPT', home: 'https://chatgpt.com/' },
+    { match: /claude|anthropic/i, name: 'Claude', home: 'https://claude.ai/' },
+  ];
+  const assistantOf = a => (a.client && ASSISTANTS.find(x => x.match.test(a.client.name || ''))) || null;
+
+  // Once the person has decided here and the outcome is settled, the conversation goes on in the assistant: the page says so,
+  // offers the way back to it, and closes itself where the browser lets a page close (a tab the assistant opened).
+  function backToAssistant(a) {
+    if (!a.client) return '';
+    const known = assistantOf(a);
+    setTimeout(() => window.close(), 2500);
+    return known
+      ? `<p class="muted back-to-assistant">${esc(T.closing.replace('{client}', known.name))}</p>
+        <div class="actions"><a class="pill-btn primary" id="back" href="${known.home}">${esc(T.backTo.replace('{client}', known.name))}</a></div>`
+      : `<p class="muted back-to-assistant">${T.closingAny}</p>`;
+  }
+
   async function load() {
     box.innerHTML = `<p class="muted">${T.loading}</p>`;
     const a = await read();
@@ -76,13 +96,20 @@
 
   // Where the approval stands, and what the person may do: approve or say no; follow the operation once approved; see its
   // outcome; try again after a rule refused it.
-  function decide(a) {
+  function decide(a, justDecided = false) {
     const decision = document.getElementById('decision');
     const status = statusOf(a);
+    const back = () => (justDecided ? backToAssistant(a) : '');
     const expired = status === 'expired' || (status === 'pending' && new Date(a.expiresAt) < new Date());
     if (expired) return void (decision.innerHTML = `<p class="alert error">${T.expired}</p>`);
-    if (status === 'refused') return void (decision.innerHTML = `<p class="alert notice">${T.refusedDone}</p>`);
-    if (status === 'executed') return void (decision.innerHTML = done(a));
+    if (status === 'refused')
+      return void (decision.innerHTML = `<p class="alert notice">${T.refusedDone}</p>` + back());
+    if (status === 'executed') {
+      // A payment goes on at the provider's page (done() sends the person there): they come back to the assistant after paying.
+      const r = a.result || {};
+      const paying = a.operation === 'PayBooking' && (r.actionUrl || r.payUrl);
+      return void (decision.innerHTML = done(a, paying ? '' : back()));
+    }
     if (status === 'granted') {
       decision.innerHTML = `<p class="alert notice">${T.running}</p>`;
       return void follow(decision);
@@ -92,7 +119,7 @@
       const reason = `<p class="alert error">${T.failed} ${esc(name ? T.errors[name] || name : '')}</p>`;
       // What was approved changed, or the request lacks what the operation needs: only a new request can help.
       if (T.final_refusals.includes(name))
-        return void (decision.innerHTML = reason + `<p class="muted">${T.askAgain}</p>`);
+        return void (decision.innerHTML = reason + `<p class="muted">${T.askAgain}</p>` + back());
       decision.innerHTML = `${reason}
         <p class="muted">${T.failedHow}</p>
         <div class="actions"><button class="pill-btn primary" id="retry" type="button">${T.retry}</button></div>`;
@@ -134,7 +161,7 @@
           auth,
         });
         if (!sent) return;
-        decision.innerHTML = `<p class="alert notice">${T.refusedDone}</p>`;
+        decision.innerHTML = `<p class="alert notice">${T.refusedDone}</p>` + backToAssistant(a);
       }),
     );
   }
@@ -146,13 +173,13 @@
       const a = await read();
       if (!a || a.network || a.missing) continue;
       const status = statusOf(a);
-      if (status !== 'granted' && status !== 'pending') return decide(a);
+      if (status !== 'granted' && status !== 'pending') return decide(a, true);
     }
     decision.innerHTML = `<p class="alert notice">${T.stillRunning}</p>`;
   }
 
   // The outcome, in the person's words; a payment's is the provider's page, where the person pays.
-  function done(a) {
+  function done(a, back = '') {
     const r = a.result || {};
     if (a.operation === 'PayBooking' && (r.actionUrl || r.payUrl)) {
       // The provider's page, followed only at an https address (S.followable): anything else is not a page to go to.
@@ -165,7 +192,7 @@
       a.operation === 'BookStay' && r.id
         ? `<div class="actions"><a class="pill-btn primary" href="../bookings/${S.keep}#${encodeURIComponent(r.id)}">${T.seeBooking}</a></div>`
         : '';
-    return `<p class="alert ok">${T.dones[a.operation] || T.doneGeneric}</p>${where}<p class="muted">${T.backToAssistant}</p>`;
+    return `<p class="alert ok">${T.dones[a.operation] || T.doneGeneric}</p>${where}${back || `<p class="muted">${T.backToAssistant}</p>`}`;
   }
 
   // What the approval is about, read as the person reads it: the quote of a booking, the listing of a publication or a
