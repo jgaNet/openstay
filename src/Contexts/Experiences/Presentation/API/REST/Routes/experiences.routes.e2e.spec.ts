@@ -79,7 +79,7 @@ const description = (title: string, categories = ['nature', 'sport']) => ({
   categories,
 });
 
-/** An experience drafted by `token` (for `organisationId` when given), described, placed and given free access: its id. */
+/** An experience drafted by `token` (for `organisationId` when given), described, placed, given free access and priced free: its id. */
 async function ready(
   token: string,
   where: ReturnType<typeof placeAt>,
@@ -95,6 +95,7 @@ async function ready(
   expect((await command('PUT', `/experiences/${id}`, description(title, categories), token)).status).toBe('SUCCESS');
   expect((await command('PUT', `/experiences/${id}/location`, where, token)).status).toBe('SUCCESS');
   expect((await command('PUT', `/experiences/${id}/access`, { mode: 'free' }, token)).status).toBe('SUCCESS');
+  expect((await command('PUT', `/experiences/${id}/price`, { free: true }, token)).status).toBe('SUCCESS');
   return id;
 }
 
@@ -140,6 +141,20 @@ describe('Experiences over HTTP (the experience-catalog storm)', () => {
         )
       ).status,
     ).toBe('SUCCESS');
+    expect(await command('POST', `/experiences/${id}/publish`, undefined, organiser.token)).toMatchObject({
+      status: 'ERROR',
+      error: 'ExperiencePriceMissing',
+    });
+    expect(
+      (
+        await command(
+          'PUT',
+          `/experiences/${id}/price`,
+          { free: false, perAdult: 3500, perChild: 2000, currency: 'EUR' },
+          organiser.token,
+        )
+      ).status,
+    ).toBe('SUCCESS');
     expect((await command('POST', `/experiences/${id}/publish`, undefined, organiser.token)).status).toBe('SUCCESS');
     expect(await command('POST', `/experiences/${id}/publish`, undefined, organiser.token)).toMatchObject({
       status: 'ERROR',
@@ -169,7 +184,9 @@ describe('Experiences over HTTP (the experience-catalog storm)', () => {
           categories: ['nature', 'sport'],
           city: 'La Rochelle',
           country: 'FR',
+          language: 'fr',
           accessMode: 'external',
+          price: { free: false, perAdult: 3500, perChild: 2000, currency: 'EUR', indicative: true },
           schedule: 'none',
           cover: null,
           distanceKm: 0,
@@ -527,5 +544,288 @@ describe('Accounts → Experiences', () => {
     for (const who of [owner, manager, viewer]) {
       expect((await read<{ id: string }[]>('/my/experiences', who.token)).body.map(each => each.id)).toContain(id);
     }
+  });
+});
+
+const readIn = async <T>(path: string, language: string, token?: string): Promise<{ status: number; body: T }> => {
+  const response = await fetch(`${api}${path}`, {
+    headers: { 'accept-language': language, ...(token ? { authorization: `Bearer ${token}` } : {}) },
+  });
+  return { status: response.status, body: (await response.json()) as T };
+};
+
+type Checklist = {
+  experienceId: string;
+  status: string;
+  progress: { done: number; total: number };
+  steps: { key: string; done: boolean; required: boolean }[];
+  publishBlockers: { code: string; message: string }[];
+};
+
+describe('Translations, prices, the checklist and the life of an experience, over HTTP (the experience-catalog storm)', () => {
+  it('translates an experience and reads it in the reader’s language, on its page, its card and the organiser’s list, else in its default', async () => {
+    const organiser = await account();
+    const base = nowhere();
+    const id = await publishedAt(organiser.token, placeAt(base), 'Balade en kayak');
+
+    const translate = (lang: string, body: unknown, token = organiser.token) =>
+      command('PUT', `/experiences/${id}/translations/${lang}`, body, token);
+    expect((await translate('en', { title: 'Kayak tour', description: 'Two hours round the Old Port' })).status).toBe(
+      'SUCCESS',
+    );
+    expect(await translate('fr', { title: 'Kayak', description: 'Le port' })).toMatchObject({
+      status: 'ERROR',
+      error: 'TranslationInDefaultLanguage',
+    });
+    expect(await translate('english', { title: 'Kayak', description: 'Harbour' })).toMatchObject({
+      status: 'ERROR',
+      error: 'InvalidLanguage',
+    });
+    expect(await translate('de', { title: '', description: 'Hafen' })).toMatchObject({
+      status: 'ERROR',
+      error: 'InvalidTitle',
+    });
+    expect(await translate('de', { title: 'Kajak', description: 'Hafen' }, (await account()).token)).toMatchObject({
+      status: 'ERROR',
+      error: 'NotAnExperienceOrganiser',
+    });
+    expect(
+      (await request('PUT', `/experiences/${id}/translations/de`, { title: 'Kajak' }, organiser.token)).status,
+    ).toBe(400);
+
+    expect((await readIn<Record<string, unknown>>(`/experiences/${id}`, 'en-GB,en;q=0.9')).body).toMatchObject({
+      defaultLanguage: 'fr',
+      language: 'en',
+      title: 'Kayak tour',
+      description: 'Two hours round the Old Port',
+      translations: ['en'],
+    });
+    expect((await readIn<Record<string, unknown>>(`/experiences/${id}`, 'de')).body).toMatchObject({
+      language: 'fr',
+      title: 'Balade en kayak',
+      description: 'Deux heures autour du Vieux-Port',
+    });
+    expect((await read<Record<string, unknown>>(`/experiences/${id}`)).body).toMatchObject({
+      language: 'fr',
+      title: 'Balade en kayak',
+    });
+    const near = `/experiences?lat=${base.latitude}&lng=${base.longitude}&radiusKm=5`;
+    expect((await readIn<Page>(near, 'en')).body.experiences).toEqual([
+      expect.objectContaining({ id, title: 'Kayak tour', language: 'en' }),
+    ]);
+    expect((await readIn<Page>(near, 'fr')).body.experiences).toEqual([
+      expect.objectContaining({ id, title: 'Balade en kayak', language: 'fr' }),
+    ]);
+    expect((await readIn<{ id: string; title: string }[]>('/my/experiences', 'en', organiser.token)).body).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id, title: 'Kayak tour', language: 'en' })]),
+    );
+
+    // A translation in a language replaces the one it had.
+    expect((await translate('en', { title: 'Kayaking', description: 'Round the harbour' })).status).toBe('SUCCESS');
+    expect((await readIn<{ title: string }>(`/experiences/${id}`, 'en')).body.title).toBe('Kayaking');
+  });
+
+  it('prices experiences free or per person, reads the price as indicative, and searches the free ones or under a ceiling', async () => {
+    const organiser = await account();
+    const base = nowhere();
+    const free = await publishedAt(organiser.token, placeAt(base, 1), 'Plage');
+    const cheap = await publishedAt(organiser.token, placeAt(base, 2), 'Kayak');
+    const dear = await publishedAt(organiser.token, placeAt(base, 3), 'Voilier');
+    const pounds = await publishedAt(organiser.token, placeAt(base, 4), 'Sailing');
+    const price = (id: string, body: unknown) => command('PUT', `/experiences/${id}/price`, body, organiser.token);
+    expect((await price(cheap, { free: false, perAdult: 2000, perChild: 1000, currency: 'EUR' })).status).toBe(
+      'SUCCESS',
+    );
+    expect((await price(dear, { free: false, perAdult: 9000, currency: 'EUR' })).status).toBe('SUCCESS');
+    expect((await price(pounds, { free: false, perAdult: 1500, currency: 'GBP' })).status).toBe('SUCCESS');
+    expect(await price(dear, { free: false, perAdult: 9000, currency: 'USD' })).toMatchObject({
+      status: 'ERROR',
+      error: 'UnknownCurrency',
+    });
+    expect(await price(dear, { free: false, perAdult: 0, currency: 'EUR' })).toMatchObject({
+      status: 'ERROR',
+      error: 'InvalidPrice',
+    });
+    expect((await request('PUT', `/experiences/${dear}/price`, { perAdult: 10 }, organiser.token)).status).toBe(400);
+    expect((await request('PUT', `/experiences/${dear}/price`, { free: 'no' }, organiser.token)).status).toBe(400);
+
+    expect((await read<{ price: unknown }>(`/experiences/${free}`)).body.price).toEqual({
+      free: true,
+      indicative: true,
+    });
+    expect((await read<{ price: unknown }>(`/experiences/${cheap}`)).body.price).toEqual({
+      free: false,
+      perAdult: 2000,
+      perChild: 1000,
+      currency: 'EUR',
+      indicative: true,
+    });
+    expect((await read<{ price: unknown }>(`/experiences/${dear}`)).body.price).toMatchObject({ perChild: null });
+
+    const at = `lat=${base.latitude}&lng=${base.longitude}&radiusKm=10`;
+    const ids = async (query: string) =>
+      (await read<Page>(`/experiences?${at}${query}`)).body.experiences.map(card => card.id);
+    expect(await ids('')).toEqual([free, cheap, dear, pounds]);
+    expect(await ids('&free=true')).toEqual([free]);
+    expect(await ids('&maxPrice=5000&currency=EUR')).toEqual([free, cheap]);
+    expect(await ids('&maxPrice=9000&currency=EUR')).toEqual([free, cheap, dear]);
+    // Another currency is never converted: under a ceiling in pounds, only the free ones and those in pounds.
+    expect(await ids('&maxPrice=100000&currency=GBP')).toEqual([free, pounds]);
+    expect(await ids('&maxPrice=0&currency=EUR')).toEqual([free]);
+
+    for (const [query, error] of [
+      ['&free=yes', 'InvalidSearchPrice'],
+      ['&maxPrice=5000', 'InvalidSearchPrice'],
+      ['&maxPrice=-1&currency=EUR', 'InvalidSearchPrice'],
+      ['&maxPrice=5000&currency=USD', 'UnknownCurrency'],
+    ]) {
+      expect(await read(`/experiences?${at}${query}`)).toMatchObject({ status: 400, body: { error } });
+    }
+  });
+
+  it('answers the checklist to the organiser side before and after each step, and refuses to publish without a price', async () => {
+    const organiser = await account();
+    const stranger = await account();
+    const id = (await command('POST', '/experiences', {}, organiser.token)).result!.id as string;
+
+    const before = await read<Checklist>(`/experiences/${id}/checklist`, organiser.token);
+    expect(before.status).toBe(200);
+    expect(before.body).toEqual({
+      experienceId: id,
+      status: 'draft',
+      progress: { done: 0, total: 7 },
+      steps: [
+        { key: 'description', done: false, required: true },
+        { key: 'location', done: false, required: true },
+        { key: 'access', done: false, required: true },
+        { key: 'price', done: false, required: true },
+        { key: 'photos', done: false, required: false },
+        { key: 'schedule', done: false, required: false },
+        { key: 'translations', done: false, required: false },
+      ],
+      publishBlockers: [
+        { code: 'ExperienceDescriptionMissing', message: expect.any(String) },
+        { code: 'ExperienceLocationMissing', message: expect.any(String) },
+        { code: 'ExperienceAccessMissing', message: expect.any(String) },
+        { code: 'ExperiencePriceMissing', message: expect.any(String) },
+      ],
+    });
+    expect((await read(`/experiences/${id}/checklist`, stranger.token)).status).toBe(404);
+    expect((await read(`/experiences/${id}/checklist`)).status).toBe(401);
+
+    for (const [method, path, body] of [
+      ['PUT', `/experiences/${id}`, description('Balade en kayak')],
+      ['PUT', `/experiences/${id}/location`, placeAt(nowhere())],
+      ['PUT', `/experiences/${id}/access`, { mode: 'free' }],
+    ] as const) {
+      expect((await command(method, path, body, organiser.token)).status).toBe('SUCCESS');
+    }
+    expect(
+      (await read<Checklist>(`/experiences/${id}/checklist`, organiser.token)).body.publishBlockers.map(b => b.code),
+    ).toEqual(['ExperiencePriceMissing']);
+    expect(await command('POST', `/experiences/${id}/publish`, undefined, organiser.token)).toMatchObject({
+      status: 'ERROR',
+      error: 'ExperiencePriceMissing',
+    });
+
+    for (const [method, path, body] of [
+      ['PUT', `/experiences/${id}/price`, { free: true }],
+      ['PUT', `/experiences/${id}/best-times`, { times: [{ from: '07:00', to: '09:00', crowd: 'quiet' }] }],
+      ['PUT', `/experiences/${id}/translations/en`, { title: 'Kayak tour', description: 'Two hours' }],
+    ] as const) {
+      expect((await command(method, path, body, organiser.token)).status).toBe('SUCCESS');
+    }
+    const after = (await read<Checklist>(`/experiences/${id}/checklist`, organiser.token)).body;
+    expect(after.progress).toEqual({ done: 6, total: 7 });
+    expect(after.steps.filter(step => !step.done).map(step => step.key)).toEqual(['photos']);
+    expect(after.publishBlockers).toEqual([]);
+    expect((await command('POST', `/experiences/${id}/publish`, undefined, organiser.token)).status).toBe('SUCCESS');
+  });
+
+  it('unpublishes an experience: hidden from the search and from others, kept by its organiser, then published again', async () => {
+    const organiser = await account();
+    const stranger = await account();
+    const base = nowhere();
+    const id = await publishedAt(organiser.token, placeAt(base), 'Phare des Baleines');
+    const found = async () =>
+      (await read<Page>(`/experiences?lat=${base.latitude}&lng=${base.longitude}&radiusKm=5`)).body.experiences.map(
+        card => card.id,
+      );
+    expect(await found()).toEqual([id]);
+
+    expect(await command('POST', `/experiences/${id}/unpublish`, undefined, stranger.token)).toMatchObject({
+      status: 'ERROR',
+      error: 'NotAnExperienceOrganiser',
+    });
+    expect((await command('POST', `/experiences/${id}/unpublish`, undefined, organiser.token)).status).toBe('SUCCESS');
+    expect(await command('POST', `/experiences/${id}/unpublish`, undefined, organiser.token)).toMatchObject({
+      status: 'ERROR',
+      error: 'ExperienceNotPublished',
+    });
+    expect(await found()).toEqual([]);
+    expect((await read(`/experiences/${id}`)).status).toBe(404);
+    expect((await read(`/experiences/${id}`, stranger.token)).status).toBe(404);
+    expect((await read(`/experiences/${id}/occurrences`)).status).toBe(404);
+    expect(
+      (await read<{ status: string; unpublishedAt: string }>(`/experiences/${id}`, organiser.token)).body,
+    ).toMatchObject({ status: 'unpublished', unpublishedAt: expect.any(String) });
+
+    expect((await command('POST', `/experiences/${id}/publish`, undefined, organiser.token)).status).toBe('SUCCESS');
+    expect(await found()).toEqual([id]);
+    expect((await read<{ status: string }>(`/experiences/${id}`)).body.status).toBe('published');
+  });
+
+  it('archives an experience for good: every change refused, its occurrences included, and hidden from all but its organiser', async () => {
+    const organiser = await account();
+    const stranger = await account();
+    const base = nowhere();
+    const id = await publishedAt(organiser.token, placeAt(base), 'Fort Boyard');
+    const scheduled = await command(
+      'POST',
+      `/experiences/${id}/occurrences`,
+      { start: `${day(10)}T18:00`, end: `${day(10)}T20:00` },
+      organiser.token,
+    );
+    const [occurrence] = scheduled.result!.ids as string[];
+
+    expect(await command('POST', `/experiences/${id}/archive`, undefined, stranger.token)).toMatchObject({
+      status: 'ERROR',
+      error: 'NotAnExperienceOrganiser',
+    });
+    expect((await command('POST', `/experiences/${id}/archive`, undefined, organiser.token)).status).toBe('SUCCESS');
+
+    for (const [method, path, body] of [
+      ['POST', `/experiences/${id}/archive`, undefined],
+      ['POST', `/experiences/${id}/publish`, undefined],
+      ['POST', `/experiences/${id}/unpublish`, undefined],
+      ['PUT', `/experiences/${id}`, description('Fort')],
+      ['PUT', `/experiences/${id}/translations/en`, { title: 'Fort', description: 'At sea' }],
+      ['PUT', `/experiences/${id}/location`, placeAt(base)],
+      ['PUT', `/experiences/${id}/access`, { mode: 'free' }],
+      ['PUT', `/experiences/${id}/price`, { free: true }],
+      ['PUT', `/experiences/${id}/opening-hours`, { week: {} }],
+      ['PUT', `/experiences/${id}/best-times`, { times: [] }],
+      ['PUT', `/experiences/${id}/photos/order`, { photoIds: [] }],
+      ['POST', `/experiences/${id}/photos/from-url`, { url: 'https://photos.example/fort.jpg' }],
+      ['POST', `/experiences/${id}/occurrences`, { start: `${day(12)}T18:00`, end: `${day(12)}T20:00` }],
+      ['POST', `/occurrences/${occurrence}/cancel`, undefined],
+    ] as const) {
+      expect(await command(method, path, body, organiser.token)).toMatchObject({
+        status: 'ERROR',
+        error: 'ExperienceIsArchived',
+      });
+    }
+
+    expect(
+      (await read<Page>(`/experiences?lat=${base.latitude}&lng=${base.longitude}&radiusKm=5`)).body.experiences,
+    ).toEqual([]);
+    expect((await read(`/experiences/${id}`)).status).toBe(404);
+    expect((await read(`/experiences/${id}`, stranger.token)).status).toBe(404);
+    expect((await read<{ status: string }>(`/experiences/${id}`, organiser.token)).body.status).toBe('archived');
+    // Archiving does not cancel its occurrences in this slice.
+    expect(
+      (await read<Occurrence[]>(`/experiences/${id}/occurrences`, organiser.token)).body.map(each => each.status),
+    ).toEqual(['scheduled']);
+    expect((await read<Checklist>(`/experiences/${id}/checklist`, organiser.token)).body.status).toBe('archived');
   });
 });

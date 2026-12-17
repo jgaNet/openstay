@@ -68,3 +68,25 @@ export class ExperiencePhotoRemovedEvent extends DomainEvent<{
   by: string;
   at: string;
 }> {}
+
+/** An experience's title and description were written, or rewritten, in a language other than its default one. */
+export class ExperienceTranslatedEvent extends DomainEvent<{
+  experienceId: string;
+  language: string;
+  by: string;
+  at: string;
+}> {}
+
+/** An experience's indicative price was set or replaced: free, or a price per adult and optionally per child in a currency. */
+export class ExperiencePricedEvent extends DomainEvent<{
+  experienceId: string;
+  free: boolean;
+  by: string;
+  at: string;
+}> {}
+
+/** A published experience was unpublished: back with its organiser side, no longer found nor read by anyone else. */
+export class ExperienceUnpublishedEvent extends DomainEvent<{ experienceId: string; by: string; at: string }> {}
+
+/** An experience was archived, for good: no longer found nor read by anyone but its organiser side, and changed by nobody. */
+export class ExperienceArchivedEvent extends DomainEvent<{ experienceId: string; by: string; at: string }> {}

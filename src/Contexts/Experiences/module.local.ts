@@ -35,6 +35,15 @@ import { SetExperienceAccessCommandEvent } from '@Contexts/Experiences/Applicati
 import { SetExperienceAccessCommandHandler } from '@Contexts/Experiences/Application/Commands/SetExperienceAccess/SetExperienceAccessCommandHandler';
 import { SetOpeningHoursCommandEvent } from '@Contexts/Experiences/Application/Commands/SetOpeningHours/SetOpeningHoursCommandEvent';
 import { SetOpeningHoursCommandHandler } from '@Contexts/Experiences/Application/Commands/SetOpeningHours/SetOpeningHoursCommandHandler';
+import { TranslateExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/TranslateExperience/TranslateExperienceCommandEvent';
+import { TranslateExperienceCommandHandler } from '@Contexts/Experiences/Application/Commands/TranslateExperience/TranslateExperienceCommandHandler';
+import { PriceExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/PriceExperience/PriceExperienceCommandEvent';
+import { PriceExperienceCommandHandler } from '@Contexts/Experiences/Application/Commands/PriceExperience/PriceExperienceCommandHandler';
+import { UnpublishExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/UnpublishExperience/UnpublishExperienceCommandEvent';
+import { UnpublishExperienceCommandHandler } from '@Contexts/Experiences/Application/Commands/UnpublishExperience/UnpublishExperienceCommandHandler';
+import { ArchiveExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/ArchiveExperience/ArchiveExperienceCommandEvent';
+import { ArchiveExperienceCommandHandler } from '@Contexts/Experiences/Application/Commands/ArchiveExperience/ArchiveExperienceCommandHandler';
+import { GetExperienceChecklistQueryHandler } from '@Contexts/Experiences/Application/Queries/GetExperienceChecklist/GetExperienceChecklistQueryHandler';
 import { IExperienceOrganisers } from '@Contexts/Experiences/Application/Ports/IExperienceOrganisers';
 import { GetExperienceQueryHandler } from '@Contexts/Experiences/Application/Queries/GetExperience/GetExperienceQueryHandler';
 import { GetExperienceOccurrencesQueryHandler } from '@Contexts/Experiences/Application/Queries/GetExperienceOccurrences/GetExperienceOccurrencesQueryHandler';
@@ -45,14 +54,15 @@ import { PostgresExperienceQueries } from '@Contexts/Experiences/Infrastructure/
 import { PostgresExperiences } from '@Contexts/Experiences/Infrastructure/PostgresExperiences';
 
 /**
- * Experiences (ADR 154, ADR 155, the experience-catalog storm), wired to the database: what can be done somewhere, drafted, described,
- * placed, given an access mode, opening hours, best times to visit and dated occurrences, and published by its organiser, and found near
- * a place and on dates by anyone. `organisers` answers, from Accounts,
+ * Experiences (ADR 154, ADR 155, the experience-catalog storm), wired to the database: what can be done somewhere, drafted, described
+ * and translated, placed, given an access mode, an indicative price, opening hours, best times to visit and dated occurrences, published,
+ * unpublished and archived by its organiser, its checklist read by its organiser side, and found near a place, on dates and by price by
+ * anyone. `organisers` answers, from Accounts,
  * what an account is to an organisation and whether it accepted the terms in force (ExperienceOrganisers); `clock` is Akoste's one now.
  * `photoFiles` is the object store the photos' bytes are kept in — the listings' bucket under the experiences' prefix, the local
  * stand-in, or the one that refuses `PhotosNotConfigured` — and `photoFetcher` answers what an address holds, with the guards of a
  * listing photo's; both come from the composition root. Every photo is normalised with sharp before it is kept.
- * Translations, prices, moderation and the reactions to other contexts come with the next slices of the storm.
+ * Moderation and the reactions to other contexts come with the next slices of the storm.
  */
 export function experiencesWiring(
   database: PostgresDatabase,
@@ -86,8 +96,24 @@ export function experiencesWiring(
         handlers: [new SetExperienceAccessCommandHandler(experiences, organisers, clock)],
       },
       {
+        event: TranslateExperienceCommandEvent,
+        handlers: [new TranslateExperienceCommandHandler(experiences, organisers, clock)],
+      },
+      {
+        event: PriceExperienceCommandEvent,
+        handlers: [new PriceExperienceCommandHandler(experiences, organisers, clock)],
+      },
+      {
         event: PublishExperienceCommandEvent,
         handlers: [new PublishExperienceCommandHandler(experiences, organisers, clock)],
+      },
+      {
+        event: UnpublishExperienceCommandEvent,
+        handlers: [new UnpublishExperienceCommandHandler(experiences, organisers, clock)],
+      },
+      {
+        event: ArchiveExperienceCommandEvent,
+        handlers: [new ArchiveExperienceCommandHandler(experiences, organisers, clock)],
       },
       {
         event: SetOpeningHoursCommandEvent,
@@ -103,7 +129,7 @@ export function experiencesWiring(
       },
       {
         event: CancelOccurrenceCommandEvent,
-        handlers: [new CancelOccurrenceCommandHandler(occurrences, organisers, clock)],
+        handlers: [new CancelOccurrenceCommandHandler(experiences, occurrences, organisers, clock)],
       },
       {
         event: AddExperiencePhotoCommandEvent,
@@ -149,6 +175,7 @@ export function experiencesWiring(
       new GetExperienceOccurrencesQueryHandler(queries, organisers),
       new SearchExperiencesQueryHandler(queries),
       new GetMyExperiencesQueryHandler(queries, organisers),
+      new GetExperienceChecklistQueryHandler(queries, organisers, clock),
     ],
     domainEvents: [{ event: ExperiencePhotoRemovedEvent, handlers: [new ExperiencePhotoRemovedHandler(photoFiles)] }],
   });

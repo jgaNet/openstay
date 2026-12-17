@@ -20,6 +20,11 @@ import { ScheduleOccurrencesCommandEvent } from '@Contexts/Experiences/Applicati
 import { SetBestTimesCommandEvent } from '@Contexts/Experiences/Application/Commands/SetBestTimes/SetBestTimesCommandEvent';
 import { SetExperienceAccessCommandEvent } from '@Contexts/Experiences/Application/Commands/SetExperienceAccess/SetExperienceAccessCommandEvent';
 import { SetOpeningHoursCommandEvent } from '@Contexts/Experiences/Application/Commands/SetOpeningHours/SetOpeningHoursCommandEvent';
+import { ArchiveExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/ArchiveExperience/ArchiveExperienceCommandEvent';
+import { PriceExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/PriceExperience/PriceExperienceCommandEvent';
+import { TranslateExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/TranslateExperience/TranslateExperienceCommandEvent';
+import { UnpublishExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/UnpublishExperience/UnpublishExperienceCommandEvent';
+import { GetExperienceChecklistQueryHandler } from '@Contexts/Experiences/Application/Queries/GetExperienceChecklist/GetExperienceChecklistQueryHandler';
 import { GetExperienceOccurrencesQueryHandler } from '@Contexts/Experiences/Application/Queries/GetExperienceOccurrences/GetExperienceOccurrencesQueryHandler';
 import { GetExperienceQueryHandler } from '@Contexts/Experiences/Application/Queries/GetExperience/GetExperienceQueryHandler';
 import { GetMyExperiencesQueryHandler } from '@Contexts/Experiences/Application/Queries/GetMyExperiences/GetMyExperiencesQueryHandler';
@@ -102,9 +107,55 @@ export class FastifyExperiencesController {
     );
   }
 
-  /** Publishes an experience: the operation's result is `{ id }`. */
+  /** Writes an experience's title and description in a language other than its default one: the operation's result is `{ id }`. */
+  async translateExperience(
+    req: FastifyRequest<{ Params: { id: string; lang: string }; Body: { title: string; description: string } }>,
+    reply: FastifyReply,
+  ) {
+    const { title, description } = req.body;
+    return reply.acceptCommand(
+      TranslateExperienceCommandEvent.set({
+        experienceId: req.params.id,
+        language: req.params.lang,
+        title,
+        description,
+      }),
+    );
+  }
+
+  /** Sets an experience's indicative price: the operation's result is `{ id }`. */
+  async priceExperience(
+    req: FastifyRequest<{
+      Params: { id: string };
+      Body: { free: boolean; perAdult?: number | null; perChild?: number | null; currency?: string | null };
+    }>,
+    reply: FastifyReply,
+  ) {
+    const { free, perAdult, perChild, currency } = req.body;
+    return reply.acceptCommand(
+      PriceExperienceCommandEvent.set({
+        experienceId: req.params.id,
+        free,
+        perAdult: perAdult ?? null,
+        perChild: perChild ?? null,
+        currency: currency ?? null,
+      }),
+    );
+  }
+
+  /** Publishes an experience, or publishes it again: the operation's result is `{ id }`. */
   async publishExperience(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(PublishExperienceCommandEvent.set({ experienceId: req.params.id }));
+  }
+
+  /** Unpublishes a published experience: the operation's result is `{ id }`. */
+  async unpublishExperience(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(UnpublishExperienceCommandEvent.set({ experienceId: req.params.id }));
+  }
+
+  /** Archives an experience, for good: the operation's result is `{ id }`. */
+  async archiveExperience(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    return reply.acceptCommand(ArchiveExperienceCommandEvent.set({ experienceId: req.params.id }));
   }
 
   /** Sets, replaces or clears when an experience is open: the operation's result is `{ id }`. */
@@ -216,27 +267,55 @@ export class FastifyExperiencesController {
     return answer(result, reply);
   }
 
-  /** One experience: anyone reads a published one, its organiser side a draft. */
+  /** One experience, in the reader's language: anyone reads a published one, its organiser side any other. */
   async readExperience(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     const result = await this.#module
       .getQuery(GetExperienceQueryHandler)
+      .handle(
+        { experienceId: req.params.id, acceptLanguage: req.headers['accept-language'] ?? null },
+        req.executionContext,
+      );
+    return answer(result, reply);
+  }
+
+  /** The checklist of an experience, for its organiser side. */
+  async readExperienceChecklist(req: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    if (!req.auth.subjectId) return reply.code(401).send({ error: 'NotAllowed', message: 'Authentication required' });
+    const result = await this.#module
+      .getQuery(GetExperienceChecklistQueryHandler)
       .handle({ experienceId: req.params.id }, req.executionContext);
     return answer(result, reply);
   }
 
-  /** A page of the published experiences around a point, for anyone. */
+  /** A page of the published experiences around a point, for anyone, each card in the reader's language. */
   async searchExperiences(req: FastifyRequest<{ Querystring: SearchExperiencesQuery }>, reply: FastifyReply) {
-    const { lat, lng, radiusKm, category, from, to, cursor, limit } = req.query;
-    const result = await this.#module
-      .getQuery(SearchExperiencesQueryHandler)
-      .handle({ lat, lng, radiusKm, category, from, to, cursor, limit }, req.executionContext);
+    const { lat, lng, radiusKm, category, from, to, free, maxPrice, currency, cursor, limit } = req.query;
+    const result = await this.#module.getQuery(SearchExperiencesQueryHandler).handle(
+      {
+        lat,
+        lng,
+        radiusKm,
+        category,
+        from,
+        to,
+        free,
+        maxPrice,
+        currency,
+        cursor,
+        limit,
+        acceptLanguage: req.headers['accept-language'] ?? null,
+      },
+      req.executionContext,
+    );
     return answer(result, reply);
   }
 
-  /** The experiences of the signed-in account's organiser side. */
+  /** The experiences of the signed-in account's organiser side, in the reader's language. */
   async readMyExperiences(req: FastifyRequest, reply: FastifyReply) {
     if (!req.auth.subjectId) return reply.code(401).send({ error: 'NotAllowed', message: 'Authentication required' });
-    const result = await this.#module.getQuery(GetMyExperiencesQueryHandler).handle({}, req.executionContext);
+    const result = await this.#module
+      .getQuery(GetMyExperiencesQueryHandler)
+      .handle({ acceptLanguage: req.headers['accept-language'] ?? null }, req.executionContext);
     return answer(result, reply);
   }
 }

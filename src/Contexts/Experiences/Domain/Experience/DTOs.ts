@@ -1,9 +1,14 @@
+import { CurrencyCode } from '@SharedKernel/Domain/Money';
+
 import { ExperiencePhoto } from './ExperiencePhoto';
 
-/** Where an experience is in its life, in this slice: a draft its organiser prepares, or published, read and found by anyone. */
-export type ExperienceStatus = 'draft' | 'published';
+/**
+ * Where an experience is in its life (the experience-catalog storm): a draft its organiser prepares; published, read and found by
+ * anyone; unpublished, back with its organiser side until it is published again; or archived, for good, changed by nobody.
+ */
+export type ExperienceStatus = 'draft' | 'published' | 'unpublished' | 'archived';
 
-export const EXPERIENCE_STATUSES: readonly ExperienceStatus[] = ['draft', 'published'];
+export const EXPERIENCE_STATUSES: readonly ExperienceStatus[] = ['draft', 'published', 'unpublished', 'archived'];
 
 /** The closed list of an experience's categories (the experience-catalog storm). */
 export const CATEGORIES = [
@@ -88,6 +93,21 @@ export interface BestTime {
   crowd: CrowdLevel;
 }
 
+/** What an experience says in a language other than its default one: its title and its description, each checked as describing does. */
+export interface ExperienceTranslation {
+  /** A language tag (`en`, `de-CH`), never the experience's default language. */
+  language: string;
+  title: string;
+  description: string;
+}
+
+/**
+ * The indicative price of an experience (the experience-catalog storm): free, or a price per adult and optionally per child, in the
+ * minor unit of a currency Akoste knows. Shown as indicative and paid at the organiser's, never on Akoste.
+ */
+export type ExperiencePrice =
+  { free: true } | { free: false; perAdult: number; perChild: number | null; currency: CurrencyCode };
+
 /** An experience as it is kept, with the version it was read at. */
 export interface ExperienceSnapshot {
   id: string;
@@ -109,6 +129,15 @@ export interface ExperienceSnapshot {
   bestTimes: BestTime[];
   /** Its photos, in the organiser's order, the first the cover; none until one is added. */
   photos: ExperiencePhoto[];
+  /** Its title and description in other languages than its default, one each, in the order of their tags. */
+  translations: ExperienceTranslation[];
+  /** Null until it is priced. */
+  price: ExperiencePrice | null;
   draftedAt: string;
+  /** When it was last published; kept when it is unpublished. */
   publishedAt: string | null;
+  /** When it was last unpublished; null when it never was. */
+  unpublishedAt: string | null;
+  /** When it was archived; null until it is. */
+  archivedAt: string | null;
 }

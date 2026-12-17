@@ -6,13 +6,16 @@ import { IExperienceOrganisers } from '@Contexts/Experiences/Application/Ports/I
 import { IExperienceQueries } from '@Contexts/Experiences/Domain/Experience/Ports/IExperienceQueries';
 import { ExperienceView } from '@Contexts/Experiences/Domain/Experience/ReadModels';
 
+export type GetMyExperiencesQuery = { acceptLanguage?: string | null };
+
 /**
  * The experiences of the signed-in account's organiser side, whatever their status: those it drafted for itself and those of every
- * organisation it owns or is a member of, as Accounts says it now, the most recently drafted first.
+ * organisation it owns or is a member of, as Accounts says it now, the most recently drafted first, each in the reader's language when
+ * it is translated into it.
  */
 export class GetMyExperiencesQueryHandler extends QueryHandler<
   IExperienceQueries,
-  Record<string, never>,
+  GetMyExperiencesQuery,
   IResult<ExperienceView[]>
 > {
   constructor(
@@ -22,11 +25,14 @@ export class GetMyExperiencesQueryHandler extends QueryHandler<
     super(queries);
   }
 
-  async execute(_: Record<string, never>, context: ExecutionContext): Promise<IResult<ExperienceView[]>> {
+  async execute(
+    { acceptLanguage = null }: GetMyExperiencesQuery,
+    context: ExecutionContext,
+  ): Promise<IResult<ExperienceView[]>> {
     const by = requireSignedIn(context, 'Experiences');
     if (by.isFailure()) return Result.fail(by.error);
 
     const organisationIds = await this.organisers.organisationIdsOf(by.data.value);
-    return Result.ok(await this.queries.findByOrganisers(by.data.value, organisationIds));
+    return Result.ok(await this.queries.findByOrganisers(by.data.value, organisationIds, acceptLanguage));
   }
 }

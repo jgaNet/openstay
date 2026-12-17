@@ -19,16 +19,21 @@ const view = (change: Partial<ExperienceView>): ExperienceView => ({
   organisationId: null,
   status: 'draft',
   defaultLanguage: null,
+  language: null,
   title: null,
   description: null,
+  translations: [],
   categories: [],
   location: null,
   access: null,
   openingHours: null,
   bestTimes: [],
   photos: [],
+  price: null,
   draftedAt: '2026-12-16T10:00:00.000Z',
   publishedAt: null,
+  unpublishedAt: null,
+  archivedAt: null,
   ...change,
 });
 
@@ -91,5 +96,14 @@ describe('GetExperienceQueryHandler (the experience-catalog storm)', () => {
     }
     // The account that drafted it, no longer a member, reads it no more.
     expect(typeOf((await instance.execute({ experienceId: 'exp-1' }, context('alice'))).error)).toBe('NotFound');
+  });
+
+  it('answers an unpublished or an archived experience to its organiser side only, and to anyone else that there is none', async () => {
+    for (const status of ['unpublished', 'archived'] as const) {
+      const instance = handler(view({ status }));
+      expect((await instance.execute({ experienceId: 'exp-1' }, context('alice'))).isSuccess()).toBe(true);
+      expect(typeOf((await instance.execute({ experienceId: 'exp-1' }, context('bob'))).error)).toBe('NotFound');
+      expect(typeOf((await instance.execute({ experienceId: 'exp-1' }, context())).error)).toBe('NotFound');
+    }
   });
 });

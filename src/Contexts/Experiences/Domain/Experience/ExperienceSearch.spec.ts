@@ -10,6 +10,8 @@ describe('ExperienceSearch (the experience-catalog storm)', () => {
       radiusKm: 25,
       category: null,
       dates: null,
+      free: false,
+      ceiling: null,
       after: null,
       limit: 20,
     });
@@ -45,6 +47,25 @@ describe('ExperienceSearch (the experience-catalog storm)', () => {
     expect(typeOf(on(undefined, '2027-03-01').error)).toBe('InvalidSearchDates');
     expect(typeOf(on('2027-02-30', '2027-03-01').error)).toBe('InvalidSearchDates');
     expect(typeOf(on('01/03/2027', '2027-03-01').error)).toBe('InvalidSearchDates');
+  });
+
+  it('takes free=true, or a ceiling maxPrice with its currency, both given, and refuses anything else by name', () => {
+    const on = (price: { free?: string; maxPrice?: string; currency?: string }) =>
+      ExperienceSearch.create({ lat: '1', lng: '1', ...price });
+    expect(on({ free: 'true' }).data?.value).toMatchObject({ free: true, ceiling: null });
+    expect(on({ maxPrice: '2500', currency: 'EUR' }).data?.value).toMatchObject({
+      free: false,
+      ceiling: { maxPrice: 2500, currency: 'EUR' },
+    });
+    expect(on({ maxPrice: '0', currency: 'JPY' }).data?.value.ceiling).toEqual({ maxPrice: 0, currency: 'JPY' });
+    expect(typeOf(on({ free: 'false' }).error)).toBe('InvalidSearchPrice');
+    expect(typeOf(on({ free: 'yes' }).error)).toBe('InvalidSearchPrice');
+    expect(typeOf(on({ maxPrice: '2500' }).error)).toBe('InvalidSearchPrice');
+    expect(typeOf(on({ currency: 'EUR' }).error)).toBe('InvalidSearchPrice');
+    expect(typeOf(on({ maxPrice: '-1', currency: 'EUR' }).error)).toBe('InvalidSearchPrice');
+    expect(typeOf(on({ maxPrice: '12.5', currency: 'EUR' }).error)).toBe('InvalidSearchPrice');
+    expect(typeOf(on({ maxPrice: '2500', currency: 'USD' }).error)).toBe('UnknownCurrency');
+    expect(typeOf(on({ maxPrice: '2500', currency: 'eur' }).error)).toBe('UnknownCurrency');
   });
 
   it('measures distances along the Earth and bounds a box that holds the whole circle', () => {

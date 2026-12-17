@@ -1,6 +1,8 @@
 import { IResult, Result, ValueObject } from '@Architecture/Domain';
+import { CURRENCY_CODES, CurrencyCode } from '@SharedKernel/Domain/Money';
 
 import { CATEGORIES, Category } from './DTOs';
+import { UnknownCurrency } from './ExperienceExceptions';
 import {
   InvalidCursor,
   InvalidLimit,
@@ -8,6 +10,7 @@ import {
   InvalidSearchCategory,
   InvalidSearchDates,
   InvalidSearchPoint,
+  InvalidSearchPrice,
   SearchDatesTooFarApart,
 } from './ExperienceSearchExceptions';
 import { isCalendarDay } from './OpeningHoursRules';
@@ -32,13 +35,26 @@ export interface SearchDates {
   to: string;
 }
 
-/** What a search of published experiences asks: a point, a radius, a category or none, days or none, where its page starts, and its size. */
+/** A price ceiling: the most per adult, in the minor unit of one currency. */
+export interface SearchCeiling {
+  maxPrice: number;
+  currency: CurrencyCode;
+}
+
+/**
+ * What a search of published experiences asks: a point, a radius, a category or none, days or none, free ones only or not, a price
+ * ceiling or none, where its page starts, and its size.
+ */
 export interface ExperienceSearchDetails {
   latitude: number;
   longitude: number;
   radiusKm: number;
   category: Category | null;
   dates: SearchDates | null;
+  /** Only the free experiences. */
+  free: boolean;
+  /** Only the free experiences, and those priced in its currency at most its price per adult; prices are never converted. */
+  ceiling: SearchCeiling | null;
   after: SearchPosition | null;
   limit: number;
 }
@@ -66,7 +82,8 @@ function numberOf(raw: unknown): number | null {
 /**
  * A search of the published experiences around a point (the experience-catalog storm): a latitude and a longitude, both given, in
  * degrees; a radius in kilometres, 25 when left out, at most 100; a category of the closed list or none; days `from` and `to`, both
- * given or neither, `to` on or after `from` and at most 31 days after it; a cursor a previous page
+ * given or neither, `to` on or after `from` and at most 31 days after it; `free=true` or nothing; a ceiling `maxPrice`, a whole number
+ * from 0 in the minor unit of `currency`, a currency Akoste knows, both given or neither; a cursor a previous page
  * answered, or none for the first page; a page of 1 to 50, 20 when left out. Each wrong value is refused by its own name.
  */
 export class ExperienceSearch extends ValueObject<ExperienceSearchDetails> {
@@ -77,6 +94,9 @@ export class ExperienceSearch extends ValueObject<ExperienceSearchDetails> {
     category?: unknown;
     from?: unknown;
     to?: unknown;
+    free?: unknown;
+    maxPrice?: unknown;
+    currency?: unknown;
     cursor?: unknown;
     limit?: unknown;
   }): IResult<ExperienceSearch> {
@@ -106,6 +126,22 @@ export class ExperienceSearch extends ValueObject<ExperienceSearchDetails> {
       dates = { from, to };
     }
 
+    if (raw.free !== undefined && raw.free !== 'true' && raw.free !== true) {
+      return Result.fail(new InvalidSearchPrice({ free: raw.free }));
+    }
+    const free = raw.free !== undefined;
+
+    let ceiling: SearchCeiling | null = null;
+    if (raw.maxPrice !== undefined || raw.currency !== undefined) {
+      const maxPrice = numberOf(raw.maxPrice);
+      if (maxPrice === null || !Number.isSafeInteger(maxPrice) || maxPrice < 0 || raw.currency === undefined) {
+        return Result.fail(new InvalidSearchPrice({ maxPrice: raw.maxPrice, currency: raw.currency }));
+      }
+      const currency = CURRENCY_CODES.find(each => each === raw.currency);
+      if (!currency) return Result.fail(new UnknownCurrency(raw.currency));
+      ceiling = { maxPrice, currency };
+    }
+
     const limit = raw.limit === undefined ? LIMIT_DEFAULT : numberOf(raw.limit);
     if (limit === null || !Number.isInteger(limit) || limit < 1 || limit > LIMIT_MAX) {
       return Result.fail(new InvalidLimit(raw.limit));
@@ -114,7 +150,9 @@ export class ExperienceSearch extends ValueObject<ExperienceSearchDetails> {
     const after = raw.cursor === undefined ? null : positionOf(raw.cursor);
     if (raw.cursor !== undefined && after === null) return Result.fail(new InvalidCursor(raw.cursor));
 
-    return Result.ok(new ExperienceSearch({ latitude, longitude, radiusKm, category, dates, after, limit }));
+    return Result.ok(
+      new ExperienceSearch({ latitude, longitude, radiusKm, category, dates, free, ceiling, after, limit }),
+    );
   }
 
   /** The box of the map the circle of the search is inside: the place a store looks first, before the distance is measured. */
@@ -147,6 +185,9 @@ export class ExperienceSearch extends ValueObject<ExperienceSearchDetails> {
       a.category === b.category &&
       a.dates?.from === b.dates?.from &&
       a.dates?.to === b.dates?.to &&
+      a.free === b.free &&
+      a.ceiling?.maxPrice === b.ceiling?.maxPrice &&
+      a.ceiling?.currency === b.ceiling?.currency &&
       a.limit === b.limit &&
       a.after?.distanceKm === b.after?.distanceKm &&
       a.after?.id === b.after?.id

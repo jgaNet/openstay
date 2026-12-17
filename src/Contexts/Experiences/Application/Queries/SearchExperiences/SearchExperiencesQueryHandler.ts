@@ -13,22 +13,31 @@ export type SearchExperiencesQuery = {
   category?: string;
   from?: string;
   to?: string;
+  free?: string;
+  maxPrice?: string;
+  currency?: string;
   cursor?: string;
   limit?: string;
+  /** The reader's languages, which each card's title is read in when the experience is translated into one. */
+  acceptLanguage?: string | null;
 };
 
 /**
  * A page of the published experiences around a point, for anyone (the experience-catalog storm): the nearest first, then by id, with
- * the cursor of the next page; on dates when it gives them. A search that makes no sense is refused by the rule it breaks.
+ * the cursor of the next page; on dates, free ones only or under a price ceiling when it says so. A search that makes no sense is
+ * refused by the rule it breaks.
  */
 export class SearchExperiencesQueryHandler extends QueryHandler<
   IExperienceQueries,
   SearchExperiencesQuery,
   IResult<ExperienceSearchPage>
 > {
-  async execute(query: SearchExperiencesQuery, _context: ExecutionContext): Promise<IResult<ExperienceSearchPage>> {
+  async execute(
+    { acceptLanguage = null, ...query }: SearchExperiencesQuery,
+    _context: ExecutionContext,
+  ): Promise<IResult<ExperienceSearchPage>> {
     const search = ExperienceSearch.create(query);
     if (search.isFailure()) return Result.fail(search.error);
-    return Result.ok(await this.queries.searchPublished(search.data));
+    return Result.ok(await this.queries.searchPublished(search.data, acceptLanguage));
   }
 }

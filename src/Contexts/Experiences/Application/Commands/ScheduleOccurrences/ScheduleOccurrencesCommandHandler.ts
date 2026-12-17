@@ -13,7 +13,8 @@ import { IExperienceOccurrenceRepository } from '@Contexts/Experiences/Domain/Ex
 import { ScheduleOccurrencesCommandEvent } from './ScheduleOccurrencesCommandEvent';
 
 /**
- * Schedules occurrences of an experience, as its organiser: the experience is read for its organiser and the time zone of its place,
+ * Schedules occurrences of an experience, as its organiser, while it is not archived (the experience says so: ExperienceIsArchived):
+ * the experience is read for its organiser and the time zone of its place,
  * the schedule is expanded and decided by ExperienceOccurrence, and every occurrence it creates is saved in the one transaction — a
  * refusal or a failed save creates none. Its answer is the ids of the occurrences, the first to start first.
  */
@@ -34,13 +35,17 @@ export class ScheduleOccurrencesCommandHandler extends CommandHandler<ScheduleOc
     const experience = await experienceOf(this.experiences, payload.experienceId);
     if (experience.isFailure()) return experience;
 
+    const actor = await actorIn(experience.data.organiser.organisationId, by.data, this.organisers);
+    const changeable = experience.data.occurrencesChangeableBy(actor);
+    if (changeable.isFailure()) return changeable;
+
     const scheduled = ExperienceOccurrence.schedule({
       experience: {
         id: payload.experienceId,
         organiser: experience.data.organiser,
         timeZone: experience.data.timeZone,
       },
-      by: await actorIn(experience.data.organiser.organisationId, by.data, this.organisers),
+      by: actor,
       request: {
         start: payload.start,
         end: payload.end,

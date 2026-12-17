@@ -84,3 +84,19 @@ export class SearchDatesTooFarApart extends Exception {
     });
   }
 }
+
+/**
+ * A search on price asks `free=true` for the free experiences only, or a ceiling: `maxPrice`, a whole number from 0 in the minor unit of
+ * `currency`, both given.
+ */
+export class InvalidSearchPrice extends Exception {
+  constructor(price: unknown) {
+    super({
+      service: 'Experiences',
+      type: 'InvalidSearchPrice',
+      message:
+        'A search on price gives free=true, or maxPrice (a whole number from 0, in the minor unit) with its currency',
+      context: { price },
+    });
+  }
+}

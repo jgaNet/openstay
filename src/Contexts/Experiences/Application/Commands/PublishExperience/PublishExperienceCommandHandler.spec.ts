@@ -7,6 +7,8 @@ import { DraftExperienceCommandEvent } from '@Contexts/Experiences/Application/C
 import { DraftExperienceCommandHandler } from '@Contexts/Experiences/Application/Commands/DraftExperience/DraftExperienceCommandHandler';
 import { LocateExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/LocateExperience/LocateExperienceCommandEvent';
 import { LocateExperienceCommandHandler } from '@Contexts/Experiences/Application/Commands/LocateExperience/LocateExperienceCommandHandler';
+import { PriceExperienceCommandEvent } from '@Contexts/Experiences/Application/Commands/PriceExperience/PriceExperienceCommandEvent';
+import { PriceExperienceCommandHandler } from '@Contexts/Experiences/Application/Commands/PriceExperience/PriceExperienceCommandHandler';
 import { SetExperienceAccessCommandEvent } from '@Contexts/Experiences/Application/Commands/SetExperienceAccess/SetExperienceAccessCommandEvent';
 import { SetExperienceAccessCommandHandler } from '@Contexts/Experiences/Application/Commands/SetExperienceAccess/SetExperienceAccessCommandHandler';
 import { IExperienceOrganisers } from '@Contexts/Experiences/Application/Ports/IExperienceOrganisers';
@@ -44,6 +46,7 @@ function handlers(
     describe: new DescribeExperienceCommandHandler(experiences, organisers, clock),
     locate: new LocateExperienceCommandHandler(experiences, organisers, clock),
     access: new SetExperienceAccessCommandHandler(experiences, organisers, clock),
+    price: new PriceExperienceCommandHandler(experiences, organisers, clock),
     publish: new PublishExperienceCommandHandler(experiences, organisers, clock),
   };
 }
@@ -88,6 +91,14 @@ async function readied(h: ReturnType<typeof handlers>, id: string, by: string) {
       )
     ).data,
   ).toEqual({ id });
+  expect(
+    (
+      await h.price.execute(
+        PriceExperienceCommandEvent.set({ experienceId: id, free: false, perAdult: 2500, currency: 'EUR' }),
+        context(by),
+      )
+    ).data,
+  ).toEqual({ id });
 }
 
 describe('The experience commands (the experience-catalog storm)', () => {
@@ -107,7 +118,8 @@ describe('The experience commands (the experience-catalog storm)', () => {
       draftedAt: NOW.toISOString(),
       publishedAt: NOW.toISOString(),
       access: { mode: 'external', bookingUrl: 'https://k.example' },
-      version: 5,
+      price: { free: false, perAdult: 2500, perChild: null, currency: 'EUR' },
+      version: 6,
     });
   });
 

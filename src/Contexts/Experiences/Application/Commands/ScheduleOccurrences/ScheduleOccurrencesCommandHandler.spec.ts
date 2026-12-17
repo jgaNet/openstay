@@ -57,7 +57,7 @@ async function handlers(permissions: Record<string, Permission> = {}, { placed =
     experiences,
     occurrences,
     schedule: new ScheduleOccurrencesCommandHandler(experiences, occurrences, organisers, clock),
-    cancel: new CancelOccurrenceCommandHandler(occurrences, organisers, clock),
+    cancel: new CancelOccurrenceCommandHandler(experiences, occurrences, organisers, clock),
   };
 }
 
@@ -143,5 +143,25 @@ describe('ScheduleOccurrencesCommandHandler and CancelOccurrenceCommandHandler (
 
     now = new Date('2027-03-06T20:00:00.000Z');
     expect(typeOf((await cancel(ids[0], 'alice')).error)).toBe('OccurrenceOver');
+  });
+
+  it('refuses to schedule or cancel the occurrences of an archived experience (ExperienceIsArchived), and changes nothing', async () => {
+    const h = await handlers();
+    const event = ScheduleOccurrencesCommandEvent.set({ experienceId: h.experienceId, ...weekly });
+    const ids = ((await h.schedule.execute(event, context('alice'))).data as { ids: string[] }).ids;
+
+    const experience = (await h.experiences.findById(h.experienceId))!;
+    experience.archive({ id: new Id('alice'), permission: null }, now);
+    await h.experiences.save(experience);
+
+    expect(typeOf((await h.schedule.execute(event, context('alice'))).error)).toBe('ExperienceIsArchived');
+    expect(typeOf((await h.schedule.execute(event, context('bob'))).error)).toBe('NotAnExperienceOrganiser');
+    expect(
+      typeOf(
+        (await h.cancel.execute(CancelOccurrenceCommandEvent.set({ occurrenceId: ids[0] }), context('alice'))).error,
+      ),
+    ).toBe('ExperienceIsArchived');
+    expect(h.occurrences.kept.size).toBe(4);
+    expect(h.occurrences.kept.get(ids[0])).toMatchObject({ status: 'scheduled' });
   });
 });

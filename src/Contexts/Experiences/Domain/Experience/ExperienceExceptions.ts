@@ -161,25 +161,28 @@ export class InvalidBookingAddress extends Exception {
   }
 }
 
-/** Only a draft is published: an experience already published is not published again. */
+/** A draft or an unpublished experience is published: one already published is not published again. */
 export class ExperienceCannotBePublished extends Exception {
   constructor(status: string) {
     super({
       service: 'Experiences',
       type: 'ExperienceCannotBePublished',
-      message: 'Only a draft experience can be published',
+      message: 'Only a draft or an unpublished experience can be published',
       context: { status },
     });
   }
 }
 
-/** An experience is published once it is described (its checklist). */
+/**
+ * An experience is published once it is described (its checklist), and translated once it is described, since a translation is in
+ * another language than the one it is described in.
+ */
 export class ExperienceDescriptionMissing extends Exception {
-  constructor() {
+  constructor(before = 'publishing it') {
     super({
       service: 'Experiences',
       type: 'ExperienceDescriptionMissing',
-      message: 'Describe the experience before publishing it',
+      message: `Describe the experience before ${before}`,
       context: {},
     });
   }
@@ -208,6 +211,85 @@ export class ExperienceAccessMissing extends Exception {
       type: 'ExperienceAccessMissing',
       message: 'Set how the experience is attended before publishing it',
       context: {},
+    });
+  }
+}
+
+/** An experience is published once it is priced, free or at an indicative price (its checklist). */
+export class ExperiencePriceMissing extends Exception {
+  constructor() {
+    super({
+      service: 'Experiences',
+      type: 'ExperiencePriceMissing',
+      message: 'Say whether the experience is free, or give its indicative price, before publishing it',
+      context: {},
+    });
+  }
+}
+
+/** Only a published experience is unpublished. */
+export class ExperienceNotPublished extends Exception {
+  constructor(status: string) {
+    super({
+      service: 'Experiences',
+      type: 'ExperienceNotPublished',
+      message: 'Only a published experience can be unpublished',
+      context: { status },
+    });
+  }
+}
+
+/** An archived experience is archived for good: nothing of it changes any more, its occurrences included. */
+export class ExperienceIsArchived extends Exception {
+  constructor() {
+    super({
+      service: 'Experiences',
+      type: 'ExperienceIsArchived',
+      message: 'The experience is archived: it no longer changes',
+      context: {},
+    });
+  }
+}
+
+/**
+ * A translation is in another language than the experience's default one: the text in its default language is the experience's own,
+ * which describing it changes.
+ */
+export class TranslationInDefaultLanguage extends Exception {
+  constructor(language: string) {
+    super({
+      service: 'Experiences',
+      type: 'TranslationInDefaultLanguage',
+      message: 'The experience is described in this language: describe it again to change its own text',
+      context: { language },
+    });
+  }
+}
+
+/**
+ * An indicative price is free, or a price per adult that is a whole number above 0 and optionally a price per child that is a whole
+ * number from 0, both at most 100,000,000 in the minor unit of its currency.
+ */
+export class InvalidPrice extends Exception {
+  constructor(reason: string, given: unknown) {
+    super({
+      service: 'Experiences',
+      type: 'InvalidPrice',
+      message:
+        'A price is free, or a whole number above 0 per adult and optionally a whole number from 0 per child, in the minor unit of its currency',
+      context: { reason, given },
+    });
+  }
+}
+
+/** An experience is priced in a currency Akoste knows, by its code in capitals. */
+export class UnknownCurrency extends Exception {
+  constructor(currency: unknown) {
+    super({
+      service: 'Experiences',
+      type: 'UnknownCurrency',
+      message: 'The currency is one of CHF, EUR, GBP or JPY, in capitals',
+      context: { currency },
     });
   }
 }

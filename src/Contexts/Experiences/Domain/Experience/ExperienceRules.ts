@@ -1,8 +1,20 @@
 import { IResult, Result } from '@Architecture/Domain';
 import { normaliseLanguageTag } from '@SharedKernel/Domain/LanguageTag';
+import { CURRENCY_CODES } from '@SharedKernel/Domain/Money';
 
-import { ACCESS_MODES, CATEGORIES, Category, ExperienceAccess, ExperienceDescription, ExperiencePlace } from './DTOs';
 import {
+  ACCESS_MODES,
+  CATEGORIES,
+  Category,
+  ExperienceAccess,
+  ExperienceDescription,
+  ExperiencePlace,
+  ExperiencePrice,
+  ExperienceTranslation,
+} from './DTOs';
+import {
+  InvalidPrice,
+  UnknownCurrency,
   BookingAddressMissing,
   InvalidAddress,
   InvalidBookingAddress,
@@ -152,4 +164,51 @@ function isHttps(text: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * A translation (the experience-catalog storm, as a listing's): a language tag, a title and a description, each checked by the rule
+ * describing follows; trimmed where a blank is a refusal. Whether the language is the experience's default is the experience's to say.
+ */
+export function checkTranslation(raw: {
+  language: unknown;
+  title: unknown;
+  description: unknown;
+}): IResult<ExperienceTranslation> {
+  const language = normaliseLanguageTag(typeof raw.language === 'string' ? raw.language.trim() : null);
+  if (language === null) return Result.fail(new InvalidLanguage(raw.language));
+  const title = trimmedWithin(raw.title, TITLE_MAX_LENGTH);
+  if (title === null) return Result.fail(new InvalidTitle(raw.title));
+  const description = trimmedWithin(raw.description, DESCRIPTION_MAX_LENGTH);
+  if (description === null) {
+    return Result.fail(new InvalidDescription(typeof raw.description === 'string' ? [...raw.description].length : 0));
+  }
+  return Result.ok({ language, title, description });
+}
+
+/** The most an indicative price says per person, in the minor unit of its currency: a million euros, pounds or francs. */
+export const PRICE_MAX = 100_000_000;
+
+const isWhole = (value: unknown, min: number): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= min && value <= PRICE_MAX;
+
+/**
+ * An indicative price (the experience-catalog storm): free, with no amount (amounts given are not kept); or a price per adult above 0,
+ * a price per child from 0 or none, whole numbers of at most 100,000,000 in the minor unit of a currency Akoste knows (`UnknownCurrency`); every other value
+ * is refused as `InvalidPrice`.
+ */
+export function checkPrice(raw: {
+  free: unknown;
+  perAdult?: unknown;
+  perChild?: unknown;
+  currency?: unknown;
+}): IResult<ExperiencePrice> {
+  if (raw.free === true) return Result.ok({ free: true });
+  if (raw.free !== false) return Result.fail(new InvalidPrice('free is true or false', raw.free));
+  if (!isWhole(raw.perAdult, 1)) return Result.fail(new InvalidPrice('perAdult', raw.perAdult));
+  const perChild = raw.perChild ?? null;
+  if (perChild !== null && !isWhole(perChild, 0)) return Result.fail(new InvalidPrice('perChild', raw.perChild));
+  const currency = CURRENCY_CODES.find(each => each === raw.currency);
+  if (!currency) return Result.fail(new UnknownCurrency(raw.currency));
+  return Result.ok({ free: false, perAdult: raw.perAdult, perChild, currency });
 }

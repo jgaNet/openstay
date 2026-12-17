@@ -107,7 +107,7 @@ async function account(at = api): Promise<string> {
 /** A point of its own for each search, so that suites never meet. */
 const point = () => ({ latitude: -30 - Math.random() * 20, longitude: 100 + Math.random() * 40 });
 
-/** An experience drafted by `token`, described, placed at `where` and given free access: its id. */
+/** An experience drafted by `token`, described, placed at `where`, given free access and priced free: its id. */
 async function experience(token: string, where = point(), at = api): Promise<string> {
   const id = (await command('POST', '/experiences', {}, token, at)).result!.id as string;
   const steps: [string, string, unknown][] = [
@@ -122,6 +122,7 @@ async function experience(token: string, where = point(), at = api): Promise<str
       { ...where, address: 'Quai', city: 'La Rochelle', country: 'FR', timeZone: 'Europe/Paris' },
     ],
     ['PUT', `/experiences/${id}/access`, { mode: 'free' }],
+    ['PUT', `/experiences/${id}/price`, { free: true }],
   ];
   for (const [method, path, body] of steps)
     expect((await command(method, path, body, token, at)).status).toBe('SUCCESS');

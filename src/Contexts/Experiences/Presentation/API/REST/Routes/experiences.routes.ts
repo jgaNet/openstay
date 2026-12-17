@@ -20,6 +20,10 @@ import {
   DraftExperienceBodySchema,
   ExperienceParamsSchema,
   GetExperienceResSchema,
+  GetExperienceChecklistResSchema,
+  PriceExperienceBodySchema,
+  TranslateExperienceBodySchema,
+  TranslationParamsSchema,
   GetMyExperiencesResSchema,
   LocateExperienceBodySchema,
   SearchExperiencesQuerySchema,
@@ -28,8 +32,8 @@ import {
 } from '@Contexts/Experiences/Presentation/API/REST/Routes/experiences.routes.schema';
 
 /**
- * Mounted at the root, with the full paths: the experiences, their photos, their occurrences, their search, and the signed-in account's
- * own.
+ * Mounted at the root, with the full paths: the experiences, their translations, their price, their life (published, unpublished,
+ * archived), their checklist, their photos, their occurrences, their search, and the signed-in account's own.
  */
 export const experienceRoutes = function (
   fastify: FastifyInstance,
@@ -107,10 +111,56 @@ export const experienceRoutes = function (
     experiences.setExperienceAccess.bind(experiences),
   );
 
+  fastify.put(
+    '/experiences/:id/translations/:lang',
+    {
+      schema: {
+        tags: ['experiences'],
+        params: TranslationParamsSchema,
+        body: TranslateExperienceBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    experiences.translateExperience.bind(experiences),
+  );
+
+  fastify.put(
+    '/experiences/:id/price',
+    {
+      schema: {
+        tags: ['experiences'],
+        params: ExperienceParamsSchema,
+        body: PriceExperienceBodySchema,
+        response: AcceptedResSchema,
+      },
+    },
+    experiences.priceExperience.bind(experiences),
+  );
+
   fastify.post(
     '/experiences/:id/publish',
     { schema: { tags: ['experiences'], params: ExperienceParamsSchema, response: AcceptedResSchema } },
     experiences.publishExperience.bind(experiences),
+  );
+
+  fastify.post(
+    '/experiences/:id/unpublish',
+    { schema: { tags: ['experiences'], params: ExperienceParamsSchema, response: AcceptedResSchema } },
+    experiences.unpublishExperience.bind(experiences),
+  );
+
+  fastify.post(
+    '/experiences/:id/archive',
+    { schema: { tags: ['experiences'], params: ExperienceParamsSchema, response: AcceptedResSchema } },
+    experiences.archiveExperience.bind(experiences),
+  );
+
+  fastify.get(
+    '/experiences/:id/checklist',
+    {
+      schema: { tags: ['experiences'], params: ExperienceParamsSchema, response: GetExperienceChecklistResSchema },
+    },
+    experiences.readExperienceChecklist.bind(experiences),
   );
 
   fastify.put(

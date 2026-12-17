@@ -59,6 +59,35 @@ export const SetExperienceAccessBodySchema = {
   },
 } as const;
 
+/** An experience's id and the language of a translation, in the path. */
+export const TranslationParamsSchema = {
+  type: 'object',
+  required: ['id', 'lang'],
+  properties: { id: { type: 'string' }, lang: { type: 'string', description: 'A language tag such as en or de-CH.' } },
+} as const;
+
+/** Translates an experience: its title and description in the language of the path. */
+export const TranslateExperienceBodySchema = {
+  type: 'object',
+  required: ['title', 'description'],
+  properties: {
+    title: { type: 'string' },
+    description: { type: 'string' },
+  },
+} as const;
+
+/** Sets an experience's indicative price: free, or per adult and optionally per child, in the minor unit of a currency. */
+export const PriceExperienceBodySchema = {
+  type: 'object',
+  required: ['free'],
+  properties: {
+    free: { type: 'boolean' },
+    perAdult: { type: ['number', 'null'], description: 'For a priced one: a whole number above 0, in the minor unit.' },
+    perChild: { type: ['number', 'null'], description: 'A whole number from 0, in the minor unit, or none.' },
+    currency: { type: ['string', 'null'], description: 'CHF, EUR, GBP or JPY.' },
+  },
+} as const;
+
 /** An occurrence's id, in the path. */
 export const OccurrenceParamsSchema = ExperienceParamsSchema;
 
@@ -194,6 +223,13 @@ export const SearchExperiencesQuerySchema = {
     category: { type: 'string' },
     from: { type: 'string', description: 'YYYY-MM-DD: the first day searched, a local day of each place.' },
     to: { type: 'string', description: 'YYYY-MM-DD: the last day searched, at most 31 days after from.' },
+    free: { type: 'string', description: 'true: the free experiences only.' },
+    maxPrice: {
+      type: 'string',
+      description:
+        'The most per adult, in the minor unit of currency: the free experiences and those priced in that currency at most this. Other currencies are not converted.',
+    },
+    currency: { type: 'string', description: 'The currency of maxPrice: CHF, EUR, GBP or JPY.' },
     cursor: { type: 'string' },
     limit: { type: 'string' },
   },
@@ -229,6 +265,20 @@ const BestTimeSchema = {
     to: { type: 'string' },
     crowd: { type: 'string' },
   },
+} as const;
+
+/** An indicative price as it is read: free, or per adult and per child in the minor unit of its currency; always indicative. */
+const PriceSchema = {
+  type: ['object', 'null'],
+  required: ['free', 'indicative'],
+  properties: {
+    free: { type: 'boolean' },
+    perAdult: { type: 'integer' },
+    perChild: { type: ['integer', 'null'] },
+    currency: { type: 'string' },
+    indicative: { type: 'boolean' },
+  },
+  description: 'Null until it is priced. Paid at the organiser’s, never on Akoste.',
 } as const;
 
 /** A photo as it is read: its id, its stable public address, its type, its size in bytes, and when it was added, ISO 8601. */
@@ -280,16 +330,21 @@ const ExperienceSchema = {
     'organisationId',
     'status',
     'defaultLanguage',
+    'language',
     'title',
     'description',
+    'translations',
     'categories',
     'location',
     'access',
     'openingHours',
     'bestTimes',
     'photos',
+    'price',
     'draftedAt',
     'publishedAt',
+    'unpublishedAt',
+    'archivedAt',
   ],
   properties: {
     id: { type: 'string' },
@@ -297,8 +352,13 @@ const ExperienceSchema = {
     organisationId: { type: ['string', 'null'] },
     status: { type: 'string' },
     defaultLanguage: { type: ['string', 'null'] },
+    language: {
+      type: ['string', 'null'],
+      description: 'The language title and description are in: the best match for Accept-Language, else the default.',
+    },
     title: { type: ['string', 'null'] },
     description: { type: ['string', 'null'] },
+    translations: { type: 'array', items: { type: 'string' }, description: 'The languages it is translated into.' },
     categories: { type: 'array', items: { type: 'string' } },
     location: {
       type: ['object', 'null'],
@@ -320,8 +380,11 @@ const ExperienceSchema = {
     openingHours: OpeningHoursSchema,
     bestTimes: { type: 'array', items: BestTimeSchema },
     photos: { type: 'array', items: PhotoSchema, description: "In its organiser's order, the first the cover." },
+    price: PriceSchema,
     draftedAt: { type: 'string' },
     publishedAt: { type: ['string', 'null'] },
+    unpublishedAt: { type: ['string', 'null'] },
+    archivedAt: { type: ['string', 'null'] },
   },
 } as const;
 
@@ -353,14 +416,28 @@ export const SearchExperiencesResSchema = {
         type: 'array',
         items: {
           type: 'object',
-          required: ['id', 'title', 'categories', 'city', 'country', 'accessMode', 'schedule', 'cover', 'distanceKm'],
+          required: [
+            'id',
+            'title',
+            'language',
+            'categories',
+            'city',
+            'country',
+            'accessMode',
+            'price',
+            'schedule',
+            'cover',
+            'distanceKm',
+          ],
           properties: {
             id: { type: 'string' },
             title: { type: 'string' },
+            language: { type: 'string' },
             categories: { type: 'array', items: { type: 'string' } },
             city: { type: 'string' },
             country: { type: 'string' },
             accessMode: { type: 'string' },
+            price: PriceSchema,
             schedule: { type: 'string', description: 'occurrences, opening-hours, or none: found on every date.' },
             cover: { ...PhotoSchema, type: ['object', 'null'], description: 'The first of its photos, or null.' },
             distanceKm: { type: 'number' },
@@ -371,4 +448,40 @@ export const SearchExperiencesResSchema = {
     },
   },
   400: ErrorSchema,
+} as const;
+
+export const GetExperienceChecklistResSchema = {
+  200: {
+    type: 'object',
+    required: ['experienceId', 'status', 'progress', 'steps', 'publishBlockers'],
+    properties: {
+      experienceId: { type: 'string' },
+      status: { type: 'string' },
+      progress: {
+        type: 'object',
+        required: ['done', 'total'],
+        properties: { done: { type: 'integer' }, total: { type: 'integer' } },
+      },
+      steps: {
+        type: 'array',
+        description: 'description, location, access, price (required); photos, schedule, translations (recommended).',
+        items: {
+          type: 'object',
+          required: ['key', 'done', 'required'],
+          properties: { key: { type: 'string' }, done: { type: 'boolean' }, required: { type: 'boolean' } },
+        },
+      },
+      publishBlockers: {
+        type: 'array',
+        description: 'What publishing refuses now, in the order it refuses it.',
+        items: {
+          type: 'object',
+          required: ['code', 'message'],
+          properties: { code: { type: 'string' }, message: { type: 'string' } },
+        },
+      },
+    },
+  },
+  401: ErrorSchema,
+  404: ErrorSchema,
 } as const;

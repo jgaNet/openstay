@@ -1,11 +1,14 @@
 import { ConcurrencyConflictException, IResult, Result } from '@Architecture/Domain';
 import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+import { CurrencyCode } from '@SharedKernel/Domain/Money';
 
 import {
   AccessMode,
   BestTime,
+  ExperiencePrice,
   ExperienceSnapshot,
   ExperienceStatus,
+  ExperienceTranslation,
   OpeningHours,
 } from '@Contexts/Experiences/Domain/Experience/DTOs';
 import { Experience } from '@Contexts/Experiences/Domain/Experience/Experience';
@@ -35,10 +38,29 @@ export type ExperienceRow = {
   opening_hours_json: string | null;
   best_times_json: string;
   photos_json: string;
+  translations_json: string;
+  price_free: boolean | null;
+  price_per_adult: number | null;
+  price_per_child: number | null;
+  price_currency: string | null;
   drafted_at: string;
   published_at: string | null;
+  unpublished_at: string | null;
+  archived_at: string | null;
   version: number;
 };
+
+/** The indicative price of a row, or null when it was never priced. */
+export function priceOf(row: ExperienceRow): ExperiencePrice | null {
+  if (row.price_free === null) return null;
+  if (row.price_free) return { free: true };
+  return {
+    free: false,
+    perAdult: row.price_per_adult!,
+    perChild: row.price_per_child,
+    currency: row.price_currency as CurrencyCode,
+  };
+}
 
 /** A row as the experience it was saved as, with its version. */
 export function experienceSnapshotOf(row: ExperienceRow): ExperienceSnapshot {
@@ -77,8 +99,12 @@ export function experienceSnapshotOf(row: ExperienceRow): ExperienceSnapshot {
     openingHours: row.opening_hours_json === null ? null : (JSON.parse(row.opening_hours_json) as OpeningHours),
     bestTimes: JSON.parse(row.best_times_json) as BestTime[],
     photos: JSON.parse(row.photos_json) as ExperiencePhoto[],
+    translations: JSON.parse(row.translations_json) as ExperienceTranslation[],
+    price: priceOf(row),
     draftedAt: row.drafted_at,
     publishedAt: row.published_at,
+    unpublishedAt: row.unpublished_at,
+    archivedAt: row.archived_at,
   };
 }
 
@@ -101,7 +127,14 @@ function columnsOf(s: ExperienceSnapshot): unknown[] {
     s.openingHours === null ? null : JSON.stringify(s.openingHours),
     JSON.stringify(s.bestTimes),
     JSON.stringify(s.photos),
+    JSON.stringify(s.translations),
+    s.price === null ? null : s.price.free,
+    s.price && !s.price.free ? s.price.perAdult : null,
+    s.price && !s.price.free ? s.price.perChild : null,
+    s.price && !s.price.free ? s.price.currency : null,
     s.publishedAt,
+    s.unpublishedAt,
+    s.archivedAt,
   ];
 }
 
@@ -123,8 +156,9 @@ export class PostgresExperiences implements IExperienceRepository {
         ? await this.database.run(
             `INSERT INTO experiences (id, account_id, organisation_id, drafted_at, status, default_language, title, description,
                categories_json, latitude, longitude, address, city, country, time_zone, access_mode, booking_url, opening_hours_json,
-               best_times_json, photos_json, published_at, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+               best_times_json, photos_json, translations_json, price_free, price_per_adult, price_per_child, price_currency,
+               published_at, unpublished_at, archived_at, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
              ON CONFLICT (id) DO NOTHING`,
             s.id,
             s.accountId,
@@ -135,7 +169,8 @@ export class PostgresExperiences implements IExperienceRepository {
         : await this.database.run(
             `UPDATE experiences SET status = ?, default_language = ?, title = ?, description = ?, categories_json = ?, latitude = ?,
                longitude = ?, address = ?, city = ?, country = ?, time_zone = ?, access_mode = ?, booking_url = ?, opening_hours_json = ?,
-               best_times_json = ?, photos_json = ?, published_at = ?,
+               best_times_json = ?, photos_json = ?, translations_json = ?, price_free = ?, price_per_adult = ?, price_per_child = ?,
+               price_currency = ?, published_at = ?, unpublished_at = ?, archived_at = ?,
                version = ? WHERE id = ? AND version = ?`,
             ...columnsOf(s),
             s.version + 1,

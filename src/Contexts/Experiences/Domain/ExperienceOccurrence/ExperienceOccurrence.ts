@@ -190,6 +190,11 @@ export class ExperienceOccurrence extends AggregateRoot {
     return new ExperienceOccurrence(new Id(id), version, rest);
   }
 
+  /** The experience it is an occurrence of. */
+  get experienceId(): string {
+    return this.#experienceId;
+  }
+
   /** The organiser of its experience, as it was when it was scheduled: an experience's organiser never changes. */
   get organiser(): ExperienceOrganiser {
     return { ...this.#organiser };

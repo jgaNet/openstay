@@ -7,33 +7,41 @@ import {
   ExperienceAccess,
   ExperienceDescription,
   ExperiencePlace,
+  ExperiencePrice,
   ExperienceSnapshot,
   ExperienceStatus,
+  ExperienceTranslation,
   OpeningHours,
 } from './DTOs';
 import {
   ExperienceAccessSetEvent,
+  ExperienceArchivedEvent,
   ExperienceDescribedEvent,
   ExperienceDraftedEvent,
   ExperienceLocatedEvent,
+  ExperiencePricedEvent,
   ExperiencePublishedEvent,
+  ExperienceTranslatedEvent,
+  ExperienceUnpublishedEvent,
   BestTimesSetEvent,
   ExperiencePhotoAddedEvent,
   ExperiencePhotoRemovedEvent,
   ExperiencePhotosReorderedEvent,
   OpeningHoursSetEvent,
 } from './ExperienceEvents';
+import { publishBlockers } from './ExperienceChecklist';
 import {
-  ExperienceAccessMissing,
   ExperienceCannotBePublished,
   ExperienceDescriptionMissing,
-  ExperienceLocationMissing,
+  ExperienceIsArchived,
+  ExperienceNotPublished,
   NotAnExperienceOrganiser,
+  TranslationInDefaultLanguage,
 } from './ExperienceExceptions';
 import { ExperiencePhoto, ExperiencePhotoOrigin, MAX_EXPERIENCE_PHOTOS } from './ExperiencePhoto';
 import { InvalidPhotoOrder, PhotoNotFound, TooManyPhotos } from './ExperiencePhotoExceptions';
 import { ExperiencePhotoFile } from './ExperiencePhotoFile';
-import { checkAccess, checkDescription, checkPlace } from './ExperienceRules';
+import { checkAccess, checkDescription, checkPlace, checkPrice, checkTranslation } from './ExperienceRules';
 import { checkBestTimes, checkOpeningHours } from './OpeningHoursRules';
 import { ExperienceActor, ExperienceOrganiser, mayChange } from './Organiser';
 
@@ -43,7 +51,10 @@ import { ExperienceActor, ExperienceOrganiser, mayChange } from './Organiser';
  * place, given an access mode, and published once its checklist is complete and its publisher accepted the terms in force. Its id is
  * born here. A permanent one says when it is open (its opening hours and the dates it is closed) and when it is best visited; an event's
  * dated occurrences are aggregates of their own (ExperienceOccurrence). Its photos are a listing's: twenty at most, in its organiser's
- * order, the first the cover, their bytes in the object store. Translations, prices and moderation come with later slices of the storm.
+ * order, the first the cover, their bytes in the object store. Its title and description are translated into other languages, read in
+ * the reader's when there is one; it has an indicative price, free or per person, which publishing requires. Its organiser unpublishes
+ * it and publishes it again, or archives it for good: an archived experience refuses every change, its occurrences' included.
+ * Moderation comes with a later slice of the storm.
  */
 export class Experience extends AggregateRoot {
   readonly #organiser: ExperienceOrganiser;
@@ -55,7 +66,11 @@ export class Experience extends AggregateRoot {
   #openingHours: OpeningHours | null;
   #bestTimes: BestTime[];
   #photos: ExperiencePhoto[];
+  #translations: ExperienceTranslation[];
+  #price: ExperiencePrice | null;
   #publishedAt: string | null;
+  #unpublishedAt: string | null;
+  #archivedAt: string | null;
 
   private constructor(id: Id, version: number, s: Omit<ExperienceSnapshot, 'id' | 'version'>) {
     super(id, version);
@@ -68,7 +83,11 @@ export class Experience extends AggregateRoot {
     this.#openingHours = s.openingHours ? copyHours(s.openingHours) : null;
     this.#bestTimes = copyTimes(s.bestTimes);
     this.#photos = s.photos.map(photo => ({ ...photo }));
+    this.#translations = s.translations.map(each => ({ ...each }));
+    this.#price = s.price ? { ...s.price } : null;
     this.#publishedAt = s.publishedAt;
+    this.#unpublishedAt = s.unpublishedAt;
+    this.#archivedAt = s.archivedAt;
   }
 
   /**
@@ -89,8 +108,12 @@ export class Experience extends AggregateRoot {
       openingHours: null,
       bestTimes: [],
       photos: [],
+      translations: [],
+      price: null,
       draftedAt: at,
       publishedAt: null,
+      unpublishedAt: null,
+      archivedAt: null,
     });
     experience.record(
       ExperienceDraftedEvent.set({
@@ -116,9 +139,15 @@ export class Experience extends AggregateRoot {
     if (rest.openingHours && checkOpeningHours(rest.openingHours).isFailure()) throw corrupted('opening hours');
     if (!Array.isArray(rest.bestTimes) || checkBestTimes(rest.bestTimes).isFailure()) throw corrupted('best times');
     if (!Array.isArray(rest.photos) || !photosSound(rest.photos)) throw corrupted('photos');
+    if (!Array.isArray(rest.translations) || !translationsSound(rest.translations, rest.description?.defaultLanguage)) {
+      throw corrupted('translations');
+    }
+    if (rest.price && checkPrice(rest.price).isFailure()) throw corrupted('price');
+    // Published before a price was required, an experience stays published without one: the price is checked when it is published.
     if (rest.status === 'published' && (!rest.description || !rest.place || !rest.access || !rest.publishedAt)) {
       throw corrupted('published without its checklist');
     }
+    if (rest.status === 'archived' && !rest.archivedAt) throw corrupted('archived without its time');
     return new Experience(new Id(id), version, rest);
   }
 
@@ -140,18 +169,24 @@ export class Experience extends AggregateRoot {
     return this.#photos.map(photo => ({ ...photo }));
   }
 
-  /** Its organiser says what the experience says of itself, replacing what it said. */
+  /**
+   * Its organiser says what the experience says of itself, replacing what it said. A translation in the language it is now described
+   * in is dropped: that text is the experience's own.
+   */
   describe(by: ExperienceActor, description: ExperienceDescription, at: Date): IResult<string> {
-    if (!mayChange(this.#organiser, by)) return Result.fail(new NotAnExperienceOrganiser());
+    const changeable = this.#changeableBy(by);
+    if (changeable.isFailure()) return Result.fail(changeable.error);
 
     this.#description = { ...description, categories: [...description.categories] };
+    this.#translations = this.#translations.filter(each => each.language !== description.defaultLanguage);
     this.record(ExperienceDescribedEvent.set({ experienceId: this._id.value, by: by.id.value, at: at.toISOString() }));
     return Result.ok(this._id.value);
   }
 
   /** Its organiser places the experience on the map, or moves it, with its address and the time zone of its place. */
   locate(by: ExperienceActor, place: ExperiencePlace, at: Date): IResult<string> {
-    if (!mayChange(this.#organiser, by)) return Result.fail(new NotAnExperienceOrganiser());
+    const changeable = this.#changeableBy(by);
+    if (changeable.isFailure()) return Result.fail(changeable.error);
 
     this.#place = { ...place };
     this.record(
@@ -168,7 +203,8 @@ export class Experience extends AggregateRoot {
 
   /** Its organiser says how a person attends the experience: free, or booked at the organiser's own address. */
   setAccess(by: ExperienceActor, access: ExperienceAccess, at: Date): IResult<string> {
-    if (!mayChange(this.#organiser, by)) return Result.fail(new NotAnExperienceOrganiser());
+    const changeable = this.#changeableBy(by);
+    if (changeable.isFailure()) return Result.fail(changeable.error);
 
     this.#access = { ...access };
     this.record(
@@ -187,7 +223,8 @@ export class Experience extends AggregateRoot {
    * replacing what it said; null clears them. Whatever its status.
    */
   setOpeningHours(by: ExperienceActor, hours: OpeningHours | null, at: Date): IResult<string> {
-    if (!mayChange(this.#organiser, by)) return Result.fail(new NotAnExperienceOrganiser());
+    const changeable = this.#changeableBy(by);
+    if (changeable.isFailure()) return Result.fail(changeable.error);
 
     this.#openingHours = hours ? copyHours(hours) : null;
     this.record(
@@ -206,7 +243,8 @@ export class Experience extends AggregateRoot {
    * Purely shown: it never hides the experience from a search.
    */
   setBestTimes(by: ExperienceActor, times: BestTime[], at: Date): IResult<string> {
-    if (!mayChange(this.#organiser, by)) return Result.fail(new NotAnExperienceOrganiser());
+    const changeable = this.#changeableBy(by);
+    if (changeable.isFailure()) return Result.fail(changeable.error);
 
     this.#bestTimes = copyTimes(times);
     this.record(
@@ -221,16 +259,71 @@ export class Experience extends AggregateRoot {
   }
 
   /**
-   * Its organiser publishes a draft once its checklist is complete — described, placed, its access mode set — each missing step
-   * refused by its own name, in that order — and once the publisher accepted the terms in force (`terms`, as Accounts says it when the
-   * command runs; request 98). An experience already published is not published again.
+   * Its organiser translates the experience's title and description into a language other than its default one, each checked as
+   * describing checks them; a translation in that language is replaced. The experience is described first, in its default language
+   * (`ExperienceDescriptionMissing`), and its default language is not translated into (`TranslationInDefaultLanguage`): describing
+   * changes that text. Whatever its status until it is archived.
+   */
+  translate(by: ExperienceActor, translation: ExperienceTranslation, at: Date): IResult<string> {
+    const changeable = this.#changeableBy(by);
+    if (changeable.isFailure()) return Result.fail(changeable.error);
+    if (!this.#description) return Result.fail(new ExperienceDescriptionMissing('translating it'));
+    if (translation.language === this.#description.defaultLanguage) {
+      return Result.fail(new TranslationInDefaultLanguage(translation.language));
+    }
+
+    this.#translations = [
+      ...this.#translations.filter(each => each.language !== translation.language),
+      { ...translation },
+    ].sort((a, b) => (a.language < b.language ? -1 : a.language > b.language ? 1 : 0));
+    this.record(
+      ExperienceTranslatedEvent.set({
+        experienceId: this._id.value,
+        language: translation.language,
+        by: by.id.value,
+        at: at.toISOString(),
+      }),
+    );
+    return Result.ok(this._id.value);
+  }
+
+  /**
+   * Its organiser gives the experience its indicative price — free, or per adult and optionally per child in a currency — replacing
+   * the one it had. Shown as indicative; nothing is paid on Akoste.
+   */
+  price(by: ExperienceActor, price: ExperiencePrice, at: Date): IResult<string> {
+    const changeable = this.#changeableBy(by);
+    if (changeable.isFailure()) return Result.fail(changeable.error);
+
+    this.#price = { ...price };
+    this.record(
+      ExperiencePricedEvent.set({
+        experienceId: this._id.value,
+        free: price.free,
+        by: by.id.value,
+        at: at.toISOString(),
+      }),
+    );
+    return Result.ok(this._id.value);
+  }
+
+  /**
+   * Its organiser publishes a draft, or publishes again an unpublished experience, once its checklist is complete — described,
+   * placed, its access mode set, priced — each missing step refused by its own name, in that order (ExperienceChecklist) — and once
+   * the publisher accepted the terms in force (`terms`, as Accounts says it when the command runs; request 98). An experience already
+   * published is not published again; an archived one never is.
    */
   publish(by: ExperienceActor, terms: TermsStanding, at: Date): IResult<string> {
-    if (!mayChange(this.#organiser, by)) return Result.fail(new NotAnExperienceOrganiser());
-    if (this.#status !== 'draft') return Result.fail(new ExperienceCannotBePublished(this.#status));
-    if (!this.#description) return Result.fail(new ExperienceDescriptionMissing());
-    if (!this.#place) return Result.fail(new ExperienceLocationMissing());
-    if (!this.#access) return Result.fail(new ExperienceAccessMissing());
+    const changeable = this.#changeableBy(by);
+    if (changeable.isFailure()) return Result.fail(changeable.error);
+    if (this.#status === 'published') return Result.fail(new ExperienceCannotBePublished(this.#status));
+    const [blocker] = publishBlockers({
+      description: this.#description !== null,
+      location: this.#place !== null,
+      access: this.#access !== null,
+      price: this.#price !== null,
+    });
+    if (blocker) return Result.fail(blocker);
     const accepted = acceptedTerms(terms);
     if (accepted.isFailure()) return Result.fail(accepted.error);
 
@@ -241,12 +334,52 @@ export class Experience extends AggregateRoot {
   }
 
   /**
+   * Its organiser unpublishes a published experience: it is back with its organiser side, no longer found nor read by anyone else,
+   * until it is published again. Any other status is refused (`ExperienceNotPublished`).
+   */
+  unpublish(by: ExperienceActor, at: Date): IResult<string> {
+    const changeable = this.#changeableBy(by);
+    if (changeable.isFailure()) return Result.fail(changeable.error);
+    if (this.#status !== 'published') return Result.fail(new ExperienceNotPublished(this.#status));
+
+    this.#status = 'unpublished';
+    this.#unpublishedAt = at.toISOString();
+    this.record(
+      ExperienceUnpublishedEvent.set({ experienceId: this._id.value, by: by.id.value, at: this.#unpublishedAt }),
+    );
+    return Result.ok(this._id.value);
+  }
+
+  /**
+   * Its organiser archives the experience, whatever its status but archived: for good, it is no longer found nor read by anyone but
+   * its organiser side, and nothing of it changes any more. Its occurrences are not cancelled.
+   */
+  archive(by: ExperienceActor, at: Date): IResult<string> {
+    const changeable = this.#changeableBy(by);
+    if (changeable.isFailure()) return Result.fail(changeable.error);
+
+    this.#status = 'archived';
+    this.#archivedAt = at.toISOString();
+    this.record(ExperienceArchivedEvent.set({ experienceId: this._id.value, by: by.id.value, at: this.#archivedAt }));
+    return Result.ok(this._id.value);
+  }
+
+  /**
+   * Whether `by` may change the experience's occurrences now — schedule them or cancel one: its organiser side
+   * (`NotAnExperienceOrganiser`), while it is not archived (`ExperienceIsArchived`).
+   */
+  occurrencesChangeableBy(by: ExperienceActor): IResult<undefined> {
+    return this.#changeableBy(by);
+  }
+
+  /**
    * Whether `by` may add photos to the experience now, and how many more it takes: its organiser side only
-   * (`NotAnExperienceOrganiser`). Asked before a single byte is fetched or kept, so that a caller the experience refuses has nothing
+   * (`NotAnExperienceOrganiser`), until it is archived (`ExperienceIsArchived`). Asked before a single byte is fetched or kept, so that a caller the experience refuses has nothing
    * fetched or stored; the experience decides again on each photo it is given.
    */
   photoRoomFor(by: ExperienceActor): IResult<number> {
-    if (!mayChange(this.#organiser, by)) return Result.fail(new NotAnExperienceOrganiser());
+    const changeable = this.#changeableBy(by);
+    if (changeable.isFailure()) return Result.fail(changeable.error);
     return Result.ok(Math.max(0, MAX_EXPERIENCE_PHOTOS - this.#photos.length));
   }
 
@@ -276,7 +409,8 @@ export class Experience extends AggregateRoot {
     at: Date,
     origin?: ExperiencePhotoOrigin,
   ): IResult<ExperiencePhoto> {
-    if (!mayChange(this.#organiser, by)) return Result.fail(new NotAnExperienceOrganiser());
+    const changeable = this.#changeableBy(by);
+    if (changeable.isFailure()) return Result.fail(changeable.error);
     if (this.#photos.length >= MAX_EXPERIENCE_PHOTOS) return Result.fail(new TooManyPhotos(MAX_EXPERIENCE_PHOTOS));
 
     const photo: ExperiencePhoto = {
@@ -306,7 +440,8 @@ export class Experience extends AggregateRoot {
    * (`InvalidPhotoOrder`). Records `ExperiencePhotosReordered`.
    */
   reorderPhotos(by: ExperienceActor, photoIds: unknown, at: Date): IResult<undefined> {
-    if (!mayChange(this.#organiser, by)) return Result.fail(new NotAnExperienceOrganiser());
+    const changeable = this.#changeableBy(by);
+    if (changeable.isFailure()) return Result.fail(changeable.error);
     if (!Array.isArray(photoIds) || photoIds.some(each => typeof each !== 'string')) {
       return Result.fail(new InvalidPhotoOrder(photoIds));
     }
@@ -334,7 +469,8 @@ export class Experience extends AggregateRoot {
    * object's key, so that the reaction removes the object once the fact is durable.
    */
   removePhoto(by: ExperienceActor, photoId: string, at: Date): IResult<undefined> {
-    if (!mayChange(this.#organiser, by)) return Result.fail(new NotAnExperienceOrganiser());
+    const changeable = this.#changeableBy(by);
+    if (changeable.isFailure()) return Result.fail(changeable.error);
     const photo = this.#photos.find(each => each.id === photoId);
     if (!photo) return Result.fail(new PhotoNotFound(photoId));
 
@@ -351,6 +487,13 @@ export class Experience extends AggregateRoot {
     return Result.ok();
   }
 
+  /** Whether `by` changes the experience now: its organiser side (`NotAnExperienceOrganiser`), until it is archived (ExperienceIsArchived). */
+  #changeableBy(by: ExperienceActor): IResult<undefined> {
+    if (!mayChange(this.#organiser, by)) return Result.fail(new NotAnExperienceOrganiser());
+    if (this.#status === 'archived') return Result.fail(new ExperienceIsArchived());
+    return Result.ok();
+  }
+
   toSnapshot(): ExperienceSnapshot {
     return {
       id: this._id.value,
@@ -364,8 +507,12 @@ export class Experience extends AggregateRoot {
       openingHours: this.#openingHours ? copyHours(this.#openingHours) : null,
       bestTimes: copyTimes(this.#bestTimes),
       photos: this.#photos.map(photo => ({ ...photo })),
+      translations: this.#translations.map(each => ({ ...each })),
+      price: this.#price ? { ...this.#price } : null,
       draftedAt: this.#draftedAt,
       publishedAt: this.#publishedAt,
+      unpublishedAt: this.#unpublishedAt,
+      archivedAt: this.#archivedAt,
     };
   }
 }
@@ -393,6 +540,19 @@ function photosSound(photos: ExperiencePhoto[]): boolean {
         Boolean(photo.id && photo.key && photo.url) &&
         ExperiencePhotoFile.isType(photo.type) &&
         !Number.isNaN(Date.parse(photo.addedAt)),
+    )
+  );
+}
+
+/** Whether stored translations are translations: each checked, each in its own language, none in the default one. */
+function translationsSound(translations: ExperienceTranslation[], defaultLanguage: string | undefined): boolean {
+  return (
+    new Set(translations.map(each => each.language)).size === translations.length &&
+    translations.every(
+      each =>
+        each.language !== defaultLanguage &&
+        checkTranslation(each).isSuccess() &&
+        checkTranslation(each).data?.language === each.language,
     )
   );
 }
