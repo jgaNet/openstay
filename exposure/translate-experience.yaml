@@ -1,0 +1,16 @@
+operation: TranslateExperience
+context: Experiences
+mcp:
+  name: translate_experience
+  description: >-
+    Gives an experience of the organiser's a title and a description in another language (translationLanguage, a BCP 47
+    tag other than its default language: TranslationInDefaultLanguage otherwise). A reader whose language matches reads
+    them. Answers the experience in that language.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

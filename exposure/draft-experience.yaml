@@ -1,0 +1,17 @@
+operation: DraftExperience
+context: Experiences
+mcp:
+  name: draft_experience
+  description: >-
+    Drafts a new experience for the signed-in organiser — something to do somewhere, permanent (a viewpoint, a trail, a
+    museum) or dated (a concert, a guided walk) — or, with organisationId, for an organisation they own or manage
+    (NotAnExperienceOrganiser otherwise). A draft is empty and shown to nobody: follow get_experience_checklist, then
+    publish_experience on the organiser's approval. Answers the experience as the organiser reads it.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

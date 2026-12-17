@@ -11,7 +11,9 @@ mcp:
     and expiresAt its validUntil, from create_booking_quote; arguments may carry an idempotencyKey, and carry the
     traveller's own introduction (introduction) for a listing hosted for free and the event (eventType, from
     get_event_types) for an event venue. For a publication or
-    an archiving: "PublishListing" or "ArchiveListing", intentionId the listing's id and its digest; no arguments. For a
+    an archiving: "PublishListing" or "ArchiveListing", intentionId the listing's id and its digest; no arguments. For an
+    experience's: "PublishExperience" or "ArchiveExperience", intentionId the experience's id and the digest get_experience
+    answers; no arguments. For a
     booking of the person's: "CancelBooking" or "AcceptBookingRequest", intentionId the booking's id and the digest
     get_booking answers; no arguments. For its payment: "PayBooking", "DeclarePaidDirectly" or "ConfirmTransfer",
     intentionId the booking's id and the digest get_booking_payment answers, never get_booking's; no arguments. For a
@@ -20,7 +22,7 @@ mcp:
     checkOut (YYYY-MM-DD) as previewed. For a refund: "RefundBooking", intentionId the booking's id, the digest
     preview_refund answers, and arguments amount (in cents) and reason. For bank details: "ApplyBankDetailsProposal",
     intentionId the proposal's id and its digest; no arguments. For an administrator's decision: "VerifyListing" or
-    "ReinstateListing" with arguments note, "RefuseListingVerification" with arguments reason, "DismissReport",
+    "ReinstateListing" or "ReinstateExperience" with arguments note, "RefuseListingVerification" with arguments reason, "DismissReport",
     "UpholdReport", "ConfirmAppeal" or "ReverseAppeal" with arguments note; intentionId the listing's or the report's id, and the digest the read answers. For a
     message to accounts: "MessageAccounts", intentionId the audience's kind, the digest count_audience answers, and arguments
     text and, for chosen accounts, accountIds.

@@ -88,6 +88,13 @@ the same at every start.
   the command prices it (the same rehearsal, run without saving), what it costs now, and the digest an approval binds to. Paying
   itself runs on the person's approval too (`pay_booking`, L4, bound to the payment's digest, ADR 112): the tool starts the payment
   and answers the provider's page, where the person pays; a transfer to the host stays the person's, at their bank.
+- **The organiser's journey over an experience, and the traveller's search** ([`experienceOperations.ts`](experienceOperations.ts),
+  the experience-catalog storm): the commands of Experiences an organiser sends about an experience, each the REST route's body
+  with the experience's id beside it, answering the experience as the organiser reads it afterwards; its occurrences and photos,
+  answering what the command answers; its checklist, the organiser's own, its page (with the `digest` an approval binds to) and
+  `search_experiences` around a point and on dates; Moderation's `report_experience`. `publish_experience`, `archive_experience`
+  and an administrator's `reinstate_experience` run on an approval, as a listing's do, and Experiences runs them when the person
+  grants (its own reaction to Accounts' ApprovalGranted).
 - **The package a directory installs** is [`plugins/akoste`](../../../plugins/akoste/README.md) (ADR 114): the manifest,
   the skills, the MCP configuration; [`plugin.spec.ts`](plugin.spec.ts) holds it to the catalogue (every tool a skill or a review
   case names exists, the engaging ones with `request_approval`, the scopes at the link those of ADR 113), and the published

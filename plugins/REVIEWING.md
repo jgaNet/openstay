@@ -46,8 +46,8 @@ is the most common rejection, so this data is created once and kept:
 
 ## What is already in place
 
-- The package: manifest, listing (fr and en), 15 skills, 5 positive and 3 negative cases, commerce statement, release notes.
-- The server: Streamable HTTP at `/mcp`, OAuth (mixed access), 175 tools, each with `readOnlyHint`, `destructiveHint` and
+- The package: manifest, listing (fr and en), 17 skills, 5 positive and 3 negative cases, commerce statement, release notes.
+- The server: Streamable HTTP at `/mcp`, OAuth (mixed access), 247 tools, each with `readOnlyHint`, `destructiveHint` and
   `openWorldHint`; `yarn plugin:discover https://api.akoste.exostic.com/mcp` ends with « the server publishes this contract ».
 - The pages: `/support/`, `/privacy/` (the data the tools return: email, booking dates and amounts, the other party's contact,
   the IBAN read back to its host), `/terms/`, in French and English, all answering 200.

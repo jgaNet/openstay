@@ -1,0 +1,18 @@
+operation: ArchiveExperience
+context: Experiences
+mcp:
+  name: archive_experience
+  description: >-
+    Archives an experience of the organiser's, for good: it changes no more and is never published again; its
+    occurrences stay as they are. On the organiser's approval: read the experience first with get_experience (its digest
+    binds the approval to it as it is), ask the approval with request_approval (operation "ArchiveExperience",
+    intentionId the experience's id, its digest, an expiresAt), and call with the approvalId once they granted on
+    Akoste's page. Answers the experience, archived.
+  read_only: false
+  risk: L3
+  approval: required
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

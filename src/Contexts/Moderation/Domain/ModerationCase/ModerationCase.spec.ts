@@ -114,6 +114,107 @@ describe('ModerationCase: listings', () => {
   });
 });
 
+const shown = { isShown: true, isOrganiser: false };
+const experience = (subjectId = 'e1') => ModerationCase.open({ kind: 'experience', subjectId });
+const reportOf = (
+  moderationCase: ModerationCase,
+  overrides: Partial<Parameters<ModerationCase['reportExperience']>[0]> = {},
+) =>
+  moderationCase.reportExperience({
+    reporterId: 'r1',
+    ownerId: 'organiser',
+    reason: 'scam',
+    at,
+    reporter: shown,
+    ...overrides,
+  });
+
+describe('ModerationCase: experiences (the experience-catalog storm)', () => {
+  it('keeps an open report of the experience, with its id, and records that it was made, of kind experience', () => {
+    const moderationCase = experience();
+    const result = reportOf(moderationCase, { details: 'Asked for cash on the day' });
+    if (result.isFailure()) throw result.error;
+
+    expect(moderationCase.toSnapshot()).toMatchObject({
+      kind: 'experience',
+      subjectId: 'e1',
+      reports: [
+        { id: result.data, reporterId: 'r1', reason: 'scam', details: 'Asked for cash on the day', status: 'OPEN' },
+      ],
+    });
+    const events = moderationCase.pullDomainEvents();
+    expect(events.map(e => e.constructor.name)).toEqual(['ReportMadeEvent']);
+    expect(events[0].payload).toMatchObject({ reportId: result.data, kind: 'experience', reporterId: 'r1' });
+  });
+
+  it('refuses its organiser side by name, and one not shown to anyone as not found, recording nothing', () => {
+    const moderationCase = experience();
+    expect(refusalOf(reportOf(moderationCase, { reporter: { isShown: true, isOrganiser: true } }))).toBe(
+      'CannotReportThisExperience',
+    );
+    expect(refusalOf(reportOf(moderationCase, { reporter: { isShown: false, isOrganiser: true } }))).toBe(
+      'CannotReportThisExperience',
+    );
+    expect(refusalOf(reportOf(moderationCase, { reporter: { isShown: false, isOrganiser: false } }))).toBe('NotFound');
+    expect(moderationCase.pullDomainEvents()).toEqual([]);
+  });
+
+  it('refuses a reason outside the list and details over 1,000 characters, by their names', () => {
+    expect(refusalOf(reportOf(experience(), { reason: 'boring' }))).toBe('InvalidExperienceReportReason');
+    expect(refusalOf(reportOf(experience(), { details: 'x'.repeat(1001) }))).toBe('InvalidExperienceReportDetails');
+    expect(reportOf(experience(), { details: 'x'.repeat(1000) }).isSuccess()).toBe(true);
+  });
+
+  it('refuses a second open report by the same account (ExperienceAlreadyReported), and keeps one by each other account', () => {
+    const moderationCase = experience();
+    expect(reportOf(moderationCase).isSuccess()).toBe(true);
+    expect(refusalOf(reportOf(moderationCase))).toBe('ExperienceAlreadyReported');
+    expect(reportOf(moderationCase, { reporterId: 'r2' }).isSuccess()).toBe(true);
+  });
+
+  it('upholds an experience report with its kind, for the consumers to act on', () => {
+    const moderationCase = experience();
+    const made = reportOf(moderationCase);
+    moderationCase.pullDomainEvents();
+    expect(moderationCase.uphold({ reportId: made.data!, note: 'A scam', by: 'admin', at: later }).isSuccess()).toBe(
+      true,
+    );
+    expect(moderationCase.pullDomainEvents()[0].payload).toMatchObject({ kind: 'experience', subjectId: 'e1' });
+  });
+
+  it('keeps the account that drafted the experience as its owner, who appeals an upheld decision as a listing’s host does (ADR 154)', () => {
+    const moderationCase = experience();
+    const made = reportOf(moderationCase);
+    if (made.isFailure()) throw made.error;
+    expect(moderationCase.ownerId).toBe('organiser');
+    moderationCase.uphold({ reportId: made.data, note: 'A scam', by: 'admin', at: later });
+    moderationCase.pullDomainEvents();
+
+    expect(refusalOf(moderationCase.appeal({ reportId: made.data, by: 'r1', reason: 'Mine', at: later }))).toBe(
+      'NotTheOwner',
+    );
+    const appealed = moderationCase.appeal({ reportId: made.data, by: 'organiser', reason: 'It is real', at: later });
+    if (appealed.isFailure()) throw appealed.error;
+    moderationCase.pullDomainEvents();
+
+    const reversed = moderationCase.reverseAppeal({
+      reportId: made.data,
+      note: 'Checked again',
+      by: 'admin-2',
+      at: later,
+    });
+    if (reversed.isFailure()) throw reversed.error;
+    const [event] = moderationCase.pullDomainEvents();
+    expect(event.constructor.name).toBe('AppealReversedEvent');
+    expect(event.payload).toMatchObject({
+      kind: 'experience',
+      subjectId: 'e1',
+      ownerId: 'organiser',
+      reporterIds: ['r1'],
+    });
+  });
+});
+
 describe('ModerationCase: messages and reviews', () => {
   it('keeps a report on the id it was born with, open, and records that it was made', () => {
     const moderationCase = ModerationCase.open({ kind: 'message', subjectId: 'm1' });

@@ -1,6 +1,6 @@
 ---
 name: moderation
-description: For an Akoste administrator only — decide on the listings waiting for verification, the reports of listings, reviews and messages, and the settings hosts proposed; answer the accounts that wrote to the team and write to groups of accounts; act as an account to help it. Every decision runs on the administrator's approval. Use only when the signed-in account is an administrator and asks about moderation, reports, verifications or the team's messages.
+description: For an Akoste administrator only — decide on the listings waiting for verification, the reports of listings, experiences, reviews and messages, and the settings hosts proposed; answer the accounts that wrote to the team and write to groups of accounts; act as an account to help it. Every decision runs on the administrator's approval. Use only when the signed-in account is an administrator and asks about moderation, reports, verifications or the team's messages.
 ---
 
 Every tool here refuses an account that is not an administrator, by name: never work around it. Every decision is
@@ -22,7 +22,8 @@ and decide only on what they say they read there. Then `verify_listing` with a n
 what it is about (a listing suspended, a review removed, a message hidden) and closes every report of the same thing;
 `dismiss_report` closes it and changes nothing. Each with a note saying why (`"UpholdReport"`, `"DismissReport"`). A
 listing a report suspended is published again with `reinstate_listing` and a note (`"ReinstateListing"`, digest its
-`reinstatementDigest`).
+`reinstatementDigest`). An experience a report suspended is shown again with `reinstate_experience` and a note
+(`"ReinstateExperience"`, its id, the `digest` `get_experience` answers, and the note in `arguments`).
 
 ## Settings hosts proposed
 

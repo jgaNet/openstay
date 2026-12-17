@@ -25,5 +25,7 @@ Use the public tools: none of this needs the person to sign in.
 Nothing here holds or books anything. If the person wants to book, hold nights while they decide, or ask for
 a quote, use the `book-a-stay` skill: it needs them signed in.
 
+For things to do near a stay and during it, use the `explore-experiences` skill.
+
 Do not call `create_booking_quote` to know a price: `calculate_total_price` answers the same lines, for
 anyone, and holds nothing.

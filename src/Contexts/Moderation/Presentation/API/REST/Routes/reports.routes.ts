@@ -12,6 +12,8 @@ import {
   CloseReportResSchema,
   GetReportResSchema,
   ListOpenReportsResSchema,
+  ReportExperienceBodySchema,
+  ReportExperienceResSchema,
   ReportListingBodySchema,
   ReportListingResSchema,
   ReportParamsSchema,
@@ -19,7 +21,8 @@ import {
 
 /**
  * Mounted at the root, with the full path: the administrators' queue and reports, and a signed-in account's report of a listing (ADR 65,
- * 66); the appeal of an upheld decision by the person it concerns, and the administrators' appeals and answers to them (ADR 154).
+ * 66) or of an experience (the experience-catalog storm); the appeal of an upheld decision by the person it concerns, and the
+ * administrators' appeals and answers to them (ADR 154).
  */
 export const reportRoutes = function (
   fastify: FastifyInstance,
@@ -115,6 +118,12 @@ export const reportRoutes = function (
     '/listings/:id/report',
     { schema: { tags: ['moderation'], body: ReportListingBodySchema, response: ReportListingResSchema } },
     reports.reportListing.bind(reports),
+  );
+
+  fastify.post(
+    '/experiences/:id/report',
+    { schema: { tags: ['moderation'], body: ReportExperienceBodySchema, response: ReportExperienceResSchema } },
+    reports.reportExperience.bind(reports),
   );
 
   done();

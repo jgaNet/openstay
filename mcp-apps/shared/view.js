@@ -477,6 +477,36 @@ globalThis.akosteView = function akosteView({
     }
   }
 
+  /**
+   * Asks the host to open an address outside the frame, on the person's gesture (an experience's booking page): the frame never
+   * navigates, and the host may ask the person first or refuse. ChatGPT's own bridge where it hosts the view (`openExternal`),
+   * MCP Apps' `ui/open-link` elsewhere; only an https address is asked for. Answers whether the host passed it on.
+   */
+  async function link(url) {
+    let address;
+    try {
+      address = new URL(url);
+    } catch {
+      return false;
+    }
+    if (address.protocol !== 'https:') return false;
+    const openai = window.openai;
+    if (openai && typeof openai.openExternal === 'function') {
+      try {
+        await openai.openExternal({ href: address.href });
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    try {
+      const result = await request('ui/open-link', { url: address.href });
+      return !(result && result.isError);
+    } catch {
+      return false;
+    }
+  }
+
   // ---- A listing as a card (ListingCard): its cover, what names it, what it costs a night; host text as text. ----
   function card(listing, { onOpen, eager = false } = {}) {
     const photos = Array.isArray(listing.photos) ? listing.photos : [];
@@ -571,6 +601,7 @@ globalThis.akosteView = function akosteView({
     gallery,
     card,
     message,
+    link,
     read,
     call,
     command,

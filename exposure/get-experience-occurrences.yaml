@@ -1,0 +1,16 @@
+operation: GetExperienceOccurrences
+context: Experiences
+mcp:
+  name: get_experience_occurrences
+  description: >-
+    The dated occurrences of an experience, the first to start first, each with its start and end on a clock of the
+    place (start, end, timeZone) and in UTC (startsAt, endsAt), its capacity when one was given, and its status
+    (scheduled or cancelled). Read by whoever may read the experience; NotFound otherwise.
+  read_only: true
+  risk: L0
+  approval: none
+security:
+  caller: anyone
+  scopes: []
+execution:
+  idempotent: true

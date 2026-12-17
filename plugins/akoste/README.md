@@ -11,8 +11,9 @@ plugin.json      the portable manifest (Agent Plugins 1.0.0) and, under extensio
 mcp.json         the one MCP server: Streamable HTTP, mixed access (public tools anonymous, the rest under OAuth), the
                  client identified by its metadata document (CIMD), and the scopes asked at the link (ADR 113)
 skills/          one SKILL.md per workflow: get-started (onboarding), find-a-stay, book-a-stay, book-a-venue,
-                 book-hotel-rooms, free-stay, talk-to-the-host, the-stay, passport, list-a-home, host-pricing,
-                 host-bookings, host-money, hotels-and-channels, and moderation for the administrators
+                 book-hotel-rooms, free-stay, talk-to-the-host, the-stay, passport, explore-experiences, list-a-home,
+                 host-pricing, host-bookings, host-money, hotels-and-channels, organise-an-experience, and moderation
+                 for the administrators
 assets/          the icon and the logo (square SVG)
 mcp_config.json  the same server for Antigravity (Google's agent, which replaced Gemini CLI): Streamable HTTP at `serverUrl`,
                  the client identified by Antigravity's metadata document (CIMD) or registered dynamically, no scope listed
@@ -99,7 +100,7 @@ ChatGPT keeps its own copy of the tools: a tool the server adds or changes is no
 
 ## The listing preview, a view (ADR 135)
 
-`show_listing_preview`, `show_listing_photos`, `show_search_results`, `show_quote`, `show_booking`, `show_availability`, `show_host_dashboard`, `show_traveller_dashboard`, `manage_listing_photos` and `edit_listing` are rendered by a host that renders MCP Apps views (ChatGPT, and any host that implements the
+`show_listing_preview`, `show_listing_photos`, `show_search_results`, `show_quote`, `show_booking`, `show_availability`, `show_host_dashboard`, `show_traveller_dashboard`, `show_experiences`, `show_experience`, `manage_listing_photos` and `edit_listing` are rendered by a host that renders MCP Apps views (ChatGPT, and any host that implements the
 extension) as a card with the listing's photos in a gallery; a host that renders none reads the same answer as text. The view
 is the resource `ui://akoste/listing-preview-v5.html` (`text/html;profile=mcp-app`), one HTML file in `mcp-apps/`, whose
 frame may load images from the photos' origin only and connect nowhere.
@@ -136,6 +137,13 @@ frame may load images from the photos' origin only and connect nowhere.
    form saves it (`describe_listing`), and the form shows what was saved; the same for the length of stay, the house rules
    and the amenities. A value the listing refuses is shown in its form by name. **Demander la publication**, on a draft,
    sends the request: ChatGPT shows the checklist and the preview, and publishing runs on the approval page.
+9. « Que faire autour de Marseille ce week-end ? » shows the experiences found as cards (`show_experiences`): cover or a
+   neutral placeholder, categories, city, distance, indicative price or **Gratuit**, how it is attended and scheduled
+   (« Sans horaires : à toute date » for a viewpoint). **Voir l'expérience** sends the request, and ChatGPT shows it
+   (`show_experience`): photos, description, hours, best times with the crowd expected, next dates (a cancelled one
+   marked); **Ouvrir la page de réservation**, on an external one, asks ChatGPT to open the organiser's page outside the
+   card. Signed in as an organiser with a draft: « Montre-moi mon expérience » shows it with its status and what
+   publishing would still refuse; ChatGPT asks for the approval only after the organiser says it is right.
 
 ## Antigravity
 

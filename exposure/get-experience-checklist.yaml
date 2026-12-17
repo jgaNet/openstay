@@ -1,0 +1,19 @@
+operation: GetExperienceChecklist
+context: Experiences
+mcp:
+  name: get_experience_checklist
+  description: >-
+    The checklist of an experience of the organiser's on its way to publication: each step in order (description,
+    location, access and price, required; photos, schedule and translations, recommended), done or not; progress; and
+    publishBlockers, what publishing would refuse now, in the order it refuses it, each with its rule's name (code) and
+    what it says. Call it when the organiser wants to create or complete an experience and after every change, and ask
+    for the next step that is not done, one at a time. Changes nothing. Refused NotFound for an experience that is not
+    the organiser's.
+  read_only: true
+  risk: L1
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:read]
+execution:
+  idempotent: true

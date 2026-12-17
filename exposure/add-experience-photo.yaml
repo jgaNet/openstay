@@ -1,0 +1,20 @@
+operation: AddExperiencePhotoFromUrl
+context: Experiences
+mcp:
+  name: add_experience_photo
+  description: >-
+    Adds a photo to one of the signed-in organiser's experiences, from the public https address of an image (url): a
+    JPEG, a PNG or a WebP of 10 MB at most, read from its bytes, never from its name. Akoste fetches it itself, from a
+    public host only, and refuses by name an address it may not fetch (PhotoUrlNotAllowed), one it cannot reach
+    (PhotoUnreachable), a file that is not a photo (UnsupportedPhotoType), one too large (InvalidPhotoSize), the
+    twenty-first photo (TooManyPhotos) and a site with no photo store (PhotosNotConfigured). The photo goes last; it
+    answers the photo as it is kept, with its public address. A photo on the organiser's device goes through
+    upload_experience_photos, in a client that passes files.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

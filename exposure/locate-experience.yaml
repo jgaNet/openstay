@@ -1,0 +1,18 @@
+operation: LocateExperience
+context: Experiences
+mcp:
+  name: locate_experience
+  description: >-
+    Places an experience of the organiser's: its latitude and longitude in decimal degrees, its address, its city, its
+    country (ISO 3166-1 alpha-2) and the time zone of the place (a name such as Europe/Paris, which its opening hours
+    and occurrences are read on), each as the organiser gave them, never guessed. A value out of its rule is refused by
+    name (InvalidLocation, InvalidAddress, InvalidCity, InvalidCountry, InvalidTimeZone). Answers the experience as the
+    organiser reads it afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

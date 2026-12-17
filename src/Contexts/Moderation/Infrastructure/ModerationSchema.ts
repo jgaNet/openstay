@@ -1,5 +1,5 @@
 /**
- * The Moderation tables (ADR 66). A case is one row per subject that was reported (a message, a review or a listing), and a report one
+ * The Moderation tables (ADR 66). A case is one row per subject that was reported (a message, a review, a listing, a passport photo or an experience), and a report one
  * row per report of it, open until an administrator closes it. The tables of the earlier cases (`reports` for a message or a review,
  * `moderation_cases` and `moderation_listing_reports` for a listing) are kept as they were, and their rows are copied into the case
  * tables: `ON CONFLICT DO NOTHING` makes the copy cost nothing when it has run already. An earlier message or review is kept in the
@@ -76,6 +76,8 @@ export const MODERATION_SCHEMA = `
   );
   CREATE UNIQUE INDEX IF NOT EXISTS moderation_case_reports_one_open_listing
     ON moderation_case_reports (subject_id, reporter_id) WHERE status = 'OPEN' AND subject_kind = 'listing';
+  CREATE UNIQUE INDEX IF NOT EXISTS moderation_case_reports_one_open_experience
+    ON moderation_case_reports (subject_id, reporter_id) WHERE status = 'OPEN' AND subject_kind = 'experience';
   CREATE INDEX IF NOT EXISTS moderation_case_reports_queue ON moderation_case_reports (status, reported_at, seq);
   ALTER TABLE moderation_subject_cases ADD COLUMN IF NOT EXISTS owner_id TEXT;
   ALTER TABLE moderation_case_reports ADD COLUMN IF NOT EXISTS appeal_reason TEXT;

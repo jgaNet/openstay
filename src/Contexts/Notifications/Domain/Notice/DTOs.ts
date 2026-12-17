@@ -354,7 +354,7 @@ export interface TermsAnnouncedNoticeBody {
 }
 
 /** What a decision of Moderation's was about: a message, a review, a listing or a passport photo (ADR 154). */
-export type ModerationSubject = 'message' | 'review' | 'listing' | 'passport-photo';
+export type ModerationSubject = 'message' | 'review' | 'listing' | 'passport-photo' | 'experience';
 
 /**
  * A decision on a report told to a person it concerns (ADR 154, DSA art. 16, 17 and 20). `role` says who they are: a `reporter` reads

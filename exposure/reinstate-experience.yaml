@@ -1,0 +1,19 @@
+operation: ReinstateExperience
+context: Experiences
+mcp:
+  name: reinstate_experience
+  description: >-
+    For an administrator: shows again an experience an upheld report suspended, with a note saying why (1 to 500
+    characters), on the administrator's approval. Read it with get_experience, ask the approval with request_approval
+    (operation "ReinstateExperience", intentionId the experience's id, digest its digest, arguments note), and call with
+    the approvalId once they granted. Answers the experience's id and its status, as its organiser left it. Refused
+    NotAllowed to anyone who is not an administrator, ExperienceNotSuspendedByModeration for one moderation did not
+    suspend, ApprovalMismatch when the experience changed since.
+  read_only: false
+  risk: L3
+  approval: required
+security:
+  caller: signed-in
+  scopes: [moderation:write]
+execution:
+  idempotent: false

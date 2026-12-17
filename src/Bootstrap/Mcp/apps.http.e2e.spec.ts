@@ -260,6 +260,8 @@ describe('the listing preview, an MCP Apps view, over POST /mcp', () => {
       'manage_listing_photos',
       'show_availability',
       'show_booking',
+      'show_experience',
+      'show_experiences',
       'show_host_dashboard',
       'show_listing_photos',
       'show_listing_preview',
@@ -1132,6 +1134,201 @@ describe('the traveller passport as the host reads it, an MCP Apps view, over PO
       (await called('show_traveller_passport', { accountId }, reader(stranger.email, 'booking:read'))).isError,
     ).toBe(true);
     expect((await called('show_traveller_passport', { accountId })).isError).toBe(true);
+  });
+});
+
+describe('the experiences, two MCP Apps views, over POST /mcp', () => {
+  const RESULTS = 'ui://akoste/experience-results-v1.html';
+  const PREVIEW = 'ui://akoste/experience-preview-v1.html';
+  type Photo = { id: string; url: string };
+  type Occurrence = { id: string; status: string; start: string };
+  type Card = { id: string; title: string; cover: Photo | null; schedule: string; accessMode: string };
+  type Page = { experiences: Card[]; nextCursor: string | null };
+  type Shown = Record<string, unknown> & {
+    id: string;
+    status: string;
+    title: string;
+    photos: Photo[];
+    nextOccurrences: Occurrence[];
+    access: { mode: string; bookingUrl: string | null };
+  };
+  type Answered<T> = { isError?: boolean; structuredContent: T; content: { type: string; text: string }[] };
+  const called = async <T>(name: string, args: Record<string, unknown>, token?: string) =>
+    (await rpc('tools/call', { name, arguments: args }, token)).result as Answered<T>;
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  // A point of its own, far from any other suite's experiences, so that the search finds this one alone.
+  const point = () => ({ latitude: -10 - Math.random() * 20, longitude: -150 + Math.random() * 40 });
+  const BOOKING = 'https://kayak.example/book';
+
+  /** An organiser's experience: described, placed, booked at the organiser's address, priced; published when asked. */
+  async function experience({ publish }: { publish: boolean }) {
+    const { token, email } = await account(['host']);
+    const where = point();
+    const id = (await command('/experiences', {}, token)).result!.id;
+    const put = async (path: string, body: unknown) => {
+      const accepted = await request('PUT', path, body, token);
+      expect(accepted.status).toBe(202);
+      expect((await settled(((await accepted.json()) as { operationId: string }).operationId, token)).status).toBe(
+        'SUCCESS',
+      );
+    };
+    await put(`/experiences/${id}`, {
+      defaultLanguage: 'fr',
+      title: 'Kayak <img src=x onerror=alert(1)>',
+      description: 'Au pied des falaises.',
+      categories: ['nature', 'sport'],
+    });
+    await put(`/experiences/${id}/location`, {
+      ...where,
+      address: 'Port de plaisance',
+      city: 'Marseille',
+      country: 'FR',
+      timeZone: 'Europe/Paris',
+    });
+    await put(`/experiences/${id}/access`, { mode: 'external', bookingUrl: BOOKING });
+    await put(`/experiences/${id}/price`, { free: false, perAdult: 3500, perChild: 2000, currency: 'EUR' });
+    const uploaded = await fetch(`${api}/experiences/${id}/photos?name=falaises.jpg`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream', authorization: `Bearer ${token}` },
+      body: Buffer.from(await image(9, 'jpeg')),
+    });
+    expect(uploaded.status).toBe(202);
+    expect((await settled(((await uploaded.json()) as { operationId: string }).operationId, token)).status).toBe(
+      'SUCCESS',
+    );
+    if (publish) await command(`/experiences/${id}/publish`, undefined, token);
+    return {
+      id,
+      token,
+      where,
+      chatgpt: `delegated:auth0|organiser-${++serial}:${email}:chatgpt:accommodation:read,accommodation:write`,
+    };
+  }
+
+  it('lists show_experiences and show_experience with their views, taking what the reads take, never the digest', async () => {
+    const tools = ((await rpc('tools/list', {})).result as { tools: (Tool & { inputSchema: unknown })[] }).tools;
+    const named = (name: string) => tools.find(tool => tool.name === name)!;
+    expect(named('show_experiences')._meta).toMatchObject({
+      ui: { resourceUri: RESULTS, visibility: ['model', 'app'] },
+      'openai/outputTemplate': RESULTS,
+      securitySchemes: [{ type: 'noauth' }],
+    });
+    expect(named('show_experience')._meta).toMatchObject({
+      ui: { resourceUri: PREVIEW },
+      'openai/outputTemplate': PREVIEW,
+    });
+    expect(named('search_experiences')._meta?.ui).toBeUndefined();
+    expect(named('get_experience')._meta?.ui).toBeUndefined();
+    expect(named('show_experiences').inputSchema).toEqual(named('search_experiences').inputSchema);
+    expect(named('show_experiences').outputSchema).toEqual(named('search_experiences').outputSchema);
+    expect(named('show_experience').inputSchema).toEqual(named('get_experience').inputSchema);
+    expect(named('get_experience').outputSchema!.properties).toHaveProperty('digest');
+    expect(named('show_experience').outputSchema!.properties).not.toHaveProperty('digest');
+    expect(named('show_experience').outputSchema!.required).not.toContain('digest');
+  });
+
+  it('serves both views as ui:// resources under the same policy: one document, images from the photos’ origin, no connection', async () => {
+    const listed = ((await rpc('resources/list', {})).result as { resources: { uri: string; mimeType: string }[] })
+      .resources;
+    for (const uri of [RESULTS, PREVIEW]) {
+      expect(listed).toContainEqual(expect.objectContaining({ uri, mimeType: UI_MIME_TYPE }));
+      const [content] = (
+        (await rpc('resources/read', { uri })).result as {
+          contents: { mimeType: string; text: string; _meta: { ui: { csp: Record<string, string[]> } } }[];
+        }
+      ).contents;
+      expect(content.mimeType).toBe(UI_MIME_TYPE);
+      expect(content.text).toMatch(/^<!doctype html>/i);
+      expect(content.text).not.toContain('data-include');
+      expect(content.text).toContain('globalThis.akosteView = function akosteView(');
+      expect(content.text).not.toMatch(/<script[^>]+src=|<link[^>]+href=|@import|fetch\(|XMLHttpRequest|innerHTML/);
+      expect(content._meta.ui.csp).toEqual({ connectDomains: [], resourceDomains: [new URL(app.address).origin] });
+    }
+    const preview = ((await rpc('resources/read', { uri: PREVIEW })).result as { contents: { text: string }[] })
+      .contents[0].text;
+    // The booking address is opened by the host, never in the frame.
+    expect(preview).toContain("'ui/open-link'");
+    expect(preview).not.toMatch(/location\.href\s*=|window\.open\(/);
+  });
+
+  it('answers the search as search_experiences does, to anyone: the published one, its cover from the declared origin', async () => {
+    const published = await experience({ publish: true });
+    const criteria = { lat: published.where.latitude, lng: published.where.longitude, radiusKm: 5 };
+    const shown = await called<Page>('show_experiences', criteria);
+    const searched = await called<Page>('search_experiences', criteria);
+    expect(shown.isError).toBeFalsy();
+    expect(shown.structuredContent).toEqual(searched.structuredContent);
+    expect(JSON.parse(shown.content[0].text)).toEqual(shown.structuredContent);
+    expect(shown.structuredContent.experiences).toEqual([
+      expect.objectContaining({ id: published.id, accessMode: 'external', schedule: 'none' }),
+    ]);
+    const cover = shown.structuredContent.experiences[0].cover!;
+    expect(new URL(cover.url).origin).toBe(new URL(app.address).origin);
+    expect((await fetch(cover.url)).headers.get('content-type')).toMatch(/^image\//);
+
+    const refused = await called<Page>('show_experiences', { lat: 'north', lng: 5 });
+    expect(refused.isError).toBe(true);
+    expect(JSON.parse(refused.content[0].text)).toMatchObject({ error: 'InvalidSearchPoint' });
+  });
+
+  it('answers a published experience to anyone as get_experience does, less its digest; its dates, a cancelled one among them, beside', async () => {
+    const published = await experience({ publish: true });
+    const scheduled = await command(
+      `/experiences/${published.id}/occurrences`,
+      { start: `${day(10)}T18:00`, end: `${day(10)}T20:00`, capacity: 12, repeatWeeklyUntil: day(24) },
+      published.token,
+    );
+    const ids = (scheduled.result as unknown as { ids: string[] }).ids;
+    await command(`/occurrences/${ids[1]}/cancel`, undefined, published.token);
+
+    const shown = await called<Shown>('show_experience', { experienceId: published.id });
+    expect(shown.isError).toBeFalsy();
+    expect(shown.structuredContent).toMatchObject({
+      id: published.id,
+      status: 'published',
+      title: 'Kayak <img src=x onerror=alert(1)>',
+      access: { mode: 'external', bookingUrl: BOOKING },
+      price: { free: false, perAdult: 3500, indicative: true },
+    });
+    expect(shown.structuredContent).not.toHaveProperty('digest');
+    expect(JSON.parse(shown.content[0].text)).toEqual(shown.structuredContent);
+    const { digest, ...read } = (await called<Shown>('get_experience', { experienceId: published.id }))
+      .structuredContent;
+    expect(digest).toMatch(/^[0-9a-f]{64}$/);
+    expect(shown.structuredContent).toEqual(read);
+    expect(shown.structuredContent.nextOccurrences.map(each => each.id)).toEqual([ids[0], ids[2]]);
+    expect(shown.structuredContent.photos).toHaveLength(1);
+    // What the view reads beside: every date, the cancelled one marked.
+    const dates = await called<{ items: Occurrence[] }>('get_experience_occurrences', { experienceId: published.id });
+    expect(dates.structuredContent.items.map(each => [each.id, each.status])).toEqual([
+      [ids[0], 'scheduled'],
+      [ids[1], 'cancelled'],
+      [ids[2], 'scheduled'],
+    ]);
+  });
+
+  it('shows a draft to its organiser side only, whose checklist the view reads beside; anyone else is refused by name', async () => {
+    const draft = await experience({ publish: false });
+    const anonymous = await called<Shown>('show_experience', { experienceId: draft.id });
+    expect(anonymous.isError).toBe(true);
+    expect(JSON.parse(anonymous.content[0].text)).toMatchObject({ error: 'NotFound', status: 404 });
+    const other = await experience({ publish: false });
+    expect((await called<Shown>('show_experience', { experienceId: draft.id }, other.chatgpt)).isError).toBe(true);
+
+    const own = await called<Shown>('show_experience', { experienceId: draft.id }, draft.chatgpt);
+    expect(own.isError).toBeFalsy();
+    expect(own.structuredContent).toMatchObject({ id: draft.id, status: 'draft' });
+    expect(own.structuredContent).not.toHaveProperty('digest');
+    const checklist = await called<{ publishBlockers: unknown[]; steps: { key: string; done: boolean }[] }>(
+      'get_experience_checklist',
+      { experienceId: draft.id },
+      draft.chatgpt,
+    );
+    expect(checklist.isError).toBeFalsy();
+    expect(checklist.structuredContent.publishBlockers).toEqual([]);
+    expect(checklist.structuredContent.steps).toContainEqual({ key: 'photos', done: true, required: false });
+    // Read beside the view by anyone else, it is refused, and the view shows no checklist.
+    expect((await called('get_experience_checklist', { experienceId: draft.id })).isError).toBe(true);
   });
 });
 

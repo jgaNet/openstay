@@ -27,6 +27,7 @@ const YOURS: Record<ModerationSubject, [string, string]> = {
   review: ['votre avis', 'your review'],
   listing: ['votre annonce', 'your listing'],
   'passport-photo': ['la photo de votre passeport', 'your passport photo'],
+  experience: ['votre expérience', 'your experience'],
 };
 
 /** What was done to the subject when the decision was upheld, as its owner reads it. */
@@ -41,6 +42,10 @@ const TAKEN: Record<ModerationSubject, [string, string]> = {
     'Your listing was suspended: it is no longer offered or bookable',
   ],
   'passport-photo': ['La photo de votre passeport a été supprimée', 'Your passport photo was deleted'],
+  experience: [
+    'Votre expérience a été suspendue : elle n’est plus montrée ni trouvée dans la recherche',
+    'Your experience was suspended: it is no longer shown or found in the search',
+  ],
 };
 
 /** What is given back when the decision is reversed on appeal, as its owner reads it. */
@@ -55,6 +60,10 @@ const GIVEN_BACK: Record<ModerationSubject, [string, string]> = {
     'La photo supprimée ne peut pas être restaurée : vous pouvez en ajouter une à nouveau depuis votre passeport.',
     'The deleted photo cannot be restored: you may set a photo again from your passport.',
   ],
+  experience: [
+    'Votre expérience est de nouveau montrée, selon son état.',
+    'Your experience is shown again, as its status says.',
+  ],
 };
 
 /** What a report was about, as its reporter reads it: « le message que vous avez signalé ». */
@@ -63,6 +72,7 @@ const REPORTED: Record<ModerationSubject, [string, string]> = {
   review: ['l’avis que vous avez signalé', 'the review you reported'],
   listing: ['l’annonce que vous avez signalée', 'the listing you reported'],
   'passport-photo': ['la photo de passeport que vous avez signalée', 'the passport photo you reported'],
+  experience: ['l’expérience que vous avez signalée', 'the experience you reported'],
 };
 
 const day = (iso: string, lang: Lang) =>

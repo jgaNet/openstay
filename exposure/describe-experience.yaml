@@ -1,0 +1,20 @@
+operation: DescribeExperience
+context: Experiences
+mcp:
+  name: describe_experience
+  description: >-
+    Describes an experience of the organiser's: defaultLanguage (the language the title and description are written in,
+    a tag such as fr), the title (1 to 100 characters), the description (1 to 5,000) and one to three categories of
+    nature, culture, heritage, gastronomy, sport, relaxation, family, nightlife, workshops, shows-and-concerts, each
+    sent. A value out of its rule is refused by name (InvalidLanguage, InvalidTitle, InvalidDescription,
+    InvalidCategories). The organiser, or an owner or a manager of its organisation, may; anyone else is refused
+    NotAnExperienceOrganiser, and an archived experience ExperienceIsArchived. Answers the experience as the organiser
+    reads it afterwards.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

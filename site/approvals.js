@@ -196,7 +196,8 @@
   }
 
   // What the approval is about, read as the person reads it: the quote of a booking, the listing of a publication or a
-  // decision about a listing, the booking of a payment, a cancellation, a change, a refund. Anything else is named only.
+  // decision about a listing, the experience of a publication, an archiving or a reinstatement, the booking of a payment,
+  // a cancellation, a change, a refund. Anything else is named only.
   async function intention(a) {
     const el = document.getElementById('intention');
     const kind = T.kinds[a.operation];
@@ -223,6 +224,16 @@
         if (!l) throw new Error();
         el.innerHTML = `<h2>${esc(l.title)}</h2><p class="muted">${esc(l.city)} · ${T.perNight.replace('{price}', money(l.nightlyPrice, l.currency))}</p>
           <p><a href="../listing/${S.keep}#${id}" target="_blank" rel="noopener">${a.operation === 'PublishListing' ? T.seeAsTravellers : T.seeListing}</a></p>`;
+        return;
+      }
+      if (kind === 'experience') {
+        const r = await S.call('/experiences/' + id, { auth });
+        if (r.status !== 200) throw new Error();
+        const x = r.data;
+        const price = !x.price ? '' : x.price.free ? T.freeExperience : money(x.price.perAdult, x.price.currency);
+        el.innerHTML = `<h2>${esc(x.title || '')}</h2>
+          <p class="muted">${x.location ? esc(x.location.city) : ''}${price ? ' · ' + esc(price) : ''}</p>
+          ${x.description ? `<p>${esc(x.description)}</p>` : ''}`;
         return;
       }
       if (kind === 'booking') {

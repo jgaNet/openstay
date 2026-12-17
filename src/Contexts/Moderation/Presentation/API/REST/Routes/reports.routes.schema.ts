@@ -5,10 +5,10 @@ export const ReportParamsSchema = {
   properties: { id: { type: 'string' } },
 } as const;
 
-/** A report as the queue lists it: its subject, who reported it and why, and when. `details` is a listing's, else `null`. */
+/** A report as the queue lists it: its subject, who reported it and why, and when. `details` is a listing's or an experience's, else `null`. */
 const QueueItemProperties = {
   id: { type: 'string' },
-  kind: { type: 'string', enum: ['message', 'review', 'listing', 'passport-photo'] },
+  kind: { type: 'string', enum: ['message', 'review', 'listing', 'passport-photo', 'experience'] },
   subjectId: { type: 'string' },
   reporterId: { type: 'string' },
   reason: { type: 'string' },
@@ -124,6 +124,11 @@ export const ReportListingResSchema = {
   409: { type: 'object', properties: { error: { type: 'string' }, message: { type: 'string' } } },
 } as const;
 
+/** The shape only, as a listing report's: the reason and the details are the report's to refuse (API-BODY-SHAPE). */
+export const ReportExperienceBodySchema = ReportListingBodySchema;
+
+/** The report's id, once the operation has run; a refusal is named by the rule that refused it. */
+export const ReportExperienceResSchema = ReportListingResSchema;
 /** The appeals waiting for an answer, the oldest first (ADR 154): the report, its subject and owner, the reason and the decision contested. */
 export const ListOpenAppealsResSchema = {
   200: {
@@ -144,7 +149,7 @@ export const ListOpenAppealsResSchema = {
       ],
       properties: {
         reportId: { type: 'string' },
-        kind: { type: 'string', enum: ['message', 'review', 'listing', 'passport-photo'] },
+        kind: { type: 'string', enum: ['message', 'review', 'listing', 'passport-photo', 'experience'] },
         subjectId: { type: 'string' },
         ownerId: { type: 'string' },
         reason: { type: 'string' },

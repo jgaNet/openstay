@@ -1,0 +1,25 @@
+operation: ImportExperiencePhotos
+context: Experiences
+mcp:
+  name: upload_experience_photos
+  description: >-
+    Adds photos the organiser sent in the conversation to one of their experiences, up to twenty at once, in the order
+    given; the first photo of an experience is its cover. Pass each file as the client gives it (file_id and
+    download_url; mime_type and file_name are optional and never trusted). Akoste reads each file itself, from its
+    bytes: a JPEG, a PNG or a WebP of 10 MB at most that decodes as an image; it turns it upright and removes its
+    metadata (GPS included). Each file is answered on its own, in results: uploaded, alreadyImported (the same file or
+    the same image is already on the experience: calling again after a timeout adds nothing) or rejected with the rule's
+    name in error.code and what the organiser can do in error.action (retry, send_again, choose_another_file,
+    remove_photos); the other files are still added. The answer also gives a summary (remainingSlots among it) and the
+    experience's photos in order; it does not publish. Anyone but the organiser side, an archived experience or no file
+    is refused whole.
+  file_params: [photos]
+  open_world: true
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: true

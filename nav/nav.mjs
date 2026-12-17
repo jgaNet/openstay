@@ -26,6 +26,8 @@ const complain = text => process.stderr.write(`${text}\n`);
 const PAGES = [
   '',
   'search/',
+  'explore/',
+  'experience/',
   'listing/',
   'room/',
   'h/',
@@ -39,6 +41,7 @@ const PAGES = [
   'passport/',
   'donate/',
   'host/',
+  'experiences/',
   'host-bookings/',
   'host/payouts/',
   'hotels/',
@@ -51,6 +54,7 @@ const PAGES = [
   'admin/acting/',
   'admin/messages/',
   'admin/settings/',
+  'admin/moderation/',
   'admin/reports/',
   'admin/terms/',
   'appeal/',
@@ -63,6 +67,7 @@ const WORDS = {
     shortcuts: 'Raccourcis',
     home: 'Akoste, accueil',
     search: 'Rechercher',
+    explore: 'Explorer',
     hostSection: ['Héberger', '#heberger'],
     assistants: 'Assistants IA',
     why: 'Pourquoi Akoste',
@@ -86,6 +91,7 @@ const WORDS = {
       notifications: 'Notifications',
       passport: 'Mon passeport',
       host: 'Mes annonces',
+      experiences: 'Mes expériences',
       hotels: 'Mes établissements',
       payouts: 'Mes reversements',
       donate: 'Mes dons',
@@ -98,6 +104,7 @@ const WORDS = {
     shortcuts: 'Shortcuts',
     home: 'Akoste, home',
     search: 'Search',
+    explore: 'Explore',
     hostSection: ['Host', '#host'],
     assistants: 'AI assistants',
     why: 'Why Akoste',
@@ -121,6 +128,7 @@ const WORDS = {
       notifications: 'Notifications',
       passport: 'My passport',
       host: 'My listings',
+      experiences: 'My experiences',
       hotels: 'My establishments',
       payouts: 'My payouts',
       donate: 'My donations',
@@ -138,6 +146,8 @@ const ICONS = {
   account: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.4-3.6 4.3-5.5 7.5-5.5s6.1 1.9 7.5 5.5"/>',
   passport: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><circle cx="12" cy="10.5" r="3"/><path d="M9 17h6"/>',
   host: '<path d="M4 11.5 12 4.5l8 7V20H4z"/><path d="M10 20v-5h4v5"/>',
+  explore: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+  experiences: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
   hotels:
     '<rect x="5" y="3.5" width="14" height="17" rx="1.5"/><path d="M9 7.5h2M13 7.5h2M9 11.5h2M13 11.5h2M10.5 20.5v-4h3v4"/>',
   payouts:
@@ -164,6 +174,7 @@ const ACCOUNT = [
   { key: 'notifications', path: 'notifications/', when: 'in', current: ['notifications/'], notices: true },
   { key: 'passport', path: 'passport/', when: 'in', current: ['passport/', 'passport-photo/'] },
   { key: 'host', path: 'host/', when: 'host', current: ['host/', 'photos/'] },
+  { key: 'experiences', path: 'experiences/', when: 'in', current: ['experiences/'] },
   { key: 'hotels', path: 'hotels/', when: 'host', current: ['hotels/'] },
   { key: 'payouts', path: 'host/payouts/', when: 'host', current: ['host/payouts/'] },
   { key: 'donate', path: 'donate/', when: 'in', current: ['donate/'] },
@@ -176,6 +187,7 @@ const ACCOUNT = [
       'admin/acting/',
       'admin/messages/',
       'admin/settings/',
+      'admin/moderation/',
       'admin/reports/',
       'admin/terms/',
       'approvals/',
@@ -183,8 +195,10 @@ const ACCOUNT = [
   },
 ];
 const entry = key => ACCOUNT.find(e => e.key === key);
+/** The pages the « Explorer » link is: the search of experiences and an experience's page. */
+const EXPLORE = ['explore/', 'experience/'];
 const TABS = [
-  { key: 'search', path: 'search/', current: ['search/', 'listing/', 'room/', 'h/'] },
+  { key: 'search', path: 'search/', current: ['search/', 'listing/', 'room/', 'h/', 'explore/', 'experience/'] },
   { key: 'bookings', ...pick(entry('bookings')) },
   { key: 'messages', ...pick(entry('messages')) },
   {
@@ -229,7 +243,8 @@ function accountLink(where, e, { id } = {}) {
 function header(where, { lockup, install }) {
   const w = WORDS[where.lang];
   const i = '  ';
-  const search = `<a href="${where.up}search/" data-nav-keep${current(where, TABS[0].current)}>${w.search}</a>`;
+  const search = `<a href="${where.up}search/" data-nav-keep${current(where, ['search/', 'listing/', 'room/', 'h/'])}>${w.search}</a>`;
+  const explore = `<a href="${where.up}explore/" data-nav-keep${current(where, EXPLORE)}>${w.explore}</a>`;
   const signedNav = ['bookings', 'messages', 'host'].map(key => {
     const e = entry(key);
     return `<a href="${where.up}${e.path}" data-nav-keep data-when="${e.when}"${current(where, e.current)}${e.unread ? ' data-unread' : ''}>${w.entries[key]}</a>`;
@@ -246,6 +261,7 @@ function header(where, { lockup, install }) {
     `${i}${i}</a>`,
     `${i}${i}<nav class="nav" aria-label="${w.main}">`,
     `${i}${i}${i}${search}`,
+    `${i}${i}${i}${explore}`,
     ...signedNav.map(link => `${i}${i}${i}${link}`),
     `${i}${i}${i}<a href="${escape(where.anchor(w.hostSection[1]))}" data-when="out">${w.hostSection[0]}</a>`,
     `${i}${i}${i}<a href="${where.up}connect/" data-when="out">${w.assistants}</a>`,
@@ -279,7 +295,8 @@ function header(where, { lockup, install }) {
     `${i}<nav class="nav-panel" id="nav-panel" aria-label="${w.menu}" hidden>`,
     `${i}${i}<div class="wrap">`,
     `${i}${i}${i}<div class="panel-group">`,
-    `${i}${i}${i}${i}<a href="${where.up}search/" data-nav-keep${current(where, TABS[0].current)}>${icon('search')}<span>${w.search}</span></a>`,
+    `${i}${i}${i}${i}<a href="${where.up}search/" data-nav-keep${current(where, ['search/', 'listing/', 'room/', 'h/'])}>${icon('search')}<span>${w.search}</span></a>`,
+    `${i}${i}${i}${i}<a href="${where.up}explore/" data-nav-keep${current(where, EXPLORE)}>${icon('explore')}<span>${w.explore}</span></a>`,
     `${i}${i}${i}${i}<a href="${escape(where.anchor(w.hostSection[1]))}" data-when="out">${icon('host')}<span>${w.hostSection[0]}</span></a>`,
     `${i}${i}${i}${i}<a href="${where.up}connect/" data-when="out">${icon('messages')}<span>${w.assistants}</span></a>`,
     `${i}${i}${i}</div>`,

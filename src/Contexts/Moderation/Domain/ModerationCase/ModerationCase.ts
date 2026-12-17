@@ -6,6 +6,7 @@ import {
   AppealStatus,
   CaseSubject,
   CloseReportInput,
+  ExperienceReportInput,
   ModerationCaseSnapshot,
   ListingReportInput,
   ReceivedReportInput,
@@ -24,21 +25,24 @@ import {
   AlreadyAppealed,
   AppealPeriodOver,
   CannotAnswerOwnDecision,
+  CannotReportThisExperience,
   CannotReportThisListing,
   DecisionNotUpheld,
+  ExperienceAlreadyReported,
   ListingAlreadyReported,
   NoOpenAppeal,
   NotTheOwner,
   ReportAlreadyClosed,
 } from './ModerationCaseExceptions';
+import { checkExperienceReportDetails, checkExperienceReportReason } from './ExperienceReportRules';
 import { checkListingReportDetails, checkListingReportReason } from './ListingReportRules';
 import { appealDeadline, checkAppealReason, checkClosingNote, checkReportReason } from './ReportRules';
 
 /**
- * The case of one subject (ADR 66): a message, a published review or a listing, with the reports made of it, kept for the
- * administrators. Closing one report closes every open report of the subject, the same way and with the same note, so a subject is
+ * The case of one subject (ADR 66): a message, a published review, a listing, a passport photo or an experience, with the reports
+ * made of it, kept for the administrators. Closing one report closes every open report of the subject, the same way and with the same note, so a subject is
  * decided once; the case's version lets one of two administrators win. A listing's case also keeps one open report per account
- * (ADR 65). Its id is born here, when the case is opened.
+ * (ADR 65), and so does an experience's (the experience-catalog storm). Its id is born here, when the case is opened.
  *
  * The case keeps the account its subject belongs to, from the reports it receives (ADR 154): a decision is told to it, and an upheld
  * one may be appealed by it, once, within six months, and answered by another administrator than the one who decided. The reports a
@@ -121,6 +125,36 @@ export class ModerationCase extends AggregateRoot {
       reportedAt: input.at.toISOString(),
     });
     this.record(ReportMadeEvent.set({ reportId: id, kind: 'listing', reporterId: input.reporterId }));
+    return Result.ok(id);
+  }
+
+  /**
+   * Reports the experience for the account, which its organiser side may not do, and which must be shown to anyone: one that is not
+   * published, or that moderation suspended, is not found. A reason and details are checked here, as a listing report's, then a second
+   * open report by the same account is refused. Returns the report's id, born here.
+   */
+  reportExperience(input: ExperienceReportInput): IResult<string> {
+    if (input.reporter.isOrganiser) return Result.fail(new CannotReportThisExperience(this.#subject.subjectId));
+    if (!input.reporter.isShown) return Result.fail(new NotFoundException('Moderation', 'Experience not found'));
+
+    const reason = checkExperienceReportReason(input.reason);
+    if (reason.isFailure()) return Result.fail(reason.error);
+    const details = checkExperienceReportDetails(input.details);
+    if (details.isFailure()) return Result.fail(details.error);
+
+    const again = this.#reports.some(each => each.reporterId === input.reporterId && each.status === 'OPEN');
+    if (again) return Result.fail(new ExperienceAlreadyReported(this.#subject.subjectId));
+
+    const id = Id.generate().value;
+    this.#ownerId = input.ownerId;
+    this.#add({
+      id,
+      reporterId: input.reporterId,
+      reason: reason.data,
+      details: details.data,
+      reportedAt: input.at.toISOString(),
+    });
+    this.record(ReportMadeEvent.set({ reportId: id, kind: 'experience', reporterId: input.reporterId }));
     return Result.ok(id);
   }
 

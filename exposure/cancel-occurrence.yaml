@@ -1,0 +1,17 @@
+operation: CancelOccurrence
+context: Experiences
+mcp:
+  name: cancel_occurrence
+  description: >-
+    Cancels one occurrence of an experience of the organiser's, by its id (from get_experience_occurrences): it stays,
+    marked cancelled, and is no longer found by a search on its dates. Nobody is booked on Akoste, so nobody is told.
+    Refused OccurrenceAlreadyCancelled for one cancelled already, OccurrenceOver for one already over. Answers the
+    occurrence's id.
+  read_only: false
+  risk: L2
+  approval: none
+security:
+  caller: signed-in
+  scopes: [accommodation:write]
+execution:
+  idempotent: false

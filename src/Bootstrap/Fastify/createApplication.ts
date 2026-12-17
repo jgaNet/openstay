@@ -55,9 +55,11 @@ import { CityNightCapsOfRegulations } from '@Contexts/Booking/Infrastructure/Cit
 import { CityTouristTaxesOfRegulations } from '@Contexts/Booking/Infrastructure/CityTouristTaxesOfRegulations';
 import { AccountsAdministrators as ModerationAccountsAdministrators } from '@Contexts/Moderation/Infrastructure/AccountsAdministrators';
 import { ListingsHosts as ModerationListingsHosts } from '@Contexts/Moderation/Infrastructure/ListingsHosts';
+import { ExperiencesReportable } from '@Contexts/Moderation/Infrastructure/ExperiencesReportable';
 import { moderationWiring } from '@Contexts/Moderation/module.local';
 import { AccountsApprovals as ModerationAccountsApprovals } from '@Contexts/Moderation/Infrastructure/AccountsApprovals';
 import { AccountsApprovals as MessagingAccountsApprovals } from '@Contexts/Messaging/Infrastructure/AccountsApprovals';
+import { AccountsApprovals as ExperiencesAccountsApprovals } from '@Contexts/Experiences/Infrastructure/AccountsApprovals';
 import { backofficeWiring } from '@Contexts/Backoffice/module.local';
 import { AccountsAdministrators as BackofficeAccountsAdministrators } from '@Contexts/Backoffice/Infrastructure/AccountsAdministrators';
 import { auditRoutes } from '@Contexts/Backoffice/Presentation/API/REST/Routes/audit.routes';
@@ -172,6 +174,9 @@ import { ListingsUnitListings } from '@Contexts/Hotels/Infrastructure/ListingsUn
 import { AccountsExampleHosts } from '@Contexts/Hotels/Infrastructure/AccountsExampleHosts';
 import { BookingUnitNights } from '@Contexts/Hotels/Infrastructure/BookingUnitNights';
 import { hotelRoutes } from '@Contexts/Hotels/Presentation/API/REST/Routes/hotels.routes';
+import { experiencesWiring } from '@Contexts/Experiences/module.local';
+import { AccountsExperienceOrganisers } from '@Contexts/Experiences/Infrastructure/AccountsExperienceOrganisers';
+import { experienceRoutes } from '@Contexts/Experiences/Presentation/API/REST/Routes/experiences.routes';
 import { CalendarNightsOfListings } from '@Contexts/Booking/Infrastructure/CalendarNightsOfListings';
 import { PostgresListingCalendars } from '@Contexts/Booking/Infrastructure/PostgresListingCalendars';
 import { ListingsHosts as MessagingListingsHosts } from '@Contexts/Messaging/Infrastructure/ListingsHosts';
@@ -249,6 +254,12 @@ import { IAddressGeocoder } from '@Contexts/Listings/Application/Ports/IAddressG
 import { NoListingPhotoFiles } from '@Contexts/Listings/Infrastructure/NoListingPhotoFiles';
 import { PostgresListingPhotoFiles } from '@Contexts/Listings/Infrastructure/PostgresListingPhotoFiles';
 import { localPhotoRoutes } from '@Bootstrap/Fastify/localPhotoRoutes';
+import { IExperiencePhotoFetcher } from '@Contexts/Experiences/Application/Ports/IExperiencePhotoFetcher';
+import { IExperiencePhotoFiles } from '@Contexts/Experiences/Application/Ports/IExperiencePhotoFiles';
+import { GoogleCloudStorageExperiencePhotoFiles } from '@Contexts/Experiences/Infrastructure/GoogleCloudStorageExperiencePhotoFiles';
+import { HttpExperiencePhotoFetcher } from '@Contexts/Experiences/Infrastructure/HttpExperiencePhotoFetcher';
+import { NoExperiencePhotoFiles } from '@Contexts/Experiences/Infrastructure/NoExperiencePhotoFiles';
+import { PostgresExperiencePhotoFiles } from '@Contexts/Experiences/Infrastructure/PostgresExperiencePhotoFiles';
 import { AccountsContactDetails } from '@Contexts/Booking/Infrastructure/AccountsContactDetails';
 
 import { ExpireBookingRequestsCommandEvent } from '@Contexts/Booking/Application/Commands/ExpireBookingRequests/ExpireBookingRequestsCommandEvent';
@@ -315,7 +326,9 @@ export function trustProxyOf(value: string | undefined): number | string | undef
  * `GCS_PHOTOS_BUCKET`, written with the service account `GCS_SERVICE_ACCOUNT_EMAIL` and its private key `GCS_SERVICE_ACCOUNT_KEY` (PEM,
  * the newlines escaped as `\n`), and read at `GCS_PHOTOS_PUBLIC_URL` when set, at `https://storage.googleapis.com/<bucket>` otherwise.
  * Without a bucket, `PHOTOS_LOCAL=true` keeps the bytes in the database and serves them from this server at `PUBLIC_URL` (the server's own
- * address when not set), for a developer and the suites; with neither, adding a photo is refused by name, `PhotosNotConfigured`. A photo
+ * address when not set), for a developer and the suites; with neither, adding a photo is refused by name, `PhotosNotConfigured`.
+ * The photos of the experiences are kept the same way, in the same bucket under their own prefix (`experiences/`), or with the same
+ * stand-in, each context through its own port and adapters (the experience-catalog storm). A photo
  * added from an address is fetched with the guards of ADR 108 (https, a public host, 5 seconds, 10 MB). A listing placed from its address
  * is placed by the Base Adresse Nationale (`geocoder`, France only; a test gives a fake).
  * Akoste is an OAuth 2.1 resource server when `AUTH0_DOMAIN` (the tenant's domain) and `MCP_RESOURCE` (the resource's URI,
@@ -401,6 +414,8 @@ export async function createApplication({
   mcpPhotoOrigins = [],
   photoNetwork = {},
   photoFetcher = new HttpPhotoFetcher(photoNetwork),
+  experiencePhotoFiles,
+  experiencePhotoFetcher = new HttpExperiencePhotoFetcher(photoNetwork),
   calendarNetwork = {},
   geocoder = new BanAddressGeocoder(),
   authorizationServerDomain = process.env.AUTH0_DOMAIN || undefined,
@@ -490,6 +505,10 @@ export async function createApplication({
   photoNetwork?: { fetch?: typeof fetch; resolve?: HostResolver };
   /** What an address holds, for a suite that gives its own: the guarded HTTP fetcher over `photoNetwork` otherwise. */
   photoFetcher?: IPhotoFetcher;
+  /** The experiences' object store, for a suite that gives its own; otherwise the bucket, the stand-in, or none, as the listings'. */
+  experiencePhotoFiles?: IExperiencePhotoFiles;
+  /** What an address holds for an experience's photo, for a suite that gives its own: Experiences' guarded fetcher otherwise. */
+  experiencePhotoFetcher?: IExperiencePhotoFetcher;
   /** The network the guarded fetch of the outside calendars uses (ADR 157): the suites give their own `fetch` and resolver, the machine's otherwise. */
   calendarNetwork?: { fetch?: typeof fetch; resolve?: HostResolver };
   /** Where an address is, for a listing placed from its address: the Base Adresse Nationale when not given; a test gives a fake. */
@@ -761,6 +780,31 @@ export async function createApplication({
     clock,
     new AccountsExampleHosts(accounts.accountQueries),
   );
+  // Experiences (ADR 167, ADR 168, the experience-catalog storm) asks Accounts what an account is to an organisation and whether it
+  // accepted the terms in force, and who is an administrator, through the port it owns (ExperienceOrganisers), answered over Accounts'
+  // read models.
+  // Its photos are kept as the listings' are: in the same bucket, under the experiences' own prefix, with the same configuration
+  // (GCS_*), in the database with the local stand-in, and nowhere otherwise, an add then refused by name (the experience-catalog storm).
+  const localExperiencePhotoFiles =
+    experiencePhotoFiles === undefined && gcsPhotosBucket === undefined && photosLocal
+      ? new PostgresExperiencePhotoFiles(database, () => `${publicUrl ?? app.address}/${apiPrefix}`)
+      : undefined;
+  const experiences = experiencesWiring(
+    database,
+    new AccountsExperienceOrganisers(accounts.organisationQueries, accounts.accountQueries, clock),
+    clock,
+    experiencePhotoFiles ??
+      (gcsPhotosBucket
+        ? new GoogleCloudStorageExperiencePhotoFiles({
+            bucket: gcsPhotosBucket,
+            serviceAccountEmail: gcsServiceAccountEmail,
+            serviceAccountKey: gcsServiceAccountKey,
+            publicBaseUrl: gcsPhotosPublicUrl,
+          })
+        : (localExperiencePhotoFiles ?? new NoExperiencePhotoFiles())),
+    experiencePhotoFetcher,
+    new ExperiencesAccountsApprovals(new PostgresApprovalUses(database)),
+  );
   // Distribution (ADR 151) asks Accounts who may connect an establishment and Hotels its room types and the type of a unit, each through
   // a port it owns over their read models; Channex's updates are held by CHANNEX_WEBHOOK_KEY, and its reservations told with
   // CHANNEX_API_KEY at CHANNEX_BASE_URL, or noted as not told without them.
@@ -894,6 +938,9 @@ export async function createApplication({
     clock,
     // An administrator's decision an agent asks for runs on their approval, used once in a transaction of Accounts' own (ADR 117).
     new ModerationAccountsApprovals(new PostgresApprovalUses(database)),
+    // Whether an experience is shown and whether the caller is on its organiser side, from Experiences' and Accounts' read models
+    // (ReportableExperiences, the experience-catalog storm).
+    new ExperiencesReportable(experiences.queries, accounts.organisationQueries),
   );
   // Reviews asks Booking whether a stay took place and who may read its booking, through Booking's own read models (ADR 59).
   // Reviews asks Listings whose listing a stay is and who manages its organisation, over their read models, for the host's review (ADR 60).
@@ -1015,6 +1062,7 @@ export async function createApplication({
     .registerModule(pricing)
     .registerModule(messaging)
     .registerModule(hotels.module)
+    .registerModule(experiences.module)
     .registerModule(distribution.module)
     .registerModule(moderation.module)
     .registerModule(backoffice.module)
@@ -1051,6 +1099,7 @@ export async function createApplication({
     .registerRoutes('/', feePassThroughRoutes, { regulationsModule: regulations.module })
     .registerRoutes('/', reviewRoutes, { reviewsModule: reviews })
     .registerRoutes('/', hotelRoutes, { hotelsModule: hotels.module })
+    .registerRoutes('/', experienceRoutes, { experiencesModule: experiences.module })
     .registerRoutes('/', distributionRoutes, { distributionModule: distribution.module })
     .registerRoutes('/', channelWebhookRoutes, { updates: distribution.updates })
     .registerRoutes('/', claimRoutes, { supportModule: support })
@@ -1086,8 +1135,9 @@ export async function createApplication({
     .registerRoutes('/', paymentCostsRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', hostsReportRoutes, { paymentsModule: payments.module })
     .registerRoutes('/', webhookRoutes, { webhooks: payments.webhooks, clock: systemClock });
-  // The stand-in store's objects are served by this server, at the address the read model carries (feature listing-photos).
-  if (localPhotoFiles) app.registerRoutes('/', localPhotoRoutes, { photoFiles: localPhotoFiles });
+  // The stand-in stores' objects are served by this server, at the address the read models carry (feature listing-photos).
+  const localStores = [localPhotoFiles, localExperiencePhotoFiles].filter(store => store !== undefined);
+  if (localStores.length > 0) app.registerRoutes('/', localPhotoRoutes, { stores: localStores });
 
   // The MCP server over Streamable HTTP, at /mcp, beside the API (ADR 105): the same catalogue as the STDIO entry's.
   serveMcpOverHttp(app.fastify, {

@@ -76,6 +76,7 @@ import { approvalOperations } from './approvalOperations';
 import { actingOperations } from './actingOperations';
 import { passportOperations } from './passportOperations';
 import { directChannelOperations } from './directChannelOperations';
+import { experienceOperations } from './experienceOperations';
 
 /**
  * The transport's table (ADR 99): the operations an MCP tool may stand for, each with the module that answers it,
@@ -477,7 +478,8 @@ type QuoteStayPayload = {
 };
 
 /** The whole table: the operations of phases 1 to 3, the host's journey (listings and prices; calendar, bookings, messages; money, reviews, account), the traveller's, the
- * administrators' decisions (ADR 117), the conversations with the Akoste team (ADR 133), and the reads of an approval (ADR 119). */
+ * administrators' decisions (ADR 117), the conversations with the Akoste team (ADR 133), the reads of an approval (ADR 119), and the
+ * organiser's and the traveller's journeys over experiences (the experience-catalog storm). */
 export const operations: Operation[] = [
   ...coreOperations,
   ...listingOperations,
@@ -492,4 +494,5 @@ export const operations: Operation[] = [
   ...actingOperations,
   ...passportOperations,
   ...directChannelOperations,
+  ...experienceOperations,
 ];

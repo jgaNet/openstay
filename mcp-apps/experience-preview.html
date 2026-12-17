@@ -1,0 +1,447 @@
+<!doctype html>
+<!--
+  Akoste's experience preview, an MCP Apps view (ADR 135): the answer of show_experience as travellers will see it — its photos in a
+  gallery, what it is, where, how it is attended, its indicative price, its hours, the best times to come and its next dates — and,
+  for its organiser side before it is published, its status and what publishing would still refuse. Presentation only: it shows
+  what the tool answered, and asks for more only through the host (tools/call): the experience's dates, cancelled ones included, and
+  its checklist, which the server answers only to the organiser side. The booking address of an external experience is opened by
+  the host on the person's gesture (ui/open-link), never in the frame. It never sees a token, fetches nothing itself and loads
+  images only from the photos' origins. Text written by the organiser is put in the page as text, never as markup. What every view
+  shares (shared/view.css, shared/view.js) is inlined by the server when it reads the view.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Akoste</title>
+    <style data-include="shared/view.css"></style>
+    <style>
+      .price { font-size: 1.1rem; font-weight: 700; }
+      .description { white-space: pre-line; overflow-wrap: anywhere; }
+      .chips { list-style: none; padding: 0; margin: 4px 0 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+      .chips li { background: var(--os-bg-2); border-radius: 999px; padding: 3px 10px; font-size: 0.875rem; }
+      dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+      dt { color: var(--os-muted); }
+      dd { margin: 0; }
+      .plain { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+      .plain li { overflow-wrap: anywhere; }
+      .booking { overflow-wrap: anywhere; font-size: 0.875rem; }
+      .crowd { display: inline-flex; gap: 3px; margin-right: 6px; vertical-align: middle; }
+      .crowd i { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--os-accent); display: inline-block; }
+      .crowd i.on { background: var(--os-accent); }
+      .occurrence[data-status='cancelled'] .when { text-decoration: line-through; color: var(--os-muted); }
+      .organiser { border: 1px solid var(--os-border); border-radius: var(--os-radius); padding: 4px 12px 12px; margin: 12px 0; }
+      .blockers { margin: 6px 0 0; padding-left: 20px; }
+      .steps { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+      .steps li { border: 1px solid var(--os-border); border-radius: 999px; padding: 1px 10px; font-size: 0.85rem; }
+      .steps li[data-done='true'] { background: var(--os-bg-2); }
+    </style>
+  </head>
+  <body>
+    <main id="app" aria-live="polite" aria-busy="true">
+      <div class="skeleton" style="aspect-ratio: 3 / 2"></div>
+      <p class="muted" id="loading">Chargement de l’expérience…</p>
+    </main>
+    <script data-include="shared/view.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const TEXTS = {
+          fr: {
+            loading: 'Chargement de l’expérience…',
+            refreshing: 'Actualisation…',
+            refresh: 'Actualiser',
+            refreshed: 'Expérience actualisée.',
+            fullscreen: 'Plein écran',
+            exitFullscreen: 'Quitter le plein écran',
+            refused: 'Akoste a refusé de montrer cette expérience',
+            failed: 'L’expérience n’a pas pu être chargée.',
+            cancelled: 'L’affichage a été annulé.',
+            colon: ' : ',
+            noPhotos: 'Aucune photo pour l’instant : l’expérience n’en montre aucune, et aucune image n’est mise à leur place.',
+            photoMissing: 'Photo indisponible',
+            photosMissing: n =>
+              n > 1
+                ? `${n} photos n’ont pas pu être chargées : leur adresse a peut-être expiré ou n’est plus accessible. Aucune image n’est mise à leur place.`
+                : '1 photo n’a pas pu être chargée : son adresse a peut-être expiré ou n’est plus accessible. Aucune image n’est mise à sa place.',
+            photo: (i, n) => `Photo ${i} sur ${n}`,
+            previous: 'Photo précédente',
+            next: 'Photo suivante',
+            gallery: 'Photos de l’expérience',
+            cover: 'couverture',
+            untitled: 'Expérience sans titre',
+            categories: {
+              nature: 'Nature',
+              culture: 'Culture',
+              heritage: 'Patrimoine',
+              gastronomy: 'Gastronomie',
+              sport: 'Sport',
+              relaxation: 'Détente',
+              family: 'En famille',
+              nightlife: 'Vie nocturne',
+              workshops: 'Ateliers',
+              'shows-and-concerts': 'Spectacles et concerts',
+            },
+            description: 'Description',
+            noDescription: 'Pas encore de description.',
+            place: 'Lieu',
+            noPlace: 'Lieu pas encore précisé.',
+            access: 'Accès',
+            freeAccess: 'Accès libre, sans réservation.',
+            external: 'Se réserve chez l’organisateur, à son adresse :',
+            book: 'Ouvrir la page de réservation',
+            opened: 'Page de réservation ouverte par l’hôte.',
+            notOpened: 'L’hôte de la conversation n’a pas ouvert la page : copiez l’adresse ci-dessus.',
+            noAccess: 'Accès pas encore précisé.',
+            price: 'Prix',
+            free: 'Gratuit',
+            perAdult: 'par adulte',
+            perChild: 'par enfant',
+            indicative: 'Prix indicatif, payé chez l’organisateur, jamais sur Akoste.',
+            noPrice: 'Prix pas encore précisé.',
+            hours: 'Horaires d’ouverture',
+            closed: 'Fermé',
+            closedDates: 'Fermé aussi les',
+            bestTimes: 'Meilleurs moments',
+            wholeYear: 'Toute l’année',
+            crowd: { quiet: 'Peu de monde', moderate: 'Fréquentation moyenne', busy: 'Très fréquenté' },
+            dates: 'Prochaines dates',
+            noDates: 'Aucune date à venir.',
+            cancelledDate: 'annulée',
+            capacity: n => `${n} place${n > 1 ? 's' : ''}`,
+            noSchedule: 'Sans horaires ni dates : on peut y aller à toute date.',
+            status: { draft: 'Brouillon', published: 'Publiée', unpublished: 'Dépubliée', archived: 'Archivée' },
+            notPublished: 'Cette expérience n’est pas publiée : seul son organisateur la voit.',
+            suspended: 'La modération a suspendu cette expérience : elle n’est plus montrée.',
+            organiser: 'Avant de publier',
+            progress: (done, total) => `${done} étape${done > 1 ? 's' : ''} sur ${total}`,
+            ready: 'Rien n’empêche la publication : elle se fait sur votre accord.',
+            blockers: 'Ce que la publication refuserait encore :',
+            steps: {
+              description: 'Description',
+              location: 'Lieu',
+              access: 'Accès',
+              price: 'Prix',
+              photos: 'Photos',
+              schedule: 'Horaires ou dates',
+              translations: 'Traductions',
+            },
+            done: 'fait',
+            todo: 'à faire',
+            to: '–',
+          },
+          en: {
+            loading: 'Loading the experience…',
+            refreshing: 'Refreshing…',
+            refresh: 'Refresh',
+            refreshed: 'Experience refreshed.',
+            fullscreen: 'Full screen',
+            exitFullscreen: 'Exit full screen',
+            refused: 'Akoste refused to show this experience',
+            failed: 'The experience could not be loaded.',
+            cancelled: 'The display was cancelled.',
+            colon: ': ',
+            noPhotos: 'No photos yet: the experience shows none, and no image is put in their place.',
+            photoMissing: 'Photo unavailable',
+            photosMissing: n =>
+              n > 1
+                ? `${n} photos could not be loaded: their addresses may have expired or may no longer be reachable. No image is put in their place.`
+                : '1 photo could not be loaded: its address may have expired or may no longer be reachable. No image is put in its place.',
+            photo: (i, n) => `Photo ${i} of ${n}`,
+            previous: 'Previous photo',
+            next: 'Next photo',
+            gallery: 'Photos of the experience',
+            cover: 'cover',
+            untitled: 'Untitled experience',
+            categories: {
+              nature: 'Nature',
+              culture: 'Culture',
+              heritage: 'Heritage',
+              gastronomy: 'Food and drink',
+              sport: 'Sport',
+              relaxation: 'Relaxation',
+              family: 'Family',
+              nightlife: 'Nightlife',
+              workshops: 'Workshops',
+              'shows-and-concerts': 'Shows and concerts',
+            },
+            description: 'Description',
+            noDescription: 'No description yet.',
+            place: 'Place',
+            noPlace: 'Place not given yet.',
+            access: 'Access',
+            freeAccess: 'Free access, no booking.',
+            external: 'Booked at the organiser’s, at their address:',
+            book: 'Open the booking page',
+            opened: 'Booking page opened by the host.',
+            notOpened: 'The conversation’s host did not open the page: copy the address above.',
+            noAccess: 'Access not given yet.',
+            price: 'Price',
+            free: 'Free',
+            perAdult: 'per adult',
+            perChild: 'per child',
+            indicative: 'Indicative price, paid at the organiser’s, never on Akoste.',
+            noPrice: 'Price not given yet.',
+            hours: 'Opening hours',
+            closed: 'Closed',
+            closedDates: 'Also closed on',
+            bestTimes: 'Best times to visit',
+            wholeYear: 'All year',
+            crowd: { quiet: 'Quiet', moderate: 'Moderately busy', busy: 'Busy' },
+            dates: 'Next dates',
+            noDates: 'No upcoming date.',
+            cancelledDate: 'cancelled',
+            capacity: n => `${n} place${n > 1 ? 's' : ''}`,
+            noSchedule: 'No hours or dates: it can be visited on any date.',
+            status: { draft: 'Draft', published: 'Published', unpublished: 'Unpublished', archived: 'Archived' },
+            notPublished: 'This experience is not published: only its organiser sees it.',
+            suspended: 'Moderation suspended this experience: it is no longer shown.',
+            organiser: 'Before publishing',
+            progress: (done, total) => `${done} of ${total} steps`,
+            ready: 'Nothing stands in the way of publishing: it runs on your approval.',
+            blockers: 'What publishing would still refuse:',
+            steps: {
+              description: 'Description',
+              location: 'Place',
+              access: 'Access',
+              price: 'Price',
+              photos: 'Photos',
+              schedule: 'Hours or dates',
+              translations: 'Translations',
+            },
+            done: 'done',
+            todo: 'to do',
+            to: '–',
+          },
+        };
+
+        const WEEK = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+        const locale = () => document.documentElement.lang || 'fr';
+        /** A day of the week by name, in the reader's language: 2024-01-01 was a Monday. */
+        const dayName = index =>
+          new Intl.DateTimeFormat(locale(), { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 1 + index)));
+        const monthName = month =>
+          new Intl.DateTimeFormat(locale(), { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, month - 1, 1)));
+        /** A date or a date and time on the place's clock (`YYYY-MM-DD`, `YYYY-MM-DDTHH:MM`), as written there: no time zone moves it. */
+        const onClock = (text, options) => {
+          const date = new Date(`${text.length === 10 ? `${text}T00:00` : text}:00Z`);
+          return Number.isNaN(date.getTime()) ? text : new Intl.DateTimeFormat(locale(), { ...options, timeZone: 'UTC' }).format(date);
+        };
+        const DAY = { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' };
+
+        /** What the view read beside the answer, by the experience it was read for: its dates and, for the organiser side, its checklist. */
+        let extras = { for: null, occurrences: null, checklist: null };
+
+        /**
+         * The next dates to show: the scheduled ones the experience answered, and, from its full list when it could be read, the
+         * cancelled ones among them, so that a date that was called off says so instead of vanishing. The view reads no clock: the
+         * window is the one the answer's next dates span.
+         */
+        function nextDates(experience) {
+          const next = Array.isArray(experience.nextOccurrences) ? experience.nextOccurrences : [];
+          const all = extras.occurrences;
+          if (!next.length || !Array.isArray(all)) return next;
+          const first = all.findIndex(occurrence => occurrence.id === next[0].id);
+          const last = all.findIndex(occurrence => occurrence.id === next[next.length - 1].id);
+          if (first < 0 || last < first) return next;
+          return all.slice(first, last + 1);
+        }
+
+        function when(occurrence) {
+          const [startDay, startTime] = String(occurrence.start).split('T');
+          const [endDay, endTime] = String(occurrence.end).split('T');
+          return startDay === endDay
+            ? `${onClock(startDay, DAY)}, ${startTime}${TEXTS.fr.to}${endTime}`
+            : `${onClock(startDay, DAY)}, ${startTime} ${TEXTS.fr.to} ${onClock(endDay, DAY)}, ${endTime}`;
+        }
+
+        function crowd(level, t) {
+          const on = { quiet: 1, moderate: 2, busy: 3 }[level] || 0;
+          return [
+            el => el('span', { class: 'crowd', 'aria-hidden': 'true' }, [1, 2, 3].map(n => el('i', { class: n <= on ? 'on' : undefined }))),
+            t.crowd[level] || level,
+          ];
+        }
+
+        function render(e, kit) {
+          const { el, fill, money, gallery, toolbar, status, link, t } = kit;
+          const photos = Array.isArray(e.photos) ? e.photos : [];
+          const categories = Array.isArray(e.categories) ? e.categories : [];
+          const title = e.title || t.untitled;
+          const place = e.location;
+          const access = e.access;
+          const price = e.price;
+          const hours = e.openingHours;
+          const bestTimes = Array.isArray(e.bestTimes) ? e.bestTimes : [];
+          const dates = nextDates(e);
+          const checklist = extras.checklist;
+          const organiser =
+            checklist && e.status !== 'published'
+              ? el(
+                  'section',
+                  { class: 'organiser', 'aria-labelledby': 'organiser' },
+                  el('h2', { id: 'organiser', text: t.organiser }),
+                  el('p', { class: 'muted', text: t.progress(checklist.progress.done, checklist.progress.total) }),
+                  el(
+                    'ul',
+                    { class: 'steps' },
+                    checklist.steps.map(step =>
+                      el('li', { 'data-step': step.key, 'data-done': String(step.done), text: `${t.steps[step.key] || step.key}${t.colon}${step.done ? t.done : t.todo}` }),
+                    ),
+                  ),
+                  checklist.publishBlockers.length
+                    ? [
+                        el('p', { class: 'notice warn', role: 'status', text: t.blockers }),
+                        el('ul', { class: 'blockers' }, checklist.publishBlockers.map(blocker => el('li', { 'data-code': blocker.code }, el('strong', { text: blocker.code }), `${t.colon}${blocker.message}`))),
+                      ]
+                    : el('p', { text: t.ready }),
+                )
+              : null;
+          const openBooking = async () => status((await link(access.bookingUrl)) ? t.opened : t.notOpened);
+          fill(
+            document.getElementById('app'),
+            e.suspendedAt ? el('p', { class: 'notice warn', role: 'status', text: t.suspended }) : null,
+            e.status !== 'published' ? el('p', { class: 'notice warn', role: 'status', text: t.notPublished }) : null,
+            organiser,
+            gallery(photos, title),
+            el(
+              'div',
+              { class: 'columns' },
+              el(
+                'section',
+                {},
+                el('h1', { lang: e.language || undefined, text: title }),
+                el(
+                  'div',
+                  { class: 'row' },
+                  el('span', { class: 'muted', text: place ? [place.city, place.country].filter(Boolean).join(', ') : '' }),
+                  el('span', { class: 'badge', 'data-status': e.status, text: t.status[e.status] || e.status }),
+                ),
+                categories.length ? el('ul', { class: 'chips' }, categories.map(category => el('li', { text: t.categories[category] || category }))) : null,
+                el('h2', { text: t.description }),
+                el('p', { class: 'description', lang: e.language || undefined, text: e.description || t.noDescription }),
+                hours
+                  ? [
+                      el('h2', { text: t.hours }),
+                      el(
+                        'dl',
+                        { class: 'hours' },
+                        WEEK.flatMap((day, index) => {
+                          const ranges = Array.isArray(hours.week && hours.week[day]) ? hours.week[day] : [];
+                          return [
+                            el('dt', { text: dayName(index) }),
+                            el('dd', { text: ranges.length ? ranges.map(range => `${range.from}${t.to}${range.to}`).join(', ') : t.closed }),
+                          ];
+                        }),
+                      ),
+                      Array.isArray(hours.closedDates) && hours.closedDates.length
+                        ? el('p', { class: 'muted', text: `${t.closedDates}${t.colon}${hours.closedDates.map(date => onClock(date, DAY)).join(', ')}` })
+                        : null,
+                    ]
+                  : null,
+                bestTimes.length
+                  ? [
+                      el('h2', { text: t.bestTimes }),
+                      el(
+                        'ul',
+                        { class: 'plain best-times' },
+                        bestTimes.map(best => {
+                          const [dots, words] = crowd(best.crowd, t);
+                          return el(
+                            'li',
+                            { 'data-crowd': best.crowd },
+                            el('strong', { text: Array.isArray(best.months) && best.months.length ? best.months.map(monthName).join(', ') : t.wholeYear }),
+                            ` · ${best.from}${t.to}${best.to} · `,
+                            dots(el),
+                            words,
+                          );
+                        }),
+                      ),
+                    ]
+                  : null,
+              ),
+              el(
+                'section',
+                {},
+                el('h2', { text: t.price }),
+                !price
+                  ? el('p', { class: 'muted', text: t.noPrice })
+                  : price.free
+                    ? el('p', {}, el('span', { class: 'price', text: t.free }))
+                    : [
+                        el('p', {}, el('span', { class: 'price', text: money(price.perAdult, price.currency) }), ' ', el('span', { class: 'muted', text: t.perAdult })),
+                        price.perChild != null ? el('p', { class: 'muted', text: `${money(price.perChild, price.currency)} ${t.perChild}` }) : null,
+                      ],
+                price ? el('p', { class: 'muted indicative', text: t.indicative }) : null,
+                el('h2', { text: t.access }),
+                !access
+                  ? el('p', { class: 'muted', text: t.noAccess })
+                  : access.mode === 'external' && access.bookingUrl
+                    ? [
+                        el('p', { text: t.external }),
+                        el('p', { class: 'booking muted', text: access.bookingUrl }),
+                        el('button', { type: 'button', id: 'book', onclick: openBooking, text: t.book }),
+                      ]
+                    : el('p', { text: t.freeAccess }),
+                el('h2', { text: t.place }),
+                place
+                  ? el('p', { class: 'place' }, el('span', { text: place.address }), el('br'), el('span', { class: 'muted', text: [place.city, place.country].filter(Boolean).join(', ') }))
+                  : el('p', { class: 'muted', text: t.noPlace }),
+                el('h2', { text: t.dates }),
+                dates.length
+                  ? el(
+                      'ul',
+                      { class: 'plain dates' },
+                      dates.map(occurrence =>
+                        el(
+                          'li',
+                          { class: 'occurrence', 'data-occurrence': occurrence.id, 'data-status': occurrence.status },
+                          el('span', { class: 'when', text: when(occurrence) }),
+                          occurrence.status === 'cancelled' ? [' ', el('span', { class: 'badge', 'data-status': 'suspended', text: t.cancelledDate })] : null,
+                          occurrence.capacity != null ? el('span', { class: 'muted', text: ` · ${t.capacity(occurrence.capacity)}` }) : null,
+                        ),
+                      ),
+                    )
+                  : el('p', { class: 'muted', text: hours || bestTimes.length ? t.noDates : t.noSchedule }),
+              ),
+            ),
+            toolbar(),
+          );
+        }
+
+        /** Reads the dates and, before publication, the checklist beside the answer, once per answer; the view shows what it has meanwhile. */
+        async function readExtras(experience, kit) {
+          const asked = { for: experience, occurrences: null, checklist: null };
+          extras = asked;
+          const [occurrences, checklist] = await Promise.all([
+            Array.isArray(experience.nextOccurrences) && experience.nextOccurrences.length
+              ? kit.call('get_experience_occurrences', { experienceId: experience.id })
+              : null,
+            experience.status !== 'published' ? kit.call('get_experience_checklist', { experienceId: experience.id }) : null,
+          ]);
+          if (extras !== asked) return;
+          asked.occurrences = occurrences && Array.isArray(occurrences.items) ? occurrences.items : null;
+          asked.checklist =
+            checklist && Array.isArray(checklist.steps) && Array.isArray(checklist.publishBlockers) && checklist.progress ? checklist : null;
+          if (asked.occurrences || asked.checklist) render(experience, kit);
+        }
+
+        akosteView({
+          appName: 'akoste-experience-preview',
+          tool: 'show_experience',
+          texts: TEXTS,
+          argsOf: (experience, input) => {
+            const experienceId = (experience && experience.id) || input.experienceId;
+            return experienceId ? { experienceId, ...(input.language ? { language: input.language } : {}) } : undefined;
+          },
+          render: (experience, kit, { refreshed }) => {
+            if (extras.for !== experience) readExtras(experience, kit);
+            render(experience, kit);
+            if (refreshed) kit.status(kit.t.refreshed);
+          },
+        });
+      })();
+    </script>
+  </body>
+</html>
