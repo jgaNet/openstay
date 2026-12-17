@@ -21,7 +21,7 @@ import { PostgresNotices } from '@Contexts/Notifications/Infrastructure/Postgres
 
 const now = new Date('2026-12-17T10:00:00.000Z');
 const clock = () => now;
-const confirmed = (total: number) =>
+const confirmed = (total: number, overrides: Record<string, unknown> = {}) =>
   BookingConfirmedIntegrationEvent.set({
     bookingId: 'booking-1',
     listingId: 'listing-1',
@@ -33,6 +33,8 @@ const confirmed = (total: number) =>
     touristTax: 0,
     total,
     dueBy: '2026-12-17T11:00:00.000Z',
+    timeZone: 'Europe/Paris',
+    ...overrides,
   });
 
 describe('A payment deadline owes its notices once (the payment-deadline storm)', () => {
@@ -59,7 +61,7 @@ describe('A payment deadline owes its notices once (the payment-deadline storm)'
 
   afterEach(() => database.close());
 
-  it('tells the host of a stay to pay how long its traveller has, and a free stay nothing of the kind', async () => {
+  it('tells the host of a stay to pay that it awaits its payment, its dates, its deadline and how long its traveller has, and a free stay nothing of the kind', async () => {
     const handler = new BookingConfirmedIntegrationEventHandler(owing, clock);
     expect((await handler.handle(bus.publish(confirmed(100), context()))).status).toBe('SENT');
     const [owed] = await notices.findOwed();
@@ -67,7 +69,32 @@ describe('A payment deadline owes its notices once (the payment-deadline storm)'
       kind: 'booking-confirmed',
       hostId: 'host-1',
       bookingId: 'booking-1',
+      awaitingPayment: true,
+      checkIn: '2026-12-23',
+      checkOut: '2026-12-24',
+      dueBy: '2026-12-17T11:00:00.000Z',
+      timeZone: 'Europe/Paris',
       payWithinMinutes: 60,
+      lang: 'fr',
+    });
+
+    // Past its deadline, or told without the listing's time zone, a stay to pay still awaits its payment (ADR 165).
+    await database.run('DELETE FROM notices');
+    await handler.handle(
+      bus.publish(
+        confirmed(100, { bookingId: 'booking-2', dueBy: '2026-12-17T09:00:00.000Z', timeZone: null }),
+        context(),
+      ),
+    );
+    const [late] = await notices.findOwed();
+    expect(late.body).toEqual({
+      kind: 'booking-confirmed',
+      hostId: 'host-1',
+      bookingId: 'booking-2',
+      awaitingPayment: true,
+      checkIn: '2026-12-23',
+      checkOut: '2026-12-24',
+      dueBy: '2026-12-17T09:00:00.000Z',
       lang: 'fr',
     });
 

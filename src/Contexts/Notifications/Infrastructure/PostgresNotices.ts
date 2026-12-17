@@ -3,6 +3,7 @@ import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/Postgres
 
 import {
   AccountSuspensionNoticeBody,
+  awaitsPayment,
   NoticeBody,
   NoticeKind,
   NoticeSnapshot,
@@ -338,8 +339,17 @@ function columnsOf(body: NoticeBody) {
     const rest = { accountId: body.accountId, bookingId: body.bookingId, payWithinMinutes: body.payWithinMinutes };
     return { ...none, accountId: body.accountId, bookingId: body.bookingId, bodyJson: JSON.stringify(rest) };
   }
-  if (body.kind === 'booking-confirmed' && typeof body.payWithinMinutes === 'number') {
-    const rest = { hostId: body.hostId, bookingId: body.bookingId, payWithinMinutes: body.payWithinMinutes };
+  if (body.kind === 'booking-confirmed' && awaitsPayment(body)) {
+    const rest = {
+      hostId: body.hostId,
+      bookingId: body.bookingId,
+      ...(typeof body.payWithinMinutes === 'number' && { payWithinMinutes: body.payWithinMinutes }),
+      ...(body.awaitingPayment && { awaitingPayment: true }),
+      ...(body.checkIn && { checkIn: body.checkIn }),
+      ...(body.checkOut && { checkOut: body.checkOut }),
+      ...(body.dueBy && { dueBy: body.dueBy }),
+      ...(body.timeZone && { timeZone: body.timeZone }),
+    };
     return { ...none, hostId: body.hostId, bookingId: body.bookingId, bodyJson: JSON.stringify(rest) };
   }
   if (body.kind === 'stay-paid') {
@@ -436,7 +446,7 @@ export function toSnapshot(row: NoticeRow): NoticeSnapshot {
     row.kind === 'outside-calendar-stopped' ||
     row.kind === 'outside-calendar-answering'
   ) {
-    const fields = JSON.parse(row.body_json!) as Record<string, string | number | null>;
+    const fields = JSON.parse(row.body_json!) as Record<string, string | number | boolean | null>;
     return {
       id: row.id,
       kind: row.kind,
