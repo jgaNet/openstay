@@ -41,7 +41,7 @@ describe('SmtpNoticeService', () => {
     expect(sent[0]).toMatchObject({
       from: FROM,
       to: 'new@example.com',
-      subject: 'Votre code Akoste : 424242',
+      subject: 'Votre code Akoste\u00A0: 424242',
       messageId: '<req-1@exostic.test>',
     });
     expect(sent[0].text).toContain('    424242');
