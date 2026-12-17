@@ -8,7 +8,7 @@ import { PushKeyView } from '@Contexts/Notifications/Domain/PushSubscription/Rea
 import { IPushKeyQueries } from '@Contexts/Notifications/Domain/PushSubscription/Ports/IPushKeyQueries';
 import { frenchTypography } from '@Contexts/Notifications/Infrastructure/FrenchTypography';
 import { awaitsPayment } from '@Contexts/Notifications/Domain/Notice/DTOs';
-import { deadline, payWithin, recipientOf } from '@Contexts/Notifications/Infrastructure/NoticeEmails';
+import { deadline, payWithin, recipientOf, stayDays } from '@Contexts/Notifications/Infrastructure/NoticeEmails';
 
 /** The VAPID key pair the pushes are signed with, and who sends them (a `mailto:` or an https address), from the configuration. */
 export interface VapidKeys {
@@ -40,6 +40,7 @@ const PUSHED = new Set([
   'booking-lapsed',
   'payment-reminder',
   'booking-cancelled',
+  'host-booking-cancelled',
   'outside-calendar-stopped',
   'outside-calendar-answering',
   'bank-details-changed',
@@ -142,15 +143,36 @@ function pushWordsOf(notice: NoticeToSend, site: string): PushMessage | null {
         tag,
       };
     }
-    case 'booking-cancelled':
+    case 'booking-cancelled': {
+      const days = stayDays(notice.checkIn, notice.checkOut, notice.lang);
+      const byHost = notice.by === 'host';
       return {
         title: fr ? 'Réservation annulée' : 'Booking cancelled',
         body: fr
-          ? 'Votre séjour a été annulé par Akoste. Ce qui vous est dû vous sera remboursé.'
-          : 'Your stay was cancelled by Akoste. What you are owed will be refunded.',
+          ? `Votre séjour${days ? ` ${days}` : ''} a été annulé ${byHost ? 'par votre hôte' : 'par Akoste'}. ` +
+            (byHost
+              ? 'Ce que vous avez payé vous sera remboursé en totalité.'
+              : 'Ce qui vous est dû vous sera remboursé.')
+          : `Your stay${days ? ` ${days}` : ''} was cancelled ${byHost ? 'by your host' : 'by Akoste'}. ` +
+            (byHost ? 'What you paid will be refunded in full.' : 'What you are owed will be refunded.'),
         url: page(`bookings/#${encodeURIComponent(notice.bookingId)}`),
         tag,
       };
+    }
+    case 'host-booking-cancelled': {
+      const days = stayDays(notice.checkIn, notice.checkOut, notice.lang);
+      const byTraveller = notice.by === 'traveller';
+      return {
+        title: fr ? 'Séjour annulé' : 'Stay cancelled',
+        body: fr
+          ? `${byTraveller ? 'Le voyageur a annulé son séjour' : 'Akoste a annulé le séjour'}${days ? ` ${days}` : ''} : ` +
+            'ses nuits sont de nouveau libres.'
+          : `${byTraveller ? 'The traveller cancelled their stay' : 'Akoste cancelled the stay'}${days ? ` ${days}` : ''}: ` +
+            'its nights are free again.',
+        url: page('host/'),
+        tag,
+      };
+    }
     // An outside calendar's health (the calendar-sync-health storm): nights booked elsewhere are not blocked while it is silent.
     case 'outside-calendar-stopped':
       return {

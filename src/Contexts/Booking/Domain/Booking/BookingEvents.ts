@@ -205,8 +205,12 @@ export class BookingDatesChangedEvent extends DomainEvent<{
 export class BookingCancelledEvent extends DomainEvent<{
   bookingId: string;
   listingId: string;
-  /** The traveller the booking is theirs: the account a notice of a platform cancellation is for. */
+  /** The traveller the booking is theirs, and the host of its listing: the party that did not cancel is told. */
   travellerId: string;
+  hostId: string;
+  /** The stay's first night and day of departure, YYYY-MM-DD, as a notice of the cancellation says them. */
+  checkIn: string;
+  checkOut: string;
   by: CancelledBy;
   refundable: number;
   /** When it was cancelled, as an ISO 8601 instant. */

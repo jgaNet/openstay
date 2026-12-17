@@ -452,22 +452,65 @@ function contentOf(notice: NoticeToSend, lang: Lang, page: (path: string) => str
           };
     }
 
-    case 'booking-cancelled':
+    case 'booking-cancelled': {
+      const days = stayDays(notice.checkIn, notice.checkOut, lang);
+      const byHost = notice.by === 'host';
       return lang === 'fr'
         ? {
             subject: 'Votre séjour a été annulé',
             blocks: [
-              paragraph(`Votre séjour a été annulé par Akoste. Ce qui vous est dû vous sera remboursé.`),
-              action('Voir vos réservations', page('bookings/')),
+              paragraph(
+                `Votre séjour${days ? ` ${days}` : ''} a été annulé ${byHost ? 'par votre hôte' : 'par Akoste'}. ` +
+                  (byHost
+                    ? `Ce que vous avez payé vous sera remboursé en totalité.`
+                    : `Ce qui vous est dû vous sera remboursé.`),
+              ),
+              action('Voir vos réservations', page(`bookings/#${encodeURIComponent(notice.bookingId)}`)),
             ],
           }
         : {
             subject: 'Your stay was cancelled',
             blocks: [
-              paragraph(`Your stay was cancelled by Akoste. What you are owed will be refunded.`),
-              action('See your bookings', page('bookings/')),
+              paragraph(
+                `Your stay${days ? ` ${days}` : ''} was cancelled ${byHost ? 'by your host' : 'by Akoste'}. ` +
+                  (byHost ? `What you paid will be refunded in full.` : `What you are owed will be refunded.`),
+              ),
+              action('See your bookings', page(`bookings/#${encodeURIComponent(notice.bookingId)}`)),
             ],
           };
+    }
+
+    case 'host-booking-cancelled': {
+      const days = stayDays(notice.checkIn, notice.checkOut, lang);
+      const byTraveller = notice.by === 'traveller';
+      return lang === 'fr'
+        ? {
+            subject: byTraveller ? 'Un voyageur a annulé son séjour' : 'Un séjour dans votre logement a été annulé',
+            blocks: [
+              paragraph(
+                (byTraveller
+                  ? `Le voyageur a annulé son séjour${days ? ` ${days}` : ''}.`
+                  : `Akoste a annulé le séjour${days ? ` ${days}` : ''}.`) +
+                  ` Ses nuits sont de nouveau libres dans votre calendrier, et le voyageur est remboursé selon les ` +
+                  `conditions d'annulation de la réservation. Vous n'avez rien à faire.`,
+              ),
+              action('Voir mes réservations', page('host/')),
+            ],
+          }
+        : {
+            subject: byTraveller ? 'A traveller cancelled their stay' : 'A stay at your place was cancelled',
+            blocks: [
+              paragraph(
+                (byTraveller
+                  ? `The traveller cancelled their stay${days ? ` ${days}` : ''}.`
+                  : `Akoste cancelled the stay${days ? ` ${days}` : ''}.`) +
+                  ` Its nights are free again in your calendar, and the traveller is refunded under the booking's ` +
+                  `cancellation policy. There is nothing for you to do.`,
+              ),
+              action('See my bookings', page('host/')),
+            ],
+          };
+    }
 
     case 'message': {
       const conversation = page(`messages/#${encodeURIComponent(notice.conversationId)}`);
@@ -1228,6 +1271,27 @@ function htmlOf(
  * How long a traveller has to pay, said in words (the payment-deadline storm): minutes under an hour, then hours, rounded to the
  * nearest; one minute at least.
  */
+/**
+ * A stay's days as a notice says them, « du 3 mars au 5 mars 2027 » or "from 3 March to 5 March 2027", from its first night and day of
+ * departure (YYYY-MM-DD); null when a notice owed before them has none.
+ */
+export function stayDays(checkIn: string | undefined, checkOut: string | undefined, lang: string): string | null {
+  if (!checkIn || !checkOut) return null;
+  const fr = lang.toLowerCase().startsWith('fr');
+  const day = (on: string, year: boolean) => {
+    const [y, m, d] = on.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(fr ? 'fr-FR' : 'en-GB', {
+      day: 'numeric',
+      month: 'long',
+      ...(year ? { year: 'numeric' } : {}),
+      timeZone: 'UTC',
+    });
+  };
+  return fr
+    ? `du ${day(checkIn, false)} au ${day(checkOut, true)}`
+    : `from ${day(checkIn, false)} to ${day(checkOut, true)}`;
+}
+
 export function payWithin(minutes: number, lang: string): string {
   const fr = lang.toLowerCase().startsWith('fr');
   const m = Math.max(1, Math.round(minutes));
@@ -1326,6 +1390,7 @@ export function recipientOf(notice: NoticeToSend): { accountId: string; address?
     case 'booking-confirmed':
     case 'booking-requested':
     case 'booking-lapsed':
+    case 'host-booking-cancelled':
     case 'calendar-conflict':
     case 'outside-calendar-stopped':
     case 'outside-calendar-answering':
