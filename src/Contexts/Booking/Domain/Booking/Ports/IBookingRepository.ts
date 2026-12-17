@@ -12,6 +12,11 @@ export interface IBookingRepository {
   /** The confirmed bookings not paid whose payment is past its deadline by `at`, the earliest deadline first: at most `limit`. */
   findUnpaidPastDue(at: Date, limit: number): Promise<Booking[]>;
   /**
+   * The confirmed bookings not paid, not held and not reminded yet whose deadline is after `after` and no later than `until`, the
+   * earliest deadline first: at most `limit` (the payment-deadline storm). The sweep reminds their travellers.
+   */
+  findPaymentsToRemind(after: Date, until: Date, limit: number): Promise<Booking[]>;
+  /**
    * The confirmed bookings paid whose arrival instructions have not fallen due, with a check-in from the day `from` to the day `to`
    * (YYYY-MM-DD), the earliest check-in first: at most `limit`. The sweep decides with each listing's time zone which are due.
    */

@@ -66,6 +66,9 @@ const ARRIVAL_COLUMNS = `
   CREATE INDEX IF NOT EXISTS bookings_arriving ON bookings (status, check_in);
 `;
 
+/** The reminder of a payment close to its deadline (the payment-deadline storm): a booking made before it was never reminded. */
+const PAYMENT_REMINDED_COLUMN = `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_reminded_at TEXT;`;
+
 /** The sweep looks for the requests still waiting, by when they expire: an index on the two. */
 const WAITING_INDEX = `CREATE INDEX IF NOT EXISTS bookings_waiting ON bookings (status, expires_at);`;
 
@@ -264,6 +267,7 @@ export type BookingRow = {
   lapse_held_by: string | null;
   paid_by: PaidBy | null;
   arrival_instructions_due_at: string | null;
+  payment_reminded_at?: string | null;
   arrival_how: 'confirmed' | 'presumed' | null;
   arrival_at: string | null;
   due_by: string | null;
@@ -300,6 +304,7 @@ export class PostgresBookings implements IBookingRepository {
         NIGHTLY_PRICES_COLUMN,
         FREE_STAY_COLUMNS,
         SOURCE_COLUMN,
+        PAYMENT_REMINDED_COLUMN,
         WAITING_INDEX,
         DUE_INDEX,
         HOST_INDEX,
@@ -344,6 +349,20 @@ export class PostgresBookings implements IBookingRepository {
         ORDER BY due_by COLLATE "C" ASC, seq ASC
         LIMIT ?`,
       at.toISOString(),
+      limit,
+    );
+    return this.#bookings(rows);
+  }
+
+  async findPaymentsToRemind(after: Date, until: Date, limit: number): Promise<Booking[]> {
+    const rows = await this.database.all<BookingRow>(
+      `SELECT * FROM bookings
+        WHERE status = 'confirmed' AND paid_at IS NULL AND NOT owes_nothing AND lapse_held_by IS NULL AND payment_reminded_at IS NULL
+          AND due_by IS NOT NULL AND due_by > ? AND due_by <= ?
+        ORDER BY due_by COLLATE "C" ASC, seq ASC
+        LIMIT ?`,
+      after.toISOString(),
+      until.toISOString(),
       limit,
     );
     return this.#bookings(rows);
@@ -436,7 +455,7 @@ export class PostgresBookings implements IBookingRepository {
     const changes = await this.database.run(
       `UPDATE bookings
           SET status = ?, expires_at = ?, cancelled_by = ?, cancelled_at = ?, refundable = ?, paid_at = ?, lapse_held_by = ?,
-              paid_by = ?, arrival_instructions_due_at = ?, arrival_how = ?, arrival_at = ?, due_by = ?, check_in = ?, check_out = ?, lines_json = ?, nightly_prices_json = ?, owes_nothing = ?, version = ?
+              paid_by = ?, arrival_instructions_due_at = ?, payment_reminded_at = ?, arrival_how = ?, arrival_at = ?, due_by = ?, check_in = ?, check_out = ?, lines_json = ?, nightly_prices_json = ?, owes_nothing = ?, version = ?
         WHERE id = ? AND version = ?`,
       s.status,
       s.expiresAt,
@@ -447,6 +466,7 @@ export class PostgresBookings implements IBookingRepository {
       s.lapseHeldBy,
       s.paidBy,
       s.arrivalInstructionsDueAt,
+      s.paymentRemindedAt ?? null,
       s.arrival?.how ?? null,
       s.arrival?.at ?? null,
       s.dueBy,
@@ -533,6 +553,7 @@ function toSnapshot(row: BookingRow, conditions: ConditionsVersionSnapshot[]): B
     lapseHeldBy: row.lapse_held_by ?? null,
     paidBy: row.paid_by ?? null,
     arrivalInstructionsDueAt: row.arrival_instructions_due_at ?? null,
+    paymentRemindedAt: row.payment_reminded_at ?? null,
     arrival: row.arrival_how && row.arrival_at ? { how: row.arrival_how, at: row.arrival_at } : null,
     dueBy: row.due_by,
     termsVersion: row.terms_version,

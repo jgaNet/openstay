@@ -252,6 +252,9 @@ function toView(row: BookingRow, at: Date): BookingView {
     introduction: row.introduction ?? null,
     event: row.event_json ? (JSON.parse(row.event_json) as BookingView['event']) : null,
     status,
+    madeAt: row.made_at,
+    paidAt: row.paid_at,
+    paidBy: row.paid_at ? row.paid_by : null,
     ...(status === 'requested' && row.expires_at ? { expiresAt: row.expires_at } : {}),
     ...(status === 'cancelled' && row.cancelled_by && row.cancelled_at && row.refundable !== null
       ? {

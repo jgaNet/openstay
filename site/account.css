@@ -344,9 +344,7 @@
   background: var(--line);
   color: var(--ink);
 }
-.pill.confirmed,
-.pill.pay-paid,
-.pill.pay-declared {
+.pill.confirmed {
   background: var(--teal-soft);
   color: var(--teal-ink);
 }
@@ -355,6 +353,78 @@
 .pill.pay-requires_action,
 .pill.pay-pending {
   background: var(--sun-soft);
+}
+/* A booking's status reads at a glance: paid in green, to pay in sun, ended without a stay in red, a request no one decided in grey. */
+.pill.pay-paid,
+.pill.pay-declared {
+  background: #dcf5e3;
+  color: #14532d;
+}
+.pill.stay-soon {
+  background: #ece6fb;
+  color: #3b2a6b;
+}
+.pill.stay-ongoing {
+  background: #0e7490;
+  color: #ffffff;
+}
+.pill.lapsed,
+.pill.cancelled,
+.pill.declined {
+  background: #fde8e8;
+  color: #7f1d1d;
+}
+.pill.expired {
+  background: var(--line);
+  color: var(--muted);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .pill.stay-soon {
+    background: #2e2557;
+    color: #ddd3ff;
+  }
+  :root:not([data-theme='light']) .pill.stay-ongoing {
+    background: #22a3c4;
+    color: #04222b;
+  }
+  :root:not([data-theme='light']) .pill.confirmed {
+    background: #1f5d73;
+    color: #e3f3f7;
+  }
+  :root:not([data-theme='light']) .pill.pay-paid,
+  :root:not([data-theme='light']) .pill.pay-declared {
+    background: #12391f;
+    color: #bbf7d0;
+  }
+  :root:not([data-theme='light']) .pill.lapsed,
+  :root:not([data-theme='light']) .pill.cancelled,
+  :root:not([data-theme='light']) .pill.declined {
+    background: #3b1515;
+    color: #fecaca;
+  }
+}
+:root[data-theme='dark'] .pill.stay-soon {
+  background: #2e2557;
+  color: #ddd3ff;
+}
+:root[data-theme='dark'] .pill.stay-ongoing {
+  background: #22a3c4;
+  color: #04222b;
+}
+:root[data-theme='dark'] .pill.confirmed {
+  background: #1f5d73;
+  color: #e3f3f7;
+}
+:root[data-theme='dark'] .pill.pay-paid,
+:root[data-theme='dark'] .pill.pay-declared {
+  background: #12391f;
+  color: #bbf7d0;
+}
+:root[data-theme='dark'] .pill.lapsed,
+:root[data-theme='dark'] .pill.cancelled,
+:root[data-theme='dark'] .pill.declined {
+  background: #3b1515;
+  color: #fecaca;
 }
 .empty {
   text-align: center;
