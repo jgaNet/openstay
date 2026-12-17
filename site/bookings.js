@@ -81,10 +81,12 @@
     box.className = 'back-to-assistant';
     box.setAttribute('role', 'status');
     oneView.insertBefore(box, document.getElementById('one-body'));
+    // While the provider's word is awaited, the page says so.
+    box.innerHTML = `<p class="alert notice waiting"><span class="spinner" aria-hidden="true"></span>${esc(T.checkingPaid)}</p>`;
     const render = paid => {
       box.innerHTML = `<p class="alert ${paid ? 'ok' : 'notice'}">${esc((paid ? T.paidBack : T.notPaidBack).replace('{client}', name))}</p>${
         known
-          ? `<div class="actions"><a class="pill-btn primary" id="back-to" href="${known.home}">${esc(T.backTo.replace('{client}', known.name))}</a></div>`
+          ? `<div class="actions"><a class="pill-btn primary" id="back-to" data-leaves href="${known.home}">${esc(T.backTo.replace('{client}', known.name))}</a></div>`
           : ''
       }`;
     };

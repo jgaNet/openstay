@@ -271,16 +271,22 @@ window.Akoste = (() => {
       if (outcome.status !== 'SUCCESS') return refuse('error', outcome.error, reason(outcome.error));
       return outcome;
     }
+    // A button at work shows it: disabled, a turning wheel beside "One moment…", aria-busy for a screen reader.
     const busy = async (button, work) => {
       const label = button.textContent;
       button.disabled = true;
+      button.classList.add('is-busy');
+      button.setAttribute('aria-busy', 'true');
       button.textContent = T.working;
+      button.prepend(wheel());
       try {
         await work();
       } catch {
         show('error', T.network);
       } finally {
         button.disabled = false;
+        button.classList.remove('is-busy');
+        button.removeAttribute('aria-busy');
         button.textContent = label;
       }
     };
@@ -396,6 +402,36 @@ window.Akoste = (() => {
       : Promise.resolve(null);
   if ('serviceWorker' in navigator && !demo) worker().catch(() => null);
 
+  // The wheel a page shows while it waits: on a button at work, beside a message that says what is awaited.
+  const wheel = () => {
+    const el = document.createElement('span');
+    el.className = 'spinner';
+    el.setAttribute('aria-hidden', 'true');
+    return el;
+  };
+  /** A message of the page that says what it waits for, with the wheel: `text` is HTML the caller escaped. */
+  const waiting = (text, extra = '') =>
+    `<p class="alert notice waiting${extra ? ' ' + extra : ''}" role="status"><span class="spinner" aria-hidden="true"></span>${text}</p>`;
+  // A link marked data-leaves goes to another site (the payment provider, the assistant), which can take a moment to
+  // load: once followed in this tab, it shows the wheel until the page is left. Back to this page (the browser's own
+  // cache), it is as it was.
+  document.addEventListener('click', e => {
+    const a = e.target instanceof Element && e.target.closest('a[data-leaves]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (a.target && a.target !== '_self') return;
+    if (a.classList.contains('is-busy')) return;
+    a.classList.add('is-busy');
+    a.setAttribute('aria-busy', 'true');
+    a.prepend(wheel());
+  });
+  window.addEventListener('pageshow', () => {
+    for (const a of document.querySelectorAll('a[data-leaves].is-busy')) {
+      a.classList.remove('is-busy');
+      a.removeAttribute('aria-busy');
+      a.querySelector(':scope > .spinner')?.remove();
+    }
+  });
+
   const start = () => {
     actingBanner();
     unreadBadge();
@@ -421,6 +457,7 @@ window.Akoste = (() => {
     lineLabel,
     assistantOf,
     returnTo,
+    waiting,
     day,
     when,
     esc,

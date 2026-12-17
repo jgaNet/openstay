@@ -46,11 +46,15 @@
   function backToAssistant(a) {
     if (!a.client) return '';
     const known = assistantOf(a);
-    setTimeout(() => window.close(), 2500);
+    setTimeout(() => {
+      window.close();
+      // A browser that keeps the page open: nothing more is awaited here, the wheel stops.
+      setTimeout(() => document.querySelectorAll('.back-to-assistant > .spinner').forEach(el => el.remove()), 500);
+    }, 2500);
     return known
-      ? `<p class="muted back-to-assistant">${esc(T.closing.replace('{client}', known.name))}</p>
-        <div class="actions"><a class="pill-btn primary" id="back" href="${known.home}">${esc(T.backTo.replace('{client}', known.name))}</a></div>`
-      : `<p class="muted back-to-assistant">${T.closingAny}</p>`;
+      ? `<p class="muted back-to-assistant" role="status"><span class="spinner" aria-hidden="true"></span>${esc(T.closing.replace('{client}', known.name))}</p>
+        <div class="actions"><a class="pill-btn primary" id="back" data-leaves href="${known.home}">${esc(T.backTo.replace('{client}', known.name))}</a></div>`
+      : `<p class="muted back-to-assistant" role="status"><span class="spinner" aria-hidden="true"></span>${T.closingAny}</p>`;
   }
 
   async function load() {
@@ -105,7 +109,7 @@
       return void (decision.innerHTML = done(a, paying ? '' : back()));
     }
     if (status === 'granted') {
-      decision.innerHTML = `<p class="alert notice">${T.running}</p>`;
+      decision.innerHTML = S.waiting(T.running);
       return void follow(decision);
     }
     if (status === 'failed') {
@@ -125,7 +129,7 @@
             auth,
           });
           if (!sent) return;
-          decision.innerHTML = `<p class="alert notice">${T.running}</p>`;
+          decision.innerHTML = S.waiting(T.running);
           follow(decision);
         }),
       );
@@ -143,7 +147,7 @@
           auth,
         });
         if (!sent) return;
-        decision.innerHTML = `<p class="alert notice">${T.running}</p>`;
+        decision.innerHTML = S.waiting(T.running);
         follow(decision);
       }),
     );
@@ -169,7 +173,7 @@
       const status = statusOf(a);
       if (status !== 'granted' && status !== 'pending') return decide(a, true);
     }
-    decision.innerHTML = `<p class="alert notice">${T.stillRunning}</p>`;
+    decision.innerHTML = `<p class="alert notice" role="status">${T.stillRunning}</p>`;
   }
 
   // The outcome, in the person's words; a payment's is the provider's page, where the person pays.
@@ -182,7 +186,7 @@
       // Back from the provider's page, the bookings page sends the person back to the assistant that asked.
       if (a.client) S.returnTo.keep(a.intentionId, a.client.name);
       setTimeout(() => (location.href = url), 1500);
-      return `<p class="alert ok">${T.toProvider}</p><div class="actions"><a class="pill-btn primary" href="${esc(url)}">${T.payAtProvider}</a></div>`;
+      return `<p class="alert ok" role="status"><span class="spinner" aria-hidden="true"></span>${T.toProvider}</p><div class="actions"><a class="pill-btn primary" data-leaves href="${esc(url)}">${T.payAtProvider}</a></div>`;
     }
     const where =
       a.operation === 'BookStay' && r.id
