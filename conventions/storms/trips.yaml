@@ -5,7 +5,7 @@ intent: >-
   A traveller keeps a trip (a stay or a road trip), with or without an Akoste booking, shares it with their group by an invitation
   link, and adds to it, day by day, the places to visit; on the site or by the assistant, which writes them in the same format. Each
   member follows the trip, its nights and its visits, in their own calendar.
-done: false
+done: true
 hotSpots:
 - question: Where do trips live? A trip may hold no booking, Booking keeps nights.
   decision: >-
@@ -40,10 +40,25 @@ hotSpots:
   decision: >-
     Not now. A trip shows who added each stage and visit.
 - question: >-
-    What does a trip refuse, and how much may it hold? Proposed: a name of 1 to 120 characters; at most 60 days from its first
-    arrival to its last departure; stages that do not overlap, each at least one night; at most 20 stages, 300 visits and 20 members;
-    a visit's day within the trip, its title 1 to 120 characters, its note at most 2,000, its link http(s); a booking attached only
-    by its traveller and only to a stage of the same dates.
+    What does a trip refuse, and how much may it hold?
+  decision: >-
+    Decided as proposed (the maintainer, 18 December 2026): a name of 1 to 120 characters (InvalidTripName); at most 60 days from
+    its first arrival to its last departure (TripTooLong); stages of at least one night that do not overlap (InvalidStage,
+    StagesOverlap); at most 20 stages, 300 visits and 20 members (TooManyStages, TooManyVisits, TripFull); a visit's day within the
+    trip (VisitOutsideTrip), its title 1 to 120 characters, its note at most 2,000, its link http(s) (InvalidVisit); a booking
+    attached only by its traveller (NotYourBooking) and only to a stage of the same dates (BookingDatesDiffer). Only a member reads
+    or changes a trip (NotATripMember); only its owner removes, renews or deletes (NotTheTripOwner).
+- question: Is it a trip, or a road trip?
+  decision: >-
+    A trip ("voyage"): a stay is a trip of one stage, a road trip a trip of several. The road-trip view of the assistant is the
+    trip's view, its visits shown on their days.
+- question: Does a booking made for a stage attach itself?
+  decision: >-
+    Yes. When Booking says a booking was requested or confirmed, the stage of a trip of the traveller's, of the same dates and with
+    no booking, takes it (BookingAttached); the first such stage, if several.
+- question: Can plan_road_trip work on a kept trip?
+  decision: >-
+    Yes. Given a trip, it searches for the stages that have no booking yet, on their dates, as it searches the stages it is given.
 contexts:
 - id: Trips
   commands:
@@ -53,12 +68,12 @@ contexts:
     aggregate: Trip
     events:
     - TripCreated
-  - name: RenameTrip
+  - name: ChangeTrip
     actor: a signed-in account
-    route: PATCH /trips/{param}/name
+    route: PATCH /trips/{param}
     aggregate: Trip
     events:
-    - TripRenamed
+    - TripChanged
   - name: DeleteTrip
     actor: a signed-in account
     route: DELETE /trips/{param}
@@ -161,7 +176,7 @@ contexts:
     route: GET /trip-calendars/{param}.ics
   events:
   - TripCreated
-  - TripRenamed
+  - TripChanged
   - TripDeleted
   - StageAdded
   - StageChanged
@@ -179,6 +194,16 @@ contexts:
   - InvitationRenewed
   - TripCalendarLinkRenewed
   policies:
+  - 'on': BookingRequested
+    kind: integration-event
+    publishes: []
+    events:
+    - BookingAttached
+  - 'on': BookingConfirmed
+    kind: integration-event
+    publishes: []
+    events:
+    - BookingAttached
   - 'on': BookingCancelled
     kind: integration-event
     publishes: []
@@ -196,6 +221,11 @@ links:
   contracts:
   - TripBookings
 - mechanism: owned-port
+  upstream: Listings
+  downstream: Trips
+  contracts:
+  - TripBookings
+- mechanism: owned-port
   upstream: Accounts
   downstream: Trips
   contracts:
@@ -204,5 +234,7 @@ links:
   upstream: Booking
   downstream: Trips
   contracts:
+  - BookingRequested
+  - BookingConfirmed
   - BookingCancelled
   - BookingDatesChanged

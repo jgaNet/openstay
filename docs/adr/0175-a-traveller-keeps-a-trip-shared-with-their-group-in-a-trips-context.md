@@ -22,13 +22,20 @@ nights, requests and stays, nor of Accounts.
 - **A stage follows its booking without erasing anything.** A booking is attached only by its own traveller. When Booking says a
   booking was cancelled, the stage stays, marked so, with its visits; when it says its dates changed, the stage takes the new dates
   and visits outside them stay, shown as outside the stage.
+- **A trip is the road trip kept.** A stay is a trip of one stage, a road trip a trip of several; the assistant's road-trip view is
+  the trip's view, its visits on their days. `plan_road_trip`, given a trip, searches for its stages that have no booking yet.
+- **A booking made for a stage attaches itself.** When Booking says a booking was requested or confirmed, the first stage of a trip
+  of the traveller's with the same dates and no booking takes it.
+- **Limits**: a name of 1 to 120 characters, at most 60 days, stages of a night or more that do not overlap, at most 20 stages, 300
+  visits and 20 members; a visit's day within the trip, its title 1 to 120 characters, its note at most 2,000, its link http(s).
 - **The assistant adds visits on the person's word in the conversation.** Nothing in a trip moves money or commits anyone else:
   no approval page (ADR 135's approvals are for what engages). A road trip from `plan_road_trip` is kept in one call, its stages
   with it. What the assistant says of a place is its own advice, never Akoste's data.
 - **Nobody is told of a change, for now**: a trip shows who added what.
 - **Relationships** (CTX-MAP-DECLARED), planned until the code carries them:
   - Booking → Trips, over a port Trips owns (`TripBookings`): a booking of the caller's, its listing's title, its dates and status.
-  - Booking → Trips, over integration events (`BookingCancelled`, `BookingDatesChanged`), consumed by anti-corruption handlers.
+  - Booking → Trips, over integration events (`BookingRequested`, `BookingConfirmed`, `BookingCancelled`, `BookingDatesChanged`), consumed by anti-corruption handlers.
+  - Listings → Trips, over the same port (`TripBookings`): the booked listing's title.
   - Accounts → Trips, over a port Trips owns (`TripMembers`): the name a member is shown by.
 
 ## Consequences

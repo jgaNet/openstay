@@ -167,6 +167,9 @@ import { PricingExchangeRates } from '@Contexts/Booking/Infrastructure/PricingEx
 import { messagingWiring } from '@Contexts/Messaging/module.local';
 import { distributionWiring } from '@Contexts/Distribution/module.local';
 import { tripsWiring } from '@Contexts/Trips/module.local';
+import { BookingTripBookings } from '@Contexts/Trips/Infrastructure/BookingTripBookings';
+import { AccountsTripMembers } from '@Contexts/Trips/Infrastructure/AccountsTripMembers';
+import { tripRoutes } from '@Contexts/Trips/Presentation/API/REST/Routes/trips.routes';
 import { AccountsEstablishmentActors as DistributionAccountsActors } from '@Contexts/Distribution/Infrastructure/AccountsEstablishmentActors';
 import { ChannexChannelManager } from '@Contexts/Distribution/Infrastructure/ChannexChannelManager';
 import { ChannexChannelUpdates } from '@Contexts/Distribution/Infrastructure/ChannexChannelUpdates';
@@ -784,7 +787,13 @@ export async function createApplication({
   // Distribution (ADR 151) asks Accounts who may connect an establishment and Hotels its room types and the type of a unit, each through
   // a port it owns over their read models; Channex's updates are held by CHANNEX_WEBHOOK_KEY, and its reservations told with
   // CHANNEX_API_KEY at CHANNEX_BASE_URL, or noted as not told without them.
-  const trips = tripsWiring();
+  // Trips reads Booking's and Listings' read models for a stage's booking, and Accounts' passports for its members' names (ADR 175).
+  const trips = tripsWiring(
+    database,
+    new BookingTripBookings(new PostgresBookingQueries(database, clock), listings.listingQueries),
+    new AccountsTripMembers(new PostgresPassportQueries(database)),
+    clock,
+  );
   const distribution = distributionWiring(
     database,
     new DistributionAccountsActors(accounts.organisationQueries),
@@ -1088,6 +1097,7 @@ export async function createApplication({
     .registerRoutes('/', channelWebhookRoutes, { updates: distribution.updates })
     .registerRoutes('/', claimRoutes, { supportModule: support })
     .registerRoutes('/', ticketRoutes, { supportModule: support })
+    .registerRoutes('/', tripRoutes, { tripsModule: trips.module })
     .registerRoutes('/', donationRoutes, { sustainabilityModule: sustainability })
     .registerRoutes('/', monthlyDonationRoutes, { sustainabilityModule: sustainability })
     .registerRoutes('/', transparencyRoutes, { sustainabilityModule: sustainability })

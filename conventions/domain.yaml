@@ -1357,7 +1357,6 @@ relationships:
     downstream: Trips
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
       A member attaches a booking of their own to a stage: Trips asks Booking, through a port it owns, for that booking's traveller,
       its listing's title, its dates and its status, in its own words (ADR 175).
@@ -1367,16 +1366,22 @@ relationships:
       - published-language
       - anti-corruption-layer
     mechanism: integration-event
-    planned: true
     why: >-
-      A stage follows its booking without erasing anything: when Booking says a booking was cancelled the stage is marked so, and when
+      A booking made for a stage attaches itself, and a stage follows its booking without erasing anything: when Booking says a booking
+      was requested or confirmed the stage of the same dates takes it, when it says a booking was cancelled the stage is marked so, and when
       it says its dates changed the stage takes the new ones; Trips consumes Booking's published facts through anti-corruption
       handlers (ADR 175).
   - upstream: Accounts
     downstream: Trips
     patterns: [customer-supplier, anti-corruption-layer]
     mechanism: owned-port
-    planned: true
     why: >-
       A trip shows who its members are and who added what: Trips asks Accounts, through a port it owns, for the name each member is
       shown by (ADR 175).
+  - upstream: Listings
+    downstream: Trips
+    patterns: [customer-supplier, anti-corruption-layer]
+    mechanism: owned-port
+    why: >-
+      A stage shows the place its booking is at: Trips reads the booked listing's title through the same port it owns for the booking
+      (ADR 175).

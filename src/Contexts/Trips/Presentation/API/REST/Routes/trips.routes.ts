@@ -1,0 +1,133 @@
+import { FastifyInstance } from 'fastify';
+
+import { Module } from '@Architecture/Application';
+
+import { FastifyTripsController } from '@Contexts/Trips/Presentation/API/REST/Controllers/FastifyTripsController';
+import {
+  AddStageBodySchema,
+  AddVisitsBodySchema,
+  AttachBookingBodySchema,
+  CalendarLinkResSchema,
+  CalendarParamsSchema,
+  ChangeStageBodySchema,
+  ChangeTripBodySchema,
+  ChangeVisitBodySchema,
+  CreateTripBodySchema,
+  ExportTripCalendarResSchema,
+  GetTripInvitationResSchema,
+  GetTripResSchema,
+  InvitationParamsSchema,
+  InvitationResSchema,
+  JoinTripResSchema,
+  ListTripsResSchema,
+  MemberParamsSchema,
+  StageParamsSchema,
+  TripParamsSchema,
+  VisitParamsSchema,
+} from '@Contexts/Trips/Presentation/API/REST/Routes/trips.routes.schema';
+
+/** Mounted at the root, with the full path: a trip, its stages, its visits, its members, its invitation and its calendars (ADR 175). */
+export const tripRoutes = function (
+  fastify: FastifyInstance,
+  { tripsModule }: { tripsModule: Module },
+  done: () => void,
+) {
+  const trips = new FastifyTripsController({ module: tripsModule });
+  const tags = ['trips'];
+
+  fastify.post('/trips', { schema: { tags, body: CreateTripBodySchema } }, trips.createTrip.bind(trips));
+  fastify.get('/trips/mine', { schema: { tags, response: ListTripsResSchema } }, trips.listMyTrips.bind(trips));
+  fastify.get(
+    '/trips/:id',
+    { schema: { tags, params: TripParamsSchema, response: GetTripResSchema } },
+    trips.getTrip.bind(trips),
+  );
+  fastify.patch(
+    '/trips/:id',
+    { schema: { tags, params: TripParamsSchema, body: ChangeTripBodySchema } },
+    trips.changeTrip.bind(trips),
+  );
+  fastify.delete('/trips/:id', { schema: { tags, params: TripParamsSchema } }, trips.deleteTrip.bind(trips));
+
+  fastify.post(
+    '/trips/:id/stages',
+    { schema: { tags, params: TripParamsSchema, body: AddStageBodySchema } },
+    trips.addStage.bind(trips),
+  );
+  fastify.patch(
+    '/trips/:id/stages/:stageId',
+    { schema: { tags, params: StageParamsSchema, body: ChangeStageBodySchema } },
+    trips.changeStage.bind(trips),
+  );
+  fastify.delete(
+    '/trips/:id/stages/:stageId',
+    { schema: { tags, params: StageParamsSchema } },
+    trips.removeStage.bind(trips),
+  );
+  fastify.post(
+    '/trips/:id/stages/:stageId/attach-booking',
+    { schema: { tags, params: StageParamsSchema, body: AttachBookingBodySchema } },
+    trips.attachBooking.bind(trips),
+  );
+  fastify.post(
+    '/trips/:id/stages/:stageId/detach-booking',
+    { schema: { tags, params: StageParamsSchema } },
+    trips.detachBooking.bind(trips),
+  );
+
+  fastify.post(
+    '/trips/:id/visits',
+    { schema: { tags, params: TripParamsSchema, body: AddVisitsBodySchema } },
+    trips.addVisits.bind(trips),
+  );
+  fastify.patch(
+    '/trips/:id/visits/:visitId',
+    { schema: { tags, params: VisitParamsSchema, body: ChangeVisitBodySchema } },
+    trips.changeVisit.bind(trips),
+  );
+  fastify.delete(
+    '/trips/:id/visits/:visitId',
+    { schema: { tags, params: VisitParamsSchema } },
+    trips.removeVisit.bind(trips),
+  );
+
+  fastify.post('/trips/:id/leave', { schema: { tags, params: TripParamsSchema } }, trips.leaveTrip.bind(trips));
+  fastify.post(
+    '/trips/:id/members/:accountId/remove',
+    { schema: { tags, params: MemberParamsSchema } },
+    trips.removeMember.bind(trips),
+  );
+  fastify.post(
+    '/trips/:id/invitation/renew',
+    { schema: { tags, params: TripParamsSchema, response: InvitationResSchema } },
+    trips.renewInvitation.bind(trips),
+  );
+  fastify.get(
+    '/trips/:id/calendar-link',
+    { schema: { tags, params: TripParamsSchema, response: CalendarLinkResSchema } },
+    trips.getCalendarLink.bind(trips),
+  );
+  fastify.post(
+    '/trips/:id/calendar-link/renew',
+    { schema: { tags, params: TripParamsSchema, response: CalendarLinkResSchema } },
+    trips.renewCalendarLink.bind(trips),
+  );
+
+  fastify.get(
+    '/trip-invitations/:invitation',
+    { schema: { tags, params: InvitationParamsSchema, response: GetTripInvitationResSchema } },
+    trips.getInvitation.bind(trips),
+  );
+  fastify.post(
+    '/trip-invitations/:invitation/join',
+    { schema: { tags, params: InvitationParamsSchema, response: JoinTripResSchema } },
+    trips.joinTrip.bind(trips),
+  );
+  fastify.get(
+    '/trip-calendars/:secret.ics',
+    { schema: { tags, params: CalendarParamsSchema, response: ExportTripCalendarResSchema } },
+    trips.exportCalendar.bind(trips),
+  );
+
+  done();
+};

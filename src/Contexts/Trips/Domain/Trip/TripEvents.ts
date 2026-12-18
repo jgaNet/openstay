@@ -1,0 +1,54 @@
+import { DomainEvent } from '@Architecture/Domain';
+
+type TripFact = { tripId: string; by: string; at: string };
+
+/** A trip was created by its owner, with the stages it was given. */
+export class TripCreatedEvent extends DomainEvent<
+  TripFact & { name: string; from: string; to: string; stages: number }
+> {}
+/** A trip's name or days changed. */
+export class TripChangedEvent extends DomainEvent<TripFact & { name: string; from: string; to: string }> {}
+/** A trip was deleted by its owner. */
+export class TripDeletedEvent extends DomainEvent<TripFact> {}
+/** A stage was added to a trip. */
+export class StageAddedEvent extends DomainEvent<TripFact & { stageId: string; checkIn: string; checkOut: string }> {}
+/** A stage's place or dates changed. */
+export class StageChangedEvent extends DomainEvent<TripFact & { stageId: string; checkIn: string; checkOut: string }> {}
+/** A stage was removed; the visits on its days stay. */
+export class StageRemovedEvent extends DomainEvent<TripFact & { stageId: string }> {}
+/** A booking was attached to a stage, by a member or because it was made for its dates. */
+export class BookingAttachedEvent extends DomainEvent<TripFact & { stageId: string; bookingId: string }> {}
+/** A booking was detached from its stage. */
+export class BookingDetachedEvent extends DomainEvent<TripFact & { stageId: string; bookingId: string }> {}
+/** The booking of a stage was cancelled: the stage stays, marked so, with its visits. */
+export class StageBookingCancelledEvent extends DomainEvent<{
+  tripId: string;
+  stageId: string;
+  bookingId: string;
+  at: string;
+}> {}
+/** The booking of a stage moved to other dates, and the stage followed it. */
+export class StageDatesFollowedEvent extends DomainEvent<{
+  tripId: string;
+  stageId: string;
+  bookingId: string;
+  checkIn: string;
+  checkOut: string;
+  at: string;
+}> {}
+/** Visits were added to a trip, in one go. */
+export class VisitsAddedEvent extends DomainEvent<TripFact & { visitIds: string[] }> {}
+/** A visit changed. */
+export class VisitChangedEvent extends DomainEvent<TripFact & { visitId: string }> {}
+/** A visit was removed. */
+export class VisitRemovedEvent extends DomainEvent<TripFact & { visitId: string }> {}
+/** An account joined a trip by its invitation. */
+export class MemberJoinedEvent extends DomainEvent<{ tripId: string; accountId: string; at: string }> {}
+/** A member left a trip. */
+export class MemberLeftEvent extends DomainEvent<{ tripId: string; accountId: string; at: string }> {}
+/** The owner removed a member from a trip. */
+export class MemberRemovedEvent extends DomainEvent<TripFact & { accountId: string }> {}
+/** The owner renewed a trip's invitation: the old link answers no more. */
+export class InvitationRenewedEvent extends DomainEvent<TripFact> {}
+/** A member renewed their own calendar link of a trip: the old one answers no more. */
+export class TripCalendarLinkRenewedEvent extends DomainEvent<TripFact> {}

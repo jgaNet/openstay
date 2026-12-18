@@ -1,0 +1,581 @@
+import { AggregateRoot, Id, IResult, NotFoundException, Result } from '@Architecture/Domain';
+
+import { StageInput, TRIP_LIMITS, TripMember, TripSnapshot, TripStage, TripVisit, VisitInput } from './DTOs';
+import {
+  BookingAttachedEvent,
+  BookingDetachedEvent,
+  InvitationRenewedEvent,
+  MemberJoinedEvent,
+  MemberLeftEvent,
+  MemberRemovedEvent,
+  StageAddedEvent,
+  StageBookingCancelledEvent,
+  StageChangedEvent,
+  StageDatesFollowedEvent,
+  StageRemovedEvent,
+  TripCalendarLinkRenewedEvent,
+  TripChangedEvent,
+  TripCreatedEvent,
+  TripDeletedEvent,
+  VisitChangedEvent,
+  VisitRemovedEvent,
+  VisitsAddedEvent,
+} from './TripEvents';
+import {
+  BookingAlreadyAttached,
+  BookingDatesDiffer,
+  InvalidVisit,
+  NotATripMember,
+  NotTheTripOwner,
+  NotYourBooking,
+  OwnerCannotLeave,
+  StageOutsideTrip,
+  StagesOverlap,
+  TooManyStages,
+  TooManyVisits,
+  TripFull,
+  VisitOutsideTrip,
+} from './TripExceptions';
+import { addDays, checkName, checkSpan, checkStage, checkVisit, daysBetween } from './TripRules';
+
+/** A booking as the trip is told it, to attach it to a stage. */
+export interface BookingToAttach {
+  bookingId: string;
+  travellerId: string;
+  checkIn: string;
+  checkOut: string;
+}
+
+/**
+ * A traveller's trip (ADR 175): a stay or a road trip as its members prepare it. The trip is the consistency boundary of its stages, its
+ * visits and its members: two stages never share a night, a visit falls on a day of the trip, and it holds at most 20 stages, 300
+ * visits and 20 members. Every member changes its stages and visits; only its owner removes a member, renews its invitation or
+ * deletes it. A stage follows the booking attached to it without erasing anything. Its id is born here.
+ */
+export class Trip extends AggregateRoot {
+  #name: string;
+  readonly #ownerId: string;
+  #from: string;
+  #to: string;
+  #invitation: string;
+  #members: TripMember[];
+  #stages: TripStage[];
+  #visits: TripVisit[];
+  #deleted: boolean;
+  readonly #createdAt: string;
+
+  private constructor(id: Id, version: number, s: Omit<TripSnapshot, 'id' | 'version'>) {
+    super(id, version);
+    this.#name = s.name;
+    this.#ownerId = s.ownerId;
+    this.#from = s.from;
+    this.#to = s.to;
+    this.#invitation = s.invitation;
+    this.#members = s.members;
+    this.#stages = s.stages;
+    this.#visits = s.visits;
+    this.#deleted = s.deleted;
+    this.#createdAt = s.createdAt;
+  }
+
+  /**
+   * Plans a trip: its name and its stages, if any (a road trip kept in one go). Its days are those given, or else those of its stages;
+   * a trip with neither is refused. Its owner is its first member, with a calendar link of their own.
+   */
+  static plan(input: {
+    ownerId: string;
+    name: string;
+    from?: string | null;
+    to?: string | null;
+    stages?: StageInput[];
+    invitation: string;
+    calendarSecret: string;
+    at: Date;
+  }): IResult<Trip> {
+    const name = checkName(input.name);
+    if (name.isFailure()) return name;
+
+    const given = input.stages ?? [];
+    if (given.length > TRIP_LIMITS.stages) return Result.fail(new TooManyStages());
+    const stages: TripStage[] = [];
+    for (const each of given) {
+      const stage = checkStage(each);
+      if (stage.isFailure()) return stage;
+      stages.push({
+        id: Id.generate().value,
+        place: stage.data.place,
+        checkIn: stage.data.checkIn,
+        checkOut: stage.data.checkOut,
+        bookingId: null,
+        bookingCancelled: false,
+        addedBy: input.ownerId,
+      });
+    }
+    const overlap = overlapOf(stages);
+    if (overlap) return Result.fail(new StagesOverlap(overlap.checkIn, overlap.checkOut));
+
+    const from = input.from ?? (stages.length ? stages.map(s => s.checkIn).sort()[0] : null);
+    const to =
+      input.to ??
+      (stages.length
+        ? stages
+            .map(s => s.checkOut)
+            .sort()
+            .reverse()[0]
+        : null);
+    const span = checkSpan(from ?? '', to ?? '');
+    if (span.isFailure()) return span;
+    const outside = stages.find(s => s.checkIn < span.data.from || s.checkOut > span.data.to);
+    if (outside) return Result.fail(new StageOutsideTrip(outside.checkIn, outside.checkOut));
+
+    const at = input.at.toISOString();
+    const trip = new Trip(Id.generate(), 0, {
+      name: name.data,
+      ownerId: input.ownerId,
+      from: span.data.from,
+      to: span.data.to,
+      invitation: input.invitation,
+      members: [{ accountId: input.ownerId, joinedAt: at, calendarSecret: input.calendarSecret }],
+      stages: sortStages(stages),
+      visits: [],
+      deleted: false,
+      createdAt: at,
+    });
+    trip.record(
+      TripCreatedEvent.set({
+        tripId: trip._id.value,
+        by: input.ownerId,
+        at,
+        name: name.data,
+        from: span.data.from,
+        to: span.data.to,
+        stages: stages.length,
+      }),
+    );
+    return Result.ok(trip);
+  }
+
+  /** Rebuilds a trip from storage. It records nothing; corrupted data is a programming error. */
+  static fromSnapshot(snapshot: TripSnapshot): Trip {
+    const { id, version, ...rest } = snapshot;
+    if (!Array.isArray(rest.members) || !Array.isArray(rest.stages) || !Array.isArray(rest.visits) || !rest.ownerId) {
+      throw new Error(`Corrupted trip ${id}`);
+    }
+    return new Trip(new Id(id), version, rest);
+  }
+
+  get id(): string {
+    return this._id.value;
+  }
+
+  get deleted(): boolean {
+    return this.#deleted;
+  }
+
+  /** Whether an account is a member of the trip, which is still there. */
+  isMember(accountId: string): boolean {
+    return !this.#deleted && this.#members.some(m => m.accountId === accountId);
+  }
+
+  /** Changes the trip's name and days; its stages and visits must still fall within them. */
+  change(input: { by: string; name?: string; from?: string; to?: string; at: Date }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    const name = checkName(input.name ?? this.#name);
+    if (name.isFailure()) return name;
+    const span = checkSpan(input.from ?? this.#from, input.to ?? this.#to);
+    if (span.isFailure()) return span;
+    const outside = this.#stages.find(s => s.checkIn < span.data.from || s.checkOut > span.data.to);
+    if (outside) return Result.fail(new StageOutsideTrip(outside.checkIn, outside.checkOut));
+    const away = this.#visits.find(v => v.day < span.data.from || v.day > span.data.to);
+    if (away) return Result.fail(new VisitOutsideTrip(away.day));
+
+    this.#name = name.data;
+    this.#from = span.data.from;
+    this.#to = span.data.to;
+    this.record(
+      TripChangedEvent.set({
+        tripId: this.id,
+        by: input.by,
+        at: input.at.toISOString(),
+        ...span.data,
+        name: name.data,
+      }),
+    );
+    return Result.ok(this.id);
+  }
+
+  /** Deletes the trip: only its owner does. */
+  delete(input: { by: string; at: Date }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    if (input.by !== this.#ownerId) return Result.fail(new NotTheTripOwner());
+    this.#deleted = true;
+    this.record(TripDeletedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString() }));
+    return Result.ok(this.id);
+  }
+
+  /** Adds a stage: within the trip's days, sharing no night with another. */
+  addStage(input: StageInput & { by: string; at: Date }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    if (this.#stages.length >= TRIP_LIMITS.stages) return Result.fail(new TooManyStages());
+    const stage = checkStage(input);
+    if (stage.isFailure()) return stage;
+    const fits = this.#fits(stage.data.checkIn, stage.data.checkOut, null);
+    if (fits.isFailure()) return fits;
+
+    const id = Id.generate().value;
+    this.#stages = sortStages([
+      ...this.#stages,
+      { id, ...stage.data, bookingId: null, bookingCancelled: false, addedBy: input.by },
+    ]);
+    this.record(
+      StageAddedEvent.set({
+        tripId: this.id,
+        by: input.by,
+        at: input.at.toISOString(),
+        stageId: id,
+        checkIn: stage.data.checkIn,
+        checkOut: stage.data.checkOut,
+      }),
+    );
+    return Result.ok(id);
+  }
+
+  /** Changes a stage's place or dates. A stage with a booking keeps the booking's dates. */
+  changeStage(input: {
+    by: string;
+    stageId: string;
+    place?: StageInput['place'];
+    checkIn?: string;
+    checkOut?: string;
+    at: Date;
+  }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    const current = this.#stage(input.stageId);
+    if (current.isFailure()) return current;
+    const stage = checkStage({
+      place: input.place ?? current.data.place,
+      checkIn: input.checkIn ?? current.data.checkIn,
+      checkOut: input.checkOut ?? current.data.checkOut,
+    });
+    if (stage.isFailure()) return stage;
+    const moved = stage.data.checkIn !== current.data.checkIn || stage.data.checkOut !== current.data.checkOut;
+    if (moved && current.data.bookingId && !current.data.bookingCancelled) {
+      return Result.fail(new BookingDatesDiffer(current.data.bookingId));
+    }
+    const fits = this.#fits(stage.data.checkIn, stage.data.checkOut, input.stageId);
+    if (fits.isFailure()) return fits;
+
+    this.#stages = sortStages(this.#stages.map(s => (s.id === input.stageId ? { ...s, ...stage.data } : s)));
+    this.record(
+      StageChangedEvent.set({
+        tripId: this.id,
+        by: input.by,
+        at: input.at.toISOString(),
+        stageId: input.stageId,
+        checkIn: stage.data.checkIn,
+        checkOut: stage.data.checkOut,
+      }),
+    );
+    return Result.ok(input.stageId);
+  }
+
+  /** Removes a stage; the visits on its days stay, they belong to the trip's days. */
+  removeStage(input: { by: string; stageId: string; at: Date }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    const current = this.#stage(input.stageId);
+    if (current.isFailure()) return current;
+    this.#stages = this.#stages.filter(s => s.id !== input.stageId);
+    this.record(
+      StageRemovedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString(), stageId: input.stageId }),
+    );
+    return Result.ok(input.stageId);
+  }
+
+  /** Attaches a booking to a stage: by the booking's own traveller, to a stage of its dates, once in the trip. */
+  attachBooking(input: { by: string; stageId: string; booking: BookingToAttach; at: Date }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    const stage = this.#stage(input.stageId);
+    if (stage.isFailure()) return stage;
+    const { booking } = input;
+    if (booking.travellerId !== input.by) return Result.fail(new NotYourBooking(booking.bookingId));
+    if (stage.data.bookingId === booking.bookingId) return Result.ok(input.stageId);
+    if (this.#stages.some(s => s.bookingId === booking.bookingId)) {
+      return Result.fail(new BookingAlreadyAttached(booking.bookingId));
+    }
+    if (booking.checkIn !== stage.data.checkIn || booking.checkOut !== stage.data.checkOut) {
+      return Result.fail(new BookingDatesDiffer(booking.bookingId));
+    }
+    this.#stages = this.#attached(input.stageId, booking.bookingId);
+    this.record(
+      BookingAttachedEvent.set({
+        tripId: this.id,
+        by: input.by,
+        at: input.at.toISOString(),
+        stageId: input.stageId,
+        bookingId: booking.bookingId,
+      }),
+    );
+    return Result.ok(input.stageId);
+  }
+
+  /**
+   * A booking was made for the dates of a stage of the traveller's (ADR 175): the first such stage with no booking takes it. A booking
+   * already in the trip, or no such stage, changes nothing. Answers whether it was attached.
+   */
+  takeBooking(input: { booking: BookingToAttach; at: Date }): boolean {
+    const { booking } = input;
+    if (!this.isMember(booking.travellerId)) return false;
+    if (this.#stages.some(s => s.bookingId === booking.bookingId)) return false;
+    const stage = this.#stages.find(
+      s => s.bookingId === null && s.checkIn === booking.checkIn && s.checkOut === booking.checkOut,
+    );
+    if (!stage) return false;
+    this.#stages = this.#attached(stage.id, booking.bookingId);
+    this.record(
+      BookingAttachedEvent.set({
+        tripId: this.id,
+        by: booking.travellerId,
+        at: input.at.toISOString(),
+        stageId: stage.id,
+        bookingId: booking.bookingId,
+      }),
+    );
+    return true;
+  }
+
+  /** Detaches a stage's booking; the stage stays. */
+  detachBooking(input: { by: string; stageId: string; at: Date }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    const stage = this.#stage(input.stageId);
+    if (stage.isFailure()) return stage;
+    const bookingId = stage.data.bookingId;
+    if (!bookingId) return Result.ok(input.stageId);
+    this.#stages = this.#stages.map(s =>
+      s.id === input.stageId ? { ...s, bookingId: null, bookingCancelled: false } : s,
+    );
+    this.record(
+      BookingDetachedEvent.set({
+        tripId: this.id,
+        by: input.by,
+        at: input.at.toISOString(),
+        stageId: input.stageId,
+        bookingId,
+      }),
+    );
+    return Result.ok(input.stageId);
+  }
+
+  /** Booking said the booking was cancelled: its stage stays, marked so, with its visits. Said twice, recorded once. */
+  bookingCancelled(input: { bookingId: string; at: Date }): boolean {
+    const stage = this.#stages.find(s => s.bookingId === input.bookingId && !s.bookingCancelled);
+    if (!stage || this.#deleted) return false;
+    this.#stages = this.#stages.map(s => (s.id === stage.id ? { ...s, bookingCancelled: true } : s));
+    this.record(
+      StageBookingCancelledEvent.set({
+        tripId: this.id,
+        stageId: stage.id,
+        bookingId: input.bookingId,
+        at: input.at.toISOString(),
+      }),
+    );
+    return true;
+  }
+
+  /**
+   * Booking said the booking moved to other dates: its stage follows, and the trip's days widen to hold it. A fact is not refused: the
+   * stage may then share a night with another, which the members see and settle. Said twice, recorded once.
+   */
+  bookingMoved(input: { bookingId: string; checkIn: string; checkOut?: string; at: Date }): boolean {
+    const stage = this.#stages.find(s => s.bookingId === input.bookingId);
+    if (!stage || this.#deleted) return false;
+    const checkOut = input.checkOut ?? addDays(input.checkIn, daysBetween(stage.checkIn, stage.checkOut));
+    if (stage.checkIn === input.checkIn && stage.checkOut === checkOut) return false;
+    this.#stages = sortStages(
+      this.#stages.map(s => (s.id === stage.id ? { ...s, checkIn: input.checkIn, checkOut } : s)),
+    );
+    if (input.checkIn < this.#from) this.#from = input.checkIn;
+    if (checkOut > this.#to) this.#to = checkOut;
+    this.record(
+      StageDatesFollowedEvent.set({
+        tripId: this.id,
+        stageId: stage.id,
+        bookingId: input.bookingId,
+        checkIn: input.checkIn,
+        checkOut,
+        at: input.at.toISOString(),
+      }),
+    );
+    return true;
+  }
+
+  /** Adds visits in one go, all or none: each on a day of the trip, 300 at most in the trip. Answers their ids. */
+  addVisits(input: { by: string; visits: VisitInput[]; at: Date }): IResult<string[]> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    if (input.visits.length === 0) return Result.fail(new InvalidVisit('at least one visit is given'));
+    if (this.#visits.length + input.visits.length > TRIP_LIMITS.visits) return Result.fail(new TooManyVisits());
+    const added: TripVisit[] = [];
+    for (const each of input.visits) {
+      const visit = checkVisit(each);
+      if (visit.isFailure()) return visit;
+      if (visit.data.day < this.#from || visit.data.day > this.#to)
+        return Result.fail(new VisitOutsideTrip(visit.data.day));
+      added.push({ id: Id.generate().value, ...visit.data, addedBy: input.by });
+    }
+    this.#visits = sortVisits([...this.#visits, ...added]);
+    const visitIds = added.map(v => v.id);
+    this.record(VisitsAddedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString(), visitIds }));
+    return Result.ok(visitIds);
+  }
+
+  /** Changes a visit: what is given replaces what it was; a null clears what is optional. */
+  changeVisit(input: { by: string; visitId: string; changes: Partial<VisitInput>; at: Date }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    const current = this.#visits.find(v => v.id === input.visitId);
+    if (!current) return Result.fail(new NotFoundException('Trips', 'Visit not found'));
+    const visit = checkVisit({ ...current, ...input.changes });
+    if (visit.isFailure()) return visit;
+    if (visit.data.day < this.#from || visit.data.day > this.#to)
+      return Result.fail(new VisitOutsideTrip(visit.data.day));
+    this.#visits = sortVisits(this.#visits.map(v => (v.id === input.visitId ? { ...v, ...visit.data } : v)));
+    this.record(
+      VisitChangedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString(), visitId: input.visitId }),
+    );
+    return Result.ok(input.visitId);
+  }
+
+  /** Removes a visit. */
+  removeVisit(input: { by: string; visitId: string; at: Date }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    if (!this.#visits.some(v => v.id === input.visitId))
+      return Result.fail(new NotFoundException('Trips', 'Visit not found'));
+    this.#visits = this.#visits.filter(v => v.id !== input.visitId);
+    this.record(
+      VisitRemovedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString(), visitId: input.visitId }),
+    );
+    return Result.ok(input.visitId);
+  }
+
+  /** An account joins by the invitation: 20 members at most; a member who joins again changes nothing. */
+  join(input: { accountId: string; invitation: string; calendarSecret: string; at: Date }): IResult<string> {
+    if (this.#deleted || input.invitation !== this.#invitation) {
+      return Result.fail(new NotFoundException('Trips', 'No trip has this invitation'));
+    }
+    if (this.isMember(input.accountId)) return Result.ok(this.id);
+    if (this.#members.length >= TRIP_LIMITS.members) return Result.fail(new TripFull());
+    const at = input.at.toISOString();
+    this.#members = [
+      ...this.#members,
+      { accountId: input.accountId, joinedAt: at, calendarSecret: input.calendarSecret },
+    ];
+    this.record(MemberJoinedEvent.set({ tripId: this.id, accountId: input.accountId, at }));
+    return Result.ok(this.id);
+  }
+
+  /** A member leaves; the owner deletes the trip instead. What they added stays. */
+  leave(input: { by: string; at: Date }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    if (input.by === this.#ownerId) return Result.fail(new OwnerCannotLeave());
+    this.#members = this.#members.filter(m => m.accountId !== input.by);
+    this.record(MemberLeftEvent.set({ tripId: this.id, accountId: input.by, at: input.at.toISOString() }));
+    return Result.ok(this.id);
+  }
+
+  /** The owner removes a member; their calendar link answers no more. */
+  removeMember(input: { by: string; accountId: string; at: Date }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    if (input.by !== this.#ownerId) return Result.fail(new NotTheTripOwner());
+    if (input.accountId === this.#ownerId) return Result.fail(new OwnerCannotLeave());
+    if (!this.isMember(input.accountId)) return Result.fail(new NotFoundException('Trips', 'Member not found'));
+    this.#members = this.#members.filter(m => m.accountId !== input.accountId);
+    this.record(
+      MemberRemovedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString(), accountId: input.accountId }),
+    );
+    return Result.ok(this.id);
+  }
+
+  /** The owner renews the invitation: the old link answers no more. Answers the new one. */
+  renewInvitation(input: { by: string; invitation: string; at: Date }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    if (input.by !== this.#ownerId) return Result.fail(new NotTheTripOwner());
+    this.#invitation = input.invitation;
+    this.record(InvitationRenewedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString() }));
+    return Result.ok(input.invitation);
+  }
+
+  /** A member renews their own calendar link: the old one answers no more. Answers the new one. */
+  renewCalendarLink(input: { by: string; calendarSecret: string; at: Date }): IResult<string> {
+    const member = this.#member(input.by);
+    if (member.isFailure()) return member;
+    this.#members = this.#members.map(m =>
+      m.accountId === input.by ? { ...m, calendarSecret: input.calendarSecret } : m,
+    );
+    this.record(TripCalendarLinkRenewedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString() }));
+    return Result.ok(input.calendarSecret);
+  }
+
+  toSnapshot(): TripSnapshot {
+    return {
+      id: this.id,
+      version: this.version,
+      name: this.#name,
+      ownerId: this.#ownerId,
+      from: this.#from,
+      to: this.#to,
+      invitation: this.#invitation,
+      members: this.#members,
+      stages: this.#stages,
+      visits: this.#visits,
+      deleted: this.#deleted,
+      createdAt: this.#createdAt,
+    };
+  }
+
+  #member(accountId: string): IResult<TripMember> {
+    const member = this.#deleted ? undefined : this.#members.find(m => m.accountId === accountId);
+    return member ? Result.ok(member) : Result.fail(new NotATripMember());
+  }
+
+  #stage(stageId: string): IResult<TripStage> {
+    const stage = this.#stages.find(s => s.id === stageId);
+    return stage ? Result.ok(stage) : Result.fail(new NotFoundException('Trips', 'Stage not found'));
+  }
+
+  #fits(checkIn: string, checkOut: string, except: string | null): IResult<undefined> {
+    if (checkIn < this.#from || checkOut > this.#to) return Result.fail(new StageOutsideTrip(checkIn, checkOut));
+    const other = this.#stages.find(s => s.id !== except && s.checkIn < checkOut && checkIn < s.checkOut);
+    if (other) return Result.fail(new StagesOverlap(checkIn, checkOut));
+    return Result.ok(undefined);
+  }
+
+  #attached(stageId: string, bookingId: string): TripStage[] {
+    return this.#stages.map(s => (s.id === stageId ? { ...s, bookingId, bookingCancelled: false } : s));
+  }
+}
+
+function sortStages(stages: TripStage[]): TripStage[] {
+  return [...stages].sort((a, b) => (a.checkIn < b.checkIn ? -1 : a.checkIn > b.checkIn ? 1 : 0));
+}
+
+function sortVisits(visits: TripVisit[]): TripVisit[] {
+  const key = (v: TripVisit) => `${v.day} ${v.time ?? '99:99'}`;
+  return [...visits].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+}
+
+function overlapOf(stages: TripStage[]): TripStage | null {
+  const sorted = sortStages(stages);
+  for (let i = 1; i < sorted.length; i++) if (sorted[i].checkIn < sorted[i - 1].checkOut) return sorted[i];
+  return null;
+}

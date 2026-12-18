@@ -1,11 +1,118 @@
 import { Module } from '@Architecture/Application';
+import { PostgresDatabase } from '@Architecture/Infrastructure/Postgres/PostgresDatabase';
+import { Clock } from '@SharedKernel/Application/Clock';
+import {
+  BookingCancelledIntegrationEvent,
+  BookingConfirmedIntegrationEvent,
+  BookingDatesChangedIntegrationEvent,
+  BookingRequestedIntegrationEvent,
+} from '@SharedKernel/Application/IntegrationEvents/BookingIntegrationEvents';
+
+import { CreateTripCommandEvent } from '@Contexts/Trips/Application/Commands/CreateTrip/CreateTripCommandEvent';
+import { CreateTripCommandHandler } from '@Contexts/Trips/Application/Commands/CreateTrip/CreateTripCommandHandler';
+import { ChangeTripCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeTrip/ChangeTripCommandEvent';
+import { ChangeTripCommandHandler } from '@Contexts/Trips/Application/Commands/ChangeTrip/ChangeTripCommandHandler';
+import { DeleteTripCommandEvent } from '@Contexts/Trips/Application/Commands/DeleteTrip/DeleteTripCommandEvent';
+import { DeleteTripCommandHandler } from '@Contexts/Trips/Application/Commands/DeleteTrip/DeleteTripCommandHandler';
+import { AddStageCommandEvent } from '@Contexts/Trips/Application/Commands/AddStage/AddStageCommandEvent';
+import { AddStageCommandHandler } from '@Contexts/Trips/Application/Commands/AddStage/AddStageCommandHandler';
+import { ChangeStageCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeStage/ChangeStageCommandEvent';
+import { ChangeStageCommandHandler } from '@Contexts/Trips/Application/Commands/ChangeStage/ChangeStageCommandHandler';
+import { RemoveStageCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveStage/RemoveStageCommandEvent';
+import { RemoveStageCommandHandler } from '@Contexts/Trips/Application/Commands/RemoveStage/RemoveStageCommandHandler';
+import { AttachBookingCommandEvent } from '@Contexts/Trips/Application/Commands/AttachBooking/AttachBookingCommandEvent';
+import { AttachBookingCommandHandler } from '@Contexts/Trips/Application/Commands/AttachBooking/AttachBookingCommandHandler';
+import { DetachBookingCommandEvent } from '@Contexts/Trips/Application/Commands/DetachBooking/DetachBookingCommandEvent';
+import { DetachBookingCommandHandler } from '@Contexts/Trips/Application/Commands/DetachBooking/DetachBookingCommandHandler';
+import { AddVisitsCommandEvent } from '@Contexts/Trips/Application/Commands/AddVisits/AddVisitsCommandEvent';
+import { AddVisitsCommandHandler } from '@Contexts/Trips/Application/Commands/AddVisits/AddVisitsCommandHandler';
+import { ChangeVisitCommandEvent } from '@Contexts/Trips/Application/Commands/ChangeVisit/ChangeVisitCommandEvent';
+import { ChangeVisitCommandHandler } from '@Contexts/Trips/Application/Commands/ChangeVisit/ChangeVisitCommandHandler';
+import { RemoveVisitCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandEvent';
+import { RemoveVisitCommandHandler } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandHandler';
+import { JoinTripCommandEvent } from '@Contexts/Trips/Application/Commands/JoinTrip/JoinTripCommandEvent';
+import { JoinTripCommandHandler } from '@Contexts/Trips/Application/Commands/JoinTrip/JoinTripCommandHandler';
+import { LeaveTripCommandEvent } from '@Contexts/Trips/Application/Commands/LeaveTrip/LeaveTripCommandEvent';
+import { LeaveTripCommandHandler } from '@Contexts/Trips/Application/Commands/LeaveTrip/LeaveTripCommandHandler';
+import { RemoveMemberCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveMember/RemoveMemberCommandEvent';
+import { RemoveMemberCommandHandler } from '@Contexts/Trips/Application/Commands/RemoveMember/RemoveMemberCommandHandler';
+import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandEvent';
+import { RenewInvitationCommandHandler } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandHandler';
+import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
+import { RenewTripCalendarLinkCommandHandler } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandHandler';
+import { BookingRequestedIntegrationEventHandler } from '@Contexts/Trips/Application/Events/BookingRequestedIntegrationEventHandler';
+import { BookingConfirmedIntegrationEventHandler } from '@Contexts/Trips/Application/Events/BookingConfirmedIntegrationEventHandler';
+import { BookingCancelledIntegrationEventHandler } from '@Contexts/Trips/Application/Events/BookingCancelledIntegrationEventHandler';
+import { BookingDatesChangedIntegrationEventHandler } from '@Contexts/Trips/Application/Events/BookingDatesChangedIntegrationEventHandler';
+import { GetMyTripsQueryHandler } from '@Contexts/Trips/Application/Queries/GetMyTrips/GetMyTripsQueryHandler';
+import { GetTripQueryHandler } from '@Contexts/Trips/Application/Queries/GetTrip/GetTripQueryHandler';
+import { GetTripInvitationQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripInvitation/GetTripInvitationQueryHandler';
+import { GetTripCalendarLinkQueryHandler } from '@Contexts/Trips/Application/Queries/GetTripCalendarLink/GetTripCalendarLinkQueryHandler';
+import { ExportTripCalendarQueryHandler } from '@Contexts/Trips/Application/Queries/ExportTripCalendar/ExportTripCalendarQueryHandler';
+import { ITripBookings } from '@Contexts/Trips/Application/Ports/ITripBookings';
+import { ITripMembers } from '@Contexts/Trips/Application/Ports/ITripMembers';
+import { PostgresTripQueries } from '@Contexts/Trips/Infrastructure/PostgresTripQueries';
+import { PostgresTrips } from '@Contexts/Trips/Infrastructure/PostgresTrips';
+import { RandomTripSecrets } from '@Contexts/Trips/Infrastructure/RandomTripSecrets';
 
 /**
- * Trips (ADR 175): a traveller's trip, kept and shared with their group, its stages and its visits. Declared before its first
- * feature, so that its relationships can be decided in the context map; it has no command, query or reaction yet. The trips storm
- * (conventions/storms/trips.yaml) says what it will hold.
+ * Trips (ADR 175): a traveller's trip, kept and shared with their group, its stages and its visits, each member with a calendar link of
+ * their own. It reads Booking and Listings through `bookings`, Accounts through `members`, and follows Booking's published facts.
  */
-export function tripsWiring() {
-  const module = new Module({ name: 'Trips' });
+export function tripsWiring(database: PostgresDatabase, bookings: ITripBookings, members: ITripMembers, clock: Clock) {
+  const trips = new PostgresTrips(database);
+  const queries = new PostgresTripQueries(database);
+  const secrets = new RandomTripSecrets();
+
+  const module = new Module({
+    name: 'Trips',
+    commands: [
+      { event: CreateTripCommandEvent, handlers: [new CreateTripCommandHandler(trips, secrets, clock)] },
+      { event: ChangeTripCommandEvent, handlers: [new ChangeTripCommandHandler(trips, clock)] },
+      { event: DeleteTripCommandEvent, handlers: [new DeleteTripCommandHandler(trips, clock)] },
+      { event: AddStageCommandEvent, handlers: [new AddStageCommandHandler(trips, clock)] },
+      { event: ChangeStageCommandEvent, handlers: [new ChangeStageCommandHandler(trips, clock)] },
+      { event: RemoveStageCommandEvent, handlers: [new RemoveStageCommandHandler(trips, clock)] },
+      { event: AttachBookingCommandEvent, handlers: [new AttachBookingCommandHandler(trips, bookings, clock)] },
+      { event: DetachBookingCommandEvent, handlers: [new DetachBookingCommandHandler(trips, clock)] },
+      { event: AddVisitsCommandEvent, handlers: [new AddVisitsCommandHandler(trips, clock)] },
+      { event: ChangeVisitCommandEvent, handlers: [new ChangeVisitCommandHandler(trips, clock)] },
+      { event: RemoveVisitCommandEvent, handlers: [new RemoveVisitCommandHandler(trips, clock)] },
+      { event: JoinTripCommandEvent, handlers: [new JoinTripCommandHandler(trips, secrets, clock)] },
+      { event: LeaveTripCommandEvent, handlers: [new LeaveTripCommandHandler(trips, clock)] },
+      { event: RemoveMemberCommandEvent, handlers: [new RemoveMemberCommandHandler(trips, clock)] },
+      { event: RenewInvitationCommandEvent, handlers: [new RenewInvitationCommandHandler(trips, secrets, clock)] },
+      {
+        event: RenewTripCalendarLinkCommandEvent,
+        handlers: [new RenewTripCalendarLinkCommandHandler(trips, secrets, clock)],
+      },
+    ],
+    queries: [
+      new GetMyTripsQueryHandler(queries),
+      new GetTripQueryHandler(queries, bookings, members),
+      new GetTripInvitationQueryHandler(queries),
+      new GetTripCalendarLinkQueryHandler(queries),
+      new ExportTripCalendarQueryHandler(queries, clock),
+    ],
+    integrationEvents: [
+      {
+        event: BookingRequestedIntegrationEvent,
+        handlers: [new BookingRequestedIntegrationEventHandler(trips, clock)],
+      },
+      {
+        event: BookingConfirmedIntegrationEvent,
+        handlers: [new BookingConfirmedIntegrationEventHandler(trips, clock)],
+      },
+      {
+        event: BookingCancelledIntegrationEvent,
+        handlers: [new BookingCancelledIntegrationEventHandler(trips, clock)],
+      },
+      {
+        event: BookingDatesChangedIntegrationEvent,
+        handlers: [new BookingDatesChangedIntegrationEventHandler(trips, clock)],
+      },
+    ],
+  });
+
   return { module };
 }

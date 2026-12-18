@@ -1,0 +1,132 @@
+import { Exception } from '@Architecture/Domain';
+
+const refusal = (type: string, message: string, context: Record<string, unknown> = {}) => ({
+  service: 'Trips',
+  type,
+  message,
+  context,
+});
+
+/** A trip's name is 1 to 120 characters, and not only spaces. */
+export class InvalidTripName extends Exception {
+  constructor(length: number) {
+    super(refusal('InvalidTripName', 'A trip is named in 1 to 120 characters', { length }));
+  }
+}
+
+/** A trip's days are real days, its first before or on its last, from Akoste's today on at its creation. */
+export class InvalidTripDates extends Exception {
+  constructor(from: string, to: string) {
+    super(
+      refusal('InvalidTripDates', 'A trip runs from a day to a later or the same day, given as YYYY-MM-DD', {
+        from,
+        to,
+      }),
+    );
+  }
+}
+
+/** A trip lasts at most 60 days, from its first arrival to its last departure. */
+export class TripTooLong extends Exception {
+  constructor(days: number) {
+    super(refusal('TripTooLong', 'A trip lasts at most 60 days', { days }));
+  }
+}
+
+/** A stage is a place named in 1 to 120 characters, with real coordinates if any, for one night or more. */
+export class InvalidStage extends Exception {
+  constructor(reason: string) {
+    super(refusal('InvalidStage', `A stage is a named place and at least one night: ${reason}`, { reason }));
+  }
+}
+
+/** Two stages of a trip do not share a night. */
+export class StagesOverlap extends Exception {
+  constructor(checkIn: string, checkOut: string) {
+    super(refusal('StagesOverlap', 'Two stages of a trip do not share a night', { checkIn, checkOut }));
+  }
+}
+
+/** A stage, or a visit, falls within the trip's days. */
+export class StageOutsideTrip extends Exception {
+  constructor(checkIn: string, checkOut: string) {
+    super(refusal('StageOutsideTrip', "A stage falls within the trip's days", { checkIn, checkOut }));
+  }
+}
+
+/** A trip holds at most 20 stages. */
+export class TooManyStages extends Exception {
+  constructor() {
+    super(refusal('TooManyStages', 'A trip holds at most 20 stages'));
+  }
+}
+
+/** A trip holds at most 300 visits. */
+export class TooManyVisits extends Exception {
+  constructor() {
+    super(refusal('TooManyVisits', 'A trip holds at most 300 visits'));
+  }
+}
+
+/** A trip has at most 20 members. */
+export class TripFull extends Exception {
+  constructor() {
+    super(refusal('TripFull', 'A trip has at most 20 members'));
+  }
+}
+
+/** A visit is titled in 1 to 120 characters, at an HH:MM time if any, for 1 to 1,440 minutes, with a note of at most 2,000 characters and an http(s) link. */
+export class InvalidVisit extends Exception {
+  constructor(reason: string) {
+    super(refusal('InvalidVisit', `A visit is a title, a day and what is optional about it: ${reason}`, { reason }));
+  }
+}
+
+/** A visit's day is a day of the trip. */
+export class VisitOutsideTrip extends Exception {
+  constructor(day: string) {
+    super(refusal('VisitOutsideTrip', "A visit's day is a day of the trip", { day }));
+  }
+}
+
+/** Only a member reads or changes a trip; to anyone else it does not exist. */
+export class NotATripMember extends Exception {
+  constructor() {
+    super(refusal('NotATripMember', 'Only a member of the trip reads or changes it'));
+  }
+}
+
+/** Only the owner of a trip removes a member, renews its invitation or deletes it. */
+export class NotTheTripOwner extends Exception {
+  constructor() {
+    super(refusal('NotTheTripOwner', 'Only the owner of the trip does that'));
+  }
+}
+
+/** The owner of a trip does not leave it: they delete it. */
+export class OwnerCannotLeave extends Exception {
+  constructor() {
+    super(refusal('OwnerCannotLeave', 'The owner of a trip deletes it rather than leave it'));
+  }
+}
+
+/** A booking is attached by its own traveller. */
+export class NotYourBooking extends Exception {
+  constructor(bookingId: string) {
+    super(refusal('NotYourBooking', 'A booking is attached by its own traveller', { bookingId }));
+  }
+}
+
+/** A booking is attached to a stage of the same dates. */
+export class BookingDatesDiffer extends Exception {
+  constructor(bookingId: string) {
+    super(refusal('BookingDatesDiffer', "A booking is attached to a stage of the booking's dates", { bookingId }));
+  }
+}
+
+/** A booking is attached to one stage of a trip. */
+export class BookingAlreadyAttached extends Exception {
+  constructor(bookingId: string) {
+    super(refusal('BookingAlreadyAttached', 'This booking is already attached to a stage of the trip', { bookingId }));
+  }
+}
