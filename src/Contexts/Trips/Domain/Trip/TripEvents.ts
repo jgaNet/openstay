@@ -47,7 +47,7 @@ export class MemberJoinedEvent extends DomainEvent<{ tripId: string; accountId: 
 /** A member left a trip. */
 export class MemberLeftEvent extends DomainEvent<{ tripId: string; accountId: string; at: string }> {}
 /** The owner removed a member from a trip. */
-export class MemberRemovedEvent extends DomainEvent<TripFact & { accountId: string }> {}
+export class TripMemberRemovedEvent extends DomainEvent<TripFact & { accountId: string }> {}
 /** The owner renewed a trip's invitation: the old link answers no more. */
 export class InvitationRenewedEvent extends DomainEvent<TripFact> {}
 /** A member renewed their own calendar link of a trip: the old one answers no more. */

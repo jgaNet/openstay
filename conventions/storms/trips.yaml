@@ -143,12 +143,12 @@ contexts:
     aggregate: Trip
     events:
     - MemberLeft
-  - name: RemoveMember
+  - name: RemoveTripMember
     actor: a signed-in account
     route: POST /trips/{param}/members/{param}/remove
     aggregate: Trip
     events:
-    - MemberRemoved
+    - TripMemberRemoved
   - name: RenewInvitation
     actor: a signed-in account
     route: POST /trips/{param}/invitation/renew
@@ -193,7 +193,7 @@ contexts:
   - VisitRemoved
   - MemberJoined
   - MemberLeft
-  - MemberRemoved
+  - TripMemberRemoved
   - InvitationRenewed
   - TripCalendarLinkRenewed
   policies:

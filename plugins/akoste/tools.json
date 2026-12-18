@@ -31696,306 +31696,6 @@
       }
     },
     {
-      "name": "remove_trip_member",
-      "title": "remove trip member",
-      "description": "The owner removes a member from a trip; their calendar link stops answering. Refused NotTheTripOwner.",
-      "inputSchema": {
-        "type": "object",
-        "required": [
-          "tripId",
-          "accountId"
-        ],
-        "properties": {
-          "tripId": {
-            "type": "string"
-          },
-          "accountId": {
-            "type": "string"
-          }
-        }
-      },
-      "outputSchema": {
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "from",
-          "to",
-          "ownerId",
-          "invitation",
-          "invitationUrl",
-          "createdAt",
-          "members",
-          "stages",
-          "visits"
-        ],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "from": {
-            "type": "string"
-          },
-          "to": {
-            "type": "string"
-          },
-          "ownerId": {
-            "type": "string"
-          },
-          "invitation": {
-            "type": "string"
-          },
-          "invitationUrl": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string"
-          },
-          "members": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "accountId",
-                "name",
-                "owner",
-                "joinedAt"
-              ],
-              "properties": {
-                "accountId": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "owner": {
-                  "type": "boolean"
-                },
-                "joinedAt": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "stages": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "id",
-                "place",
-                "checkIn",
-                "checkOut",
-                "nights",
-                "addedBy",
-                "booking"
-              ],
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "place": {
-                  "type": "object",
-                  "required": [
-                    "name",
-                    "lat",
-                    "lng"
-                  ],
-                  "properties": {
-                    "name": {
-                      "type": "string"
-                    },
-                    "lat": {
-                      "type": [
-                        "number",
-                        "null"
-                      ]
-                    },
-                    "lng": {
-                      "type": [
-                        "number",
-                        "null"
-                      ]
-                    }
-                  }
-                },
-                "checkIn": {
-                  "type": "string"
-                },
-                "checkOut": {
-                  "type": "string"
-                },
-                "nights": {
-                  "type": "integer"
-                },
-                "addedBy": {
-                  "type": "string"
-                },
-                "booking": {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "required": [
-                        "id",
-                        "status",
-                        "cancelled",
-                        "listingId",
-                        "listingTitle"
-                      ],
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "status": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "cancelled": {
-                          "type": "boolean"
-                        },
-                        "listingId": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "listingTitle": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        }
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "visits": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "id",
-                "title",
-                "day",
-                "time",
-                "duration",
-                "place",
-                "note",
-                "url",
-                "addedBy"
-              ],
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "title": {
-                  "type": "string"
-                },
-                "day": {
-                  "type": "string"
-                },
-                "time": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "duration": {
-                  "type": [
-                    "integer",
-                    "null"
-                  ]
-                },
-                "place": {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "required": [
-                        "name",
-                        "lat",
-                        "lng"
-                      ],
-                      "properties": {
-                        "name": {
-                          "type": "string"
-                        },
-                        "lat": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        },
-                        "lng": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        }
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "note": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "url": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "addedBy": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false,
-        "idempotentHint": false,
-        "openWorldHint": false
-      },
-      "_meta": {
-        "securitySchemes": [
-          {
-            "type": "oauth2",
-            "scopes": [
-              "booking:write"
-            ]
-          }
-        ],
-        "openai/toolInvocation/invoking": "Remove trip member…",
-        "openai/toolInvocation/invoked": "Remove trip member: done",
-        "akoste/context": "Trips",
-        "akoste/operation": "RemoveMember",
-        "akoste/risk": "L2",
-        "akoste/approval": "none"
-      }
-    },
-    {
       "name": "remove_passport_photo",
       "title": "remove passport photo",
       "description": "Removes the photo of the signed-in traveller's passport, when the person asks for it; the passport keeps everything else. Refused NoPassportPhoto when it has none. Answers the passport as it now stands.",
@@ -32515,6 +32215,306 @@
         "openai/toolInvocation/invoked": "Remove trip stage: done",
         "akoste/context": "Trips",
         "akoste/operation": "RemoveStage",
+        "akoste/risk": "L2",
+        "akoste/approval": "none"
+      }
+    },
+    {
+      "name": "remove_trip_member",
+      "title": "remove trip member",
+      "description": "The owner removes a member from a trip; their calendar link stops answering. Refused NotTheTripOwner.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "tripId",
+          "accountId"
+        ],
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "from",
+          "to",
+          "ownerId",
+          "invitation",
+          "invitationUrl",
+          "createdAt",
+          "members",
+          "stages",
+          "visits"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "invitation": {
+            "type": "string"
+          },
+          "invitationUrl": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "accountId",
+                "name",
+                "owner",
+                "joinedAt"
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "owner": {
+                  "type": "boolean"
+                },
+                "joinedAt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "place",
+                "checkIn",
+                "checkOut",
+                "nights",
+                "addedBy",
+                "booking"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "place": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "lat",
+                    "lng"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "lat": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "lng": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "checkIn": {
+                  "type": "string"
+                },
+                "checkOut": {
+                  "type": "string"
+                },
+                "nights": {
+                  "type": "integer"
+                },
+                "addedBy": {
+                  "type": "string"
+                },
+                "booking": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "status",
+                        "cancelled",
+                        "listingId",
+                        "listingTitle"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "cancelled": {
+                          "type": "boolean"
+                        },
+                        "listingId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "listingTitle": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "visits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "day",
+                "time",
+                "duration",
+                "place",
+                "note",
+                "url",
+                "addedBy"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "lat",
+                        "lng"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lng": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "addedBy": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "booking:write"
+            ]
+          }
+        ],
+        "openai/toolInvocation/invoking": "Remove trip member…",
+        "openai/toolInvocation/invoked": "Remove trip member: done",
+        "akoste/context": "Trips",
+        "akoste/operation": "RemoveTripMember",
         "akoste/risk": "L2",
         "akoste/approval": "none"
       }

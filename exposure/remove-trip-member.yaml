@@ -1,4 +1,4 @@
-operation: RemoveMember
+operation: RemoveTripMember
 context: Trips
 mcp:
   name: remove_trip_member

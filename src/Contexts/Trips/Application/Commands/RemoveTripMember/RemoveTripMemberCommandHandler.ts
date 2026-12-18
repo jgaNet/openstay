@@ -6,10 +6,10 @@ import { requireSignedIn } from '@SharedKernel/Application/Guards';
 import { ITripRepository } from '@Contexts/Trips/Domain/Trip/Ports/ITripRepository';
 import { tripNotFound } from '@Contexts/Trips/Application/TripNotFound';
 
-import { RemoveMemberCommandEvent } from './RemoveMemberCommandEvent';
+import { RemoveTripMemberCommandEvent } from './RemoveTripMemberCommandEvent';
 
 /** The owner removes a member from a trip. (ADR 179). A trip the caller is not a member of is refused NotATripMember. */
-export class RemoveMemberCommandHandler extends CommandHandler<RemoveMemberCommandEvent> {
+export class RemoveTripMemberCommandHandler extends CommandHandler<RemoveTripMemberCommandEvent> {
   constructor(
     private readonly trips: ITripRepository,
     private readonly clock: Clock,
@@ -17,7 +17,7 @@ export class RemoveMemberCommandHandler extends CommandHandler<RemoveMemberComma
     super();
   }
 
-  async execute({ payload }: RemoveMemberCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
+  async execute({ payload }: RemoveTripMemberCommandEvent, context: ExecutionContext): Promise<IResult<unknown>> {
     const caller = requireSignedIn(context, 'Trips');
     if (caller.isFailure()) return caller;
     const by = caller.data.value;

@@ -163,7 +163,7 @@ describe('Trip: members', () => {
     expect(trip.removeMember({ by: OWNER, accountId: FRIEND, at: AT }).isSuccess()).toBe(true);
     expect(trip.isMember(FRIEND)).toBe(false);
     expect(trip.delete({ by: OWNER, at: AT }).isSuccess()).toBe(true);
-    expect(names(trip)).toEqual(['InvitationRenewedEvent', 'MemberRemovedEvent', 'TripDeletedEvent']);
+    expect(names(trip)).toEqual(['InvitationRenewedEvent', 'TripMemberRemovedEvent', 'TripDeletedEvent']);
     expect(trip.isMember(OWNER)).toBe(false);
   });
 

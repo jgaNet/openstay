@@ -7,7 +7,7 @@ import {
   InvitationRenewedEvent,
   MemberJoinedEvent,
   MemberLeftEvent,
-  MemberRemovedEvent,
+  TripMemberRemovedEvent,
   StageAddedEvent,
   StageBookingCancelledEvent,
   StageChangedEvent,
@@ -500,7 +500,12 @@ export class Trip extends AggregateRoot {
     if (!this.isMember(input.accountId)) return Result.fail(new NotFoundException('Trips', 'Member not found'));
     this.#members = this.#members.filter(m => m.accountId !== input.accountId);
     this.record(
-      MemberRemovedEvent.set({ tripId: this.id, by: input.by, at: input.at.toISOString(), accountId: input.accountId }),
+      TripMemberRemovedEvent.set({
+        tripId: this.id,
+        by: input.by,
+        at: input.at.toISOString(),
+        accountId: input.accountId,
+      }),
     );
     return Result.ok(this.id);
   }

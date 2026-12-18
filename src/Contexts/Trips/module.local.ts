@@ -34,8 +34,8 @@ import { JoinTripCommandEvent } from '@Contexts/Trips/Application/Commands/JoinT
 import { JoinTripCommandHandler } from '@Contexts/Trips/Application/Commands/JoinTrip/JoinTripCommandHandler';
 import { LeaveTripCommandEvent } from '@Contexts/Trips/Application/Commands/LeaveTrip/LeaveTripCommandEvent';
 import { LeaveTripCommandHandler } from '@Contexts/Trips/Application/Commands/LeaveTrip/LeaveTripCommandHandler';
-import { RemoveMemberCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveMember/RemoveMemberCommandEvent';
-import { RemoveMemberCommandHandler } from '@Contexts/Trips/Application/Commands/RemoveMember/RemoveMemberCommandHandler';
+import { RemoveTripMemberCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveTripMember/RemoveTripMemberCommandEvent';
+import { RemoveTripMemberCommandHandler } from '@Contexts/Trips/Application/Commands/RemoveTripMember/RemoveTripMemberCommandHandler';
 import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandEvent';
 import { RenewInvitationCommandHandler } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandHandler';
 import { RenewTripCalendarLinkCommandEvent } from '@Contexts/Trips/Application/Commands/RenewTripCalendarLink/RenewTripCalendarLinkCommandEvent';
@@ -86,7 +86,7 @@ export function tripsWiring(
       { event: RemoveVisitCommandEvent, handlers: [new RemoveVisitCommandHandler(trips, clock)] },
       { event: JoinTripCommandEvent, handlers: [new JoinTripCommandHandler(trips, secrets, clock)] },
       { event: LeaveTripCommandEvent, handlers: [new LeaveTripCommandHandler(trips, clock)] },
-      { event: RemoveMemberCommandEvent, handlers: [new RemoveMemberCommandHandler(trips, clock)] },
+      { event: RemoveTripMemberCommandEvent, handlers: [new RemoveTripMemberCommandHandler(trips, clock)] },
       { event: RenewInvitationCommandEvent, handlers: [new RenewInvitationCommandHandler(trips, secrets, clock)] },
       {
         event: RenewTripCalendarLinkCommandEvent,

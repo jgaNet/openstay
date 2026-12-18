@@ -12,7 +12,7 @@ import { DeleteTripCommandEvent } from '@Contexts/Trips/Application/Commands/Del
 import { DetachBookingCommandEvent } from '@Contexts/Trips/Application/Commands/DetachBooking/DetachBookingCommandEvent';
 import { JoinTripCommandEvent } from '@Contexts/Trips/Application/Commands/JoinTrip/JoinTripCommandEvent';
 import { LeaveTripCommandEvent } from '@Contexts/Trips/Application/Commands/LeaveTrip/LeaveTripCommandEvent';
-import { RemoveMemberCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveMember/RemoveMemberCommandEvent';
+import { RemoveTripMemberCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveTripMember/RemoveTripMemberCommandEvent';
 import { RemoveStageCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveStage/RemoveStageCommandEvent';
 import { RemoveVisitCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandEvent';
 import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandEvent';
@@ -191,8 +191,8 @@ export const tripOperations: Operation[] = [
     },
   },
   settling('LeaveTrip', TRIP_ID, input => LeaveTripCommandEvent.set({ tripId: tripId(input) })),
-  onTrip('RemoveMember', underPath(['tripId', 'accountId'], { type: 'object', properties: {} }), input =>
-    RemoveMemberCommandEvent.set({ tripId: tripId(input), accountId: String(input.accountId) }),
+  onTrip('RemoveTripMember', underPath(['tripId', 'accountId'], { type: 'object', properties: {} }), input =>
+    RemoveTripMemberCommandEvent.set({ tripId: tripId(input), accountId: String(input.accountId) }),
   ),
   onTrip('RenewInvitation', TRIP_ID, input => RenewInvitationCommandEvent.set({ tripId: tripId(input) })),
   {

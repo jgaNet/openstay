@@ -13,7 +13,7 @@ import { DeleteTripCommandEvent } from '@Contexts/Trips/Application/Commands/Del
 import { DetachBookingCommandEvent } from '@Contexts/Trips/Application/Commands/DetachBooking/DetachBookingCommandEvent';
 import { JoinTripCommandEvent } from '@Contexts/Trips/Application/Commands/JoinTrip/JoinTripCommandEvent';
 import { LeaveTripCommandEvent } from '@Contexts/Trips/Application/Commands/LeaveTrip/LeaveTripCommandEvent';
-import { RemoveMemberCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveMember/RemoveMemberCommandEvent';
+import { RemoveTripMemberCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveTripMember/RemoveTripMemberCommandEvent';
 import { RemoveStageCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveStage/RemoveStageCommandEvent';
 import { RemoveVisitCommandEvent } from '@Contexts/Trips/Application/Commands/RemoveVisit/RemoveVisitCommandEvent';
 import { RenewInvitationCommandEvent } from '@Contexts/Trips/Application/Commands/RenewInvitation/RenewInvitationCommandEvent';
@@ -116,7 +116,7 @@ export class FastifyTripsController {
 
   async removeMember(req: FastifyRequest<{ Params: { id: string; accountId: string } }>, reply: FastifyReply) {
     return reply.acceptCommand(
-      RemoveMemberCommandEvent.set({ tripId: req.params.id, accountId: req.params.accountId }),
+      RemoveTripMemberCommandEvent.set({ tripId: req.params.id, accountId: req.params.accountId }),
     );
   }
 
