@@ -618,7 +618,7 @@ const SEARCH_CRITERIA = {
     type: 'string',
     enum: ['driving', 'cycling', 'walking', 'transit'],
     description:
-      'How the journey is made: driving (the default), cycling, walking, or transit (train and coach, from the timetables: leaving on the morning of the arrival, its minutes an upper bound)',
+      'How the journey is made: driving (the default), cycling, walking, or transit (the SNCF trains and coaches, from their timetable: leaving on the morning of the arrival, the wait, the changes and an estimate of the way to and from the stations included)',
   },
   sort: { type: 'string', enum: ['default', 'rating', 'price', 'distance'] },
   language: { type: 'string' },

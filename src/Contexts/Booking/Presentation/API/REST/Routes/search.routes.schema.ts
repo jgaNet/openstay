@@ -89,7 +89,7 @@ export const SearchQuerySchema = {
     travelMode: {
       type: 'string',
       description:
-        'How the journey is made: driving (the default), cycling, walking, or transit (the trains and coaches of the timetables, leaving on the morning of the arrival day, or now without dates; its travelMinutes are an upper bound, "at most"). A server with no travel-time service for the mode refuses the journey (TravelTimesNotConfigured).',
+        'How the journey is made: driving (the default), cycling, walking, or transit (the SNCF trains and coaches, worked out from their published timetable: leaving on the morning of the arrival day, or now without dates, the wait for the first train, the changes and the way to and from the stations included, which is estimated). A server with no travel-time service for the mode refuses the journey (TravelTimesNotConfigured).',
     },
     example: {
       type: 'string',

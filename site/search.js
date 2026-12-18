@@ -778,14 +778,20 @@
     const period = q.flexible
       ? fill(T.period, { nights: plural(q.nights, T.nights), from: shortDay(q.from), to: shortDay(q.to) })
       : '';
+    // The SNCF's timetable is open data under the ODbL: a journey worked out from it says so.
+    const source = journey && journey.mode === 'transit' ? T.trainSource : '';
     if (!shown.length) {
       title.textContent = fill(T.noneTitle, { where });
-      say([unknown, widened, q.flexible ? T.noneFlexible : T.noneBody].filter(Boolean).join(' '), 'info');
+      say([unknown, widened, source, q.flexible ? T.noneFlexible : T.noneBody].filter(Boolean).join(' '), 'info');
     } else {
       title.textContent = fill(T.found, { found: plural(shown.length, T.places), where });
-      const notes = [unknown, widened, period, !q.flexible && !(q.checkIn && q.checkOut) ? T.addDates : ''].filter(
-        Boolean,
-      );
+      const notes = [
+        unknown,
+        widened,
+        period,
+        source,
+        !q.flexible && !(q.checkIn && q.checkOut) ? T.addDates : '',
+      ].filter(Boolean);
       if (notes.length) say(notes.join(' '), 'info');
     }
     cards.replaceChildren(...shown.map(c => c.node));

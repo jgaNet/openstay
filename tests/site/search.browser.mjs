@@ -435,6 +435,7 @@ for (const t of FLEX) {
       );
       assert.equal(byTrain.get('travelMode'), 'transit');
       assert.equal(byTrain.get('travelMinutes'), '120');
+      assert.match(await page.locator('#search-status').textContent(), /SNCF.*ODbL/, 'the timetable is credited');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
