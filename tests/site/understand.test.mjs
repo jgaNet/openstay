@@ -164,7 +164,7 @@ test("the search page's address carries every criterion read, and only those", (
   );
   assert.equal(
     searchQuery(read('Une cabane dans les arbres en Dordogne')),
-    'south=44.5&west=0&north=45.7&east=1.5&guests=2&settings=treehouse',
+    'south=44.5&west=0&north=45.7&east=1.5&region=Dordogne&guests=2&settings=treehouse',
   );
   assert.equal(searchQuery(read('un hôtel à Lyon')), 'city=Lyon&guests=2&kind=hotels');
 });
@@ -280,7 +280,7 @@ test('a radius around the town: the kilometres said, rounded up to one the searc
 test('a month and its nights, no day, are searched as flexible dates over the month', () => {
   assert.equal(
     searchQuery(read('Une maison en Bretagne, une semaine en juillet'), { today }),
-    'south=47.2&west=-5.2&north=48.95&east=-1&from=2027-07-01&to=2027-08-01&nights=7&guests=2&kind=homes',
+    'south=47.2&west=-5.2&north=48.95&east=-1&region=Bretagne&from=2027-07-01&to=2027-08-01&nights=7&guests=2&kind=homes',
   );
   // This month, from today.
   assert.match(searchQuery(read('3 nuits à Lyon en décembre'), { today }), /from=2026-12-14&to=2027-01-01&nights=3/);

@@ -52,12 +52,26 @@
   };
 
   /** What the address asks, as the form and the API read it. */
+  // The regions the home page names, read by understand.js: a known name gives its area, any other text none.
+  const U = window.AkosteUnderstand;
+  function regionOf(text) {
+    const said = U && text ? U.placeOf(String(text), T.lang) : null;
+    return said && said.region ? { region: said.region, area: said.area } : null;
+  }
+
   function asked() {
     const p = new URLSearchParams(location.search);
-    const area = AREA.every(k => p.get(k)) ? Object.fromEntries(AREA.map(k => [k, p.get(k)])) : null;
+    // A region the home page names (Bretagne, the Alps) is searched as its area, and said by its name.
+    const named = regionOf(p.get('region'));
+    const area = AREA.every(k => p.get(k))
+      ? Object.fromEntries(AREA.map(k => [k, p.get(k)]))
+      : named
+        ? named.area
+        : null;
     const list = k => (p.get(k) || '').split(',').filter(Boolean);
     return {
-      city: (p.get('city') || '').trim(),
+      city: named ? '' : (p.get('city') || '').trim(),
+      region: named ? named.region : null,
       area,
       checkIn: p.get('checkIn') || '',
       checkOut: p.get('checkOut') || '',
@@ -84,6 +98,7 @@
     if (S.override) p.set('api', S.override);
     if (q.area) for (const k of AREA) p.set(k, q.area[k]);
     else if (q.city) p.set('city', q.city);
+    if (q.region) p.set('region', q.region);
     if (!q.area && q.city && q.radius) p.set('radius', q.radius);
     if (q.flexible) {
       if (q.from) p.set('from', q.from);
@@ -105,7 +120,7 @@
   }
 
   function show(q) {
-    F.city.value = q.city;
+    F.city.value = q.city || q.region || '';
     F.checkIn.value = q.checkIn;
     F.checkOut.value = q.checkOut;
     F.guests.value = String(q.guests);
@@ -122,16 +137,22 @@
     F.to.value = q.to;
     F.nights.value = q.nights ? String(q.nights) : '';
     flexibleShown(q.flexible);
-    document.getElementById('area-note').hidden = !q.area;
+    // The map's own zone is said as such; a region is its name, not a zone.
+    document.getElementById('area-note').hidden = !q.area || Boolean(q.region);
+    document.getElementById('clear-area').hidden = !q.city;
     const chosen = q.amenities.length + q.settings.length + (q.pets ? 1 : 0) + (q.free ? 1 : 0);
     document.getElementById('filters-count').textContent = chosen ? ` (${chosen})` : '';
   }
 
   function read(area = null) {
     const checked = k => [...form.querySelectorAll(`input[name="${k}"]:checked`)].map(b => b.value);
+    // A region typed or kept in the destination is its area, unless the map was moved to another one.
+    const named = regionOf(F.city.value);
+    const region = named && (!area || AREA.every(k => area[k] === named.area[k])) ? named : null;
     return {
-      city: F.city.value.trim(),
-      area,
+      city: named ? '' : F.city.value.trim(),
+      region: region ? region.region : null,
+      area: region ? region.area : area,
       checkIn: F.checkIn.value,
       checkOut: F.checkOut.value,
       guests: Math.max(1, Number.parseInt(F.guests.value, 10) || 1),
@@ -144,7 +165,7 @@
       settings: checked('settings'),
       kind: F.kind.value,
       sort: F.sort.value,
-      radius: area ? '' : F.radius.value,
+      radius: area || region ? '' : F.radius.value,
       flexible: F.flexible.checked,
       from: F.flexible.checked ? F.from.value : '',
       to: F.flexible.checked ? F.to.value : '',
@@ -647,7 +668,13 @@
       .filter(each => each.town)
       .map(each => shownCity(apiCity(each.town)))
       .join(', ');
-    const where = q.area ? T.inArea : km ? fill(T.around, { km, city: named }) : fill(T.inCity, { city: named });
+    const where = q.region
+      ? U.regionIn(q.region, T.lang)
+      : q.area
+        ? T.inArea
+        : km
+          ? fill(T.around, { km, city: named })
+          : fill(T.inCity, { city: named });
     const widened = km && km > Number(q.radius) ? fill(T.widened, { from: q.radius, km }) : '';
     const unknown = missing.length ? fill(T.placeNotFound, { city: missing.join(', ') }) : '';
     const period = q.flexible

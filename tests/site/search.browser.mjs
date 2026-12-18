@@ -484,3 +484,39 @@ for (const t of [
     }
   });
 }
+
+for (const t of [
+  { path: '/search/', region: 'Bretagne', title: '2 résultats en Bretagne' },
+  { path: '/en/search/', region: 'Brittany', title: '2 results in Brittany' },
+]) {
+  test(`${t.path} finds the free weeks of a month in a region, as the home page's Brittany example asks, and says the region`, async () => {
+    const { page, context, w, errors } = await open(
+      `${t.path}?south=47.2&west=-5.2&north=48.95&east=-1&region=${t.region}&from=2027-07-01&to=2027-08-01&nights=7&guests=5&pets=true&kind=homes`,
+    );
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('#results .windows li').length > 0);
+      assert.equal(await page.isChecked('#flexible'), true);
+      assert.equal((await page.locator('#results-title').textContent()).replace(/\s/g, ' ').trim(), t.title);
+      assert.equal(await page.inputValue('#city'), t.region, 'the region is the destination');
+      assert.equal(await page.isVisible('#area-note'), false, 'a region is not the map’s zone');
+      const search = new URLSearchParams(w.asked.find(a => a.startsWith('/listings?')).split('?')[1]);
+      assert.equal(search.get('south'), '47.2');
+      assert.equal(search.get('pets'), 'true');
+      assert.equal(search.get('checkIn'), null);
+      assert.deepEqual(w.geocoded, [], 'a region is its area: no town to find');
+      assert.deepEqual(errors, []);
+      // Searched again from the form, the region stays a region: its area, its name.
+      await page.fill('#nights', '5');
+      await page.locator('.search-fields button[type="submit"]').click();
+      await page.waitForFunction(() => /nights=5/.test(location.search));
+      const again = new URL(page.url()).searchParams;
+      assert.equal(again.get('region'), t.region);
+      assert.equal(again.get('south'), '47.2');
+      assert.equal(again.get('city'), null);
+      await page.waitForFunction(() => document.querySelectorAll('#results .windows li').length > 0);
+      await shot(page, `search-region-flexible-${t.path.includes('/en/') ? 'en' : 'fr'}`);
+    } finally {
+      await context.close();
+    }
+  });
+}

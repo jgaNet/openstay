@@ -583,6 +583,7 @@
     const p = new URLSearchParams();
     if (q.city) p.set('city', q.city);
     else for (const [k, v] of Object.entries(q.area || WORLD)) p.set(k, v);
+    if (!q.city && q.region) p.set('region', q.region);
     if (q.city && q.radius) p.set('radius', q.radius);
     if (q.checkIn && q.checkOut) {
       p.set('checkIn', q.checkIn);
@@ -714,6 +715,7 @@
     nightsBetween,
     addDays,
     placeOf,
+    regionIn: (region, lang = 'fr') => REGION_IN[lang][region] || fill(BLANKS[lang].in, { p: region }),
     placeNames,
     blanks,
     sentence,
