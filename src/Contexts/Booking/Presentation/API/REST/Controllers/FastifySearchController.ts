@@ -88,7 +88,7 @@ export class FastifySearchController {
       req.executionContext,
     );
 
-    if (result.isFailure()) return reply.code(400).send({ message: result.error.message });
+    if (result.isFailure()) return reply.code(400).send({ error: result.error.type, message: result.error.message });
     // The order the listings are in is stated, so a client knows which order it is looking at (ADR 64).
     reply.header('X-Order', result.data.order);
     return result.data.listings;
@@ -97,7 +97,7 @@ export class FastifySearchController {
   /** Anyone reads the index of the listings the search shows (ADR 136); it refuses nothing. */
   async index(req: FastifyRequest, reply: FastifyReply) {
     const result = await this.#module.getQuery(GetListingIndexQueryHandler).handle({}, req.executionContext);
-    if (result.isFailure()) return reply.code(400).send({ message: result.error.message });
+    if (result.isFailure()) return reply.code(400).send({ error: result.error.type, message: result.error.message });
     return result.data;
   }
 }

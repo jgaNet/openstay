@@ -7,7 +7,7 @@ export class SearchNeedsCity extends Exception {
   }
 }
 
-/** A search names a city, an area of the map, or both: one that names neither is refused. */
+/** A region is one of France's, by its ISO 3166-2 code: any other is refused. */
 export class UnknownRegion extends Exception {
   constructor(region: unknown) {
     super({
@@ -19,6 +19,7 @@ export class UnknownRegion extends Exception {
   }
 }
 
+/** A search names a city, an area of the map or a region: one that names none of them is refused. */
 export class SearchNeedsCityOrArea extends Exception {
   constructor() {
     super({
